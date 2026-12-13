@@ -1727,6 +1727,18 @@ int Func004708E0(void *amx, int *params)
     // call in the taken arm may resist the select
     // fold the plain lea arm absorbed.
     // Predict +3 from the 163 base toward 166.
+    // B19R8: ip computed BEFORE name (R7 plain name
+    // still obj 167 vs orig 166, push EDI at +0x10
+    // and pop EDI on the fail tail; orig name=EDI
+    // with NO entry push/pop -- push EDI is only the
+    // Method004940E0 argument push, edi clobbered
+    // unsaved across the Import call in orig's
+    // convention). Computing ip first makes name not
+    // live across the Import call in source order,
+    // so the compiler need not save EDI for it;
+    // scheduling may still hoist the lea. Expect
+    // -2 (entry push + fail pop) toward 166.
+    char *ip = Import004B2258(id.m_0);
     if (*(unsigned short *)&params[1] < 1000) {
         name = NameAt24(g_004FC438->m_8,
                         *(unsigned short *)&params[1]);
@@ -1739,10 +1751,7 @@ int Func004708E0(void *amx, int *params)
     // push eax / push edi name / call; nested-call form
     // with member GetName obj 163 vs orig 166).  The
     // named local may restore the push scheduling.
-    {
-        char *ip = Import004B2258(id.m_0);
-        g_004FC438->Method004940E0(name, ip, g_sz004BE4E0);
-    }
+    g_004FC438->Method004940E0(name, ip, g_sz004BE4E0);
     // Orig xor ecx,ecx / mov cx,[params+4]: unsigned
     // short callee parameter produces it.
     g_004FC438->Method00494040(*(unsigned short *)&params[1]);

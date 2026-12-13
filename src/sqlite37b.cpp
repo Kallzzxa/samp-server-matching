@@ -231,7 +231,15 @@ static int Func0040DA70_37C(const int &typeRef,
                             CUnk0040DA70 &out)
 {
     const unsigned char *buf = &bufRef;
-    unsigned int type = (unsigned int)typeRef;
+    // B19R8: register signed type copy (obj 492 vs
+    // orig 484: type seated edi via the reference
+    // deref, pop edi interleaved in case exits,
+    // default neg dl/sbb edx; orig ebx=type once,
+    // cmp ebx,6, add ebx,-8, neg bl, sbb ebx,ebx).
+    // A register signed copy speaks to the ebx seat
+    // and the signed flag arithmetic; default len
+    // keeps the unsigned cast for the shr.
+    register int type = typeRef;
     // Batch 18 R3: R2 register aliases inert (508/484).
     // Drop register from the buf alias only: orig buf
     // stays in caller-saved ECX (never preserved), so a
@@ -262,8 +270,19 @@ static int Func0040DA70_37C(const int &typeRef,
         out.m_1c = 4;
         return 3;
     case 4:
-        out.m_0 = ((((signed char)buf[0] << 8) | buf[1]) << 8 | buf[2])
-                   << 8 | buf[3];
+        // B19R8: upstream sqlite3VdbeSerialGet case 4
+        // flat unsigned form (nested signed hi/lo was
+        // the remaining body delta: orig movzx edx,
+        // buf[2] / xor eax / mov ah,buf[0] / pop edi /
+        // pop ebx / mov al,buf[1] / movzx ecx,buf[3] /
+        // shl/or/shl/or/cdq; obj nested form emitted
+        // extra movzx/shl pairs and a late pop edi).
+        // Flat shifts only here -- cases 1-3 nested
+        // forms already byte-match orig blocks, and
+        // B18R5 all-flat regressed.  Predict -4..-8
+        // toward orig 484.
+        out.m_0 = (buf[0] << 24) | (buf[1] << 16)
+                  | (buf[2] << 8) | buf[3];
         out.m_1c = 4;
         return 4;
     case 5: {
@@ -311,7 +330,7 @@ static int Func0040DA70_37C(const int &typeRef,
         // B19R7: upstream len local (see case 5 note);
         // orig returns len in eax without reloading
         // out.m_18, store order z/n/xDel/flags.
-        unsigned int len = (type - 12) / 2;
+        unsigned int len = ((unsigned int)type - 12) / 2; // B19R8: unsigned cast, see type copy above
         out.m_14 = (void *)buf;
         out.m_18 = (int)len;
         out.m_20 = 0;

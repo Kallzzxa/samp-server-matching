@@ -420,8 +420,17 @@ struct CBit44AWriteByte {
     // orig offsets. Expected -5 (1094 -> 1089).
     __forceinline void WriteByte(unsigned char v)
     {
-        CByte44A b;
-        b.m_0 = v;
+        // B19R8: R7 forceinline both regressed 1094->1112:
+        // WriteByte's CByte temp vs WriteByteName's bare
+        // uchar temp are different shapes, so the three
+        // inlined sites could not cross-jump. Upstream
+        // RakNet Write<uchar>(var) is WriteBits(&var,8,
+        // true) on the bare param temp -- unify WriteByte
+        // to the bare-uchar shape so version/serial/name
+        // are identical suffixes and suffix-merge to one
+        // push tail (orig). Expected back below 1094
+        // toward 1089.
+        unsigned char b = v;
         ((CBit44A *)this)->Write((char *)&b, 8, 1);
     }
     // Batch 19 R1: name reason in a padded temp so its
@@ -748,7 +757,15 @@ void Func00498340(CRpc44A *arg)
     // Game should take pool's dead edi as first pick,
     // pid sender's dead esi. No size change expected.
     register CNet44A *game = g_004FC43844A;
-    register int pid;
+    // B19R8: R7 birth-order flip inert (same 4 diff
+    // bytes, game=esi/pid=edi vs orig game=edi/pid=esi).
+    // New route: pid as unsigned short from birth (orig
+    // movzx esi,si truncates it in place before the
+    // filter/gamemode calls, and 63D80 takes ushort):
+    // the narrow live range may seat pid in sender's
+    // dead esi instead of competing full-width for edi,
+    // freeing edi for game. No size change expected.
+    register unsigned short pid;
     CPlayer44A *player =
         game->m_8->Method00463D80(pid = g_0051C18C44A->V57(sender));
     // Batch 18 R5: gamemode slot store after the player
@@ -1213,7 +1230,14 @@ void Func00499090(CRpc44A *arg)
     // in the for-init after tick is dead, so i no longer
     // out-weights id for the first callee-saved pick
     // (ebx) and should coalesce into tick's ebp.
-    register int id = g_0051C18C44A->V57(sw.sender);
+    // B19R8: R7 split-tick inert (same 4 diff bytes,
+    // id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp). New
+    // route: id as unsigned short from birth (every use
+    // already casts (unsigned short)id): the narrow
+    // live range may seat id in sender's dead ebx,
+    // leaving ebp for tick/i. No size change expected.
+    register unsigned short id =
+        (unsigned short)g_0051C18C44A->V57(sw.sender);
     if (!g_004FC43844A) {
         return;
     }
@@ -2262,6 +2286,16 @@ void CUnk0049DFC044C::Wrap(int playerid)
             x = v;
             bs.Write44C((char *)&x, 16, 1);
         }
+        // B19R8: upstream RakNet Write<ushort>(var) is
+        // WriteBits(&var,16,true) on the param temp
+        // itself -- no w copy (Write16U44C) and no
+        // reference alias (R7, +12 overshoot to 740).
+        // Param-direct: the param slot should reuse x
+        // with xor reg/mov reg16/dword store as orig.
+        __forceinline void WriteShortT(unsigned short var)
+        {
+            bs.Write44C((char *)&var, 16, 1);
+        }
     } frame;
     int &x = frame.x;
     CByte44C &b = frame.b;
@@ -2307,9 +2341,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // ushort lvalue should widen xor reg/mov reg16/
         // dword store at x as orig, unlike the plain
         // member word store / value copy.
-        unsigned short &w = frame.w;
-        w = m_0;
-        bs.Write44C((char *)&w, 16, 1);
+        frame.WriteShortT(m_0); // B19R8: param-direct, see frame
     }
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
@@ -2350,9 +2382,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // ushort lvalue should widen xor reg/mov reg16/
         // dword store at x as orig, unlike the plain
         // member word store / value copy.
-        unsigned short &w = frame.w;
-        w = m_a4;
-        bs.Write44C((char *)&w, 16, 1);
+        frame.WriteShortT(m_a4); // B19R8: param-direct, see frame
     }
     {
         // B19R7: R6 w-into-x fixed the frame (0x11c) but
@@ -2362,9 +2392,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // ushort lvalue should widen xor reg/mov reg16/
         // dword store at x as orig, unlike the plain
         // member word store / value copy.
-        unsigned short &w = frame.w;
-        w = m_a6;
-        bs.Write44C((char *)&w, 16, 1);
+        frame.WriteShortT(m_a6); // B19R8: param-direct, see frame
     }
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
@@ -4267,7 +4295,13 @@ manual:
     // Halve the dose back to plain shadows, keeping
     // the R5 volatile-param dose (never measured
     // alone) -- expected back toward/below 1139.
-    unsigned int *count = countParam;
+    // B19R8: R7 plain shadows 1123 (orig 1139, -16);
+    // R6 both-volatile shadows overshot to 1201 (+62).
+    // Halve the dose: volatile count shadow only, out
+    // plain -- orig edi=count reload traffic at the
+    // COPYCHAR sites without the out reloads. Expected
+    // between 1123 and 1201, toward 1139.
+    unsigned int *volatile count = countParam;
     char **out = outParam;
     while (*fv.format) {
         if (!*count)
@@ -4519,6 +4553,15 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // {ld; digits} inverted it. Restore {digits; ld}:
     // digits should drop to ebp-0x30 and the frame
     // grow toward orig 0x5c.
+    // B19R8: R7 {digits;ld} order inert size (1021,
+    // -7). Orig layout: scalars lowest, then savedPd
+    // [ebp-0x34], digits [ebp-0x30], ld above -- declare
+    // the savedPd slot struct BEFORE fr so slot order
+    // matches (sp was after fr, pushing digits high /
+    // frame 0x54 vs orig 0x5c). Assignment stays below.
+    struct {
+        char *savedPd;
+    } sp;
     struct {
         char digits[25];
         CLd12_44D ld;
@@ -4537,10 +4580,7 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // 1028, +18). Halve the dose: slot-struct savedPd
     // (orig slot [ebp-0x34] home) without volatile
     // reload traffic at every assignment site.
-    struct {
-        char *savedPd;
-    } sp;
-    char *&savedPd = sp.savedPd;
+    char *&savedPd = sp.savedPd; // B19R8: sp declared above fr
     savedPd = pd;
     // B19R6: p born after pd (see head note) -- orig
     // p=edi / pd=esi homes.

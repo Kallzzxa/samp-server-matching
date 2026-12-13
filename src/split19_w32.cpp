@@ -207,7 +207,24 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
             // the short-lived v may claim shrink-
             // wrapped esi for v, freeing ecx for arr
             // instead of a callee-saved arr.
-            arr[i] = 11 - i;
+            // B19R8: volatile-pointee store in loop 2
+            // only (goto loop R7 obj 77 vs orig 71,
+            // seats exact ecx=arr/edx=p/eax=i/esi
+            // shrink-wrapped, but 11-i strength-
+            // reduced: mov esi,11 / sub esi,eax peeled
+            // + jmp/lea pad, then store / dec eax /
+            // inc esi; orig recomputes mov esi,11 /
+            // sub esi,eax at the loop head every
+            // iteration). A volatile store is an
+            // observable access the induction-variable
+            // optimizer should not strength-reduce
+            // around, forcing the per-iteration
+            // recompute; encoding [ecx+eax*4] is
+            // unchanged. Predict -6 toward orig 71.
+            // Risk: VC still IV-reduces the value
+            // (inert 77) or reloads arr (then volatile
+            // route closed; next is i type change).
+            ((volatile int *)arr)[i] = 11 - i;
         if (--i >= 1)
             goto loop2;
     }

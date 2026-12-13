@@ -343,6 +343,23 @@ int Func00401320(CAmx29 *amx, char *hdrp)
     // 223 -> 215 vs orig 222 and seated hdr=EDI/buf=ESI,
     // orig hdr=ESI/buf=EDI; register alias should seat
     // hdr=ESI) plus goto fail12 below.
+    // B19R8: upstream amx_Init mirror (src/amx/amx.c):
+    // register buf declared FIRST as the EDI claimant
+    // (orig buf/dat2=EDI, hdr=ESI, amx=EBX; R7 register
+    // hdr alone seated hdr=EDI and twin returns placed
+    // an early short-jump epilogue, obj 215 vs orig
+    // 222), register hdr second for ESI, version check
+    // as upstream single || to a goto fail12 at the
+    // function end (orig cmp byte[ESI+6],6/jl near and
+    // cmp byte[ESI+7],8/jg near to the end block),
+    // flags test as upstream & AMX_FLAG_RELOC 0x8000
+    // (orig mov EAX,[EBX+0x28]/test AH,AH/jns; R7
+    // (short)<0 gave cmp word[EBX+0x28],0), defsize
+    // nametable check nested plain re-read (upstream
+    // if USENAMETABLE; R7 volatile && recheck encoded
+    // cmp [EDI+0xa],CX). Expect hdr=ESI, near jl/jg,
+    // size 215 -> ~222.
+    register char *buf;
     register char *hdr = hdrp;
     // B19R3: no hoisted buf decl (R2 buf-only hoist still
     // obj 223 vs orig 222, R1 buf+dat2 hoist 215 -> 223;
@@ -352,7 +369,7 @@ int Func00401320(CAmx29 *amx, char *hdrp)
     // +1 byte to drop).
     // B18R13: low-word sign test (orig mov EAX,[EBX+0x28] /
     // test AH,AH / jns; & 0x8000 form obj 223 vs orig 222).
-    if ((short)amx->m_28 < 0)
+    if (amx->m_28 & 0x8000)
         return 0x16;
     if (*(unsigned short *)(hdr + 4) != 0xf1e0)
         return 0x11;
@@ -375,10 +392,8 @@ int Func00401320(CAmx29 *amx, char *hdrp)
     // 215 vs orig 222; R5 twin returns alone were 223
     // with hdr=EDI -- register hdr seating ESI should
     // drop the extra byte, twin returns cross-jump).
-    if (hdr[6] < 6)
-        return 0x12;
-    if (hdr[7] > 8)
-        return 0x12;
+    if (hdr[6] < 6 || hdr[7] > 8)
+        goto fail12;
     {
         // Round 8: if/|| form (R7 switch widened to movzx ECX
         // and sorted cases 8 before 0x18, obj 215 vs orig 222;
@@ -403,9 +418,10 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         // Round 8: volatile re-read for the ==8 recheck (orig
         // cmp AX,0x18 je recheck cmp AX,8 jnz body; plain form
         // obj 218 vs orig 222, recheck optimised away).
-        if (*(volatile unsigned short *)(hdr + 0xa) == 8 &&
-            *(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
-            return 0x11;
+        if (*(unsigned short *)(hdr + 0xa) == 8) {
+            if (*(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
+                return 0x11;
+        }
     }
     if (*(int *)(hdr + 0x18) <= 0)
         return 0x11;
@@ -421,7 +437,7 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         // only the EDI argument to 0x401240, expect
         // lea EDI,[ECX+ESI] with orig's single push EDI
         // before the hdr[8]&4 je, -1 byte).
-        char *buf = cod + hdr;
+        buf = cod + hdr;
         Func00401240(hea - cod, buf, dat - cod);
     }
     amx->m_0 = hdr;
@@ -487,6 +503,8 @@ int Func00401320(CAmx29 *amx, char *hdrp)
     amx->m_4 = 0;
     Func004010D0(amx);
     return 0;
+fail12:
+    return 0x12;
 }
 
 // 0x00403250: amx_SetString-like
@@ -759,9 +777,17 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
 // ECX,[ESP+4] at entry same-size -- volatile is forcing
 // the stack seat here, the caller shape is the lever;
 // mangling back to PAH..., see report row).
+// B19R8: upstream formatstate mirror (src/amx/amxcons.c)
+// + orig decode: width/prec positions swapped back
+// (R7 obj width=ESI/prec=EDI, orig width=EDI/prec=ESI
+// -- volatile c flipped the R6 seat prediction), c
+// plain again (volatile c put c at [ESP+8] pre-push,
+// orig mov AL,[ESP+4] first stack slot), checkdot
+// restructured below. Mangling unchanged (same type
+// sequence); anchor args swapped to match.
 __declspec(noinline) static int Func00403D30(int *state, char *sign,
-                                             int *prec, int *width,
-                                             volatile char c,
+                                             int *width, int *prec,
+                                             char c,
                                              char *fill)
 {
     // B19R6: prec/width positions swapped + volatile c
@@ -819,6 +845,16 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
     // may exhaust the register convention and push
     // state to the stack -- direct params should seat
     // all five pointers in registers as orig).
+    // B19R8: orig checkdot layout -- case 1 falls to
+    // the decpoint store UNCONDITIONALLY (orig digit
+    // jl/jg straight to mov [EBX],AL / mov [ESI],0 /
+    // mov [ECX],3), only case 2 tests '.'/',' before
+    // jumping there (orig cmp AL,'.'/je, cmp AL,','/
+    // je, mov EAX,1). R7 shared '.' test in checkdot
+    // added the test pair on the case-1 path too and
+    // obj was 208 vs orig 204. Upstream formatstate
+    // duplicates the decpoint arm per case; this
+    // shared-store form is the orig branch shape.
     switch (st) {
     case 0:
         if (c2 != '%')
@@ -845,14 +881,13 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
             *width = *width * 10 + (c2 - '0');
             return 0;
         }
+        if (c2 != '.' && c2 != ',')
+            return 1;
     checkdot:
-        if (c2 == '.' || c2 == ',') {
-            *sign = c2;
-            *prec = 0;
-            *state = 3;
-            return 0;
-        }
-        return 1;
+        *sign = c2;
+        *prec = 0;
+        *state = 3;
+        return 0;
     case 3:
         // B18R14: digit arm falls through to the shared
         // return 0 (orig case-3 digit block stores prec
@@ -1723,7 +1758,16 @@ __declspec(noinline) static int Func00406D10(int len, char *dstp,
     // plain dstp should drop it to the orig 0x10
     // a/b/c/d frame, -1 net. Mangling RAD -> PAD,
     // units row in report).
-    struct CEnc29 { int a, b, c, d; } v;
+    // B19R8: upstream uuencode mirror (src/amx/
+    // amxstring.c): int split[4]={0,0,0,0} zero-init
+    // array (orig sub ESP,0x10 frame = split homes,
+    // push EBP/mov EBP,[ESP+0x18] c home load at loop
+    // entry, d home store/reload; R7 struct v
+    // uninitialised obj 243 frame 0x14, first diff
+    // +2), ENC form uniform below, while loop. The
+    // zero-init homes should pin the 0x10 frame and
+    // drop the fifth slot.
+    int split[4] = {0, 0, 0, 0};
     // Round 5: c plain with d/c declaration order
     // (orig push EBP / mov EBP,[c home slot] at loop
     // entry, c=EBP, d in its own slot [esp+0x1c];
@@ -1760,30 +1804,34 @@ __declspec(noinline) static int Func00406D10(int len, char *dstp,
     // traffic with it).
     if (n > 0x3f)
         return 0;
+    // B19R8: ENC(x) upstream macro form for every
+    // output: ((x & 0x3f) == 0 ? 0x60 : (x & 0x3f) +
+    // 0x20), header from n directly (orig mov EAX,ESI/
+    // and EAX,0x3f header, a via ECX inverted, b/c/d
+    // jnz-add -- compiler flips per register).
     // Round 6: inverted ternary (orig and/jne to the +0x20
     // add with the 0x60 fallthrough; obj je to 0x60).
-    v.a = n & 0x3f;
-    *dst++ = (char)(v.a ? v.a + 0x20 : 0x60);
+    *dst++ = (char)((n & 0x3f) == 0 ? 0x60 : (n & 0x3f) + 0x20);
     // Round 9: guarded do-while (orig test ESI / jle exit
     // before push EBP, bottom sub ESI,3 / test ESI / jg
     // back to the byte loads; while form obj 249 vs 242).
-    if (n > 0) do {
-        v.a = s[0] >> 2;
-        v.b = s[0] << 4;
+    while (n > 0) {
+        split[0] = s[0] >> 2;
+        split[1] = s[0] << 4;
         // Round 8: nested n>2 inside n>1 (orig cmp ESI,2 /
         // lea EBP,[ECX*4] c computed on both arms, d slot
         // store only on n>2; flat ifs obj 239 vs orig 242).
         if (n > 1) {
-            v.b |= s[1] >> 4;
+            split[1] |= s[1] >> 4;
             // B18R14: c precomputed before the n > 2 test
             // (orig lea EBP,[ECX*4] before cmp ESI,2 /
             // jle outputs, or EBP,EBX s[2]>>6 only on the
             // n > 2 arm; per-arm c assignment obj 249
             // vs orig 242).
-            v.c = s[1] << 2;
+            split[2] = s[1] << 2;
             if (n > 2) {
-                v.c |= s[2] >> 6;
-                v.d = s[2];
+                split[2] |= s[2] >> 6;
+                split[3] = s[2];
             }
         }
         // Round 12: a output inverted, via ECX in orig
@@ -1791,23 +1839,21 @@ __declspec(noinline) static int Func00406D10(int len, char *dstp,
         // lea ECX,[EDX+0x20]; b/c/d and the header use
         // the jnz-add / mov 0x60 form -- unified ternary
         // for a obj 249 vs orig 242).
-        v.a &= 0x3f;
-        *dst++ = (char)(v.a == 0 ? 0x60 : v.a + 0x20);
-        v.b &= 0x3f;
-        *dst++ = (char)(v.b ? v.b + 0x20 : 0x60);
+        *dst++ = (char)((split[0] & 0x3f) == 0 ? 0x60 : (split[0] & 0x3f) + 0x20);
+        *dst++ = (char)((split[1] & 0x3f) == 0 ? 0x60 : (split[1] & 0x3f) + 0x20);
         // B19R7: masked c/d inline, no scoped temps
         // (R6 cc/dd temps obj 243 vs orig 242, frame
         // 0x14 vs orig 0x10 at +2 -- the temps take the
         // fifth frame slot; duplicated masked expr CSEs
         // to mov EAX,EBP/and EAX as orig, frame 0x10).
         if (n > 1)
-            *dst++ = (char)((v.c & 0x3f) ? (v.c & 0x3f) + 0x20 : 0x60);
+            *dst++ = (char)((split[2] & 0x3f) == 0 ? 0x60 : (split[2] & 0x3f) + 0x20);
         if (n > 2)
-            *dst++ = (char)((v.d & 0x3f) ? (v.d & 0x3f) + 0x20 : 0x60);
+            *dst++ = (char)((split[3] & 0x3f) == 0 ? 0x60 : (split[3] & 0x3f) + 0x20);
         s += 3;
         n -= 3;
         src = s;
-    } while (n > 0);
+    }
     *dst = 0;
     return 1;
 }
@@ -1926,6 +1972,18 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
         // DL instead of orig CL).
         next = str + 2;
         do {
+            // B19R8: ch reload at loop head from *src
+            // (orig mov DL,[ESI] at head AND mov
+            // DL,[ESI+1] at bottom; R7 obj had only
+            // the bottom reload, src transformed to
+            // str+2 in EDI and str seated ESI/quote
+            // DL vs orig str=EDI/src=ESI/quote=CL/
+            // ch=DL). Head reload pins src=str+1;
+            // combined with the anchor claimant below
+            // expect the EDI/ESI rotation to flip.
+            // B18R13 head reload alone was +4 in the
+            // old seats -- dose recorded.
+            ch = *src;
             // B18R13: R12 ch head-reload reverted (same-size
             // -> obj 171 vs orig 167; preload/bottom reload
             // form restored).
@@ -2047,9 +2105,19 @@ extern "C" int anchor29(void *p)
         // arg inert through R4, str seated ESI not
         // orig EDI; a live pointer variable is the
         // orig caller shape for register-arg callees).
+        // B19R8: anchor-side claimant for 0x4083a0 --
+        // keep83 live pointer declared before str83
+        // and used after the call should claim the
+        // anchor's first callee-saved seat (ESI),
+        // seating str83=EDI at the call site so the
+        // callee convention adopts str=EDI (orig test
+        // EDI,EDI/mov CL,[EDI]; R7 obj test ESI,ESI/
+        // mov DL,[ESI] through every in-callee decl
+        // order). Dummy/anchor steering lever.
+        char *keep83 = buf83 + 1;
         char *str83 = buf83;
         r += Func004083A0(str83);
-        r += str83[0];
+        r += str83[0] + keep83[0];
         int state30 = r2;
         char sign30 = (char)r3;
         int width30 = r4;
@@ -2069,7 +2137,9 @@ extern "C" int anchor29(void *p)
         char *fillp30 = &fill30;
         // B19R6: prec/width anchor args swapped to match
         // the swapped parameter positions above.
-        r += Func00403D30(statep30, signp30, precp30, widthp30,
+        // B19R8: width/prec anchor args swapped back
+        // with the parameter positions above.
+        r += Func00403D30(statep30, signp30, widthp30, precp30,
                           (char)r2, fillp30);
         r += *statep30 + *widthp30 + *precp30 + *signp30 + *fillp30;
     }

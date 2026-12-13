@@ -115,7 +115,6 @@ __declspec(noinline) static int strncntCB(const char *s, int n)
 __declspec(noinline) static void writeCharCB(CFileCB *f, char ch,
                                              int *pnumwritten)
 {
-    int result;
     if ((f->m_c & 0x40) && f->m_8 == 0) {
         (*pnumwritten)++;
         return;
@@ -130,13 +129,26 @@ __declspec(noinline) static void writeCharCB(CFileCB *f, char ch,
     // register-arg convention away from orig ch=AL/
     // stream=ECX/pnumwritten=ESI; the ternary with
     // *pnumwritten = -1 is the original source shape.
-    result = (--f->m_4 < 0)
-                 ? Helper004A53E8CB((unsigned char)ch, f)
-                 : (unsigned char)(*f->m_0++ = ch);
-    if (result == -1)
-        *pnumwritten = -1;
-    else
+    // B19R8: upstream write_char if/else form (the
+    // ternary-result form above was the last unmirrored
+    // helper body; writeStringCB if/else B19R6 was
+    // size-neutral, writeMultiCharCB if/else B19R7
+    // shrank __output code 2010 -> 2006, reverted
+    // below).  Dummy-side steering: the nested
+    // flsbuf/store arms keep result live only inside
+    // each arm, steering the register-arg convention
+    // (orig ch=AL, stream=ECX, pnumwritten=ESI) and
+    // hence the __output call sites.  Expected code
+    // back to 2010 (multi revert +4), sites closer.
+    if (--f->m_4 < 0) {
+        if (Helper004A53E8CB((unsigned char)ch, f) == -1)
+            *pnumwritten = -1;
+        else
+            (*pnumwritten)++;
+    } else {
+        *f->m_0++ = ch;
         (*pnumwritten)++;
+    }
 }
 
 // B18R5: helper parameter order follows orig register
@@ -168,14 +180,20 @@ __declspec(noinline) static void writeMultiCharCB(int *pnumwritten,
                                                   int ch, int num,
                                                   CFileCB *f)
 {
+    // B19R8: counting if/else REVERTED to the bare
+    // while loop (B19R7 dose shrank __output code
+    // 2010 -> 2006 vs orig code 2010, judged 2042
+    // with the 32 B jump table; the if/else dummy
+    // shape bought 4 bytes the orig does not have).
+    // This round's dummy dose is writeCharCB above.
     if ((f->m_c & 0x40) && f->m_8 == 0) {
         *pnumwritten += num;
-    } else {
-        while (num-- > 0) {
-            writeCharCB(f, (char)ch, pnumwritten);
-            if (*pnumwritten == -1)
-                break;
-        }
+        return;
+    }
+    while (num-- > 0) {
+        writeCharCB(f, (char)ch, pnumwritten);
+        if (*pnumwritten == -1)
+            break;
     }
 }
 
@@ -327,11 +345,21 @@ extern "C" int __crtCompareStringA(volatile int locale,
     // claim of its own.  Literal 1 lets the allocator
     // form the esi constant register itself.
     int zero = 0;
+    // B19R8: volatile pw2 (byte-temp walk B19R7 inert,
+    // obj 895 vs orig 900; volatile alloc2/flags doses
+    // likewise inert, volatile src1/src2 +7 overshoot).
+    // Orig keeps pw2 in its frame slot (-0x50: alloca/
+    // malloc stores, cmp slot,0, push slot at the
+    // second MultiByteToWideChar, CompareStringW and
+    // free sites); a plain pw2 can cache in a register
+    // across those calls and drop the push-from-slot
+    // shape (+2/site).  Bounded: wide arm only.
+    // Expected obj 895 -> ~900.
     // B18R2: declarations in reverse orig slot order
     // (pw1 [ebp-0x34], converted2 -0x38, alloc1 -0x3c,
     // result -0x40, alloc2 -0x44, wlen1 -0x48, wlen2
     // -0x4c, pw2 -0x50; converted1 is edi, no slot).
-    unsigned short *pw2;
+    unsigned short *volatile pw2;
     int wlen2;
     int wlen1;
     // B18R14: volatile alloc2 (smaller dose toward
@@ -1311,7 +1339,20 @@ extern "C" int _input(CFileCB *stream,
     int charsread;
     char doneflag;
     char buffer[352];
-    rangeset = 0;
+    // B19R8: single volatile rangeset store (R7 exact
+    // size 3452, only 4 byte diffs: +0x18 xor esi,esi
+    // vs orig xor eax,eax, +0x1a/+0x20/+0x26 mov
+    // [slot],esi vs orig mov [slot],eax -- the first
+    // three entry zero stores coalesce into the esi
+    // ch-claimant instead of eax; dropping register
+    // ch B19R7 did not move it).  A volatile first
+    // store cannot take the esi zero: it forces
+    // xor eax,eax / mov [rangeset],eax, and the
+    // following malloc_flag/pointer stores reuse that
+    // eax zero like orig, while ch still enregisters
+    // in esi for the loop.  Expected same size 3452,
+    // entry diffs gone.
+    *(char *volatile *)&rangeset = 0;
     malloc_flag = 0;
     pointer = 0;
     ch = 0;

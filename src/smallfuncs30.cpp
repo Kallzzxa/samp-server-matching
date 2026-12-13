@@ -700,6 +700,17 @@ struct CUnk00420800 {
 // plain static + two callers (B19R5) should restore
 // orig eax=p delivery (mov ebx,eax / mov ebp,[ebx])
 // instead of mov ebp,[esp+0x18], obj 265 vs orig 268.
+// B19R8: no source change; units.csv flag /Ob1 -> /Ob2
+// reported to coordinator (R7 obj same size 268 but
+// p still stack-delivered push ebp/mov ebp,[esp+0x18]
+// at +0x3, and every static dummy callee got only the
+// eax register arg -- 0x414e70 obj push 0x60/eax=db,
+// 0x415110 eax=-14/ecx=-1/3 pushed, tail cl=flag --
+// while orig has eax=p, eax=a1/ecx=db/edx=0x60,
+// eax=-1/ecx=-14/edx=3, dl=flag.  /Ob1 appears to
+// disable the multi-register static convention that
+// /Ob2 units 0x414fb0/0x4177f0/0x40e7c0 use; this
+// unit is the only /Ob1 row in the file).
 static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
                          int a5, int a6)
 {
@@ -1397,8 +1408,11 @@ struct CId30 {
 };
 struct CEntry0044FF40 {
     unsigned char m_0;
-    unsigned int m_1;
-    unsigned short m_5;
+    // B19R8: playerId as a whole CId30 at +1 (upstream
+    // remoteSystems[count] = remoteSystemList[index].playerId
+    // whole-struct assign; field stores out++/walking form
+    // obj 205 vs orig 213 under R7 volatile count).
+    CId30 m_id;
     char _pad[0xcb0 - 7];
     int m_cb0;
     char _pad2[4];
@@ -1411,194 +1425,60 @@ struct CUnk0044FF40 {
     char _pad2[3];
     unsigned short m_8;
     char _pad3[0x33c - 0xa];
-    CEntry0044FF40 *volatile m_33c;
-    // B19R5: top-level volatile count param (see Method).
-    unsigned char Method(CId30 *out, unsigned short *volatile count);
+    // B19R8: plain m_33c + const method + plain count
+    // (upstream RakPeer::GetConnectionList const shape;
+    // volatile m_33c/count R5-R7 obj 205-258 vs orig 213,
+    // ebp=count homing lost, count reloaded per iteration).
+    CEntry0044FF40 *m_33c;
+    unsigned char Method(CId30 *out, unsigned short *count) const;
 };
 
 unsigned char CUnk0044FF40::Method(CId30 *out,
-                                   unsigned short *volatile count)
+                                   unsigned short *count) const
 {
-    // B19R7: R6 upstream indexed mirror REGRESSED
-    // 214 -> 258 vs orig 213 (volatile m_33c base +
-    // m_33c[index] defeats strength reduction: imul
-    // index*0xcb8 + base reload per access).  Restore
-    // the pre-R6 byte-offset/walking body (obj 214,
-    // first diff +0x6) -- now combined with the R5
-    // volatile count param, which was never actually
-    // judged in that body (MISSING SYM until the RAG
-    // row landed, then R6 changed the body).  Expected
-    // back to ~214 with ebp=count seating after the
-    // guard; split guard below is the anti-hoist lever
-    // for the remaining +0x6 xor-vs-test diff.
-    // B18: list local from the guard (orig eax=m_33c live
-    // into the else-branch walk, edx=8 const there) and a
-    // return in each branch (orig duplicated pop/mov
-    // [ebp],bx epilogues; merged form obj 196 vs 213).
-    // B18R10: list local restored (orig eax=m_33c live
-    // into the else-branch walk; R9 no-list form obj 225
-    // vs orig 213, list form was 214).
-    CEntry0044FF40 *list = m_33c;
-    // B19R3: early-return guard (R2 obj 214 vs orig 213,
-    // first diff +0x6 orig test eax,eax obj xor -- the
-    // xor ebx zeroing hoisted above the guard test under
-    // the positive-if nesting; orig mov eax,[ecx+0x33c] /
-    // test eax / jz tail / cmp m_4,1 / jz tail with the
-    // *count=0 tail block last, xor ebx only inside the
-    // branches).
-    // B19R7: split guard, two tests jumping to twin
-    // *count=0/return tails for cross-jump merge (orig
-    // test eax,eax/jz tail/cmp m_4,1/jz tail, xor ebx
-    // only inside branches; combined || guard hoisted
-    // the xor above the guard at first diff +0x6).
-    if (!list) {
+    // B19R8: upstream RakPeer::GetConnectionList mirror
+    // (src/raknet/Source/RakPeer.cpp): count/index declared
+    // and count=0 before the combined guard, indexed
+    // m_33c[index] access, remoteSystems[count] whole-id
+    // assign, identical else for-loop, single shared tail
+    // *count=(ushort)count / return 0.  Dose/response:
+    // pre-R6 walking body obj 214 first diff +0x6 (xor
+    // hoisted above guard); R6 indexed+volatile m_33c
+    // regressed 258 (imul, no strength reduction); R7
+    // split guard + volatile count obj 205 (twin tails
+    // unmerged, ebp=count lost, count reload in loop).
+    // Plain member/param + upstream shape should restore
+    // orig: test eax/jz tail/cmp m_4,1/jz tail, push
+    // ebx/ebp, ebp=count, esi=out, xor ebx/edi in branch,
+    // found in count slot, edx offset walk with m_33c
+    // reloaded per iteration, duplicated epilogues from
+    // the single tail.  Mangling: const+plain count =
+    // QBEEPAUCId30@@PAG@Z, coordinator row in report.
+    int found, index;
+    found = 0;
+    if (m_33c == 0 || m_4 == true) {
         *count = 0;
         return 0;
     }
-    if (m_4 == 1) {
-        *count = 0;
-        return 0;
-    }
-    // B19R5: cnt copy dropped, count param itself
-    // top-level volatile (R4 post-guard cnt copy inert
-    // at 214 vs orig 213, first diff +0x6 orig test
-    // eax,eax obj xor: found/i zeroing still hoisted
-    // above the guard.  Orig mov eax,[ecx+0x33c] / test /
-    // jz tail / cmp m_4,1 / jz tail, then push ebx / push
-    // ebp / mov ebp,count / push esi / mov esi,out; a
-    // volatile count param must be reloaded from its
-    // slot at each use, seating ebp=count after the
-    // guard and blocking the zeroing hoist.  Top-level
-    // volatile pointer param is not mangled per R4
-    // evidence, so no units.csv row change expected).
-#define cnt count
-    {
-        // R5: found aliases the count arg slot (orig
-        // ebp=count, esi=out, edi=i, found zeroed in the
-        // count slot; R4 plain local added push ecx and
-        // shifted every slot, same size but wrong regs).
-        // R7: cnt/o copies declared before the found alias
-        // is zeroed, and o++ unconditional per found entry
-        // (orig ebp=count, esi=out, edi=i, add esi,6 after
-        // the found inc outside the found<*count store;
-        // R6 alias-first left cnt dead in EAX and o++ only
-        // inside the store branch, obj 216 vs orig 213).
-        // R8: cnt copy only, out param used directly,
-        // explicit field stores, else-branch local counter
-        // (orig ebp=count, esi=out, edi=i, found in the
-        // count slot, ebx field copy, else ebx=0 counter;
-        // R7 cnt+o copies added push ecx and homed found
-        // in EBX, obj 227 vs orig 213).
-        // R9: plain found local initialized inside the out
-        // branch (orig ebp=count, esi=out, edi=i, xor ebx
-        // after the out test, found stored to the reused
-        // count slot and inc'd via ebx reload/store; R8
-        // reference alias hoisted xor edx before the guard
-        // and inc'd memory directly, obj 206 vs orig 213).
-        // B18R2: count param used directly (orig ebp=count,
-        // movzx ebx,word [ebp] in loop; cnt copy extra home).
-        // R5: found aliases the count arg slot + current
-        // do-while (orig found at [esp+0x18]=count slot,
-        // ebx reload/inc/store, duplicated epilogues;
-        // plain found + do-while obj 195 vs orig 213).
-        // B18R6: found accessed through the count slot at
-        // every use, no reference alias (orig found at
-        // [esp+0x18]=count slot, ebx reload/inc/store per
-        // entry and movzx ebx,word [ebp] for the limit;
-        // the alias was promoted to a register and the
-        // epilogues merged, obj 185 vs orig 213).
-        if (out) {
-            // B18R7: volatile found local + volatile m_33c
-            // (orig found reload/inc/store in the count
-            // slot, m_33c reloaded per iteration, duplicated
-            // epilogues; count-slot alias form obj 185 vs
-            // orig 213).
-            // B18R8: i/off declared before found (orig xor
-            // ebx/xor edi/cmp m_8,di/store found, edx zeroed
-            // after the precheck; found-first obj 214/213).
-            volatile int found = 0;
-            // Orig increments out only inside the
-            // found<*count store branch (add esi,6 before
-            // the found inc), with ebp=count, esi=out and
-            // found in the count arg slot.  out++ outside
-            // the if kept out/count on the stack.
-            // B18R3: explicit byte-offset induction (orig
-            // edx offset += 0xcb8, e=m_33c reloaded + edx
-            // each iteration, edi=i; &m_33c[i] strength-
-            // reduced to a walking pointer, obj 196 vs
-            // orig 213).
-            // R4: pre-checked do-while both branches (orig
-            // cmp word m_8,di / jbe shared epilogue, loop
-            // tail movzx m_8 / inc edi / add edx,0xcb8 /
-            // cmp edi,eax / jl; else dec ecx / jnz;
-            // for-loop form obj 195 vs orig 213).
-            // B18R11: while loop (orig cmp word m_8,di /
-            // jbe shared epilogue precheck, loop tail
-            // movzx m_8 / inc edi / add edx,0xcb8 / cmp
-            // edi,eax / jl; prechecked do-while obj
-            // 214 vs orig 213).
-            // B18R12: for loop with i/off increments in the
-            // for-tail, in that order (orig precheck cmp
-            // word m_8,di / jbe, tail movzx m_8 / inc edi /
-            // add edx,0xcb8 / cmp edi,eax / jl, lea esp,
-            // [esp] loop alignment; while form obj 214/213,
-            // for form predated volatile found/list local).
-            // B18R13: i/off declared in the for-init (orig
-            // xor ebx/xor edi, cmp word m_8,di, store found
-            // to the count slot, jbe epilogue, xor edx;
-            // i/off declared before found obj 214 vs 213).
-            for (int i = 0, off = 0; i < m_8;
-                 i++, off += (int)sizeof(CEntry0044FF40)) {
-                CEntry0044FF40 *e =
-                    (CEntry0044FF40 *)((char *)m_33c + off);
-                if (e->m_0 && e->m_cb0 == 8) {
-                    if (found < *cnt) {
-                        // B18R14: whole-id assignment (orig
-                        // ebx=[eax+1]/[esi]=ebx, ax=[eax+5]/
-                        // [esi+4]=ax; field stores obj 214
-                        // vs orig 213).
-                        // B19R1: field stores restored
-                        // (whole-id obj 215 vs orig 213;
-                        // field stores were 214) combined
-                        // with the else-branch while form
-                        // below.
-                        out->m_0 = e->m_1;
-                        out->m_4 = e->m_5;
-                    }
-                    found++;
-                    out++;
+    if (out) {
+        for (found = 0, index = 0; index < m_8; ++index) {
+            if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
+                if (found < *count) {
+                    out[found] = m_33c[index].m_id;
                 }
+                ++found;
             }
-            *cnt = (unsigned short)found;
-            return 0;
-        } else {
-            CEntry0044FF40 *e = list;
-            int n = 0;
-            int i = m_8;
-            // B19R1: while form (orig movzx ecx,m_8 /
-            // xor ebx / test ecx / jle epilogue, mov
-            // edx,8, loop dec ecx / jnz; if+do-while
-            // form obj 215 vs orig 213).
-            // B19R2: if+do-while restored, field stores
-            // retained (whole-id+do-while was 215,
-            // field+while 214 vs orig 213; field+
-            // do-while combo untested, orig tail is
-            // dec ecx / jnz with jle precheck).
-            if (i > 0) {
-                do {
-                    if (e->m_0 && e->m_cb0 == 8) {
-                        n++;
-                    }
-                    e++;
-                } while (--i);
+        }
+    } else {
+        for (found = 0, index = 0; index < m_8; ++index) {
+            if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
+                ++found;
             }
-            *cnt = (unsigned short)n;
-            return 0;
         }
     }
+    *count = (unsigned short)found;
+    return 0;
 }
-
-#undef cnt
 
 // ---- 0x004504d0: create Huffman object (virtual dispatch, EH) ----
 struct CNew30 {
@@ -2270,13 +2150,25 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // read, first diff +0xc early edx/si loads.
         // Named id + volatile ushort should restore
         // +2 and keep the word load late in bx).
+        // B19R8: id field assigns moved INTO the call as
+        // a comma expression at the id argument slot
+        // (R7 named-id-before-call same size 174 but id
+        // dword/word loaded FIRST, edx/si, ebx shuttle,
+        // a2 fields late, [ebx+4]=si last; orig pushes
+        // a12..a8 via edi, ebx=a6, edx=[a2]/eax=[a2+0xc],
+        // sub esp,8 id via edi=esp, bx=a7 word, then
+        // edi pushes a5/a4/a3, push edx/eax/a1.  Right-
+        // to-left argument evaluation should interleave
+        // the id build between the tail pushes and the
+        // a5..a1 pushes exactly as orig; ctor temporary
+        // R4/R6 gave 172, comma form untested).
         CId30 id;
-        id.m_0 = *(volatile unsigned int *)&a6;
-        id.m_4 = *(volatile unsigned short *)&a7;
         return V21(*(volatile int *)&a1, ((CArg00451910 *)a2)->m_c,
                    ((CArg00451910 *)a2)->m_0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
-                   *(volatile int *)&a5, id,
+                   *(volatile int *)&a5,
+                   (id.m_0 = *(volatile unsigned int *)&a6,
+                    id.m_4 = *(volatile unsigned short *)&a7, id),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);
@@ -2305,12 +2197,17 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // sub esp,8 id via eax=esp, esi=a6 loaded after
         // the a12 push, si=a7 word late).
         // B19R7: named id local here too (see above).
+        // B19R8: comma-expression id build here too
+        // (orig eax shuttle pushes a12..a8, esi=a6,
+        // sub esp,8 id via eax=esp, si=a7 word, then
+        // eax pushes a5/a4/a3; R7 obj loaded eax=a6/
+        // dx=word first with edi shuttle).
         CId30 id;
-        id.m_0 = *(volatile unsigned int *)&a6;
-        id.m_4 = *(volatile unsigned short *)&a7;
         return V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
-                   *(volatile int *)&a5, id,
+                   *(volatile int *)&a5,
+                   (id.m_0 = *(volatile unsigned int *)&a6,
+                    id.m_4 = *(volatile unsigned short *)&a7, id),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);

@@ -564,27 +564,54 @@ int Func00404910(void *volatile amx, void *nodep)
 // strchr are the sunk plain-form shapes.
 int Func00404DF0(void *amx, void *nodep)
 {
+    // B19R8: upstream Pawn AMX n_sendpacket mirror
+    // (src/amx/amxdgram.c, read-only): decl order
+    // cstr/host/ptr/port, amx_StrParam macro block
+    // with its own amx_cstr_/amx_length_ locals,
+    // host && (ptr=strchr) && isdigit(ptr[1]) chain,
+    // *ptr++ = 0 post-increment form, size as
+    // params[2] * 4 (sizeof cell).  R7 flattened
+    // plain form (node/cell/len/port/cell2/buf,
+    // colon local in-block, *colon=0 + atoi(colon+1),
+    // <<2) shrank obj 211 -> 208 vs orig 216.
+    // Orig evidence for the upstream shape: port
+    // dword store [ebp-8] scheduled inside the
+    // first GetAddr setup, lea ebx,[edi+1] before
+    // the isdigit call with push ebx / mov
+    // byte[edi],0 / atoi (the *ptr++ materialises
+    // ebx=colon+1 early), buf=ESI, xor esi,esi
+    // nobuf tail, shl eax,2 size.  Port kept int
+    // (orig dword store/load, no movsx -- upstream
+    // short deviates).  Expect slot order + lea
+    // ebx scheduling toward 216.  Adoption
+    // candidate for coordinator: point this unit
+    // (and 0x404be0 udp_Send) at src/amx/amxdgram.c
+    // like the R7 amxcons/amxcore adoptions.
     CParams29 *node = (CParams29 *)nodep;
-    int *cell;
-    int len;
+    int *cstr;
+    char *host;
+    char *ptr;
     int port = 0x26ca;
-    int *cell2;
-    char *buf;
-    Helper00403100(amx, node->m_4, &cell);
-    Helper00403100(amx, node->m_c, &cell2);
-    Helper004031D0((int)cell2, &len);
-    if (len > 0 && (buf = (char *)_alloca(len + 1)) != 0) {
-        char *colon;
-        Helper00403350(buf, (int)cell2, 0, len + 1);
-        colon = Helper0049F8C0(buf, ':');
-        if (colon && Helper0049F7F5((signed char)colon[1])) {
-            *colon = 0;
-            port = Helper0049F7F0(colon + 1);
-        }
-    } else {
-        buf = 0;
+    Helper00403100(amx, node->m_4, &cstr);
+    {
+        int *amx_cstr_;
+        int amx_length_;
+        Helper00403100(amx, node->m_c, &amx_cstr_);
+        Helper004031D0((int)amx_cstr_, &amx_length_);
+        if (amx_length_ > 0 &&
+            (host = (char *)_alloca(amx_length_ + 1)) != 0)
+            Helper00403350(host, (int)amx_cstr_, 0,
+                           amx_length_ + 1);
+        else
+            host = 0;
     }
-    return Dummy00404BE0(buf, port, cell, node->m_8 << 2) > 0;
+    if (host && (ptr = Helper0049F8C0(host, ':')) != 0 &&
+        Helper0049F7F5(ptr[1])) {
+        *ptr++ = 0;
+        port = Helper0049F7F0(ptr);
+    }
+    return Dummy00404BE0(host, port, cstr,
+                         node->m_8 * 4) > 0;
 }
 
 

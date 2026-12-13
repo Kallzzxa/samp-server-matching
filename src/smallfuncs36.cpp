@@ -1471,6 +1471,22 @@ __declspec(noinline) static void *Func004A974D(
     // can sink below the param loads, while the
     // volatile read feeding the result slot store
     // sequences at the declaration).
+    // B19R8: result declared FIRST, before frameBuf/
+    // flag/saved* (R7 comma flag=0 in initializer inert:
+    // exact size 452, first diff +0xd, obj mov edi,
+    // [ebp+0xc] / mov esi,[ebp+8] / and flag,0 ahead of
+    // mov ebx,ecx; result-before-filter-temps R6, decl
+    // slot-order, barrier, volatile params/result,
+    // register param hints, optimize a/w-off all inert).
+    // Result was declared after six other locals; first
+    // declaration raises its allocator priority above
+    // the pCatch/pExcept homes so the volatile est read
+    // claims ebx before the edi/esi param loads, as in
+    // orig mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,
+    // [ebp+8] / mov [ebp-0x20],ebx. flag=0 is a plain
+    // statement after the declarations below. EH shape
+    // and mangling unchanged; slot-shift risk noted.
+    register void *result = est;
     char frameBuf[8];
     // Rounds 6-8 (flag-at-declaration, result-first
     // assignment, estSaved copy) all scheduled the edi/esi
@@ -1552,9 +1568,9 @@ __declspec(noinline) static void *Func004A974D(
     // (mov ebx,ecx / mov edi,[ebp+0xc] / mov
     // esi,[ebp+8] / mov [ebp-0x20],ebx).  EH
     // shape, slots and mangling unchanged.
-    register void *result = (flag = 0, est);
     int excFlag;
     CExcept36 *excTmp;
+    flag = 0; // B19R8: plain statement, see result above
     savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
     saved7c = Helper004A577D()->m_7c;

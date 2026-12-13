@@ -698,11 +698,24 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // every placement; as a comma assignment
         // inside the argument it is sequenced with
         // the or, not interleaved by the scheduler.
-        CNode0040FDA0 *child;
-        Walk0040FDA0((child = node->m_8,
-                      _ReadWriteBarrier(), flag |= 1,
-                      child),
-                     node->m_w20 = value);
+        // B19R8: named child as its own statement +
+        // barrier BEFORE the flag or, plain call
+        // (R7 live comma assignment split the RMW
+        // again, obj 52 vs orig 47; every named-
+        // child placement split mov cl/or cl/mov
+        // because the scheduler interleaved the
+        // RMW around the child load).  The barrier
+        // forbids that interleaving: child load
+        // completes first (orig mov eax,[esi+8]),
+        // then the reference or must emit whole
+        // (or byte ptr [esi+2],1), then push edi /
+        // push eax / mov [esi+20],di / call.
+        // Barrier+named-child+statement-or is
+        // untried (R6 barrier sat in a dead comma).
+        CNode0040FDA0 *child = node->m_8;
+        _ReadWriteBarrier();
+        flag |= 1;
+        Walk0040FDA0(child, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }
@@ -2386,7 +2399,19 @@ void Free00410150(register int *p)
         // of the cursor transform.  Register
         // count/i in the p[i-1] form is untried
         // (R6 register trio sat on the base form).
-        register int count = p[-1];
+        // B19R8: register count REVERTED to plain,
+        // register i kept alone (R7 register count+i
+        // exact size 66 but prologue flipped: obj
+        // push esi / test esi vs orig push edi / mov
+        // edi,[esp+8] / test edi / push ebx / mov
+        // ebx,[edi-4] -- the boosted count claimant
+        // displaced p from edi).  R5 plain count+i
+        // had the orig prologue but cursor/count-
+        // down loop; register i alone should pin
+        // i=esi indexed [edi+esi*4] while p=edi and
+        // plain count=ebx seat by live range in
+        // orig push order edi/ebx/esi.
+        int count = p[-1];
         register int i;
         for (i = 1; i < count; i++) {
             if (p[i - 1]) {

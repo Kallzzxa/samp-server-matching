@@ -1003,24 +1003,31 @@ bool CRakPeer::RunUpdateCycle()
                 bytes = (bits + 7) >> 3;
             }
 
-            // Round 6: R5 plain packetId local (obj 4789
-            // vs orig 4780, +9; R4 macro was 4783) -- the
-            // plain local likely takes a stack slot with
-            // store/reloads, while orig has cl only, no
-            // slot (0x459009 mov cl,[eax], cmp cl,imm at
-            // every dispatch test, state in edx from
-            // 0x458ffc). Fresh lever: register hint on
-            // packetId, state-then-packetId order kept,
-            // targeting cl-resident with no slot store.
-            // Predicted 4789 -> ~4783 if the slot goes.
-            state = remote->m_cb0;
-            register unsigned char packetId =
-                (unsigned char)data[0];
+            // B19R8: upstream dispatch shape -- no
+            // state/packetId locals, direct
+            // remote->m_cb0 and (unsigned char)
+            // data[0] tests as in RakPeer::
+            // RunUpdateCycle (src/raknet, read-only).
+            // Every local form plateaued obj 4789 vs
+            // orig 4780 (plain packetId R5, register
+            // R6, macro regressed, state-then-
+            // packetId order kept throughout).  Orig
+            // mov edx,[edi+0xcb0] / cmp edx,6 / mov
+            // cl,[eax] at 0x458ffc is exactly the CSE
+            // of the direct member/data tests with
+            // no slot home for either value; the
+            // named locals force slot claims the
+            // upstream shape never makes.  Earlier
+            // failure-branch state uses unchanged.
+            // EH scopes unchanged (no EH object
+            // added/removed).  Expect the +9 slot/
+            // reload overhead to move; risk dispatch
+            // register reshuffle.
 
-            if (state == 6) {
-                if (packetId == 0x0b) {
+            if (remote->m_cb0 == 6) {
+                if (((unsigned char)data[0]) == 0x0b) {
                     Method00457E80(remote, id, data, bytes);
-                } else if (packetId == 0x0c) {
+                } else if (((unsigned char)data[0]) == 0x0c) {
                     if (!Method00450820(data, bytes, id)) {
                         Method004564D0(id, 0, 1, 0);
                         V25(V46(id),
@@ -1030,15 +1037,15 @@ bool CRakPeer::RunUpdateCycle()
                 goto free_data;
             }
 
-            if (packetId == 0x0b) {
-                if (state != 8)
+            if (((unsigned char)data[0]) == 0x0b) {
+                if (remote->m_cb0 != 8)
                     Method00457E80(remote, id, data, bytes);
                 goto free_data;
             }
 
-            if (packetId == 0x1e && bytes == 7) {
+            if (((unsigned char)data[0]) == 0x1e && bytes == 7) {
                 // Connection request accepted.
-                if (!(state == 5 || state == 7 ||
+                if (!(remote->m_cb0 == 5 || remote->m_cb0 == 7 ||
                       id.Equal(&m_234)))
                     goto free_data;
                 remote->m_cb0 = 8;
@@ -1061,7 +1068,7 @@ bool CRakPeer::RunUpdateCycle()
                 continue;
             }
 
-            if (packetId == 9 && bytes == 9) {
+            if (((unsigned char)data[0]) == 9 && bytes == 9) {
                 // Connected pong: update ping statistics.
                 unsigned int sendTime;
                 unsigned int recvTime;
@@ -1098,7 +1105,7 @@ bool CRakPeer::RunUpdateCycle()
                 continue;
             }
 
-            if (packetId == 6 && bytes == 5) {
+            if (((unsigned char)data[0]) == 6 && bytes == 5) {
                 unsigned int value;
                 CBitStream bs(data, 5, 0);
                 bs.IgnoreBits(8);
@@ -1120,16 +1127,16 @@ bool CRakPeer::RunUpdateCycle()
                 continue;
             }
 
-            if (packetId == 0x20) {
+            if (((unsigned char)data[0]) == 0x20) {
                 remote->m_cb0 = 3;
                 goto free_data;
             }
 
-            if (packetId == 0x11) {
+            if (((unsigned char)data[0]) == 0x11) {
                 goto free_data;
             }
 
-            if (packetId == 0x0a) {
+            if (((unsigned char)data[0]) == 0x0a) {
                 Method00456240(id, 1);
                 goto free_data;
             }
@@ -1142,7 +1149,7 @@ bool CRakPeer::RunUpdateCycle()
             // restored in both branches, back to the 4789
             // shape. Fresh -9 lever is the rel local at
             // the remote-loop head above.
-            if (packetId == 0x29) {
+            if (((unsigned char)data[0]) == 0x29) {
                 remote->m_784.Reset();
                 remote->m_784.Write2(data + 1, bytes - 1);
                 packet = Alloc0044FD70(bytes, (int)data);
@@ -1154,12 +1161,12 @@ bool CRakPeer::RunUpdateCycle()
                 continue;
             }
 
-            if (packetId == 0x0f && bytes == 0x39) {
+            if (((unsigned char)data[0]) == 0x0f && bytes == 0x39) {
                 Method004583F0(remote, data);
                 goto free_data;
             }
 
-            if (packetId == 0x10 && bytes == 0x35) {
+            if (((unsigned char)data[0]) == 0x10 && bytes == 0x35) {
                 // Security handshake: SHA1 of address + key must
                 // match, then RSA-decrypt the session key.
                 CSha1 sha;
@@ -1193,14 +1200,14 @@ bool CRakPeer::RunUpdateCycle()
                 continue;
             }
 
-            if (packetId == 0x17 && bytes == 1) {
+            if (((unsigned char)data[0]) == 0x17 && bytes == 1) {
                 goto free_data;
             }
 
-            if (packetId == 0x22 && bytes == 13) {
+            if (((unsigned char)data[0]) == 0x22 && bytes == 13) {
                 // Connection request.
-                bool allow = state == 5 || state == 4 || m_dc4;
-                bool isState5 = (state == 5);
+                bool allow = remote->m_cb0 == 5 || remote->m_cb0 == 4 || m_dc4;
+                bool isState5 = (remote->m_cb0 == 5);
                 if (!allow) {
                     Method00455B00(id, 1, 0);
                     goto free_data;
@@ -1245,7 +1252,7 @@ bool CRakPeer::RunUpdateCycle()
                 continue;
             }
 
-            if (packetId < 0x14) {
+            if (((unsigned char)data[0]) < 0x14) {
                 goto free_data;
             }
 

@@ -119,8 +119,22 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // the copy arm below early-returns 1, freeing
     // eax and leaving the copies to edx after the
     // flag store.  Volatile t kept.
-    register volatile int retval = 0;
+    // B19R8: dose trim on the volatile retval
+    // overshoot (B19R7 obj 163 -> 172 vs orig 166,
+    // +6 over; first byte push ecx vs orig mov
+    // dl,[ecx+0x96]).  Two trims, volatile retval
+    // kept: (1) flag declared/initialised BEFORE
+    // retval, restoring the orig entry order (flag
+    // load in DL first, then the retval zero home);
+    // R5 retval-first was inert on plain retval but
+    // with the volatile slot it puts push ecx ahead
+    // of the flag load.  (2) 12-byte struct vec copy
+    // in the copy arm below instead of int-tmp
+    // copies (struct copy was -4 vs int copies in
+    // the plain forms, 159 vs 163).  Expected
+    // 172 -> ~166.
     unsigned char flag = m_96;
+    register volatile int retval = 0;
     // B18R7: plain retval + plain float field copies
     // (register retval + struct copy R5 and explicit
     // retval=0 else R6 both 159/166, memcpy R4 159,
@@ -204,9 +218,9 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // xor esi,esi, mov eax,esi tail); spelling
             // the copies as int assignments forces that
             // dword form instead of x87 float copies.
-            *(int *)&m_3a = *(int *)&m_86;
-            *(int *)&m_3e = *(int *)&m_8a;
-            *(int *)&m_42 = *(int *)&m_8e;
+            // B19R8: struct vec copy (trim (2) above).
+            struct CVecB19R8 { float v[3]; };
+            *(CVecB19R8 *)&m_3a = *(CVecB19R8 *)&m_86;
             // B19R7: literal early return 1 (orig mov
             // eax,1 between the third copy load and
             // store, pop esi / ret 4; retval esi stays

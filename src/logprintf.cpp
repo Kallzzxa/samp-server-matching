@@ -174,8 +174,22 @@ double GetElapsedTime()
     // vs steady (prev loaded), so the subtraction
     // cannot tail-merge across the guard; expected
     // +8 duplicated tail.  Perf branch untouched.
-    double prev = prev_time;
-    return (prev_time = cur_sec, cur_sec - prev);
+    // B19R8: reversed subtraction, result local born
+    // as prev_time - cur_sec, store after (R7 prev
+    // copy + cur-prev overshot 264 -> 280 vs orig
+    // 272: store sequenced before the subtraction
+    // added fxch/fsub/fxch/fstp st0 on both tails).
+    // Orig fld order is fld prev_time / fld st1
+    // (cur) / fsubp st1 (= prev - cur) / fxch /
+    // fstp prev_time, duplicated on init (fld st0 /
+    // fld st1 form) and steady paths -- the source
+    // expression is prev - cur with the prev_time
+    // store after, cur kept under the result.
+    // Predict -8 from 280 to orig 272, tails flip
+    // to orig form.  Perf branch untouched.
+    double result = prev_time - cur_sec;
+    prev_time = cur_sec;
+    return result;
 }
 
 // 0x00492380

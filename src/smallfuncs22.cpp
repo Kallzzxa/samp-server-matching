@@ -389,7 +389,17 @@ struct CStrBase00481450 {
         // store the spill crosses, should seat it first;
         // cap-plain/size-volatile is untried, both-
         // volatile was R4).  Sole caller: m_10/m_2c here.
-        m_cap = fifteen;
+        // B19R8: both stores volatile, on top of the
+        // zero/fifteen register claimants (orig xor ebx,
+        // mov eax,15, cap store, size store, spill/state,
+        // buf[0]; R7 size-only volatile pinned size ahead
+        // of cap and let the spill cross cap at +0x24,
+        // R6 cap-only let the spill cross size, both-
+        // volatile in R4 predates the claimants and sank
+        // the xor -- claimants + both-volatile should
+        // seat xor/mov15/cap/size in orig order with the
+        // spill behind both pinned stores).
+        *(volatile unsigned int *)&m_cap = fifteen;
         *(volatile unsigned int *)&m_size = zero;
     }
 };
@@ -1097,6 +1107,21 @@ struct CUnk004844B0 {
         *(volatile int *)&b.i = (int)(fabs(b.f) * 65535.0);
         return (char *)&b.i;
     }
+    // B19R8: magnitude helper taking the float itself
+    // (RakNet WriteNormQuat shape: sign bits, then
+    // Write((unsigned short)(fabs(x)*65535)) per axis;
+    // orig push 1 / push 0x10 / mov ecx,esi, then the
+    // b-slot store, lea/push it; R7 comma+pointer store
+    // still landed between push 1 and push 0x10 at
+    // +0x90 -- computing the magnitude inside the
+    // inlined helper puts its temp in the b slot and
+    // the inner Write arg setup ahead of the store).
+    // Sole caller: first magnitude in Wrap below.
+    __forceinline void WriteMag(float f)
+    {
+        int v = (int)(fabs(f) * 65535.0);
+        Write((char *)&v, 16, 1);
+    }
     void Wrap(float a, CMag004844B0 b, float c, float d);
 };
 
@@ -1188,20 +1213,10 @@ void CUnk004844B0::Wrap(float a, CMag004844B0 b, float c, float d)
     // 0x10, same size -- right-to-left evaluation
     // should push both constants before the comma
     // assignment in the first argument runs).
-    {
-        register int mag = (int)(fabs(b.f) * 65535.0);
-        // B19R7: store through a named pointer local in
-        // the comma first argument (orig push 1 / push
-        // 0x10 / mov ecx,esi, then b-slot store, lea/push
-        // it; R6 direct b.i comma store still landed
-        // between push 1 and push 0x10 at +0x90, same
-        // size -- an indirect store through bp is an
-        // alias barrier against the esp pushes and
-        // should sink behind both; bp itself should
-        // fold to the lea).
-        int *bp = &b.i;
-        Write((*bp = mag, (char *)bp), 16, 1);
-    }
+    // B19R8: first magnitude through WriteMag(float)
+    // above (R7 comma+pointer store still landed
+    // between push 1 and push 0x10 at +0x90, same size).
+    WriteMag(b.f);
     // Batch 18 R5: writes 2/3 also through the b-slot mag
     // reference (orig lea ecx/edx,[esp+0x14] = b slot after
     // push 1/0x10, push lea, mov ecx,esi, then the mag store
@@ -1338,13 +1353,16 @@ void CUnk00487730::Wrap()
         // colors at +0x4b/+0x50, same size -- decl
         // order steers coloring independently of the
         // load order, split decl/assign is untried).
-        int x;
-        int y;
-        int z;
-        z = m_2ff3.m_8;
-        x = m_2ff3.m_0;
-        y = m_2ff3.m_4;
-        m_84.m_8 = m_2cfd.m_8 = z;
+        // B19R8: whole-vector local copy, stores read
+        // from it z-first (orig loads 2ffb/2ff3/2ff7
+        // into ECX/EDX/EAX, z pair, push 0/mov ecx,esi,
+        // x/y pairs; R7 decl x/y/z + assign z/x/y still
+        // loaded x first and rotated colors at
+        // +0x4b/+0x50, same size -- a struct copy lets
+        // the allocator color by first store use, z in
+        // ECX, instead of by load declaration order).
+        CVec00487730 v = m_2ff3;
+        m_84.m_8 = m_2cfd.m_8 = v.m_8;
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
         // for Method00484290 hoists between the z pair and
@@ -1404,10 +1422,10 @@ void CUnk00487730::Wrap()
         // 84/88/2cfd/2d01, call after m_3022/m_2cf9, no
         // ecx reload for the second call; call before
         // both pairs in R13 stayed same-size mismatch).
-        m_84.m_0 = x;
-        m_84.m_4 = y;
-        m_2cfd.m_0 = x;
-        m_2cfd.m_4 = y;
+        m_84.m_0 = v.m_0; // B19R8: struct copy, see above
+        m_84.m_4 = v.m_4;
+        m_2cfd.m_0 = v.m_0;
+        m_2cfd.m_4 = v.m_4;
         m_3022 = 0;
         m_2cf9 = 1;
         Method00484290(0); // B19R6: see load comment above
@@ -1460,7 +1478,12 @@ struct CPool00483AA0 {
         }
         return m_3f54[idx];
     }
-    void Method00467860(int id, unsigned short playerid);
+    // B19R8: int playerid, matching the callee's own
+    // units.csv signature ?Wrap@CUnk00467860@@QAEXHH@Z
+    // (orig xor ecx / mov cx,[esi+0x2d53] / push ecx /
+    // mov ecx,ebp / push ebx; the ushort dummy + pid
+    // local pushed ebx ahead of mov ecx at +0x94).
+    void Method00467860(int id, int playerid);
 };
 
 struct CNet00483AA0 {
@@ -1473,12 +1496,18 @@ struct CNet00483AA0 {
 extern CNet00483AA0 *g_pNet00483AA0;
 
 struct CSub00483AA0B {
-    void Method0046C0A0(int id, int playerid);
+    // B19R8: int return, matching ?Wrap@CUnk0046C0A0@@
+    // QAEHHH@Z in units.csv (see Method00467860 above).
+    int Method0046C0A0(int id, int playerid);
 };
 
 struct CSub00483AA0A {
     int m_0;
-    void Method0046ECA0(int id, int playerid);
+    // B19R8: int return, matching ?Wrap@CUnk0046ECA0@@
+    // QAEHHH@Z in units.csv (orig push eax / mov
+    // ecx,ebx / push edi at the second notify site;
+    // void dummy pushed edi ahead of mov ecx, +0xd1).
+    int Method0046ECA0(int id, int playerid);
 };
 
 #pragma pack(push, 1)
@@ -1557,8 +1586,14 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // mov cx,pid / push ecx / mov ecx,pool / push id;
     // field-form pid in R1 scheduled mov ecx,pool after
     // both pushes, same size).
-    unsigned short pid = m_2d53;
-    pool.Method00467860(id, pid);
+    // B19R8: field-form pid again, now with the int
+    // playerid dummy above (orig xor ecx / mov
+    // cx,[esi+0x2d53] / push ecx / mov ecx,ebp / push
+    // ebx; field form in R1 was only tried with the
+    // ushort dummy, and the pid local kept mov ecx
+    // after both pushes at +0x94 -- the int conversion
+    // load chain should seat mov ecx between pushes).
+    pool.Method00467860(id, m_2d53);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2160,7 +2195,17 @@ CPair00482A60 CUnk00482A60::Wrap(int *volatile key)
     // for the decrement, 189 vs 185 -- a named pp
     // live across the branch should seat the lea
     // ahead of the jne and share it).
-    CIter00482A60 *pp = &where;
+    // B19R8: pp local dropped, first insert assigned
+    // into p below and decrement through p (orig one
+    // lea ecx,&p before the jne shared as insert sret
+    // and decrement this, first-insert block 4 bytes
+    // shorter than obj at the +0x46 jz displacement;
+    // R7 for-form descent fixed the prefix to +0x46
+    // but pp kept &p live as a named pointer, so the
+    // insert sret took a separate temp lea -- with
+    // p = _Insert(...) the sret is &p itself and both
+    // branches share the hoisted lea, faithful
+    // _Tree::insert _P slot reuse).
     if (left) {
         // Batch 18 R7: pp dummy dropped (orig one lea
         // ecx,&p shared as first-insert sret and decrement
@@ -2174,10 +2219,10 @@ CPair00482A60 CUnk00482A60::Wrap(int *volatile key)
             // also reuses &p; R7 assign-into-p first +
             // temp second duplicated the lea and used the
             // left slot for the first sret, 189 vs 185).
-            return CPair00482A60(Method004828B0(1, parent, k).m_0,
-                                 1, 0, 0); // B19R6: node pair
+            p = Method004828B0(1, parent, k); // B19R8: sret=&p
+            return CPair00482A60(p.m_0, 1, 0, 0);
         }
-        pp->Method00482670(); // B19R6: through pp, see above
+        p.Method00482670(); // B19R8: this=&p, see above
     }
     if (p.m_0->m_key < (unsigned int)*k) {
         // Round 7: direct temp return at the second insert
@@ -2472,24 +2517,24 @@ CUnk00483490::~CUnk00483490()
     // 229 vs 231 -- early tmp should seat the slot
     // store, volatile tail load the eax reload).
     CIterInc00483490 tmp(it);
-    if (it != m_map.m_head) {
-        do {
-            Method00482540(it->m_value);
-            if (it->m_value) {
-                operator delete((void *)it->m_value);
-                it->m_value = 0;
-            }
-            // B19R7: in-loop tmp.m_0 = it store dropped
-            // (orig one tmp slot store before the guard,
-            // ++ updates the slot, edi reloaded from it;
-            // R6 early tmp + volatile tail overshot
-            // 229 -> 233 vs orig 231 -- tmp.m_0 == it is
-            // invariant at the body head, so the store
-            // is redundant and its removal should claw
-            // back bytes toward 231).
-            tmp.Method00482610();
-            it = tmp.m_0;
-        } while (it != *(CNode00482A60 *volatile *)&m_map.m_head);
+    // B19R8: for-form body loop on top of the R6/R7
+    // early-tmp + volatile-tail shape (orig guard cmp
+    // edi,eax / jz exit, body head after it, tail
+    // reloads head/it, cmp edi,eax / jnz back; R7
+    // guard+do-while was 229 vs 231 and R6 with the
+    // in-loop tmp store overshot to 233 -- the for
+    // rotation was 232 in Batch 18 R9 before the
+    // early tmp existed, so for + early tmp should
+    // land between, adding the rotation jump/pad
+    // bytes the do-while lacks).
+    for (; it != *(CNode00482A60 *volatile *)&m_map.m_head;) {
+        Method00482540(it->m_value);
+        if (it->m_value) {
+            operator delete((void *)it->m_value);
+            it->m_value = 0;
+        }
+        tmp.Method00482610();
+        it = tmp.m_0;
     }
     m_map.ClearInline();
 }
@@ -2581,7 +2626,16 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *volatile key)
     // ksize=EBP with cmp on the kcap slot, 181 vs
     // 180 -- declaration order ksize/node/result
     // should recolor node to ebp and ksize to eax).
-    register CNode00490520 *node = m_head->m_parent;
+    // B19R8: register hints dropped on node (here) and
+    // ksize (below) -- orig push ebp at +0x6 for node,
+    // ebx/esi/edi pushed only inside the guard, ksize
+    // in EAX; R7 register ksize + register node still
+    // pushed ebx first, 181 vs 180 -- the hints claim
+    // callee-saved homes at entry, plain locals let
+    // the allocator seat node=ebp and push the rest
+    // after the isnil test, as in faithful
+    // _Tree::lower_bound (_X/_Y only at entry).
+    CNode00490520 *node = m_head->m_parent;
     // B19R5: volatile result slot on top of the R4
     // register node (orig push ebp at +0x6 for node,
     // result stored to its stack slot after the isnil
@@ -2615,7 +2669,7 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *volatile key)
         // node still pushed ebx first, 181 vs 180 --
         // claimant order node/result/ksize with a
         // register hint on ksize is untried).
-        register unsigned int ksize = key->m_str.m_size;
+        unsigned int ksize = key->m_str.m_size; // B19R8: plain, see node
         // Batch 18 R5: kbuf declared before kcap (orig kcap
         // slot [esp+0x14] stored before kbuf slot [esp+0x1c],
         // kbuf slot reloaded into ECX on the back edge, kcap
@@ -2719,7 +2773,15 @@ struct CUnk00487E90 {
 // R1 elem reference + R2 interleaved loads still pushed
 // ebp second in the prologue, 209 vs 208 -- volatile s
 // must reload from its slot at the strlen point).
-unsigned short CUnk00487E90::Wrap(char *volatile s, int a, int b,
+// B19R8: plain s and plain id below (orig push
+// ebx/esi only, id in ESI, ebp/edi pushed after the
+// scan; R7 register id + plain str on volatile s
+// was 210 vs 208 with ebp pushed second at +0x1 --
+// volatile s since R3 and register id since R6 both
+// claim callee-saved homes at entry, dropping both
+// should seat id=esi and sink ebp/edi past the scan;
+// top-level volatile is unmangled, no row change).
+unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
                                   int c, int d,
                                   int e, unsigned short f,
                                   unsigned short g, unsigned char h)
@@ -2744,7 +2806,7 @@ unsigned short CUnk00487E90::Wrap(char *volatile s, int a, int b,
     // esi/edi late, 209 vs 208 -- register claimants
     // in declaration order should seat id/str in
     // esi/edi and leave ebp for the widening).
-    register unsigned short id = 0;
+    unsigned short id = 0; // B19R8: plain, see Wrap above
     while (id < 1024) {
         if (!m_8400[id]) {
             break;
@@ -3153,18 +3215,26 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c,
     // EAX ahead of the edi push -- a reference alias
     // keeps the named live range with no copy load,
     // so first use should claim edi at decl point).
-    char *&str = s;
+    // B19R8: plain s used directly, no str alias/copy
+    // (orig push edi / mov edi,s at +0x34 after the
+    // clear loop, field stores, strlen walk through
+    // EDI; R7 reference alias was inert at 199 vs 197,
+    // R4 direct s was size-exact but on volatile s and
+    // loaded s into EAX ahead of the edi push -- plain
+    // direct s is untried, and with no named live
+    // range the first strlen/strcpy use should claim
+    // edi at the loop exit).
     m_1301 = 1;
     m_321 = zero;
     m_341 = zero;
-    if (strlen(str) >= 32) {
-        str[31] = zero;
+    if (strlen(s) >= 32) {
+        s[31] = zero;
     }
     // Batch 18 R3: member-array dest (orig lea
     // esi,[edx+1] / mov eax,edi / sub esi,edi inline
     // copy; R2 named dest local and R1 cast-expression
     // dest were both obj +2).
-    strcpy(m_1, str);
+    strcpy(m_1, s); // B19R8: direct s, see above
     // Round 9: c stored before m_1351 (orig loads a/c up
     // front, stores a, load/store e, cmp d/sete/inc, stores
     // c from ECX, loads f, then 1351/1352/1353/f).

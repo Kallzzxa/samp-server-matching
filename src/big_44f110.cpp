@@ -116,26 +116,11 @@ struct RakNetStatistics {
                                    int verbosityLevel);
 };
 
-// B19R7: received-kbits product in a forceinline
-// helper (same size 2341, sole remaining diff +0x386:
-// orig mov [esp+0x78],ecx -- ecx=[esi+0x90]
-// reliableMessageDataBitsResent low, loaded at
-// +0x33c -- BEFORE fmul 0.001 of the received kbits,
-// obj fmul first, store after; the R6 messagesInQueue
-// hoist targeted the wrong value, edi=[esi+0x108] is
-// loaded before the store in both.  Const/hoist/
-// decl-order doses B18R14+B19R1/R2/R6 are exhausted
-// on this swap.  Across the inline boundary the
-// fmul tree enters the scheduler forest as a returned
-// value rather than a local initializer tree, which
-// should let the staging store schedule first as in
-// orig; sent kbits stays inline as the control.
-// Sole caller is the received-kbits local below; if
-// forceinline does not inline, size moves visibly).
-static __forceinline double Kbits0044F110(double bits, double inverse)
-{
-    return bits * inverse * 0.001;
-}
+// B19R8: R7 forceinline-helper form was inert (same
+// size, same sole diff +0x386 orig mov [esp+0x78],ecx
+// staging store before the received-kbits fmul 0.001,
+// obj fmul first), so the helper is removed; the new
+// lever is at the received-kbits local/call below.
 
 void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
                                           char *buffer,
@@ -605,8 +590,22 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // staying 2341.
         const unsigned int messagesInQueue =
             s->messagesInInternalOutputQueue;
+        // B19R8: received local stops at bits*inverse;
+        // the final * 0.001 moves to the call argument
+        // below (R7 helper inert, same +0x386 swap:
+        // orig staging store mov [esp+0x78],ecx before
+        // fmul 0.001, obj fmul first).  As a local
+        // initializer the whole product tree is
+        // scheduled with the other FP locals, ahead of
+        // the integer staging stores; as a call
+        // argument tree the fmul enters the call forest
+        // and should sink to its argument-slot staging,
+        // after the [esp+0x78] store, as in orig.
+        // Sent kbits keeps the full local product as
+        // the control.  Same instruction multiset,
+        // size should stay 2341.
         const double kbitsPerSecondReceived =
-            Kbits0044F110(receivedBits, inverseElapsedTime); // B19R7
+            receivedBits * inverseElapsedTime;
         const double kbitsPerSecondSent =
             sentBits * inverseElapsedTime * 0.001;
         Helper0049F710(
@@ -708,7 +707,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             instKbits,
             elapsedSeconds,
             kbitsPerSecondSent,
-            kbitsPerSecondReceived);
+            kbitsPerSecondReceived * 0.001); // B19R8: see above
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.
         Helper0049F710(

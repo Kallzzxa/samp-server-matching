@@ -819,7 +819,7 @@ void *Func0040AE90(void *p_)
     // orig instruction order at the same size.
     while (*pp) {
         CNode0040AE30 *cur = *pp;
-        CNode0040AE30 *next;
+        CNode0040AE30 *next = cur->m_8;
         // B19R6: direct cur->m_c = p with nextp declared
         // after the p=cur / *pp=next stores (exact size
         // 96, diff +0x33: orig mov edx,[eax+8] / mov
@@ -843,12 +843,26 @@ void *Func0040AE90(void *p_)
         // lever that fixed this function's head in
         // B19R2) so the lea binds after the prev copy
         // instead of hoisting over it.
-        CNode0040AE30 *prev;
-        next = cur->m_8, prev = p;
-        CNode0040AE30 *volatile &nextp = cur->m_8;
-        cur->m_c = prev;
+        // B19R8: exact R5 statement shape restored
+        // (register prev, p=cur, *pp=next, cur->m_c=prev
+        // last; R7 comma+volatile-nextp+early m_c store
+        // regressed 96 -> 92, losing the mov ecx,esi prev
+        // copy, same as R6) plus ONE new ordering anchor:
+        // the plain reference nextp binding moves to
+        // after p=cur (R6 late binding was after *pp AND
+        // prev-less, so untested in this combination).
+        // Orig mov edx,[eax+8] / mov ecx,esi / lea
+        // edi,[eax+8] / mov esi,eax; obj R5 lea edi
+        // hoisted ahead of mov ecx,esi.  Anchoring the
+        // lea's definition after the p=cur statement
+        // shortens its hoist range so it should seat
+        // after the prev copy, restoring orig order at
+        // the R5 exact size 96.
+        register CNode0040AE30 *prev = p;
         p = cur;
+        CNode0040AE30 *&nextp = cur->m_8;
         *pp = next;
+        cur->m_c = prev;
         nextp = (CNode0040AE30 *)Func0040AE30(
             (CNode0040AE30 *)pp, i);
         i++;

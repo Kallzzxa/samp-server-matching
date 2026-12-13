@@ -366,10 +366,21 @@ void *Func00409340(unsigned short *volatile s)
     // volatile-param read in the prolog interleave
     // (push ebx/ebp, mov ebp,[esp+0xc], push esi/edi).
     // Same ops/size expected; mangling unchanged.
+    // B19R8: register len declared FIRST, ahead of the
+    // const str alias (R7 const-local alone inert, str
+    // still EBX, first diff +0x1; register-len-first
+    // was only tried with a plain alias in R3/R5, never
+    // combined with the const alias + unsigned len /
+    // char* buf type pair).  Len claiming seat priority
+    // by declaration order + register hint should seat
+    // len=EBX (mov ebx,eax) and demote const str to
+    // EBP with the volatile read in the prolog
+    // interleave (push ebx/ebp, mov ebp,[esp+0xc],
+    // push esi/edi).  Same ops/size; mangling unchanged.
+    register unsigned int len;
     register unsigned short *const str = s;
     char *buf;
     int cp;
-    unsigned int len;
     cp = Import004B205C() == 0;
     len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = (char *)Helper0049F654(len);

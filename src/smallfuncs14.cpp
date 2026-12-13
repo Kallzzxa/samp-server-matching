@@ -626,7 +626,17 @@ struct CUnk0040E030 {
 // unlock load, never caching it in a register; non-volatile
 // a may be register-cached, shuffling pp/i allocation).
 // Mangling PAU1 -> RAU1 (coordinator row update).
-int Func0040E030(CUnk0040E030 *volatile p,
+// B19R8: plain p, no pp alias (claimant birth-order
+// permutations R6/R7 inert, obj mutex=EAX / pp=EDI /
+// i=EBP vs orig mutex=EDX / pp=EBP / i=EDI at +0x7).
+// Orig push ebp / mov ebp,[esp+8] is the FIRST param
+// homed directly in EBP, push edi for i second, and
+// the mutex chain (from volatile a, reloaded in-loop
+// and at exit) in EDX. A plain param used directly
+// across the calls should claim EBP by param priority,
+// register i EDI, leaving EDX for the mutex load/push.
+// Mangling RAU..@@0 -> PAU..@@RAU1@ (row in report).
+int Func0040E030(CUnk0040E030 *p,
                  CUnk0040E030 *volatile a)
 {
     // B18: mutex load sequenced before pp decl-init and
@@ -676,10 +686,10 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // mutex=EDX / pp=EBP / i=EDI at +0x7; pp born first
     // may claim EBP, i second EDI, leaving EDX for the
     // mutex chain load/push).
-    register CUnk0040E030 *pp;
+    // B19R8: i is the only pre-call local claimant;
+    // p homes itself (see signature note).
     register int i;
     register void *mutex = a->m_0->m_44;
-    pp = p;
     Helper00407E50(mutex);
     // B18R6: bound > i comparison form (orig entry cmp
     // word [ebp+0x3a],di / jle with bound as cmp left
@@ -699,7 +709,7 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // esi; R7 entry-if had no off local and R11-R13
     // while form births off before the entry test,
     // scheduling pushes/xor differently, same size).
-    if (pp->m_3a > i) {
+    if (p->m_3a > i) {
     // B18R11: explicit byte-offset walk, pp element
     // computed before a element (orig xor esi,esi offset,
     // loop mov eax,[a] / mov ebx,[ebp+0x3c] / mov
@@ -717,11 +727,11 @@ int Func0040E030(CUnk0040E030 *volatile p,
         // first, pp base second; R11 pe-first scheduled
         // the base loads/adds differently, same size).
         void *ae = (char *)a->m_3c + off;
-        void *pe = (char *)pp->m_3c + off;
+        void *pe = (char *)p->m_3c + off;
         Helper0040D400(ae, pe);
         i++;
         off += 0x28;
-    } while (i < pp->m_3a);
+    } while (i < p->m_3a);
     }
     Helper00407E90(a->m_0->m_44);
     return 0;
@@ -741,7 +751,16 @@ struct CUnk0040E530 {
 // pp claimant combo with plain p was never tried and
 // may seat p=ESI with xor ahead of the test. Mangling
 // RAU -> PAU (exact row in report).
-int Func0040E530(CUnk0040E530 *p, register int v)
+// B19R8: register p, plain v (register v + plain p
+// obj push ebx / push esi / mov esi,p at +0x0 vs orig
+// push esi / mov esi,p / xor eax,eax / test esi / jz,
+// then push ebx / mov ebx,v / push edi only inside
+// the non-null arm). Hinting p alone should seat it
+// ESI first; plain v is not loaded/homed until its
+// first use after the null test, matching orig
+// shrink-wrapped ebx. No mangling change (register
+// is not mangled).
+int Func0040E530(register CUnk0040E530 *p, int v)
 {
     // B18R9: register params (orig push esi / mov esi,p /
     // xor eax,eax / test esi, then push ebx / mov ebx,v /
@@ -793,14 +812,12 @@ int Func0040E530(CUnk0040E530 *p, register int v)
     // test for the fallthrough return may materialize
     // xor ahead of it, body arms keep separate returns).
     if (p) {
-        // B19R4: register alias pp after the guard so the
-        // body keeps orig ESI seating without volatile
-        // reloads of p at the m_8/m_c loads.
-        register CUnk0040E530 *pp = p;
+        // B19R8: no pp alias; register p itself is the
+        // orig single ESI claimant for the m_8/m_c loads.
         // B18: params used directly, no pp/vv locals (orig
         // mov ecx,ebx / mov edx,esi fastcall setup; locals
         // emitted the 2-byte swap edx first at +0x12/+0x14).
-        r = Helper0040E500(v, pp);
+        r = Helper0040E500(v, p);
         // B18R11: flattened single parity test, odd arm
         // falls through (orig test bl,1 / mov edi,eax /
         // jz even-epilogue, odd arm straight into the
@@ -850,8 +867,8 @@ int Func0040E530(CUnk0040E530 *p, register int v)
             // decl-init/comma forms seated ebp push/store
             // differently, same size).
             register int rc;
-            rc = Func0040E530(pp->m_c, v);
-            return Func0040E530(pp->m_8, v) + r + rc;
+            rc = Func0040E530(p->m_c, v);
+            return Func0040E530(p->m_8, v) + r + rc;
         }
     }
 done:
@@ -2067,8 +2084,18 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // dead flag slot), plain memcpy, &pool at the call:
         // removing the p/q/src/pp/dst steering claimants
         // may restore orig scheduling exactly.
-        void *pool = m_728.Method0045BD60();
-        memcpy(pool, data, 0x40);
+        // B19R8: register dst claimant born before the
+        // pool slot store (plain pool R7 obj mov
+        // [esp+0x20],eax ahead of mov edi,eax at +0x52
+        // vs orig mov esi,data / mov edi,eax / mov
+        // [esp+0x20],eax / mov ecx,0x10 / lea eax,
+        // [esp+0x20] / rep movsd / push eax). dst is
+        // the memcpy EDI seat sequenced first in
+        // program order; pool is only the Push-by-ref
+        // slot (dead flag slot) stored second.
+        register void *dst = m_728.Method0045BD60();
+        void *pool = dst;
+        memcpy(dst, data, 0x40);
         m_58.Method0044E2A0(&pool);
     } else {
         m_58.Method0044E2A0(&data);

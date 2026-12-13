@@ -965,8 +965,20 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // start/b declared first was inert at obj 176).
     // Predict +11 toward orig.
     register char *ptr;
-    volatile int b;
-    volatile int start;
+    // B19R8: volatile b/start locals dropped -- b is
+    // a register local born between the two halves
+    // of the ptr formation below, start a plain
+    // local (R7 same-size 187, seats rotated: obj
+    // b=esi homed early, base=edi homed/reloaded
+    // around rep movs, ptr=ecx->ebp in loop,
+    // sizes=esi; orig base=ebp, ptr=esi homed/
+    // reloaded at loop head, b=edi homed after the
+    // i test, sizes=edi in loop, start=esi tail).
+    // Register b claiming edi ahead of base should
+    // rotate base->ebp and register ptr->esi, and
+    // plain start homes/reloads at the tail as
+    // orig instead of volatile slot traffic.
+    // Predict same size, seat bytes flip.
     // Batch 18 R2: register count copy first (orig
     // ebx=count loaded before ebp=base, lea esi ptr from
     // ebx*2, tail reloads ebx from count slot; R1 fr
@@ -1011,10 +1023,11 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // head so b seats edi.  Predict same size,
     // entry/loop seat bytes flip.
     char *base = s->m_40;
-    ptr = base + off + count * 2;
+    ptr = base + off;
+    register int b = s->m_5; // B19R8: orig movzx edi,byte[ecx+5] between add edx,ebp and lea esi,[edx+ebx*2]
+    ptr += count * 2;
     int i = count - 1;
-    b = s->m_5;
-    start = total;
+    int start = total;
     if (i >= 0) {
         do {
             // B19R3: sizes cached in a register local once
@@ -1228,6 +1241,21 @@ struct CUnk0040E190 {
     CNode0040E190 *m_20;
 };
 
+// B19R8: dest plain again + plain dest2 local +
+// rem hoisted above the selection + avail plain
+// (R7 join modulo tail-duplicated the __allrem
+// call into both node branches again, obj 245 vs
+// orig 228; hoisted forms were 231-233).  New
+// combination: hoisted rem was never tried with
+// a plain dest2 local homing in the dead
+// offset-lo slot (orig dest homed/updated
+// [esp+0x1c], reloaded edi at loop head) plus
+// plain avail (orig edx=avail caller-saved;
+// register avail claims a callee-saved seat).
+// Node/remaining seats asked of dest2 freeing
+// edi for remaining, node ebx.  Mangling
+// RAD->PAD (coordinator row).  Predict -14..-17
+// from 245 toward orig 228.
 // B19R6: dest a top-level volatile pointer param
 // (B19R5 volatile rem regressed 231->238 vs orig 228;
 // orig dest homed/updated in its own arg slot
@@ -1240,7 +1268,7 @@ struct CUnk0040E190 {
 // dest slot traffic and flip node/remaining seats.
 // Mangling PAD->RAD (coordinator row).  Predict -3
 // from the 231 hoisted form toward orig 228.
-int Func0040E190(CUnk0040E190 *p, char *volatile dest, int len,
+int Func0040E190(CUnk0040E190 *p, char *dest, int len,
                  __int64 offset)
 {
     // Orig: node in ebx, remaining in edi, offset lo/hi in
@@ -1395,7 +1423,8 @@ int Func0040E190(CUnk0040E190 *p, char *volatile dest, int len,
     // copy loop the join is a loop preheader, which
     // should block duplication and seat offset
     // ebp/esi through the walk.  Predict -5 to 228.
-    int rem;
+    char *dest2 = dest; // B19R8: see dest note above
+    int rem = (int)(offset % 0x3fc); // B19R8: hoisted, single __allrem site
     if (p->m_18 == offset && offset) {
         node = p->m_20;
     } else {
@@ -1415,7 +1444,6 @@ int Func0040E190(CUnk0040E190 *p, char *volatile dest, int len,
             node = node->m_0;
         }
     }
-    rem = (int)(offset % 0x3fc);
     // B19R7: for(;;) copy loop, orig bottom test order
     // (js tail on remaining<0, node=node->m_0, jz tail,
     // jg loop head on remaining>0) via breaks.
@@ -1431,12 +1459,10 @@ int Func0040E190(CUnk0040E190 *p, char *volatile dest, int len,
         // vs orig 228 -- register n now claims a
         // callee-saved seat/home the orig never pays).
         // Predict -3 toward orig.
-        register int avail = 0x3fc - rem;
+        int avail = 0x3fc - rem; // B19R8: plain avail, orig edx
         int n = remaining < avail ? remaining : avail;
-        // B19R6: explicit cast off volatile dest for
-        // the memcpy call (orig mov edi,[esp+0x1c]).
-        memcpy((char *)dest, (char *)node + 4 + rem, n);
-        dest += n;
+        memcpy(dest2, (char *)node + 4 + rem, n); // B19R8: dest2 local, orig mov edi,[esp+0x1c]
+        dest2 += n;
         remaining -= avail;
         rem = 0;
         if (remaining < 0)
@@ -1716,9 +1742,22 @@ static __declspec(noinline) int Helper00404BE0(char *s2, int code,
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Helper00404B90(s2, 0);
-        if (Helper0049F194((void *)g_004ED060, buf, sz, flags,
-                           recp, len) != -1)
-            return sz;
+        // B19R8: dummy reshaped so s2 stays live
+        // across the send call and sz dies at it
+        // (caller obj 380 vs orig 386, seats rotated
+        // params=esi/buf=ebx/s2=edi, send size in
+        // esi register + s2 pushed; orig params=ebx,
+        // s2=esi xor-zeroed entry+clear, buf=edi,
+        // send s2=esi register with code/buf/len
+        // pushed).  Returning the send result with
+        // s2 tested after the call should tailor
+        // the static convention to s2=esi / size
+        // stack, seating caller s2 in esi so both
+        // xor esi,esi blocks materialise (+6).
+        int r = Helper0049F194((void *)g_004ED060, buf, sz,
+                               flags, recp, len);
+        if (r != -1)
+            return r + (s2 == (char *)-1);
     }
     return -1;
 }

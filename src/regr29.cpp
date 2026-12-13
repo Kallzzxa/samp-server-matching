@@ -346,8 +346,20 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
             // suffix-merge with the rec.m_4 store, expected
             // -1..-2 from the if/else assignment pair.
             // Volatile dose and B90 dummy untouched).
-            int cb = amx ? Func00404B90(amx, 0)
-                         : Helper0049F19A(-1);
+            // B19R8: inverted if/else arm order (cb
+            // ternary R7 inert at obj 127 vs orig 126;
+            // ternary emitted test esi / jz to the -1
+            // arm with B90 fallthrough). Orig is test
+            // esi,esi / jnz B90 arm with the -1 call as
+            // fallthrough and jmp join. Spelling the
+            // null test first (!amx) should flip the
+            // branch sense to orig's and shave the +1.
+            // Volatile dose untouched.
+            int cb;
+            if (!amx)
+                cb = Helper0049F19A(-1);
+            else
+                cb = Func00404B90(amx, 0);
             rec.m_4 = cb;
         }
         // Round 11: send args recomputed as literals/&rec

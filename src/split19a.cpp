@@ -91,58 +91,46 @@ __declspec(noinline) char Helper00468C60_19(char c)
 // plain params + do-while inner is untried).
 char *Func00468C80(const char *s, const char *sub)
 {
-    // B19R6: named c + structured loops, decoded from
-    // orig bytes (dropping c B19R5 overshot downward
-    // 172 -> 132 vs orig 152: compiler reloaded *s and
-    // homed d). Orig: c=*s in CL preserved across the
-    // visible helper calls (push ecx), first=helper
-    // (*sub) in DL, scan while helper(c)!=first with
-    // c=*++s, then if (!*s) return, q=sub in ECX loaded
-    // before the recheck pair, recheck helper(*s) vs
-    // helper(*sub) as one expression (deferred cleanup
-    // add esp,8), inner do-while d=q[1]/q++ with
-    // edi=s-sub addressing [edi+ecx], d in DL, result
-    // in BL, advance c=*++s. Separate first/d locals
-    // (both DL in orig, disjoint ranges); const params
-    // kept. Structured form + const params + named c
-    // is untried (goto+const+named c was 172, structured
-    // pre-const was 189 with lockstep p/q).
-    char c = *s;
-    if (!c)
+    // B19R8: c/first scoped inside the outer loop as
+    // register locals + orig inner pre-increment form.
+    // Dose response: named c outside the loop (R6/R7)
+    // homes c to a stack slot (obj push ecx frame slot
+    // vs orig push ebx) and seats first in BL, obj
+    // 189/190 vs orig 152; dropping c entirely (R5)
+    // overshot down to 132. Orig: c in CL and first in
+    // DL, both preserved across the visible helper
+    // calls, c dead during the inner loop (reloaded
+    // s[1] at advance), inner d=q[1]/q++ with
+    // edi=s-sub addressing. Scoping c/first per outer
+    // iteration makes their live ranges end at the
+    // advance, which is the untried structural route
+    // to CL/DL seating without a frame slot. Recheck
+    // pair kept as one expression (deferred cleanup).
+    if (!*s)
         return 0;
     for (;;) {
-        char first =
+        register char first =
             (char)Helper00468C60_19((unsigned char)*sub);
+        register char c = *s;
         while ((char)Helper00468C60_19(c) != first) {
             c = *++s;
             if (!c)
-                break;
+                return 0;
         }
-        if (!*s)
-            return 0;
-        // B19R7: inner loop in the matched announce
-        // stristr (0x401920) shape -- a single while
-        // whose condition rechecks s[q-sub] vs *q
-        // (first iteration is orig's recheck pair),
-        // q++ inside, return when *q exhausts. The
-        // R6 form stacked scan + separate recheck if
-        // + do-while/d local (triple helper-pair
-        // sites) and regressed 172 -> 189 vs orig
-        // 152; dropping c entirely overshot down to
-        // 132 (R5). Named c/first scan kept (orig
-        // CL/DL preserved across the visible helper),
-        // only the inner structure mirrors the twin.
-        // Expected 189 -> toward 152.
-        const char *q = sub;
-        while ((char)Helper00468C60_19(
-                   (unsigned char)s[q - sub]) ==
-               (char)Helper00468C60_19((unsigned char)*q)) {
-            q++;
-            if (!*q)
+        if ((char)Helper00468C60_19((unsigned char)*s) ==
+            (char)Helper00468C60_19((unsigned char)*sub)) {
+            const char *q = sub;
+            char d;
+            while ((d = q[1], q++, d) &&
+                   (char)Helper00468C60_19(
+                       (unsigned char)s[q - sub]) ==
+                       (char)Helper00468C60_19(d)) {
+            }
+            if (!d)
                 return (char *)s;
         }
-        c = *++s;
-        if (!c)
+        s++;
+        if (!*s)
             return 0;
     }
 }
@@ -201,7 +189,16 @@ struct CAlloc004910C0 {
             (unsigned int)n * sizeof(CObj004910C0));
     }
     // B19R6: shaped construct member (see Wrap below).
-    __forceinline void construct(CObj004910C0 *p, int a,
+    // B19R8: plain inline, not __forceinline (forceinline
+    // construct R6/R7 inert: main body 107 vs orig 114,
+    // missing second p temp store [ebp-0x18],esi and EH
+    // state byte 0->1 before the null test, and the catch
+    // funclet lands in the parent section, +22 counted).
+    // A plain inline construct keeps its own EH scope and
+    // p parameter copy when inlined under /Ob2, which is
+    // the orig temp2 + state-1 shape; expected main
+    // 107 -> 114 and funclet to .text$x.
+    inline void construct(CObj004910C0 *p, int a,
                                  int b, int c, int d, int e)
     {
         new (p) CObj004910C0(a, b, c, d, e);
@@ -320,6 +317,8 @@ struct CStrExc19 {
         m_buf[0] = 0;
         AssignStr(s, len);
     }
+    // B19R8: temp dtor throw() again, but now paired
+    // with throw() base/derived dtors below (see there).
     // B19R6: plain temp-string dtor again (nothrow
     // dtor B19R4/R5 moved the EH state -1 reset to
     // BEFORE the temp free -- obj exactly orig+8,
@@ -333,7 +332,7 @@ struct CStrExc19 {
     // after the free should be dead: pair stores and
     // vptr store cannot throw. EH risk: funclet
     // 0x4b1ca0 is this temp cleanup, shape unchanged.
-    ~CStrExc19()
+    ~CStrExc19() throw()
     {
         if (m_18 >= 16) {
             Helper004A1368(*(void **)m_buf);
@@ -342,7 +341,19 @@ struct CStrExc19 {
 };
 
 struct CExcBase19 {
-    virtual ~CExcBase19();
+    // B19R8: nothrow virtual dtor (upstream Dinkumware
+    // std::exception::~exception is throw(), as is the
+    // string dtor above). Obj 153 vs orig 144 is exactly
+    // the this-spill store (4) + EH state byte 0->2 store
+    // after the base call (5): both exist because base
+    // destruction during temp-dtor unwind is potentially
+    // throwing in our shape. Temp throw() alone (R5,
+    // POD pair) only moved the reset before the free
+    // (152); the full nothrow-dtor hierarchy is untried.
+    // Expected spill + state store dead, 153 -> 144.
+    // EH risk: credited funclet 0x4b1ca0 (temp cleanup)
+    // state map may change.
+    virtual ~CExcBase19() throw();
     int m_4;
     int m_8;
     CExcBase19();
@@ -481,10 +492,10 @@ struct CUnk0049B060 : CUnk0049B000 {
     // declared-only were both 153 vs orig 144 -- an
     // outlined definition in this TU is the untried
     // middle shape).
-    virtual ~CUnk0049B060();
+    virtual ~CUnk0049B060() throw(); // B19R8: see base
 };
 
-__declspec(noinline) CUnk0049B060::~CUnk0049B060()
+__declspec(noinline) CUnk0049B060::~CUnk0049B060() throw()
 {
 }
 

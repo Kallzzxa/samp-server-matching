@@ -1170,21 +1170,23 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
         CNode00407D30 *volatile *pp = p->NextPtr();
         CNode00407D30 *next;
         while (*pp && (next = *pp) != node) {
-            // B19R7: body order swapped, pp recomputed
-            // from next BEFORE p = next (B19R6 reached
-            // exact size 67; only diff +0x2b: orig mov
+            // B19R8: assignment-expression advance
+            // (B19R7 pp-from-next-before-p-copy grew
+            // obj 67 -> 68 vs orig 67; B19R6 two-
+            // statement form was exact size with
+            // only the +0x2b order diff: orig mov
             // ecx,eax / mov esi,[ecx+0xc], obj mov
-            // esi,[eax+0xc] / mov ecx,eax -- the bottom
-            // esi prefetch hoisted ahead of the p copy
-            // because it could load through next).
-            // Computing pp from next first destroys
-            // EAX with the lea, so the p = next copy
-            // must schedule before the lea and the
-            // *pp prefetch test after it, through
-            // ECX: orig instruction order at the
-            // same size.
-            pp = next->NextPtr();
-            p = next;
+            // esi,[eax+0xc] hoisted ahead of mov
+            // ecx,eax).  Reverting to the R6 size
+            // and spelling the advance as one
+            // assignment expression, pp computed
+            // from the assigned p, makes the lea
+            // and the bottom *pp prefetch depend
+            // on the p = next store in a single
+            // expression tree, which should keep
+            // the esi load behind mov ecx,eax at
+            // the same size.
+            pp = (p = next)->NextPtr();
         }
     }
     if (p->m_c == node) {
@@ -2028,8 +2030,22 @@ void CUnk0046A580::PushBack(const int &value)
         // form, no &value pointer local -- should
         // seat the reference load in EDX and end
         // rematerialised in EAX, as in orig.
-        int *end = m_8;
-        Helper(end, 1, value);
+        // B19R8: named reference local + m_8 field
+        // passed directly, no end local in the slow
+        // arm (B19R7 const-ref Helper signature
+        // inert: exact size 77, slow arm obj mov
+        // eax,[esp+8] / mov edx,[ecx+8] / push
+        // eax/1/edx vs orig mov edx,[esp+8] / mov
+        // eax,[ecx+8] / push edx/1/eax; decl-order
+        // v-first/end-first pointer forms B19R5/R6
+        // also inert).  The end local claims eax
+        // first and pushes the reference load to
+        // eax; a reference local born first should
+        // claim edx for the value load, leaving
+        // eax for the m_8 field reload in the
+        // _Insert(end(), 1, _Val) argument setup.
+        const int &v = value;
+        Helper(m_8, 1, v);
     }
 }
 

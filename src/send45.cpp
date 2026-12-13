@@ -249,6 +249,13 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // ACK arms, sent = 1, size without m_30) are
     // what kept the allocation off upstream.
     CPacket45 *packet;
+    // B19R8: volatile ackBits restored (R7 removal
+    // regressed 1590 -> 1573, frame 0x28 -> 0x24).
+    // Orig slot [esp+0x28] zeroed at entry beside
+    // sent and load/add/stored only in the reliable
+    // priority arm (ackBits += packet->m_30 below):
+    // a real dead accumulator local, not steering.
+    volatile int ackBits = 0;
     int maxBits;
     int size;
     unsigned int i, j;
@@ -415,11 +422,22 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             m_728.Release(packet);
             continue;
         }
-        if (packet->m_28 > currentTime)
+        // B19R8: upstream second Peek() + strict <
+        // (was packet->m_28 > currentTime break, i.e.
+        // proceed on <= with the first Peek reused).
+        // Orig reloads queue head packet here and
+        // proceeds iff nextActionTime < time (jg exit
+        // / jl proceed / jae exit). Expected reload
+        // bytes toward 1595, packet-slot pressure.
+        if (!(m_58.m_0[m_58.m_4]->m_28 < currentTime))
             break;
         packet = QueuePop45(&m_58, 0);
-        size = GetPacketSize(packet) + packet->m_30;
-        if (bitStream->m_0 + size > maxBits) {
+        // B19R8: inline size sum in orig add order
+        // (eax=header, += m_30, += bitStream bits;
+        // R7 size local + bitStream+size reversed
+        // the adds and kept a size slot live).
+        if (GetPacketSize(packet) + packet->m_30 +
+                bitStream->m_0 > maxBits) {
             m_58.Insert(&packet, 0);
             // Orig jumps straight to the epilogue check here
             // (jmp +0x61e), skipping the priority queues; the
@@ -428,18 +446,24 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             // reverse the priority loop to a countdown.
             goto done;
         }
+        // B19R8: division inline in the V9 call
+        // (upstream argument form; was timeMs local
+        // before both plugin loops). Orig zeroes j
+        // (edi) before the division and pushes edi
+        // as the __aulldiv high word; obj pushed 0
+        // and zeroed edi after. Hoisting the inline
+        // division past j = 0 should seat edi=0.
         if (plugins->m_4 != 0) {
             // Orig zeroes edi (j) before the division and
             // pushes it as the __aulldiv high word (xor
             // edi,edi / push edi / push 0x3e8); declaring j
             // after the division gave push 0.
-            int timeMs = (int)(currentTime / 1000);
             CAddr45 addr;
             addr.m_0 = addrIp;
             addr.m_4 = (unsigned short)addrPort;
             for (j = 0; j < plugins->m_4; j++)
                 plugins->m_0[j]->V9(packet, m_6f8, addr,
-                                    timeMs, 1);
+                                    (int)(currentTime / 1000), 1);
         }
         m_374++;
         m_378 += packet->m_30;
@@ -508,13 +532,12 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                 m_308[i]++;
             m_318[i] += packet->m_30;
             if (plugins->m_4 != 0) {
-                int timeMs = (int)(currentTime / 1000);
                 CAddr45 addr;
                 addr.m_0 = addrIp;
                 addr.m_4 = (unsigned short)addrPort;
                 for (j = 0; j < plugins->m_4; j++)
                     plugins->m_0[j]->V9(packet, m_6f8, addr,
-                                        timeMs, 1);
+                                        (int)(currentTime / 1000), 1);
             }
             if (needWrite0b) {
                 bitStream->Write0();
@@ -524,6 +547,9 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             packet->m_4 = m_6f8;
             sent++;
             if (reliable) {
+                // B19R8: orig ackBits slot load/add/store
+                // at exactly this point (see decl).
+                ackBits += packet->m_30;
                 packet->m_28 = m_700 + currentTime;
                 packet->m_38 = m_450;
                 m_40.InsertSequenced(packet->m_0, &packet);

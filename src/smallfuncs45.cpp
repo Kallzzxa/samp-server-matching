@@ -176,7 +176,22 @@ static int Func00411CD0(const char *zMod,
     // allocator keep r on the x87 stack across arms and
     // drop those reloads.  Volatile pins r to its slot
     // and forces the orig reload shape.
-    volatile double r;
+    // B19R8: plain r restored (upstream date.c double
+    // r), combined with the upstream month arm below.
+    // R7 register y-once overshot 1757 -> 1745 (-12):
+    // orig month ftol runs ONCE into edi, m_c += edi,
+    // then mov [esp+0xc],edi / fild [esp+0xc] after
+    // computeJD -- exactly the CSE of upstream's two
+    // (int)r evaluations (p->M += (int)r ... y = (int)r)
+    // over a PLAIN r; volatile r forbids that CSE and
+    // forced the y-once workaround that shrank the
+    // arm.  r's address is taken (&r to getValue), so
+    // it stays slot-homed with fld reloads as in orig
+    // even plain; the B18R3 plain-r -8 predates
+    // register z (B19R6) and the single s-arm rc = 0
+    // (B19R4).  Expected month arm back to orig shape
+    // and size 1745 -> toward 1757.
+    double r;
     // B19R5: upstream function-scope z restored
     // (volatile rc + single s-arm rc = 0 R4 same-size
     // 1757 but default block +0x1b late, JA disp at
@@ -443,40 +458,26 @@ static int Func00411CD0(const char *zMod,
                                       (24.0 * 60.0 * 60.0)) +
                                 rRounder);
         } else if (n == 5 && strcmp(z, "month") == 0) {
-            int x;
-            // B18R10: revert R9 month y-once.  It
-            // overshot obj 1757 -> 1749 vs orig 1757
-            // (flat chain itself kept); the pre-R7
-            // double-(int)r month form was size-exact,
-            // so restore it as the base for the next
-            // lever instead of stacking on -8.
-            // B19R7: register y-once, retry in the
-            // R6 register-z context (R6 obj same size
-            // 1757 but default block +0x1b late: ja
-            // disp at +0x4b and the 'l'-arm jne both
-            // overshoot by 27, and the month arm
-            // recomputes (int)r with a second ftol
-            // after computeJD while edi is claimed by
-            // the m_8 load; orig ftol once into edi,
-            // m_c += edi, m_8 via edx, mov [esp+0xc],
-            // edi before the fild compare).  Making
-            // the CSE explicit with a register y born
-            // before m_c += y gives y the live range
-            // that claims edi across the arm, drops
-            // the second ftol, and should pull the
-            // year arm/default block 27 bytes earlier
-            // toward orig.  The B18R9 plain y-once
-            // overshoot (-8) predates register z
-            // (B19R6) changing this arm's allocation.
+            // B19R8: upstream month arm verbatim (int
+            // x, y; p->M += (int)r; ... y = (int)r
+            // after computeJD), with plain r above.
+            // R7 register y-once overshot -12 (1745 vs
+            // orig 1757); orig ftol-once into edi +
+            // mov [esp+0xc],edi slot store before the
+            // fild compare is the compiler CSE of
+            // upstream's two (int)r reads, which only
+            // plain r permits.  Expected size back
+            // toward 1757 with orig month shape.
+            int x, y;
             Helper00407A90_45(p);
-            register int y = (int)r;
-            p->m_c += y;
+            p->m_c += (int)r;
             x = p->m_c > 0 ? (p->m_c - 1) / 12
                            : (p->m_c - 12) / 12;
             p->m_8 += x;
             p->m_c -= x * 12;
             p->m_2a = 0;
             Helper004076B0_45(p);
+            y = (int)r;
             if (y != r)
                 p->m_0 += (__int64)((r - y) * 30.0 * 86400000.0 +
                                     rRounder);
@@ -720,6 +721,7 @@ __declspec(noinline) void Func004402E0(
     int onError;
     int j1;
     int j2 = 0, j3;
+    int regData; // B19R8: upstream decl position/name
     int iCur;
     CIndex45 *pIdx;
     int seenReplace = 0;
@@ -745,8 +747,23 @@ __declspec(noinline) void Func004402E0(
     // pointer walk + reg counter at function scope
     // (the 1652 base); the new lever this round is the
     // GetVdbe dummy body below.
-    CColumn45 *pCol;
-    int reg;
+    // B19R8: upstream indexed loop retried in the R7
+    // context (pointer walk stuck at 1652 vs orig 1636
+    // through R2-R7 dummy reshapes; R7 leading-int
+    // GetVdbe dummy changed entry seating -- eax=
+    // rowidChng, edi=pParse, ebp=pTab -- which is the
+    // context the B19R1 indexed attempt lacked, when
+    // pParse lost edi).  Orig loop is the strength-
+    // reduced indexed form: i slot, regData+i slot,
+    // aCol byte-offset slot (i*0x18) all incremented
+    // in the tail, nCol slot, frame 0x40 -- not a
+    // pointer walk.  regData declared at its upstream
+    // position above, ckBase = regData, and the
+    // errMsg loop gets upstream's zCol local below.
+    // Expected the three induction slots to
+    // materialise as in orig and size 1652 -> toward
+    // 1636; if it regresses to 1684 again, indexed is
+    // a proven wall in both contexts.
 
     // B19R7: rowidChng passed as the dummy's leading
     // int argument (orig entry eax=rowidChng live at
@@ -758,20 +775,19 @@ __declspec(noinline) void Func004402E0(
     // take its orig edi home ahead of pTab in ebp.
     v = Helper0041C720_45(rowidChng, pParse);
     nCol = pTab->m_c;
+    regData = regRowid + 1; // B19R8: upstream indexed loop
 
-    pCol = pTab->m_10;
-    reg = regRowid + 1;
-    for (i = 0; i < nCol; i++, reg++, pCol++) {
+    for (i = 0; i < nCol; i++) {
         if (i == pTab->m_8)
             continue;
-        onError = pCol->m_14;
+        onError = pTab->m_10[i].m_14;
         if (onError == 0)
             continue;
         if (overrideError != 99)
             onError = overrideError;
         else if (onError == 99)
             onError = 2;
-        if (onError == 5 && pCol->m_4 == 0)
+        if (onError == 5 && pTab->m_10[i].m_4 == 0)
             onError = 2;
         switch (onError) {
         case 2:
@@ -779,19 +795,22 @@ __declspec(noinline) void Func004402E0(
         case 1:
         case 3: {
             char *zMsg;
-            j1 = Helper00414DD0_45(v, 5, 19, onError, reg);
+            j1 = Helper00414DD0_45(v, 5, 19, onError,
+                                   regData + i);
             zMsg = Helper00418920_45(pParse->m_0,
                                      "%s.%s may not be NULL",
-                                     pTab->m_4, pCol->m_0);
+                                     pTab->m_4,
+                                     pTab->m_10[i].m_0);
             Helper00415110_45(-1, -1, zMsg, v);  // P4_DYNAMIC
             break;
         }
         case 4:
-            Helper00414E70_45(ignoreDest, reg, 73, v);
+            Helper00414E70_45(ignoreDest, regData + i, 73, v);
             break;
         default:
-            j1 = Helper00414E50_45(reg, 74, v);
-            Helper00415DC0_45(pCol->m_4, reg, pParse);
+            j1 = Helper00414E50_45(regData + i, 74, v);
+            Helper00415DC0_45(pTab->m_10[i].m_4, regData + i,
+                              pParse);
             Helper0040D680_45(v, j1);
             break;
         }
@@ -799,7 +818,7 @@ __declspec(noinline) void Func004402E0(
 
     if (pTab->m_2c && (pParse->m_0->m_c & 0x40000) == 0) {
         int allOk = Helper00414E90_45(v);
-        pParse->m_50 = regRowid + 1;
+        pParse->m_50 = regData; // B19R8: upstream ckBase
         Helper00434EF0_45(pParse, pTab->m_2c, allOk, 8);
         onError = overrideError != 99 ? overrideError : 2;
         if (onError == 4)
@@ -874,8 +893,8 @@ __declspec(noinline) void Func004402E0(
             if (idx == pTab->m_8)
                 Helper00414E70_45(regRowid, regIdx + i, 15, v);
             else
-                Helper00414E70_45(regRowid + 1 + idx, regIdx + i,
-                                  15, v);
+                Helper00414E70_45(regData + idx, regIdx + i,
+                                  15, v); // B19R8: upstream
         }
         Helper00414E70_45(regRowid, regIdx + i, 15, v);
         Helper00414DD0_45(v, 30, regIdx, pIdx->m_4 + 1,
@@ -914,10 +933,11 @@ __declspec(noinline) void Func004402E0(
             errMsg.m_4 = pTab->m_0;
             zSep = pIdx->m_4 > 1 ? "columns " : "column ";
             for (j = 0; j < pIdx->m_4; j++) {
+                // B19R8: upstream zCol local
+                char *zCol = pTab->m_10[pIdx->m_8[j]].m_0;
                 Helper00412AF0_45(&errMsg, zSep, -1);
                 zSep = ", ";
-                Helper00412AF0_45(
-                    &errMsg, pTab->m_10[pIdx->m_8[j]].m_0, -1);
+                Helper00412AF0_45(&errMsg, zCol, -1);
             }
             Helper00412AF0_45(&errMsg,
                               pIdx->m_4 > 1

@@ -101,6 +101,20 @@ void Func004078C0(register CUnk004078C0 *p)
     int f;
     int x1;
     int month;
+    // B19R8: c a plain top-declared local, arg-slot
+    // reference alias dropped (orig ebp=p, ebx=f, c
+    // homed in dead arg slot with shared reload
+    // mov eax,[esp+0x10] at the tail; R7 top-decl +
+    // alias exact size 287 but p=ebx/f=ebp swapped
+    // and c merged into ebx -- lea ecx,[ebx-4716]
+    // year from the p/c register, month cmp on its
+    // volatile slot.  Plain c should home in the
+    // dead arg slot as orig and unmerge from p,
+    // letting p take ebp and f ebx; volatile-month
+    // +6 lever kept.  Risk: c homes in a fresh slot
+    // or register and size drifts, or seats stay
+    // swapped = prologue scheduling wall).
+    int c;
     if (p->m_28) {
         return;
     }
@@ -124,8 +138,7 @@ void Func004078C0(register CUnk004078C0 *p)
     // the month cmp; plain c local in R10 was same-size
     // mismatch, and only the volatile alias was tried
     // before, obj 293).  Predict same size, home flips.
-    int &c = *(int *)&p;
-    c = (int)(((double)b - g_004B6A40) * g_004B6A38);
+    c = (int)(((double)b - g_004B6A40) * g_004B6A38); // B19R8: plain c
     // Round 8: c a plain local used at the tail, no volatile
     // alias of p's slot (orig c homed in the dead p arg slot
     // [esp+0x18], one shared reload mov eax,[esp+0x10] after

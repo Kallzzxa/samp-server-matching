@@ -658,8 +658,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
      * inert, the +16 needs both sites and the next
      * dose is a codesize-site reload instead.
      * LCTRL sites kept (inert). */
-    code = amx->base +
-        (*(AMX_HEADER *volatile *)&hdr)->cod; /* B19R6 */
+    code = amx->base + hdr->cod; /* B19R8: plain again,
+        volatile dose moved to codesize site below */
     /* B19R7: dose from R6 CI size -- code=-only reload
      * cost +4 (5168->5172, orig 5176, delta 4 left).
      * Add ONE more entry reload of the same shape at
@@ -668,8 +668,24 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
      * is +4, landing 5176.  data= stays plain (adding
      * it was the R4 pair, +16 total from baseline --
      * overshoot risk), LCTRL reloads kept (inert). */
+    /* B19R8: R7 pair overshot +12 over code-only
+     * (5172->5184, orig 5176): a second entry reload
+     * cascades (+12, same as code+data pair +16 over
+     * the 5168 plain baseline), it is not +4/site.
+     * Swap which single site carries the dose instead
+     * of adding: code= plain again above, codesize
+     * dat-deref reload kept as the ONLY entry dose
+     * (untested alone; data-only was inert, code-only
+     * +4).  The codesize expression derefs hdr twice
+     * (dat, then cod), so its reload should force
+     * both the hdr slot store and a slot reload
+     * (+4+4=+8 over plain -> 5176) where code-only
+     * forced only the store.  Upstream src/amx order
+     * is codesize before code; statement order kept
+     * here to isolate the dose swap.  LCTRL reloads
+     * kept (inert). */
     codesize = (*(AMX_HEADER *volatile *)&hdr)->dat -
-               hdr->cod; /* B19R7 */
+               hdr->cod; /* B19R7 dose, B19R8 sole site */
     data = (unsigned char *)(ucell)hdr->dat;
     if (amx->data != 0)
         data = amx->data;

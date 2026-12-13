@@ -1038,8 +1038,26 @@ void CUnk0045D840::Wrap()
     register unsigned int head = q.m_4;
     for (;;) {
         unsigned int tail = q.m_8;
-        unsigned int size =
-            head > tail ? cap - head + tail : tail - head;
+        // B19R8: size as if/else statements, not a
+        // ternary (R7 register pp+cap claimants inert,
+        // obj 249 vs orig 251 -- every register-claimant
+        // dose R3-R7 left the -2 untouched, so change
+        // structural route).  Orig loop head: cmp
+        // ebx,ecx / ja cap-arm / mov eax,ecx / sub
+        // eax,ebx / jmp test / cap-arm mov eax,ebp /
+        // sub eax,ebx / add eax,ecx / test eax -- the
+        // two arms are statement blocks joined by a
+        // 2-byte jmp over the cap arm.  A ternary lets
+        // VC7.1 merge the arms branchlessly/short,
+        // which is exactly the missing 2 bytes; the
+        // statement form should restore ja + jmp (+2
+        // -> 251) with cap/head/pp/e/i homes unchanged.
+        unsigned int size;
+        if (head > tail) {
+            size = cap - head + tail;
+        } else {
+            size = tail - head;
+        }
         if (!size) {
             break;
         }
@@ -1933,6 +1951,21 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src,
     // the extra-byte suspect, the byte cast is
     // the orig movzx shape).
     i = (unsigned char)(d[1] & 0xf);
+    // B19R8: register out alias taken here, ebp
+    // succession len -> out (R7 register self inert,
+    // obj 255 vs orig 254, prefix +0x5 -- every entry
+    // claimant permutation R2-R7 inert, so change
+    // route to the tail: orig lea eax,[ebp-2] / mov
+    // ebp,[esp+0x2c] out / lea ecx,[eax+esi+1] / ...
+    // / mov [ebp],eax, and both copy arms reload the
+    // length through [ebp], never the out slot again.
+    // Direct *out uses let VC7.1 reload the out slot
+    // per arm (mov reg,[esp+0x2c] is 2 bytes longer
+    // than mov reg,[ebp] in one arm, the +1..2
+    // excess); a named register alias mirroring the
+    // d=dst alias above should seat ebp=out once and
+    // shorten the copy-arm reloads (-1 -> 254).
+    register int *o = out;
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /
@@ -1951,7 +1984,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src,
         // direct was 257 vs orig 254).
         l -= i;
         int outLen = l - 2;
-        *out = outLen;
+        *o = outLen; /* B19R8: store through alias */
         ctx.Method0044E170(s + 1, outLen + i + 1);
     }
     // B18R10: no h local, header check inline (orig
@@ -1964,10 +1997,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src,
         return 0;
     }
     if (s == d) {
-        Helper004A0850(d, s + i + 2, *out);
+        Helper004A0850(d, s + i + 2, *o); /* B19R8 */
         return (unsigned char)1;
     }
-    memcpy(d, s + i + 2, *out);
+    memcpy(d, s + i + 2, *o); /* B19R8 */
     return (unsigned char)1;
 }
 

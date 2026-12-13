@@ -984,13 +984,27 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // extra claimant while keeping db's ebx
     // claim first: predict 129 back toward
     // 116-118, ebx=db / esi=iDb/rc / edi=str.
-    register CUnk004374A0 *db = obj;
+    // B19R8: obj parameter used directly, register
+    // db copy dropped (B19R7 coalesced register
+    // iDb + register db copy inert at obj 129 vs
+    // orig 116, prefix push esi vs orig push ebx /
+    // mov ebx,[esp+8]; register db copy was the
+    // catastrophic dose in both R5 and R7, 120 ->
+    // 129).  Coalesced register iDb + goto form
+    // kept, obj direct is the untried pairing with
+    // them (no-db-copy forms predate both).  Obj
+    // live across every call should seat ebx as
+    // the third claimant behind iDb=esi / str=edi,
+    // restoring the orig prologue.  Dummies
+    // Helper0040EF20/Helper004251B0 also reshaped
+    // to exact upstream indexed form below (db
+    // live across their calls, no cached nDb).
     register int iDb = 10;
-    Helper00407E50(db->m_44);
+    Helper00407E50(obj->m_44);
     if (str && *str) {
-        iDb = Helper0040EF20(db, str);
+        iDb = Helper0040EF20(obj, str);
         if (iDb < 0) {
-            Helper0042F990C(db, iDb = 1, g_sz004B8920,
+            Helper0042F990C(obj, iDb = 1, g_sz004B8920,
                             str);
             goto end;
         }
@@ -1027,12 +1041,12 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
         // pushed directly, and the clone keeps the
         // matched-caller cascade of the shared dummy
         // untouched).
-        iDb = Helper004251B0(db, iDb);
-        Helper0042F990C(db, iDb, 0);
+        iDb = Helper004251B0(obj, iDb);
+        Helper0042F990C(obj, iDb, 0);
     }
 end:
-    iDb = Helper004340C0(db, iDb);
-    Helper00407E90(db->m_44);
+    iDb = Helper004340C0(obj, iDb);
+    Helper00407E90(obj->m_44);
     return iDb;
 }
 
@@ -1478,7 +1492,7 @@ static __declspec(noinline) int Helper00436060(void *db,
         rc++;
     return rc;
 }
-static __declspec(noinline) void Helper0041DB50(register void *pz,
+static __declspec(noinline) void Helper0041DB50(void *pz,
                                                 void *db,
                                                 const char *fmt, ...)
 {
@@ -1540,12 +1554,33 @@ static __declspec(noinline) void Helper0041DB50(register void *pz,
     // seat edi (orig sqlite3SetString edi=pz) and
     // the caller rotates to edi=db / esi=rc with pz
     // overwriting edi.  Only caller is 432960.
-    void *volatile db2 = db;
+    // B19R8: three-claimant faithful sqlite3SetString
+    // shape, register pz dropped (B19R7 volatile pz
+    // param at caller inert: exact size 41, seats
+    // still swapped obj esi=db / edi=rc, pz loaded
+    // into esi; orig edi=db / esi=rc, mov edi,
+    // [esp+14] pz).  B19R6 eliminated the z claimant
+    // and db2 is volatile-homed, leaving pz the SOLE
+    // callee-saved claimant in this dummy -- and a
+    // sole/first claimant seats esi, which is exactly
+    // the wrong seat driving the caller mirror swap.
+    // Real sqlite3SetString has three claimants in
+    // birth order db-copy (esi), pz (edi), z (ebx).
+    // Restoring plain db2 first, pz2 second, named z
+    // third (z computed before the DbFree surrogate,
+    // stored through pz2 after it, upstream order)
+    // should seat pz in edi here, so the caller
+    // loads pz into edi overwriting db and rotates
+    // to edi=db / esi=rc as in orig.  Only caller
+    // is 432960.
+    void *db2 = db;
+    void **pz2 = (void **)pz;
     va_list ap;
     va_start(ap, fmt);
     Helper00408130((void *)fmt, (void *)ap);
-    Helper00408130(db2, *(void **)pz);
-    *(void **)pz = (void *)Helper0042FC30(db2);
+    void *z = (void *)Helper0042FC30(db2);
+    Helper00408130(db2, *pz2);
+    *pz2 = z;
     va_end(ap);
 }
 static __declspec(noinline) int Helper00418B70(void *obj)
@@ -2110,12 +2145,24 @@ static __declspec(noinline) int Helper0040EF20(void *db,
     // sqlite3FindDbName; dropping the two caller
     // copy movs is the -4 to 116.  Only caller is
     // 4374a0.  Declaration at line 94 updated too.
+    // B19R8: exact upstream sqlite3FindDbName
+    // indexed form (B19R6 cached-nDb claimant +
+    // pDb pointer walk left db dead after the
+    // prologue, so this dummy took db in ecx and
+    // forced a caller copy; orig ebx=db here and
+    // at the 4374a0 call site, push edi / call).
+    // Re-reading db->nDb and db->aDb[i].zName every
+    // iteration keeps db live across strcmp as a
+    // callee-saved claimant behind i, seating it
+    // ebx; s stays the volatile stack parameter.
+    // Only caller is 4374a0.
     int i;
-    char *pDb;
-    int n = ((int *)db)[1];
-    for (i = 0, pDb = *(char **)((char *)db + 8);
-         i < n; i++, pDb += 16) {
-        if (*(char **)pDb && !strcmp(*(char **)pDb, s))
+    for (i = 0; i < ((int *)db)[1]; i++) {
+        if (*(char **)(*(char **)((char *)db + 8) +
+                       i * 16) &&
+            !strcmp(*(char **)(*(char **)((char *)db + 8) +
+                               i * 16),
+                    s))
             return i;
     }
     return -1;
@@ -2139,10 +2186,18 @@ static __declspec(noinline) int Helper004251B0(void *db,
     // call).  rc/i/n claimants live across the
     // enter/checkpoint calls should seat a plain
     // db parameter in ebx.  Only caller is 4374a0.
+    // B19R8: exact upstream sqlite3Checkpoint
+    // indexed form, cached nDb dropped (B19R6
+    // cached-n claimant left this dummy taking
+    // db in edi, forcing mov edi,esi at the
+    // 4374a0 checkpoint arm; orig ebx=db, push
+    // esi iDb / call).  Re-reading db->nDb every
+    // iteration keeps db live across the enter/
+    // checkpoint calls behind rc/i claimants,
+    // seating it ebx.  Only caller is 4374a0.
     int rc = 0;
     int i;
-    int n = ((int *)db)[1];
-    for (i = 0; i < n && rc == 0; i++) {
+    for (i = 0; i < ((int *)db)[1] && rc == 0; i++) {
         if (i == idx || idx == 10) {
             void *pBt = *(void **)(*(char **)((char *)db + 8) +
                                    i * 16 + 4);

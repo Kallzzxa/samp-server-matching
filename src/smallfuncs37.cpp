@@ -130,8 +130,11 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
         }
         Helper004039E0_37A(*phys, 0, 0, buf);
         Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
-        while (width-- > 0) // B19R2: trailing form rotation vs c/x
-            Helper0049F565_37A(' ');
+        if (width > 0) { // B19R8: trailing pad uniform with c/x
+            do {          // arms (orig test/jle + dec/jne at
+                Helper0049F565_37A(' '); // 403bbc; while(width-->0)
+            } while (--width != 0);      // kept edi copy + xor
+        }                                // esi,esi = obj +4)
         return 1;
     }
     case 'f':
@@ -195,8 +198,14 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
 #define ch cf.ch
 #define sign cf.sign
 #define fill cf.fill
-    int count = 0; // B18R12: plain count/state (shrink +19, revert R11 pair)
-    int state = 0;
+    // B19R8: count/state struct slot pair (orig count slot
+    // reload/store at printvalue + max check, state slot imm
+    // zero store; plain pair held registers, obj +16)
+    struct { int count; int state; } cs;
+#define count cs.count
+#define state cs.state
+    count = 0;
+    state = 0;
     // B19R3: p/i scoped to no-params branch (orig esi=cells
     // walk, eax=i; hoisted pair held slots/registers across
     // the format branch, +19)
@@ -242,6 +251,8 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     }
     return count; // B18R8: orig returns count (edi 0) on both paths
 }
+#undef count
+#undef state
 #undef ch
 #undef sign
 #undef fill
@@ -349,19 +360,18 @@ letter37A:
 // edi=dst per cell store; R3 volatile f + plain regs only
 // grew -17 -> -13). Mangling row reported to coordinator.
 static int Func00404EF0(int *dstIn, void *fIn,
-                        volatile unsigned int size, volatile int utf8)
-    // B19R6: param order dst,f,size,utf8 (orig stack f/size/
-    // utf8 at +18/+1c/+20, dst register; R4 order put f last)
-    // + volatile size decremented in place as max (orig max
-    // slot reload per loop; plain max local frame sub 14 vs
-    // orig 10, +13). Row reported to coordinator.
-    // B19R7: plain dst/f params + register aliases (volatile
-    // dst R4 + volatile f R3 stacked slot reloads at every
-    // cell store/getc, +12; orig edi=dst, ebp=f held across
-    // loop). Mangling row reported to coordinator.
+                        unsigned int size, volatile int utf8)
+    // B19R8: upstream amxfile fgets_cell shape wholesale:
+    // plain size -> max local (orig ebp=size, dec, max-1
+    // hoisted slot, cmp index,[slot] loop tail; volatile
+    // size wrote arg slot), for(;;) with index==max-1 head
+    // check, follow/ascii condition chain, dst[index]
+    // rereads for lowmark/range (orig [edi+esi*4] cmp).
+    // Goto-chain form was obj -31. Mangling unchanged.
 {
     int *dst = dstIn;
     void *f = fIn;
+    unsigned int max = size;
     // B18R4: reverse decl = orig locals minVal/cr/pos.
     CPos37A pos;
     volatile int cr; // B18R7: orig cr slot cmp/setz store
@@ -369,104 +379,83 @@ static int Func00404EF0(int *dstIn, void *fIn,
     int index; // B19R3: plain (orig esi)
     int pending; // B19R3: plain (orig ebx)
     int c; // B19R3: plain (orig eax)
-    if (size == 0) // B18R2: orig test/ja unsigned
+    if (max == 0) // B18R2: orig test/ja unsigned
         return 0;
     Helper0049FA97_37A((void *)f, &pos);
     index = 0;
     pending = 0;
     minVal = 0;
     cr = 0;
-    size = size - 1; // B19R6: size slot becomes max
-    if (index == (int)size)
-        goto term;
-loop:
-    c = Helper0049FA47_37A((void *)f);
-    if (c == -1) {
-        if (utf8 && pending != 0) {
+    for (;;) { // B19R8: upstream loop rotation
+        if (index == (int)max - 1)
+            break;
+        c = Helper0049FA47_37A((void *)f);
+        if (c == -1) {
+            if (!utf8 || pending == 0)
+                break;
             index = 0;
             Helper0049FA2F_37A((void *)f, &pos);
-            goto check;
+            continue;
         }
-        goto term;
-    }
-    if (c < 0)
-        c = -c;
-    if (utf8) {
-    if (pending > 0) {
-        if ((c & 0xc0) != 0x80)
-            goto checkPending37A;
-        c = (dst[index] << 6) | (c & 0x3f); // B18R8: orig eax checks
-        dst[index] = c;
-        if (--pending != 0)
-            goto checkflag;
-        if (c < minVal)
-            utf8 = 0;
-        if ((c >= 0xd800 && c <= 0xdfff) ||
-            c == 0xfffe || c == 0xffff)
-            utf8 = 0;
-        index++;
-        goto checkflag;
-    }
-    else {
-    checkPending37A:
-        if (pending != 0) {
-            utf8 = 0;
-            goto restart;
-        }
-        // B18R10: ascii test as chain head (orig 0x50ab block).
-        if ((c & 0x80) == 0) {
+        if (c < 0)
+            c = -c;
+        if (utf8) {
+            if (pending > 0 && (c & 0xc0) == 0x80) {
+                dst[index] = (dst[index] << 6) | (c & 0x3f);
+                if (--pending == 0) {
+                    if (dst[index] < minVal)
+                        utf8 = 0;
+                    if ((dst[index] >= 0xd800 && dst[index] <= 0xdfff) ||
+                        dst[index] == 0xfffe || dst[index] == 0xffff)
+                        utf8 = 0;
+                    index++;
+                }
+            } else if (pending == 0 && (c & 0x80) == 0x80) {
+                if ((c & 0xe0) == 0xc0) {
+                    pending = 1;
+                    minVal = 0x80;
+                    dst[index] = c & 0x1f;
+                } else if ((c & 0xf0) == 0xe0) {
+                    pending = 2;
+                    minVal = 0x800;
+                    dst[index] = c & 0xf;
+                } else if ((c & 0xf8) == 0xf0) {
+                    pending = 3;
+                    minVal = 0x10000;
+                    dst[index] = c & 0x7;
+                } else if ((c & 0xfc) == 0xf8) {
+                    pending = 4;
+                    minVal = 0x200000;
+                    dst[index] = c & 0x3;
+                } else if ((c & 0xfe) == 0xfc) {
+                    pending = 5;
+                    minVal = 0x4000000;
+                    dst[index] = c & 0x1;
+                } else {
+                    utf8 = 0;
+                }
+            } else if (pending == 0 && (c & 0x80) == 0) {
+                dst[index++] = c;
+                if (c == '\n')
+                    break;
+            } else {
+                utf8 = 0;
+            }
+            if (!utf8) {
+                index = 0;
+                Helper0049FA2F_37A((void *)f, &pos);
+            }
+        } else {
             dst[index++] = c;
             if (c == '\n')
-                goto term;
-            goto checkflag;
-        } else if ((c & 0xe0) == 0xc0) {
-        pending = 1;
-        minVal = 0x80;
-        dst[index] = c & 0x1f;
-    } else if ((c & 0xf0) == 0xe0) {
-        pending = 2;
-        minVal = 0x800;
-        dst[index] = c & 0xf;
-    } else if ((c & 0xf8) == 0xf0) {
-        pending = 3;
-        minVal = 0x10000;
-        dst[index] = c & 0x7;
-    } else if ((c & 0xfc) == 0xf8) {
-        pending = 4;
-        minVal = 0x200000;
-        dst[index] = c & 0x3;
-    } else if ((c & 0xfe) == 0xfc) {
-        pending = 5;
-        minVal = 0x4000000;
-        dst[index] = c & 0x1;
-    } else {
-        utf8 = 0;
-        goto restart;
-    }
-    goto checkflag;
-    }
-    } else {
-        dst[index++] = c;
-        if (c == '\n')
-            goto term;
-        if (cr) {
-            Helper0049F9EA_37A(c, (void *)f);
-            goto term;
+                break;
+            else if (cr) {
+                Helper0049F9EA_37A(c, (void *)f);
+                break;
+            }
+            cr = (c == '\r');
         }
-        cr = (c == '\r');
-        goto check;
     }
-checkflag:
-    if (!utf8)
-        goto restart;
-    goto check;
-restart:
-    index = 0;
-    Helper0049FA2F_37A((void *)f, &pos);
-check:
-    if (index != (int)size)
-        goto loop;
-term:
     dst[index] = 0;
     return index;
 }
@@ -706,9 +695,14 @@ static int Func00405F6037B(int *src, int *dst, int offset,
     // B18R2: decl order rem/count/shift/shift2 = orig slot order.
     struct { int rem; } rm;
 #define rem rm.rem
-    struct { int shift; int shift2; } sh;
+    // B19R8: shift/shift2 in separate struct slots (orig
+    // frame sub c with rem/shift/shift2 three slots, shift
+    // pair reloads in loop; joint struct overlaid a slot,
+    // obj sub 8, +2)
+    struct { int shift; } sh;
+    struct { int shift2; } sh2;
 #define shift sh.shift
-#define shift2 sh.shift2
+#define shift2 sh2.shift2
     int *cell;
     int mask;
     int keep;
@@ -908,11 +902,13 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
         params->m_c = params->m_10;
     count = params->m_10 - params->m_c;
     if ((unsigned int)*src > 0xffffff) {
-        int cap4 = params->m_14 << 2; // B19R7: orig shl ecx,2 /
-        int cap = cap4 - 1;           // lea edx,[ecx-1] + lea
-        if ((unsigned int)count > (unsigned int)cap) // eax,[ecx-1]
-            count = cap;              // (lea ecx,[ecx*4-1] form
-                                      // lost the ecx reuse, +1)
+        // B19R8: upstream n_strmid clamp expression repeated
+        // verbatim (params[5]*sizeof(cell)-1 twice; orig shl
+        // ecx,2 / lea edx,[ecx-1] / cmp / lea eax,[ecx-1];
+        // R7 cap4/cap locals CSE'd to lea ecx,[ecx*4-1],
+        // first diff +0x93, same size)
+        if ((unsigned int)count > (unsigned int)(params->m_14 * 4 - 1))
+            count = params->m_14 * 4 - 1;
         endAddr = params->m_4 + (int)(((unsigned int)(count + 4) >> 2) * 4) - 1;
     } else {
         if (count > params->m_14 - 1)
@@ -1284,8 +1280,12 @@ void Func0041C290_37C(CUnk0041C290 *parse, CSelect37C *sel, void *v,
     COrderBy37C *order = sel->m_18;
     int eDest = dest->m_0;
     int iParm = dest->m_4;
-    int regRow;
-    int regRowid;
+    // B19R8: regRow/regRowid struct slot pair (orig both
+    // frame slots [esp+10]/[esp+14] reload per use, frame
+    // sub 28; plain pair held registers, obj -32)
+    struct { int regRow; int regRowid; } rr;
+#define regRow rr.regRow
+#define regRowid rr.regRowid
     iTab = order->m_8;
     regRow = Helper0040EC00_37C(parse);
     if (eDest == 5 || eDest == 10) {
@@ -1339,6 +1339,8 @@ void Func0041C290_37C(CUnk0041C290 *parse, CSelect37C *sel, void *v,
     if (eDest == 5 || eDest == 10)
         AddOp2C290(0, pseudoTab, 0x2b);
 }
+#undef regRow
+#undef regRowid
 #undef addr
 
 #undef CT37C
@@ -1590,19 +1592,22 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParseIn,
     // frame sub 10 vs orig c)
     struct { CParse37D *pParse; } ps;
 #define pParse ps.pParse
-    void *v;
+    // B19R8: upstream decl-init v = pParse->pVdbe before the
+    // pParse slot store (orig esi=regPrev pushed, eax=pParse
+    // arg load, ebp=[eax+c]; separate v assign after slot
+    // store reordered prologue, obj +24, prefix +0x5)
+    void *v = pParseIn->m_c;
     int iContinue;
     int addr;
     pParse = pParseIn;
     // B19R2: r1/r2 case-local decls (hoisted pair shrink +8 test)
-    v = pParse->m_c;
+    // B19R8: (v decl-init above replaces separate assign)
     // B19R3: pIn->m_c inline at each site (orig reloads eax=
     // [ebx+c] per use, no nIn local/slot; cached nIn was +8)
     addr = VdbeCurrentAddr37D(v);
     iContinue = VdbeMakeLabel37D(v);
     if (regPrev) {
-        int j1;
-        int j2;
+        int j1, j2; // B19R8: upstream joint decl
         j1 = VdbeAddOp137D(regPrev, 27, v);                // OP_IfNot
         j2 = VdbeAddOp437D(pIn->m_c, regPrev + 1, pIn->m_8, v, 24,
                            (const char *)pKeyInfo, p4type);
@@ -1677,8 +1682,14 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
     int i;
     int hasDistinct;
     int regResult;
-    int eDest = pDest->m_0;
-    int iParm = pDest->m_4;
+    // B19R8: eDest/iParm struct slot pair (orig both loaded
+    // before v test and stored to frame slots, frame sub 14;
+    // R6 plain decl-init pair; retry after mangling fix)
+    struct { int eDest; int iParm; } ei;
+#define eDest ei.eDest
+#define iParm ei.iParm
+    eDest = pDest->m_0;
+    iParm = pDest->m_4;
     int nResultCol;
     if (v == 0)
         return;
@@ -1780,6 +1791,8 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
     if (p->m_30)
         VdbeAddOp337D(v, 115, p->m_30, iBreak, -1);
 }
+#undef eDest
+#undef iParm
 
 // ---- 0x00422ea0 sqlite3_config (variadic, plain cdecl) ----
 int Func00422EA0_37D(int op, ...)
@@ -1871,6 +1884,11 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *pExpr)
 #define pParse ps.pParse
     pNC = pWalker->m_c;
     pParse = pNC->m_0;
+    // B19R8: db named local (orig edi=pParse->db loaded and
+    // slot-stored at entry, reused for enc/FindFunction/
+    // mallocFailed; pParse slot reloads prevented the hoist,
+    // obj -16)
+    CDb37D *db = pParse->m_0;
     if (pExpr->m_2 & 4)                     // EP_Resolved
         return 1;                           // WRC_Prune
     pExpr->m_2 = (unsigned short)(pExpr->m_2 | 4);
@@ -1905,12 +1923,12 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *pExpr)
         int nId;
         const char *zId;
         CFuncDef37D *pDef;
-        unsigned char enc = pParse->m_0->m_8->m_c->m_49;
+        unsigned char enc = db->m_8->m_c->m_49; // B19R8 db local
         zId = pExpr->m_4;
         nId = Strlen3037D(zId);
-        pDef = FindFunction37D(pParse->m_0, zId, nId, n, enc, 0);
+        pDef = FindFunction37D(db, zId, nId, n, enc, 0); // B19R8
         if (pDef == 0) {
-            pDef = FindFunction37D(pParse->m_0, zId, nId, -1, enc, 0);
+            pDef = FindFunction37D(db, zId, nId, -1, enc, 0); // B19R8
             if (pDef == 0)
                 no_such_func = 1;
             else
@@ -1976,13 +1994,15 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *pExpr)
                         "parameters prohibited in CHECK constraints");
         break;
     }
-    return (pParse->m_40 || pParse->m_0->m_1e) ? 2 : 0;
+    return (pParse->m_40 || db->m_1e) ? 2 : 0; // B19R8 db local
 }
 #undef pParse
 
 // ---- 0x00434ef0 sqlite3ExprIfTrue (pParse kept in EBX in orig) ----
-void Func00434EF0_37D(CParse37D *pParse, CExpr37D *pExpr, volatile int dest,
-                      volatile int jumpIfNull) // B19R2: orig slot reloads, shrink +4
+void Func00434EF0_37D(CParse37D *pParse, CExpr37D *pExpr, int dest,
+                      volatile int jumpIfNull) // B19R8: plain dest half-dose
+    // (twin 4351c0 form; R4 volatile dest predates R6 upstream
+    // decl shape, stacked slot reloads now obj +12)
     // B19R4: volatile dest too (orig dest arg-slot reload per
     // case; plain dest held a register home, obj +8 after R3
     // pp/regFree2 alias; scalar volatile: no row change)
@@ -2619,7 +2639,11 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // 10 + uchar casts still chose cmpsw ecx=5; struct-size
     // form is the remaining intrinsic-shape lever)
     struct CExempt37E { char s[10]; };
-    if (!memcmp(name, g_sz004BAA98, sizeof(CExempt37E)))
+    // B19R8: uchar casts + sizeof struct combined (each alone
+    // R6/R7 still cmpsw ecx=5, obj +4, prefix +0x1a mov ecx
+    // vs orig mov edi,global/mov esi,ebx/mov ecx,10/repe cmpsb)
+    if (!memcmp((unsigned char *)name, (unsigned char *)g_sz004BAA98,
+                sizeof(CExempt37E)))
         return;
     if (!name || !*name)
         return;

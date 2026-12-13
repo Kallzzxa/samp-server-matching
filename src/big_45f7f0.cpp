@@ -710,14 +710,25 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         } else {
             m_c.Push(&packet);
         }
-
-    nextPacket: // B19R7: upstream CONTINUE label
-        packet = DeserializePacket(&bs, time);
+        goto nextPacket;
 
     freePacket:
         Func004A1368(packet->m_34);
         m_728.PushPacket(packet);
-        goto nextPacket;
+
+    // B19R8: CONTINUE label moved AFTER freePacket
+    // (R7 upstream while(packet) regressed obj 2610 ->
+    // 2568 vs orig 2613: nextPacket sat before
+    // freePacket, so the deserialize at the label fell
+    // through into the free path and the compiler
+    // collapsed the loop tail). Upstream order is
+    // free paths goto CONTINUE, CONTINUE deserialize
+    // is the last statement of the while body, then
+    // the while-head test. Normal push paths goto
+    // nextPacket over the free block. Expected back
+    // to ~2610-2613; body locals/EH scopes untouched.
+    nextPacket:
+        packet = DeserializePacket(&bs, time);
     }
 
     m_6fc++;

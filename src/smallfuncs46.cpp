@@ -281,12 +281,24 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     // at this single use site.  R11 volatile limit
     // stays (inert at 1743).
     bool was = m_480;
-    bool now = m_478 < limit;
-    m_480 = now;
+    // B19R8: upstream form with no named now local
+    // (bool lastContinuousSend=continuousSend;
+    // continuousSend=availableBandwidth<requiredBuffer;
+    // if (continuousSend==true && lastContinuousSend==
+    // false)).  R7 obj is byte-identical to orig up to
+    // +0x2b0, where orig materialises the comparison
+    // as mov edx,1 (full dword) and obj as mov dl,1:
+    // with a named bool local only dl is ever used, so
+    // the allocator narrows the materialisation.
+    // Assigning the comparison directly to the bool
+    // member (then testing the member, dl kept live
+    // for cmp dl,1 / test dl,dl as in orig) is the
+    // shape that should restore mov edx,1.
+    m_480 = m_478 < limit;
     // B19R6: upstream condition form
     // (continuousSend==true && lastContinuousSend==false;
     // orig cmp dl,1 / jnz / test cl,cl / jnz).
-    if (now == true && was == false) {
+    if (m_480 == true && was == false) { // B19R8: member test (see above)
         // Orig stores m_45c/m_458 zero between the m_448
         // and m_440 stores (eax zero register interleaved
         // with the time computation); no t local (orig
@@ -364,7 +376,7 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                     ((float)m_458 + (float)m_45c);
         else
             ratio = 0.0f;
-        if (!now) {
+        if (m_480 == false) { // B19R8: upstream continuousSend==false
             if (ratio > 0.02f) {
                 m_468 = m_470;
                 // Orig: fcomp 0.2 / test ah,0x41 / jne to the
@@ -572,7 +584,11 @@ struct CBig46 {
     // big; the real object size is unknown (only its
     // base offset is observed), so this is layout
     // compensation, not a size claim.
-    char _pad[0x1b8];
+    // B19R8: pad -0x18 (0x1b8 -> 0x1a0) to compensate
+    // the three 0x108 arrays below (+0x18 total), so
+    // big/frame-top stay put while name/gpci/auth/big
+    // land on orig offsets 0x2a8/0x3b0/0x4b8/0x5c0.
+    char _pad[0x1a0];
     unsigned char Method0049CD80(char *data, int len,
                                  unsigned char *a,
                                  unsigned char *b); // 0x0049cd80
@@ -760,8 +776,19 @@ void Func0049CEA0(CPacket46 *packet)
         char _pad3[11];
         unsigned char modByte;
         CPool46 *pool;
-        int version;
+        // B19R8: orig small-region tail is pool esp+0x2c,
+        // EH alive-flags slot esp+0x30, challenge
+        // esp+0x34, version esp+0x38, s1 temp esp+0x3c
+        // (lea offsets in asm/text/func_0049cea0.s
+        // adjusted for pushes).  R7 order version/
+        // challenge put version at esp+0x30 -- the EH
+        // slot -- and left no room for the flags slot,
+        // obj 1632 vs orig 1646.  Pad reserves esp+0x30
+        // and challenge/version take orig order/offsets;
+        // struct ends at esp+0x3c where orig s1 temp sits.
+        char _pad4[4];
         int challenge;
+        int version;
     };
     CSmall46 small;
     small.pool = 0; // B19R7: pool member (see CSmall46)
@@ -826,9 +853,16 @@ void Func0049CEA0(CPacket46 *packet)
     // byte-state stores.  EH funclet risk noted.
     CBit46s bsIn(data, dataLen / 8, 0);
     CBit46s bsOut;
-    char name[0x100];
-    char gpci[0x100];
-    char auth[0x100];
+    // B19R8: arrays are 0x108 stride in orig (name
+    // esp+0x2a8, gpci esp+0x3b0, auth esp+0x4b8, big
+    // esp+0x5c0) though each memset is 0x100 bytes
+    // (rep stosd ecx=0x40); 0x100 arrays pulled gpci/
+    // auth/big 8/16/24 low and misplaced the s2 temp
+    // gap.  Explicit 0x100 memsets below keep orig
+    // memset size.  Obj 1632 vs orig 1646.
+    char name[0x108];
+    char gpci[0x108];
+    char auth[0x108];
     CBig46 big;
     // Round 7: no function-scope CStr46 locals.  Orig
     // copy-initializes s1/s2/s from the by-value return
@@ -842,7 +876,7 @@ void Func0049CEA0(CPacket46 *packet)
     // auth-check below.
 
     small.pool = g_004FC438_46->m_8;
-    memset(name, 0, sizeof(name));
+    memset(name, 0, 0x100); // B19R8: orig memset 0x100, array 0x108
     // B18R7: unsigned short playerId (reverts B18R2
     // int).  Orig mov esi,eax / movzx ebx,si after
     // GetIndex, but esi (the ushort) is what gets
@@ -858,8 +892,8 @@ void Func0049CEA0(CPacket46 *packet)
     // [edx+0xe8], result never read).  A named addr2
     // local owned a frame slot orig does not have.
     g_0051C18C_46->GetAddress46(playerId);
-    memset(auth, 0, sizeof(auth));
-    memset(gpci, 0, sizeof(gpci));
+    memset(auth, 0, 0x100); // B19R8: see name
+    memset(gpci, 0, 0x100); // B19R8: see name
 
     // Orig zeroes the challenge slot and the
     // authLen/gpciLen bytes before the reads (declared
@@ -1402,7 +1436,17 @@ extern void Helper0049F666_46(void *p);             // 0x0049f666 free
 // locals in one frame struct should reserve their
 // orig slots and let data/ip/len/ptr home in
 // ebx/esi/edi/ebp.  Mangling unchanged.
-int Func0049E480(unsigned int ip,
+// B19R8: register hint on the ip parameter (mangling
+// unchanged).  R7 register lenCopy-first still seated
+// len=esi with edi never claimed (first diff +0x6: obj
+// push ebx,ebp,esi / mov esi,len vs orig push
+// ebx,ebp,esi,edi / mov edi,len, data=ebx, ip=esi,
+// ptr=ebp).  Register ip hints were only tried at the
+// pre-frame-struct base (R2/R4, frame shrank); with
+// the frame struct + lenCopy now in place, ip claiming
+// esi should push lenCopy to edi and restore the
+// fourth saved register.
+int Func0049E480(register unsigned int ip,
                  unsigned short port,
                  char *data, int len,
                  int sock)

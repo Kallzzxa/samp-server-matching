@@ -366,6 +366,20 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
     // the flag-fail -1 cross-jumping to the early -1
     // tail as in orig (scan exit keeps its own -1
     // after pop edi/ebx).
+    // B19R8: explicit else return -1, the one upstream
+    // line R7's mirror omitted (RakPeer.cpp:2572-2573
+    // else return -1; then final return -1).  R7 obj
+    // reached orig size 161 but first diff +0x13:
+    // obj 74 07 83 c8 (je over an inline early -1
+    // tail) vs orig 75 36 8a 44 (jnz to the shared
+    // -1 tail at +0x4b, flag test fallthrough).
+    // With only two return -1 sites the early one
+    // stayed inline; the third site (objectExists
+    // else) gives the cross-jumper the shared tail
+    // all three orig sites use (early jnz +0x36,
+    // objectExists jz to same tail, scan keeps its
+    // own after pop edi/ebx).  Expected: same 161,
+    // layout flips to orig from +0x13.
     int i = 0;
     if (id.Equal(&g_id004CAC3C))
         return -1;
@@ -377,6 +391,8 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         if (objectExists)
             return ((CUnk00452300 *)((char *)this + 0x340))
                 ->Get(index)->m_8;
+        else
+            return -1;
     } else {
         for (i = 0; i < m_8; i++)
             if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
@@ -510,6 +526,43 @@ CUnk0045BC60::CUnk0045BC60()
 }
 
 // 0x0045c3d0 (allocate + copy element into sub-pool)
+// B19R8: full upstream mirror -- this is
+// ReliabilityLayer::CreateInternalPacketCopy
+// (src/raknet/Source/ReliabilityLayer.cpp:2409,
+// mirror only, raknet tree not edited):
+// InternalPacket *copy = pool.GetPointer(); if
+// (dataByteLength > 0) { copy->data = new
+// unsigned char[dataByteLength]; memcpy(copy->data,
+// original->data + dataByteOffset, dataByteLength);
+// } else copy->data = 0; copy->dataBitLength =
+// dataByteLength << 3; copy->creationTime = time;
+// copy->nextActionTime = 0; copy->orderingIndex =
+// original->orderingIndex; copy->orderingChannel =
+// original->orderingChannel; copy->messageNumber =
+// original->messageNumber; copy->priority =
+// original->priority; copy->reliability =
+// original->reliability; return copy;
+// The two trailing int params were really one
+// RakNetTimeNS (__int64) time, m_20/m_28 are the
+// __int64 creationTime/nextActionTime, m_30 is
+// plain unsigned int dataBitLength.  Every prior
+// form split time into volatile int v/unused with
+// volatile int fields, a volatile char(*)[8] m_30,
+// register size, and forceinline Scale/AllocCopy
+// helpers (R6-R14+B19R1-R7 all obj 151 vs orig
+// 153; the -2 is orig mov esi,[esp+0x1c] size
+// reload after rep movsb vs obj mov esi,eax
+// reusing the memcpy eax size copy).  The genuine
+// __int64 time value live across the memcpy and
+// the plain unsigned dataBitLength store are the
+// untried combination: time's two halves seat
+// edx/ecx around the lea ecx,[esi*8+0] as orig,
+// and eax is no longer free to carry the size
+// copy past the merge, forcing the slot reload
+// (+2 to 153).  Helpers removed (sole caller was
+// Wrap, grep-verified; CElem0045C3D0 sole user is
+// this Wrap).  COORDINATOR units.csv row:
+// samp-server,0x0045c3d0,?Wrap@CUnk0045C3D0@@QAEPAUCElem0045C3D0@@PAU2@HH_J@Z,src/smallfuncs21.cpp,
 struct CElem0045C3D0 {
     unsigned short m_0;
     char _pad[6];
@@ -519,23 +572,9 @@ struct CElem0045C3D0 {
     char _pad2[1];
     unsigned short m_12;
     char _pad3[0x20 - 0x14];
-    // Batch 18 r2: volatile middle fields lock the
-    // store order (orig m_30, load unused, m_28/m_2c
-    // zero, m_20/m_24; r1 volatile uu load alone did
-    // not pin the schedule).
-    volatile int m_20;
-    volatile int m_24;
-    volatile int m_28;
-    volatile int m_2c;
-    // B18R6: pointer-to-array field type (obj 151 vs
-    // orig 153; orig lea ecx,[esi*8+0] 7 bytes for the
-    // m_30 store, the int-cast address form shrank to
-    // mov+shl, -2.  A volatile pointer-to-int[2] field
-    // makes the store a genuine address computation).
-    // B18R8: char[8] pointer field (see store below).
-    // B18R9: plain volatile int field (see store).
-    // B18R13: volatile double* field (see store).
-    volatile char (*m_30)[8];
+    __int64 m_20;
+    __int64 m_28;
+    unsigned int m_30;
     char *m_34;
 };
 
@@ -547,171 +586,22 @@ struct CUnk0045C3D0 {
     char _pad[0x728];
     CSub0045C3D0 m_728;
     CElem0045C3D0 *Wrap(CElem0045C3D0 *src, int offset, int size,
-                        volatile int v, volatile int unused);
+                        __int64 time);
 };
 
-// B19R4: scale computed in a forceinline helper
-// (see store in Wrap below).
-static __forceinline char (*Scale0045C3D0(int n))[8]
+CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
+                                  int size, __int64 time)
 {
-    return (char (*)[8])&((__int64 *)0)[n];
-}
-
-// B19R7: alloc+copy branch in a forceinline helper
-// (obj 151 vs orig 153; R6 register size recovered
-// 149 -> 151 and obj already emits lea ecx,[esi*8+0],
-// so the remaining -2 is the size reload: orig
-// mov esi,[esp+0x1c] after rep movsb clobbered esi,
-// obj mov esi,eax reusing the memcpy intrinsic's
-// eax size copy.  Every scale-expression form
-// R6-R14+B19R1-R6 attacked the lea, not the reload.
-// Across this inline boundary the memcpy length is
-// the helper's parameter copy, not Wrap's size value,
-// so the eax copy should no longer be tracked as
-// size and the slot reload should return, +2 to 153.
-// Sole caller is Wrap below; if forceinline does not
-// inline, Wrap collapses to a call -- that verdict
-// would show as a large shrink, not a silent inert).
-static __forceinline void AllocCopy0045C3D0(CElem0045C3D0 *o,
-                                            CElem0045C3D0 *src,
-                                            int offset, int size)
-{
+    CElem0045C3D0 *o = m_728.Method0045BD60();
     if (size > 0) {
         o->m_34 = (char *)operator new(size);
         memcpy(o->m_34, src->m_34 + offset, size);
     } else {
         o->m_34 = 0;
     }
-}
-
-// B19R6: register size parameter (obj 149 vs orig
-// 153; R5 volatile read shrank further -- obj loads
-// size straight into ecx + shl ecx,3 and zero into
-// edx, orig reloads mov esi,[esp+0x1c] after the
-// rep movs clobbered esi, lea ecx,[esi*8+0], zero
-// in eax, v in edx.  A register parameter's home
-// is its param slot and it stays live across the
-// memcpy, so the allocator seats it in esi, the
-// rep movs source clobber forces the slot reload,
-// and the __int64-element address through the
-// helper becomes the scaled lea; expected +4 to
-// 153 and v/zero recolor to edx/eax.  Mangling
-// unchanged: register is not mangled.)
-CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
-                                  register int size, volatile int v,
-                                  volatile int unused)
-{
-    CElem0045C3D0 *o = m_728.Method0045BD60();
-    AllocCopy0045C3D0(o, src, offset, size); // B19R7: see helper above
-    // Batch 17 r9: volatile element pointer for the middle
-    // stores, vv loaded first, uu after the m_30 store
-    // (orig load v=EDX, lea ecx,[esi*8], store m_30, load
-    // unused=ECX, zero m_28/m_2c, store m_20=EDX/m_24=ECX;
-    // r8 plain assignments reordered to zero/load/store
-    // m_24 ahead of the lea, same size, diff at +0x56).
-    // B18R3: direct parameter assignments, no vv/uu
-    // locals (orig mov edx,[esp+0x1c] v / lea ecx,[esi*8]
-    // / mov [ebx+0x30],ecx / mov ecx,[esp+0x20] unused /
-    // zero m_28/m_2c / mov [ebx+0x20],edx / mov
-    // [ebx+0x24],ecx: v and unused are loaded straight
-    // from their param slots around the volatile m_30
-    // store; B18R2 vv/uu locals were same-size diff).
-    // B18R4: volatile v/unused parameters read into
-    // vv/uu around the volatile m_30 store (same-size
-    // diff; orig mov edx,[esp+0x1c] v / lea ecx,[esi*8]
-    // / mov [ebx+0x30],ecx / mov ecx,[esp+0x20] unused
-    // / zero m_28/m_2c / mov [ebx+0x20],edx / mov
-    // [ebx+0x24],ecx.  Plain-param vv/uu loads floated
-    // across the store; volatile parameter reads are
-    // sequenced against the volatile field stores).
-    int vv = v;
-    // B18R7: plain size*8 multiplication cast to the
-    // pointer-to-array field (obj 151 vs orig 153;
-    // orig lea ecx,[esi*8+0] 7 bytes / mov [ebx+0x30],
-    // ecx.  The address-of-element form R6 shrank to
-    // mov+shl; a genuine multiply by 8 is the lea
-    // strength-reduction VC7.1 picks for size in esi).
-    // B18R8: address of element size of a null
-    // char[8] array (obj 151 vs orig 153; orig lea
-    // ecx,[esi*8+0] 7 bytes / mov [ebx+0x30],ecx.
-    // The multiply form shrank to mov+shl; indexing
-    // an 8-byte-element array at a null base is the
-    // scaled-lea-with-zero-displacement shape).
-    // B18R9: address-of-element cast to the int field
-    // (obj 151 vs orig 153; orig lea ecx,[esi*8+0]
-    // 7 bytes / mov [ebx+30],ecx.  Every pointer-
-    // typed destination R6-R8 shrank the null-base
-    // index to mov+shl; an int destination keeps
-    // the scaled address computation as a lea).
-    // B18R10: size*4+size*4 (obj 151 vs orig 153; orig
-    // lea ecx,[esi*8+0] 7 bytes / mov [ebx+30],ecx.  The
-    // multiply, array-index and address-cast forms all
-    // shrank to mov+shl; a sum of two scaled terms is
-    // the strength reduction VC7.1 emits as the scaled
-    // lea with zero displacement).
-    // B18R11: shift form size<<3 (obj 151 vs orig
-    // 153; orig lea ecx,[esi*8+0] 7 bytes / mov
-    // [ebx+30],ecx.  Multiply, array-index,
-    // address-cast and scaled-sum forms all shrank
-    // to mov+shl; a shift of the esi-resident size
-    // is the untried strength-reduction input).
-    // B18R12: sizeof-scaled multiply (obj 151 vs
-    // orig 153; orig lea ecx,[esi*8+0] 7 bytes.
-    // Plain multiply/shift/array-index/address-cast
-    // /scaled-sum R6-R11 all shrank to mov+shl;
-    // a sizeof(double) scale is the address-of-
-    // element strength reduction in multiply form).
-    // B18R13: null double* plus size, stored to the
-    // double* field (obj 151 vs orig 153; orig lea
-    // ecx,[esi*8+0] 7 bytes / mov [ebx+30],ecx.
-    // Multiply/shift/index/cast/scaled-sum/sizeof
-    // R6-R12 all shrank to mov+shl; a genuine
-    // pointer-add of size 8-byte elements to a null
-    // base, with a pointer-typed destination, is
-    // the scaled lea with zero displacement).
-    // B18R14: address of subscripted null double
-    // array (obj 151 vs orig 153; orig lea ecx,
-    // [esi*8+0] 7 bytes.  Pointer-add R13 and
-    // multiply/shift/index-cast forms shrank to
-    // mov+shl; &p[size] is the scaled-lea-with-
-    // zero-displacement address computation).
-    // B19R1: unsigned multiply inert (151 vs orig 153).
-    // B19R2: pointer-to-array[8] field, null base plus
-    // size (orig lea ecx,[esi*8+0] 7 bytes; multiply/
-    // shift/index/cast/pointer-add-to-double forms
-    // R6-R14+B19R1 all shrank to mov+shl, -2.  Scaling
-    // by a whole 8-byte array type is the remaining
-    // address-computation shape for the scaled lea).
-    // B19R3: address of __int64 element size at a
-    // null base (obj 151 vs orig 153; orig lea ecx,
-    // [esi*8+0] 7 bytes.  Multiply/shift/index/cast/
-    // scaled-sum/sizeof/double-add/char[8]-add forms
-    // R6-R14+B19R1+B19R2 all shrank to mov+shl, -2.
-    // __int64 element scaling is the remaining
-    // address-computation shape VC7.1 may strength-
-    // reduce to the scaled lea with zero disp).
-    // B19R4: same __int64-element address computed
-    // inside a forceinline helper returning the
-    // pointer-to-array (obj 151 vs orig 153; every
-    // in-place expression form R6-R14+B19R1-R3
-    // strength-reduced to mov+shl, -2 vs orig lea
-    // ecx,[esi*8+0].  Across the inline boundary the
-    // value is a returned pointer, not a multiply
-    // the caller can strength-reduce, so the scaled
-    // lea with zero displacement should survive).
-    // B19R5: volatile read of size at the scale
-    // site only (obj 151 vs orig 153; R4 helper
-    // inert and obj already emits lea ecx,[esi*8+0]
-    // -- the -2 is the size reload: orig mov
-    // esi,[esp+0x1c] reloads size after the memcpy
-    // clobbered esi, obj mov esi,eax reuses a copy.
-    // A volatile read forces the slot reload, +2).
-    o->m_30 = Scale0045C3D0(size); // B19R6: see register size above
-    int uu = unused;
+    o->m_30 = size << 3;
+    o->m_20 = time;
     o->m_28 = 0;
-    o->m_2c = 0;
-    o->m_20 = vv;
-    o->m_24 = uu;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
     o->m_0 = src->m_0;
@@ -1160,7 +1050,7 @@ struct CUnk00465320 {
     int m_a[2000];
     int m_b[2000];
     void Wrap();
-    void Clear00465320(int *b, int *w);
+    int Clear00465320(int *b, int *w, int i);
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1235,7 +1125,29 @@ struct CUnk00465320 {
 // inert at 73; if w is retained, expect the coloring
 // flip plus w init/inc bytes.  Clear00465320 sole
 // caller is Wrap below, grep-verified).
-__forceinline void CUnk00465320::Clear00465320(int *b, int *w)
+// B19R8: outer counter threaded through the helper
+// as parameter + return value (obj 73 vs orig 92;
+// R7 second cursor w folded inert, R6 single cursor
+// inert, R5 register hints inert, R4 param counters
+// inert -- obj seats zero=esi, outer=edi, cursor=ecx
+// (this mutated), inner=edx, pushes esi/edi only,
+// 1-byte pad; orig zero=ebx, outer=ebp, cursor=esi,
+// inner=edi, this copied to eax, pushes ebx/ebp/
+// esi/edi, jmp over 12-byte pad = the +19).  Now
+// seven values are live across the inner loop with
+// distinct homes the inline boundary must honour:
+// b, w, i (parameter in, decremented value returned
+// and re-tested by Wrap), zero, j, p, plus this.
+// i can no longer fold into b/w IV analysis because
+// its returned value is Wrap's loop condition, and
+// w is the column base p starts from.  Expected:
+// pressure claims callee-saved ebx/ebp/esi/edi,
+// this copied to eax for the lea, aligned pads
+// return (+19 toward 92).  If IV analysis still
+// folds w == b - 0x3d1890 and i into the cursor,
+// dose inert at 73 and this is a coloring wall.
+// Clear00465320 sole caller is Wrap below.
+__forceinline int CUnk00465320::Clear00465320(int *b, int *w, int i)
 {
     register int zero = 0;
     b[-2000] = zero;
@@ -1248,6 +1160,7 @@ __forceinline void CUnk00465320::Clear00465320(int *b, int *w)
         p[2002000] = zero;
         p += 2000;
     } while (--j);
+    return i - 1;
 }
 
 void CUnk00465320::Wrap()
@@ -1405,13 +1318,13 @@ void CUnk00465320::Wrap()
     // column body in the forceinline helper above.
     {
         int *b = m_b;
-        int *w = &m_w[0][0]; // B19R7: second cursor, see helper above
-        register int i = 2000;
+        int *w = &m_w[0][0];
+        int i = 2000;
         do {
-            Clear00465320(b, w);
+            i = Clear00465320(b, w, i); // B19R8: see helper above
             b++;
             w++;
-        } while (--i);
+        } while (i);
     }
 }
 

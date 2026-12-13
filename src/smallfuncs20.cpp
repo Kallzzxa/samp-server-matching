@@ -95,8 +95,8 @@ static void *Helper00412930(void *p, int size); // esi=p, ecx=size
 extern void *Helper004128E0(void *p, int size);
 // B19R7: upstream walChecksumBytes parameter order
 // (nativeCksum, a, nByte, aIn, aOut) -- see dummy body.
-static void Helper0040BAA0(int flag, void *a, int size, void *b,
-                           void *e); // eax=b, ecx=a, edx=size
+static void Helper0040BAA0(void *b, void *a, int size, int flag,
+                           void *e); // B19R8: eax=b, ecx=a, edx=size
 
 extern __declspec(dllimport) int __cdecl Import004CA14C(void *p);
 extern __declspec(dllimport) int __stdcall Import004B2224(int v);
@@ -315,10 +315,10 @@ extern void __stdcall Helper0040A180(void *a, int b, int *out);
 // it, the static convention should seat the trailing sub
 // in ebx, as in real sqlite3PcacheFetch (ebx=pCache,
 // pgno/createFlag/ppPage stack). Dummies sole-caller.
-static void Helper0040A180B(void *pgno, int create, void **pp,
-                            void *sub); // ebx=sub
-static void *Helper0040A180C(void *pgno, int create, void **pp,
-                             void *sub); // ebx=sub
+static void Helper0040A180B(void *pgno, int create, void *sub,
+                            void **pp); // B19R8: sub 3rd, ebx=sub
+static void *Helper0040A180C(void *pgno, void *sub, int create,
+                             void **pp); // B19R8: sub 2nd, ebx=sub
 
 // B18R10: dummy definition moved BEFORE its caller
 // (B18R9 variadic clone defined after: obj 35 vs orig
@@ -331,8 +331,8 @@ static void *Helper0040A180C(void *pgno, int create, void **pp,
 // the sole named argument, dereferenced first and live
 // across both inner calls so it seats in ebx; the tail
 // (pgno/create/pp) is never named, hence stack-pushed.
-static __declspec(noinline) void *Helper0040A180C(void *pgno, int create,
-                                                  void **pp, void *sub)
+static __declspec(noinline) void *Helper0040A180C(void *pgno, void *sub,
+                                                  int create, void **pp)
 {
     // B18R11: pgno named and address-taken in the dummy,
     // create/pp left as the variadic tail (B18R10 dummy
@@ -485,7 +485,15 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // unchanged.
     // B19R6: d1/d2 dummies dropped with the dummy
     // reshape above; return value ignored.
-    Helper0040A180C(a, 0, local, sub); // B19R7: sub last
+    // B19R8: sub as the dummy's SECOND parameter
+    // (R7 trailing sub inert: same size, sub=esi vs
+    // orig ebx at +0x1/+0x3/+0x1c; sub-first R1-R6
+    // also esi). Parameter position is the one
+    // untested seat key: pgno stack-homed ahead of
+    // it, create/pp stack-homed behind, should seat
+    // sub=ebx with orig push pp / push 0 / push pgno
+    // stack order unchanged. Dummy sole-caller.
+    Helper0040A180C(a, sub, 0, local);
     return (int)local[0];
 }
 
@@ -540,7 +548,7 @@ int Func0040B0A0(void *a, __int64 offset)
 // extra locals took ebx/edi ahead of it (R3 also pulled pgno/
 // create into ebx/ecx, +3 bytes).
 static __declspec(noinline) void Helper0040A180B(void *pgno, int create,
-                                                  void **pp, void *sub)
+                                                  void *sub, void **pp)
 {
     // B18R6: mirror the real 0x0040a180 register set
     // (B18R5 minimal dummy: 0x0040b8c0 same size, bytes
@@ -708,7 +716,14 @@ int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
     local[0] = 0;
     // B19R6: d1/d2 dummies dropped with the dummy
     // reshape above.
-    Helper0040A180B(a, 0, (void **)local, sub); // B19R7: sub last
+    // B19R8: sub as the dummy's THIRD parameter
+    // (R7 trailing sub inert: same size, sub=esi vs
+    // orig ebx; sub-first also esi in R1-R6). Hedged
+    // against 0x0040b480's second position: pgno/
+    // create stack-homed ahead, pp behind, should
+    // seat sub=ebx, stack pushes unchanged. Dummy
+    // sole-caller.
+    Helper0040A180B(a, 0, sub, (void **)local);
     return local[0];
 }
 
@@ -946,11 +961,21 @@ void Func00408010(void *a)
     // fn=esi; volatile reads keep the saved load after
     // the Helper00407390 call (R5 hoisted it). Mangling
     // unchanged.
-    struct CPair00408010 {
-        void *saved;
-        int fn;
-    } pair;
-    pair.fn = *(volatile int *)&g_004ED540;
+    // B19R8: pair struct dropped; fn and saved BOTH
+    // scalar int, saved declared first, fn assigned
+    // first, saved volatile-read after the call below
+    // (R7 saved-first pair: same size, fn=edi /
+    // saved=esi and the saved load hoisted before the
+    // Helper00407390 call; orig push esi / mov esi,fn
+    // / test, saved load mov edi,[g_004ED544] after
+    // the call). Mixed classes (R2 saved int, R3 fn
+    // int) and struct fields (R5/R7) all seated
+    // fn=edi; equal scalar class with saved declared
+    // ahead should seat saved=edi / fn=esi, and a
+    // plain scalar volatile read cannot hoist the way
+    // the pair field did. Mangling unchanged.
+    register int saved;
+    register int fn = *(volatile int *)&g_004ED540;
     // B18R13: saved declared between fn and v, assigned
     // after the call as before (B18R12 lo conversion
     // inert: same size, bytes differ). Orig seats
@@ -965,7 +990,7 @@ void Func00408010(void *a)
     // take esi (push esi / test esi first in orig)
     // and saved edi. Mangling unchanged.
     __int64 v;
-    if (!pair.fn)
+    if (!fn)
         return;
     // B18R11: saved assigned after the Helper00407390
     // call (B18R10 __int64 fn: same size, bytes differ;
@@ -982,7 +1007,7 @@ void Func00408010(void *a)
     // the saved load, so converting lo to v only there
     // seats that order instead of cdq right after the call.
     int lo = Helper00407390(0);
-    pair.saved = *(void *volatile *)&g_004ED544;
+    saved = *(volatile int *)&g_004ED544; // B19R8: int saved
     v = lo;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
@@ -994,12 +1019,12 @@ void Func00408010(void *a)
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
-    ((int (__cdecl *)(void *, __int64, void *))pair.fn)(pair.saved,
+    ((int (__cdecl *)(void *, __int64, void *))fn)((void *)saved,
                                                          v, a);
     Helper00407E50(g_004ED530);
-    g_004ED544 = pair.saved;
+    g_004ED544 = (void *)saved;
     g_004ED540 =
-        (int (__cdecl *)(void *, int, int, void *))pair.fn;
+        (int (__cdecl *)(void *, int, int, void *))fn;
 }
 
 // 0x00404a00 (ecx=out, amx + object on stack, plain ret: static
@@ -1379,7 +1404,20 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // result; keeping R6's scalar-int result alone should
     // seat esi=result / edi=bOld (R5 swapped) and drop
     // the extra byte. Mangling unchanged.
-    void *&amxOld = amx;
+    // B19R8: plain amx copy loaded first, bOld declared
+    // before result and assigned after the len struct
+    // (R7 alias + int result: same size, result=edi /
+    // bOld=esi swapped and amx load deferred to eax at
+    // the call; orig mov edx,[ebp+8] first, push esi /
+    // push edi / mov edi,[ebp+0xc] / mov ecx,[edi+8] /
+    // lea eax,[ebp+0xc], xor esi after the pushes). A
+    // plain copy used only as the first call argument
+    // should seat that early edx load (the alias read
+    // deferred); declaring bOld ahead of result should
+    // seat edi=bOld / esi=result in allocation order.
+    // Mangling unchanged.
+    void *amxOld = amx;
+    register CUnk004056E0 *bOld;
     // B19R3: register hint on result, dropped from
     // bOld below (B19R2 plain b inert: obj 144 vs
     // orig 143, +0x8 obj mov vs orig push edi -- the
@@ -1452,7 +1490,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // esi=result / edi=bOld with orig push esi /
     // push edi / mov edi,[ebp+0xc] order, dropping
     // the extra byte. Mangling unchanged.
-    register CUnk004056E0 *bOld = bParam;
+    bOld = bParam; // B19R8: late assignment, see above
     Helper00403100(amxOld, bOld->m_8, (int *)&bParam);
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a
@@ -1657,9 +1695,17 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // loads both fields as one value, so the field
         // stores should seat ecx=lo / edx=hi before both
         // [esi+ebx] stores. Mangling unchanged.
-        CPair00409D30 pair = *(CPair00409D30 *)&local;
-        *(int *)(buf + n) = pair.m_0;
-        *(int *)(buf + n + 4) = pair.m_4;
+        // B19R8: tail through a named __int64 temp
+        // (R7 pair-temp struct copy: same size, obj
+        // eax=lo / ecx=hi vs orig ecx=lo / edx=hi at
+        // +0x7f; direct __int64 assignment R9
+        // interleaved store/load, memcpy-8 B18R5
+        // likewise). A named 8-byte value must load
+        // both halves before the store, seating the
+        // orig mov ecx,[esp+0xc] / mov edx,[esp+0x10]
+        // pair. Mangling unchanged.
+        __int64 tail = *(__int64 *)&local;
+        *(__int64 *)(buf + n) = tail;
         n += 8;
     }
     return n;
@@ -1927,11 +1973,30 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
         // Orig pushes aOut (ebx) then flag (esi), mov
         // edx,8 / mov eax,ebp / mov ecx,ebx. Mangling
         // unchanged.
-        Helper0040BAA0(flag, a38, sz, bOld, a38);
-        Helper0040BAA0(flag, a38, (int)aa->m_18, c, a38);
+        // B19R8: dummy parameters reordered
+        // (aIn, aData, nByte, flag, aOut), upstream
+        // body kept (R7 upstream order: same size,
+        // dummy seated aData=eax / nByte=ecx /
+        // aIn=edx vs orig aIn=eax / aData=ecx /
+        // nByte=edx at +0x3e -- register seats follow
+        // parameter declaration order, flag/aOut
+        // stack-homed by address-takes in the body).
+        // Orig push ebx / mov edx,8 / mov eax,ebp /
+        // mov esi,ecx / push esi / mov ecx,ebx and
+        // second call movzx edx,m_18 / mov eax,c.
+        // Mangling unchanged.
+        Helper0040BAA0(bOld, a38, sz, flag, a38);
+        Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38);
         if (a38[0] == (int)Helper00408F80(&bOld->m_8[2]) &&
             a38[1] == (int)Helper00408F80(&bOld->m_8[3])) {
-            *out1 = b;
+            // B19R8: out1 through a named pointer
+            // local (R7 obj loads hash slot first,
+            // then out1; orig mov edx,[esp+0x18] /
+            // mov eax,[esp+0x24] / mov [edx],eax).
+            // Naming o1 seats its load ahead of the
+            // hash reload. Mangling unchanged.
+            void **o1 = out1;
+            *o1 = b;
             *out2 = Helper00408F80(&bOld->m_4);
             return 1;
         }
@@ -2140,8 +2205,8 @@ static __declspec(noinline) int Helper004053D0(char *buf, char *path,
 // dummy, so size takes edx at the 0x0040bc20 call sites; the
 // plain dummy (R1-R4) pushed size/flag and value-propagated
 // e==a38 into ecx instead of pushing ebx.
-static __declspec(noinline) void Helper0040BAA0(int flag, void *a,
-                                                int size, void *b,
+static __declspec(noinline) void Helper0040BAA0(void *b, void *a,
+                                                int size, int flag,
                                                 void *e)
 {
     // B19R7: exact upstream walChecksumBytes shape and

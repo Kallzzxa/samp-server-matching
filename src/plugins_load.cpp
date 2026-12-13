@@ -40,20 +40,32 @@
 // 0x20000) and reloads it for the version log arg.
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
-    // B19R5: nested Load/Supports ifs with identical
-    // conform-log tails (R4 exports local inert, obj
-    // 343 vs orig 360, ebx zero register kept for the
-    // else-arm NULL stores; orig pushes ecx/ebp/esi/
-    // edi, no ebx, imm NULL stores, Supports retained
-    // in eax for call eax, conform log at tail, shared
-    // FreeLibrary+delete cleanup). The combined
-    // if (Load && Supports) keeps a zero use alive on
-    // the conform path; twin conform tails should
-    // cross-jump (lever confirmed R3 0x40e7c0) to the
-    // single orig tail, letting the ctor zero die in
-    // ecx and the three NULL stores go imm (+4 each).
-    // Exports local dropped (inert R4); Load called
-    // with m_pPluginData directly.
+    // B19R8: genuine nested if/else throughout, direct
+    // GetProcAddress calls, volatile flag tests only
+    // (obj 340 vs orig 360; R7 pfnGetProcAddress local
+    // + plain flags inert/regressed from R5's 343, R6
+    // combined guard + goto cleanup + volatile NULL
+    // stores 340, R2 plain positive nesting 345).
+    // Orig layout is the nested-else shape: version
+    // cmp/jle to the AmxLoad block with the unsupported
+    // log fallthrough then jmp cleanup; conform log at
+    // the tail falling into FreeLibrary+delete cleanup;
+    // Load-fail mov edx,[esi]/push/jmp into the shared
+    // FreeLibrary suffix; imm NULL stores, no ebx zero
+    // register, edi = GetProcAddress IAT cached by the
+    // compiler itself (explicit local R7 did not seat
+    // it and cost bytes).  The goto-cleanup form keeps
+    // a zero use alive on the conform/version paths;
+    // nested else arms let each failure fall through
+    // to one cleanup with no goto edges, so the ctor
+    // zero dies in ecx and the three NULL stores go
+    // imm (+4 each).  Flag reads: version check plain
+    // (orig and eax,0xffff/cmp on the Supports return),
+    // log arg + AmxLoad/ProcessTick tests volatile
+    // (orig mov eax,[esi+4] reload, test dword
+    // [esi+4],0x10000/0x20000 in memory).  hModule
+    // volatile reloads kept (R3: orig reloads [esi]
+    // at every GetProcAddress/FreeLibrary site).
     PluginData_s *pPluginData = new PluginData_s;
     pPluginData->hModule = LoadLibraryA(szPluginPath);
     if (!pPluginData->hModule) {
@@ -61,94 +73,41 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         return FALSE;
     }
 
-    // B19R7: GetProcAddress cached in a local
-    // function pointer (R6 combined guard +
-    // volatile NULL stores regressed obj 343 ->
-    // 340 vs orig 360). Orig push edi / mov
-    // edi,[GetProcAddress IAT] once, then call
-    // edi at all six sites, hModule reloaded
-    // into ecx/edx/eax per site. An explicit
-    // local gives edi that home and frees ebx
-    // from any import/zero caching role, so the
-    // NULL stores below can go imm as orig.
-    typedef FARPROC (WINAPI *GetProcAddress_t)(HMODULE, LPCSTR);
-    GetProcAddress_t pfnGetProcAddress = GetProcAddress;
-    pPluginData->Load = (Load_t)pfnGetProcAddress(pPluginData->hModule, "Load");
-    // B19R3: volatile hModule reloads at every
-    // site after the first (orig reloads hModule
-    // from [esi] for each GetProcAddress and
-    // FreeLibrary; plain reads cache it in the
-    // ebx zero/home register).
-    pPluginData->Unload = (Unload_t)pfnGetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Unload");
-    pPluginData->Supports = (Supports_t)pfnGetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Supports");
+    pPluginData->Load = (Load_t)GetProcAddress(pPluginData->hModule, "Load");
+    pPluginData->Unload = (Unload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Unload");
+    pPluginData->Supports = (Supports_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Supports");
 
-    // B19R6: combined Load && Supports guard with a
-    // single conform-log tail and a single cleanup
-    // label reached by goto from the version-fail
-    // and Load-fail paths (R5 nested twin tails obj
-    // 343 vs orig 360, ebx zero register kept: push
-    // ebx / xor ebx / cmp eax,ebx / NULL stores via
-    // ebx.  Orig has no ebx: xor ecx,ecx dies in
-    // the ctor, test eax / mov ecx,[esi+8] / test
-    // ecx / test eax / call eax, imm NULL stores
-    // mov [esi+0x18],0 etc., version-fail jmp
-    // straight to the shared mov ecx,[esi] cleanup,
-    // Load-fail mov edx,[esi] / push / jmp into the
-    // FreeLibrary call, conform log at the tail
-    // falling into cleanup).  The volatile-cast
-    // NULL stores below break the zero-register
-    // profitability that kept ebx alive for the
-    // three else arms; combined guard + one cleanup
-    // label gives the cross-jump a single target
-    // instead of the R5 preload-then-jmp version
-    // tail.  Combined guard predated the volatile
-    // NULL stores and goto cleanup (obj 343, ebx).
-    if (pPluginData->Load && pPluginData->Supports) {
+    if (pPluginData->Load != NULL && pPluginData->Supports != NULL) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
-        // B19R7: plain flag reads + plain NULL
-        // stores (R6 volatile-cast NULL stores and
-        // volatile flag reads regressed 343 -> 340;
-        // combined guard + goto cleanup kept).
-        // Orig and eax,0xffff / cmp eax,0x220 / jle
-        // on the Supports return in eax, log arg
-        // reloaded mov eax,[esi+4] / and, then test
-        // dword [esi+4],0x10000 / 0x20000 in memory
-        // and imm NULL stores mov [esi+0x18],0 etc.
-        // Plain reads give the register and/cmp for
-        // the version and the memory tests after
-        // the intervening calls; with edi holding
-        // GetProcAddress above, no ebx zero register
-        // is profitable for the three NULL stores.
         if ((pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
             logprintf("  Unsupported version - This plugin requires version %x.",
-                      pPluginData->dwSupportFlags &
+                      *(volatile DWORD *)&pPluginData->dwSupportFlags &
                           SUPPORTS_VERSION_MASK);
-            goto cleanup46a5d0;
-        }
-        if (pPluginData->dwSupportFlags &
-            SUPPORTS_AMX_NATIVES) {
-            pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxLoad");
-            pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxUnload");
         } else {
-            pPluginData->AmxLoad = NULL;
-            pPluginData->AmxUnload = NULL;
-        }
+            if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
+                SUPPORTS_AMX_NATIVES) {
+                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxLoad");
+                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxUnload");
+            } else {
+                pPluginData->AmxLoad = NULL;
+                pPluginData->AmxUnload = NULL;
+            }
 
-        if (pPluginData->dwSupportFlags &
-            SUPPORTS_PROCESS_TICK) {
-            pPluginData->ProcessTick = (ProcessTick_t)pfnGetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "ProcessTick");
-        } else {
-            pPluginData->ProcessTick = NULL;
-        }
+            if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
+                SUPPORTS_PROCESS_TICK) {
+                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "ProcessTick");
+            } else {
+                pPluginData->ProcessTick = NULL;
+            }
 
-        if (!pPluginData->Load(m_pPluginData)) {
-            goto cleanup46a5d0;
+            if (pPluginData->Load(m_pPluginData)) {
+                m_Plugins.push_back(pPluginData);
+                return TRUE;
+            }
         }
-        m_Plugins.push_back(pPluginData);
-        return TRUE;
+    } else {
+        logprintf("  Plugin does not conform to architecture.");
     }
-    logprintf("  Plugin does not conform to architecture.");
-cleanup46a5d0:
     FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
     delete pPluginData;
     return FALSE;

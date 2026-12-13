@@ -456,7 +456,15 @@ void Func0046D2A0(register char **out, int *rem,
     // register r was only tried beside register p,
     // B18R12, and in the p/r/i accumulation that
     // coloured ebx=rem -- o+r pair is untried).
-    register char *p = *out;
+    // B19R8: PLAIN p, register hint dropped (R7 exact
+    // size 126, only entry/scan diffs: obj p=edx /
+    // prec=ecx vs orig p=ecx / prec=edx, pad=edx --
+    // the register hint boosts p into edx, the first
+    // caller-saved preference, ahead of prec; plain p
+    // in this exact-size twin shape is untried, p's
+    // long live range should still seat it caller-
+    // saved but in ecx, leaving edx for prec/pad).
+    char *p = *out;
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
     // the named r copy restored, r assigned only after
@@ -940,15 +948,26 @@ int Func004715D0(void *amx, int *volatile params)
         // to the params slot, mov eax from there,
         // add esp,8 / ret) instead of the merged
         // fstp/mov [esp] tail R6 produced.
-        struct {
-            int y;
-            int x;
-        } c;
-        c.x = p[2];
-        c.y = p[3];
+        // B19R8: frame-struct c REVERTED (R7 collapsed
+        // 119 -> 94 vs orig 121: homing lost, tails
+        // merged).  Back to the R5 volatile-float x/y
+        // homing (119, fld/fstp arg materialisation)
+        // but z as a plain INT cell (untried beside
+        // et + pool-before-p: B18R10 int z under
+        // volatile x/y was 110 pre-et).  Orig x->[esp+4]
+        // / y->[esp] homed, z in edx pushed as dword
+        // AND stored to the params slot, x/y reloaded
+        // as dwords for the pushes, fstp result to
+        // the params slot, separate fail tail mov
+        // eax,[esp].  Volatile float x/y force the two
+        // homed slots; int z gives the dword push/
+        // store; rr's slot should be y's slot and
+        // the guard fail tail stays separate.
+        // Expected 94 -> ~119-121.
+        volatile float x = *(float *)&p[2];
+        volatile float y = *(float *)&p[3];
         int z = p[4];
-        rr = obj->Wrap(*(float *)&c.x, *(float *)&c.y,
-                       *(float *)&z);
+        rr = obj->Wrap(x, y, *(float *)&z);
         return *(int *)&rr;
         }
     }

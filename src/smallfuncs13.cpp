@@ -1628,7 +1628,16 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // chained zero should then materialise as the
     // mov edx,0 + mov eax,edx pair (+3) instead of
     // xor + re-test.
-    char *s = src;
+    // B19R8: register hint on s (R7 i==len test inert,
+    // obj 90 vs orig 93; obj homes s=edi/len=esi/dst=ebx
+    // pushed esi,edi,ebx vs orig s=ebx/len=edi/dst=esi
+    // pushed ebx,edi,esi -- exact callee-home rotation).
+    // s is the longest live range (strlen scan + loop
+    // base); a register hint at its birth should claim
+    // the first callee home ebx, rotating len to edi
+    // and the late dst load to esi, restoring orig
+    // push order and the +3 duplicated empty epilogue.
+    register char *s = src;
     // B19R6: unsigned len/i/j (R5 for-loop rotation
     // REGRESSED obj 90 -> 77 vs orig 93, reverted to
     // the R4 goto-loop shape below). strlen returns
@@ -1828,9 +1837,18 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // counters in that sequence, assignments still
     // at each trim/scan below. Twin A/B vs
     // 0x0049b970's member scan-helper ic.
-    unsigned int na;
+    // B19R8: register hints on na/ia (R7 arg-expression
+    // ic/out REGRESSED same-size -> obj 117 vs orig 119:
+    // dropping named ic/o dropped the ebp push/pop, obj
+    // aa=ebx/bb=edi/na=esi/ia=edx/nc=ecx vs orig
+    // aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx/ic=eax). na/ia
+    // are the two counters live across the call; register
+    // hints should reclaim callee homes edi/esi for them,
+    // rotating bb to ebx and aa to ebp (+2 push/pop)
+    // while ic stays an argument expression born in eax.
+    register unsigned int na;
     unsigned int nc;
-    unsigned int ia;
+    register unsigned int ia;
     // B19R7: no ic local at all (see call site).
     // B18R12: ia/ic declared uninitialised up
     // front, before the trims (twin A/B vs
@@ -2141,7 +2159,14 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // allocation, and ic born only at its scan
     // takes the just-freed eax instead of
     // reserving edx from the prologue.
-    unsigned int ia;
+    // B19R8: register hints on ia/na, same hypothesis
+    // as twin 0x0049b8f0 above (R7 arg-expression ic/out
+    // regressed same-size -> obj 117 vs orig 119, ebp
+    // push/pop lost, aa=ebx/bb=edi/na=esi/ia=edx/nc=ecx
+    // vs orig aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx). ia/na
+    // live across the call; hints should reclaim edi/esi
+    // callee homes, rotating bb->ebx, aa->ebp (+2).
+    register unsigned int ia;
     // B19R3: nc no longer declared up front (R1
     // declaration-order dose inert, R2 block-ic
     // inert: nc in ecx vs orig edx). nc is now
@@ -2162,7 +2187,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // loop header. Declaring na/nc with their
     // initial values separates that birth from
     // the trim rotation's scheduling.
-    unsigned int na = 3;
+    register unsigned int na = 3; // B19R8: see ia above
     for (; na > 0 && aa[na - 1] == 0; na--)
         ;
     // B18R8: plain bb alias born after the a-trim

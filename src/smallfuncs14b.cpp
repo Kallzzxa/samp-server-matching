@@ -223,8 +223,21 @@ void Func0046D320(register char **out, int *rem,
     // *out store at the shared tail. Expected entry
     // bytes to align at +0x11 and branch layout to
     // shrink 136 -> toward 125.
-    if (!s)
-        s = "(null)";
+    // B19R8: ternary null substitution (R7 if(!s)
+    // s="(null)" shrank 136 -> 126 vs orig 125 but
+    // flipped entry seating: first diff +0x7 orig
+    // 0x57 push edi / obj 0x56 push esi -- the
+    // conditional assignment to the register
+    // parameter made s take esi, where the pre-R7
+    // form matched orig push edi / mov edi,s /
+    // test edi,edi through +0x11).  The select form
+    // s = s ? s : "(null)" is a single value
+    // computation rather than a conditional store
+    // to the parameter, so s should keep its orig
+    // edi home (push imm32 "(null)" / pop edi on
+    // the null arm) and the select may also drop
+    // the extra byte (126 -> 125).
+    s = s ? s : "(null)";
     // B18R3: scan limit is a FIFTH argument (precision,
     // caller Helper0046D320_40c in smallfuncs40.cpp passes
     // width, prec): orig mov ecx,[esp+0x1c] before the

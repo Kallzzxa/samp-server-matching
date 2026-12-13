@@ -658,10 +658,25 @@ void CUnk00465EA0::Wrap(int id)
         do {
             if (i != (unsigned short)id && m_pp[i]) {
                 CElem00465EA0 *e = m_pp2[i];
-                if (e && (unsigned short)id < 1000 &&
-                    *(unsigned char *)((unsigned short)id +
-                                       (char *)e + 0x155)) {
-                    e->Helper(id);
+                // B19R8: bound+flag+call through the
+                // member CallIfFlag (R7 sibling-order
+                // outer shape + caller-side raw flag
+                // still obj 95 vs orig 93; prologue
+                // already orig -- diff at +0x10 is the
+                // jl displacement, +2 in the loop:
+                // e=EAX + mov ecx,eax).  Orig seats
+                // e=ECX for both the flag base
+                // (dl=[eax+ecx+0x155], eax=movzx si)
+                // and the thiscall, no mov.  The
+                // member form makes e the this of the
+                // inlined bound/flag/call, claiming
+                // ECX at the m_pp2 load; it was only
+                // tried under pre-R6 outer shapes
+                // (continue guards / no self-skip),
+                // never under this exact prologue.
+                // Expect -2 to 93.
+                if (e) {
+                    e->CallIfFlag(id);
                 }
             }
         } while (++i <= highest);
@@ -1002,12 +1017,25 @@ static __forceinline bool Flag00463F80(
 // ECX and delete both instructions; the duplicated
 // stack argument is the untried structural route.
 // Sole caller is Func00463F80 below (grep-verified).
-static __forceinline void Call00463F80(CElem00463F80 *e,
-                                       int id, int id2)
+// B19R8: dummy e parameter as plain int, flag via
+// raw int arithmetic, call via cast (R7 three-param
+// typed-e dummy inert obj 95 vs orig 97, e=ECX, no
+// mov; R2 int-e in the caller also 95 with movzx
+// edx,bx).  The typed CElem* dummy parameter carries
+// the thiscall claim that seats e in ECX; an int
+// register-arg has no such claim, so arg1=e should
+// stay in EAX as flag base, arg2=id take ECX as
+// movzx ecx,bx index (dl=[ecx+eax+0x14dd]), and the
+// cast thiscall materialise push ebx / mov ecx,eax
+// (+2).  Int-e was never combined with the dummy
+// boundary.  Expect 95 -> 97.
+static __forceinline void Call00463F80(int e, int id,
+                                       int id2)
 {
     if ((unsigned short)id < 1024 &&
-        e->m_flag[(unsigned short)id]) {
-        e->Helper(id2);
+        *(unsigned char *)(e + (unsigned short)id +
+                           0x14dd)) {
+        ((CElem00463F80 *)e)->Helper(id2);
     }
 }
 
@@ -1102,7 +1130,7 @@ void __stdcall Func00463F80(int id)
                     // above; orig e=EAX, movzx
                     // ecx,bx, dl=[ecx+eax+0x14dd],
                     // push ebx, mov ecx,eax, call).
-                    Call00463F80(e, id, id);
+                    Call00463F80((int)e, id, id);
                 }
             }
         } while (++i != 1000);
@@ -1606,10 +1634,13 @@ struct CUnk004640F0 {
         return 0;
     }
     void Helper(unsigned short id);
-    // B19R7: volatile a3 (top-level volatile scalar
-    // param is unmangled -- no units.csv change).
+    // B19R8: volatile a3 dropped (R7 volatile+x
+    // grew obj 133 -> 134, prefix +0x5 orig push
+    // esi / obj push ebx: the volatile param
+    // reseated a1).  Plain a3 + x temp below is
+    // the halved dose.  Mangling unchanged.
     int Wrap(unsigned short a1, unsigned short a2,
-             int volatile a3, int a4, int a5);
+             int a3, int a4, int a5);
 };
 
 struct CPool004640F0 {
@@ -1648,7 +1679,7 @@ static __forceinline void *GetPe004640F0(CPool004640F0 *pool,
 }
 
 int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2,
-                       int volatile a3, int a4, int a5)
+                       int a3, int a4, int a5)
 {
     // Orig: esi=a1, edi=pool, dx=a2, eax=movzx a1; the pe
     // check is push ebx / movzx ebx,dx / push ebp /
@@ -1700,17 +1731,18 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2,
         // the pre-sibling adornments (obj 136).
         // B19R7: R6 raw cursor same size, first diff
         // still +0x51 (orig [esp+0x14] a3 load, obj
-        // [esp+0x18] a4 load first -- Set/SetInts/raw
-        // cursor all reschedule the int loads).  New
-        // route: a3 is a volatile parameter (above)
-        // and is materialised into a named temp x
-        // BEFORE the word store, so its volatile read
-        // mov edx,[esp+0x14] is pinned ahead of the
-        // plain a4/a5 loads and x claims EDX across
-        // the word store; the three stores then
-        // serialise a3/a4/a5 through EDX as orig
-        // (add eax,ecx / mov [eax+0x1008],edx / ...).
-        // Same size expected, +0x51 diff gone.
+        // [esp+0x18] a4 load first).  Volatile a3 +
+        // x temp grew obj to 134 with prefix push
+        // ebx vs orig push esi.
+        // B19R8: halved dose -- plain a3, x temp
+        // materialised BEFORE the word store kept.
+        // The named temp born ahead of the word
+        // store should claim EDX for the a3 load
+        // (mov edx,[esp+0x14]) ahead of the plain
+        // a4/a5 loads, serialising the three stores
+        // through EDX as orig, without the volatile
+        // param's a1 reseat.  Expect back to 133,
+        // +0x51 diff gone.
         int x = a3;
         *(unsigned short *)((char *)this +
                             (a1 + 0x7d) * 0x21) = a2;

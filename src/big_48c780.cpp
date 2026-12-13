@@ -661,6 +661,24 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * lesson) -- then repMatchPrice reverts and
      * volatile matchPrice is the next dose. */
     unsigned int repMatchPrice; /* B18R14: volatile reverted, -16 */
+    /* B19R8: litPrice hoisted to function scope
+     * (R7 volatile-read-only in-loop litPrice
+     * carried the full R5 dose: 4539 -> 4555 vs
+     * orig 4548, +7 overshoot, frame sub 0x64 vs
+     * orig 0x6c). An in-loop declaration lets the
+     * slot alias another loop temp and keeps the
+     * frame two slots short; a function-scope
+     * litPrice (upstream SDK versions declare the
+     * saved literal price with the other price
+     * locals) takes its own frame slot (+4 toward
+     * 0x6c) and reseats the price-family slots,
+     * expected -4..-12 from 4555 bracketing 4548.
+     * Volatile read at the use site kept; store
+     * stays plain. Risk: slot reseat cascades the
+     * other way (+size) -- then litPrice volatile
+     * route is closed and 4539 base + a different
+     * +9 local is next. */
+    unsigned int litPrice;
     volatile unsigned int optimumEndIndex;
     unsigned int cur;
     unsigned int i;
@@ -931,7 +949,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * allocation cascade, then litPrice is a
          * scheduling wall at 4539/4555 and the +9
          * must come from a different local). */
-        unsigned int litPrice;
+        /* B19R8: litPrice declared at function
+         * scope (see there); no in-loop decl. */
         unsigned int posState110;
         unsigned short *isMatchProb;
 

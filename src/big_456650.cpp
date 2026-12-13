@@ -495,7 +495,16 @@ void __stdcall ProcessNetworkPacket(
     // toward -6. Top-level volatile unsigned
     // short is not mangled; no units.csv change.
     register unsigned short portAlias = port;
-    register const char *dataPtr = data;
+    // B19R8: dataPtr alias dropped, data parameter
+    // used directly at every site (upstream RakPeer.cpp
+    // form; R7 Handle compound form moved obj 2995 ->
+    // 2986 vs orig 2989, undershoot -3).  The alias is
+    // an extra register claimant competing with
+    // ebx=data / length / ba; removing it should
+    // reshuffle allocation/padding by ~+3 toward orig
+    // without touching EH scopes (funclets 4b0ea6/
+    // 4b18db/4b1d10 stay credited).  Volatile ba kept
+    // (R4 gain), portAlias kept.
     // B19R6: upstream RakPeer.cpp decl order mirrored
     // (Packet *packet; PlayerID playerId; unsigned i;
     // RemoteSystemStruct *remoteSystem; at function
@@ -548,7 +557,7 @@ void __stdcall ProcessNetworkPacket(
         // all three V08 loops exactly as R4.
         int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(dataPtr, lengthBits,
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                  systemAddress);
         buffer[0] = 0x24;
         buffer[1] = 0;
@@ -559,10 +568,10 @@ void __stdcall ProcessNetworkPacket(
         return;
     }
 
-    if (dataPtr[0] == 0x19 && (unsigned int)length <= 2) {
+    if (data[0] == 0x19 && (unsigned int)length <= 2) {
         int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(dataPtr, lengthBits,
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                  systemAddress);
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
@@ -602,7 +611,7 @@ void __stdcall ProcessNetworkPacket(
         return;
     }
 
-    if ((dataPtr[0] == 0x1d || dataPtr[0] == 0x1f || dataPtr[0] == 0x24) &&
+    if ((data[0] == 0x1d || data[0] == 0x1f || data[0] == 0x24) &&
         (unsigned int)length <= 2) {
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
@@ -637,7 +646,7 @@ void __stdcall ProcessNetworkPacket(
             pending->SetHead(first);
         if (found) {
             packet = Alloc0044FD50(1);
-            packet->m_10[0] = dataPtr[0];
+            packet->m_10[0] = data[0];
             packet->m_c = 8;
             packet->m_2.m_0 = systemAddress.m_0;
             packet->m_2.m_4 = systemAddress.m_4;
@@ -646,9 +655,9 @@ void __stdcall ProcessNetworkPacket(
             queue->InsertNode()->m_0 = packet;
             queue->Push();
         }
-    } else if (dataPtr[0] == 0x18 && length == 3) {
+    } else if (data[0] == 0x18 && length == 3) {
         unsigned short cookie =
-            *(unsigned short *)(dataPtr + 1);
+            *(unsigned short *)(data + 1);
         if (Func00491E30()) {
             if ((unsigned short)(g_004CAC38 ^ cookie) !=
                 (unsigned short)(ba ^ g_004FC474)) {
@@ -787,18 +796,18 @@ void __stdcall ProcessNetworkPacket(
         // lets identical check suffixes cross-jump.
         // EH scopes untouched; funclets 4b0ea6/
         // 4b18db/4b1d10 should stay credited.
-        if (remote->m_10.Handle(dataPtr, length, systemAddress,
+        if (remote->m_10.Handle(data, length, systemAddress,
                                 &rakPeer->m_3b8,
                                 rakPeer->m_c0c,
                                 &flag) == false) {
-            if (!((dataPtr[0] == 0x18 && length <= 3) ||
-                  (dataPtr[0] == 0x1a && length <= 3) ||
-                  (dataPtr[0] == 0x19 && length <= 2) ||
-                  (dataPtr[0] == 0x1d && length <= 2) ||
-                  ((dataPtr[0] == 0x08 || dataPtr[0] == 0x07 ||
-                    dataPtr[0] == 0x27) &&
+            if (!((data[0] == 0x18 && length <= 3) ||
+                  (data[0] == 0x1a && length <= 3) ||
+                  (data[0] == 0x19 && length <= 2) ||
+                  (data[0] == 0x1d && length <= 2) ||
+                  ((data[0] == 0x08 || data[0] == 0x07 ||
+                    data[0] == 0x27) &&
                    (unsigned int)length >= 5) ||
-                  (dataPtr[0] == 0x37 && length < 0x190))) {
+                  (data[0] == 0x37 && length < 0x190))) {
                 packet = Alloc0044FD50(1);
                 packet->m_10[0] = 0x26;
                 packet->m_c = 8;
@@ -816,15 +825,15 @@ void __stdcall ProcessNetworkPacket(
 
     int lengthBits = length * 8;
     for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-        rakPeer->m_3b8.m_0[i]->V08(dataPtr, lengthBits, systemAddress);
+        rakPeer->m_3b8.m_0[i]->V08(data, lengthBits, systemAddress);
     if (length > 0x200) {
         rakPeer->V25(rakPeer->V46(systemAddress), 0x2710);
         return;
     }
-    if ((dataPtr[0] == 0x08 || dataPtr[0] == 0x07) && length == 5) {
-        if (dataPtr[0] != 0x07 && !rakPeer->Method00450940())
+    if ((data[0] == 0x08 || data[0] == 0x07) && length == 5) {
+        if (data[0] != 0x07 && !rakPeer->Method00450940())
             return;
-        CBitB5 in(dataPtr, 5, 0);
+        CBitB5 in(data, 5, 0);
         in.IgnoreBits(8);
         unsigned int pingTime;
         in.ReadBits((unsigned char *)&pingTime, 32, 1);
@@ -862,10 +871,10 @@ void __stdcall ProcessNetworkPacket(
     // the orig shared queue+return tail. Predicted
     // 2996 -> ~2989 if VC was not already merging the
     // queue tail across the differing packet regs.
-    if (dataPtr[0] == 0x27 && (unsigned int)length >= 5 &&
+    if (data[0] == 0x27 && (unsigned int)length >= 5 &&
         (unsigned int)length < 0x195) {
         packet = Alloc0044FD50(length);
-        memcpy(packet->m_10, dataPtr, length);
+        memcpy(packet->m_10, data, length);
         packet->m_c = length * 8;
         packet->m_2.m_0 = systemAddress.m_0;
         packet->m_2.m_4 = systemAddress.m_4;
@@ -873,9 +882,9 @@ void __stdcall ProcessNetworkPacket(
             rakPeer->Method004538A0(systemAddress, 1);
         goto queue_raw_packet;
     }
-    if (dataPtr[0] == 0x37 && length >= 2 && length < 0x192) {
+    if (data[0] == 0x37 && length >= 2 && length < 0x192) {
         packet = Alloc0044FD50(length);
-        memcpy(packet->m_10, dataPtr, length);
+        memcpy(packet->m_10, data, length);
         packet->m_c = length * 8;
         packet->m_2.m_0 = systemAddress.m_0;
         packet->m_2.m_4 = systemAddress.m_4;
