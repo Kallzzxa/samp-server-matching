@@ -1106,6 +1106,17 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // being the first && test of the next iteration
     // and the lea feeding the second. The inner-break
     // form lacks that first-test prefetch.
+    // B19R3: /Ob1 flag trial for this unit only
+    // (combined && NextPtr R2 inert obj 60 vs orig
+    // 67; every /Ob2 source shape 59-63: the loop
+    // CSEs to mov ECX,[ECX+0xc] with no ESI, no lea).
+    // Orig lea EAX,[ECX+0xc] / cmp [EAX],0 / mov
+    // EAX,[EAX] / cmp EAX,EDX / mov ECX,EAX / mov
+    // ESI,[ECX+0xc] prefetch test / lea EAX,[ECX+0xc]
+    // / jnz, then cmp [ECX+0xc],EDX -- the /Ob1
+    // rotation of the sibling AMX list functions
+    // (404150/404910/404df0 trio). Body unchanged;
+    // coordinator: add /Ob1 to this row (report).
     while (*p->NextPtr() && *p->NextPtr() != node) {
         p = *p->NextPtr();
     }
@@ -1908,10 +1919,18 @@ void CUnk0046A580::PushBack(const int &value)
     // [esp+8] / edx=[edx] / [eax]=edx. End live only
     // into the fast arm may claim eax there and free
     // the slow-arm reload ordering (+1).
-    int *end = m_8;
+    // B19R3: no end local, post-increment on the
+    // field (end local R1/R2 obj 76 vs orig 77: end
+    // claimed EDI, push/pop EDI in both arms, value
+    // in EAX). Orig only ESI saved, fast EAX=[ECX+8]
+    // / EDX=value / [EAX]=EDX / EAX+=4 / [ECX+8]=EAX,
+    // slow EDX=value / EAX=[ECX+8] / push EDX/1/EAX:
+    // with no end local, m_8 rematerialises in EAX
+    // per arm and value loads into EDX. (Post-inc
+    // alone was B18 obj 76, but never with the
+    // inline Size()<Capacity() condition.)
     if ((unsigned int)Size() < (unsigned int)Capacity()) {
-        *end = value;
-        m_8 = end + 1;
+        *m_8++ = value;
     } else {
         Helper(m_8, 1, &value);
     }

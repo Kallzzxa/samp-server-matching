@@ -33,7 +33,7 @@ struct CUnk0049DCC0 {
     char _pad4[1];
     float m_98;
     __declspec(noinline) float Method0049D8D0();
-    int Wrap(float t);
+    int Wrap(volatile float t);
 };
 #pragma pack()
 
@@ -60,7 +60,15 @@ float CUnk0049DCC0::Method0049D8D0()
 // known-zero retval instead of seating esi. g-off is
 // the untried lever for this function -- s-on was the
 // only pragma tried).
-int CUnk0049DCC0::Wrap(float t)
+// B19R3: volatile float t param (TU split R2
+// inert, obj 163 vs orig 166 = missing push esi /
+// xor esi,esi; every source form rematerializes
+// the known-zero retval). Volatile t forces the
+// orig stack-home fld/fstp t accesses and may
+// seat register retval in esi across the Method
+// call (+3, tail mov eax,esi). COORDINATOR row:
+// samp-server,0x0049dcc0,?Wrap@CUnk0049DCC0@@QAEHVM@Z,src/smallfuncs25_49dcc0.cpp,
+int CUnk0049DCC0::Wrap(volatile float t)
 {
     // Orig: flag in DL, retval in ESI (push esi / xor esi),
     // three float copies through EDX after the flag store.

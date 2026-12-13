@@ -183,9 +183,24 @@ struct CUnk0040DA70 {
 // drop the /Ob1 flag on this row (matched form was
 // /Ob2; /Ob1 arrived after the TU split and every
 // /Ob1 round stack-seated type at 508+).
+// B19R3: out by reference (R2 dose -- param order
+// back to (type, buf, out), /Ob1 dropped -- still
+// obj 508 vs orig 484, type stack-seated in ebp;
+// every pointer-param form in B18/B19 rounds was
+// 508). Orig seating eax=type (mov ebx,eax once) /
+// ecx=buf / esi=out, push ebx / push edi only, esi
+// never saved. A reference third parameter is a
+// different parameter kind for the static-
+// convention seating inference: the reference
+// value itself is what must live in esi across
+// every case exit, which should seat type in eax
+// and buf in ecx instead of stack-seating type.
+// Body accesses are out. form; anchor passes
+// *(CUnk0040DA70 *)p. COORDINATOR units.csv:
+// samp-server,0x0040da70,?Func0040DA70_37C@@YAHIPBEAAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,
 static int Func0040DA70_37C(unsigned int type,
                             const unsigned char *buf,
-                            CUnk0040DA70 *out)
+                            CUnk0040DA70 &out)
 {
     // Batch 18 R3: R2 register aliases inert (508/484).
     // Drop register from the buf alias only: orig buf
@@ -202,32 +217,32 @@ static int Func0040DA70_37C(unsigned int type,
     case 0:
     case 10:
     case 11:
-        out->m_1c = 1;
+        out.m_1c = 1;
         return 0;
     case 1:
-        out->m_0 = (signed char)buf[0];
-        out->m_1c = 4;
+        out.m_0 = (signed char)buf[0];
+        out.m_1c = 4;
         return 1;
     case 2:
-        out->m_0 = ((signed char)buf[0] << 8) | buf[1];
-        out->m_1c = 4;
+        out.m_0 = ((signed char)buf[0] << 8) | buf[1];
+        out.m_1c = 4;
         return 2;
     case 3:
-        out->m_0 = (((signed char)buf[0] << 8) | buf[1]) << 8 | buf[2];
-        out->m_1c = 4;
+        out.m_0 = (((signed char)buf[0] << 8) | buf[1]) << 8 | buf[2];
+        out.m_1c = 4;
         return 3;
     case 4:
-        out->m_0 = ((((signed char)buf[0] << 8) | buf[1]) << 8 | buf[2])
+        out.m_0 = ((((signed char)buf[0] << 8) | buf[1]) << 8 | buf[2])
                    << 8 | buf[3];
-        out->m_1c = 4;
+        out.m_1c = 4;
         return 4;
     case 5: {
         __int64 hi = ((signed char)buf[0] << 8) | buf[1];
         unsigned int lo = (((unsigned int)buf[2] << 8) | buf[3]) << 8
                           | buf[4];
         lo = (lo << 8) | buf[5];
-        out->m_0 = (hi << 32) | lo;
-        out->m_1c = 4;
+        out.m_0 = (hi << 32) | lo;
+        out.m_1c = 4;
         return 6;
     }
     case 6:
@@ -239,26 +254,26 @@ static int Func0040DA70_37C(unsigned int type,
         lo = (lo << 8) | buf[7];
         __int64 x = (hi << 32) | lo;
         if (type == 6) {
-            out->m_0 = x;
-            out->m_1c = 4;
+            out.m_0 = x;
+            out.m_1c = 4;
         } else {
-            *(__int64 *)&out->m_8 = x;
-            out->m_1c = (unsigned short)(Helper00408340_37C(out->m_8)
+            *(__int64 *)&out.m_8 = x;
+            out.m_1c = (unsigned short)(Helper00408340_37C(out.m_8)
                                          ? 1 : 8);
         }
         return 8;
     }
     case 8:
     case 9:
-        out->m_0 = type - 8;
-        out->m_1c = 4;
+        out.m_0 = type - 8;
+        out.m_1c = 4;
         return 0;
     default:
-        out->m_14 = (void *)buf;
-        out->m_18 = (type - 12) >> 1;
-        out->m_20 = 0;
-        out->m_1c = (unsigned short)((type & 1) ? 0x1002 : 0x1010);
-        return out->m_18;
+        out.m_14 = (void *)buf;
+        out.m_18 = (type - 12) >> 1;
+        out.m_20 = 0;
+        out.m_1c = (unsigned short)((type & 1) ? 0x1002 : 0x1010);
+        return out.m_18;
     }
 }
 
@@ -474,7 +489,7 @@ int Anchor37F4_37B(void *p, int i)
            // untouched.
            Func0040DA70_37C((unsigned int)token,
                             (const unsigned char *)p,
-                            (CUnk0040DA70 *)p) +
+                            *(CUnk0040DA70 *)p) +
            Dummy00410A30_37B((const char *)p, &token) +
            Dummy0041C8B0_37B(i, p, p, p, p, i, p, i, i) +
            token;

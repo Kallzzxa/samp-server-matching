@@ -44,7 +44,16 @@ struct CNet00471C40 {
     void Helper(int v, const char *str);
 };
 
-int Func00471C40(void *amx, int *params)
+// B19R3: volatile amx parameter.  R2 TU-split was
+// inert (obj 132 vs orig 130, entry loads params->eax /
+// params[2]->edx first, mov ebx,eax extra).  Orig entry:
+// mov edx,amx / push ebx / mov ebx,params / mov
+// ecx,[ebx+8] / push esi,edi / lea eax,[ebp+0xc] / push
+// eax,ecx,edx.  The volatile amx read is observable, so
+// it should evaluate first into edx and rotate the arg
+// registers to orig (ecx=params[2], eax=&params),
+// dropping the mov ebx,eax.  Mangling PAX -> RAX.
+int Func00471C40(void *volatile amx, int *params)
 {
     // B18: direct amx/params, str declared before len
     // (matched 0x00473d50 shape; orig push ecx len slot,
@@ -162,7 +171,16 @@ struct CConsole004774C0 {
 };
 extern int Helper0046FCB0(void *amx, int a, void *r, int b);
 
-int Func004774C0(void *amx, int *params)
+// B19R3: volatile amx parameter + drop the plain amx
+// copy (same entry rotation as 0x00471c40: obj loads
+// params->eax / params[1]->edx, lea ecx,&params, mov
+// ebx,eax, mov eax,amx; orig mov edx,amx / push ebx /
+// mov ebx,params / mov ecx,[ebx+4] / lea eax,[ebp+0xc]).
+// Orig also reloads amx from [ebp+8] at the tail (mov
+// edx,[ebp+8]), which the direct volatile parameter
+// gives; the plain copy coalesced to eax.  Mangling
+// PAX -> RAX.
+int Func004774C0(void *volatile amx, int *params)
 {
     // B18: direct amx/params, str declared before len
     // (matched 0x00473d50 shape; orig push ecx len slot,
@@ -206,7 +224,6 @@ int Func004774C0(void *amx, int *params)
     // eax,[ebp+0xc], tail edx=[ebp+8] reload).  Naming
     // the amx copy first should seat edx=amx ahead of
     // the ebx=params load in orig order.
-    void *a = amx;
     register int *p = params;
     // R7: register str (orig ebx=params, edi=n,
     // esi=str, [ebx+0xc] pushed before the console
@@ -252,7 +269,7 @@ int Func004774C0(void *amx, int *params)
     // push scheduling at entry.
     register char *str = 0;
     int len;
-    Helper00403100(a, p[1], (int *)&params);
+    Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         int n = len + 1;
@@ -262,7 +279,7 @@ int Func004774C0(void *amx, int *params)
         }
     }
     return Helper0046FCB0(
-        a, p[2],
+        amx, p[2],
         ((CConsole004774C0 *)g_pConsole)->Helper(str),
         p[3]);
 }

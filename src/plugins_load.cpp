@@ -48,8 +48,21 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     }
 
     pPluginData->Load = (Load_t)GetProcAddress(pPluginData->hModule, "Load");
-    pPluginData->Unload = (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
-    pPluginData->Supports = (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
+    // B19R3: volatile hModule reloads at every
+    // site after the first (R2 positive shape obj
+    // 343 vs orig 360; orig reloads hModule from
+    // [esi] into ecx/edx/eax for each
+    // GetProcAddress and FreeLibrary -- only the
+    // first Load lookup reuses the LoadLibrary
+    // result in eax -- and stores imm NULLs with
+    // no ebx zero register).  Plain reads let the
+    // compiler cache hModule in a callee-saved
+    // register (the ebx zero/home of earlier
+    // rounds); volatile reads force the orig
+    // per-site reloads and the register pressure
+    // that kills the zero register.
+    pPluginData->Unload = (Unload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Unload");
+    pPluginData->Supports = (Supports_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Supports");
 
     if (pPluginData->Load && pPluginData->Supports) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
@@ -57,14 +70,14 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             logprintf("  Unsupported version - This plugin requires version %x.",
                       *(volatile DWORD *)&pPluginData->dwSupportFlags &
                           SUPPORTS_VERSION_MASK);
-            FreeLibrary(pPluginData->hModule);
+            FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
             delete pPluginData;
             return FALSE;
         }
         if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
             SUPPORTS_AMX_NATIVES) {
-            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
-            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxLoad");
+            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxUnload");
         } else {
             pPluginData->AmxLoad = NULL;
             pPluginData->AmxUnload = NULL;
@@ -72,7 +85,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 
         if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
             SUPPORTS_PROCESS_TICK) {
-            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
+            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "ProcessTick");
         } else {
             pPluginData->ProcessTick = NULL;
         }
@@ -84,7 +97,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     } else {
         logprintf("  Plugin does not conform to architecture.");
     }
-    FreeLibrary(pPluginData->hModule);
+    FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
     delete pPluginData;
     return FALSE;
 }

@@ -136,6 +136,14 @@ void Func004078C0(register CUnk004078C0 *p)
     // forcing the duplicated year/m_28 store pairs
     // + epilogues (orig 0x4079c1 / 0x4079d0) at zero
     // byte cost.  Predict +6 toward orig 287.
+    // B19R3: half-dose volatile c read, le arm only
+    // (both-arm volatile c B18R13 overshot 281 -> 297,
+    // orig 287; both-arm barrier B19R2 inert at 281).
+    // A volatile read that must execute only in the
+    // le arm cannot fold into the merged conditional
+    // add, forcing duplicated year/m_28 pairs +
+    // epilogues (orig 0x4079c1/0x4079d0) at roughly
+    // half the both-arm dose. Predict 281 -> ~287.
     if (month > 2) {
         _ReadWriteBarrier();
         *(volatile int *)&p->m_8 = c - 4716;
@@ -143,7 +151,7 @@ void Func004078C0(register CUnk004078C0 *p)
         return;
     }
     _ReadWriteBarrier();
-    *(volatile int *)&p->m_8 = c - 4715;
+    *(volatile int *)&p->m_8 = *(volatile int *)&c - 4715;
     *(volatile unsigned char *)&p->m_28 = 1;
 }
 

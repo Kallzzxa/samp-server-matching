@@ -418,8 +418,16 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // R11-R14 accumulated p/r/i and coloured ebx=rem.
     // p/r/i stay plain so ecx/edi/ebp seat by live
     // range alone).
+    // B19R3: register s alias REVERTED (dose response:
+    // R2 o+s shrank 126 -> 121 vs orig 126, same shrink
+    // as R10 register s; R1 register o alone was exact
+    // size but ebx=s). Plain s used directly below and
+    // r becomes the second register claimant instead
+    // (orig ebx=out / ecx=p / esi=s / edi=rem / ebp=i;
+    // register r was only tried beside register p,
+    // B18R12, and in the p/r/i accumulation that
+    // coloured ebx=rem -- o+r pair is untried).
     register char **o = out;
-    register const int *sp = s;
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
     // the named r copy restored, r assigned only after
@@ -438,14 +446,14 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // clamp after the count, *edi through clamp/pad;
     // B18R11 register p + plain r was same size 126,
     // byte diffs -- r is the unseated claimant).
-    int *r;
+    register int *r;
     int n = 0;
     // B18R10: register s alias used throughout (orig
     // ebx=out / ecx=p / esi=s / edi=rem / ebp=copy
     // counter, width reloaded from its slot; B18R9
     // width-in-place was same size 126, byte diffs --
     // s itself is the unseated claimant).
-    if (!sp) {
+    if (!s) {
         return;
     }
     if (width >= 0) {
@@ -457,14 +465,14 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         // while-&& + volatile rem was 128 vs orig 126).
         if (width > 0) {
             do {
-                if (!sp[n]) {
+                if (!s[n]) {
                     break;
                 }
                 n++;
             } while (n < width);
         }
     } else {
-        while (sp[n++]) {
+        while (s[n++]) {
         }
         n--;
     }
@@ -502,9 +510,9 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
             // fused *p++ = *s++ was same size 126,
             // byte diffs -- the fused post-increments
             // schedule against the orig order).
-            *p = (char)*sp;
+            *p = (char)*s;
             p++;
-            sp++;
+            s++;
         } while (--i != 0);
     }
     // B18R2: pad loop as while-&& (orig test pad,jle /
@@ -782,7 +790,16 @@ int Func004715D0(void *amx, int *volatile params)
     // p + register e was 119 vs orig 121 -- params was
     // reloaded from its slot, e took a caller-saved
     // seat, push/pop pair vanished).
-    register CPool004715D0 *pool = g_004FC438->m_c;
+    // B19R3: volatile-cast pool load (R2 volatile
+    // params + register p inert, 119 vs orig 121 --
+    // exactly the push/pop esi pair around the dying
+    // e. Pool/id are both rematerialisable from
+    // g_004FC438->m_c / p[1], so one frees a caller-
+    // saved seat for e; volatile reads cannot be
+    // re-invented, so eax=pool and ecx=id must stay
+    // live at the m_2014 load and e takes esi).
+    register CPool004715D0 *pool =
+        *(CPool004715D0 *volatile *)&g_004FC438->m_c;
     // B18R8: register id as third live claimant
     // (orig eax=pool / ecx=id / edx=params all live
     // at the m_2014 load, dying e takes esi: push
@@ -790,7 +807,8 @@ int Func004715D0(void *amx, int *volatile params)
     // B18R7 register p+pool with plain id was 119
     // vs orig 121 -- id was freed/reloaded and e
     // took a caller-saved seat).
-    register unsigned short id = (unsigned short)p[1];
+    register unsigned short id =
+        *(volatile unsigned short *)&p[1];
     // B18R11: register obj claimant + plain float z
     // below (orig eax=pool / ecx=id / edx=params live
     // at the m_2014 load, dying e in esi push/pop,
@@ -1145,7 +1163,18 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
         }
         nil = x->m_nil;
     }
-    CIter004827F0 p(y);
+    // B19R3: volatile p/e return locals with the
+    // trivial dtor kept (dose response: R2 dtor
+    // removal undershot 113 -> 81 vs orig 104, the
+    // lea+load return copies elided entirely; with
+    // the user dtor they overshot via the SEH frame.
+    // Volatile locals must home in their slots --
+    // p in the key slot, e in the push-ecx slot --
+    // and the volatile copy-ctor overload forces
+    // the lea+load copy to *retptr in both tails,
+    // no SEH. Condition reads cast volatile away
+    // so the compare keeps p in a register).
+    volatile CIter004827F0 p(y);
     // B19R2: two named return locals, e constructed
     // only in its branch, no user dtor (R1 ternary
     // temporaries overshot 83 -> 113 vs orig 104;
@@ -1157,9 +1186,10 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     // load copy to *retptr in both -- exactly two
     // named locals returned from separate branches
     // with a trivial dtor, no SEH).
-    if (p.m_node == self->m_4 ||
-        (unsigned int)*k < (unsigned int)p.m_node->m_key) {
-        CIter004827F0 e(self->m_4);
+    if (((CIter004827F0 &)p).m_node == self->m_4 ||
+        (unsigned int)*k <
+            (unsigned int)((CIter004827F0 &)p).m_node->m_key) {
+        volatile CIter004827F0 e(self->m_4);
         return e;
     }
     return p;

@@ -122,8 +122,18 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     // register on the const arr in the member form
     // may claim caller-saved ecx for the whole body
     // instead of a callee-saved register (+push/pop).
+    // B19R3: arr[0] store through the field before arr
+    // is bound (orig ecx=[edx+c] / [ecx]=1000000 /
+    // eax=[edx+4], ecx=arr / edx=p / eax=i throughout,
+    // esi shrink-wrapped only in loop 2; arr bound
+    // before the store in every prior form incl. the
+    // inert TU split B19R2, obj 77 vs orig 71, arr in
+    // a callee-saved register.  Shortening arr's live
+    // range to start after the sentinel store should
+    // let the CSE'd m_c load stay in caller-saved ecx
+    // instead of claiming a callee-saved seat).
+    p->m_c[0] = 1000000;
     int *arr = p->m_c;
-    arr[0] = 1000000;
     i = p->m_4;
     if (i >= 5) {
         do {

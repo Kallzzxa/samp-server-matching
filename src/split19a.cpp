@@ -144,7 +144,16 @@ char *Func00468C80(char *s, char *sub)
     // shape was 172 vs orig 152 -- register params
     // and register byte locals were tried, register
     // q seating ecx was not).
-    register char *q;
+    // B19R3: plain q, register hint dropped (obj 172
+    // vs orig 152, first diff +0: orig push ebx, obj
+    // push ecx -- a homed local frame slot). Register
+    // q (B18R14, added in do-while shape) has been kept
+    // through every form since; combined with the
+    // B19R2 merged d it may be the claimant forcing
+    // the homed slot / collapsing ecx preservation
+    // across the visible helper calls. Plain q lets
+    // the allocator seat ecx=q at the recheck as orig.
+    char *q;
     if (!c)
         return 0;
 outer00468C80:
@@ -236,8 +245,34 @@ struct CObj004910C0 {
 // are unchanged; ecx=this is never read in orig.
 // COORDINATOR mangling:
 // ?Wrap@CTree004910C0@@QAEPAUCObj004910C0@@HHHHH@Z
+// B19R3: shaped allocator member, upstream _Buynode
+// form (member/thiscall B19R2 inert, 110 vs orig 114,
+// exactly ebx/edi push/pop; plain new-expression in a
+// member body still lets this die at entry). Orig is
+// _Tree::_Buynode: _Alnod.allocate(1) inlines to
+// operator new(0x30), then the _Node ctor runs on the
+// result with null test + EH state 0/1. Routing the
+// allocation through a shaped allocator subobject
+// (allocate body visible, inlines to operator new)
+// makes this/allocator address live across the
+// allocation call, which is the orig ebx/edi save
+// shape. Placement construction guarded by the null
+// test mirrors orig test esi,esi / jz tail.
+extern void *__cdecl operator new(unsigned int n);
+inline void *__cdecl operator new(unsigned int,
+                                  void *p) throw()
+{
+    return p;
+}
+struct CAlloc004910C0 {
+    __forceinline CObj004910C0 *allocate(int n)
+    {
+        return (CObj004910C0 *)operator new(
+            (unsigned int)n * sizeof(CObj004910C0));
+    }
+};
 struct CTree004910C0 {
-    int m_0;
+    CAlloc004910C0 m_alloc;
     CObj004910C0 *Wrap(int a, int b, int c, int d, int e);
 };
 
@@ -245,7 +280,9 @@ struct CTree004910C0 {
 CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
                                   int d, int e)
 {
-    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    CObj004910C0 *p = m_alloc.allocate(1);
+    if (p)
+        new (p) CObj004910C0(a, b, c, d, e);
     return p;
 }
 #pragma optimize("y", on)
@@ -370,7 +407,20 @@ struct CUnk0049B060 : CUnk0049B000 {
             m_0 = a;
         }
     } m_28;
-    CUnk0049B060(int a, int b);
+    // B19R3: ctor defined inline in the class
+    // (noinline outlined definition + throw() pair
+    // ctor B19R2 inert, 153 vs orig 144, EH state -1
+    // store survives). Orig derived exception ctor
+    // is a header-inline ctor emitted out of line;
+    // the inline-definition COMDAT form is the
+    // untried structural route for the state reset
+    // after the temp-string free. Pair throw() and
+    // mem-init order kept.
+    __declspec(noinline) CUnk0049B060(int a, int b)
+        : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
+          m_28(a, b)
+    {
+    }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store
     // after the temp-string free; without a virtual
@@ -386,11 +436,6 @@ struct CUnk0049B060 : CUnk0049B000 {
     // middle shape).
     virtual ~CUnk0049B060();
 };
-
-__declspec(noinline) CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a, b)
-{
-}
 
 __declspec(noinline) CUnk0049B060::~CUnk0049B060()
 {

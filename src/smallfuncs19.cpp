@@ -955,10 +955,24 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     int off = first.m_0 == 0 ? 0 : first.m_0 - b.m_0;
     Method00469A00(off,
                    last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
+    // B19R3: base materialised in a register local in
+    // each return arm (B19R2 obj 89 vs orig 95: small arm
+    // fused lea ecx,[esi+edi+4], large arm add edx,esi,
+    // hidden return ptr loaded once before the branch;
+    // orig duplicates both tails -- mov eax,[ebx] or
+    // mov eax,ebx / lea ecx,[eax+esi] / mov eax,[esp+0x10]
+    // / pops / mov [eax],ecx).  A named register base
+    // cannot fuse into the lea, so each arm materialises
+    // eax=base and duplicates lea+ret-ptr load.  Predict
+    // +6 toward orig 95.
     if (m_18 < 16) {
-        return CIter0049AE60((char *)&m_4 + off);
+        register char *base = (char *)&m_4;
+        return CIter0049AE60(base + off);
     }
-    return CIter0049AE60(m_4 + off);
+    {
+        register char *base = m_4;
+        return CIter0049AE60(base + off);
+    }
 }
 
 // 0x00482ec0 (remove list entries by id)

@@ -301,7 +301,20 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // nets -2, landing orig size with the dead
         // materialisations and sendrec readback kept.
         volatile unsigned char sendlen = 0x10;
-        volatile int sendflags = 0;
+        // B19R3: sendflags narrowed to volatile
+        // unsigned char (write-only dead
+        // materialisation, literal 0 at the send).
+        // Dose response: B19R1 sendlen readback
+        // 124 -> 128 vs orig 126, B19R2 narrowing
+        // sendlen to uchar was size-inert (still
+        // 128: byte store saving offset by movzx
+        // reload).  Sendflags has no reload, so
+        // narrowing its volatile store (dword imm/
+        // reg store -> byte store) should shrink
+        // obj by the +2 excess without touching
+        // the sendlen/sendrec readbacks or the
+        // dead-materialisation shape.
+        volatile unsigned char sendflags = 0;
         void *volatile sendrec = &rec;
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);

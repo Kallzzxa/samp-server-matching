@@ -796,12 +796,25 @@ void *Func0040AE90(void *p_)
     // should still put &cur->m_8 in edi across the call
     // (orig lea edi,[eax+8] / mov [edi],eax) with orig
     // scheduling of the pp store after push ebx.
+    // B19R3: named next/prev/nextp temps in orig
+    // dataflow order.  R2 volatile head fixed the head
+    // (lea eax,[esi+8] now matches); the -2 is in the
+    // loop: orig mov edx,[eax+8] / mov ecx,esi (prev=p)
+    // / lea edi,[eax+8] / mov esi,eax / lea eax,[esp+
+    // 0x10] / push ebx / mov [esp+0x14],edx / push eax
+    // / mov [esi+0xc],ecx / call.  Obj stores cur->m_c
+    // =p early and drops the mov ecx,esi.  Naming prev
+    // before p=cur and storing cur->m_c after *pp=next
+    // forces the ecx copy and the delayed store.
     while (*pp) {
         CNode0040AE30 *cur = *pp;
-        *pp = cur->m_8;
-        cur->m_c = p;
+        CNode0040AE30 *next = cur->m_8;
+        CNode0040AE30 *prev = p;
+        CNode0040AE30 **nextp = &cur->m_8;
         p = cur;
-        cur->m_8 = (CNode0040AE30 *)Func0040AE30(
+        *pp = next;
+        cur->m_c = prev;
+        *nextp = (CNode0040AE30 *)Func0040AE30(
             (CNode0040AE30 *)pp, i);
         i++;
     }

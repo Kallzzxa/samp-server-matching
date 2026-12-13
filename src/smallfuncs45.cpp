@@ -220,7 +220,19 @@ static int Func00411CD0(const char *zMod,
             Helper004076B0_45(p);
             p->m_0 += Helper00411BA0_45(p);
             Helper00407AA0_45(p);
-            rc = 0;
+            // B19R3: volatile-cast rc store at this
+            // site only (see unixepoch arm).  B19R2
+            // plain rc undershot obj 1753 vs orig
+            // 1757 (-4); volatile rc was size-exact.
+            // Orig stores imm32 here (mov dword
+            // [esp+8],0 at 0x411d63, then reloads for
+            // the exit); plain rc lets the compiler
+            // shrink two such sites by 2 each.  A
+            // volatile-cast store forces the orig
+            // imm32 store shape at exactly the two
+            // sites dosed, +2 each, landing orig size
+            // without re-volatilising every rc site.
+            *(volatile int *)&rc = 0;
         }
         break;
     }
@@ -229,7 +241,12 @@ static int Func00411CD0(const char *zMod,
             p->m_0 = (p->m_0 + 43200) / 86400 +
                      21086676 * (__int64)10000000;
             Helper00407AA0_45(p);
-            rc = 0;
+            // B19R3: second volatile-cast rc store
+            // (orig mov dword [esp+8],0 at 0x411dc3);
+            // with the 'l' arm site this is the +4
+            // dose for the B19R2 plain-rc undershoot
+            // (obj 1753 vs orig 1757).
+            *(volatile int *)&rc = 0;
         } else if (strcmp(zBuf, "utc") == 0) {
             __int64 c1;
             Helper004076B0_45(p);
@@ -587,7 +604,25 @@ __declspec(noinline) void Func004402E0(
     register CParse45 *pParse, register CTable45 *pTab,
     int baseCur,
                   int regRowid, int *aRegIdx, int rowidChng,
-                  int isUpdate, int overrideError,
+                  // B19R3: volatile overrideError
+                  // parameter.  Dose response: pointer
+                  // walk base obj 1652 vs orig 1636
+                  // (+16) through B18R12-R14 register
+                  // hints and the B19R2 GetVdbe dummy
+                  // reshape (inert); B19R1 indexed loop
+                  // regressed to 1684 with overrideError
+                  // cached in ecx plus an extra loop-head
+                  // reload block.  Orig never caches it:
+                  // stack reload at every use (mov ecx,
+                  // [esp+0x70] in the NOT NULL loop, mov
+                  // eax,[esp+0x80]/[esp+0x70] in the
+                  // check/rowid arms).  A volatile
+                  // parameter is a homed stack slot by
+                  // type, forcing those reloads and
+                  // freeing the claimant seat the cache
+                  // held.  Mangling: overrideError H ->
+                  // HC, row reported to coordinator.
+                  int isUpdate, volatile int overrideError,
                   int ignoreDest, int *pbMayReplace)
 {
     int i;
@@ -838,7 +873,7 @@ __declspec(noinline) void Func004402E0(
 // reloc; the calling anchor stays as the second reference.
 typedef void (*Func004402E0Ptr45)(CParse45 *, CTable45 *,
                                   int, int, int *, int, int,
-                                  int, int, int *);
+                                  volatile int, int, int *);
 Func004402E0Ptr45 g_Anchor45bTable[1] = { &Func004402E0 };
 
 void *Anchor45b(CParse45 *p, CTable45 *t, int *a, int *b)

@@ -174,7 +174,19 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     // below-limit test (fcomp [esp+0x18] x3); a plain
     // double can stay x87-resident across the loop
     // test and drop one slot compare.
-    volatile double limit = (double)(mtu * 8 + 0xe0);
+    // B19R3: plain limit again (volatile limit
+    // B18R11 now proven harmful from the R2 obj diff:
+    // obj fstp+fld limit slot, fld limit / fcomp m_478
+    // reversed compares at loop head/bottom and the
+    // below-limit test, bool now materialised as
+    // mov dl,1/xor dl,dl/test dl,dl; orig fst limit
+    // slot keeping ST, fld m_478 / fcomp limit slot,
+    // test ah,0x41 jne at the head, mov edx,1/xor
+    // edx,edx/cmp dl,1 for now).  The volatile read
+    // forced limit to be the compare LHS; a plain
+    // double restores orig compare direction and the
+    // fst spill.
+    double limit = (double)(mtu * 8 + 0xe0);
     if (limit > m_470)
         limit = m_470;
 
@@ -280,9 +292,22 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         // an fst spill for the later fld-slot uses;
         // round 6 tried this only as const, which
         // materialised to the slot (mov slot,0).
-        float ratio = (m_458 + m_45c != 0)
-            ? (float)m_458 / ((float)m_458 + (float)m_45c)
-            : 0.0f;
+        // B19R3: if/else assignment, zero arm first.
+        // The ternary materialises ratio to its slot
+        // (obj fdivr st,st(1) / fstp slot / fstp st(0),
+        // mov slot,0 zero arm, fld slot + fcomp hoisted
+        // before the now test); orig je to fld 0.0f,
+        // fdivp st(1),st on the compute arm, ratio
+        // ST-resident at the join with fst slot after
+        // test dl,dl.  Assignment arms joining with
+        // ratio in ST(0) is the shape that gives fdivp
+        // and the fld-zero arm.
+        float ratio;
+        if (m_458 + m_45c == 0)
+            ratio = 0.0f;
+        else
+            ratio = (float)m_458 /
+                    ((float)m_458 + (float)m_45c);
         if (!now) {
             if (ratio > 0.02f) {
                 m_468 = m_470;
@@ -563,20 +588,30 @@ struct CAddrMethod46 {
 // Coordinator: units.csv mangling changes
 // ?Func0049CEA0@@YAXPAUCPacket46@@@Z ->
 // ?Func0049CEA0@@YAXRAUCPacket46@@@Z (PAU -> RAU).
-void Func0049CEA0(CPacket46 *volatile packet)
+// B19R3: plain packet parameter again.  Volatile
+// packet (B18R10) is proven harmful from the R2 obj
+// diff: obj reloads [ebp+8] three times (data,
+// dataLen, addr copies), zero register is ebx, pool
+// zero store dropped; orig loads packet into ecx
+// once, xor esi,esi, mov pool slot,esi, eax=[ecx+4],
+// edi=[ecx], cmp edi,esi / cmp eax,esi, add ecx,8
+// addr copy.  Mangling RAU -> PAU (back).
+void Func0049CEA0(CPacket46 *packet)
 {
     // Orig zeroes esi and the pool slot before the packet
     // check (xor esi,esi / mov [esp+0x2c],esi / cmp edi,esi),
     // pool stored into the same slot after the bs ctors.
     CPool46 *pool = 0;
+    // B19R3: dataLen declared/loaded before data
+    // (orig eax=[ecx+4] before edi=[ecx]).
     // Orig loads data (edi) and length (eax) before the
     // null checks and compares both against the esi zero
     // register (cmp edi,esi / cmp eax,esi), which also
     // stores pool/challenge/EH-state zeroes and pushes
     // the bsIn copy flag. Direct field tests gave
     // test esi,esi / test eax,eax and imm32 zero stores.
-    char *data = packet->m_0;
     int dataLen = packet->m_4;
+    char *data = packet->m_0;
     if (!data || !dataLen)
         return;
 
@@ -648,7 +683,17 @@ void Func0049CEA0(CPacket46 *volatile packet)
     // between those sites and drop the reload
     // shape.  Cast at ReadBits strips volatile
     // for the unsigned char* convention.
-    volatile unsigned char nameLen;
+    // B19R3: plain length bytes again (volatile
+    // nameLen B18R14 + volatile mod/auth/gpci B19R1
+    // were near-inert for size, +2 total, but each
+    // volatile byte owns a dword slot: obj bsIn at
+    // esp+0x7c vs orig esp+0x64, name esp+0x298 vs
+    // orig esp+0x2a8 -- the small-local region is
+    // 0x18 too large and every frame offset is off.
+    // Orig packs the length bytes into the small
+    // region (nameLen esp+0x1e, modByte esp+0x2b).
+    // Volatile reason stays (R11 moved +5).)
+    unsigned char nameLen;
     // B19R1: volatile modByte/authLen/gpciLen too
     // (obj 1580 vs orig 1646, -66; volatile reason
     // R11 and nameLen R14 each moved toward orig.
@@ -659,7 +704,7 @@ void Func0049CEA0(CPacket46 *volatile packet)
     // between sites and drop that traffic.  Casts
     // at the ReadBits sites strip volatile for the
     // unsigned char* convention).
-    volatile unsigned char modByte, authLen = 0, gpciLen = 0;
+    unsigned char modByte, authLen = 0, gpciLen = 0;
     CBsPair46 bs(data, dataLen / 8);
     CBit46s &bsIn = bs.in;
     CBit46s &bsOut = bs.out;
@@ -1193,11 +1238,23 @@ extern void Helper0049F666_46(void *p);             // 0x0049f666 free
 // unchanged) are the untried claim on that pool --
 // rounds 5-9 tried register copies, not hints on the
 // parameters themselves.
-int Func0049E480(register unsigned int ip,
+// B19R3: register local copy of data, ip hint
+// dropped.  R2 parameter register hints were inert:
+// obj homes ip=ebx / len=esi / data=edi (push edi
+// delayed past the len cmp), frame 0x20; orig
+// data=ebx / ip=esi / len=edi / ptr=ebp, frame 0x24,
+// push ebx,ebp,esi,edi in the prolog.  A register
+// copy of data declared first is the untried claim
+// on ebx (rounds 5-9 copies were at the old 1994
+// base with the other hints still on); ip/len then
+// compete for esi/edi in use-weight order.  Param
+// renamed data_ (mangling unchanged).
+int Func0049E480(unsigned int ip,
                  unsigned short port,
-                 register char *data, register int len,
+                 char *data_, register int len,
                  int sock)
 {
+    register char *data = data_;
     // Batch 18: parameters used directly, no copies.
     // Orig prolog sub esp,0x24 / push ebx,ebp,esi,edi /
     // mov edi,[esp+0x44] (len) / cmp edi,4 / mov
@@ -1281,6 +1338,14 @@ int Func0049E480(register unsigned int ip,
     // swapped -- bool slot allocation differs).
     bool password;
     int total;
+    // B19R3: players/i at function scope (obj frame
+    // 0x20 vs orig 0x24: one slot short; case-local
+    // players/i reuse case slots, function-scope
+    // declarations should reserve the extra slot
+    // orig has while still homing si/ebx in the
+    // 'c'/'d' loops).
+    unsigned short players;
+    int i;
     if (len <= 4)
         return 0;
     if (*(int *)data != 0x504d4153)  // "SAMP"
@@ -1382,8 +1447,7 @@ int Func0049E480(register unsigned int ip,
         // alloc size, mov word [ptr],si); a plain
         // unsigned short competes for a frame
         // slot like buf/pool beside it.
-        unsigned short players =
-            (unsigned short)pool->Count46();
+        players = (unsigned short)pool->Count46();
         if (players > 100)
             return 1;
         buf = (char *)Helper0049F654_46(players * 0x1d + 0xd);
@@ -1396,7 +1460,7 @@ int Func0049E480(register unsigned int ip,
         // loops -- xor ebx / inc ebx / cmp
         // ebx,1000 -- a plain int competes for a
         // frame slot).
-        for (int i = 0; i < 1000; i++) {
+        for (i = 0; i < 1000; i++) {
             pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;
@@ -1433,8 +1497,7 @@ int Func0049E480(register unsigned int ip,
         // alloc size, mov word [ptr],si); a plain
         // unsigned short competes for a frame
         // slot like buf/pool beside it.
-        unsigned short players =
-            (unsigned short)pool->Count46();
+        players = (unsigned short)pool->Count46();
         if (players > 100)
             return 1;
         buf = (char *)Helper0049F654_46(players * 0x22 + 0xd);
@@ -1447,7 +1510,7 @@ int Func0049E480(register unsigned int ip,
         // loops -- xor ebx / inc ebx / cmp
         // ebx,1000 -- a plain int competes for a
         // frame slot).
-        for (int i = 0; i < 1000; i++) {
+        for (i = 0; i < 1000; i++) {
             pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;

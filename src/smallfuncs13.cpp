@@ -358,9 +358,13 @@ struct CArg004845A0 {
 
 struct CUnk004845A0 {
     void Wrap2(char *data, int bits, int a);
-    __forceinline void Write16(int v)
+    // B19R3: address helper over f's own slot (see
+    // Wrap below); replaces the R2 Write16 value
+    // helper, whose by-value v temp still cost +4.
+    static __forceinline int *Addr(float &f, int v)
     {
-        Wrap2((char *)&v, 16, 1);
+        *(int *)&f = v;
+        return (int *)&f;
     }
     void Wrap(float f);
 };
@@ -523,12 +527,27 @@ void CUnk004845A0::Wrap(float f)
     // not a named local, so the allocator can coalesce
     // its slot with the dead f slot instead of homing
     // a named v/u in the frame (+4 in every named form).
+    // B19R3: R2 Write16 value-helper dose inert
+    // (obj 96 vs orig 92, as every named-v/union/
+    // reference form). Scaled int stored through an
+    // inlined address helper bound to f itself,
+    // used as the Wrap2 pointer argument: orig
+    // push 1 / push 16 / mov ecx,esi / mov
+    // [esp+0x10],eax / lea eax,[esp+0x10] / push
+    // eax -- store into f's dead param slot and lea
+    // of that slot both happen during right-to-left
+    // argument evaluation, with no frame slot. The
+    // helper's float& parameter names that slot in
+    // source without a named local temp for the
+    // allocator to home (+4 in every prior form);
+    // same MagAddr shape being tried for the
+    // sibling magnitude writes in smallfuncs22.
     if (f < g_004BEF1C) {
         f = g_004BEF1C;
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    Write16((int)((f + g_004BE484) * g_004BEF18));
+    Wrap2((char *)Addr(f, (int)((f + g_004BE484) * g_004BEF18)), 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -586,8 +605,20 @@ float CUnk004891B0::Wrap(volatile int id)
     // eax for the push, instead of the Find
     // argument evaluation loading id after the
     // prologue pushes.
-    int id2 = id;
-    register int idx = Find(id2);
+    // B19R3: exact shape of twin 0x0049f070, which
+    // MATCHED in R2 (48 bytes): split register idx /
+    // split id2 declarations here, duplicate-default
+    // body below. R2 negated-or comma form here was
+    // inert (jl disp +0x15 vs orig +0x0e, jne vs je,
+    // success fld fallthrough vs orig default
+    // fallthrough); the twins' orig are identical, so
+    // the twin's proven source shape should lay out
+    // jl default / je success with the default fld
+    // as fallthrough. Twin itself untouched.
+    register int idx;
+    int id2;
+    id2 = id;
+    idx = Find(id2);
     // B18R3: single negated-or default return (twin A/B
     // vs 0x0049f070). Orig jl default / imul / mov
     // ecx,[eax+esi+0x2d] / add eax,esi / cmp ecx,3 / je
@@ -725,9 +756,16 @@ float CUnk004891B0::Wrap(volatile int id)
     // default block both tests share. The comma
     // order keeps t's index load before e's base
     // materialisation, cmp after the add.
-    CElem004891B0 *e;
+    // B19R3: duplicate-default body verbatim from
+    // matched twin 0x0049f070 (see prologue note).
     int t;
-    if (idx < 0 || (t = m_arr[idx].m_2d, e = &m_arr[idx], t != 3)) {
+    CElem004891B0 *e;
+    if (idx < 0) {
+        return g_004B2700;
+    }
+    t = m_arr[idx].m_2d;
+    e = &m_arr[idx];
+    if (t != 3) {
         return g_004B2700;
     }
     return e->m_35;
@@ -1529,8 +1567,19 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     int i;
     int j;
     int len = strlen(s);
-    i = 0;
-    j = i;
+    // B19R3: chained j = i = 0 (R2 goto-loop dose
+    // +2, obj 90 vs orig 93). Orig sub eax,edx /
+    // mov edx,0 (5-byte flags-preserving zero) /
+    // mov edi,eax / mov eax,edx / je empty on the
+    // strlen sub flags: the zero materialises once
+    // as a value copied i -> j without touching
+    // flags. Separate i = 0 / j = i statements let
+    // the compiler xor edx,edx (2 bytes, flags
+    // dead) and re-test len -- exactly the -3.
+    // A chained assignment is one zero value with
+    // two homes, which should restore mov edx,0
+    // and the flags-je, +3 to 93.
+    j = i = 0;
     if (!len) {
         goto empty00496C30;
     }
@@ -1710,6 +1759,18 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // nothing names b before the a-trim, so its
     // load sinks past it.
     unsigned int *bb = b;
+    // B19R3: nc block-scoped from bb's birth to
+    // the call (R2 scan-helper ic dose inert: diff
+    // unchanged, nc in ecx vs orig edx -- mov
+    // edx,4 / dec edx / test edx,edx at +0x20/
+    // +0x35/+0x39, obj b9/49/c9). ic already takes
+    // eax; the allocator seats nc in ecx because
+    // its function-scope lifetime is reserved at
+    // entry allocation. A block scope starting
+    // only after the a-trim makes nc born when
+    // edx is the free volatile home, like orig.
+    // Twin 0x0049b970 gets the same block shape.
+    {
     unsigned int nc = 4;
     while (nc > 0 && bb[nc - 1] == 0)
         nc--;
@@ -1803,6 +1864,7 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // above the pushes.
     unsigned int *o = out;
     Helper0049B720(aa, bb, o, ia, na, ic, nc);
+    }
 }
 
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
@@ -1921,7 +1983,15 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // takes the just-freed eax instead of
     // reserving edx from the prologue.
     unsigned int ia;
-    unsigned int nc;
+    // B19R3: nc no longer declared up front (R1
+    // declaration-order dose inert, R2 block-ic
+    // inert: nc in ecx vs orig edx). nc is now
+    // block-scoped from bb's birth to the call,
+    // same shape as twin 0x0049b8f0 this round:
+    // born only after the a-trim, it should take
+    // the free volatile edx home (orig mov edx,3
+    // / dec edx / test edx,edx) instead of an
+    // entry-reserved ecx.
     // B18R11: counters initialised at declaration,
     // for loops without an init clause (twin A/B
     // vs 0x0049b8f0's while-loop form; for-init
@@ -1948,7 +2018,8 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // alias used for the b-trim, ic scan and the
     // call is the untested form.
     unsigned int *bb = b;
-    nc = 3;
+    {
+    unsigned int nc = 3;
     for (; nc > 0 && bb[nc - 1] == 0; nc--)
         ;
     ia = 0;
@@ -1998,6 +2069,7 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     unsigned int *o;
     o = out;
     return Helper0049B7C0(aa, bb, o, ia, na, ic, nc);
+    }
     }
 }
 

@@ -202,7 +202,7 @@ static __forceinline int Tail00404150(int *col, int delta)
 // cleanups; void form obj 90 vs orig 93, cleanups batched
 // into add ESP,8 despite variadic callees + volatile col).
 // Symbol: ?Func00404150@@YAXHPAH@Z -> ?Func00404150@@YAHHPAH@Z.
-static int Func00404150(int ch, int *col)
+static int Func00404150(int ch, int &col)
 {
     // B18R4: putchar/fflush declared variadic (obj 90
     // vs orig 93; orig add esp,4 after putchar, col
@@ -254,16 +254,30 @@ static int Func00404150(int ch, int *col)
     // The inline boundary between putchar and the col
     // update/fflush should flush the putchar cleanup
     // before the stream push.
+    // B19R3: col as int& reference, direct tails
+    // (forceinline Tail R2 inert obj 90 vs orig 93,
+    // cleanups batched add ESP,8; comma/volatile/
+    // named-temp forms all 90). Orig per case putchar
+    // / mov EAX,[ESI] / add ESP,4 / inc-or-dec EAX /
+    // push stream / mov [ESI],EAX / fflush / pop ECX:
+    // a reference col is bound in ESI at entry and
+    // its update is a plain load/inc/store through
+    // the bound address, which may flush the putchar
+    // cleanup before the stream push instead of
+    // batching. Mangling YAHHPAH -> YAHHAAH (report).
     switch (ch) {
     case 8:
         Helper0049F565(8);
-        return Tail00404150(col, -1);
+        col--;
+        return Helper0049F334(g_004EBE38);
     case 13:
         Helper0049F565(10);
-        return Tail00404150(col, 1);
+        col++;
+        return Helper0049F334(g_004EBE38);
     default:
         Helper0049F565((signed char)ch);
-        return Tail00404150(col, 1);
+        col++;
+        return Helper0049F334(g_004EBE38);
     }
 }
 
@@ -329,7 +343,17 @@ int Func00404910(void *volatile amx, void *nodep)
     // arm, add ESP,8 after 0x4044d0 then push EDI/free/
     // add ESP,4 -- free cleanup separate each time,
     // plain cdecl free lets it batch into neighbours).
-    int len = 0;
+    // B19R3: variadic free casts reverted (dose
+    // overshot 234 -> 221 vs orig 231, cleanups
+    // still batched add ESP,0xc in obj, frame became
+    // sub ESP,8 with the len zero store eliminated);
+    // len = 0 moved into the first call argument
+    // comma below, evaluated last (RTL) after the
+    // arg pushes, matching orig push ECX / lea/push
+    // &cell / push ECX / push EDX / mov [ESP+0x1c],0
+    // / call, instead of hoisting a mov ahead of
+    // push ECX (R1 prefix 8b vs orig 51).
+    int len;
     // Round 7: cell lives in the nodep parameter slot
     // (orig lea EAX,[ESP+0x1c] &cell in the dead nodep
     // slot, mov EDI,[ESP+0x28] cell reload after each
@@ -342,7 +366,7 @@ int Func00404910(void *volatile amx, void *nodep)
     register CNode29 *found;
     register char *name;
     register int old;
-    Helper00403100(amx, node->m_8, (int **)&cell);
+    Helper00403100((len = 0, (void *)amx), node->m_8, (int **)&cell);
     name = Dummy004047D0((int)cell);
     found = (CNode29 *)Dummy00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
     if (!found) {
@@ -358,7 +382,7 @@ int Func00404910(void *volatile amx, void *nodep)
             Helper004030F0(amx, 0x10);
             {
                 int ret = (int)amx;
-                ((void (*)(void *, ...))Helper0049F666)(name);
+                Helper0049F666(name);
                 return ret;
             }
         }
@@ -388,13 +412,13 @@ int Func00404910(void *volatile amx, void *nodep)
         // restored, orig mov [len slot],EAX / jnz EAX).
         *(volatile int *)&len = (int)(p - end);
         if (len == 0) {
-            ((void (*)(void *, ...))Helper0049F666)(name);
+            Helper0049F666(name);
             Helper00403100(amx, node->m_10, (int **)&cell);
             name = Dummy004047D0((int)cell);
         }
     }
     Dummy004044D0(found, name, node->m_4, node->m_c);
-    ((void (*)(void *, ...))Helper0049F666)(name);
+    Helper0049F666(name);
     return old;
 }
 #pragma function(strlen)
@@ -422,7 +446,18 @@ int Func00404DF0(void *amx, void *nodep)
     // B18R14: register buf (orig buf=ESI, the amx
     // register reused, xor ESI,ESI on the nobuf tail;
     // plain buf obj 212 vs orig 216).
-    register char *buf;
+    // B19R3: buf seeded from amx (variadic casts R2
+    // inert obj 212 vs orig 216; obj buf=EDI/size=
+    // ESI/colon=ESI, extra mov EAX,EDI at the tail
+    // call, getstring+strchr cleanups batched add
+    // ESP,0x18, nobuf arm inlined). Orig buf=ESI
+    // (the amx register reused), size/colon=EDI,
+    // shared xor ESI,ESI nobuf tail, add ESP,0x10
+    // after getstring / add ESP,8 after strchr:
+    // seeding buf with amx ties it to ESI so size
+    // and colon take EDI and the tail call needs
+    // no buf move.
+    register char *buf = (char *)amx;
     Helper00403100(amx, node->m_4, (int **)&cell);
     Helper00403100(amx, node->m_c, (int **)&cell2);
     Helper004031D0((int)cell2, (int *)&len);
@@ -520,6 +555,6 @@ extern "C" int anchor29b(void *p)
 {
     int r = 0;
     int r2 = r + 1, r3 = r + 2;
-    Func00404150(r2, &r3);
+    Func00404150(r2, r3);
     return r + r3;
 }

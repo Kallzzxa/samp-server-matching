@@ -113,7 +113,16 @@ double GetElapsedTime()
     // fld/fsubrp/fxch/fstp prev_time tails on init
     // and steady paths should emit in full).
     double cur_sec = (double)timeGetTime() * 0.001;
-    static double prev_time = cur_sec;
+    // B19R3: volatile prev_time (obj 264 vs orig 272;
+    // orig guard bit1 shared with prev_counter, init
+    // tail fld st0/fld st1/fsubrp/fxch/fstp prev_time
+    // duplicated against the steady fld prev_time
+    // tail.  Plain static merged the x87 tails, -8.
+    // Volatile forces the prev_time load and store
+    // as observable accesses on both paths, blocking
+    // the tail merge so init and steady tails emit
+    // in full as orig).
+    static volatile double prev_time = cur_sec;
     double result = cur_sec - prev_time;
     prev_time = cur_sec;
     return result;

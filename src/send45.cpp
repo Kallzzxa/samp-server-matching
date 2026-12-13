@@ -286,6 +286,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
     // entry (frame 0x2c); the hint speaks directly to
     // that callee-saved seating.
     register unsigned int i;
+    // B19R3: separate register zero, assigned in
+    // each ACK arm below and consumed in the resend
+    // loop (volatile needWrite0 R2 inert 1590/1595,
+    // frame 0x28 vs orig 0x2c, no EBX zero; i-as-zero
+    // R3-R11 inert because i was never consumed in
+    // the resend loop). Orig mov EBX,0 in the
+    // Serialize arm / xor EBX,EBX in the needWrite0
+    // arm, cmp EAX,EBX + mov [EDI+4],EBX wrap stores
+    // through the resend loop, EBX spilled to the i
+    // slot at priority entry: a zero value live
+    // across both loops in a callee-saved register.
+    register unsigned int zero;
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
@@ -301,13 +313,16 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
                                     mtuSize * 8 - 0xe1, 1);
             if (m_1c.Size() == 0)
                 m_28 = currentTime;
+            zero = 0;
             needWrite0 = 0;
         } else {
             m_28 = currentTime;
             needWrite0 = 1;
+            zero = 0;
         }
     } else {
         needWrite0 = 1;
+        zero = 0;
     }
     // Round 8: i = 0 in the priority for-init below, after
     // the resend loop.  Round 7 i = 0 before the resend
@@ -347,10 +362,10 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
     // an unsigned greater-than against the ebx zero, not
     // != (je exit); the > spelling also keeps i as the
     // loop bound value live in ebx through the loop.
-    while (QueueSize45(&m_58) > 0) {
+    while (QueueSize45(&m_58) > zero) {
         packet = m_58.m_0[m_58.m_4];
         if (packet->m_28 == 0) {
-            QueuePop45(&m_58, 0);
+            QueuePop45(&m_58, zero);
             if (packet->m_34 != 0)
                 Helper004A1368_45(packet->m_34);
             m_728.Release(packet);
@@ -358,7 +373,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
         }
         if (packet->m_28 > currentTime)
             break;
-        packet = QueuePop45(&m_58, 0);
+        packet = QueuePop45(&m_58, zero);
         if (GetPacketSize(packet) + packet->m_30 +
                 bitStream->m_0 > maxBits) {
             m_58.Insert(&packet, 0);
@@ -419,7 +434,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
     // eax,ebx + mov [edi+4],ebx in the resend loop)
     // and spills to the i slot at priority entry
     // (frame 0x2c).
-    for (i = 0; i < 4; i++) {
+    for (i = zero; i < 4; i++) {
         CQueue45 *q = &m_68[i];
         while (QueueSize45(q) != 0) {
             int size;

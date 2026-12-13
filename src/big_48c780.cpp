@@ -510,8 +510,28 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     volatile unsigned int numPairs;
     unsigned int repLens[kNumReps];
     unsigned int reps[kNumReps];
-    unsigned int repMaxIndex;
-    unsigned int repMaxLen;
+    /* B19R3 (obj 4539 vs orig 4548, -9, /Ob1):
+     * R2 volatile numPairs was size-inert (kept:
+     * slot-resident in orig, cast already present
+     * at both ReadMatchDistances call sites).
+     * Escalate the same family with the two small
+     * initial-phase locals not yet dosed:
+     * repMaxIndex and repMaxLen are now volatile.
+     * Orig keeps both slot-resident (index counter
+     * slot [esp+0x28] loaded into repMaxIndex slot
+     * [esp+0x34] in the taken branch, repMaxIndex
+     * byte-offset companion [esp+0x38]); obj can
+     * hold them in registers across the initial
+     * rep loop and the lenMain/optimumEndIndex
+     * tests. Mentions are confined to the initial
+     * phase (~10 total, none in the main loop),
+     * so cascade risk is lower than state/cur/
+     * posState. Expected +5..+15 bracketing 4548;
+     * risk: already slot traffic (inert like
+     * numPairs) or freed register tightens the
+     * initial rep loop (repMatchPrice lesson). */
+    volatile unsigned int repMaxIndex;
+    volatile unsigned int repMaxLen;
     /* Batch 18 round 8 (obj 4503 vs orig 4548, -45,
      * /Ob1): alias-pointer EXTEND_OPTIMUM kept (+8 in
      * round 7).  Fresh lever for the remaining gap:

@@ -343,8 +343,15 @@ static unsigned int Func0048C070(unsigned short &probsRef,
     // register price and plain bit/prob; the m-copy
     // forms B18R2-R4 still mismatched, mutation was
     // only tried pre-reorder without register price.
-    for (price = 0, symbol |= 0x100; symbol < 0x10000;
-         symbol <<= 1) {
+    // B19R3: half-revert of B19R2 (for-header dose
+    // overshot 63 -> 66 vs orig 64): keep the init
+    // clause, move symbol<<=1 back into the body
+    // before the price add (orig shl ecx,1 / add
+    // eax,ebx / cmp ecx,0x10000 / jc loop head).
+    // Expected: loop rotation to the orig do-while
+    // shape without the increment-clause duplication,
+    // 66 -> 64.
+    for (price = 0, symbol |= 0x100; symbol < 0x10000;) {
         // B18R6: symbol shifted before the price add
         // (orig ebx=prices[idx] / shl ecx,1 / add
         // eax,ebx / cmp ecx,0x10000; B18R5 add-then-
@@ -365,6 +372,7 @@ static unsigned int Func0048C070(unsigned short &probsRef,
         unsigned int prob = (&probsRef)[symbol >> 8];
         register unsigned int idx = (prob >> 4) ^
                            (unsigned int)((-bit >> 4) & 0x7f);
+        symbol <<= 1;
         price += (&pricesRef)[idx];
     }
     return price;
@@ -493,9 +501,18 @@ static void Func0048C270(unsigned short *probs, CRange34 *rc,
 // slot at every loop head; reference parameter
 // B18R8-B19R1 same size, obj pushed ebx first at
 // +0x3).  Mangling ?Func0048C320@@YAXAAIRAGIIPAI@Z.
+// B19R3: volatile num parameter (orig cmp ebx,
+// [esp+0x24] reloads num at both loop-1/2 tests,
+// ebp=num only in loop 3; volatile probs B19R2
+// inert, obj 263 vs orig 261 pushed ebx first at
+// +0x3).  Top-level volatile scalar is not mangled,
+// call site in Func0048C430 unchanged in shape.
+// Expected: num stays in its stack slot, freeing
+// the register/cache copy behind the +2.
 __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
                   unsigned short * volatile probs,
-                  unsigned int posState, unsigned int num,
+                  unsigned int posState,
+                  volatile unsigned int num,
                   unsigned int *out)
 {
     // B19R1: p0 loaded before the register prices
@@ -747,7 +764,17 @@ struct COpt34 {
 // the opt0/oldNext/register-next structure landed
 // under the reference form).  Mangling
 // ?Func0048C6A0@@YAXIAPAUCEnc34@@PAI@Z.
-static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
+// B19R3: register hint on the enc parameter itself
+// (orig push ebx,ebp,esi,edi with enc=ECX unsaved;
+// plain pointer B19R2 and reference+alias forms
+// both obj 212 vs orig 209 pushed ecx first at
+// +0x0).  The hint claims a register home for enc
+// at entry instead of a saved stack slot, expected
+// to drop the push/pop ecx pair (-2) toward 209.
+// Mangling unchanged, anchor call unchanged.
+static void Func0048C6A0(unsigned int index,
+                         register CEnc34 *enc,
+                         unsigned int *out)
 {
     // B19R1: no enc alias local at all, enc used
     // directly (orig enc=ECX unsaved, pushes
@@ -912,8 +939,15 @@ __declspec(noinline) void Func0048DC50(CEnc34 &encRef, unsigned int posState)
         // from count (orig mov eax,0x1a / mov ebx,
         // 0x3ffffff; plain named locals B19R1 inert,
         // obj loaded ebx first at +0x82, same size).
+        // B19R3: register count/value both literal
+        // (derived value B19R2 inert, obj still mov
+        // ebx,0x3ffffff first at +0x82; the shift
+        // dependency lets the scheduler constant-fold
+        // and hoist the ebx load, independent literal
+        // inits sequence in declaration order, count
+        // into eax before value into ebx as orig).
         register unsigned int count = 0x1a;
-        register unsigned int value = (1u << count) - 1;
+        register unsigned int value = 0x3ffffff;
         Func0048BED0(count, value, rc);
     }
     // B18R6: enc parameter mutated to the probs base
@@ -1226,9 +1260,17 @@ int __stdcall Func0048ECC0(int a1, int a2, int a3, int a4, int a5,
 // dword [esp+4] at +0x8, same size; by-value plain
 // helper R9 folded the same way, register hint on
 // the helper parameter untried).
+// B19R3: compound-assign square inside the helper
+// (orig fld w / fld st(0) / fmulp per square;
+// by-value register helper returning v*v B19R2
+// inert, obj fmul dword [esp+4] at +0x8, same
+// size).  v*=v mutates the loaded lvalue, so the
+// second operand is the st(0) copy itself rather
+// than a re-read of the stack parameter slot.
 static __forceinline float Sq0048F000(register float v)
 {
-    return v * v;
+    v *= v;
+    return v;
 }
 
 // B19R1: register float parameters (orig fld w /
@@ -1443,7 +1485,15 @@ void CUnk0048F600::Method()
                 // movzx eax,si once for both player
                 // loads; cast guard + separate idx
                 // B18R3-B19R1 obj 271 vs orig 268).
-                register unsigned int idx = (unsigned short)i;
+                // B19R3: plain idx, register hint dropped
+                // (idx-before-guard B19R2 overshot
+                // 271 -> 266 vs orig 268; register idx
+                // was inert at 271 in B18R14, in the
+                // new shape it is the suspected -2 --
+                // a plain idx reloads for the second
+                // player load as orig movzx eax,si
+                // feeding both SIB loads).
+                unsigned int idx = (unsigned short)i;
                 if (idx >= 1000) {
                     continue;
                 }

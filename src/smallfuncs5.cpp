@@ -468,7 +468,18 @@ struct CNode0040FDA0 {
     unsigned short m_w20;
 };
 
-void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
+// B19R3: register params on the R8/R12 reference-flag
+// form below (comma-member flag B19R2 obj 52 vs orig 47,
+// RMW split mov cl/or cl/mov; reference flag reached 47
+// in B18R8-R12 but child load scheduled after the or,
+// and named child locals re-split the RMW to 52).
+// Register node/value seat esi/edi at entry (orig push
+// esi/mov esi,[esp+8], push edi/mov edi,[esp+0x10])
+// without a named child local, so eax=[esi+8] can rise
+// ahead of the memory-or while the reference keeps the
+// single or byte ptr [esi+2],1.  Mangling unchanged.
+void Walk0040FDA0(register CNode0040FDA0 *node,
+                  register unsigned short value)
 {
     // For-loop form, child as call-argument expression:
     // the while form (R8, obj 52 vs orig 47) still split
@@ -602,7 +613,11 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // a discarded comma result should emit the
         // single or byte ptr [esi+2],1 and let
         // eax=[esi+8] rise ahead of it (orig order).
-        node->m_w20 = value;
+        // B19R3: reference flag + w20 as second call
+        // argument (the B18R12 same-size form), replacing
+        // the B19R2 comma-member flag (52/47).
+        unsigned char &flag = node->m_b2;
+        flag |= 1;
         // B18R12: w20 store as the second call
         // argument, reference flag kept (same-size
         // diff; orig mov eax,[esi+8] / or byte ptr
@@ -613,7 +628,7 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // with the reference flag the memory-or
         // holds and the argument-side store sinks
         // after both pushes as in orig).
-        Walk0040FDA0((node->m_b2 |= 1, node->m_8), value);
+        Walk0040FDA0(node->m_8, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }
@@ -1680,8 +1695,19 @@ tail:
     cb = *(volatile const unsigned char *)b;
     ca = *(volatile const unsigned char *)a;
     {
-        int rb = g_table00408450[cb];
-        return g_table00408450[ca] - rb;
+        // B19R3: volatile table reads in the tail only
+        // (same size; obj diffs +0x39/+0x40/+0x46: obj
+        // computes a-table into eax first, then b-table
+        // into ecx, sub eax,ecx -- the plain rb statement
+        // was reordered after the return's a-side lookup.
+        // Orig b-table first into edx, a-table into eax,
+        // sub eax,edx.  Volatile reads cannot reorder
+        // against each other, pinning rb=table[cb] (edx,
+        // reusing cb) ahead of table[ca] (eax).  Cast is
+        // scoped here so the matched 0x4084a0 TU-mate's
+        // plain table reads are untouched).
+        int rb = ((volatile unsigned char *)g_table00408450)[cb];
+        return ((volatile unsigned char *)g_table00408450)[ca] - rb;
     }
 }
 
@@ -2198,7 +2224,14 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 }
 
 // 0x00410150
-void Free00410150(int *p)
+// B19R3: register p + i+1<count loop test (obj 67 vs
+// orig 66; orig push edi/mov edi,[esp+8]/test edi,
+// ebx=[edi-4], sub edi,4, esi=1, cmp ebx,esi/jle,
+// loop [edi+esi*4], cmp esi,ebx/jl).  Register p seats
+// edi at entry instead of a test copy; i+1<count is
+// the strength-reduced esi form directly (esi=i+1),
+// dropping the count-1 adjustment byte.
+void Free00410150(register int *p)
 {
     // B19R2: natural source form (B19 init-in-decl
     // inert, obj mov eax,[esp+4] for the test vs
@@ -2216,7 +2249,7 @@ void Free00410150(int *p)
     }
     {
         int count = p[-1];
-        for (int i = 0; i < count - 1; i++) {
+        for (int i = 0; i + 1 < count; i++) {
             if (p[i]) {
                 Helper004080D0((void *)p[i]);
             }

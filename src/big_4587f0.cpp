@@ -573,7 +573,13 @@ bool CRakPeer::RunUpdateCycle()
     // disp32 m_c18 pushes become reg/slot pushes,
     // dosing the -31 toward the -9 gap; live range
     // dies before the remote loop.
-    int socket = m_c18;
+    // B19R3: socket local dose reduced to the
+    // requested-connection Send site only (declared
+    // there below; recv loop back to member load).
+    // B19R2 recv+requested dose overshot 4789->4773
+    // (orig 4780); one site of the -16 two-site dose
+    // targets ~-8, and the local no longer lives
+    // across the recv/buffered loops.
     // Round 14 fresh -9 lever (B18R14; R13 manual
     // queue expansion inert, obj 4789 vs orig 4780,
     // kept; channel 0 fidelity kept): whole-function
@@ -595,7 +601,7 @@ bool CRakPeer::RunUpdateCycle()
     // the reliability layers by the socket layer helper.
     do {
         int error;
-        result = g_004F6331.Recv(socket, this, &error);
+        result = g_004F6331.Recv(m_c18, this, &error);
         if (result == -1) {
             if (error == 10054)                // WSAECONNRESET
                 result = 0;
@@ -664,6 +670,7 @@ bool CRakPeer::RunUpdateCycle()
     // Service the requested-connection queue: resend the connection
     // request once a second, give up after 6 requests.
     CRequestedConnection *first;
+    int socket = m_c18; // B19R3: see dose note above
     register CRequestedConnection *req = first = m_3c4.Next();
     while (req) {
         if (time == 0) {

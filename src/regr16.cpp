@@ -311,10 +311,21 @@ void *Func00409340(unsigned short *volatile s)
     // EBP,[ESP+0xc], len=EBX; buf-first declaration
     // gave buf seat priority. Len first should claim
     // EBX, buf EDI, str EBP, cp ESI).
+    // B19R3: cp declared (register, unassigned)
+    // BEFORE the str alias, assigned at the GetACP
+    // call (dose response: R2 len-before-buf inert,
+    // same size, str still EBX -- obj push EBX / mov
+    // EBX,[ESP+8] vs orig push EBX/EBP / mov
+    // EBP,[ESP+0xc], len=EBX, cp=ESI, buf=EDI. Len/
+    // buf declared first did not claim priority over
+    // the first defined value; all three register
+    // claimants declared ahead of str is the untried
+    // escalation).
     register int len;
     register void *buf;
+    register int cp;
     unsigned short *str = s;
-    register int cp = Import004B205C() == 0;
+    cp = Import004B205C() == 0;
     len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {

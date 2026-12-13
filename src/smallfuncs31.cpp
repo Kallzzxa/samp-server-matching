@@ -991,7 +991,14 @@ void CUnk0045D840::Wrap()
     // the excess. No e null test: size is the exit.
     // Inert before: field-form outer 244, TryPop+cnt
     // 254, register p for-loop 254, do-while 256).
-    CElem0045D840 *e;
+    // B19R3: register e claimant (orig esi=e live
+    // across both calls, edi=i, ebx=head/pp, ebp=cap;
+    // R2 i-before-guard + volatile cond regressed
+    // 249 -> 245 vs orig 251, so i moves back inside
+    // the guard below, restoring the R1 volatile-cond
+    // base, and e claiming esi by hint should cascade
+    // i into the edi push/pop pair, the remaining +2).
+    register CElem0045D840 *e;
     CQueue0045D840 q;
     q.Method0044E2A0(m_10);
     unsigned int cap = q.m_c;
@@ -1031,8 +1038,8 @@ void CUnk0045D840::Wrap()
             // EDI,EDI / inc EDX / test / jle, lea
             // EBX,[ESI+0xd0] only inside -- i claims
             // EDI push/pop, the remaining +2).
-            register int i = 0;
             if (e->m_4 + 1 > 0) {
+                register int i = 0;
                 register void **pp = e->m_d0;
                 do {
                     // B18R12: pp incremented after the
@@ -1776,8 +1783,16 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // push EBX/EBP/ESI/EDI / mov EDI,[ESP+0x20] / xor
     // ESI,ESI. Birthing i first should seat the pushes
     // before the EDI load).
-    int i = 0;
-    unsigned char *s = src;
+    // B19R3: register i + register s, i born first
+    // (R2 i-before-s plain was inert, 255 vs orig
+    // 254, prefix +0x5 orig push ESI obj mov -- the
+    // s load still hoists above push ESI/EDI. Both
+    // hinted, esi=i and edi=s are claimants from
+    // entry, so all four pushes should seat before
+    // the edi load: sub esp,0xc / push ebx/ebp/esi/
+    // edi / mov edi,[esp+0x20] / xor esi,esi).
+    register int i = 0;
+    register unsigned char *s = src;
     // B18R5: i plain, only s register (orig edi=src /
     // esi=i-then-pad / ebp=len / ebx=this-then-dst;
     // B18R4 register i + early returns was 255 vs orig

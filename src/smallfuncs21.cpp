@@ -209,14 +209,6 @@ struct CUnk00452300 {
     int m_4;
     int Wrap(CId21 *key, bool *found);
     CElem00452300 *Get(int idx);
-    // B19R2: see 0x004538a0 Wrap below.
-    __forceinline int Wrap2(CId21 id, unsigned char &flag)
-    {
-        int idx = Wrap(&id, (bool *)&flag);
-        if (!flag)
-            return -1;
-        return Get(idx)->m_8;
-    }
 };
 
 __declspec(noinline) int CUnk00452300::Wrap(CId21 *key, bool *found)
@@ -353,8 +345,24 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // inlined member the adjusted pointer IS this,
         // one value the allocator seats in esi across
         // both calls; scan path branches before it).
+        // B19R3: Wrap2 forceinline member REVERTED
+        // (obj 195 vs orig 161, +30 over the 165 plain
+        // form).  Direct cast expression at BOTH call
+        // sites instead: orig add esi,0x340 once, mov
+        // ecx,esi for Wrap and Get.  Member/ref/pointer/
+        // base forms kept esi as unadjusted this and
+        // recomputed lea ecx,[esi+0x340] for Get (+4);
+        // the identical cast expression is a CSE value
+        // live across the Wrap call, so the allocator
+        // must seat it in a callee-saved register,
+        // destroying this (dead on this branch, scan
+        // branches before it) exactly as orig.
+        int idx = ((CUnk00452300 *)((char *)this + 0x340))
+            ->Wrap(&id, (bool *)&flag);
+        if (!flag)
+            goto fail;
         return ((CUnk00452300 *)((char *)this + 0x340))
-            ->Wrap2(id, flag);
+            ->Get(idx)->m_8;
     }
 fail:
     return -1;
@@ -654,7 +662,15 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // R6-R14+B19R1 all shrank to mov+shl, -2.  Scaling
     // by a whole 8-byte array type is the remaining
     // address-computation shape for the scaled lea).
-    o->m_30 = (char (*)[8])0 + size;
+    // B19R3: address of __int64 element size at a
+    // null base (obj 151 vs orig 153; orig lea ecx,
+    // [esi*8+0] 7 bytes.  Multiply/shift/index/cast/
+    // scaled-sum/sizeof/double-add/char[8]-add forms
+    // R6-R14+B19R1+B19R2 all shrank to mov+shl, -2.
+    // __int64 element scaling is the remaining
+    // address-computation shape VC7.1 may strength-
+    // reduce to the scaled lea with zero disp).
+    o->m_30 = (char (*)[8])&((__int64 *)0)[size];
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -888,13 +904,19 @@ CUnk00463450::CUnk00463450()
     // sequence; a volatile store is sequenced
     // against the call setup and should sink to
     // just before the call, frame/EH unchanged).
-    struct {
-        volatile int key;
-        union {
-            int i;
-            CObj00463450 *p;
-        } val;
-    } pair;
+    // B19R3: separate typed locals, val declared
+    // before key (same size, frame 0x10 vs orig 0xc,
+    // pair displaced +4, this spill low vs orig high:
+    // the pair/union struct took a fourth slot in
+    // every form R6-R14+B19R1+B19R2.  Two plain locals
+    // -- typed CObj* val so the new-expression assigns
+    // with no cast/temp, int key -- are exactly the
+    // orig two slots; val-first declaration should
+    // seat val high / key low, this spill above both,
+    // frame 0xc.  Assignment-expression this (B19R2)
+    // and comma zero stores kept).
+    CObj00463450 *val;
+    int key;
     // B18R13: named register zero for every zero
     // store (same-size diff; orig xor ebx,ebx once,
     // then mov [esp+24],ebx trylevel / mov [esp+10],
@@ -911,8 +933,8 @@ CUnk00463450::CUnk00463450()
     // zero statements R13 scheduled ahead of the
     // pushes; comma stores are part of the call
     // setup and sink after both pushes).
-    Helper00462DE0((pair.val.i = zero, &pair.val.i),
-                   (pair.key = zero, (int *)&pair.key));
+    Helper00462DE0((val = (CObj00463450 *)zero, (int *)&val),
+                   (key = zero, &key));
     // B18R7: typed obj local over the pair/union frame
     // (same-size diff; orig raw allocation stored into
     // the val slot, ctor on eax, push g_obj / mov ecx,
@@ -958,7 +980,7 @@ CUnk00463450::CUnk00463450()
     // risk flagged: R9 assignment-this was suspect
     // for two lost EH funclets, but that form kept
     // the comma val store; this drops it).
-    (pair.val.p = new CObj00463450)
+    (val = new CObj00463450)
     // B18R11: val store as comma in the Method
     // argument, obj local kept (same-size diff;
     // orig push g_obj / mov ecx,eax / trylevel=0 /
@@ -977,8 +999,7 @@ CUnk00463450::CUnk00463450()
     // The separate statement scheduled it ahead of
     // the pushes; right-to-left argument evaluation
     // pushes &val first, then evaluates the comma).
-    Method004633B0((pair.key = zero, (int *)&pair.key),
-                   &pair.val.i);
+    Method004633B0((key = zero, &key), (int *)&val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -1069,9 +1090,11 @@ struct CUnk00465320 {
     // stores alone block the interchange that hoists
     // the plain outer stores into the flat walk,
     // keeping both counters and the zero register).
-    volatile int m_w[1000][2000];
+    // B19R3: plain elements again (volatile inner
+    // B19R2 inert at 73 vs orig 92; see Wrap body).
+    int m_w[1000][2000];
     int m_c[2000];
-    volatile int m_v[1000][2000];
+    int m_v[1000][2000];
     int m_a[2000];
     int m_b[2000];
     void Wrap();
@@ -1222,14 +1245,31 @@ void CUnk00465320::Wrap()
     // heads.  Unsigned bounds are the dec/jnz
     // countdown input, keeping i/j as counters
     // instead of flattening to a flat walk).
+    // B19R3: explicit stride pointer walk, countdown
+    // do-while inner (obj 73 vs orig 92; orig ebp=2000
+    // outer / edi=1000 inner dec/jnz, ebx=0, esi=&m_b[i],
+    // edx=&m_w[0][i] stride 0x1f40, [edx] and
+    // [edx+0x7a3140] stores, pads at both heads.
+    // Indexed/volatile/chained/user-defined-assignment
+    // forms R1-R14+B19R1+B19R2 all flattened to a
+    // 73-byte contiguous walk.  A single cursor p
+    // advanced by 2000 ints with the m_v store at the
+    // fixed 2002000-int displacement is the orig
+    // structure literally; the do-while countdown
+    // keeps edi as a dec/jnz counter instead of an
+    // end-pointer compare, and p's stride walk cannot
+    // interchange into the contiguous form).
     for (unsigned int i = 0; i < 2000; i++) {
         m_a[i] = 0;
         m_b[i] = 0;
         m_c[i] = 0;
-        for (unsigned int j = 0; j < 1000; j++) {
-            m_w[j][i] = 0;
-            m_v[j][i] = 0;
-        }
+        int *p = &m_w[0][i];
+        int j = 1000;
+        do {
+            p[0] = 0;
+            p[2002000] = 0;
+            p += 2000;
+        } while (--j);
     }
 }
 

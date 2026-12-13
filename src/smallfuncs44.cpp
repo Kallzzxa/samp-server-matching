@@ -409,10 +409,15 @@ struct CBit44AWriteByte {
     // shared slot cross-jumped to the version lea, -4).
     // Batch 19 R2: pad 0x10 overshot 1085->1094 (orig
     // 1089); halve the pad dose to 8.
+    // B19R3: pad 8 inert at 1094 (+5); halve again to 4
+    // (no-pad was 1085/-4 shared-slot, pad 8/16 both
+    // 1094/+5 -- dose response is a step, 4 may land
+    // the byte in a distinct slot without the extra
+    // lea/frame cost).
     void WriteByteName(unsigned char v)
     {
         struct {
-            char _pad[8];
+            char _pad[4];
             CByte44A b;
         } t;
         t.b.m_0 = v;
@@ -665,22 +670,31 @@ void Func00498340(CRpc44A *arg)
     // predeclared + plain assignment, game born by
     // initializer after it (new combo; orig pid=esi
     // sender's dead reg, game=edi pool's).
+    // B19R3: declaration-order doses inert twice; reuse
+    // pool's own variable for game/filter storage so
+    // game inherits pool's edi home (orig mov edi,[g] /
+    // mov ecx,[edi+8] / mov esi,eax pid; obj had the
+    // pair swapped esi/edi, the only 4 diff bytes).
+    // Pid live across the pool reassignment cannot take
+    // edi, should fall to sender's dead esi.
     int pid;
     pid = g_0051C18C44A->V57(sender);
-    CNet44A *game = g_004FC43844A;
-    CPlayer44A *player = game->m_8->Method00463D80(pid);
+    pool = (CPlayerPool44A *)g_004FC43844A;
+    CPlayer44A *player =
+        ((CNet44A *)pool)->m_8->Method00463D80(pid);
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
     // store before the test rotated game/pid regs).
     if (!player) {
         return;
     }
-    f.gamemode = game->m_0;
+    f.gamemode = ((CNet44A *)pool)->m_0;
     // Batch 18 R11: filter born into game's own local
     // (orig mov edi,[edi+4], filter reuses game edi;
     // a separate filter local competed for esi/ebx).
-    game = (CNet44A *)game->m_4;
-    CFilter44A *filter = (CFilter44A *)game;
+    // B19R3: filter into pool's variable too (see above).
+    pool = (CPlayerPool44A *)((CNet44A *)pool)->m_4;
+    CFilter44A *filter = (CFilter44A *)pool;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -886,12 +900,14 @@ void Func00498EA0(CRpc44A *arg)
     // Batch 19 R2: R1 inert (alias folded to [eax+8]).
     // Explicit byte-pointer arithmetic on arg so the
     // +8 materializes in eax before the two loads.
-    CId44A *senderPtr = (CId44A *)((char *)arg + 8);
-    int senderLo = (int)senderPtr->m_0;
-    struct {
-        unsigned short w;
-    } sw;
-    sw.w = senderPtr->m_4;
+    // B19R3: R2 byte-pointer arithmetic also folded
+    // (obj mov ebx,[eax+8] vs orig add eax,8 / mov
+    // ebx,[eax] / mov ax,[eax+4] / word slot store).
+    // That add+pair-load is the 6-byte struct-copy
+    // idiom: plain sender copy here, live across the
+    // frame ctor (lo callee-saved ebx, hi word slot
+    // esp+0x14), used directly at the V57 below.
+    CId44A sender = arg->m_8;
     // Batch 18 R9: direct sw.sender access, no
     // reference alias (orig sender word slot
     // [esp+0x14] reloaded si once for the V57 copy;
@@ -928,9 +944,6 @@ void Func00498EA0(CRpc44A *arg)
     // Batch 18 R4: id born by initializer at the V57
     // (orig id=esi, ebx=movzx si; predeclared id took a
     // slot in the allocation order, +3).
-    CId44A sender;
-    sender.m_0 = (unsigned int)senderLo;
-    sender.m_4 = sw.w;
     int id = g_0051C18C44A->V57(sender);
     // Batch 18 R11: named pool born after the V57
     // (orig mov ecx,[g]/mov ecx,[ecx+8]/mov esi,eax,
@@ -1088,13 +1101,17 @@ void Func00499090(CRpc44A *arg)
     // declared before tick/id (orig i reuses tick's
     // ebp, id=ebx; late i declaration rotated the
     // allocator's callee-saved picks).
+    // B19R3: declaration doses inert twice (obj id=ebp
+    // tick=ebx, orig id=ebx tick=ebp, only diffs).
+    // Store the tick in i itself -- orig i reuses
+    // tick's ebp in the loop, so one variable for both
+    // pins tick to i's ebp home and frees ebx for id.
     int i;
-    int tick;
     int id = g_0051C18C44A->V57(sw.sender);
     if (!g_004FC43844A) {
         return;
     }
-    tick = g_004FC43844A->Method004933A0();
+    i = g_004FC43844A->Method004933A0();
     if ((unsigned short)id >= 1000 ||
         !pool->m_24de4[(unsigned short)id]) {
         return;
@@ -1105,10 +1122,10 @@ void Func00499090(CRpc44A *arg)
     // Batch 18 R6: last inlined into the tick test (orig
     // m_4274 load to eax, tick-last in ecx; named last
     // competed for a callee-saved reg at exact size).
-    if (tick - pool->m_4274[(unsigned short)id] < 2000) {
+    if (i - pool->m_4274[(unsigned short)id] < 2000) {
         return;
     }
-    pool->m_4274[(unsigned short)id] = tick;
+    pool->m_4274[(unsigned short)id] = i;
     highest = pool->m_30d50;
     // Batch 17 R8: R7 for-init i grew 524->534 and regs
     // rotated (sender esi/pool edi/id ebp/tick ebx vs
@@ -2253,7 +2270,12 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // cmp eax,edi/jle guard, inc edi/cmp edi,eax/jne
     // bottom with m_c1 reloaded; for-form bottom was
     // signed jl, -5).
-    if (i < m_c1) {
+    // B19R3: -2 is the guard load (orig mov eax,[esi+
+    // 0xc1] / cmp eax,edi / jle; obj cmp edi,[esi+0xc1]
+    // mem form). Flip the comparison so m_c1 is the
+    // left operand and must load to eax; bottom
+    // while(i != m_c1) already reloads as orig.
+    if (m_c1 > i) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -3937,9 +3959,14 @@ extern int __fastcall Helper004A2AB644D(char **out, int code, void *loc,
 // Volatile tm pointee so tm reloads per use (orig tm
 // reloaded ebx at the manual-loop bottom; cached tm
 // undershoots). Mangling PAUCTm44D -> RAUCTm44D.
-int Func004A2D1C44D(CWinLoc44D *loc, int type, volatile CTm44D *tm,
+// B19R3: volatile tm regressed 1110->1108 (orig 1139).
+// Move the volatile dose to the tim pointee instead:
+// orig tim is reloaded per use (format pick, m_b0,
+// m_ac x2, AM/PM strings) while tm fields are read
+// once into st. Mangling: tm PCU->PAU, tim PAU->PCU.
+int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
                     char **outParam, unsigned int *countParam,
-                    CTimInfo44D *tim)
+                    volatile CTimInfo44D *tim)
 {
     // Batch 17 R4: orig format pick is a switch (sub/dec test
     // chain, cases 0/1/default) keeping esi=0 for the st zero
@@ -4182,7 +4209,8 @@ manual:
             break;
         }
         if (code) {
-            if (!Helper004A2AB644D(out, code, loc, (CTm44D *)tm, tim, fl.flag))
+            if (!Helper004A2AB644D(out, code, loc, tm,
+                               (CTimInfo44D *)tim, fl.flag))
                 return 0;
             fv.format = nv.next;
             continue;
@@ -4292,7 +4320,15 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // savedPd so its slot store/reload traffic is kept
     // (orig savedPd slot [ebp-0x34] stored at init and
     // at every finish path; plain savedPd cached).
-    char *volatile savedPd = pd;
+    // B19R3: volatile savedPd overshot 1021->1046 (orig
+    // 1028, +18). Halve the dose: slot-struct savedPd
+    // (orig slot [ebp-0x34] home) without volatile
+    // reload traffic at every assignment site.
+    struct {
+        char *savedPd;
+    } sp;
+    char *&savedPd = sp.savedPd;
+    savedPd = pd;
     // Batch 18 R11: whitespace scan direct on *p
     // (orig mov cl,[edi]/cmp cl,0x20/9/0xa/0xd/inc
     // edi, c=bl only born at the switch load; R4

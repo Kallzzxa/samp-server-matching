@@ -1494,7 +1494,17 @@ __declspec(noinline) static void *Func004A974D(
     // slot order).  The initializer sequences the est
     // read at the declaration point, before flag/saved
     // Catch, so mov ebx,ecx precedes the param loads.
-    register void *result = est;
+    // B19R3: volatile result local, register hint
+    // dropped (register param hints B19R2 inert,
+    // same size 452, first diff +0xd: obj mov edi,
+    // [ebp+0xc] / mov esi,[ebp+8] ahead of mov
+    // ebx,ecx).  Orig result is slot-resident
+    // ([ebp-0x20] stored after the param loads,
+    // re-read in the finally funclet); a volatile
+    // local forces that slot store to sequence at
+    // the declaration, before the pCatch/pExcept
+    // loads are scheduled.  Mangling unchanged.
+    void * volatile result = est;
     // B18R9: compiler barrier after the result claim
     // (slot-order decls R7, initializer R8, comma R4,
     // volatile params R3 all same-size with edi/esi
@@ -1513,7 +1523,8 @@ __declspec(noinline) static void *Func004A974D(
     Helper004A577D()->m_80 = (void *)a;
     __try {
         __try {
-            result = Helper004A16EF(pCatch, b, result, c, d);
+            result = Helper004A16EF(pCatch, b, (void *)result,
+                                    c, d);
         } __except ((excTmp = ((CExcPtrs36 *)_exception_info())->m_0)
                         ->m_0 == (int)0xe06d7363 &&
                     excTmp->m_10 == 3 &&
@@ -1567,7 +1578,7 @@ __declspec(noinline) static void *Func004A974D(
             Helper004A96E9(pExcept, Helper004A17F2());
         }
     }
-    return result;
+    return (void *)result;
 }
 #pragma optimize("a", on)
 

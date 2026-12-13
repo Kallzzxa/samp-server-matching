@@ -317,7 +317,10 @@ struct CUnk0045C8F0 {
     // (orig dec dword [ecx+8]) while a plain local copy
     // keeps count in eax for the test and the scaled
     // load mov eax,[edx+eax*4-4].
-    volatile unsigned int m_count; /* B18R15: volatile member for dec [ecx+8] */
+    /* B19R3: volatile dropped with the upstream
+       form below (volatile member forced reload
+       traffic under s-off, obj 36 vs orig 32). */
+    unsigned int m_count;
     int Pop();
 };
 
@@ -343,7 +346,18 @@ struct CUnk0045C8F0 {
 // dec, landing size-exact at 32 with the cleanup
 // and tail forms as the remaining byte diffs.
 // Cast-this was only tried pre-s-on (B18R3, 33).
-#pragma optimize("s", on)
+// B19R3: B19R2 cast-this under s-on still emitted
+// dec dword [ecx+8] (obj 30 vs orig 32): the -2
+// is exactly pop ecx cleanup vs orig add esp,4.
+// Combine the untried set: optimize("s") OFF
+// (add esp,4 cleanup), non-volatile m_count (no
+// reload traffic, the s-off 36 cause), upstream
+// return m_p[--m_count] with the guard on the
+// member directly (no count/result locals; that
+// form was only tried under s-on, obj 30).  Count
+// CSEs in EAX for test + scaled load, result
+// occupies EAX, decrement sinks as dec [ecx+8].
+// Predict 32 size-exact.
 int CUnk0045C8F0::Pop()
 {
     // Orig: count in EAX, jnz to the success tail after
@@ -398,11 +412,13 @@ int CUnk0045C8F0::Pop()
     // Count in eax for the test and the scaled load,
     // result occupying eax afterwards, leaves the
     // count-1 store as orig dec dword [ecx+8].
-    unsigned int count = m_count;
-    if (!count)
+    // B19R3: upstream form, s-off + non-volatile
+    // member (see pragma comment above Pop).
+    if (!m_count)
         return Fail004A12F1(0x154);
+    return m_p[--m_count];
     {
-        int result = m_p[count - 1];
+        int result = m_p[m_count - 1];
         // B18R13: self-RMW spelling m_count = m_count - 1
         // under the retained optimize("s",on) (explicit
         // count-1 store R12 31/32, upstream --m_count

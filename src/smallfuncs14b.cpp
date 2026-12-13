@@ -188,8 +188,18 @@ void Func0040FCE0(void *a, void *p)
 // volatile s param may pin ss copy seat -- plain upstream
 // %s param copy may take EDI, r ESI). Mangling
 // RBD->PBD (coordinator row).
+// B19R3: register s parameter used directly, ss copy
+// dropped (same size; obj diffs +0x7 push ebp vs orig
+// push edi, +0x8 push esi -- obj seats ss/rem in
+// esi/ebp at entry, orig out=ebx, p=edx, s=edi loaded
+// [esp+0x14] after push edi, rem=esi pushed only after
+// the scan, ebp only for the copy counter in-loop.
+// Plain ss (B19R2) and register ss (B19R1) both took
+// esi; mutating the register parameter itself is the
+// upstream %s shape and should take edi, leaving esi
+// for the late rem alias.  Mangling unchanged (PBD).
 void Func0046D320(register char **out, int *rem,
-                  const char *s, int width, int prec)
+                  register const char *s, int width, int prec)
 {
     register char *p = *out;
     // B19R1: plain ss, no register hint (orig s=EDI,
@@ -197,12 +207,11 @@ void Func0046D320(register char **out, int *rem,
     // +0x7 push esi vs push edi / +0x9 esi vs edi --
     // upstream %s helper takes s as a plain parameter
     // copy mutated by the copy loop).
-    const char *ss = s;
     // B18R10: register n (orig xor eax,eax before the null
     // test, n=EAX through scan/clamp/pad-width; plain n
     // scheduled the xor/clamp differently, same size).
     register int n = 0;
-    if (!ss) {
+    if (!s) {
         return;
     }
     // B18R3: scan limit is a FIFTH argument (precision,
@@ -221,11 +230,11 @@ void Func0046D320(register char **out, int *rem,
         // jl; the while-&& rotation scheduled the entry
         // tests / alignment pad differently, same size).
         for (; n < prec; n++) {
-            if (!ss[n])
+            if (!s[n])
                 break;
         }
     } else {
-        while (ss[n++]) {
+        while (s[n++]) {
         }
         n--;
     }
@@ -259,7 +268,7 @@ void Func0046D320(register char **out, int *rem,
         // size but scheduled the counter test differently).
         register int i = n;
         do
-            *p++ = *ss++;
+            *p++ = *s++;
         while (--i);
     }
     // B18R5: combined pad condition in a for loop (orig

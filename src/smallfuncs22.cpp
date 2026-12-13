@@ -441,7 +441,14 @@ struct CUnk00481450 {
 // state 1 byte store between push 0x7330 and the operator
 // new call; both-explicit init list in R13 stayed
 // same-size mismatch).
-CUnk00481450::CUnk00481450(char *name) : m_10()
+// B19R3: asymmetric init list swapped to m_2c only, on
+// the R2 direct base-split strings (orig this-spill
+// sinks between first string size and buf[0] stores,
+// state 0 inside second string; R2 m_10-only explicit
+// init hoisted the spill ahead of the first cap store,
+// same size -- first string implicit, second explicit
+// is the untried asymmetry).
+CUnk00481450::CUnk00481450(char *name) : m_2c()
 {
     m_0 = new CAlloc00481450(name);
     m_4 = 0;
@@ -1039,6 +1046,13 @@ struct CUnk004844B0 {
         *p = v;
         Write((char *)p, 16, 1);
     }
+    // B19R3: address helper used as the Write argument
+    // (see first magnitude below).
+    static __forceinline int *MagAddr(CMag004844B0 &b, int v)
+    {
+        b.i = v;
+        return &b.i;
+    }
     void Wrap(float a, CMag004844B0 b, float c, float d);
 };
 
@@ -1115,7 +1129,14 @@ void CUnk004844B0::Wrap(float a, CMag004844B0 b, float c, float d)
     // stored ahead of the pushes, same size -- right-to-
     // left arg evaluation should push 1/0x10 before the
     // assignment store).
-    Write((char *)&(b.i = (int)(fabs(b.f) * 65535.0)), 16, 1);
+    // B19R3: first magnitude through MagAddr as the
+    // pointer argument (orig push 1 / push 0x10 / mov
+    // ecx,esi, then store into b slot, lea/push it; R2
+    // assignment-in-address-of still stored between
+    // push 1 and push 0x10, same size -- right-to-left
+    // arg evaluation should push 1/0x10 and set ecx
+    // before the inlined helper body stores).
+    Write((char *)MagAddr(b, (int)(fabs(b.f) * 65535.0)), 16, 1);
     // Batch 18 R5: writes 2/3 also through the b-slot mag
     // reference (orig lea ecx/edx,[esp+0x14] = b slot after
     // push 1/0x10, push lea, mov ecx,esi, then the mag store
@@ -1215,9 +1236,14 @@ void CUnk00487730::Wrap()
         // 2ff3->EDX, 2ff7->EAX; R1 counter-first was inert
         // here and obj still loaded y into ECX first, same
         // size -- volatile accesses cannot reorder).
+        // B19R3: volatile z load only, plain x/y (orig
+        // loads 2ffb->ECX, 2ff3->EDX, 2ff7->EAX; R2
+        // all-volatile loads changed coloring, third
+        // load into EDI and push 0 ahead of the z pair,
+        // same size -- halving the volatile dose).
         int z = *(volatile int *)&m_2ff3.m_8;
-        int x = *(volatile int *)&m_2ff3.m_0;
-        int y = *(volatile int *)&m_2ff3.m_4;
+        int x = m_2ff3.m_0;
+        int y = m_2ff3.m_4;
         m_84.m_8 = m_2cfd.m_8 = z;
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
@@ -1459,10 +1485,19 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // both subs in Batch 18 R3/R4 put the second mov
     // after both pushes).
     CSub00483AA0B &subB = *(CSub00483AA0B *)net.m_4;
+    // B19R3: subA loaded inside the subB branch, before
+    // the call (orig one mov eax,[g], subB into ECX,
+    // test ecx, mov ebx,[eax] subA between test and jz,
+    // call subB with ecx already set; loading subA
+    // after the call in R2 forced a global reload or a
+    // callee-saved net home, 225 vs 224).
+    CSub00483AA0A *subA;
     if (&subB) {
+        subA = (CSub00483AA0A *)net.m_0;
         subB.Method0046C0A0(uid, m_2d53);
+    } else {
+        subA = (CSub00483AA0A *)net.m_0;
     }
-    CSub00483AA0A *subA = (CSub00483AA0A *)net.m_0;
     if (subA) {
         subA->Method0046ECA0(uid, m_2d53);
     }
@@ -1926,6 +1961,14 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
     // 185; node-first was same-size), fresh lever is the
     // if/else descent below.
     unsigned char left = 1;
+    // B19R3: register key alias declared before node/
+    // parent and used for every deref/call (orig push
+    // ecx, push ebp / mov ebp,key, then push esi/edi;
+    // R2 left-first still pushed esi/edi ahead of ebp,
+    // same size, and the plain k local in R1 was 189 --
+    // register hint + first position is the escalated
+    // dose; p below still aliases the key slot).
+    register int *k = key;
     CNode00482A60 *node = m_head->m_parent;
     CNode00482A60 *parent = m_head;
     // Batch 18 R6: faithful _Tree::insert types -- bool
@@ -1942,7 +1985,7 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
         // (orig cmp/setc/test, then mov esi,eax and the
         // left slot store, jz to the right load; parent
         // first in R13 stayed same-size mismatch).
-        left = (unsigned int)*key < node->m_key;
+        left = (unsigned int)*k < node->m_key;
         parent = node;
         // Batch 18 R13: if/else descent (orig jz to the
         // right load, left load falls through with a jmp
@@ -1985,17 +2028,17 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
             // also reuses &p; R7 assign-into-p first +
             // temp second duplicated the lea and used the
             // left slot for the first sret, 189 vs 185).
-            return CPair00482A60(Method004828B0(1, parent, key), 1, 0);
+            return CPair00482A60(Method004828B0(1, parent, k), 1, 0);
         }
         where.Method00482670();
     }
-    if (p.m_0->m_key < (unsigned int)*key) {
+    if (p.m_0->m_key < (unsigned int)*k) {
         // Round 7: direct temp return at the second insert
         // (orig takes the node from [eax] return value, sret
         // slot reuses &p at [esp+0x18]; assign-into-p in R6
         // reloaded p.m_0 from its slot, 189 vs 185). First
         // insert keeps assign-into-p (temp there was worse).
-        return CPair00482A60(Method004828B0(left, parent, key), 1);
+        return CPair00482A60(Method004828B0(left, parent, k), 1);
     }
     return CPair00482A60(p.m_0, 0, 0, 0);
 }
@@ -2130,7 +2173,9 @@ struct CMap00483490 {
     // on EBP at the head and AL after free, mov ebp,edi
     // per round; R1 ret pre-declaration was inert,
     // 229 vs 231).
-    __forceinline void EraseInline(CNode00482A60 *volatile root)
+    // B19R3: volatile root REVERTED (R2 exploded
+    // 229 -> 248 vs orig 231; plain root restored).
+    __forceinline void EraseInline(CNode00482A60 *root)
     {
         // Round 5: faithful Dinkumware _Tree::_Erase -- root and
         // working node both live (orig root in EBP pushed in the
@@ -2206,8 +2251,19 @@ struct CMap00483490 {
         // head free, sret slot reload for the FS restore,
         // m_head/m_size zeroed after pop edi; declaration-
         // init ret in Batch 18 R14 was 229 vs 231).
-        CIterRet00483490 ret;
-        ret = Method00482E00(begin, end);
+        // B19R3: erase result in an inner scope ending
+        // before the head free (orig sret lea after both
+        // arg pushes, dword EH state -1 store before
+        // the call, head free, sret slot reload for the
+        // FS restore, m_head/m_size zeroed after pop
+        // edi; function-scope ret in R1 was inert at
+        // 229 vs 231 once the R2 volatile root is
+        // reverted -- scope end should force the state
+        // transition placement).
+        {
+            CIterRet00483490 ret;
+            ret = Method00482E00(begin, end);
+        }
         operator delete(*(CNode00482A60 *volatile *)&m_head);
         m_head = 0;
         m_size = 0;
@@ -2329,8 +2385,14 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *volatile key)
     // left path and reloaded at the epilogue; iterator
     // result in Batch 18 R14 pushed ebx first, 181 vs
     // 180).
-    CNode00490520 *result = m_head;
+    // B19R3: node declared before result, plain pointer
+    // result kept (orig sub esp,8, mov eax,[ecx+4], push
+    // ebp for node, result slot stored after the isnil
+    // test; R1 plain result with result-first still
+    // pushed ebx ahead of ebp, 181 vs 180 -- node-first
+    // was only tried with the iterator result).
     CNode00490520 *node = m_head->m_parent;
+    CNode00490520 *result = m_head;
     // Batch 18 R7: result as an iterator object (orig
     // result slot reuses the key param slot, stored on the
     // result/left path and reloaded at the epilogue, node
@@ -2439,7 +2501,14 @@ struct CUnk00487E90 {
 };
 #pragma pack(pop)
 
-unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
+// B19R3: volatile s parameter, top-level volatile not
+// mangled (orig push ebx/esi only, s loaded into EDI
+// after the scan, ebp pushed there for the widened id;
+// R1 elem reference + R2 interleaved loads still pushed
+// ebp second in the prologue, 209 vs 208 -- volatile s
+// must reload from its slot at the strlen point).
+unsigned short CUnk00487E90::Wrap(char *volatile s, int a, int b,
+                                  int c, int d,
                                   int e, unsigned short f,
                                   unsigned short g, unsigned char h)
 {
@@ -2774,7 +2843,13 @@ __declspec(noinline) void CUnk00492E90::Method00492DA0()
     }
 }
 
-CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
+// B19R3: volatile s parameter, top-level volatile not
+// mangled (orig push edi / mov edi,s only after the
+// clear loop; R1 do-while + R2 r/q-first still displaced
+// the edi push, 199 vs 197 -- volatile s must reload
+// from its slot at the str local after the loop).
+CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
+                           unsigned char d,
                            int e, int f)
 {
     // Batch 18 R8: no self local, member form throughout

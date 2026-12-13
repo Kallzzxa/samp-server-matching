@@ -372,7 +372,21 @@ extern "C" int _ms_p5_test_fdiv(void)
     // and orig fld x / fdiv y / fmul y / fsubr
     // [ebp-0x10], the plain LHS taking the fsubr
     // memory operand with no ordering constraint.
-    s.z = *(double *)&s.x - s.y * (*(double *)&s.x / s.y);
+    // B19R3: volatile quotient x read combined
+    // with the R2 slot-order struct (R2 struct +
+    // both-plain-cast x reads same size 64, diffs
+    // at +0x16/+0x1a: obj fst [ebp-0x10] keeping x
+    // in st0, then fld [ebp-8] / fdivr st1; orig
+    // fstp [ebp-0x10] / fld [ebp-0x10] / fdiv
+    // [ebp-8] / fmul [ebp-8] / fsubr [ebp-0x10]).
+    // The B19R1 volatile-quotient dose was only
+    // tried on separate locals, where it cost +1
+    // and shrank the frame to 0x10; on the struct
+    // the 0x18 frame is forced, and the volatile
+    // read should force the fstp store + fld
+    // reload of x while the plain-cast LHS still
+    // takes the fsubr memory operand.
+    s.z = *(double *)&s.x - s.y * (s.x / s.y);
     // Batch 18 R6: boolean return expression instead
     // of if-return (R5 form same-size diff). Orig
     // fld [ebp-0x18] / fcomp 1.0 / fnstsw / test
@@ -907,12 +921,20 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // subtraction should materialise ecx=3 the
     // same way instead of folding the literal).
     {
+        // B19R3: for-rotation with the R2 named
+        // limit (R2 guarded do-while + limit obj
+        // 112 vs orig 114, limit inert; orig push
+        // 3 / pop ecx / inc ebx / cmp ebx,ecx /
+        // jge / lea edi,[eax+ebx*4] / sub ecx,ebx
+        // / xor eax / rep stosd).  The do-while
+        // folds the guard into its bottom test;
+        // the for form's entry guard against the
+        // named limit is the shape that
+        // materialises ecx=3 for both the cmp
+        // and the rep count subtraction (+2).
         int limit = 3;
-        i++;
-        if (i < limit) {
-            do {
-                m[i] = 0;
-            } while (++i < limit);
+        for (i++; i < limit; i++) {
+            m[i] = 0;
         }
     }
     return carry;

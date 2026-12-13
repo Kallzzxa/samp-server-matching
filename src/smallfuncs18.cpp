@@ -91,7 +91,7 @@ extern void Helper0040DDD0(void *p, int a, int b);
 static int Helper00410230(void *a, int val); // eax=a, val stack
 extern void Helper0044AA60(int a, void *list, int b, int c, int d, int e);
 extern void Helper00407E50(void *p);
-static int Helper0040EF20(register void *db, char *volatile s); // FindDbName: EBX=db
+static int Helper0040EF20(void *db, char *volatile s); // FindDbName: EBX=db (B19R3: register dropped, see dummy)
 static int Helper004251B0(register void *db, volatile int v); // Checkpoint: EBX=db
 static int Helper004340C0(void *db, int rc); // ApiExit: ESI=db, ECX=rc
 static int Helper00411540(int v);
@@ -513,6 +513,17 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // edi=db / esi=rc; the register rc claimed edi
     // first, so boosting db2 instead should seat
     // db2=edi and leave rc=esi).
+    // B19R3: register db2 was inert (same size 41,
+    // same swap: +0x3 mov esi,ecx vs orig mov
+    // edi,ecx, rc=edi vs orig esi).  Both register
+    // doses inert, so change declaration order in
+    // the current dummy context (finalize takes
+    // pStmt only, SetString edi=pz/eax=db): rc
+    // declared first uninitialised, register db2
+    // second.  First-declared claimant took esi in
+    // both R1/R2 forms, so rc-first should seat
+    // rc=esi and db2=edi as in orig.
+    int rc;
     register void *db2 = db;
     // B18R14: register pzErrMsg copy declared
     // before the finalize call (obj 43 with the
@@ -525,7 +536,7 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // after db, forcing the callee-saved pair
     // instead of stack reloads of db/pz).
     /* B18R15: register pz 43->35/41, removed */
-    int rc = Helper0042FC30C(pStmt);
+    rc = Helper0042FC30C(pStmt);
     if (rc) {
         // B18R11: errmsg nested in the SetString
         // call, register db2/rc kept (obj 35 vs
@@ -1343,7 +1354,14 @@ static __declspec(noinline) int Helper00436060(void *db,
     // ppStmt priority so it seats esi (orig mov esi,
     // [esp+0x14] after push esi) instead of edi/stack,
     // leaving edi=rc / ebx=db2 in the dummy.
-    int rc = 0;
+    // B19R3: register rc (B19R2 dropping register
+    // ppStmt was inert: exact size 38, ppStmt still
+    // edi at 436170 +0xc push edi vs orig push esi,
+    // so in this dummy rc=esi / ppStmt=edi, swapped
+    // vs orig edi=rc / esi=ppStmt).  Boosting the
+    // other claimant, rc, should seat rc=edi first
+    // and leave ppStmt=esi at the call site.
+    register int rc = 0;
     // B19R2: register ppStmt dropped (R1 volatile
     // db2 landed exact size 38 at 436170 with only
     // ppStmt seated edi vs orig esi; with db2 homed
@@ -1913,7 +1931,7 @@ static __declspec(noinline) void Helper0040AC90(void *p0)
     p[0x1a] = 1;
 }
 
-static __declspec(noinline) int Helper0040EF20(register void *db,
+static __declspec(noinline) int Helper0040EF20(void *db,
                                                char *volatile s)
 {
     // sqlite3FindDbName upstream. Orig: ebx=db, zName on the
@@ -1942,29 +1960,29 @@ static __declspec(noinline) int Helper0040EF20(register void *db,
     // claims a callee-saved reg and pushes db down to
     // ebx (orig i=esi, pDb=edi, db=ebx). register db +
     // volatile s kept.
-    int i = -1;
-    if (s) {
-        char *pDb;
-        // B19R2: n plain again, late db deref below
-        // kept (B19R1 volatile n + late deref moved
-        // 4374a0 118 -> 119 vs orig 116, prefix push
-        // esi vs orig mov ebx; volatile n was also
-        // the B18R1 dose reverted in R2.  Split dose:
-        // plain n as fourth claimant plus db live
-        // across the loop calls via the late deref
-        // is the untried half).
-        int n = (int)strlen(s);
-        for (i = ((int *)db)[1] - 1,
-             pDb = *(char **)((char *)db + 8) + i * 16;
-             i >= 0; i--, pDb -= 16) {
-            if (n == (int)strlen(*(char **)pDb) &&
-                !strcmp(*(char **)pDb, s))
-                break;
-        }
+    // B19R3: exact upstream sqlite3FindDbName shape
+    // (forward loop, strcmp only, no strlen/n) and
+    // register db dropped.  Dose response: B19R1
+    // volatile n + late db deref and B19R2 plain n +
+    // late deref both gave obj 119 vs orig 116
+    // (118 before the late deref), so the backward
+    // loop/n/late-deref route is exhausted.  Claimants
+    // are now exactly i/pDb/db with s homed volatile:
+    // i/pDb live across strcmp should outrank db and
+    // seat esi/edi, leaving db=ebx as in orig, so the
+    // 4374a0 caller needs no copy mov at the EF20
+    // call (orig push edi / call, ebx=db throughout)
+    // and the grouped-push prologue should interleave
+    // as orig (push ebx / mov ebx,[esp+8] / mov
+    // eax,[ebx+44] / push esi / push edi).
+    int i;
+    char *pDb;
+    for (i = 0, pDb = *(char **)((char *)db + 8);
+         i < ((int *)db)[1]; i++, pDb += 16) {
+        if (!strcmp(*(char **)pDb, s))
+            return i;
     }
-    if (((int *)db)[1] < 0)
-        return -1;
-    return i;
+    return -1;
 }
 
 static __declspec(noinline) int Helper004251B0(register void *db,

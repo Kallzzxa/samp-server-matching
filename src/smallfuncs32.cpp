@@ -247,7 +247,13 @@ struct CPerPlayerObjPool32 {
     void *m_pp[1];
     // B18R10: int id (orig PUSH EAX with AX=id at the
     // 0x004756b0 call site; ushort arg zero-extends).
-    unsigned short Method00465460(int id, int a, void *v1, void *v2, int b);
+    // B19R3: ushort id -- callee 0x00465460's own
+    // signature is Wrap(unsigned short, ...) (units
+    // row QAEGGHHHH), so the ushort arg pushes EAX
+    // with AX=id directly, no zero-extension.  Only
+    // caller is Func004756B0 below.
+    unsigned short Method00465460(unsigned short id, int a, void *v1,
+                                  void *v2, int b);
     // B18R6: __forceinline -- orig oid/id re-checks and
     // index are fully inlined (CMP CX,2000/CMP AX,1000/
     // IMUL index, no call); the plain inline Get left
@@ -441,7 +447,14 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // struct dose 239->235 toward orig; remaining +2,
     // prefix +8 orig PUSH EBX vs obj PUSH EBP -- orig
     // claims id=EBX before this=EBP, pool=ESI third).
-    register unsigned short oid = id;
+    // B19R3: register-ushort oid dose regressed
+    // 235->246 (+13, cold epilogue sank); plain int
+    // oid live across the guard instead (orig PUSH
+    // EBX/EBP/ESI grouped at entry, CMP AX,2000, then
+    // MOVZX EBX,AX for the m_2014/loop indexes; a
+    // full-width oid should claim EBX once without
+    // the ushort local's per-use extensions).
+    int oid = id;
     register CPlayerPool32 *pool = g_004FC438->m_8;
     // B18R10: best decl-initialized (orig best=0xffff
     // store before the JNC) combined with the R9
@@ -744,7 +757,12 @@ extern char *Alloc00469A80(unsigned int n) throw(CBadAlloc32);
 // orig EDX temp store to the newsize slot.  New
 // symbol ?AllocFirst00469A80@@YAPAXI@Z replaces the
 // operator-new reloc at the first call site only.
-extern void *AllocFirst00469A80(unsigned int n) throw(int);
+// B19R3: spec-swap dose inert (+3 unchanged); both
+// clones throw(CBadAlloc32) -- the one untried spec
+// combination (orig dword state=0 before the first
+// call, byte state=2 in the handler; every mixed
+// spec pair left the +3 dword handler store).
+extern void *AllocFirst00469A80(unsigned int n) throw(CBadAlloc32);
 
 void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
 {
@@ -1090,9 +1108,18 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // the loads, diff moved to +0x1b; orig interleaves
     // PUSH EBX/load f[1]/PUSH EBP/load f[2]/PUSH EDI/
     // load f[0], as plain register form did).
-    int f1 = ((volatile int *)f)[1];
-    int f2 = ((volatile int *)f)[2];
-    int f0 = ((volatile int *)f)[0];
+    // B19R3: dropping register was inert (same size,
+    // same +0x1b grouped PUSH EBP/EDI); register
+    // restored with decl/assign split and interleaved
+    // per element, so each register claim (and its
+    // push) is sequenced with its own volatile load
+    // instead of all claims grouping up front.
+    register int f1;
+    f1 = ((volatile int *)f)[1];
+    register int f2;
+    f2 = ((volatile int *)f)[2];
+    register int f0;
+    f0 = ((volatile int *)f)[0];
     struct { int ret; int e0; int idx; } L;
     // B18R14: store order e0, ret=1, e2, e1 (orig
     // e0 store, lookup pushes with ret=1 sunk between
@@ -1232,7 +1259,13 @@ int Func00470990(void *amx, int *params)
     // plain decls left +2 with prefix diff at +6).
     unsigned int ip;
     int len;
-    CId32 pid;
+    // B19R3: pid in an 8-byte wrapper (orig SUB ESP,
+    // 0x10 frame, pid [ebp-0x10], ip [ebp-8], len
+    // [ebp-4]; the 6-byte pack(1) CId32 let the
+    // compiler overlap pid's tail with the ip slot,
+    // frame 0xc, +2 with prefix diff at the SUB imm).
+    // Real PlayerID local is 8 bytes with tail pad.
+    struct { CId32 pid; short _pad; } pid;
     register char *str;
     register char *name;
     // B18R6: no id local -- guard reads params[1] as
@@ -1248,14 +1281,14 @@ int Func00470990(void *amx, int *params)
     // placement drove a different register split.
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-    g_004FC438->m_40->GetId(&pid, params[1]);
+    g_004FC438->m_40->GetId(&pid.pid, params[1]);
     {
         // B18R12: ip store moved adjacent to the
         // StrParam call (orig MOV [ebp-8],EAX sunk
         // between the cell LEA/PUSH and the amx load;
         // storing ip right after GetId scheduled it
         // before the params[2] load, +2).
-        ip = pid.m_0;
+        ip = pid.pid.m_0;
         // B18R2: cell in the params arg slot itself via
         // (int *)&params (matched StrParam shape, orig
         // LEA ECX,[EBP+0xc], params ptr live in EDI for
@@ -1412,11 +1445,20 @@ int Func004717E0(CDef004717E0 *s)
     n = s->m_0;
     vec.v0 = s->m_8;
     n /= 4;
-    vec.v2 = s->m_10;
-    vec.v1 = vc;
+    // B19R3: vec.v2/v1 stores moved into the call
+    // arguments as comma expressions (orig stores
+    // interleaved with the arg pushes: PUSH respawn /
+    // store v2 / PUSH m_1c / load m_14 / store v1 /
+    // pool load / PUSH m_18 / PUSH m_14 / LEA vec;
+    // assigning all vec fields before the call left
+    // the function -2, as if a store folded into a
+    // push).  Right-to-left arg evaluation sequences
+    // v2 with m_1c and v1 with m_18.
     model = ((CPool004717E0 *)g_004FC438->m_c)
                 ->Create00467530(model, (int)&vec, s->m_14,
-                                 s->m_18, s->m_1c, respawn);
+                                 (vec.v1 = vc, s->m_18),
+                                 (vec.v2 = s->m_10, s->m_1c),
+                                 respawn);
     // B18R13: nested tail ifs, id tests outer and
     // n/s->m_24 inner (orig TEST BX/JZ, CMP BX,0xffff/
     // JZ, CMP EDI,9/JL, TEST m_24/JZ all to the shared
@@ -1599,7 +1641,12 @@ int Func00473C80(void *amx, int *params)
     // alloca, len the single [ebp-4] local; len-before-
     // guards in R5/R10 and str-after-guards in R10
     // were both +1).
-    char *str;
+    // B19R3: register str (signed register n dose
+    // 200->196, +1 left, prefix +4 orig PUSH EBX vs
+    // obj MOV; orig PUSH ECX/EBX/ESI/EDI all grouped
+    // before MOV EDI,params, so str=ESI must be
+    // claimed at entry, not from the alloca).
+    register char *str;
     // B18R6: no n local -- count read as unsigned
     // params[0] in both tests and log args (orig
     // MOV EAX,[EDI]/CMP EAX,0x10 JNC/CMP EAX,0x410
@@ -1747,7 +1794,12 @@ int Func004756B0(void *amx, int *params)
     // at the create call; ushort id local forced a
     // zero-extension there).  Early-return dose
     // below reverted (202->206, long JNC at +0x11).
-    int id = params[1];
+    // B19R3: int-id dose left +3, prefix +8 orig
+    // MOV AX,[ESI+4] vs obj MOV EAX; id back to
+    // ushort with the callee declaration corrected
+    // to ushort (see Method00465460), so guard load,
+    // slot index and PUSH EAX all use AX=id as orig.
+    unsigned short id = (unsigned short)params[1];
     // Round 9: positive guard with the main body inside
     // and return 0 after it, dist in a local.  Orig
     // cold return-0 block sits right after the guard
@@ -1791,8 +1843,7 @@ int Func004756B0(void *amx, int *params)
     // first then oid; oid=0+single-return claimed EDI
     // before the guard, +2) with R14 dist-in-arg.
     int oid = 0;
-    if ((unsigned short)id < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)id]) {
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
     // B18R10: both vecs in one struct, v2 below v1
     // (orig v2 slots under v1 slots, stores v1 fields
     // then v2 fields, LEA v2 then v1); separate vec
@@ -1944,11 +1995,19 @@ int Func00475830(void *amx, int *params)
     // pool load/claim is delayed past the id test
     // (orig PUSH EBX=params first, ESI=pool after
     // CMP AX,1000; combined || claimed ESI first).
+    // B19R3: split early returns regressed +7->+12
+    // (duplicated cold epilogues); same split tests
+    // but all exits goto one shared cold block at
+    // the end (orig long JNC/JZ/JNC/JNC all to the
+    // single POP ESI/XOR EAX/POP EBX/RET there, pool
+    // ESI claimed only after CMP AX,1000).
+    unsigned short oid;
+    CObj00475830 *obj;
     if ((unsigned short)id >= 1000) {
-        return 0;
+        goto cold475830;
     }
     if (!g_004FC438->m_8->m_24de4[(unsigned short)id]) {
-        return 0;
+        goto cold475830;
     }
     // B18R3: id local passed to Get (orig AX reused for
     // the second CMP AX,1000 after CMP CX,2000; fresh
@@ -1968,7 +2027,7 @@ int Func00475830(void *amx, int *params)
     // for CMP AX,1000 and the index, MOVZX ECX,CX;
     // repeated (unsigned short)params[2]/params[1]
     // reloads in the recheck + index were +10).
-    unsigned short oid = (unsigned short)p[2];
+    oid = (unsigned short)p[2];
     // B18R9b: re-check reads params[1] through the
     // volatile pointer (a local-id re-check still
     // CSEs against the guard) and no net local (orig
@@ -1979,12 +2038,12 @@ int Func00475830(void *amx, int *params)
     // to the cold block; the plain R11 L.id re-check
     // CSE'd away, -7, volatile forms overshot).
     if (oid >= 2000 || (unsigned int)id >= 1000) {
-        return 0;
+        goto cold475830;
     }
-    CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14
+    obj = (CObj00475830 *)g_004FC438->m_14
         ->m_pp[((unsigned short)id + 1001) * 2000 + oid];
     if (!obj) {
-        return 0;
+        goto cold475830;
     }
     {
         int *vec = obj->Method0049D8C0();
@@ -2003,6 +2062,8 @@ int Func00475830(void *amx, int *params)
         *(int *)amx = vec[2];
         return 1;
     }
+cold475830:
+    return 0;
 }
 
 // 0x00475a70 (PAWN native: create vehicle-like object)

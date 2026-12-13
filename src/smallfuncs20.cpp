@@ -331,10 +331,26 @@ static __declspec(noinline) void Helper0040A180C(void *sub, void *pgno,
     // mirrors; *(void **)&pgno still homes pgno to its
     // stack slot with no live local, so sub should seat
     // in ebx. Mangling unchanged.
+    // B19R3: two extra live int values x/y declared
+    // and used before/after sub (B19R2 register sub
+    // in the caller inert: same size, sub=esi vs orig
+    // ebx at +0x1/+0x3/+0x1c). The static convention
+    // seats this dummy's callee-saved values esi,
+    // edi, ebx in allocation order; sub alone takes
+    // esi at the call site. x/y live across both
+    // inner calls and are stored through sub last,
+    // so they should take esi/edi ahead of sub and
+    // seat sub=ebx as in real 0x0040a180 (which also
+    // holds esi=pPage/edi=alloc beside ebx=sub).
+    // Dummy is sole-caller (0x0040b480); mangling
+    // unchanged.
+    int x = *(int *)&pgno;
+    int y = x + 1;
     if (!((void **)sub)[0x28 / 4])
         ((void **)sub)[0x28 / 4] = Helper004047D0();
     if (*(void **)&pgno)
         Helper00407E90(sub);
+    ((int *)sub)[0x28 / 4] = x ^ y;
 }
 
 struct CUnk0040B480 {
@@ -494,12 +510,27 @@ static __declspec(noinline) void Helper0040A180B(void *sub,
     // caller mirrors, seating sub third (edi); with
     // only eCreate beside sub, sub should seat ebx.
     // Mangling unchanged.
+    // B19R3: extra live int x plus &create passed to
+    // an opaque helper (B19R2 pPage dropped inert:
+    // same size, sub=edi vs orig ebx at +0x1/+0x3 and
+    // +0xd obj push ecx/xor eax vs orig push 0 -- the
+    // create argument is register-passed in eax).
+    // The static convention seats callee-saved values
+    // esi, edi, ebx in allocation order; eCreate
+    // alone ahead of sub seats sub=edi, so x live
+    // across both calls should push sub to ebx as in
+    // real 0x0040a180. Passing &create out forces
+    // create stack-passed (orig push 0) instead of
+    // the eax register seat. Dummy is sole-caller
+    // (0x0040b8c0); mangling unchanged.
+    int x = *(int *)&pgno;
     int eCreate = *(int *)&create;
     if (!((void **)sub)[0x28 / 4] && eCreate)
         ((void **)sub)[0x28 / 4] = Helper004047D0();
     if (*(void **)&pgno)
         Helper00407E90(sub);
-    **(void ***)&pp = eCreate ? sub : (void *)0;
+    Helper00407E90((void *)&create);
+    **(void ***)&pp = (eCreate && x) ? sub : (void *)0;
 }
 
 struct CUnk0040B8C0 {
@@ -792,9 +823,17 @@ void Func00408010(void *a)
     // allocator class against the fn pointer, which
     // should seat fn=esi first and saved=edi.
     // Mangling unchanged.
-    int saved;
-    int (__cdecl *fn)(void *, __int64, void *) =
-        (int (__cdecl *)(void *, __int64, void *))g_004ED540;
+    // B19R3: allocator classes swapped -- fn scalar
+    // int, saved plain void* again (B19R2 saved int
+    // inert: same size, fn=edi/saved=esi vs orig
+    // fn=esi/saved=edi at +0x0/+0x2/+0x8/+0xd).
+    // Declaration order and register hints are
+    // closed; making fn the scalar and saved the
+    // pointer (the reverse of B19R2) should seat
+    // fn=esi first and saved=edi, call through the
+    // cast still call esi. Mangling unchanged.
+    void *saved;
+    int fn = (int)g_004ED540;
     // B18R13: saved declared between fn and v, assigned
     // after the call as before (B18R12 lo conversion
     // inert: same size, bytes differ). Orig seats
@@ -826,7 +865,7 @@ void Func00408010(void *a)
     // the saved load, so converting lo to v only there
     // seats that order instead of cdq right after the call.
     int lo = Helper00407390(0);
-    saved = (int)g_004ED544;
+    saved = g_004ED544;
     v = lo;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
@@ -838,9 +877,9 @@ void Func00408010(void *a)
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
-    fn((void *)saved, v, a);
+    ((int (__cdecl *)(void *, __int64, void *))fn)(saved, v, a);
     Helper00407E50(g_004ED530);
-    g_004ED544 = (void *)saved;
+    g_004ED544 = saved;
     g_004ED540 =
         (int (__cdecl *)(void *, int, int, void *))fn;
 }
@@ -948,7 +987,16 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     // plain mov ecx,[esp+0x10] slot reload, without
     // the volatile double-home. Mangling unchanged.
     void *prev[1] = {(void *)out}; /* B18R15: ref alias -10, reverted */
-    register void *amxOld = amx;
+    // B19R3: register hint dropped from amxOld
+    // (B19R2 str hint dropped inert: obj 106 vs orig
+    // 102, +0x1 obj push ebx vs orig mov edx,[esp+8]
+    // -- the amx load is deferred past the pushes).
+    // The hint (from B18R7) can seat amxOld in a
+    // callee-saved register, costing the extra
+    // push/move and deferring the load; plain amxOld
+    // should load edx right after push ecx as in
+    // orig, with no extra seat. Mangling unchanged.
+    void *amxOld = amx;
     // B18R9: register hints on BOTH str and result
     // (B18R8 plain out + struct prev: obj 96 vs orig
     // 102, -6 = the whole ebp result register: push
@@ -1146,7 +1194,15 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // of the pushes; alias form itself is B18R11 below.
     // Mangling unchanged.
     void *&amxOld = amx;
-    char *result = 0; /* B18R16: plain result */
+    // B19R3: register hint on result, dropped from
+    // bOld below (B19R2 plain b inert: obj 144 vs
+    // orig 143, +0x8 obj mov vs orig push edi -- the
+    // bOld load seats before its push). Hinting
+    // result seats esi=result in declaration order
+    // and plain bOld then takes edi with orig push
+    // esi / push edi / mov edi,[ebp+0xc] order,
+    // dropping the extra byte. Mangling unchanged.
+    register char *result = 0;
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge
@@ -1192,7 +1248,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // seeding b first lets b merge into that slot with
     // no store-back of edi. Mangling unchanged.
     CUnk004056E0 *b = bParam;
-    register CUnk004056E0 *bOld = b;
+    CUnk004056E0 *bOld = b; /* B19R3: plain, see result above */
     Helper00403100(amxOld, bOld->m_8, (int *)&b);
     Helper004031D0(b, &len.m_0);
     // B18R7: asymmetric early returns restored with a
@@ -1356,10 +1412,19 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // Both temp fields live simultaneously force
         // ecx=lo / edx=hi loads before either
         // [esi+ebx] store. Mangling unchanged.
-        CPair00409D30 tail;
-        tail.m_0 = local.m_0;
-        tail.m_4 = local.m_4;
-        *(CPair00409D30 *)(buf + n) = tail;
+        // B19R3: tail as two named int locals lo/hi,
+        // pair temp dropped (B19R2 pair temp inert:
+        // same size, obj loads lo=eax/hi=ecx vs orig
+        // ecx=lo/edx=hi at +0x7f..+0x8a). The pair
+        // assignment expansion seats eax/ecx; named
+        // scalar locals live simultaneously seat the
+        // orig ecx/edx load pair before both stores
+        // (the R10 observation, now in the head-fixed
+        // context). Mangling unchanged.
+        int lo = local.m_0;
+        int hi = local.m_4;
+        *(int *)(buf + n) = lo;
+        *(int *)(buf + n + 4) = hi;
         n += 8;
     }
     return n;
@@ -1601,7 +1666,17 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
         // edx,8 / mov eax,ebp / mov esi,ecx order in
         // the nested context. Mangling unchanged.
         register int flag = !c2d;
-        Helper0040BAA0(bOld, a38, 8, flag, a38);
+        // B19R3: a38 passed through a plain named alias
+        // aIn assigned after flag (B19R2 flag precompute
+        // inert: same size, +0x3e obj mov edx,ebx /
+        // mov eax,ebp vs orig mov edx,8 -- the ecx arg
+        // copy is prepared in edx while ecx holds the
+        // setz flag temp, then ecx=edx and edx=8 late).
+        // Assigning aIn after flag seats mov ecx,ebx at
+        // that point, freeing edx for orig mov edx,8
+        // among the pushes. Mangling unchanged.
+        int *aIn = a38;
+        Helper0040BAA0(bOld, aIn, 8, flag, a38);
         Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38);
         if (a38[0] == (int)Helper00408F80(&bOld->m_8[2]) &&
             a38[1] == (int)Helper00408F80(&bOld->m_8[3])) {

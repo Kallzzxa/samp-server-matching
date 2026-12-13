@@ -701,7 +701,25 @@ void CUnk00465EA0::Wrap(int id)
                     // under continue guards was 95,
                     // nested p-first guards never
                     // combined with it.
-                    e->CallIfFlag(id);
+                    // B19R3: inline bound+flag in the
+                    // caller with the address written
+                    // index-first (R2 member CallIfFlag
+                    // still obj 95 vs orig 93, prefix
+                    // identical to the jl at +0x10, so
+                    // the +2 is the mov ecx,eax in the
+                    // body; orig cmp si,0x3e8 / movzx
+                    // eax,si / dl=[eax+ecx+0x155] /
+                    // push esi / call, e in ECX).
+                    // Index-first address arithmetic
+                    // claims EAX for the movzx id and
+                    // leaves ECX for e as flag base +
+                    // this, deleting the mov (-2).
+                    if ((unsigned short)id < 1000 &&
+                        *(unsigned char *)(
+                            (unsigned short)id +
+                            (char *)e + 0x155)) {
+                        e->Helper(id);
+                    }
                 }
             }
     }
@@ -1039,7 +1057,6 @@ void __stdcall Func00463F80(int id)
     // homes in EAX and the int type has no thiscall
     // claim on ECX, so the flag index should take
     // ECX and the cast call materialize mov ecx,eax.
-    register int e = 0;
     if (pool) {
         do {
             // Orig loads the element pointer into EAX, tests
@@ -1079,25 +1096,37 @@ void __stdcall Func00463F80(int id)
             // ECX with no mov, obj 95 vs orig 97).  The
             // movzx-id-first scheduling should claim ECX
             // and leave EAX for e.
-            e = (int)((CPool00463F80 *)pool)->Get(
-                (unsigned short)i);
-            if (e) {
-                // R6: flag via char* subscript, matched
-                // 0x00463ff0 form (orig e in EAX, cmp
-                // bx,0x400, ecx=movzx id, dl=[ecx+eax+
-                // 0x14dd], push ebx, mov ecx,eax; e2 copy
-                // folded, obj 95/97).
-                if ((unsigned short)id < 1024 &&
-                    *(unsigned char *)(e +
-                                      (unsigned short)id +
-                                      0x14dd)) {
-                    // R11: call through an explicit self
-                    // copy (orig e in EAX, ecx=movzx id,
-                    // dl=[ecx+eax+0x14dd], push ebx, mov
-                    // ecx,eax, call; variadic dummy alone
-                    // obj 96 vs orig 97).  The copy is the
-                    // mov ecx,eax materialization.
-                    ((CElem00463F80 *)e)->Helper(id);
+            // B19R3: matched-sibling (0x00463ff0)
+            // manual loads with a typed e, plus an
+            // explicit self copy e2 born before the
+            // flag test and used for the call (R2
+            // int-e + inline Get obj 95 vs orig 97,
+            // e in ECX with movzx edx,bx; orig cmp
+            // si,0x3e8 / movzx eax,si / ecx=m_pp[i]
+            // / eax=m_pp2[i] / cmp bx,0x400 / movzx
+            // ecx,bx / dl=[ecx+eax+0x14dd] / push
+            // ebx / mov ecx,eax / call).  The manual
+            // shape is the sibling's proven load
+            // order; e2 as the thiscall receiver
+            // while e stays the flag base should
+            // materialise mov ecx,eax (+2) with e
+            // in EAX and the movzx id in ECX.  The
+            // self copy was only tried folded under
+            // the variadic-dummy flag (R11, 96).
+            if ((unsigned short)i < 1000 &&
+                pool->m_pp[(unsigned short)i]) {
+                CElem00463F80 *e =
+                    (CElem00463F80 *)pool->m_pp2[
+                        (unsigned short)i];
+                if (e) {
+                    CElem00463F80 *e2 = e;
+                    if ((unsigned short)id < 1024 &&
+                        *(unsigned char *)(
+                            (char *)e +
+                            (unsigned short)id +
+                            0x14dd)) {
+                        e2->Helper(id);
+                    }
                 }
             }
         } while (++i != 1000);
@@ -1641,115 +1670,29 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     // retained for lea edi,[eax+0x7d], pe in EBP push/pop
     // around its test; id copy + named pe was obj 136
     // vs orig 133).
-    CPlayerPoolShared *pool = g_pNetGame->m_8;
-    // R4: nested named pe (464180 shape): orig push ebx /
-    // movzx ebx,dx / push ebp / ebp=m_pp[a2] / test /
-    // pop ebp / pop ebx with pool in edi; the flat &&
-    // m_pp[a2] put pool in ebx and a2 in di.
-    // R2: pe named inside a nested if (orig esi=a1,
-    // edi=pool, eax=movzx si retained for lea
-    // edi,[eax+0x7d], push ebx / movzx ebx,dx /
-    // push ebp / ebp=pool->m_pp[a2] / test / pop ebp /
-    // pop ebx; B18 unnamed pe in the && gave pe/ebx
-    // no push/pop homes, R6 named pe had the id copy).
-    // R4: pe via inline pool Get (bound inside), like
-    // the Get(a1) check (orig push ebx / movzx ebx,dx /
-    // push ebp / ebp=m_pp[a2] / test / pop ebp / pop ebx;
-    // manual bound+load was obj 130 vs orig 133).
-    if (Get(a1) && pool) {
-        // R6: widened a1 local live across the pe check
-        // (orig eax=movzx si retained for lea edi,
-        // [eax+0x7d], pe check push ebx/movzx ebx,dx/
-        // push ebp/ebp=pe/pop ebp/pop ebx; pe-live-to-
-        // return created no callee-saved home, 130/133).
-        // R7: register idx/pe (orig eax=movzx si
-        // retained for lea edi,[eax+0x7d], push ebx /
-        // movzx ebx,dx / push ebp / ebp=pe / test /
-        // pop ebp / pop ebx; plain idx/pe got no
-        // callee-saved homes, obj 130 vs orig 133).
-        // R11: pe through an explicit ushort bound
-        // plus a widened index copy, a1 used direct so
-        // eax=movzx si stays live across the pe check
-        // (orig cmp dx,0x3e8 / push ebx / movzx ebx,dx /
-        // push ebp / ebp=[edi+ebx*4+0x24de4] / test /
-        // pop ebp / pop ebx, lea edi,[eax+0x7d] after;
-        // variadic dummy + idx local obj 125 vs orig
-        // 133).  With eax/ecx/dx all live, the index
-        // copy and pe must claim callee-saved homes.
-        // B19: element pointer computed before the pe
-        // check and live across it (R14 register pe
-        // direct obj 130 vs orig 133; orig eax=movzx si
-        // retained, push ebx / movzx ebx,dx / push ebp /
-        // ebp=[edi+ebx*4+0x24de4] / test / pop ebp /
-        // pop ebx, lea edi,[eax+0x7d] after).  With e
-        // (this+a1*0x21) live across the check, eax/ecx/
-        // dx/esi/edi are all occupied, so the a2 index
-        // copy and pe should claim the ebx/ebp push/pop
-        // homes (+3 bytes).
-        // B19R2: revert the B19 e-before-pe-check
-        // (obj 128 vs orig 133, worse than the 130
-        // register-pe form: e folded eax=this+a1*0x21
-        // early, a2 in CX, pe in EBX only, word store
-        // [eax+0x101d]).  Fresh dose: widened idx
-        // local initialized before the pe check and
-        // used for e after it, register pe kept
-        // (orig eax=movzx si retained across push
-        // ebx / movzx ebx,dx / push ebp / ebp=pe /
-        // pop ebp / pop ebx, lea edi,[eax+0x7d],
-        // imul eax,0x21, [edi+ecx]=dx).  idx live
-        // across the check should hold EAX, with
-        // ecx=this, dx=a2, esi=a1, edi=pool forcing
-        // the a2 copy and pe into ebx/ebp.
-        unsigned int idx = a1;
-        register void *pe = 0;
-        if (a2 < 1000) {
-            // B18R12: register index copy and register
-            // found pointer under the manual bound
-            // (orig cmp dx,0x3e8 / push ebx / movzx ebx,
-            // dx / push ebp / ebp=[edi+ebx*4+0x24de4] /
-            // test / pop ebp / pop ebx, eax=movzx si and
-            // dx retained; R11 plain idx2/pe obj 130 vs
-            // orig 133, register idx/pe under the dummy
-            // form also 130).  With eax/ecx/dx/esi/edi
-            // live, the hints may claim the ebx/ebp
-            // push/pop homes.
-            // B18R13: index copy as register unsigned
-            // short, not unsigned int (orig cmp dx,
-            // 0x3e8 / push ebx / movzx ebx,dx / push
-            // ebp / ebp=[edi+ebx*4+0x24de4] / test /
-            // pop ebp / pop ebx, eax=movzx si and dx
-            // retained for the word store; R12 register
-            // unsigned int idx2 + register found obj
-            // 130 vs orig 133).  The ushort copy forces
-            // a movzx materialization that, under the
-            // eax/ecx/dx/esi/edi pressure, may claim
-            // the ebx push/pop home and push pe to ebp.
-            // B18R14: register pe assigned directly
-            // under the manual bound, no index copy
-            // and no found temporary (orig cmp dx,
-            // 0x3e8 / push ebx / movzx ebx,dx / push
-            // ebp / ebp=[edi+ebx*4+0x24de4] / test /
-            // pop ebp / pop ebx, eax=movzx si and dx
-            // retained; R13 register ushort idx2 +
-            // register found obj 130 vs orig 133,
-            // R12 register uint idx2 + found also
-            // 130).  With eax/ecx/dx/esi/edi live, the
-            // direct register pe may claim the ebp
-            // push/pop home and force the a2 index
-            // copy into ebx, instead of both copies
-            // folding into caller-saved registers.
-            pe = ((CPool004640F0 *)pool)->m_pp[a2];
-        }
+    // B19R3: exact matched-sibling (0x00464180)
+    // shape, constants adapted (R2 idx + register
+    // pe obj 130 vs orig 133; orig pe check is
+    // byte-identical in form to the sibling's:
+    // push ebx / movzx ebx,dx / push ebp / ebp=
+    // [edi+ebx*4+0x24de4] / test / pop ebp / pop
+    // ebx, eax=movzx si retained).  The sibling
+    // matches with void* pool, the bound inside
+    // the &&, pe as a raw char* load and a plain
+    // return 1 -- every adornment here (typed
+    // pool, idx local, register pe=0, nested
+    // bound if, return pe?1:0) deviates from
+    // that proven shape and is dropped at once.
+    void *pool = g_pNetGame->m_8;
+    if (Get(a1) && pool && a2 < 1000) {
+        void *pe = *(void **)((char *)pool + a2 * 4 +
+                              0x24de4);
         if (pe) {
         CElem004640F0 *e =
-            (CElem004640F0 *)((char *)this + idx * 0x21);
+            (CElem004640F0 *)((char *)this + a1 * 0x21);
         e->Set(a2, a3, a4, a5);
         Helper00463FF0(a1);
-        // R5: pe live to the return test (orig push ebx /
-        // movzx ebx,dx / push ebp / ebp=pe / test / pop
-        // ebp / pop ebx; dead pe got no callee-saved
-        // home, obj 130 vs orig 133).
-        return pe ? 1 : 0;
+        return 1;
         }
     }
     return 0;

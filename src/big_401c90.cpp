@@ -609,7 +609,15 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
      * across the entry derefs. Forcing a slot load
      * at the ~6 entry + 2 LCTRL derefs should add
      * ~+8; risk overshoot if every deref reloads. */
-    AMX_HEADER *volatile hdr;
+    // B19R3: hdr plain again, dose reduced to the two
+    // LCTRL derefs only (volatile hdr B19R2 overshot
+    // 5168->5216, orig 5176; orig caches hdr in eax for
+    // the entry derefs and reloads it from its slot
+    // only in LCTRL cases 0/1, mov eax,[esp+0x38] /
+    // mov ebx,[eax+0xc]).  Volatile-pointer reloads at
+    // those two sites (below) force the slot home +
+    // reloads for ~+8 without entry reload traffic.
+    AMX_HEADER *hdr;
     cell operand;
     register unsigned char *data;
     unsigned char *volatile code;
@@ -832,10 +840,10 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             operand = *cip++;
             switch (operand) {
             case 0:
-                pri = hdr->cod;
+                pri = (*(AMX_HEADER *volatile *)&hdr)->cod; /* B19R3 */
                 break;
             case 1:
-                pri = hdr->dat;
+                pri = (*(AMX_HEADER *volatile *)&hdr)->dat; /* B19R3 */
                 break;
             case 2:
                 pri = hea;

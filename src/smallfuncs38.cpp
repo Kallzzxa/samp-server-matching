@@ -198,22 +198,21 @@ void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
                     bits--;
                 } while (Helper004513A0(&t, r));
             }
-            goto done;
+        } else if (Helper004513A0(&t, r)) {
+            return;
         }
-    }
-    if (!Helper004513A0(&t, r))
-        goto body;
-    return;
-done:
-    if (!bits)
+    } else if (Helper004513A0(&t, r)) {
         return;
-body:
-    // B19R2: pre-test + do-while dec/jnz tail (orig shape).
-    do {
+    }
+    // B19R3: natural else-if + while(bits) tail (goto/body
+    // do-while form was -7: merged epilogue; orig has the
+    // cold greater-check block and a second epilogue).
+    while (bits) {
         if (!Helper004513A0(&t, r))
             Helper004514D0(r, &t);
         Helper004514A0(&t);
-    } while (--bits);
+        bits--;
+    }
 }
 
 // ---- 0x004528c0 (8-word remainder) ----
@@ -253,32 +252,32 @@ void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
                     bits--;
                 } while (Helper004512C0(&t, r));
             }
-            goto done;
+        } else if (Helper004512C0(&t, r)) {
+            return;
         }
-    }
-    if (!Helper004512C0(&t, r))
-        goto body;
-    return;
-done:
-    if (!bits)
+    } else if (Helper004512C0(&t, r)) {
         return;
-body:
-    do {
+    }
+    // B19R3: natural else-if + while(bits) tail, as 452770
+    // (goto/body do-while form was -7 vs orig).
+    while (bits) {
         if (!Helper004512C0(&t, r))
             Helper00451340(r, &t);
         Helper004515A0(&t);
-    } while (--bits);
+        bits--;
+    }
 }
 
 // ---- 0x00452ca0 (4-word division) ----
 void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
 {
-    // B19R2: signed bits declared after memset, exactly as
-    // matched 16/8-word division siblings (R1 decl-first inert).
+    // B19R3: bits initialized first (R2 after-memset and R1
+    // decl-first both left the b-load scheduled before the
+    // callee-saved pushes; edi=1 first should pin pushes).
+    int bits = 1;
     CBig4 t = *b;
     *r = *a;
     memset(q, 0, sizeof(CBig4));
-    int bits = 1;
     if ((int)t.m[3] >= 0) {
         if (Helper00450FF0(r, &t)) {
             int i;
@@ -433,21 +432,20 @@ void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
                     bits--;
                 } while (Helper00450FF0(&t, r));
             }
-            goto done;
+        } else if (Helper00450FF0(&t, r)) {
+            return;
         }
-    }
-    if (!Helper00450FF0(&t, r))
-        goto body;
-    return;
-done:
-    if (!bits)
+    } else if (Helper00450FF0(&t, r)) {
         return;
-body:
-    do {
+    }
+    // B19R3: natural else-if + while(bits) tail, as 452770
+    // (goto/body do-while form was -6 vs orig).
+    while (bits) {
         if (!Helper00450FF0(&t, r))
             Helper004510C0(r, &t);
         Helper00451300(&t);
-    } while (--bits);
+        bits--;
+    }
 }
 
 // ---- 0x00453260 (out = c - ((a * b) mod d), +d if not greater) ----
@@ -629,9 +627,19 @@ phaseA:
 // ---- 0x00454580 (8-word inverse) ----
 void Func00454580(CBig8 *a, CBig8 *out)
 {
-    // B19R2: full s1 initializer (R1 scalar stores 731->686;
-    // short {1} was 731/759, full form adds the zeroing block).
-    CBig8 s1 = { 1, 0, 0, 0, 0, 0, 0, 0 };
+    // B19R3: volatile scalar s1 stores (R2 full initializer
+    // and R1 plain scalar stores both collapsed to 686/759;
+    // orig keeps the full zeroing block, volatile stores
+    // cannot merge into rep-stos/xor block).
+    CBig8 s1;
+    *(volatile unsigned int *)&s1.m[0] = 1;
+    *(volatile unsigned int *)&s1.m[1] = 0;
+    *(volatile unsigned int *)&s1.m[2] = 0;
+    *(volatile unsigned int *)&s1.m[3] = 0;
+    *(volatile unsigned int *)&s1.m[4] = 0;
+    *(volatile unsigned int *)&s1.m[5] = 0;
+    *(volatile unsigned int *)&s1.m[6] = 0;
+    *(volatile unsigned int *)&s1.m[7] = 0;
     CBig8 s3;
     CBig8 s2;
     CBig8 s5;
@@ -743,8 +751,9 @@ void Func00454CD0(CBig4 *a, CBig4 *out)
 {
     // B18R15: short s1 init 716->700/711, full init restored.
     CBig4 s0;
-    // B19R2: 3-element s1 init dose ({1}=700, full=716, orig 711).
-    CBig4 s1 = { 1, 0, 0 };
+    // B19R3: 2-element s1 init dose ({1}=700, {1,0,0}=716,
+    // orig 711; halve the R2 overshoot).
+    CBig4 s1 = { 1, 0 };
     CBig4 s2;
     CBig4 s3;
     CBig4 s4;
@@ -869,17 +878,19 @@ unsigned char Func004576D0(CBig4 *p, int rounds)
     CBig8 p8;
     int shift;
     unsigned int j;
-    // B19R2: signed byte-offset scan (orig ESI offset,
-    // movzx [ESI+base], cmp 0x200; pointer scan was 651/652,
-    // earlier unsigned byte-offset form was 656).
-    for (int off = 0; off < 0x200; off += 4) {
+    // B19R3: split offset increments (orig add esi,2 before
+    // the call and add esi,2 after the zero test, cmp 0x200;
+    // R2 single +=4 for-form was +4 vs orig).
+    for (int off = 0; off < 0x200; ) {
         t.m[0] = *(unsigned short *)((char *)g_004BA788 + off);
         t.m[1] = 0;
         t.m[2] = 0;
         t.m[3] = 0;
+        off += 2;
         Func004530F0(&t, p, &t);
         if (IsZero4(&t))
             return 0;
+        off += 2;
     }
     exp = *p;
     Helper00451030(&exp);
@@ -1356,8 +1367,10 @@ CRak38::CRak38()
     m_3c4.m_41c = 0;
     m_c0c = 0x240;
     m_c10 = 0;
-    // B18R14: double load scheduled before the scalar stores.
-    m_c30 = g_004B26F0;
+    // B19R3: m_c30 volatile assignment moved below m_234
+    // (R2 volatile m_a/m_8 still let FSTP schedule between
+    // them; volatile FSTP pins after the volatile word
+    // stores, FLD should still hoist ahead of m_4).
     // B19: volatile byte store pins m_4=1 right after the FLD,
     // before the m_a/m_8 word stores (orig order).
     *(volatile unsigned char *)&m_4 = 1;
@@ -1373,6 +1386,7 @@ CRak38::CRak38()
     m_c18 = -1;
     m_234.m_0 = g_004CAC3C.m_0;
     m_234.m_4 = g_004CAC3C.m_4;
+    *(volatile double *)&m_c30 = g_004B26F0;
     *(char *)((char *)this + 0xdc4) = 0;
     m_c27 = 0;
     m_33a = 0;
@@ -1444,9 +1458,11 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     if (data[0] == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
-    unsigned char idx = m_80c.Method00460AC0(len);
-    *(unsigned char *)&data = idx;
-    if (bs.ReadC(&rpc.m_4, 32, 1) && idx != 0xff) {
+    // B19R3: no idx local (orig BL holds the index, byte
+    // store into the data param slot; obj was +9).
+    *(unsigned char *)&data = m_80c.Method00460AC0(len);
+    if (bs.ReadC(&rpc.m_4, 32, 1) &&
+        *(unsigned char *)&data != 0xff) {
         struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
         CRpcFn38 *fn = (CRpcFn38 *)m_80c.Method00460AB0(*(int *)&data);
         if (fn) {
@@ -1512,13 +1528,16 @@ unsigned char CRak38::Method00453750(char *ip)
             continue;
         }
         const char *s = ban->m_0;
-        int j;
-        // B19R2: for-form compare loop (while-form inert, -1).
-        for (j = 0; s[j] == ip[j]; j++) {
+        // B19R3: while-form compare restored with j declared
+        // in the loop head scope (R2 for-form overshot -1,
+        // 322/323; orig peels the first char compare).
+        int j = 0;
+        while (s[j] == ip[j]) {
             if (!ip[j]) {
                 mutex->Unlock();
                 return 1;
             }
+            j++;
         }
         if (s[j] && ip[j] && s[j] == '*') {
             mutex->Unlock();
@@ -1580,8 +1599,9 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                               *(int *)&channel, 1, m_c0c, time);
         } else {
             // B18R14: unsigned char last flag.
-            // B19R2: count test before flag test in last computation.
-            unsigned char last = (unsigned char)a && i + 1 == count && !flag;
+            // B19R3: orig test order a, flag, count (R2 count
+            // before flag was -5 vs orig).
+            unsigned char last = (unsigned char)a && !flag && i + 1 == count;
             remote->m_10.Send(data, bits, prio, rel,
                               *(int *)&channel, !last, m_c0c, time);
             if (last)
@@ -1632,9 +1652,10 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         if (!count)
             return 0;
     }
-    // B19R2: padded byte struct scratch (55ec0/451d20 idiom)
-    // instead of punning the broadcast param slot.
-    struct { unsigned char m_0; char _pad[3]; } v;
+    // B19R3: byte at slot+3 (orig lea ebp+0x6f for the byte,
+    // ebp+0x6c for the int; R2 padded struct at slot+0 was
+    // -22 vs orig).
+    struct { char _pad[3]; unsigned char m_0; } v;
     CBit38 bs;
     for (i = 0; i < count; i++) {
         bs.Reset();
@@ -1670,15 +1691,13 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
                             unsigned char flag)
 {
     CBit38 bs(0xf);
-    union {
-        struct {
-            unsigned char m_0;
-        } b;
-        int x;
-    };
+    // B19R3: separate char/int scratch slots (orig char and
+    // int at distinct frame slots, union form was -15).
+    int x;
+    unsigned char c;
     CId38 *id = &remote->m_1;
-    b.m_0 = 0x22;
-    bs.Write((char *)&b, 8, 1);
+    c = 0x22;
+    bs.Write((char *)&c, 8, 1);
     x = id->m_0;
     bs.Write((char *)&x, 32, 1);
     x = id->m_4;
@@ -1691,13 +1710,13 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     remote->m_cb4 = (unsigned char)idx;
     CBit38 bs2;
     char *name = g_004E4838[(unsigned char)idx];
-    // B18R14: length-plus-one in one expression.
-    // B19R2: int len (orig passes full length to Write2).
-    int len = (int)strlen(name) + 1;
-    b.m_0 = 0xc;
-    bs2.Write((char *)&b, 8, 1);
-    b.m_0 = len;
-    bs2.Write((char *)&b, 8, 1);
+    // B19R3: unsigned char len (orig inc al / mov bl,al /
+    // movzx edx,bl for Write2; R2 int len was wrong route).
+    unsigned char len = (unsigned char)(strlen(name) + 1);
+    c = 0xc;
+    bs2.Write((char *)&c, 8, 1);
+    c = len;
+    bs2.Write((char *)&c, 8, 1);
     bs2.Write2(name, len);
     int bs2bits = bs2.m_0;
     char *bs2data = bs2.m_c;
@@ -1721,18 +1740,22 @@ void CRak38::Method00455B00(CId38 id, unsigned char a, int b)
     struct { unsigned char m_0; char _pad[3]; } v;
     v.m_0 = 0x20;
     bs.Write((char *)&v, 8, 1);
+    // B19R3: bits/data locals loaded before the a test and
+    // shared by both branches (orig EBX=bs.m_0, EBP=bs.m_c
+    // ahead of GetTimeMS, arg pushes hoisted over the test;
+    // R2 direct-field form was -31 vs orig).
+    int bsbits = bs.m_0;
+    char *bsdata = bs.m_c;
     if (a) {
         CRemote38 *remote = Method00453950(id, 0, 1);
         if (!remote)
             return;
-        // B19R2: revert time local (diff moved to +0x20);
-        // bs fields passed directly, no bits/data locals.
-        Method00453AC0(bs.m_c, bs.m_0, 1, 6, 0, id, 0, b,
+        Method00453AC0(bsdata, bsbits, 1, 6, 0, id, 0, b,
                        (unsigned int)Helper0044E910());
         remote->m_cb0 = 1;
         return;
     }
-    Method00452170(bs.m_c, bs.m_0, 1, 6, b, id, 0, 1);
+    Method00452170(bsdata, bsbits, 1, 6, b, id, 0, 1);
 }
 
 // ---- 0x00455c60 (allocate remote system slot) ----
@@ -1754,6 +1777,10 @@ CRemote38 *CRak38::Method00455C60(CId38 id, int state)
     }
     if (i >= count)
         return 0;
+    // B19R3: remote re-derived from the index (orig imul
+    // esi,i,0xcb8 after the scan; walking-pointer form
+    // saved the imul and was -5 vs orig).
+    remote = &m_33c[i];
     ((CSub460A80 *)remote->m_8b0)->Method00460A80();
     remote->m_1.m_0 = id.m_0;
     remote->m_1.m_4 = id.m_4;
@@ -1801,26 +1828,28 @@ unsigned char CRak38::Method00455EC0(char *data, char *data2, int bits,
 {
     if (!data)
         return 0;
-    // B19: padded byte struct scratch (matched 451d20 idiom)
-    // instead of int + byte reference.
-    struct { unsigned char m_0; char _pad[3]; } v;
+    // B19R3: separate char/int scratch slots declared after
+    // bs (orig char, int, bs at ascending frame slots; the
+    // combined padded struct shifted every offset by -4).
     CBit38 bs;
+    int t;
+    unsigned char c;
     if (broadcast) {
-        v.m_0 = 0x28;
-        bs.Write((char *)&v, 8, 1);
-        *(int *)&v = Helper0044E910();
-        bs.Write((char *)&v, 32, 1);
+        c = 0x28;
+        bs.Write((char *)&c, 8, 1);
+        t = Helper0044E910();
+        bs.Write((char *)&t, 32, 1);
     }
-    v.m_0 = 0x14;
-    bs.Write((char *)&v, 8, 1);
+    c = 0x14;
+    bs.Write((char *)&c, 8, 1);
     bs.Write2(data, 1);
-    *(int *)&v = bits;
-    bs.WriteC((char *)&v, 32, 1);
+    t = bits;
+    bs.WriteC((char *)&t, 32, 1);
     if ((unsigned int)bits > 0) {
         bs.Write(data2, bits, 0);
     } else {
-        *(int *)&v = 0;
-        bs.WriteC((char *)&v, 32, 1);
+        t = 0;
+        bs.WriteC((char *)&t, 32, 1);
     }
     // B19R2: bits/data locals loaded before GetTimeUS
     // (orig ESI=bs.m_0, EDI=bs.m_c ahead of the call).
@@ -1867,17 +1896,14 @@ void CRak38::Method004560F0(CId38 id)
     sha.Update((char *)this + 0xd9c, 0x14);
     sha.Final();
     {
-        // B19R2: volatile dword digest stores + volatile m_15
-        // load (R1 struct assignment inert; obj still loads
-        // m_c3c between digest stores 3 and 4).
-        char *digest = sha.Digest();
-        *(volatile int *)buf.m_1 = *(int *)digest;
-        *(volatile int *)(buf.m_1 + 4) = *(int *)(digest + 4);
-        *(volatile int *)(buf.m_1 + 8) = *(int *)(digest + 8);
-        *(volatile int *)(buf.m_1 + 12) = *(int *)(digest + 12);
-        *(volatile int *)(buf.m_1 + 16) = *(int *)(digest + 16);
+        // B19R3: memcpy digest copy + volatile m_15 store
+        // (R2 volatile dword stores still let the m_c3c load
+        // schedule between digest stores; orig copies all
+        // five dwords, then loads m_c3c).
+        memcpy(buf.m_1, sha.Digest(), 0x14);
     }
-    buf.m_15 = *(volatile int *)((char *)this + 0xc3c);
+    *(volatile int *)&buf.m_15 =
+        *(volatile int *)((char *)this + 0xc3c);
     memcpy(buf.m_19, (char *)this + 0xc5c, 0x20);
     Method00453AC0((char *)&buf, 0x1c8, 0, 6, 0, id, 0, 0,
                    (unsigned int)Helper0044E910());
@@ -1886,21 +1912,22 @@ void CRak38::Method004560F0(CId38 id)
 // ---- 0x00456240 (send stored bitstream) ----
 void CRak38::Method00456240(CId38 id, unsigned char broadcast)
 {
-    unsigned char b;
     CBit38 bs(((m_c.m_0 + 7) >> 3) + 1);
-    b = 0x29;
-    bs.Write((char *)&b, 8, 1);
+    // B19R3: padded byte struct declared after bs and bs
+    // fields passed directly per branch (orig duplicates
+    // the Equal/GetTimeMS sequence per branch with a shared
+    // arg tail; R2 bits/data locals let the branches merge
+    // and were -44 vs orig).
+    struct { unsigned char m_0; char _pad[3]; } v;
+    v.m_0 = 0x29;
+    bs.Write((char *)&v, 8, 1);
     bs.Write2(m_c.m_c, (m_c.m_0 + 7) >> 3);
-    // B19R2: bits/data locals (orig EBX/EDI loaded once
-    // after the Equal test, shared by both send branches).
-    int bsbits = bs.m_0;
-    char *bsdata = bs.m_c;
     if (broadcast) {
         if (id.Equal(&g_004CAC3C)) {
-            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
+            Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
         } else {
-            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
+            Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 0, 0,
                            (unsigned int)Helper0044E910());
         }
     } else {
@@ -1925,9 +1952,9 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
     if (a) {
         Method00455B00(id, b, *(int *)&c);
     } else if (b) {
-        // B19R2: revert remote local (375->381/373); signed
-        // scan index instead.
-        for (int i = 0; i < m_8; i++) {
+        // B19R3: unsigned scan index (orig cmp ebx,edx / jc
+        // with movzx m_8; R2 signed index was +2 vs orig).
+        for (unsigned int i = 0; i < m_8; i++) {
             if (m_33c[i].m_0 && m_33c[i].m_1.Equal(&id)) {
                 m_33c[i].m_0 = 0;
                 for (unsigned int j = 0; j < m_3b8.m_4; j++)
@@ -1961,8 +1988,10 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
 // ---- 0x00457a30 (Shutdown) ----
 void CRak38::Method00457A30(unsigned int a, unsigned int b)
 {
-    // B18R14: revert R13 unsigned short count.
-    unsigned int count = m_8;
+    // B19R3: unsigned short count (orig mov ax,m_8, slot
+    // store, movzx ebx,word slot at the reset loop) with
+    // the unsigned plugin loop below; obj was -5.
+    unsigned short count = m_8;
     unsigned int i;
     if (a > 0) {
         CRemote38 *remote = m_33c;
@@ -1985,8 +2014,9 @@ void CRak38::Method00457A30(unsigned int a, unsigned int b)
             }
         }
     }
-    // B19R2: signed plugin-loop index.
-    for (int i = 0; i < (int)m_3b8.m_4; i++)
+    // B19R3: unsigned plugin-loop index (orig cmp edi,eax
+    // / jc; R2 signed index was the wrong route).
+    for (unsigned int i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V05(this);
     if (!m_4)
         m_4 = 1;
@@ -2026,15 +2056,18 @@ void CRak38::Method00457A30(unsigned int a, unsigned int b)
 // ---- 0x00457ca0 (Receive) ----
 void *CRak38::Method00457CA0()
 {
-    void *node;
-    void *packet;
     if (!V10())
         return 0;
     for (unsigned int i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
-    // B19R2: queue declared before list (R1 node-local inert).
-    CQueue38 *queue = &m_de8;
+    // B19R3: node/packet declared after the plugin loop and
+    // list before queue (orig pushes EDI only after the
+    // vtable load for V10, lea ebp=queue then ebx=list;
+    // R2 queue-first form pushed EDI at +0x4, +4 size).
+    void *node;
+    void *packet;
     CList38 *list = &m_dd0;
+    CQueue38 *queue = &m_de8;
     for (;;) {
         node = list->Head();
         if (node) {
@@ -2141,16 +2174,24 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     unsigned int random[5];
     for (int i = 0; i < 0x14; i += 4)
         *(unsigned int *)((char *)random + i) = Helper0045AF90();
-    // B19R2: plain r (explicit m[5..7] zero stores only).
+    // B19R3: r zeroed in full before the random copies
+    // (orig keeps all eight zero stores, then overwrites
+    // m[0..4], interleaved with keyObj.Clear; R2 plain r
+    // with only m[5..7] stores was -33 vs orig).
     CBig8E r;
+    r.m[0] = 0;
+    r.m[1] = 0;
+    r.m[2] = 0;
+    r.m[3] = 0;
+    r.m[4] = 0;
+    r.m[5] = 0;
+    r.m[6] = 0;
+    r.m[7] = 0;
     r.m[0] = random[0];
     r.m[1] = random[1];
     r.m[2] = random[2];
     r.m[3] = random[3];
     r.m[4] = random[4];
-    r.m[5] = 0;
-    r.m[6] = 0;
-    r.m[7] = 0;
     keyObj.Clear();
     *(int *)&keyObj = id;
     ((int *)&keyObj)[1] = 0;

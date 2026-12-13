@@ -246,11 +246,21 @@ extern __declspec(dllimport) int __stdcall Import004B2170CB(
 // sites); a plain cp promotes to a register and
 // drops that push-from-slot shape.  extern "C"
 // symbol unchanged.
+// B19R3: volatile src2 parameter (dose tuning by
+// symmetry: B18R12 volatile src1 overshot obj
+// 895 -> 902 vs orig 900, +7; B19R1 volatile
+// converted1 +11 and B19R2 no-init revert left
+// 895, -5).  src2 has fewer reload sites than
+// src1 (strncnt, ___convertcp, src2=converted2,
+// CompareStringA push, LeadByte src2[0] pair, two
+// MultiByteToWideChar pushes), so pinning src2 to
+// its parameter home slot should add ~+5 where
+// src1 added +7.  extern "C" symbol unchanged.
 extern "C" int __crtCompareStringA(volatile int locale,
                                    volatile int flags,
                                    const char *src1,
                                    volatile int len1,
-                                   const char *src2,
+                                   const char *volatile src2,
                                    volatile int len2,
                                    volatile int cp)
 {
@@ -598,7 +608,16 @@ extern "C" int _output(CFileCB *stream,
     // the slot store/test shape.  Bounded: four
     // sites.
     volatile int doneflag;
-    int radixchar;
+    // B19R3: volatile radixchar (code size already
+    // = orig 2010; judged 2042 includes the 32 B
+    // jump table, so this is a size-neutral byte
+    // dose, not a size dose -- do not grow toward
+    // 2042).  Orig keeps radixchar in its frame
+    // slot (-0x68: stores in the p/X/x arms, reload
+    // for prefix[1] and in the digit loop); a plain
+    // int can cache in a register across the type
+    // switch.  Bounded: three stores, two reloads.
+    volatile int radixchar;
     // B18R10: volatile cap.  R9 volatile arglist
     // moved obj code 2010 -> 2008 vs orig 2010
     // (2042 judged with jump table) but keeps the
@@ -1123,19 +1142,21 @@ extern "C" int _input(CFileCB *stream,
     // through that do-while and drop the slot
     // dec/test shape.  Bounded: two sites.
     int range_count; /* B18R15: volatile +54, reverted */
-    // B19R2: volatile format_saved (B19R1 volatile
-    // arglist_saved + range_count revert moved obj
-    // 3504 -> 3450 vs orig 3452, -2: keep both).
-    // Orig keeps format_saved in its frame slot
-    // (-0x1d0: store at the scanset entry and the
-    // '^' arm, reload format=format_saved before
-    // the rangeset walk); a plain pointer can ride
-    // a register through the alloca/malloc calls
-    // and drop that slot store/reload pair.
-    // Bounded: three sites, +2 dose target.
-    const char *volatile format_saved;
+    // B19R3: volatile format_saved REVERTED (B19R2
+    // dose moved obj 3450 -> 3447 vs orig 3452, -3,
+    // wrong direction; plain format_saved restores
+    // the 3450 base).  Replacement bounded dose:
+    // volatile longlong below, +2 target.
+    const char *format_saved;
     unsigned short widebuf;
-    int longlong;
+    // B19R3: volatile longlong.  Orig keeps it in
+    // its frame slot (-0x1c8: zero store at the
+    // conversion init, inc in the I64 arm, cmp at
+    // the %n, digit-loop and assignment tests); a
+    // plain int can cache in a register across the
+    // conversion switch and drop that slot
+    // store/cmp shape.  Bounded: five sites.
+    volatile int longlong;
     char mbchar[2];
     int comchr;
     char *rangeset;
