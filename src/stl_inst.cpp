@@ -190,7 +190,9 @@ struct StlBuynodeExpose : CMapStrStl // B20R6
     void *BuynodeAddr() // B20R10F
     {
         return StlAddrOfEarly( // B20R10F
-            &StlBuynodeExpose::_Buynode);
+            (_Nodeptr (StlBuynodeExpose::*)(_Nodeptr,
+                _Nodeptr, _Nodeptr, const value_type &,
+                char))&StlBuynodeExpose::_Buynode);
     }
 };
 
