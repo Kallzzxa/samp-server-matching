@@ -1032,3 +1032,18 @@ same-size small-diff and delta-1/2 functions. Honest ceiling:
 93.92% functions but 79.21% bytes — 100% all-C++ is NOT near;
 the remaining pool is the hardest scheduling/register walls
 plus the big functions.
+
+## Batch 20 round 1 (2026-12-13)
+
+14 workers over the whole 195-unit samp-server mismatch pool
+(dose/response + LZMA upstream-form restoration). CI 49062219182
+success after fixing two volatile-cast compile errors
+(smallfuncs20/39). Result: ZERO new unit matches; SQLite per-unit
+flag trials (/G7 /Oa /Og- /Ow on the load-swap quartet) poisoned
+8 previously matched SQLite units (variant-flag TU obj wins symbol
+lookup in the checker) and were reverted to plain /Ob1 — per-unit
+flag variants on a shared TU are unsafe unless the checker pins
+obj per row. Volatile-row dose on 0x4661c0 worsened it (875->873)
+and lost EH funclet 0x4b1480; reverted. All other doses kept as
+evidence for the next round. Recorded totals unchanged pending
+revert-verification CI: samp-server 3212/3420 (93.92%).

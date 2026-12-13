@@ -3840,7 +3840,7 @@ int CUnk004661C0::Wrap(unsigned short id, char *name, char *pass,
     // imul ECX/EDX row bases, ECX stored to the EH
     // temp slot; identical row/row2 expressions
     // CSE'd into one imul + slot reload, obj -23).
-    char *volatile row = m_26d24[idx] - 0x26d24; // B19R14: volatile row slot too (orig twin imul row bases, ECX base in EH temp slot; plain row CSE'd to one imul, obj -23)
+    char *row = m_26d24[idx] - 0x26d24; // B19R14 volatile row REVERTED B20R1: obj 875->873 and lost EH funclet 0x4b1480
     // B18R9: second row base for serial memset (orig
     // EBX/ECX twin this+id*25 bases, ECX stored to EH
     // temp slot, serial memset unrolled dword stores
