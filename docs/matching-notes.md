@@ -1191,3 +1191,28 @@ uint obj is 429 vs orig 185, so orig is the map::insert
 wrapper; next lever inline_depth(0) anchors or explicit
 instantiation of map members) and _Buynode string obj 136
 vs orig 114. amx_Exec hea-half reverted after overshoot.
+
+## Batch 20 round 5 (2026-12-13)
+
+29 workers over the whole 189-unit samp-server mismatch pool
+(dose/response + STL/LZMA/SQLite/big-function tracks). First CI
+49070089838 failed on a narrowed dummy decl without matching
+definition (smallfuncs43 Helper43a0048C1A0); fixed, CI
+49070259412 success: zero new unit matches, zero losses.
+STL follow-up: insert anchors under `#pragma inline_depth(0)`
+did emit the `_Tree::insert` COMDATs; exact mangling from the
+checker diagnostic (`Viterator@?$_Tree@...`, not
+`Viterator@12@`) gave **+2 matches** (CI 49070517760 success):
+map<unsigned int,void*>::insert 0x482a60 (185B) and
+map<string,ConsoleVariable_s*>::insert 0x491870 (369B).
+Round total **+2, zero losses: samp-server 3225/3420 (94.30%,
+bytes 487912/610891 = 79.87%), total 3664/4923 (74.43%,
+bytes 63.17%)**; funclets 174/183; samp-npc/announce
+unchanged. Remaining samp-server pool: 187 mismatches
+(0 missing-sym; _Buynode string 0x4910c0 still obj 136 vs
+orig 114). SQLite structural forks (nested assignment,
+ternary loop cond, comma-joined calls, split pre-increment;
+line count held 118686) did not flip the load-swap quartet.
+Honest ceiling unchanged: 94.30% functions but 79.87%
+bytes -- 100% all-C++ is NOT near; remaining pool is
+scheduling coin-flips plus the big functions.
