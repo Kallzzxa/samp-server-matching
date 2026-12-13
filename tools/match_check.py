@@ -1963,9 +1963,8 @@ def main():
                 similar = [k for k in coff_funcs if token and token in k]
                 if src_rel.endswith("stl_inst.cpp"):
                     similar = [k for k in coff_funcs
-                               if k.startswith(("?insert@?$_Tree",
-                                                "?erase@?$_Tree",
-                                                "?lower_bound@?$_Tree",
+                               if "_Insert" in k or "_Lbound" in k
+                               or k.startswith(("?insert@?$map",
                                                 "?_Buynode@?$_Tree"))][:40]
                 print(f"  [MISSING SYM] 0x{addr:08x} {sym} (similar: {similar[:8]})"
                       + (f"; {diag}" if diag else ""))
