@@ -1216,3 +1216,51 @@ line count held 118686) did not flip the load-swap quartet.
 Honest ceiling unchanged: 94.30% functions but 79.87%
 bytes -- 100% all-C++ is NOT near; remaining pool is
 scheduling coin-flips plus the big functions.
+
+## Batch 20 round 6 (2026-12-13)
+
+43 workers (one per source file, whole 187-unit samp-server
+mismatch pool; no spawn refused -- 43 files is the no-overlap
+ceiling, above round 5's 29, below the 64+ ask) + coordinator
+flag trials. First CI 49071479437 failed host compile check
+(send45 m_34 void* vs unsigned zero test, C2446); cast fix,
+CI 49071631139 success. Result: **+0 credited, zero losses** --
+samp-server stays **3225/3420 (94.30%, bytes 487912/610891 =
+79.87%)**, total **3664/4923 (74.43%, bytes 63.17%)**; funclets
+174/183; samp-npc 392/1373 and announce 47/130 unchanged.
+matched.txt rebuilt from CI is byte-identical to round 5.
+
+Flag trials (coordinator, units.csv): dropping /EHs-c- to
+default /EHsc on six CRT rows (0x4a1035/0x4a2d1c/0x4ac853/
+0x4aee74/0x4af66d/0x4afd16) did NOT outline the funclets --
+sizes 425/1130/450/954/457/377 vs orig 412/1139/421/902/434/
+356, still in-body; /EHsc-default is now a recorded negative
+for these rows (flags left as-is for next round to judge
+against source doses, or revert). LZMA /Ob2 trial on
+0x48aeb0 (359 vs orig 373, was obj 331 under /Ob1) and
+0x48b030 (304 vs orig 301, was 290) -- /Ob2 + break-form
+loop moved both closer in size, neither matched; keep.
+
+Priority targets all held: regalloc-only quartet still
+mismatched (0x496c30 operand-order flip inert, SIB 06 vs 30
+plus a new +0x57 byte; 0x401320 dest-temp inert, SIB 06 vs
+30 at +0x89; 0x49dcc0 float/int union tmp overshot 178 vs
+166, fld/fstp wall as predicted; 0x46d2a0 pr-reuse shrank
+122 vs 126). Same-insns-reordered doses inert/overshot
+(0x40fda0 store-swap, 0x483aa0 228 vs 224, 0x48e760,
+0x48f000). STL _Buynode 0x4910c0: early implicit-instantiation
+anchor inert (still 136 vs 114, catch handler in-body vs
+orig outlined Catch@00491132); next lever optimize("s")
+region or _Insert-path anchor. StatisticsToString 0x44f110
+comma-sequenced load still sinks (+0x380 cluster unchanged).
+amx_Exec register-index dose inert (5172 vs 5176). SQLite
+quartet: pointer-deref/for-break/pp-copy/pKI-copy forks all
+inert, diffs at same sites, line count held 118686.
+big_456650 dose-reduction confirmed: removing 2 of 3 stacked
+struct-copies returned obj 3062 -> 2986 vs orig 2989 (single
+found-site copy inert; next lever is the +3, not copies).
+GetElapsedTime __forceinline ctor: 270 vs 272 (was 287).
+Honest ceiling unchanged: 94.30% functions but 79.87% bytes
+-- 100% all-C++ is NOT near; two consecutive dose rounds
+(+2, +0) confirm the pool is scheduling coin-flips plus big
+functions, and per-function dose/response yield is drying up.
