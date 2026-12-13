@@ -1765,9 +1765,16 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // the scaled-element addressing path, which may seat
         // the subscript j (eax) as base and d (esi/ecx) as
         // index, as orig. j/d homes and size unchanged.
-        CCell00496C30 *d;
+        // B20R10: bp a declared __based(j) pointer
+        // variable (cast-expression __based B20R4 and
+        // int+int both inert, SIB [esi+eax]/[ecx+eax]
+        // vs orig [eax+esi]/[eax+ecx]). A based-pointer
+        // local's deref is a based node, not a cast:
+        // address = j + bp must encode j=eax as SIB
+        // base, bp=esi/ecx as index, as orig.
+        char __based(j) *bp;
         if (i != len) {
-            d = (CCell00496C30 *)dst; // B20R3: struct-pointer d
+            bp = (char __based(j) *)(int)dst; // B20R10
             char c;
         loop00496C30:
             c = s[i];
@@ -1813,7 +1820,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // and d=esi/ecx as index, as orig, at
                 // identical size. Terminator store below
                 // gets the same form.
-                *(char *)((int)d + (int)j) = c; // Dose: int+int
+                *bp = c; // B20R10: based store, see above
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1831,9 +1838,9 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 goto loop00496C30;
             }
         } else {
-            d = (CCell00496C30 *)dst; // B20R3: empty arm load
+            bp = (char __based(j) *)(int)dst; // B20R10
         }
-        *(char *)((int)d + (int)j) = 0; // Dose: int+int flip, see above
+        *bp = 0; // B20R10: based terminator, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -2053,7 +2060,6 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // as Scan return) still taking eax, o after it.
     unsigned int nc; // B20R3: plain nc, hint on ic
     register unsigned int ic; // B20R3: see above
-    unsigned int *o;
     // B19R7: no ic local at all (see call site).
     // B18R12: ia/ic declared uninitialised up
     // front, before the trims (twin A/B vs
@@ -2241,7 +2247,14 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // edx for nc. Named o kept (arg-expression out
     // alone dropped the ebp push/pop pre-helper).
     // Twin 0x0049b970 gets the same form.
-    Helper0049B720(aa, bb, o = out, ia, na, ic, nc);
+    // B20R10: o local dropped, volatile out passed
+    // directly (o arg-assign inert: o still claims
+    // esi, ia=edx/nc=ecx vs orig ia=esi/nc=edx).
+    // With na/ia/ic helper-born the claimant count
+    // no longer needs o for the ebp push; removing
+    // its esi home should seat ia=esi, nc=edx, the
+    // volatile read still mov eax,[esp+0x24]/push.
+    Helper0049B720(aa, bb, out, ia, na, ic, nc);
 }
 
 struct CUnk0049B970 {
@@ -2456,7 +2469,6 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     unsigned int nc;
     register unsigned int ia;
     unsigned int ic;
-    unsigned int *o;
     na = 3;
     // B19R9: bb and nc declared up front, assigned
     // after the a-trim below (R8 register ia/na
@@ -2615,7 +2627,12 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // eax for its single push (orig mov
     // eax,[esp+0x24] between the ic and na pushes),
     // freeing esi for ia and edx for nc.
-    return Helper0049B7C0(aa, bb, o = out, ia, na,
+    // B20R10: o local dropped, volatile out passed
+    // directly, same dose as twin 0x0049b8f0 above
+    // (o claims esi, ia=edx/nc=ecx vs orig ia=esi/
+    // nc=edx; helper-born counters keep the ebp
+    // push without o as a claimant).
+    return Helper0049B7C0(aa, bb, out, ia, na,
                           ic, nc);
     }
 }

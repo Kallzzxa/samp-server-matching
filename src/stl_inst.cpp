@@ -123,6 +123,32 @@ typedef std::vector<int> CVecIntStl;
 // anchor on that path repeats an existing route.
 #if defined(_MSC_VER) && (_MSC_VER < 1400) // B20R6
 #pragma optimize("s", on) // B20R8
+// B20R10 dose: inline_depth(0) around the early
+// anchor (B20R6 implicit-instantiation anchor and
+// B20R8 optimize-s both inert, still 136 vs 114
+// with the catch block in-symbol at +0x72).
+// _Buynode is defined in-class in xtree
+// (implicitly inline, like insert), so at natural
+// depth it likely inlined into CallBuynode and no
+// early COMDAT was ever emitted -- the explicit
+// instantiation below then produced the 136B body
+// under default flags, and neither prior dose
+// actually reached an instantiation point.
+// inline_depth(0) here (same lever that emitted
+// insert via StlInsertCallAnchors) forces the
+// implicit _Buynode COMDAT to emit at this point,
+// under optimize-s, testing whether that outlines
+// the catch to the orig 114B + Catch funclet.
+// Scoped to the anchor region only; pragmas are
+// restored before the explicit instantiations, so
+// the 7 matched COMDATs stay under default flags.
+// If the catch is simply in-section in every
+// VC7.1 COMDAT (orig catch sits exactly at parent
+// end +0x72, referenced only from EH data, no
+// code reloc), this is inert and the remaining
+// axis is checker seh-tail anchoring via the EH
+// funcinfo rather than code relocs.
+#pragma inline_depth(0) // B20R10
 struct StlBuynodeExpose : CMapStrStl // B20R6
 {
     void *CallBuynode(const value_type &v) // B20R6
@@ -138,6 +164,7 @@ void *StlBuynodeEarlyAnchor(void *expose, // B20R6
 {
     return ((StlBuynodeExpose *)expose)->CallBuynode(v); // B20R6
 }
+#pragma inline_depth() // B20R10: restore natural depth
 #pragma optimize("", on) // B20R8: restore proven /O2 defaults
 #endif // B20R6
 

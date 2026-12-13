@@ -37,6 +37,23 @@ struct CSubW38 {
 struct CSubW38W {
     void *m_pp[256];
     CTdW38 *m_400[256];
+    // B20R10: w34-proven __forceinline GetSlotState with
+    // register slot temp -- flat && guard let VC CSE one
+    // movzx for m_pp/m_400 indices (Outline/Font -4,
+    // Proportional -16 with collapsed bitfield tail).
+    // Register temp claims esi scratch, td stays in cx
+    // across cmp [eax+esi*4],0, setter re-movzx-es ecx,cx.
+    __forceinline int GetSlotState(unsigned short id)
+    {
+        if (id >= 256) {
+            return 0;
+        }
+        register void *e = m_pp[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     void SetOutline(unsigned short id, unsigned char v)
     {
         m_400[id]->m_1a = v;
@@ -87,8 +104,8 @@ int Func00476C00(void *amx, int *params)
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             CSubW38W *sub = (CSubW38W *)player->m_2d4b;
-            if (sub && (unsigned short)params[2] < 256 &&
-                sub->m_pp[(unsigned short)params[2]]) {
+            if (sub &&
+                sub->GetSlotState((unsigned short)params[2])) {
                 sub->SetOutline((unsigned short)params[2],
                                 (unsigned char)params[3]);
                 return 1;
@@ -126,8 +143,8 @@ int Func00476D00(void *amx, int *params)
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             CSubW38W *sub = (CSubW38W *)player->m_2d4b;
-            if (sub && (unsigned short)params[2] < 256 &&
-                sub->m_pp[(unsigned short)params[2]]) {
+            if (sub &&
+                sub->GetSlotState((unsigned short)params[2])) {
                 sub->SetFont((unsigned short)params[2],
                              (unsigned char)params[3]);
                 return 1;
@@ -146,8 +163,8 @@ int Func00476D80(void *amx, int *params)
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             CSubW38W *sub = (CSubW38W *)player->m_2d4b;
-            if (sub && (unsigned short)params[2] < 256 &&
-                sub->m_pp[(unsigned short)params[2]]) {
+            if (sub &&
+                sub->GetSlotState((unsigned short)params[2])) {
                 sub->SetProportional(
                     (unsigned short)params[2],
                     (bool)(unsigned char)params[3]);

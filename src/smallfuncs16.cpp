@@ -1357,7 +1357,25 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // tried on dest/rem, never remaining: its
     // home slot + reload/update traffic is the
     // missing +4 and may flip node->ebx.
-    volatile int remaining = len;
+    // B20R10: remaining plain again in the JOIN-rem
+    // form (B20R6 join rem on top of volatile
+    // remaining B20R3 + volatile dest2 B20R5 gave
+    // obj 236 vs orig 228, __allrem reloc 1 byte
+    // early at +0x68).  Orig remaining=edi homed
+    // [esp+0x10] around rep movs, reloaded once,
+    // sub edi,avail then js on the sub flags and
+    // test edi,edi at the bottom -- no reload for
+    // either test, and the n ternary reads edi
+    // once (cmp edi,edx / mov eax,edi).  Volatile
+    // remaining forces a reload per read (ternary
+    // twice, both break tests), the +8.  Plain
+    // remaining was only tried hoisted (224) or
+    // register+join with plain dest2 (B19R11,
+    // duplicated 246); plain remaining + volatile
+    // dest2 + register node + join rem is untried
+    // and should drop the reload traffic toward
+    // 228 while dest2 keeps its orig slot traffic.
+    int remaining = len;
     // B20R2: plain node, register hint dropped
     // (obj 224 vs orig 228, need +4; seats
     // node=eax/remaining=ebx/offset ebp+edi, mov

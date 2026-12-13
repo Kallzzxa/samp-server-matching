@@ -532,7 +532,10 @@ void Func00497EF0(CRpc44A *arg)
     } local;
     local.m_4.m_0 = 0;
     int maxPlayers = g_004FC43C44A->GetIntVariable44A(g_sz004BF21444A);
-    int id = g_0051C18C44A->V57(sender);
+    // B20R10: register id (orig id=esi across reject
+    // chain, obj -4 merged name lea; hint may reseat
+    // id/sender homes and unmerge the name temp slot).
+    register int id = g_0051C18C44A->V57(sender);
     g_0051C18C44A->V58(&local.m_4, (unsigned short)id);
     char buf[256];
     memset(buf, 0, sizeof(buf));
@@ -726,7 +729,10 @@ void Func00498340(CRpc44A *arg)
     // slot order (len esp+0x10, gamemode 0x14, buf 0x18,
     // bs 0x118); separate locals rotated len/buf slots.
     memset(f.buf, 0, sizeof(f.buf));
-    CPlayerPool44A *pool = g_004FC43844A->m_8;
+    // B20R10: register pool (orig pool/game=edi, id=esi;
+    // hints on game/id inert, pool home itself unhinted --
+    // seating pool in edi may carry game and free esi).
+    register CPlayerPool44A *pool = g_004FC43844A->m_8;
     CBit44A bs(f.data, (length / 8) + 1, 0);
     bs.ReadBits((char *)&f.len, 8, 1);
     if ((unsigned char)f.len > 0x80) {
@@ -1411,7 +1417,7 @@ void Func00499090(CRpc44A *arg)
     // merging tick/highest live ranges changes the
     // allocator weights so id may take sender's dead
     // ebx and tick/i ebp. No size change expected.
-    int highest = g_004FC43844A->Method004933A0(); // B20R6
+    register int highest = g_004FC43844A->Method004933A0(); // B20R10: register highest (orig tick/highest eax-cached, id=ebx/tick-i=ebp; unhinted highest may compete for ebp and swap id/tick)
     // B20R3: B20R2 plain-id combo still frame +4
     // (sub 0x130 vs orig 0x12c, first diff bytes).
     // Drop the separate id16 live range (split was
@@ -2352,6 +2358,7 @@ struct CUnk0049DFC044C {
     CEntry44C m_c5[16];
     char *m_e35[16];
     void Wrap0049DD70(int idx, CBit44C *bs);
+    int GetCount44C() { return m_c1; } // B20R10: member getter, see guard
     void Wrap(int playerid);
 };
 #pragma pack(pop)
@@ -2690,7 +2697,11 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // pointer-deref B20R4/flip/identity/volatile all
         // folded to cmp-mem -- offset arithmetic cannot
         // fold into the cmp operand the same way).
-        if (*(int *)((char *)this + 0xc1) > i) {
+        // B20R10: member-getter guard (orig mov eax,
+        // [esi+0xc1]/cmp eax,edi/jle, +2; free getter/
+        // flip/volatile/offset deref all folded cmp-mem
+        // -- thiscall getter return should load eax).
+        if (GetCount44C() > i) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -3371,7 +3382,10 @@ void *Func004A103544C(void *p, unsigned int size)
     // oldSize -0x24 / block -0x20 / result -0x1c
     // (result-first rotated the three slots).
     unsigned int oldSize;
-    void *block;
+    // B20R10: volatile block (orig block slot stored/
+    // reloaded cmp [ebp-0x20],ebx + push slot; obj body
+    // -4 before epilogue, jmp rel 0x80 vs orig 0x84).
+    void *volatile block;
     void *result;
     if (!p) {
         return Helper0049F65444C(size);
@@ -3426,7 +3440,7 @@ void *Func004A103544C(void *p, unsigned int size)
                                     // the block slot and defers
                                     // arg cleanup (add esp,0x18).
                                     block = Helper004A487B44C(p);
-                                    Helper004A48A644C(block, p);
+                                    Helper004A48A644C((void *)block, p); // B20R10: volatile block cast
                                 }
                             }
                         }
@@ -3442,7 +3456,7 @@ void *Func004A103544C(void *p, unsigned int size)
                             Helper004A632044C(
                                 result, p,
                                 oldSize < size ? oldSize : size);
-                            Helper004A48A644C(block, p);
+                            Helper004A48A644C((void *)block, p); // B20R10: volatile block cast
                         }
                     }
                 } __finally {
@@ -3574,7 +3588,9 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
         // Batch 18 R6: GetCPInfo pointer in a named local
         // (orig mov esi,[IAT] once, call esi twice; direct
         // dllimport calls reloaded the IAT slot).
-        int (__stdcall *getCpInfo)(int, CCpInfo44D *) =
+        // B20R10: register getCpInfo (orig mov esi,[IAT]
+        // call esi twice; obj +23 funclet wall).
+        register int (__stdcall *getCpInfo)(int, CCpInfo44D *) =
             Import004B217044D;
         if (getCpInfo(cpSrc, &info) && info.m_0 == 1 &&
             getCpInfo(cpDst, &info) && info.m_0 == 1)
@@ -3839,7 +3855,7 @@ int Func004AFD1644D(int sig)
     // slot/handler, jmp global=1 tail at 0x4afda3,
     // handler slot store after the merge). Expected
     // back to <=377, frame 0x20.
-    int global = 0;
+    register int global = 0; // B20R10: register global (orig xor ecx zero reg + slot store, prefix diff +0xc; plain/ptr/claimant zero forms inert or regressed)
     // Batch 17 R4: orig keeps a zero register in ecx from the
     // global init through the handler/global tests and the
     // _lock(0)/slot stores; the declaration initializer
@@ -3985,7 +4001,7 @@ int Func004AC85344D(int type, const char *src, int len,
         unsigned short probe;
         // Batch 18 R8: named one (orig xor edi/inc edi,
         // pushed twice, stored to the probe state).
-        int one = 1;
+        register int one = 1; // B20R10: register one (orig xor edi/inc edi probe reg; obj +29 funclet wall, prefix shrink)
         if (Import004B217444D(one, g_004C507444D, one, &probe))
             g_0051C60C44D = one;
         else if (Import004B206844D() == 0x78)
@@ -4157,7 +4173,7 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         // then or eax,-1/sub eax,ecx/add [srclen],eax.
         // Do-while with n=-1 sentinel after exhaustion
         // (R11 form also trims a char orig keeps).
-        int n = srclen;
+        register int n = srclen; // B20R10: register n (orig trim n=ecx/p=eax; obj +52 funclet wall, prefix shrink)
         const char *p = src;
         do {
             n--;
@@ -4639,7 +4655,10 @@ manual:
             const char *volatile next;
         } nv;
         nv.next = fv.format;
-        int run = 0;
+        // B20R10: volatile run (obj -9 after B20R6 filter;
+        // orig run=edx with slot-adjacent code/flag/next
+        // traffic -- run home stores may add ~9).
+        volatile int run = 0;
         // B19R14: orig caches cl=*format before the run
         // scan (inc eax/inc edx/cmp [eax],cl/jz, then
         // movsx ecx,cl for the switch); obj reloads
@@ -4943,13 +4962,16 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // eliminated, frame stayed 0x54 vs orig 0x5c, digits
     // high; address-taken plain array cannot eliminate,
     // +7 frame toward orig slot depth; logic caps 25).
-    char digitsBuf[33];
+    // B20R10: unsigned int digitsBuf[9] (orig GS cookie
+    // [ebp-4]+tail check = -7; char/ushort/wchar/struct
+    // buffer shapes all inert, uint array untested class).
+    unsigned int digitsBuf[9];
     // B19R14: no digits pointer local (orig lea
     // esi,[ebp-0x30] straight into pd/savedPd; the
     // digits local took a slot/register and compressed
     // the frame to 0x54 vs orig 0x5c, digits ebp-0x20
     // vs orig ebp-0x30). Cast at the four use sites.
-#define digits44d (digitsBuf) // B20R6: plain array, see above
+#define digits44d ((char *)digitsBuf) // B20R10: uint array viewed as char*
     struct {
         CLd12_44D ld;
     } fr;

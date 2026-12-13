@@ -1082,6 +1082,7 @@ struct CPair00482F40 {
 
 extern void Helper004A1970(char *dst, const char *src, int size);
 
+struct CByte00482F40 { char m_0; }; /* B20R10: see m_c */
 struct CUnk00482F40 {
     char _pad[0xc];
     // B19: volatile m_c member (orig eax=m_c reloaded
@@ -1102,7 +1103,14 @@ struct CUnk00482F40 {
     // store, freeing ESI for the increment and node;
     // expected -4 for push/pop/mov ebx, +3 for the
     // eax=m_c reload = 140).
-    volatile int m_c;
+    // B20R10: m_c as volatile pointer to a 1-byte dummy
+    // (orig mov esi,[edi+0xc]/inc esi/push 0x11b/mov
+    // [edi+0xc],esi, esi then node; int counter through
+    // every nid/node/reference dose took EAX and stored
+    // before the push, diffs +0x8..+0xc at exact size --
+    // a pointer-typed counter should claim ESI, node's
+    // home, ++ still adds 1; mangling unchanged).
+    CByte00482F40 *volatile m_c; /* B20R10: volatile pointer */
     // Callee at 0x482a60 is a map insert returning a pair by value:
     // hidden sret pointer is stack arg1, the value pair pointer is
     // stack arg2 (its mangling in smallfuncs22 is
@@ -1225,7 +1233,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // alias makes the counter a named lvalue whose
     // load/inc/store should claim ESI, node's home,
     // with the push interleaving before the store).
-    volatile int &cnt = self->m_c;
+    CByte00482F40 *volatile &cnt = self->m_c; /* B20R10 */
     ++cnt;
     register CNode00482F40 *node =
         (CNode00482F40 *)operator new(0x11b);
@@ -1319,7 +1327,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // B19R11: id reloaded from volatile m_c, nid dead
     // after its store above (see m_c decl; R10 id=nid
     // was the EBX claim, obj 141 vs 140).
-    int id = self->m_c; // B20R2
+    int id = (int)self->m_c; /* B20R10 */
     // B19R3: named value local passed by value (orig
     // lea/push &value, ecx=this, id/node stores into the
     // value slot right before the call, m_c reload after;
@@ -1335,7 +1343,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
     // obj 137 vs 140 = missing 3-byte reload).
-    return *(volatile int *)&self->m_c; // B20R2
+    return (int)*(CByte00482F40 *volatile *)&self->m_c; /* B20R10 */
 }
 
 // 0x00492e40
@@ -1826,8 +1834,18 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // born in EAX should force w into DX, rotating
     // global/pool/sub/b to ECX/EDI/EAX/CL and
     // unmerging the tails for the missing bytes).
-    void *player = g_p00475D30->GetPlayer(w);
-    if (player && g_p00475D30->m_18) {
+    // B20R10: early-return player check, nested-positive
+    // m_18, no player temp (orig jnc/jz into the middle
+    // fail block, eax=m_18/test/jne over it to success,
+    // edi=pool, push edx at both tails; flat && + player
+    // temp obj 90 vs 98, ax=w, edx=global, tails merged
+    // -- merged return-0s should sit in the middle with
+    // the m_18 jne over them, unmerging the tails and
+    // rotating w/global/pool/sub/b to DX/ECX/EDI/EAX/CL).
+    if (!g_p00475D30->GetPlayer(w)) {
+        return 0;
+    }
+    if (g_p00475D30->m_18) {
         // B19R14: sign test on m_b4 (R12 duplicated tails
         // overshot obj 92 -> 99 vs orig 98, +1; cmp cl,0x80
         // is 3 bytes where orig's cl sign test is test
@@ -2051,13 +2069,16 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     // sits in DX, so an int best should restore the
     // movzx/signed compare and the esi/edi seats at
     // the same size, freeing eax for the id temp).
-    register int best = 0xffff;
-    // B19R4: i declared/initialised before item (orig
-    // xor ebx/mov esi,0xffff/xor edi/lea ecx,items then
-    // 7-byte align pad at loop head; item-before-i obj
-    // 102 vs 103, pad 1 short -- decl order mirroring
-    // orig xor edi ahead of lea ecx is untried).
-    register int i = 0; /* B19R6: register i, see above */
+    // B20R10: i declared before best, best ushort again
+    // (orig xor ebx/mov esi,0xffff=best/xor edi=i/lea
+    // ecx,items, dx=w/cmp dx,0xffff/movzx edx,dx/cmp
+    // edx,esi; int best + item++-first obj 102 vs 103,
+    // edi=best/esi=i, cmp dx,di -- ushort best was +1
+    // byte in R14 but seated edi with best declared
+    // first; i-first decl should seat i=EDI, best=ESI
+    // and restore movzx/signed compare at 103).
+    register int i = 0;
+    register unsigned short best = 0xffff;
     register CItem00453A50 *item = obj->m_items; /* B19R11: declared here */
     // Round 9: unsigned short w local with explicit int cast
     // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
@@ -3125,7 +3146,17 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // claim live across the search should complete
         // the callee-saved claim set and restore the
         // full pad without a new value).
-        register int i;
+        // B20R10: single plain i initialised from m_0
+        // before key, reused as append index and shift
+        // counter (orig eax=m_0 first, ebx=key, xor
+        // edx=pos, test eax/jle append, lea edi=base
+        // inside the guard, append [ecx+eax*4+4], insert
+        // cmp eax,edx; register i assigned at insert +
+        // base init-declared early obj 114 vs 109, prefix
+        // 8b vs push esi -- one eax-home i and a base
+        // born inside the guard should drop the reloads
+        // and early lea, restoring push esi/esi=node).
+        int i = self->m_0;
         register unsigned int key = node->m_4; // B20R2
         // B19: register base, plain pp (orig lea edi=base
         // kept for the shift loop, esi=pp cursor; register
@@ -3137,7 +3168,7 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // declaration, before pos, should claim EDI and
         // restore the pad byte; the lea can still sink
         // behind the m_0 test as orig).
-        register CNode0040C470 **base = self->m_pp; /* B19R2: + register pp below */
+        register CNode0040C470 **base; /* B20R10: assigned in guard */
         // B19R3: register pos (orig xor edx=pos, edi=base,
         // esi=pp cursor, 6-byte align pad at shift head;
         // register base+pp obj 108 vs 109 inert -- register
@@ -3159,7 +3190,8 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // the loop bottom; the plain for search was obj 116
         // vs 109, the guarded do-while alone was obj 110 --
         // combined with the R9 for-loop shift it is untried).
-        if (self->m_0 > 0) {
+        if (i > 0) {
+            base = self->m_pp; /* B20R10 */
             // B18R14: register pp cursor (orig esi=pp cursor,
             // ebp=*pp, cmp [ebp+4],ebx, ebp=m_0 reloaded at
             // the loop bottom; plain pp obj 108 vs 109).
@@ -3196,7 +3228,7 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // stores esi=node kept/reloaded once, insert path
         // reloads arg from [esp+0x14]; arg.m_0 here forced
         // the insert-style reload on both paths).
-        self->m_pp[self->m_0] = node;
+        self->m_pp[i] = node; /* B20R10 */
         self->m_0++;
         return;
     insert:
@@ -3211,7 +3243,7 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // eax,edx and the shift loop behind the 6-byte
         // align pad; plain i obj 108 vs 109, register
         // base/pp/pos doses all inert at 108).
-        i = self->m_0; /* B20R4: declared above */
+        /* B20R10: i already holds m_0 from above */
         // B19R6: revert R5 while shift (obj 114 vs 109,
         // prologue rotated) to the guarded do-while
         // (obj 108) and combine with register key above

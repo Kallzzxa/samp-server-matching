@@ -116,15 +116,31 @@ int Func00472F50(void *amx, int *params)
 // into ecx for the call, fail merges in the middle.
 int Func00472F70(void *amx, int *params)
 {
+    // B20R10: two pure sequential inline-cast guards
+    // were transformed to jb +3 over an early xor
+    // eax/ret (+0xc obj 72 03 33 c0 vs orig 73 17 8b
+    // 0d).  Dose: keep the inline-cast bound guard
+    // (params stays edx for the two uchar args, pool
+    // loaded in ecx only after the jae) but put a
+    // player local assignment between the guards, as
+    // in matched TogglePlayerClock below -- the
+    // intervening statement should block the jb
+    // transform so the fail block merges inline
+    // (jae +0x17, jne +3 over xor eax/ret), and the
+    // player local pins this=ecx for the call with
+    // no re-access.  Distinct from the recorded
+    // id-local+player-local flip: id stays an inline
+    // cast here.
     if ((unsigned short)params[1] >= 1000) {
         return 0;
     }
-    if (!g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
+    CPlayerW18 *player =
+        g_004FC438->m_8->m_25d84[(unsigned short)params[1]];
+    if (!player) {
         return 0;
     }
-    g_004FC438->m_8->m_25d84[(unsigned short)params[1]]
-        ->Method00485C20((unsigned char)params[2],
-                         (unsigned char)params[3]);
+    player->Method00485C20((unsigned char)params[2],
+                           (unsigned char)params[3]);
     return 1;
 }
 

@@ -274,7 +274,22 @@ int Func00471C40(void *amx, int *params)
     };
     SLen00471C40 len;
     char *str;
-    void *a = amx;
+    // B20R10: a=amx copy dropped, amx passed direct
+    // (empty-ctor struct len obj 127 vs orig 130;
+    // len shares dead amx slot [ebp+8], dropping
+    // orig push ecx len slot + mov ebp,esp
+    // epilogue). Matched 0x00473d50 passes amx
+    // direct with no copy and its plain len keeps
+    // its own [ebp-4] slot despite amx being dead
+    // after GetAddr; the a copy here likely turns
+    // the amx param slot into a reusable local
+    // slot that len then claims. Direct amx under
+    // the current struct-len/cptr/addr-temp shape
+    // is untried (B20R5 dropped only the p copy,
+    // R4 direct params predates cptr/struct len).
+    // Expect len->[ebp-4]: push ecx, lea eax,
+    // [ebp-4], frame -0x10, +3 to 130. Twin
+    // 0x004774c0 untouched (its a copy stays).
     // B20R5: direct params, register p copy dropped
     // (amx?str:str ternary B20R4 inert, obj 127 vs
     // orig 130; len shares dead amx slot [ebp+8],
@@ -299,7 +314,7 @@ int Func00471C40(void *amx, int *params)
     // missing +3. p copy keeps tail p[1].
     // B19R9: cptr + nested if/else, twin 0x004774c0 shape
     // (see header comment); fallback arms cross-jump.
-    Helper00403100(a, addr, (int *)&cptr);
+    Helper00403100(amx, addr, (int *)&cptr); // B20R10
     Helper004031D0((int)cptr, &len.v); // B20R2
     int n = len.v; // B20R2
     if (n > 0) {

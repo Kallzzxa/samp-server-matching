@@ -434,9 +434,17 @@ static void Func0048C020(unsigned int *prices)
 // for probs and drop the per-iteration volatile
 // reloads, -3 toward 64.  Mangling unchanged
 // ?Func0048C070@@YAIRAGIPAI@Z, anchor unchanged.
+// B20R10: register hint on the prices parameter
+// (obj 63 vs orig 64, symbol=edx/prices=edi callee-
+// saved/bit=ecx/prob-idx=ebx, only push ebx; orig
+// symbol=ecx/prices=edx unsaved/bit=ebx/prob-idx=edi,
+// push ebx+edi).  Claiming a caller-saved home for
+// prices should seat it in edx, freeing edi for
+// prob/idx (+1 push edi to 64) and ecx for symbol.
+// Mangling/anchor unchanged.
 static unsigned int Func0048C070(unsigned short *volatile probs,
                                  unsigned int symbol,
-                                 unsigned int *prices)
+                                 register unsigned int *prices)
 {
     // B18R11: symbol mutated before price is declared
     // (orig push ebx / xor eax,eax / or ecx,0x100 /
@@ -748,8 +756,12 @@ static void Func0048C270(unsigned short *probs, CRange34 *rc,
 // edi freeing for p1.  Mangling unchanged
 // (register not mangled), matched caller
 // Func0048C430 call shape unchanged.
+// B20R10: register hint on probs restored (dropping
+// it B21R1 hurt 261 -> 277 vs orig 261; the B20R3
+// register-probs form was same-size 261).  Mangling
+// unchanged, matched caller Func0048C430 untouched.
 __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
-                  unsigned short *probs,
+                  register unsigned short *probs,
                   volatile unsigned int posState,
                   volatile unsigned int num,
                   unsigned int * volatile out)
@@ -1302,7 +1314,13 @@ static void Func0048C6A0(unsigned int index,
         // base; reference enc B18R8 inert, obj 208 vs
         // orig 209.  Partial form only -- all-opt
         // array form B18R5 shrank to 176).
-        char *curOpt = (char *)e + index * 0x30;
+        // B20R10: register curOpt (obj 208 vs orig 209;
+        // orig edi=curOpt held for the price/m_44/m_48
+        // loads, push edi before the EI store, nop align
+        // at the loop head).  Claiming edi for curOpt
+        // should restore the push edi placement and the
+        // missing byte, +1 toward 209.
+        register char *curOpt = (char *)e + index * 0x30;
         if (*(unsigned int *)(curOpt + 0x53c) != 0) {
             EU(e, next * 0x30 + 0x54c) = next - 1;
             EU(e, next * 0x30 + 0x550) = 0xffffffff;
@@ -2060,7 +2078,16 @@ void Func0048F000(float w, float x, float y, float z,
     // reads after s21 with no r21-first hoist
     // candidate, expected to pair the loads late
     // as orig at same size.  Signature unchanged.
-    float s21 = (wx + yz) + (wx + yz);
+    // B20R10: register s21 (same size 205, obj mov
+    // ecx,[m21] hoisted to +0x80 into orig fstp st0
+    // slot; orig paired mov ecx,m21 / mov edx,m12 at
+    // +0xb8 after the s21 doubling).  The register
+    // claim keeps s21 as an x87-stack live range
+    // sequenced before the reference bindings, so
+    // the volatile m21/m12 loads have no fstp slot
+    // to hoist into and should pair late as orig.
+    // Signature/mangling unchanged.
+    register float s21 = (wx + yz) + (wx + yz);
     float &r12 = *m12;
     float &r21 = *m21;
     // B19R11: register p21/p12 locals declared
@@ -2440,7 +2467,18 @@ void CUnk0048F600::Method()
                 // pointer dropped (orig mov ecx,[edi+eax*4+
                 // 0x24de4]/test, eax=idx feeding both loads;
                 // slot lea was the remaining claimant).
-                if (!((void **)EP(pool, 0x24de4))[(unsigned short)i]) {
+                // B20R10: slot pointer restored for both
+                // player loads (direct indexed loads
+                // B20R4-B20R5 hurt 268 -> 271+, now obj
+                // 273 vs orig 268 frame 0x11c count
+                // spilled; the B20R3 slot form was exact
+                // size 268).  Keeping the B21R1 split
+                // count declaration with the slot form
+                // is the untried combination, expected
+                // back toward 268/frame 0x118.
+                void **slot =
+                    &((void **)EP(pool, 0x24de4))[(unsigned short)i];
+                if (!*slot) {
                     continue;
                 }
                 // B18R10: register player (orig eax=
@@ -2463,8 +2501,7 @@ void CUnk0048F600::Method()
                 // tried pre-idx-after-guard; with the
                 // current shape it may drop the extra
                 // lea/mov and seat eax=player.  -3.
-                register void *player =
-                    ((void **)EP(pool, 0x25d84))[(unsigned short)i];
+                register void *player = slot[0x3e8]; /* B20R10 */
                 if (!player) {
                     continue;
                 }

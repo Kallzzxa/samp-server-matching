@@ -1061,7 +1061,7 @@ struct CUnk00465320 {
     int m_b[2000];
     void Wrap();
     int Clear00465320(int zero, int i, int *b, int j,
-                      int *q, int *a, int *c); // B21: below
+                      int *a, int *c); // B20R10: q dropped
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1231,10 +1231,28 @@ struct CUnk00465320 {
 // shrink = 92).  Risk: IV analysis re-derives the
 // q+constant form anyway (inert at 91) or pressure
 // drops and coloring collapses toward 73.
+// B20R10: drop the threaded q cursor too, m_v
+// store via p displacement (obj 91 vs orig 92;
+// B21 dropped w and derived p = b - 4004000 but
+// IV still rebased on threaded q: i=ebx, j=esi,
+// zero=edi, q=edx, ecx=constant base, p=eax,
+// pushes ebx/esi/edi only, ebp never claimed).
+// Orig has no q cursor: edx = lea [esi-0xf46280]
+// derived from b=esi, inner stores [edx] and
+// [edx+0x7a3140] (= p[2002000]), zero=ebx,
+// i=ebp, j=edi, pushes ebx/ebp/esi/edi.  With q
+// gone the IV family must rebase on b/p while
+// the threaded a/c claimants that lifted obj
+// 73 -> 91 stay, freeing ecx and claiming ebp
+// as the fourth callee-saved seat (push/pop ebp
+// net +1 after pad shrink = 92).  Risk: pressure
+// drops and coloring collapses toward 73, or IV
+// folds a/c into a constant base again (inert
+// 91); single-cursor displacement alone flattened
+// at B19R3, but never with a/c threaded.
 __forceinline int CUnk00465320::Clear00465320(int zero, int i,
                                               int *b, int j,
-                                              int *q, int *a,
-                                              int *c)
+                                              int *a, int *c)
 {
     a[0] = zero; /* B19R12: was b[-2000] */
     b[0] = zero;
@@ -1242,9 +1260,8 @@ __forceinline int CUnk00465320::Clear00465320(int zero, int i,
     int *p = b - 4004000; /* B21: was threaded w */
     do {
         p[0] = zero;
-        q[0] = zero;
+        p[2002000] = zero; /* B20R10: was q[0] */
         p += 2000;
-        q += 2000;
     } while (--j);
     return i - 1;
 }
@@ -1412,11 +1429,9 @@ void CUnk00465320::Wrap()
         // B21: w cursor dropped, p derived from b
         // in the helper (see Clear00465320 above);
         // B20R2 register w was inert at obj 91.
-        // B20R3: register hint on q (register w
-        // B20R2 inert, obj 91 vs orig 92, need +1
-        // pad/push byte). q is next plain cursor
-        // claimant for the last callee-saved seat.
-        register int *q = &m_v[0][0];
+        // B20R10: q cursor dropped, m_v store via
+        // p[2002000] in the helper (register q
+        // B20R3 inert at obj 91 vs orig 92).
         // B20R4: register hint on a (register q
         // B20R3, obj 91 vs orig 92, need +1 pad/
         // push byte). a is next plain cursor
@@ -1429,9 +1444,8 @@ void CUnk00465320::Wrap()
         // seat / aligned-pad byte.
         register int *c = m_c;
         do {
-            i = Clear00465320(zero, i, b, 1000, q, a, c);
+            i = Clear00465320(zero, i, b, 1000, a, c);
             b++;
-            q++;
             a++;
             c++;
         } while (i);

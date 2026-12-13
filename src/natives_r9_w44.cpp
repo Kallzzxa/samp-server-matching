@@ -81,17 +81,25 @@ int Func00478170(void *amx, int *params)
 // JAE +0xe, player JNE +3 over it): nested-positive pool check
 // with the inlined GetPlayer accessor (its id>=1000 null arm
 // merges into the shared return 0) and a positive player check.
+// B20R10: that nested-positive shape laid the body inline with
+// the fail block at the end (pool JE +0x32, id JAE +0x24, player
+// JE +0x16, all to +0x3e).  Negating only the player check
+// (early return 0 inside the positive pool check) should put
+// the shared fail block between the player test and the body,
+// as in orig (pool JE +0x1c, id JAE +0xe, player JNE +3 over
+// xor/ret), with the trailing return 0 merged into it.
 int Func00478390(void *amx, int *params)
 {
     CPoolW44 *pool = g_004FC438->m_8;
     if (pool) {
         CPlayerW44 *player =
             pool->GetPlayer((unsigned short)params[1]);
-        if (player) {
-            player->Method00486010(params[2],
-                                   (unsigned short)params[3]);
-            return 1;
+        if (!player) {
+            return 0;
         }
+        player->Method00486010(params[2],
+                               (unsigned short)params[3]);
+        return 1;
     }
     return 0;
 }

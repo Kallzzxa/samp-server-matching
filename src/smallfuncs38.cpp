@@ -1499,7 +1499,12 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // regalloc-only diff: obj data=ebx vs orig edi=data,
     // esi=this, bl=idx; an early ebx claimant for idx
     // should push dataR to edi).
-    register unsigned char idx;
+    unsigned char idx;
+    // B20R10: register onStack claimed at entry, idx
+    // plain (register idx B20R6 inert same-size, obj
+    // data=ebx vs orig edi=data/bl=idx+onStack; the
+    // onStack ebx claimant is untried).
+    register unsigned char onStack;
     // B20R3: register data alias claimed second (R2
     // register self inert, same size, +0x24 orig PUSH
     // ESI/PUSH EDI vs obj MOV; orig EDI=data, ESI=this
@@ -1508,7 +1513,6 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // data param slot below).
     int diff; // B20R4: dataR above
     char *buf;
-    unsigned char onStack;
     CRpc38 rpc;
     // B20R5: bs ctor takes plain data param (register
     // dataR/self order doses B20R2-R4 all inert same
@@ -1720,11 +1724,16 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         // idx slot store -- ebp-0x18 is only the broadcast
         // scan counter; idx assignment forced a slot
         // store/reload pair, obj +33).
-        idx = Method004538A0(id, 1);
-        if (idx != (unsigned int)-1 &&
-            m_33c[idx].m_cb0 != 1 && m_33c[idx].m_cb0 != 2 &&
-            m_33c[idx].m_cb0 != 3) {
-            (*(unsigned int **)&broadcast)[0] = idx;
+        // B20R10: separate idx2 local in this arm, in
+        // the plain-locals shape (orig eax result used
+        // directly, idx slot is only the broadcast scan
+        // counter; shared idx forces a slot store/reload
+        // pair, obj +33).
+        unsigned int idx2 = Method004538A0(id, 1);
+        if (idx2 != (unsigned int)-1 &&
+            m_33c[idx2].m_cb0 != 1 && m_33c[idx2].m_cb0 != 2 &&
+            m_33c[idx2].m_cb0 != 3) {
+            (*(unsigned int **)&broadcast)[0] = idx2;
             count = 1;
         }
     } else {
@@ -1824,7 +1833,11 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     // vs orig 731; orig i/count slot traffic is the
     // missing reload class, indices was cached fine).
     struct {
-        volatile unsigned int i;
+        // B20R10: i non-volatile, rest volatile (obj -6;
+        // orig main-loop i=ebx cached with slot store at
+        // the bottom, scan i=edi -- volatile i forces
+        // reload traffic orig does not emit for i).
+        unsigned int i;
         // B20R4: volatile indices paired with volatile
         // i/count/usePlugin (volatile indices alone
         // B19R14 worsened -35 -> -37, but all-volatile
@@ -1973,7 +1986,10 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // B19R8: named ushort port temp (upstream templated
     // Write<unsigned short> by-value copy shape; R7 union
     // ushort member only gained +3 of the needed +11).
-    unsigned short port = id->m_4; // B20R5: via id, above
+    // B20R10: int port (obj -8; orig xor eax/mov ax,
+    // [edi+5]/dword store -- zero-extended int temp,
+    // ushort port B19R8 may store word-only).
+    int port = id->m_4;
     bs.Write((char *)&port, 16, 1);
     u.x = self->Method004538A0(*id, 1); // B20R5: via id, above
     bs.Write((char *)&u.x, 16, 1);
@@ -2292,24 +2308,19 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         // eq inert 358 vs orig 367, -9; orig bs fields
         // loaded ahead of the Equal test -- sequencing
         // the loads first should unmerge the arm tails).
-        bool eq = id.Equal(&g_004CAC3C);
-        // B20R6: bsbits/bsdata claimed after Equal,
-        // before the branch (orig ebx=bs.m_0/edi=bs.m_c
-        // loaded after the Equal test, held across
-        // GetTime, shared arg tail; before-eq claim
-        // B20R3 and direct fields B20R5 kept tails
-        // merged, obj -30).
-        int bsbits = bs.m_0;
-        char *bsdata = bs.m_c;
-        // B20R5: bs fields passed directly per arm, no
-        // bsbits/bsdata locals (orig Equal first, then
-        // ebx=bs.m_0/edi=bs.m_c loaded after the test
-        // with a shared arg tail; named locals in both
-        // orders B20R2/R3 kept the tails merged, -9).
-        if (eq) {
+        // B20R10: direct Equal test, bs fields claimed
+        // per arm (bool eq local let VC merge both arms
+        // into one call with broadcast=eq, obj -30;
+        // orig duplicates GetTime per arm into a shared
+        // arg tail -- no eq local should unmerge it).
+        if (id.Equal(&g_004CAC3C)) {
+            int bsbits = bs.m_0;
+            char *bsdata = bs.m_c;
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
         } else {
+            int bsbits = bs.m_0;
+            char *bsdata = bs.m_c;
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
                            (unsigned int)Helper0044E910());
         }
@@ -2525,8 +2536,12 @@ void *CRak38::Method00457CA0()
     // 352 vs orig 362, -10; orig plugin result tested
     // in-register across the drain loop -- a register
     // claimant should restore the missing traffic).
-    register int pluginResult;
-    register int offset; // B20R4: register offset (pluginResult register B20R3 inert -10; offset was last plain claimant)
+    // B20R10: plain pluginResult/offset (obj -11;
+    // register doses B20R2-R4 all inert -- orig both
+    // are eax temporaries, the extra register claims
+    // may starve i/packet/node of edi/ebx seating).
+    int pluginResult;
+    int offset;
     for (i = 0; i < self->m_3b8.m_4; i++)
         ((CPlugin38 **)self->m_3b8.m_0)[i]->V03(self);
     // B20R5: queue/list pointer locals (orig ebp=
@@ -2726,7 +2741,10 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // xor cl,[esp+eax+0x18] unrolled by 4 with the
     // lea esp pad -- operand order may flip the
     // mov/xor register choice and restore the byte).
-    for (register int j = 0; j < 16; j++)
+    // B20R10: j != 16 bound (obj -1; operand/register
+    // doses B20R3-R5 inert -- bound test form is the
+    // untried axis for the lea esp pad byte).
+    for (register int j = 0; j != 16; j++)
         remote->m_89c[j] = ((char *)random)[j] ^ packet[j + 1];
     remote->m_8ac = 1;
     packet++;

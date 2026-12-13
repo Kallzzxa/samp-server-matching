@@ -93,11 +93,24 @@ int Func00477C10(void *amx, int *params)
         pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW43 *player =
             pool->GetPlayer((unsigned short)params[1]);
-        if (player && (unsigned short)params[2] < 0x400 &&
-            player->m_2d4f->m_8400[(unsigned short)params[2]]) {
-            player->m_2d4f->Method00487F60(
-                (unsigned short)params[2]);
-            return 1;
+        // B20R10: was flat player && td<0x400 &&
+        // player->m_2d4f->m_8400[td] then call via
+        // player->m_2d4f again (obj 115 vs 111: sub
+        // reload for the call this).  Orig order:
+        // player test, td load/cmp dx,0x400, then
+        // ecx=sub, esi=m_8400[td] / test esi, call
+        // on ecx.  Named sub local (loaded after the
+        // td bound, as orig) + register label slot
+        // seats esi and keeps ecx=sub for the call.
+        if (player && (unsigned short)params[2] < 0x400) {
+            CSubW43 *sub = player->m_2d4f;
+            register void *label =
+                sub->m_8400[(unsigned short)params[2]];
+            if (label) {
+                sub->Method00487F60(
+                    (unsigned short)params[2]);
+                return 1;
+            }
         }
     }
     return 0;

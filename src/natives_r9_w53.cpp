@@ -233,11 +233,23 @@ int Func0047C4D0(void *amx, int *params)
 // first, then vehicle (params[1] < 2000, vehicle pool
 // m_c slot array at +0x2014); writes vehicleid ushort,
 // objective byte, doorslocked byte, sends to playerid.
+// B20R10: size/prologue now right (310); sole diff
+// at +0x54 is scheduling -- orig speculates
+// mov ecx,[edx+0xc] into the cmp ax,7d0 / jae gap,
+// obj sinks the m_c this-load below the jae.  Flat
+// vehicle check (getter re-check elim.): the m_c
+// load feeds the slot address computation directly
+// instead of an accessor this-pointer behind its
+// own return-1/0 blocks, which should let the
+// scheduler hoist it into the cmp/jae gap.  Player
+// accessor and pool local untouched (matched
+// prologue); net local stays a recorded negative.
 int Func0047C5D0(void *amx, int *params)
 {
     CPlayerPoolW53 *pool = g_004FC438->m_8;
     if (pool->GetSlotState((unsigned short)params[2]) &&
-        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
+        (unsigned short)params[1] < 2000 &&
+        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
         CBitW53 bs;
         bs.WriteW53((unsigned short)params[1]);
         bs.WriteW53((unsigned char)params[3]);

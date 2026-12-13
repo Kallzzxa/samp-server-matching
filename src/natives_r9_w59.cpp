@@ -124,7 +124,10 @@ int Func0047EDF0(void *amx, int *params)
     unsigned short playerid = (unsigned short)params[1];
     unsigned short objectid;
     CObjW59 *obj;
-    if (playerid < 1000 && pool->m_24de4[playerid] &&
+    // B20R10: GetSlotState guard (obj -10: inline bound
+    // check let VC7 CSE GetPlayer's si<1000 re-check
+    // away; accessor boundary should restore cmp+jae).
+    if (pool->GetSlotState(playerid) &&
         (objectid = (unsigned short)params[2],
          obj = net->m_14->GetPlayer(playerid,
                                     objectid)) &&
@@ -163,17 +166,21 @@ int Func0047F7E0(void *amx, int *params)
         // fstp straight into the Write temp, while
         // params[4..8] are hoisted into locals first;
         // an f3 local adds a dword copy (+2 total).
-        float f4 = *(float *)&params[4];
-        float f5 = *(float *)&params[5];
-        float f6 = *(float *)&params[6];
-        float f7 = *(float *)&params[7];
-        float f8 = *(float *)&params[8];
+        // B20R10: int locals + Write32 (obj +2: orig
+        // hoists params[4..8] with dword movs, only
+        // params[3] goes through fld/fstp; float locals
+        // may add an x87 copy).
+        int f4 = params[4];
+        int f5 = params[5];
+        int f6 = params[6];
+        int f7 = params[7];
+        int f8 = params[8];
         WriteFloatW59(&bs, *(float *)&params[3]);
-        WriteFloatW59(&bs, f4);
-        WriteFloatW59(&bs, f5);
-        WriteFloatW59(&bs, f6);
-        WriteFloatW59(&bs, f7);
-        WriteFloatW59(&bs, f8);
+        Write32W59(&bs, f4);
+        Write32W59(&bs, f5);
+        Write32W59(&bs, f6);
+        Write32W59(&bs, f7);
+        Write32W59(&bs, f8);
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
                                  (unsigned short)params[2], 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
@@ -199,7 +206,10 @@ int Func0047F9D0(void *amx, int *params)
         // reloads al + lea ecx temp; inline cast gave
         // dl + lea eax, same size, 4 byte diffs).
         unsigned char level = (unsigned char)params[2];
-        Write8W59(&bs, level);
+        // B20R10: direct &level member write (size-exact,
+        // dl/lea-eax vs orig al/lea-ecx; address-of local
+        // should seat temp lea in ecx, value in al).
+        bs.Method0044DF40((char *)&level, 8, 1);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
@@ -227,13 +237,19 @@ int Func0047FAC0(void *amx, int *params)
     CPlayerPoolW59 *pool = net->m_8;
     unsigned char style = (unsigned char)params[2];
     unsigned short playerid = (unsigned short)params[1];
+    // B20R10: goto layout (obj -6: early returns let
+    // VC7 merge epilogues/CSE ebp+pool reload; orig
+    // fail block inline after chain, valid after it).
     if (!pool) {
-        return 0;
+        goto fail;
     }
-    if (!(style == 4 || style == 5 || style == 6 ||
-          style == 7 || style == 15 || style == 16)) {
-        return 0;
+    if (style == 4 || style == 5 || style == 6 ||
+        style == 7 || style == 15 || style == 16) {
+        goto valid;
     }
+fail:
+    return 0;
+valid:
     {
         // Fix4: GetSlotState accessor guard -- orig
         // push/pop ebp around the slot load and reloads
@@ -253,7 +269,6 @@ int Func0047FAC0(void *amx, int *params)
         }
         return 1;
     }
-    return 0;
 }
 
 // 0x0047fc10 (SelectTextDraw): pool/id/connected failure

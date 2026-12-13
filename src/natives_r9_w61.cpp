@@ -78,13 +78,15 @@ extern char g_sz004BEAFC[];
 // 0x00480d70 (PAWN native: RemoveBuildingForPlayer)
 int Func00480D70(void *amx, int *params)
 {
-    // R9 fix4: guard on a local id (w29/w30 shape);
-    // the flat inline-cast guard let VC7.1 prove the
-    // send id < 1000 and emit a 2-byte-shorter movzx
-    // instead of orig xor eax,eax / mov ax,[esi+4].
-    if (g_004FC438 && g_004FC438->m_8) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+    // B20R10: flat inline-cast guard restored (the
+    // R9 fix4 nested local-id guard bloated obj to
+    // 366 vs orig 345).  Send id below is loaded as
+    // a ushort lvalue instead of a cast, so it is
+    // not CSEd with the guard value: orig reloads
+    // xor eax,eax / mov ax,[esi+4] for the send.
+    if (g_004FC438 && g_004FC438->m_8 &&
+        (unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         CBitW61 bs;
         // R9 fix3: register model (orig push edi / mov
         // edi,params[2] / pop edi; was folded into the
@@ -100,8 +102,7 @@ int Func00480D70(void *amx, int *params)
         bs.WriteT(z);
         bs.WriteT(radius);
         g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
-                                  (unsigned short)params[1], 2);
-        }
+                                  *(unsigned short *)&params[1], 2);
     }
     return 0;
 }
@@ -146,20 +147,27 @@ int Func00480FF0(void *amx, int *params)
     if (!pool) {
         return 0;
     }
+    // B20R10: local alias for params, declared at
+    // the point orig loads it (push ebx / mov
+    // ebx,[esp+0x140]); plain and register
+    // playerPool both left params in edi and
+    // playerPool in ebx (orig ebx/edi, as in the
+    // matched SetActorFacingAngle twin).
+    int *par = params;
     CActorW61 *actor;
-    if ((unsigned short)params[1] < 1000 &&
-        (actor = pool->m_1f40[(unsigned short)params[1]]) != 0) {
+    if ((unsigned short)par[1] < 1000 &&
+        (actor = pool->m_1f40[(unsigned short)par[1]]) != 0) {
         CVecW61 vec;
-        vec.m_0 = *(float *)&params[2];
-        vec.m_4 = *(float *)&params[3];
-        vec.m_8 = *(float *)&params[4];
+        vec.m_0 = *(float *)&par[2];
+        vec.m_4 = *(float *)&par[3];
+        vec.m_8 = *(float *)&par[4];
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
-        register CPlayerPoolW61 *playerPool = g_004FC438->m_8;
+        CPlayerPoolW61 *playerPool = g_004FC438->m_8;
         if (!playerPool) {
             return 0;
         }
         CBitW61 bs;
-        bs.WriteT((unsigned short)params[1]);
+        bs.WriteT((unsigned short)par[1]);
         bs.WriteT(vec.m_0);
         bs.WriteT(vec.m_4);
         bs.WriteT(vec.m_8);
@@ -169,9 +177,9 @@ int Func00480FF0(void *amx, int *params)
             if ((unsigned short)i < 1000 &&
                 playerPool->m_24de4[(unsigned short)i] &&
                 playerPool->m_25d84[(unsigned short)i] &&
-                (unsigned short)params[1] < 1000 &&
+                (unsigned short)par[1] < 1000 &&
                 playerPool->m_25d84[(unsigned short)i]
-                    ->m_28dd[(unsigned short)params[1]]) {
+                    ->m_28dd[(unsigned short)par[1]]) {
                 g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
             }
         }

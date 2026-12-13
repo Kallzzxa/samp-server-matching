@@ -58,6 +58,20 @@ struct CPlayerPoolW12 {
         }
         return 0;
     }
+    // B20R10: slot-state accessor (w5 GetSlotState
+    // template): bound check not CSE'd vs getter's, so
+    // re-check survives; register temp seats in EDX.
+    int GetSlotStateW12(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register int e = (int)m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
 };
 
 struct CNetW12 {
@@ -111,11 +125,18 @@ int Func00472010(void *amx, int *params)
 // pointer temp; slot then dies in edx as in orig.
 int Func00472040(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id] &&
-        g_004FC438->m_8->GetPlayer(params[1]) &&
-        g_004FC438->m_8->GetPlayer(params[1])->m_2f95 == 1) {
-        return g_004FC438->m_8->GetPlayer(params[1])->m_a3;
+    // B20R10: flat && repeated getter not CSE'd (obj 106,
+    // push esi). Accessor guard + identical cast for
+    // getter: cast CSE'd in AX, params dies (no esi),
+    // accessor bound not CSE'd so getter re-check stays,
+    // single player local in EAX, slot temp in EDX.
+    if (g_004FC438->m_8->GetSlotStateW12(
+            (unsigned short)params[1])) {
+        CPlayerW12 *player = g_004FC438->m_8->GetPlayer(
+            (unsigned short)params[1]);
+        if (player && player->m_2f95 == 1) {
+            return player->m_a3;
+        }
     }
     return 0;
 }
@@ -141,7 +162,7 @@ int Func00472090(void *amx, int *params)
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
         vec.x = *(int *)&player->m_d.x;
-        int **paddr = &addr;
+        register int **paddr = &addr; // B20R10: register claimant pins lea ecx between vec.x/vec.y stores (plain paddr lea sank after vec.y)
         vec.y = *(int *)&player->m_d.y;
         vec.z = *(int *)&player->m_d.z;
         Helper00403100(amx, params[2], (int *)paddr);
@@ -170,7 +191,7 @@ int Func00472160(void *amx, int *params)
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
         vec.x = *(int *)&player->m_1.x;
-        int **paddr = &addr;
+        register int **paddr = &addr; // B20R10: register claimant pins lea ecx between vec.x/vec.y stores (plain paddr lea sank after vec.y)
         vec.y = *(int *)&player->m_1.y;
         vec.z = *(int *)&player->m_1.z;
         Helper00403100(amx, params[2], (int *)paddr);

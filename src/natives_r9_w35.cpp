@@ -5,6 +5,21 @@
 // 0x00476430 TextDrawSetPreviewRot,
 // 0x004764b0 TextDrawSetPreviewVehCol.
 // Placeholder names encode addresses. Static analysis only.
+// B20R10 (CI 49082603437: Model 59/64, Rot 139/125
+// prefix+3 8b vs a1, VehCol 82/77 prefix+0xa 75 vs 56):
+// Model = w34 template verbatim (own pool struct,
+// __forceinline register-temp GetSlotState, no local id,
+// inline casts) for orig push/pop esi index + re-movzx
+// eax,ax (+5).  Rot = volatile int locals declared
+// before pool + int setter/fields + inline id: int-wise
+// frame copies (x reusing params arg slot, sub 0xc),
+// copies between test ecx and je, a1 g load, lea-slot
+// element reload per store; float locals overshot +14,
+// plain int locals aliased away in round 3.  VehCol =
+// register int *p=params first (orig push esi before
+// pool je, params in esi) + inline id casts (ax kept,
+// edx slot index, re-movzx eax, dx/si value words),
+// killing the fail-inline layout flip (+5).
 // Fix round 4 dose (CI 49081239590: Proportional/
 // Selectable MATCH, Model obj -5, Rot obj -27, VehCol
 // same size, params/index registers rotated): all three
@@ -56,10 +71,10 @@ struct CElemW35 {
     unsigned char _hi : 3;
     char _pad[0x28];
     unsigned short m_29;    // preview model
-    float m_2b;             // preview rot x
-    float m_2f;             // preview rot y
-    float m_33;             // preview rot z
-    float m_37;             // preview zoom
+    int m_2b;               // preview rot x bits (B20R10)
+    int m_2f;               // preview rot y bits
+    int m_33;               // preview rot z bits
+    int m_37;               // preview zoom bits
     unsigned short m_3b;    // preview vehicle colour 1
     unsigned short m_3d;    // preview vehicle colour 2
 };
@@ -72,6 +87,26 @@ struct CPoolW35 {
     void SetProportional(unsigned short id, bool v)
     {
         m_2000[id]->m_b4 = v;
+    }
+};
+
+struct CPoolW35M {
+    void *m_pp[0x800];      // slot state
+    CElemW35 *m_2000[0x800];
+    __forceinline int GetSlotState(unsigned short id)
+    {
+        if (id >= 0x800) {
+            return 0;
+        }
+        register void *e = m_pp[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
+    void SetPreviewModel(unsigned short id, unsigned short v)
+    {
+        m_2000[id]->m_29 = v;
     }
 };
 
@@ -88,12 +123,8 @@ struct CPoolW35W {
         }
         return 1;
     }
-    void SetPreviewModel(unsigned short id, unsigned short v)
-    {
-        m_2000[id]->m_29 = v;
-    }
-    void SetPreviewRot(unsigned short id, float x, float y,
-                       float z, float zoom)
+    void SetPreviewRot(unsigned short id, int x, int y,
+                       int z, int zoom)
     {
         m_2000[id]->m_2b = x;
         m_2000[id]->m_2f = y;
@@ -148,49 +179,50 @@ int Func004763B0(void *amx, int *params)
 // 0x004763f0 TextDrawSetPreviewModel
 int Func004763F0(void *amx, int *params)
 {
-    CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
+    CPoolW35M *pool = (CPoolW35M *)g_004FC438->m_1c;
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (!pool->GetSlotState(id)) {
+    if (!pool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
-    pool->SetPreviewModel(id, (unsigned short)params[2]);
+    pool->SetPreviewModel((unsigned short)params[1],
+                          (unsigned short)params[2]);
     return 1;
 }
 
 // 0x00476430 TextDrawSetPreviewRot
 int Func00476430(void *amx, int *params)
 {
+    volatile int x = params[2];
+    volatile int y = params[3];
+    volatile int z = params[4];
+    volatile int zoom = params[5];
     CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
-    float x = *(float *)&params[2];
-    float y = *(float *)&params[3];
-    float z = *(float *)&params[4];
-    float zoom = *(float *)&params[5];
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (!pool->GetSlotState(id)) {
+    if (!pool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
-    pool->SetPreviewRot(id, x, y, z, zoom);
+    pool->SetPreviewRot((unsigned short)params[1], x, y, z,
+                        zoom);
     return 1;
 }
 
 // 0x004764b0 TextDrawSetPreviewVehCol
 int Func004764B0(void *amx, int *params)
 {
+    register int *p = params;
     CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (!pool->GetSlotState(id)) {
+    if (!pool->GetSlotState((unsigned short)p[1])) {
         return 0;
     }
-    pool->SetPreviewVehCol(id, (unsigned short)params[2],
-                           (unsigned short)params[3]);
+    pool->SetPreviewVehCol((unsigned short)p[1],
+                           (unsigned short)p[2],
+                           (unsigned short)p[3]);
     return 1;
 }

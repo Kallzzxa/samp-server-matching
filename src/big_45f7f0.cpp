@@ -827,6 +827,31 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_3bc++;
             m_c.Push(&packet);
             m_254[channel]++;
+            // B20R10: explicit expected-index pointer
+            // (obj 2610 vs orig 2613, frame 0x15c vs
+            // orig 0x154).  Orig incs the indexed word
+            // (0x45ff94 inc word [esi+eax*2+0x254]) and
+            // then CSEs its address into callee-saved
+            // ebp (0x45ff9c lea ebp,[esi+eax*2+0x254]),
+            // holding it across GetOrderingHeap/Push/
+            // Extract: heap-loop compare cmp ax,[ebp]
+            // (0x45ffe9) and inc word [ebp] (0x460007),
+            // never recomputing m_254[channel]
+            // addressing.  The mirror recomputed
+            // m_254[channel] at both heap-loop sites,
+            // leaving that CSE to chance under the
+            // frame-struct/reference-alias register
+            // pressure.  Naming the pointer after the
+            // indexed inc (orig order kept) forces the
+            // ebp home; packet is dead here (already
+            // pushed), so ebp is free exactly as orig.
+            // Predicted: inert if obj already CSEs it,
+            // else heap-loop indexed cmp/inc collapse
+            // to the orig [ebp] forms (size may dip
+            // below 2610 while bytes move to orig --
+            // judge by diff, not size alone); frame
+            // must not grow (pointer is register-only).
+            unsigned short *expected = &m_254[channel];
             {
                 heap = GetOrderingHeap(channel); // B20R3
                 // B19R6: upstream ordering-list loop shape
@@ -859,13 +884,12 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                         while (count++ < size) {
                             CPacket0045F7F0 *queued =
                                 heap->m_8->m_0;
-                            if (queued->m_12 ==
-                                m_254[channel]) {
+                            if (queued->m_12 == *expected) {
                                 CPacket0045F7F0 *extracted =
                                     (CPacket0045F7F0 *)
                                     heap->Extract();
                                 m_c.Push(&extracted);
-                                m_254[channel]++;
+                                (*expected)++; // B20R10
                                 indexFound = true;
                             } else {
                                 heap->Advance(0);

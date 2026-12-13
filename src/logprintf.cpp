@@ -316,7 +316,14 @@ double GetElapsedTime()
     // (orig fxch/fstp prev_time under result) and
     // may drop the +2 spill pair on one tail.
     // Perf branch / TU mates untouched.
-    return (prev_time.t = cur_sec, result);
+    // B20R10: separate store statement (comma store
+    // with __forceinline ctor obj 270 vs orig 272,
+    // -2 = one fxch pair on a tail). Plain store
+    // then return, with the ctor static keeping the
+    // duplicated init/steady tails, should restore
+    // orig fxch/fstp prev_time under result.
+    prev_time.t = cur_sec;
+    return result;
 }
 
 // 0x00492380

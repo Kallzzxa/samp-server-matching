@@ -291,8 +291,14 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
             EU424(p, 0x24) = (unsigned int)(unsigned long)buf;
             if (!buf)
                 goto fail;
+            // B20R10: m_28 store inside the alloc branch
+            // from buf (orig jz exit skips it when the
+            // buffer is reused, lea edx,[eax+ecx*4] from
+            // buf in eax; unconditional store outside
+            // reloads m_24, obj -3).
+            EU424(p, 0x28) =
+                (unsigned int)(unsigned long)buf + EU424(p, 0x58) * 4;
         }
-        EU424(p, 0x28) = EU424(p, 0x24) + EU424(p, 0x58) * 4;
     }
     return 1;
 fail:
@@ -385,7 +391,13 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // B18 forces a slot home and rotates entry
     // loads ptr0-first; other volatile params
     // kept, scalar volatile is unmangled).
-    unsigned int lenLimit, unsigned int matchPos, /* B20R4 plain upstream */
+    // B20R10: volatile lenLimit on the upstream
+    // skeleton + break len loop (orig reloads
+    // [lenLimit] at each unrolled len step and the
+    // exit cmp; plain lenLimit stays in a register
+    // and the loop does not peel, obj -14.  Scalar
+    // volatile is unmangled).
+    volatile unsigned int lenLimit, unsigned int matchPos,
     unsigned int pos, const unsigned char *cur,
     // B18R13: volatile son pointer parameter (orig
     // son reloaded from its slot for the pair lea;
@@ -722,7 +734,6 @@ __declspec(noinline) void Func0048B030(
         // matchPos slot, shared zero exit; register
         // delta frame sub 0x10, obj -11).
         unsigned int delta = pos - matchPos;
-        unsigned int cyclicPos;
         unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
@@ -740,9 +751,14 @@ __declspec(noinline) void Func0048B030(
         // cyclicBufferPos,delta; sbb/and cyclicBufferSize;
         // sub delta; add cyclicBufferPos, branchless; the
         // if-form emitted a jb/add branch).
-        cyclicPos = cyclicBufferPos - delta +
-                    (cyclicBufferPos < delta ? cyclicBufferSize : 0);
-        pair = son + (cyclicPos << 1);
+        // B20R10: cyclicPos inlined into pair (orig
+        // frame sub 0xc, cyclicPos transient in edx;
+        // the single-use named local claims the extra
+        // frame slot, sub 0x10, obj +3).
+        pair = son + ((cyclicBufferPos - delta +
+                       (cyclicBufferPos < delta ? cyclicBufferSize
+                                                : 0))
+                      << 1);
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
@@ -992,7 +1008,12 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
                 if (cpos == clim)
                     Helper0048AD70_424(p);
             }
-            return count;
+            // B20R10: literal return 2 at this exit
+            // (orig mov eax,2, advance tail duplicated
+            // with count in ebp here vs edi at the
+            // GetMatches exit; return count at both
+            // exits cross-jumps the tails, obj -20).
+            return 2;
         }
     }
     count = (unsigned int)(Func0048AEB0(lenLimit, matchPos, p->m_4, cur,
@@ -1100,7 +1121,12 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     // spill was +16 in R6).
     pos = p->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
-    hash3Value = hashValue & 0xffff;
+    // B20R10: hash3 unmasked copy, masked after the
+    // delta2 load below (orig mov ebx,eax copy, and
+    // ebx,0xffff after the delta2 sub; masked-at-calc
+    // hash3 folds the copy, obj -3.  Hash2 stays
+    // masked-at-calc, unlike the B20R5 both-late form).
+    hash3Value = hashValue;
     // Batch 18 R6: delta3 spill only, hash2Value
     // plain (both spills overshot +20 vs orig, was
     // +7 with neither; orig delta3 slot reloaded for
@@ -1167,6 +1193,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         // both R1/R2 doses toward the +6 form).
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
+        hash3Value &= 0xffff; /* B20R10 late mask, see above */
         delta3 = pos - hash[0x400 + hash3Value];
         // B20R3: delta3 spill, twin of 48b560 B19R9
         // (named-end loop B20R2 obj 440 vs orig 446,
@@ -1467,9 +1494,12 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         // pp form at 423 -- inline pp[-(int)delta2]
         // kept a pp-delta pointer; the named
         // neg-delta slot traffic is +2 toward 425.
+        // B20R10: negDelta inlined (orig frame sub
+        // 0x10, neg-delta reuses the hash2 slot; the
+        // named negDelta local from B20R2 now claims
+        // its own slot, sub 0x14, obj +3).
         unsigned char *pp = cur + len;
-        int negDelta = -(int)delta2;
-        while (pp != cur + lenLimit && pp[negDelta] == *pp)
+        while (pp != cur + lenLimit && pp[-(int)delta2] == *pp)
             pp++;
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;

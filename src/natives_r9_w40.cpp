@@ -35,7 +35,9 @@ struct CPlayerPoolW40 {
     // push edi / mov edi,m_24de4[id] / test edi,edi /
     // pop edi, index in esi), and GetPlayer's bound
     // re-check is not CSE'd against it.
-    __forceinline int GetSlotState(unsigned short id)
+    // B20R10: plain inline (w14 matched template);
+    // __forceinline was fix3's 108 shape.
+    int GetSlotState(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
@@ -92,19 +94,29 @@ extern CNetW40 *g_004FC438;
 // edi in w38 (fix1's chained sub folded it).  Raw
 // params[1] to GetPlayer keeps its re-check.
 // Predicted +4 -> 112.
+// B20R10: fix4 direct m_24de4[id] test folded to
+// cmp-mem (8B vs orig push edi / mov edi,[ecx+esi*4
+// +0x24de4] / test edi / pop edi = 11B, exactly the
+// -3).  Untried combo: plain-inline GetSlotState
+// (register e seats edi) with separate player/sub
+// locals, no pool local (g null test keeps orig
+// mov ecx,g; pool CSE'd in ecx), same inline cast
+// to GetPlayer so ax survives for its re-check
+// (cmp ax,1000 / jb / xor ecx,ecx / movzx eax,ax).
+// fix2 chained the sub deref in the condition.
 int Func00477130(void *amx, int *params)
 {
-    if (g_004FC438) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-            CPlayerW40 *player =
-                g_004FC438->m_8->GetPlayer(params[1]);
-            CSubW40 *sub = player->m_2d4b;
-            if (sub && (unsigned short)params[2] < 256 &&
-                sub->m_pp[(unsigned short)params[2]]) {
-                sub->Method00488D40((unsigned short)params[2]);
-                return 1;
-            }
+    if (g_004FC438 &&
+        g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[1])) {
+        CPlayerW40 *player =
+            g_004FC438->m_8->GetPlayer(
+                (unsigned short)params[1]);
+        CSubW40 *sub = player->m_2d4b;
+        if (sub && (unsigned short)params[2] < 256 &&
+            sub->m_pp[(unsigned short)params[2]]) {
+            sub->Method00488D40((unsigned short)params[2]);
+            return 1;
         }
     }
     return 0;

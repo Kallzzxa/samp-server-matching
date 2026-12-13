@@ -130,7 +130,16 @@ int Func00474C20(void *amx, int *params)
         }
         int highest = playerPool->m_30d50;
         for (int i = 0; i <= highest; i++) {
-            if (playerPool->IsConnected(i)) {
+            // B20R10: direct inline slot test, exact
+            // matched w29 SetObjectNoCameraCol shape.
+            // Fix4 register-e inside IsConnected was
+            // size-neutral (205/216): the accessor
+            // return-1/0 form still folds the slot
+            // load+test into CMP dword [edi+edx*4+disp],0
+            // (8B); orig MOV EAX,[edi+edx*4+0x24de4] /
+            // TEST EAX,EAX (9B) is the shared -1.
+            if ((unsigned short)i < 1000 &&
+                playerPool->m_24de4[(unsigned short)i]) {
                 obj->Method0049DFC0(i);
             }
         }
@@ -197,7 +206,12 @@ int Func00474DA0(void *amx, int *params)
         // in CI: conversion let VC push the frame dword
         // from memory, 4B vs orig MOV ECX,[ESP+8] /
         // PUSH EDI / PUSH ECX, 5B -- DA0's extra -1).
-        register int flag = *(int *)&L.flag;
+        // B20R10: volatile dword read breaks the
+        // flag-slot coalescing that let VC push the
+        // frame dword from memory (4B) in Fix3/Fix4;
+        // orig MOV ECX,[ESP+8] / PUSH EDI / PUSH ECX
+        // (5B) is DA0's extra -1.
+        register int flag = *(volatile int *)&L.flag;
         obj->Method0049DA60I(attachid, (CVecW28 *)L.offset,
                              (CVecW28 *)L.rot, flag);
         // Fix3: revert Fix2 nested-positive (it merged the
@@ -215,7 +229,16 @@ int Func00474DA0(void *amx, int *params)
         }
         int highest = playerPool->m_30d50;
         for (int i = 0; i <= highest; i++) {
-            if (playerPool->IsConnected(i)) {
+            // B20R10: direct inline slot test, exact
+            // matched w29 SetObjectNoCameraCol shape.
+            // Fix4 register-e inside IsConnected was
+            // size-neutral (205/216): the accessor
+            // return-1/0 form still folds the slot
+            // load+test into CMP dword [edi+edx*4+disp],0
+            // (8B); orig MOV EAX,[edi+edx*4+0x24de4] /
+            // TEST EAX,EAX (9B) is the shared -1.
+            if ((unsigned short)i < 1000 &&
+                playerPool->m_24de4[(unsigned short)i]) {
                 obj->Method0049DFC0(i);
             }
         }

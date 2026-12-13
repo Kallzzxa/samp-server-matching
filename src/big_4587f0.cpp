@@ -1114,7 +1114,36 @@ bool CRakPeer::RunUpdateCycle()
         // Dispatch every packet the reliability layer has ready.
         // B19R6: upstream bitSize/byteSize/data locals
         // (declared in the top block).
-        while ((bits = rel->Method0045BE10(&data)) > 0) {
+        /* B20R10: upstream dispatch loop shape verbatim
+         * (obj 4785 vs orig 4780, +5; B20R6 bufferedId
+         * removal was +2 over the 4783 base, kept as
+         * control).  Upstream does bitSize = Receive()
+         * before while (bitSize > 0) and Receive() again
+         * at the loop tail; ours folded it into
+         * while ((bits = Receive()) > 0).  Orig has two
+         * distinct Receive sites with different rel
+         * materialisation: entry at 0x458e78 uses
+         * mov ecx,ebx (rel cached in ebx from the head
+         * lea ebx,[edi+0x10] at 0x458d1f), tail at
+         * 0x4590bf re-leas ecx,[edi+0x10] after ebx is
+         * clobbered in dispatch, both storing bits to
+         * [esp+0x4c] with entry jle / tail jg.  A rotated
+         * while-assign duplicates one source call; the
+         * two-source-site upstream form is what lets the
+         * entry site take the ebx cache while the tail
+         * re-leas.  The seven dispatch continues become
+         * goto next_packet to the shared tail Receive
+         * (orig continue sites all jmp 0x4590bf); EH
+         * scopes unchanged (gotos exit the same
+         * BitStream scopes the continues did, dtors run
+         * before the tail call as in orig).  Predicted
+         * -3..-8 from entry-site rel cache + bits slot
+         * claim; risk inert if VC7.1 already rotates to
+         * the identical two sites, or label/goto
+         * reshuffles alignment pads.  No units.csv
+         * change. */
+        bits = rel->Method0045BE10(&data);
+        while (bits > 0) {
             if (m_7dc) {
                 // Huffman decompression.
                 CBitStream bs(1492);
@@ -1207,7 +1236,7 @@ bool CRakPeer::RunUpdateCycle()
                 packet->m_6 = id.m_4;
                 packet->m_0 = (unsigned short)i;
                 Method00452280(packet);
-                continue;
+                goto next_packet;
             }
 
             if (((unsigned char)data[0]) == 9 && bytes == 9) {
@@ -1244,7 +1273,7 @@ bool CRakPeer::RunUpdateCycle()
                 }
                 if (data)
                     Helper004A1368(data);
-                continue;
+                goto next_packet;
             }
 
             if (((unsigned char)data[0]) == 6 && bytes == 5) {
@@ -1266,7 +1295,7 @@ bool CRakPeer::RunUpdateCycle()
                     if (data)
                         Helper004A1368(data);
                 }
-                continue;
+                goto next_packet;
             }
 
             if (((unsigned char)data[0]) == 0x20) {
@@ -1300,7 +1329,7 @@ bool CRakPeer::RunUpdateCycle()
                 packet->m_6 = id.m_4;
                 packet->m_0 = (unsigned short)i;
                 Method00452280(packet);
-                continue;
+                goto next_packet;
             }
 
             if (((unsigned char)data[0]) == 0x0f && bytes == 0x39) {
@@ -1339,7 +1368,7 @@ bool CRakPeer::RunUpdateCycle()
                 }
             sha_done:
                 Helper004A1368(data);
-                continue;
+                goto next_packet;
             }
 
             if (((unsigned char)data[0]) == 0x17 && bytes == 1) {
@@ -1391,7 +1420,7 @@ bool CRakPeer::RunUpdateCycle()
                         Method00456240(id, 1);
                     }
                 }
-                continue;
+                goto next_packet;
             }
 
             if (((unsigned char)data[0]) < 0x14) {
@@ -1407,10 +1436,12 @@ bool CRakPeer::RunUpdateCycle()
             packet->m_0 = (unsigned short)i;
             Method00452280(packet);
             }
-            continue;
+            goto next_packet;
         free_data:
             if (data)
                 Helper004A1368(data);
+        next_packet: // B20R10: upstream tail Receive
+            bits = rel->Method0045BE10(&data);
         }
         } // B19R12: close upstream if(isActive) block
     }

@@ -49,6 +49,15 @@ extern CCustomW49 *g_004FC444;
 struct CPlayerPoolW49 {
     char _p1[0x24de4];
     void *m_24de4[1000];
+    // B20R10: outer slot check as inline getter so the
+    // bound is not propagated into GetPlayer's re-cmp.
+    void *GetSlotW49(unsigned short id)
+    {
+        if (id < 1000) {
+            return m_24de4[id];
+        }
+        return 0;
+    }
     CPlayerW49 *m_25d84[1000];
     CPlayerW49 *GetPlayer(unsigned short id)
     {
@@ -62,6 +71,15 @@ struct CPlayerPoolW49 {
 struct CVehiclePoolW49 {
     char _pad[0x3f54];
     CVehicleW49 *m_3f54[2000];
+    // B20R10: bound+load inside inline getter (like
+    // GetPlayer) to flip Write temp value edx->eax.
+    CVehicleW49 *GetVehicleW49(unsigned short id)
+    {
+        if (id < 2000) {
+            return m_3f54[id];
+        }
+        return 0;
+    }
 };
 
 struct CNetW49 {
@@ -83,6 +101,9 @@ extern char g_sz004BE888[];
 // has the g-null fail inline (jne over xor/pop/ret)
 // and the elem-null fail at the end: sequential
 // early-return guards (+4 duplicated fail epilogue).
+// B20R10: sequential obj 93 vs 95; hybrid layout --
+// g guard early-return, elem nested-positive with
+// shared fail epilogue at end (orig block layout).
 int Func00479F10(void *amx, int *params)
 {
     int *cell;
@@ -90,17 +111,19 @@ int Func00479F10(void *amx, int *params)
         return 0;
     }
     CElemW49 *elem = g_004FC444->Method00496EE0(params[1]);
-    if (!elem) {
-        return 0;
+    if (elem) {
+        Helper00403100(amx, params[2], (int *)&cell);
+        Helper00403250(cell, elem->m_d, 0, 0, params[3]);
+        return 1;
     }
-    Helper00403100(amx, params[2], (int *)&cell);
-    Helper00403250(cell, elem->m_d, 0, 0, params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x00479f70 FindTextureFileNameFromCRC
 // Fix4: same as FindModelFileNameFromCRC above
 // (obj 94 vs orig 98, sequential early returns +4).
+// B20R10: sequential obj 96 vs 98; same hybrid
+// early-g / nested-positive-elem layout as above.
 int Func00479F70(void *amx, int *params)
 {
     int *cell;
@@ -108,12 +131,12 @@ int Func00479F70(void *amx, int *params)
         return 0;
     }
     CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
-    if (!elem) {
-        return 0;
+    if (elem) {
+        Helper00403100(amx, params[2], (int *)&cell);
+        Helper00403250(cell, elem->m_112, 0, 0, params[3]);
+        return 1;
     }
-    Helper00403100(amx, params[2], (int *)&cell);
-    Helper00403250(cell, elem->m_112, 0, 0, params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x0047a0c0 GetPlayerCustomSkin
@@ -127,26 +150,23 @@ int Func0047A0C0(void *amx, int *params)
 }
 
 // 0x0047a120 LinkVehicleToInterior
+// Fix4: size-exact but first Write temp seated in edx
+// (lea eax) vs orig eax (lea ecx); named vid local
+// did not flip it.  B20R10: bound+load moved into
+// inline GetVehicleW49 getter + inline cast Write,
+// changing liveness so value reload lands in eax.
 int Func0047A120(void *amx, int *params)
 {
     CVehiclePoolW49 *pool = g_004FC438->m_c;
-    if ((unsigned short)params[1] < 2000) {
-        CVehicleW49 *veh =
-            pool->m_3f54[(unsigned short)params[1]];
-        if (veh) {
-            veh->m_a2 = params[2];
-            CBitW49 bs;
-            // Fix4: size-exact but first Write temp seated
-            // in edx (lea eax) vs orig eax (lea ecx).
-            // Named ushort local preloaded before the
-            // by-value Write to pin value=eax/lea=ecx.
-            unsigned short vid = (unsigned short)params[1];
-            bs.Method0044DF40(vid);
-            bs.Method0044DF40((unsigned char)params[2]);
-            g_004FC438->Send00493B20(g_sz004BE880, &bs,
-                                     (unsigned short)params[1], 0xffff, 2);
-            return 1;
-        }
+    CVehicleW49 *veh = pool->GetVehicleW49(params[1]);
+    if (veh) {
+        veh->m_a2 = params[2];
+        CBitW49 bs;
+        bs.Method0044DF40((unsigned short)params[1]);
+        bs.Method0044DF40((unsigned char)params[2]);
+        g_004FC438->Send00493B20(g_sz004BE880, &bs,
+                                 (unsigned short)params[1], 0xffff, 2);
+        return 1;
     }
     return 0;
 }
@@ -158,10 +178,13 @@ int Func0047A120(void *amx, int *params)
 // chain kept for the second pool load; inline casts
 // in the guard, raw params[1] into GetPlayer so its
 // bound re-cmp ax,0x3e8 survives.
+// B20R10: obj 254 vs 258 -- re-cmp still eliminated
+// (inline guard proves bound).  Outer slot check now
+// an inline getter call, so GetPlayer's cmp ax,0x3e8
+// + jae and the edi index save are restored.
 int Func0047A380(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    if (g_004FC438->m_8->GetSlotW49(params[1])) {
         CPlayerW49 *player =
             g_004FC438->m_8->GetPlayer(params[1]);
         if (player) {

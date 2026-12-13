@@ -99,7 +99,19 @@ int Func00471DD0(void *amx, int *params)
 // 0x00471e30 (PAWN native: GetPlayerVehicleSeat)
 // fix4: sequential early-returns gave jb + inline/duplicated fail
 // (71 vs 65). Nested-positive mirrors matched GetPlayerColor prefix
-// (jae to merged fail at end); state ||-check inside, -1 fallthrough.
+// (jae to merged fail); state ||-check inside.
+// B20R10: nested-positive alone laid success fallthrough
+// with the merged -1 block last (same 65 bytes; jae disp
+// 0x2f vs orig 0x27, player je 0x18 vs 0x10, state-2 je
+// 0x05 vs 0x09, state-3 jne vs orig je).  Orig has the
+// -1 block as fallthrough after the state cmps and the
+// seat load out-of-line after it (cmp cl,2 / je +9 /
+// cmp cl,3 / je +4 / or eax,-1 / ret / movzx seat).
+// Dose: explicit else return -1 on the state check --
+// an else arm makes the default the fallthrough block
+// and the success return the out-of-line je target
+// (smallfuncs13 B18R6 layout), merging with the outer
+// -1 that the bound/player jae/je already target.
 int Func00471E30(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
@@ -108,6 +120,8 @@ int Func00471E30(void *amx, int *params)
         if (player) {
             if (player->m_2f95 == 2 || player->m_2f95 == 3) {
                 return player->m_3021;
+            } else {
+                return -1;
             }
         }
     }

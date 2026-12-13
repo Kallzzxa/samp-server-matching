@@ -52,6 +52,14 @@
 // skin local so ebx's live range ends before the spawned
 // test (orig single pop ebx before the je, not one per
 // epilogue).
+// B20R10 (CI 49082603437: obj 493/259/409/424/284 vs orig
+// 495/260/414/426/289): net-local dose overshot -- VC CSEs
+// the pool value across guard/getter and drops orig pool
+// reloads / dying-temp push-pops.  Dose: explicit pool
+// local(s) for the guards, getter via a different
+// expression (net->m_8 / g fresh) so the reload and the
+// net live range come back; Skin hoists the skin local
+// above GetPlayer instead.
 
 struct CBitW50 {
     char _pad[0x114];
@@ -193,19 +201,21 @@ int Func0047A6B0(void *amx, int *params)
         return 0;
     }
     if (pool->GetSlotState((unsigned short)params[1])) {
+        // B20R10: skin local hoisted above GetPlayer so
+        // ebx is live across the re-check (orig push ebx
+        // + skin load scheduled around the custom test);
+        // scoped-after-getter form was 2 bytes short.
+        int skin = params[2];
         CPlayerW50 *player =
             pool->GetPlayer(params[1]);
         int r;
-        {
-            int skin = params[2];
-            if (g_004FC444 && skin > 20000 &&
-                (r = g_004FC444->Method00497120(skin)) != -1) {
-                player->m_2fea = r;
-                player->m_2fee = skin;
-            } else {
-                player->m_2fea = skin;
-                player->m_2fee = 0;
-            }
+        if (g_004FC444 && skin > 20000 &&
+            (r = g_004FC444->Method00497120(skin)) != -1) {
+            player->m_2fea = r;
+            player->m_2fee = skin;
+        } else {
+            player->m_2fea = skin;
+            player->m_2fee = 0;
         }
         if (player->m_301b) {
             CBitW50 bs;
@@ -236,7 +246,11 @@ int Func0047A6B0(void *amx, int *params)
 int Func0047A8A0(void *amx, int *params)
 {
     CNetW50 *net = g_004FC438;
-    if (net->m_8->GetSlotState((unsigned short)params[1])) {
+    // B20R10: pool local for the guard, getter via net
+    // expression -- breaks pool CSE so orig [edx+8]
+    // reload before GetPlayer returns (+1).
+    CPlayerPoolW50 *pool = net->m_8;
+    if (pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
         player->m_30ad = -1;
         player->m_30ac = 0;
@@ -258,8 +272,14 @@ int Func0047A8A0(void *amx, int *params)
 int Func0047A9B0(void *amx, int *params)
 {
     CNetW50 *net = g_004FC438;
-    if (net->m_8->GetSlotState((unsigned short)params[1]) &&
-        net->m_c->GetSlotState((unsigned short)params[2])) {
+    // B20R10: pool/vpool locals for the guards, GetPlayer
+    // via net expression, vehicle Get via g fresh --
+    // restores orig [edx+8]/[edx+0xc] reloads CSE dropped
+    // (+5).
+    CPlayerPoolW50 *pool = net->m_8;
+    CVehiclePoolW50 *vpool = net->m_c;
+    if (pool->GetSlotState((unsigned short)params[1]) &&
+        vpool->GetSlotState((unsigned short)params[2])) {
         CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
         player->m_30ad = (unsigned short)params[2];
         player->m_30ac = 2;
@@ -288,9 +308,14 @@ int Func0047A9B0(void *amx, int *params)
 int Func0047AB50(void *amx, int *params)
 {
     CNetW50 *net = g_004FC438;
-    if (net->m_8->GetSlotState((unsigned short)params[1]) &&
-        net->m_8->GetSlotState((unsigned short)params[2])) {
-        CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
+    // B20R10: pool local for both guards + GetPlayer
+    // (orig ecx retained), target getter via g fresh --
+    // net dies after the pool load, freeing edx for the
+    // slot temps as in orig (+2).
+    CPlayerPoolW50 *pool = net->m_8;
+    if (pool->GetSlotState((unsigned short)params[1]) &&
+        pool->GetSlotState((unsigned short)params[2])) {
+        CPlayerW50 *player = pool->GetPlayer(params[1]);
         player->m_30ad = (unsigned short)params[2];
         player->m_30ac = 1;
         CPlayerW50 *target = g_004FC438->m_8->GetPlayer(params[2]);
@@ -318,8 +343,12 @@ int Func0047AB50(void *amx, int *params)
 int Func0047AD00(void *amx, int *params)
 {
     CNetW50 *net = g_004FC438;
-    if (net->m_8 &&
-        net->m_8->GetSlotState((unsigned short)params[1])) {
+    // B20R10: pool local for the guard, getter via net
+    // expression -- net stays live across the guard, so
+    // orig dying ebx/edi push/pop temps return (+5).
+    CPlayerPoolW50 *pool = net->m_8;
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
         player->m_2fe9 = (unsigned char)params[2];
         CBitW50 bs;

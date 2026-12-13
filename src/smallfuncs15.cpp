@@ -100,22 +100,24 @@ struct CPool004715D0 {
     struct CObj004715D0 {
         float Wrap(float x, float y, float z);
     } * m_3f54[2000];
-    // B18: inline getter with the bounds/state checks
-    // inside (pool-getter idiom); only 0x004715d0 uses it.
-    CObj004715D0 *Get(unsigned short id)
+    // B20R10: TWO inline getters (slot-state + object),
+    // upstream pool shape; only 0x004715d0 uses them.
+    // The second bounds re-check should eliminate
+    // against the first, leaving orig cmp cx,2000 once,
+    // dying e in esi push/pop (pool/id/params live),
+    // then the m_3f54 load/test.  Replaces the single
+    // Get + manual-expansion/volatile scaffolding that
+    // overshot obj 131 vs orig 121 (B20R6 frame struct).
+    void *GetSlotState(unsigned short id)
     {
         if (id >= 2000) {
             return 0;
         }
-        // B18R5: register e (orig push esi / mov
-        // esi,[eax+ecx*4+0x2014] / test esi,esi / pop esi
-        // / jz fail, then the m_3f54 load; B18R4 plain e
-        // was 119 vs orig 121 -- exactly the push/pop
-        // esi pair, e optimised into a caller-saved
-        // register. The register hint seats the dying
-        // temporary in esi).
-        register void *e = m_2014[id];
-        if (!e) {
+        return m_2014[id];
+    }
+    CObj004715D0 *GetObject(unsigned short id)
+    {
+        if (id >= 2000) {
             return 0;
         }
         return m_3f54[id];
@@ -439,7 +441,19 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // boundary also reseats prec/pad toward edx and p
 // toward ecx.  pr alias dropped, prec direct as
 // in the twin.  /Ob1 inlines __inline.
-static __inline int Scan0046D2A0(const int *s, int prec)
+// B20R10: Scan argument order SWAPPED (prec first)
+// + B20R3-R6 stack reverted to the B19R14 twin shape
+// (pr copy / register width / late p / pr-reuse-as-pad
+// cumulatively shrank obj 126 -> 122 vs orig 126;
+// pr-reuse recorded shrink in matching-notes).  Twin
+// shape alone was exact size with p=edx / prec+pad=ecx
+// vs orig p=ecx / prec+pad=edx.  Every birth-order and
+// register-hint dose was inert; the inline helper's
+// parameter position is the untried claimant axis --
+// prec as the helper's FIRST parameter should claim
+// the first caller-saved seat edx for prec (pad
+// coalescing there), leaving ecx for p.
+static __inline int Scan0046D2A0(int prec, const int *s)
 {
     int n = 0;
     while (n < prec && s[n])
@@ -448,7 +462,7 @@ static __inline int Scan0046D2A0(const int *s, int prec)
 }
 
 void Func0046D2A0(register char **out, int *rem,
-                  register const int *s, register int width, // B20R4: register width (pr copy R3 inert, p=edx/prec=ecx swap; width/pad claimant should take edx, leaving ecx for p)
+                  register const int *s, int width, // B20R10: plain width again, see Scan note
                   int prec)
 {
     // B18R3: volatile rem param pins rem to its stack
@@ -546,8 +560,7 @@ void Func0046D2A0(register char **out, int *rem,
     // With the Scan helper boundary, pr as first
     // caller-saved claimant should take edx and
     // leave ecx for p.
-    register int pr = prec;
-    char *p; // B20R5: p assigned after scan below (register width R4, p=edx/prec=ecx swap persists; p only used post-scan, late birth lets prec claimant take edx first, p ecx; load may still hoist)
+    register char *p = *out; // B20R10: twin shape, see Scan note
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
     // the named r copy restored, r assigned only after
@@ -620,15 +633,14 @@ void Func0046D2A0(register char **out, int *rem,
     // B19R11: twin R10 scan verbatim (while-&&,
     // n=0 in arms; R10 nested pr tests still
     // merged into one test/jl/jle).
-    if (pr >= 0) { // B20R3: pr copy, see above
-        n = Scan0046D2A0(s, pr); // B19R14: see helper
+    if (prec >= 0) {
+        n = Scan0046D2A0(prec, s); // B20R10: swapped, see Scan note
     } else {
         while (s[n++]) {
         }
         n--;
     }
     // B19R5: twin tail verbatim (see header).
-    p = *out; // B20R5: late p birth, see above
     register int *r = rem;
     if (n > *r) {
         n = *r;
@@ -646,21 +658,21 @@ void Func0046D2A0(register char **out, int *rem,
     // test/dec/test, outranking p for the first
     // caller-saved seat edx and leaving ecx for p.
     // Same load/sub/test/dec shape, no extra insn.
-    pr = width - n;
+    register int pad = width - n; // B20R10: separate pad again
     if (n != 0) {
         register int i = n;
         do
             *p++ = (char)*s++;
         while (--i);
     }
-    if (pr > 0) {
+    if (pad > 0) {
         do {
             if (!*r)
                 break;
             (*r)--;
-            pr--;
+            pad--;
             *p++ = ' ';
-        } while (pr > 0);
+        } while (pad > 0);
     }
     *out = p;
 }
@@ -886,356 +898,36 @@ int Func00470B30(void *amx, int *params)
 }
 
 // 0x004715d0 (PAWN native: distance to object)
-// B19R2: top-level volatile params + register alias p
-// (mangling YAHPAXRAH; R1 volatile element load was
-// inert, 119 vs orig 121, reverted below. Orig eax=
-// pool / ecx=id / edx=params all live at the m_2014
-// load so dying e takes esi push/pop; obj frees/
-// reloads params and seats e caller-saved. The
-// volatile-param + register-alias lever pins the
-// params slot traffic so p stays the edx claimant).
+// B20R10: upstream shape, fresh axis (accumulated
+// volatile/register/frame-struct scaffolding overshot
+// obj 131 vs orig 121, seh-tail prefix diff +0x1d).
+// Plain pool/id/fDistance/coords: orig eax=pool test,
+// edx=params, cx=id, [esp]=0 fDistance zero, jz fail,
+// cmp cx,2000, push esi / mov esi,e / test / pop esi /
+// jz, ecx=obj load/test, x->[esp+4], y->[esp] over the
+// zero, z in edx pushed + stored to the params slot,
+// y/x dword reload pushes, call, fstp result to the
+// params slot, mov eax reload; fail tail mov eax,[esp].
+// Params stays top-level volatile only to keep the
+// row mangling YAHPAXRAH; params live across the getter
+// checks (coords still to load) is what seats the dying
+// e in esi.  Getter re-check elimination: GetObject's
+// id>=2000 folds into GetSlotState's.
 int Func004715D0(void *amx, int *volatile params)
 {
-    // B18R3: single rr local seeded 0, assigned the Wrap
-    // result, returned on both paths (B18R2 separate r
-    // fail local + rr success local, obj 123 vs orig
-    // 121). Orig has one slot: mov [esp],0, overwritten
-    // by y on the success path, fstp result into the
-    // params slot; the fail path loads that same zero.
-    // B19R9: volatile rr (plain rr every prior round;
-    // R8 int-z form collapsed 119->110 by merging the
-    // success/fail tails into one fstp/mov [esp] tail
-    // and shrinking the frame to push ecx, vs orig
-    // sub esp,8, fstp result to the params slot, and a
-    // separate fail tail mov eax,[esp]).  A volatile rr
-    // cannot merge its fail load with the success tail
-    // and must home in its own slot, restoring the
-    // two-slot frame + separate fail tail (+11 target).
-    // B19R10: rr declaration moved below, after the
-    // id load (R9 volatile rr at top: obj 119 vs orig
-    // 121, zero store scheduled before the pool deref
-    // vs orig mov cx,[edx+4] / mov [esp],0 / je, and
-    // x/y passed fld/fstp vs orig dword pushes).
-    // See rr declaration after id and volatile-int
-    // coords at the call.
-    // B18R14: e declared at function top, assigned
-    // inside the guard (orig eax=pool / ecx=id /
-    // edx=params live at the m_2014 load, push esi
-    // / mov esi,e / test / pop esi / jz; B18R13
-    // nested ifs with e declared in the guard was
-    // 119 vs orig 121 -- exactly the push/pop esi
-    // pair. A top-level e is a claimant from entry).
-    // B19R5: frame-struct temp for the dying e
-    // (R4 early-return guards inert, 119 vs orig
-    // 121 -- exactly push/pop esi around e; every
-    // register/volatile claimant dose R1-R4 left e
-    // caller-saved). An aggregate temp is a frame
-    // object the allocator homes via a callee-saved
-    // seat, targeting push esi / mov esi,e / test /
-    // pop esi / jz with eax=pool/ecx=id/edx=params
-    // live at the m_2014 load.
-    struct {
-        void *volatile p; // B20R5: volatile et member (plain obj R4; forced et.p reload at test creates dying temp while pool/id/p live, targeting esi push/pop)
-    } et;
-    // B18R6: register params alias kept live across
-    // the pool checks (orig eax=pool / ecx=id / edx=
-    // params all live at the m_2014 load, so the dying
-    // e temporary takes esi: push esi / mov esi,e /
-    // test / pop esi / jz, then the m_3f54 load;
-    // B18R5 register e alone was inert, 119 vs orig
-    // 121 -- params was freed/reloaded, e took a
-    // caller-saved seat and the push/pop pair vanished).
-    // B19R6: pool declared/initialised BEFORE p (R5
-    // frame-struct et landed push/pop esi, obj 119 vs
-    // orig 121; remaining diffs: entry mov edx,params
-    // hoisted ahead of the g_004FC438 pool load, and
-    // fld/fstp arg materialisation below. Orig mov
-    // eax,[g] / mov eax,[eax+0xc] / test eax / mov
-    // edx,params / mov cx,[edx+4] -- pool born first).
-    // B18R7: register pool as second live claimant
-    // (orig eax=pool / ecx=id / edx=params all live at
-    // the m_2014 load, dying e takes esi: push esi /
-    // mov esi,e / test / pop esi / jz; B18R6 register
-    // p + register e was 119 vs orig 121 -- params was
-    // reloaded from its slot, e took a caller-saved
-    // seat, push/pop pair vanished).
-    // B19R3: volatile-cast pool load (R2 volatile
-    // params + register p inert, 119 vs orig 121 --
-    // exactly the push/pop esi pair around the dying
-    // e. Pool/id are both rematerialisable from
-    // g_004FC438->m_c / p[1], so one frees a caller-
-    // saved seat for e; volatile reads cannot be
-    // re-invented, so eax=pool and ecx=id must stay
-    // live at the m_2014 load and e takes esi).
-    register CPool004715D0 *pool =
-        *(CPool004715D0 *volatile *)&g_004FC438->m_c;
-    register int *p = params;
-    // B18R8: register id as third live claimant
-    // (orig eax=pool / ecx=id / edx=params all live
-    // at the m_2014 load, dying e takes esi: push
-    // esi / mov esi,e / test / pop esi / jz;
-    // B18R7 register p+pool with plain id was 119
-    // vs orig 121 -- id was freed/reloaded and e
-    // took a caller-saved seat).
-    register unsigned short id =
-        *(volatile unsigned short *)&p[1];
-    // B19R10: volatile rr declared here, after id
-    // (orig zero store mov [esp],0 sits between the
-    // id load mov cx,[edx+4] and the pool-null je;
-    // R9 top-declared rr stored before the pool
-    // deref).  Volatile kept for the separate fail
-    // tail; declaration position should schedule
-    // the zero store at the orig point.
-    // B19R11: rr as a frame-struct member, volatile
-    // dropped (R10 obj 116 vs orig 121: volatile rr
-    // homed in the dead params slot [esp+0x10] --
-    // the same slot as the Wrap result -- so the
-    // success/fail tails merged into one mov eax,
-    // [esp+0x10] and z pushed via store+reload;
-    // orig rr zero at frame slot [esp] (later
-    // overwritten by y), result fstp to the params
-    // slot, separate fail tail mov eax,[esp]).  An
-    // aggregate member homes in the frame, not a
-    // reused param slot, targeting [esp] shared
-    // with iy; the success path returns a separate
-    // res temp (below) homed in the params slot.
-    // B19R12: iy cell itself is the rr slot (R11
-    // frame-struct rr homed in the dead params slot
-    // [esp+0x10], same slot as res, so obj 116 vs
-    // orig 121: zero store c7442410 vs orig c70424
-    // at [esp], success/fail tails merged into one
-    // mov eax,[esp+0x10]).  Orig rr zero at frame
-    // [esp] is overwritten by y on success -- one
-    // cell seeded 0 here, returned by the guards,
-    // assigned p[3] below.  ix declared first
-    // (uninitialised) to mirror R11 ix-before-iy
-    // slot order (ix [esp+4], iy [esp]).
-    // B20R6: ix/iy as volatile members of an 8-byte
-    // frame struct, iy first (obj 116 vs orig 121:
-    // volatile iy homed in the dead params slot
-    // [esp+0x10] -- same slot as res -- so success/
-    // fail tails merged and iz took frame [esp];
-    // orig iy zero/y at frame [esp], ix at [esp+4],
-    // iz register-only, res in params slot, separate
-    // fail tail mov eax,[esp]).  A lone volatile int
-    // fits a dead param slot; an 8-byte aggregate
-    // cannot, so c must frame-home as [esp]=iy /
-    // [esp+4]=ix (sub esp,8), displacing iz from
-    // [esp] and unmerging the tails (+5).  Volatile
-    // members block the scalarisation that collapsed
-    // the plain frame struct in B19R7; iy is still
-    // the rr cell (zero seed, guard returns).
-    struct {
-        volatile int iy;
-        volatile int ix;
-    } c;
-    c.iy = 0;
-    // B18R11: register obj claimant + plain float z
-    // below (orig eax=pool / ecx=id / edx=params live
-    // at the m_2014 load, dying e in esi push/pop,
-    // then ecx=obj; B18R10 int z was 110 vs orig 121,
-    // plain z B18R8 119 -- exactly the push/pop esi
-    // pair short. Register obj is the fourth live
-    // claimant forcing e into esi).
-    CPool004715D0::CObj004715D0 *obj; // B20R4: plain obj (register obj longstanding through int-res R3; dropping claimant may seat dying e in esi push/pop)
-    // B18: checks inside inline Get (obj 123 vs orig
-    // 121). Orig loads id into cx before the pool test,
-    // cmp cx,2000 / movzx, push esi / mov esi,e / test /
-    // pop esi / jz, then obj load+test -- the shape of a
-    // getter whose e temporary dies before the obj load.
-    // B18R12: Get expanded manually in Wrap with a
-    // named register e (orig eax=pool / ecx=id / edx=
-    // params live at the m_2014 load, push esi / mov
-    // esi,e / test / pop esi / jz, then ecx=obj load/
-    // test; B18R11 register obj + inline Get was 119
-    // vs orig 121 -- exactly the push/pop esi pair,
-    // e inside Get took a caller-saved seat).
-    // B19R4: early-return guards with identical
-    // return suffixes (R3 volatile pool/id loads
-    // inert, 119 vs orig 121 -- exactly push/pop
-    // esi around dying e; nested-if form lets e
-    // reuse a caller-saved seat. Separate guards
-    // keep eax=pool/ecx=id/edx=params live at the
-    // m_2014 load so e takes esi; identical
-    // return tails should suffix-merge to the
-    // single orig fail tail).
-    if (!pool || id >= 2000) {
-        return c.iy; /* B19R12: iy cell is the rr slot */
-    }
-    {
-        // B19R2: plain load again (B19 volatile load
-        // inert, 119 vs orig 121 -- still a memory
-        // test / caller-saved seat).
-        et.p = pool->m_2014[id];
-        // B18R13: nested ifs, e test separate from the
-        // obj load/test (orig push esi / mov esi,e /
-        // test esi / pop esi / jz exit, then ecx=obj
-        // load / test / jz; B18R12 manual expansion
-        // with && was 119 vs orig 121 -- exactly the
-        // push/pop esi pair, the && merged the e
-        // temporary into a caller-saved seat).
-        if (!et.p) {
-            return c.iy; /* B19R12: iy cell is the rr slot */
-        }
-        if (!(obj = pool->m_3f54[id])) {
-            return c.iy; /* B19R12: iy cell is the rr slot */
-        }
-        {
-        // B18R4: volatile x/y homed in the frame slots
-        // (orig x->[esp+4], y->[esp] over the rr zero,
-        // z in edx pushed + stored to the params slot,
-        // fstp result->[esp+4] slot; B18R3 plain locals
-        // passed in registers, 112 vs orig 121).
-        // B19R6: coords as volatile INT cells, bit-cast
-        // only at the call (R5 obj passes x/y via fld/
-        // fstp stack materialisation, +sub esp,8; orig
-        // homes x->[esp+4] / y->[esp], then pushes the
-        // raw dwords mov eax,[esp+8] / mov edx,[esp+4]
-        // after push z -- dword pushes, no x87. Volatile
-        // int locals home + reload as dwords; the
-        // *(float*)& cast at the call should push the
-        // reloaded register, not fld/fstp).
-        // B19R7: volatile int x/y locals dropped, the
-        // frame-struct members below take p[2]/p[3]
-        // directly (see B19R7 note at the struct).
-        // B18R9: volatile z too (orig x->[esp+4] /
-        // y->[esp] / z in edx pushed AND stored to the
-        // params slot, fstp result into that slot;
-        // B18R8 plain z was 119 vs orig 121 -- z stayed
-        // in a register, the homed store/reload pair
-        // vanished. All three coords homed is the
-        // orig shape).
-        // B18R10: z as int bitcast local (orig x->
-        // [esp+4] / y->[esp] homed and reloaded as
-        // args, z in edx pushed AND stored to the
-        // params slot, fstp result into that slot;
-        // B18R9 volatile z was 125 vs orig 121, plain
-        // z B18R8 119 -- volatile forces a reload,
-        // plain drops the homing store. An int local
-        // homes to the params slot without the
-        // float reload).
-        // B19R6: z plain int cell too (orig mov edx,
-        // [params+0x10] / push edx-copy / store edx to
-        // the params slot; int z alone was 110 in
-        // B18R10 but that sat under volatile-float x/y
-        // -- all-int cells untried).
-        // B19R7: x/y as int members of a frame-struct
-        // temp, y member first (R6 all-int cells
-        // collapsed obj 119 -> 101 vs orig 121: frame
-        // shrank to one slot, x/y/rr slot-shared and
-        // the success/fail tails merged; the dword
-        // push shape was right but the homing was
-        // lost).  An aggregate temp homes as orig's
-        // two frame slots (y at [esp] over the rr
-        // zero, x at [esp+4], stores in x-then-y
-        // order, dword reload pushes), restoring
-        // sub esp,8; z stays a plain int cell in edx.
-        // Early return of rr inside the guard targets
-        // orig's separate success tail (fstp result
-        // to the params slot, mov eax from there,
-        // add esp,8 / ret) instead of the merged
-        // fstp/mov [esp] tail R6 produced.
-        // B19R8: frame-struct c REVERTED (R7 collapsed
-        // 119 -> 94 vs orig 121: homing lost, tails
-        // merged).  Back to the R5 volatile-float x/y
-        // homing (119, fld/fstp arg materialisation)
-        // but z as a plain INT cell (untried beside
-        // et + pool-before-p: B18R10 int z under
-        // volatile x/y was 110 pre-et).  Orig x->[esp+4]
-        // / y->[esp] homed, z in edx pushed as dword
-        // AND stored to the params slot, x/y reloaded
-        // as dwords for the pushes, fstp result to
-        // the params slot, separate fail tail mov
-        // eax,[esp].  Volatile float x/y force the two
-        // homed slots; int z gives the dword push/
-        // store; rr's slot should be y's slot and
-        // the guard fail tail stays separate.
-        // Expected 94 -> ~119-121.
-        // B19R10: volatile float x/y replaced by the
-        // volatile-int cells at the call below.
-        // B19R9: plain float z restored (R8 int z beside
-        // volatile x/y regressed 119->110, frame/tails
-        // merged; plain float z was the 119 base in R5).
-        // With volatile rr above forcing the separate
-        // fail tail, expected 110 -> ~121.
-        // B19R10: x/y/z as volatile INT cells, bit-cast
-        // only at the call (R9 volatile-float x/y +
-        // plain float z + volatile rr: obj 119 vs orig
-        // 121, args materialised fld/fstp with sub
-        // esp,8 and a merged mov eax,[esp] tail; orig
-        // homes x->[esp+4]/y->[esp], z in edx pushed
-        // AND stored to the params slot, x/y reloaded
-        // as dword pushes, fstp result to the params
-        // slot, separate fail tail).  Volatile-int
-        // cells gave the dword-push shape in R6 but
-        // collapsed to 101 under plain rr (tails
-        // merged, homing lost); beside volatile rr
-        // the two-slot frame + fail tail should hold.
-        // Expected 119 -> ~121.
-        // B19R12: ix/iy assigned here (declared at
-        // the rr slot above; iy overwrites its zero).
-        c.ix = p[2];
-        c.iy = p[3];
-        // B20R2: plain iz + plain res below (volatile
-        // res R14 overshot 116 -> 131 vs orig 121,
-        // iy slot shifted; plain res was 116 with
-        // volatile iz.  Plain iz is the new lever:
-        // orig z in edx pushed + stored to params
-        // slot, no homing reload for z).
-        // B20R3: volatile iz restored + int res
-        // below (plain iz+plain res R2 obj 131 vs
-        // orig 121, same overshoot as volatile
-        // res; plain res with volatile iz was
-        // 116).  An int res cell seeded with iz
-        // should home in the dead params slot
-        // (orig z store there, fstp result over
-        // it, mov eax reload) without the float
-        // res homing that shifted iy.
-        volatile int iz = p[4];
-        // B19R11: separate res temp seeded with z,
-        // assigned the Wrap result (orig z in edx,
-        // mov eax,edx / push eax, x reload eax,
-        // mov [params slot],edx -- a z store into
-        // the result slot interleaved in the push
-        // sequence -- y reload/push, x push, call,
-        // fstp result to that same params slot,
-        // mov eax from it; R10 rr=result slot gave
-        // store+reload z push and merged tails).
-        // Seeding res with z spells that store;
-        // res should home in the dead params slot
-        // while rr.f stays at [esp] for the fail
-        // tail.  Expected 116 -> 121.
-        // B19R12: res passed as the third arg (R11
-        // seeded res with z but passed iz, so obj
-        // stored res to the params slot then reloaded
-        // it for the push; orig mov eax,edx / push
-        // eax, x reload, mov [params slot],edx store
-        // interleaved, y/x pushes, fstp result over
-        // that slot).  Passing res itself should push
-        // the register copy and home res in the
-        // params slot with the separate fail tail
-        // mov eax,[esp] restored.  Expected 116->121.
-        // B19R14: res volatile (R12 plain res seeded
-        // with z and passed as arg3 still obj 116 vs
-        // orig 121; orig mov edx,[edx+0x10] z, mov
-        // eax,edx / push eax, x reload, mov [params
-        // slot],edx store interleaved in the push
-        // sequence, y/x pushes, call, fstp result to
-        // that same params slot, mov eax from it,
-        // separate fail tail mov eax,[esp]).  A
-        // volatile res must home in a slot: the seed
-        // store and the fstp/reload pair cannot fold
-        // into a register-only tail, targeting the
-        // params-slot store + fstp + mov eax reload
-        // (+5).  Expect 116 -> 121.
-        int res = iz; // B20R3: int res cell, see above
-        *(float *)&res = obj->Wrap(*(float *)&c.ix,
-                                   *(float *)&c.iy,
-                                   *(float *)&res);
-        return res;
+    CPool004715D0 *pool = g_004FC438->m_c;
+    unsigned short id = (unsigned short)params[1];
+    float fDistance = 0.0f;
+    if (pool && pool->GetSlotState(id)) {
+        CPool004715D0::CObj004715D0 *obj = pool->GetObject(id);
+        if (obj) {
+            float x = *(float *)&params[2];
+            float y = *(float *)&params[3];
+            float z = *(float *)&params[4];
+            fDistance = obj->Wrap(x, y, z);
         }
     }
-    return c.iy; /* B19R12: iy cell is the rr slot */
+    return *(int *)&fDistance;
 }
 
 // 0x00472fb0 (PAWN native: player time to cells)

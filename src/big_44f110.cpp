@@ -127,7 +127,7 @@ struct RakNetStatistics {
 // is passed only to sequence its load ahead of the
 // * 0.001 in the body; it is otherwise unused.
 static __forceinline double ScaleKbitsReceived(
-    double kbits, unsigned int queueMessages)
+    double kbits, int queueMessages) // B20R10: signed, see below
 {
     (void)queueMessages;
     return kbits * 0.001;
@@ -774,7 +774,29 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * wall), or the cross-argument live range
          * materialises a home slot (+8, like
          * volatile). */
-        unsigned int messagesInQueue;
+        /* B20R10: signedness dose.  B20R8 helper
+         * sequencing was inert (sole cluster still
+         * +0x380: orig mov edi,[esi+0x108] before
+         * mov [esp+0x78],ecx / received-kbits fmul
+         * 0.001, obj staging store first and the
+         * queue load sunk to its push).  Every
+         * recorded lever changed forest position,
+         * qualifiers (const/volatile), or sequencing
+         * (comma/helper); none changed the queue
+         * tree's IL type.  The local and the helper
+         * parameter are now plain int instead of
+         * unsigned int: the load, push and vararg
+         * slot are bit-identical, but the signed
+         * node type is a fresh scheduler tie-break
+         * input at exactly that latency slot (the
+         * const-qualifier precedent, B18R14, proved
+         * such IL flags move this cluster).  Size
+         * should stay 2341; unchanged cluster =
+         * signedness canonicalized too, permuter
+         * wall; a sign-extension instruction would
+         * show as size growth (none expected, the
+         * value is only moved/pushed). */
+        int messagesInQueue;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

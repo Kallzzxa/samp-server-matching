@@ -61545,8 +61545,8 @@ case OP_OpenWrite: {
     break;
   }
 
-  u.aw.nField = 0;
-  u.aw.pKeyInfo = 0;
+  u.aw.pKeyInfo = /* B20R10 chained zero-store: zero in EDX not EDI */
+      (KeyInfo*)(u.aw.nField = 0);
   u.aw.p2 = pOp->p2;
   u.aw.iDb = pOp->p3;
   assert( u.aw.iDb>=0 && u.aw.iDb<db->nDb );
@@ -64778,7 +64778,7 @@ SQLITE_API int sqlite3_blob_open(
       zErr = sqlite3MPrintf(db, sqlite3_errmsg(db));
       v = 0;
     }
-    if( nAttempt>=5 || rc!=SQLITE_SCHEMA ) break; }
+    if( nAttempt>=5 || rc!=SQLITE_SCHEMA ) break; else continue; } /* B20R10 explicit continue: reload pParse before db */
 
   if( rc==SQLITE_ROW ){
     /* The row-record has been opened successfully. Check that the
@@ -71409,8 +71409,8 @@ static void openStatTable(
 #endif
   };
 
+  u8 aCreateTbl[] = {0, 0}; /* B20R10 decl-order swap vs aRoot: reload v before iDb */
   int aRoot[] = {0, 0};
-  u8 aCreateTbl[] = {0, 0};
 
   int i;
   sqlite3 *db = pParse->db;
@@ -91590,7 +91590,7 @@ SQLITE_PRIVATE void sqlite3Update(
   for(j=0, pIdx=pTab->pIndex; pIdx; pIdx=pIdx->pNext, j++){
     int reg; Parse *pp = pParse; /* dose: local copy of pParse */
     if( chngRowid ){
-      reg = pParse->nMem+1; pParse->nMem = reg; /* B20R5 fork: nMem update via reg temp */
+      reg = pp->nMem+1; pp->nMem = reg; /* B20R10 pp alias in both branches: reload pParse before aXRef */
     }else{
       reg = 0;
       for(i=0; i<pIdx->nColumn; i++){

@@ -29,20 +29,29 @@ static __forceinline void Write32W57(CBitW57 *bs, int v)
 {
     bs->Write((char *)&v, 32, 1);
 }
+// B20R10: float Write<T> overload for MoveObject (orig
+// temp copies reload the p slots; int bit-cast args may
+// push dword [slot] / pass &slot instead).
+static __forceinline void Write32W57(CBitW57 *bs, float v)
+{
+    bs->Write((char *)&v, 32, 1);
+}
 
 #pragma pack(push, 1)
 struct CObjW57 {
     char _pad[0x3a];
-    int m_3a;
-    int m_3e;
-    int m_42;
+    float m_3a; // B20R10: float pos fields (Write<float>)
+    float m_3e;
+    float m_42;
     char _pad2[0x96 - 0x46];
     unsigned char m_96;
-    // Int args (w58/smallfuncs41 template): orig arg setup
-    // is mov eax,[slot] / push eax per arg; float args let
-    // VC7.1 push dword [slot] directly (-7 over 7 args).
-    float Method0049D910(int x, int y, int z, int w,
-                         int a, int b, int c);
+    // B20R10: true float signature (matched 0x0049d910
+    // in smallfuncs25 is float(float x7)); orig caller
+    // arg setup is mov reg,[p slot] / push reg per arg,
+    // int bit-cast args let VC7.1 push dword [slot]
+    // directly (-7 over 7 args, obj 699 vs orig 712).
+    float Method0049D910(float x, float y, float z, float w,
+                         float a, float b, float c);
 };
 
 struct CPlayerW57 {
@@ -173,11 +182,11 @@ int Func0047DE70(void *amx, int *params)
     }
     unsigned short id = (unsigned short)params[1];
     CObjW57 *obj = pool->Get(id);
-    // Dword result slot: orig mov [slot],0 before the obj
-    // je, fstp [slot] after the call, fld [slot] at the
-    // end (slot shared with p2).  A float local lets
-    // VC7.1 use xor+mov or keep 0.0 on the x87 stack.
-    int result = 0;
+    // B20R10: float result (orig mov dword [slot],0
+    // before the obj je, fstp [slot] after the call, fld
+    // [slot] at the end, slot shared with p2); the int
+    // result + bit-casts let VC7.1 xor+mov the zero.
+    float result = 0;
     if (obj) {
         if (obj->m_96 & 1) {
             obj->m_96 = obj->m_96 & 0xfe;
@@ -203,20 +212,18 @@ int Func0047DE70(void *amx, int *params)
         Write32W57(&bs, obj->m_3a);
         Write32W57(&bs, obj->m_3e);
         Write32W57(&bs, obj->m_42);
-        Write32W57(&bs, *(int *)&p2);
-        Write32W57(&bs, *(int *)&p3);
-        Write32W57(&bs, *(int *)&p4);
-        Write32W57(&bs, *(int *)&p5);
-        Write32W57(&bs, *(int *)&p6);
-        Write32W57(&bs, *(int *)&p7);
-        Write32W57(&bs, *(int *)&p8);
+        Write32W57(&bs, p2); // B20R10: Write<float> p2..p8
+        Write32W57(&bs, p3);
+        Write32W57(&bs, p4);
+        Write32W57(&bs, p5);
+        Write32W57(&bs, p6);
+        Write32W57(&bs, p7);
+        Write32W57(&bs, p8);
         g_004FC438->Send00493960(g_sz004BE958, &bs, 0xffff, 2);
-        *(float *)&result = obj->Method0049D910(
-            *(int *)&p2, *(int *)&p3, *(int *)&p4,
-            *(int *)&p5, *(int *)&p6, *(int *)&p7,
-            *(int *)&p8);
+        result = obj->Method0049D910(p2, p3, p4, p5, p6, p7,
+                                     p8); // B20R10: float args
     }
-    return (int)(*(float *)&result * g_004BE954);
+    return (int)(result * g_004BE954); // B20R10
 }
 
 // 0x0047e140 (StopObject): only a moving object (flag bit 0)
@@ -276,18 +283,24 @@ int Func0047E390(void *amx, int *params)
     // objPool local first: orig entry loads ecx=m_14
     // (the 0x0046fe30 this) before ebx=m_8.  id local in
     // si across the call (flat params[1] shape was 311,
-    // +4 = ax reload for the getter call).  Pool view is
-    // the W57b duplicate: plain GetSlotState(id) let
-    // VC7.1 prove id<1000 and delete GetPlayer's cmp
-    // si,1000 / jae re-check (obj 292 vs orig 307); the
-    // register slot temp blocks that CSE.
+    // +4 = ax reload for the getter call).
     CPerPlayerObjPoolW57 *objPool =
         (CPerPlayerObjPoolW57 *)g_004FC438->m_14;
-    CPlayerPoolW57b *pool =
-        (CPlayerPoolW57b *)g_004FC438->m_8;
+    CPlayerPoolW57 *pool = g_004FC438->m_8; // B20R10: plain pool
     if (pool) {
         unsigned short id = (unsigned short)params[1];
-        if (pool->GetSlotState(id) && objPool) {
+        // B20R10: slot check takes the raw cast, a
+        // distinct expression from the id local
+        // (EditObject matched shape), so its id<1000
+        // proof does not transfer to GetPlayer(id)
+        // below and the cmp si,1000 / jae re-check
+        // survives (obj 292 vs orig 307; W57b register
+        // slot temp was a no-op negative).  Orig loads
+        // si once: cmp si/movzx eax,si slot test, push
+        // esi for 0x0046fe30, cmp si re-check, movzx
+        // ecx,si player load.
+        if (pool->GetSlotState((unsigned short)params[1]) &&
+            objPool) { // B20R10: raw cast, distinct from id
             unsigned short oid = (unsigned short)params[2];
             CObjW57 *obj = objPool->Method0046FE30(id, oid);
             CPlayerW57 *player = pool->GetPlayer(id);

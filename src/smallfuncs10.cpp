@@ -763,25 +763,33 @@ void CUnk00465EA0::Wrap(int id)
             // load home ECX should carry to the
             // second load, freeing EAX for the movzx
             // index and deleting mov ecx,eax.
-            CElem00465EA0 *e;
-            if (i != (unsigned short)id &&
-                (e = (CElem00465EA0 *)m_pp[i])) {
-                e = m_pp2[i];
-                if (e && (unsigned short)id < 1000 &&
-                    *(unsigned char *)((unsigned short)id +
-                                       (int)e + 0x155)) { // B20R5:
-                    // int-arithmetic flag, id first (B20R4
-                    // id-first pointer form still obj 95 vs
-                    // orig 93, mov ecx,eax excess; pointer
-                    // arithmetic canonicalises e as base
-                    // and seats it in EAX. Two int operands
-                    // with id first should seat movzx
-                    // eax,si as SIB base, e=ecx index+this,
-                    // deleting the mov, as orig
-                    // dl=[eax+ecx+0x155])
-                    e->Helper(id);
-                }
+            // B20R10: continue guards + member GetFlag
+            // (nested-reuse R6 still obj 95 vs orig 93,
+            // e=EAX + mov ecx,eax; orig ecx=m_pp[i],
+            // ecx=m_pp2[i] overwriting it, cmp si,0x3e8,
+            // movzx eax,si, dl=[eax+ecx+0x155], push
+            // esi, call, no mov).  GetFlag was only
+            // tried inside an && chain and CallIfFlag
+            // folded the call in; guards with e named
+            // after the m_pp test and used as this for
+            // both GetFlag (bound+flag) and Helper
+            // should claim ECX for e, freeing EAX (the
+            // dead i index) for movzx eax,si and
+            // deleting mov ecx,eax.  Expect 95 -> 93.
+            if (i == (unsigned short)id) {
+                continue;
             }
+            if (!m_pp[i]) {
+                continue;
+            }
+            CElem00465EA0 *e = m_pp2[i];
+            if (!e) {
+                continue;
+            }
+            if (!e->GetFlag(id)) {
+                continue;
+            }
+            e->Helper(id);
         } while (++i <= highest);
     }
 }
@@ -1317,49 +1325,34 @@ void __stdcall Func00463F80(int id)
             // member flag -- matched sibling 463ff0
             // guard shape minus Helper2 -- should
             // seat e=eax, movzx ecx,bx, mov ecx,eax.
-            if ((unsigned short)i >= 1000) {
-                continue;
+            // B20R10: nested-positive typed-e reuse
+            // transplanted from 0x00465ea0's obj form
+            // (guard int-e + member flag R6 obj 95 vs
+            // orig 97, e=ECX, movzx edx,bx, al flag, no
+            // mov; orig ecx=m_pp[i], eax=m_pp2[i], cmp
+            // bx,0x400, movzx ecx,bx, dl=[ecx+eax+
+            // 0x14dd], push ebx, mov ecx,eax, call).
+            // That exact nested form (one typed e
+            // reused for both pool loads, id-first int
+            // flag) seats e=EAX overwriting the dead
+            // index, movzx ecx,id, dl flag and mov
+            // ecx,eax in 0x00465ea0's obj -- this
+            // function's orig pattern; it was never
+            // tried here (guards/&& chains only), with
+            // the i bound folded into the outer test.
+            // Expect 95 -> 97.
+            CElem00463F80 *e;
+            if ((unsigned short)i < 1000 &&
+                (e = (CElem00463F80 *)
+                         pool->m_pp[(unsigned short)i])) {
+                e = (CElem00463F80 *)
+                        pool->m_pp2[(unsigned short)i];
+                if (e && (unsigned short)id < 1024 &&
+                    *(unsigned char *)((unsigned short)id +
+                                       (int)e + 0x14dd)) {
+                    e->Helper(id);
+                }
             }
-            if (!pool->m_pp[(unsigned short)i]) {
-                continue;
-            }
-            // B20R3: void* e in the guard form (typed
-            // guard R2 obj 96 vs orig 97; orig eax=
-            // m_pp2[i] test / cmp bx,0x400 / ecx=movzx
-            // bx / dl=[ecx+eax+0x14dd] / push ebx /
-            // mov ecx,eax / call).  Void* was only
-            // tried in the && chain (96); in guards
-            // the cast at flag/call breaks e's
-            // this-identity so eax stays its home
-            // and mov ecx,eax materialises (+1).
-            int e = (int)pool->m_pp2[(unsigned short)i]; // B20R4: int e in guard form (void* guard R3, int was chain/Get forms; no this-claim, EAX home, movzx ecx,bx, mov ecx,eax +1)
-            if (!e) {
-                continue;
-            }
-            if ((unsigned short)id >= 1024) {
-                continue;
-            }
-            // B20R6: flag via member subscript on the
-            // cast int e (B20R5 id-first int arithmetic
-            // obj 95 vs orig 97: ecx=m_pp[i], ecx=
-            // m_pp2[i], movzx edx,bx, al=[edx+ecx+
-            // 0x14dd], push ebx, call, no mov; orig
-            // ecx=m_pp[i], eax=m_pp2[i], cmp bx,0x400,
-            // movzx ecx,bx, dl=[ecx+eax+0x14dd], push
-            // ebx, mov ecx,eax, call).  The m_flag
-            // subscript is the matched siblings' form
-            // (0x00465e40/0x00465f00: e=EAX overwriting
-            // the dead index, movzx ecx,id, dl flag,
-            // mov ecx,eax); it was only tried here
-            // with a typed e in guards (B20R2, obj 96)
-            // and in && chains, never with the int e
-            // whose cast breaks the this-claim on ECX.
-            // Expect e=EAX, movzx ecx,bx, dl, +2 mov.
-            if (!((CElem00463F80 *)e)
-                     ->m_flag[(unsigned short)id]) {
-                continue;
-            }
-            ((CElem00463F80 *)e)->Helper(id);
         } while (++i != 1000);
     }
 }

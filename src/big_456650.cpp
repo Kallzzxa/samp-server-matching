@@ -932,8 +932,23 @@ void __stdcall ProcessNetworkPacket(
                     rakPeer->Method004538A0(systemAddress, 1);
                 rakPeer->QueuePacket(packet);
             }
-        }
-        if (flag)
+        } else if (flag) // B20R10: flag-ban as Handle else-if
+            // (obj 2986 vs orig 2989). Orig reaches the
+            // flag test 0x456ead ONLY from Handle==true
+            // (jnz at 0x456afe); every Handle==false exit
+            // bypasses it -- unhandled-id checks jump
+            // straight to the epilogue 0x4571e2 and the
+            // 0x26 packet tail-merges into the shared
+            // QueuePacket at 0x4571db (push esi / jmp).
+            // The sequential if(flag) after the false
+            // block forces a flag test on the false path
+            // too (compiler cannot prove Handle left it
+            // clear) and blocks that QueuePacket tail
+            // merge. Else-if is the orig block layout;
+            // predicted pad/layout reshuffle ~+3 toward
+            // orig, risk inert if VC already cross-jumped
+            // the checks to the return. EH scopes
+            // untouched, funclets stay credited.
             rakPeer->V25(rakPeer->V46(systemAddress), 0xea60);
         return;
     }

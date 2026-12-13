@@ -123,42 +123,43 @@ int Func00474B30(void *amx, int *params)
 // 0x00474b40 (PAWN native: CreateObject)
 int Func00474B40(void *amx, int *params)
 {
-    // Pool local (orig MOV EAX,g / MOV ECX,[EAX+0x14],
-    // ECX held as this through to the call; the CSE form
-    // loaded the pool into EAX instead).
-    CObjPoolW27 *pool = g_004FC438->m_14;
-    // Fix4: early return again, vecs volatile and
-    // declared above the guard.  Fix3 nested-positive
-    // sank the cold return-0 to the end (near jump at
-    // +0xd, obj 224 vs orig 221); the plain early
-    // return matched the whole body but shrink-wrapped
-    // the frame past the null check (218, no ADD ESP
-    // in the cold block; hoisting plain declarations
-    // in fix2 did not stop the sink).  Orig SUB ESP,0x1c
-    // sits before TEST ECX with the cold XOR/ADD/RET
-    // inline under a short JNE: volatile vec locals
-    // should materialise the frame at entry while
-    // emitting nothing before the test, and their
-    // stores keep orig encoding/order after it.
+    // B20R10: pos/rot as vec structs with empty ctors,
+    // constructed before the pool load/guard (orig
+    // SUB ESP,0x1c before TEST ECX, cold XOR/ADD
+    // ESP,0x1c/RET inline under a short JNE; plain
+    // early return matched the body but shrink-
+    // wrapped the frame past the null check, 218 vs
+    // orig 221, and volatile vec declarations R9
+    // fix4 did not stop the sink either -- a ctor
+    // statement above the guard should pin the frame
+    // allocation at entry while emitting no code).
     // Orig frame 0x1c: pos top, rot below, dist/id
-    // coalesced at the bottom (dist home store, then id
-    // dword store/reload in the same slot).
-    volatile int pos[3];
-    volatile int rot[3];
+    // coalesced at the bottom (dist home store, then
+    // id dword store/reload in the same slot).
+    struct VecW27 {
+        VecW27() {}
+        int m[3];
+    };
+    VecW27 pos;
+    VecW27 rot;
     int dist;
     int id;
+    // Pool local (orig MOV EAX,g / MOV ECX,[EAX+0x14],
+    // ECX held as this through to the call; the CSE
+    // form loaded the pool into EAX instead).
+    CObjPoolW27 *pool = g_004FC438->m_14;
     if (!pool) {
         return 0;
     }
-    pos[0] = params[2];
-    pos[1] = params[3];
-    pos[2] = params[4];
-    rot[0] = params[5];
-    rot[1] = params[6];
-    rot[2] = params[7];
+    pos.m[0] = params[2];
+    pos.m[1] = params[3];
+    pos.m[2] = params[4];
+    rot.m[0] = params[5];
+    rot.m[1] = params[6];
+    rot.m[2] = params[7];
     dist = params[8];
-    id = pool->Method00465380(params[1], (void *)pos,
-                              (void *)rot, dist);
+    id = pool->Method00465380(params[1], (void *)pos.m,
+                              (void *)rot.m, dist);
     if ((unsigned short)id != 0xffff) {
         // Ternary flipped (orig CMP CX,2000 / JB to
         // the m_f46280 load, XOR EBP,EBP fallthrough).

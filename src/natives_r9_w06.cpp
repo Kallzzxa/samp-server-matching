@@ -24,19 +24,25 @@ struct CPlayerPoolW6 {
     void *m_24de4[1000];
     CPlayerW6 *m_25d84[1000];
     char m_26d24[1000][25];
-    // >= early-return form (w32 GetPlayerFightingStyle /
-    // w02 GetVehicleModel matched template): with the
-    // unchecked shot-pointer deref after it, orig lays
-    // out cmp ax,1000 / jb load / xor ecx,ecx fallthrough
-    // / jmp join.  The positive if(id<1000) form flipped
-    // to jae over the load with xor after (same size,
-    // byte mismatch at +0x3b).
+    // B20R10: sole caller is Func004710A0 below.  Layout
+    // already exact (cmp ax,1000 / jb load / xor fall-
+    // through / jmp join; positive if flipped to jae),
+    // but the early-return form pinned the result temp
+    // to eax (return-reg coalescing: xor eax / mov eax,
+    // [ecx+eax*4+0x25d84] / lea esi,[eax+0x307f]) while
+    // orig has ecx in all three spots.  Named local p
+    // assigned in both arms drops the return-reg pref-
+    // erence at the assignments, letting p coalesce
+    // with the dead this=ecx (mov ecx,[ecx+eax*4+...]).
     CPlayerW6 *GetPlayer(unsigned short id)
     {
+        CPlayerW6 *p;
         if (id >= 1000) {
-            return 0;
+            p = 0;
+        } else {
+            p = m_25d84[id];
         }
-        return m_25d84[id];
+        return p;
     }
 };
 
@@ -63,8 +69,8 @@ int Func004710A0(void *amx, int *params)
     // lea esi,[eax+0x307f]; orig xor ecx / mov ecx,... /
     // lea esi,[ecx+0x307f]).  The named player local kept
     // the GetPlayer return value pinned in eax; inlining
-    // the deref into shot's initializer frees the
-    // allocator to reuse the dead this=ecx for player.
+    // the deref into shot's initializer alone did not
+    // move it (B20R10: named p inside GetPlayer instead).
     char *shot = g_004FC438->m_8->GetPlayer(params[1])->m_307f;
     if (shot) {
         Helper00403100(amx, params[2], (int *)&cell);
@@ -144,17 +150,19 @@ int Func00471330(void *amx, int *params)
 // and duplicated pop esi (obj 76 vs orig 75).  Sequential
 // early-return guard + register e after the guard flipped
 // to jb over an inline fail block (obj 79, +0xc jb vs
-// orig jae).  Fix4 dose: nested-positive form (lever 2:
-// fail block at end, jae/je forward to it) with register
-// e scoped inside the bound block so push esi sinks past
-// the jae with a single pop; inline g->m_8 twice so pool
-// CSEs into ecx, id stays ax/eax for the imul.
+// orig jae).  Nested-positive + register e still hoisted
+// push esi above the jae (obj 76, +0xc push vs orig jae).
+// B20R10: drop the named/register e entirely -- test the
+// slot load directly in the inner condition.  eax=id
+// (needed for imul), ecx=pool (lea), edx=params, so the
+// load temp is forced to esi, but as a short-lived temp
+// its push/pop should shrink-wrap around load+test past
+// the jae (single pop, je to fail) instead of hoisting.
 int Func00471370(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
     if (id < 1000) {
-        register void *e = g_004FC438->m_8->m_24de4[id];
-        if (e) {
+        if (g_004FC438->m_8->m_24de4[id]) {
             return Helper0046FCB0(amx, params[2],
                                   g_004FC438->m_8->m_26d24[id],
                                   params[3]);

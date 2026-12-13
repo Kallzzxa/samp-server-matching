@@ -746,11 +746,34 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * register-rotation cascade either way --
      * then the -3/frame gap is main-loop
      * allocation, not head shape. */
-    cur = EU(p, 0x1c);
-    if (EU(p, 0x18) != cur) {
-        unsigned int len = p->optimum[cur].PosPrev - cur;
-        *backRes = p->optimum[cur].BackPrev;
-        EU(p, 0x1c) = p->optimum[cur].PosPrev;
+    /* B20R10 (obj 4545 vs orig 4548, -3, /Ob1; frame
+     * sub 0x64 vs orig 0x6c; B20R6 head cluster inert):
+     * early exit in upstream field-mention form, no
+     * cur bind.  Orig loads optimumCurrentIndex once
+     * into ECX (0x48c788), compares optimumEndIndex
+     * against it, derives &optimum[cur] from ECX, and
+     * reloads PosPrev after the *backRes store
+     * (0x48c7a5/0x48c7af) while ECX itself is never
+     * reloaded -- VC CSE of repeated field mentions,
+     * with backRes homed in EDI before the branch
+     * (0x48c78e).  The cur bind gives cur an early
+     * live range the allocator must home, which is
+     * what seats backRes in ESI after the branch and
+     * data in EAX in obj; upstream first assigns cur
+     * in the main-loop for-init.  Removing the bind
+     * (field re-reads at each mention, getter
+     * re-check axis) should reseat backRes/data into
+     * EDI/ESI and restore the staggered pushes,
+     * expected +3 toward 4548.  Risk: VC reloads
+     * EU(p,0x1c) after the *backRes store instead of
+     * CSE-ing it into ECX (overshoot), or the bind
+     * was already free and this is inert like R6 --
+     * then the -3 is pure head scheduling. */
+    if (EU(p, 0x18) != EU(p, 0x1c)) {
+        unsigned int len =
+            p->optimum[EU(p, 0x1c)].PosPrev - EU(p, 0x1c);
+        *backRes = p->optimum[EU(p, 0x1c)].BackPrev;
+        EU(p, 0x1c) = p->optimum[EU(p, 0x1c)].PosPrev;
         return len;
     }
     EU(p, 0x18) = EU(p, 0x1c) = 0;

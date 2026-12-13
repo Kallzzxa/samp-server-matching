@@ -524,8 +524,9 @@ void CUnk004851D0::Wrap()
                     // ecx=this kept, no mov ecx,esi; R6
                     // register byte hoisted the load
                     // above test ah and reloaded ecx).
-                    unsigned char streamed = m_18dd[i];
-                    if (!streamed)
+                    struct { unsigned char b; } streamed; // B20R10: struct streamed mirroring gang B20R5 (orig mov al,[m_18dd+edi] after jp, ecx=this kept; plain uchar hoisted/coalesced, -6 total)
+                    streamed.b = m_18dd[i];
+                    if (!streamed.b)
                         Method00483D20(i);
                 } else if (m_18dd[i]) {
                     Method00483D60(i);
@@ -774,10 +775,10 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // xor eax/mov ax for w; register id took edi
     // and the parameters widened into ebp/ebx,
     // -1 byte).
-    struct { unsigned char b; } bb; // B20R5: struct byte bb (orig mov bl,[b], movzx edi,bl once, byte store from bl; scalar bb forms inert +2, register ushort aa +1)
+    struct { unsigned short a; } aa; // B20R10: aa declared before bb, bb assigned first (orig bl=b, movzx ebp=a, edi=movzx bl, edx=id; bb-first decl +1)
+    struct { unsigned char b; } bb;
     bb.b = b;
     {
-    struct { unsigned short a; } aa; // B21R1: struct aa mirroring struct bb (orig bl=b, movzx ebp=a, edi=movzx bl, edx=id; scalar aa forms widened b into ebp/a into edi, eax=id, +1)
     aa.a = a;
     // B19R8: separate id locals per callback (orig
     // edx=m_2d53 reloaded for call 2, edi=movzx bl,
@@ -1432,8 +1433,8 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
         // fstp, else fstp st0; assignment-in-compare
         // fst before fcom, fld const/fadd st1, and the
         // second compare tail-merged after k==1).
-        float angle = (float)atan2(-local.m_10, local.m_14) *
-                      g422_004BB33C;
+        m_2d21 = (float)atan2(-local.m_10, local.m_14) *
+                 g422_004BB33C; // B20R10: member-only angle, compound else-if below (orig fcom -180, fst m_2d21, jp inline fcom 180, fadd/fsub mem fstp; angle local+goto fld-loaded const/fadd st1, +13)
         // B19R6: assignment in the compare, compound
         // branches (orig fcom const; fst m_2d21; jp
         // to inline second fcom; fadd/fsub mem fstp,
@@ -1475,13 +1476,10 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
         // inline second fcom, fadd mem/fstp; R12
         // <= gave fst before fcom, test ah,0x41,
         // fld const/fadd st1 plus fstp st0, +6).
-        if ((m_2d21 = angle) < g422_004B2700) { // B21R1: sequential if+goto over second compare (orig fcom -180, fst, jp inline fcom 180, fadd/fsub mem fstp, jmp stores; else-if tail-merged second compare past k branches, fld const/fadd st1, +13)
-            m_2d21 = angle + g422_004BB338;
-            goto stores040;
-        }
-        if (angle >= g422_004BB338)
-            m_2d21 = angle - g422_004BB338;
-    stores040:;
+        if (m_2d21 < g422_004B2700)
+            m_2d21 += g422_004BB338;
+        else if (m_2d21 >= g422_004BB338)
+            m_2d21 -= g422_004BB338;
         // B20R3: m_2d09/m_2d0d/Set unconditional after
         // the chain (orig fadd/fsub branches jmp to
         // the stores at +0xd6, else fstp falls into
@@ -1854,7 +1852,7 @@ void CUnk00487550::Wrap422(CPass422 *src)
             // loads unchanged (orig eax=masked byte
             // widening beside ecx=b4/edx=b5; b4-first
             // declaration B20R3 inert same size).
-            register int masked;
+            struct { unsigned char b; } masked; // B20R10: struct masked (orig xor eax/mov al,[m_3] before b4 spill at +0xa4, and eax,0xffffff3f/push before 2nd fstp; register int masked spilled b4 first, same size)
             register int b4;
             register int b5;
             // B20R1: loads interleaved b4/masked/b5
@@ -1870,7 +1868,7 @@ void CUnk00487550::Wrap422(CPass422 *src)
             // statements spilled b4 first at +0xa4,
             // same size inert R1).
             (b4 = m_pass.m_4, b5 = m_pass.m_5,
-             masked = (unsigned char)m_pass.m_3);
+             masked.b = m_pass.m_3);
             // B19R6: masked as int from the byte member
             // (orig xor eax,eax; mov al,[m_3] before
             // the fild slot store, and eax,0xffffff3f
@@ -1898,7 +1896,7 @@ void CUnk00487550::Wrap422(CPass422 *src)
             // past the second fstp, same size).
             m_2d09 = (float)b4; // B20R1: see loads above
             Set422_00484290((m_2d0d = (float)b5,
-                             masked & ~0xc0));
+                             masked.b & ~0xc0));
         }
         // Batch 18 R9: s6 loaded before s8 (orig ax=[m_8]
         // and dx=[m_6] both live across the m_2d55/m_3021
@@ -2212,7 +2210,7 @@ void CUnk00487A50::Wrap422(volatile float a)
             // emitted mov [g],ecx before the fld --
             // float type may keep the bit copy in ecx
             // and sink the store past the push).
-            g422_004FC414 = m_30a8; // B20R5: plain member store before t, no bits temp (orig mov ecx,[m_30a8]; fld; push edi; mov [g],ecx; ftol, edi=t only; bits live across ftol forces ebp push/pop +2, volatile store B19R9 pinned before fld, plain store on rem/y-first plain-zero/t frame untried)
+            // B20R10: plain global store after t below (orig mov ecx,[m_30a8]; fld; push edi; mov [g],ecx; ftol; store-before-t emitted mov [g],ecx before fld at +0xc7, same size)
             // B18R13: plain t (orig edi=t across the bs
             // ctor/writes, ebx=zero reused for remainder;
             // register t plus register zero over-pinned
@@ -2229,7 +2227,8 @@ void CUnk00487A50::Wrap422(volatile float a)
             // frame (orig edi=t, ecx=bits, push edi
             // only; plain t took ebp with extra
             // push/pop and bits took edi, +2).
-            register int t = (int)m_30a8; // B21R1: register t on plain-store frame (orig ecx=bits, edi=t, push edi only, global store before ftol; plain t took ebp with extra push/pop, bits edi, store after ctor lea, +2)
+            register int t = (int)m_30a8;
+            g422_004FC414 = m_30a8; // B20R10: see above
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -2841,11 +2840,11 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // B20R4: zero locals declared in reverse memset
     // order (orig xor reg per memset head; forward
     // declaration B20R3 inert).
-    register int zb7 = 0;
-    register int z58 = 0;
+    register int z58 = 0; // B20R10: zeros declared z58/z4c/zb7, memsets 4c/58/b7 (orig xor edx,xor eax at +0xac, lea ecx,[m_4c] eax stores, xor ecx, lea eax,[m_58] edx stores; reverse decl + 58-first flipped xor order, +4)
     register int z4c = 0;
-    memset(&m_58, z58, 12); // B20R5: m_58 memset first on named-zero frame (orig xor edx,xor eax at +0xac, lea ecx,[m_4c] eax stores, xor ecx, lea eax,[m_58] edx stores; plain 58-first B19R4 flipped, named z58/z4c/zb7 + reverse decl only tried 4c-first B20R3/R4 inert +4)
+    register int zb7 = 0;
     memset(&m_4c, z4c, 12);
+    memset(&m_58, z58, 12);
     memset(m_b7, zb7, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
@@ -3107,8 +3106,7 @@ void CUnk00489790::Wrap()
     // pair still flipped to ebx=zero/edi=neg with
     // byte zeros from bl and mov al,0xff, -3 --
     // pointer type is the untried allocator lever).
-    struct { char b; } neg; // B21R1: struct neg assigned after vec loads (orig or ebx,-1, bl ef stores, edi=zero imm0 byte zeros; scalar char neg promoted to edi=-1, ebx=zero, byte zeros bl, mov al,0xff, -3)
-    void *zero;
+    struct { char b; } neg; // B20R10: zero declared after neg assignment below (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores; zero declared before vec loads flipped pair, -3)
     // B19R10: register neg, literal compares at
     // the tail (orig or ebx,-1; xor edi,edi, imm0
     // byte zeros, bl ef stores, cmp ecx,edi; R9
@@ -3130,8 +3128,8 @@ void CUnk00489790::Wrap()
     // zero/edi=neg, byte zeros from bl, mov al,
     // 0xff, -3 -- assignment order is the untried
     // permutation, declaration order kept).
-    neg.b = -1; // B21R1: struct neg, see decl
-    zero = 0;
+    neg.b = -1;
+    void *zero = 0; // B20R10: see decl above
     // Batch 18: register neg/zero in that order (orig
     // or ebx,-1; xor edi,edi, byte zeros imm0, 0xff
     // stores from bl, cmp ecx,edi; plain locals flipped
@@ -3391,8 +3389,8 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
         // size -- uchar b + pad[3] is the untried
         // frame-slot class vs int v B19R10/R11).
         unsigned char b;
-        char _pad[3];
-    } fr; // B21R1: standalone w below (orig xor ecx/mov cx,[m_64] dword slot store, byte slot below w below bs; fr union w gave mov word [slot],cx, -1)
+        char _pad[7]; // B20R10: 8-byte fr (orig byte lea base+8, w lea base+0xc, bs base+0x10; 4-byte fr sat w/v leas 4 low at +0x69/+0x79, same size)
+    } fr;
     unsigned short w;
     CBit423 bs;
     // Batch 18 R4: fr declared before bs (orig v slot
@@ -3532,7 +3530,7 @@ bool CUnk00489FC0::Wrap(int to, int model)
     // around the callback block, +6 bytes).
     register unsigned char bl = (unsigned char)model;
     bl += 0x18;
-    register unsigned char cl = g423_tab004BF068[bl]; // B20R3: register cl, reused as idx below (orig mov al,[m_82] before push ebx, table byte in al/cl, frame sub 0x230; plain want inert +6 R1)
+    unsigned char cl = g423_tab004BF068[bl]; // B20R10: plain cl reused as idx (orig mov al,[m_82] before push ebx, cl=tab[bl], al=tab2[bl] movzx eax,al, frame sub 0x230; register cl pinned byte home, +6)
     want.b += 0x70;
     if (cl != 0xff && cl != want.b)
         return 0;
@@ -3921,14 +3919,14 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
     // bb/idv/aa declaration B20R3 inert).
     register int aa;
     register int bb;
-    register unsigned short idv; // B21R1: register ushort idv on volatile-id split-assign frame (orig ebx=a, ebp=id cmp bp/movzx eax,bp, edi=b, push ebp; int idv rotated to edi=id cmp di, -6)
+    struct { int i; } idv; // B20R10: struct int idv full-width (orig ebx=a, ebp=id cmp bp, movzx eax,bp at calls, pkt.v/push ebp; ushort idv lost full width, -3; plain int rotated to edi, -6)
     // B20R1: assignment order idv/bb/aa (orig
     // ebx=a, ebp=id cmp bp, edi=b; bb/aa/idv
     // and aa/idv/bb both rotated, -6 bytes).
-    idv = (unsigned short)id;
+    idv.i = id; // B20R10: see decl
     bb = b;
     aa = a;
-    if (idv != 0xffff) {
+    if ((unsigned short)idv.i != 0xffff) {
         // Batch 18 R9: first volatile as well as second
         // (orig both callback pointers through frame
         // slots, tested and reloaded for the calls;
@@ -3984,9 +3982,9 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
         CWrap424 *second = g_004FC438_424->m_4;
         if (!first || !second)
             return;
-        if (!first->Wrap(idv, m_64, aa, bb))
+        if (!first->Wrap((unsigned short)idv.i, m_64, aa, bb))
             return;
-        if (!second->Wrap(idv, m_64, aa, bb))
+        if (!second->Wrap((unsigned short)idv.i, m_64, aa, bb))
             return;
     }
     {
@@ -4017,7 +4015,7 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
         // v slot for the third; late saved written
         // directly was -10 bytes).
         pkt.saved = m_64;
-        pkt.v = idv;
+        pkt.v = idv.i;
         bs.Write((char *)&pkt.v, 0x10, 1);
         pkt.v = 3;
         bs.Write((char *)&pkt.v, 0x20, 1);
@@ -4034,7 +4032,7 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
         bs.Write((char *)&pkt.v, 0x20, 1);
         // Batch 17 R8: id pushed full-width (orig push
         // ebp, the id register).
-        g_004FC438_424->Wrap424(0x4bef6c, &bs, m_64, idv, 2);
+        g_004FC438_424->Wrap424(0x4bef6c, &bs, m_64, idv.i, 2);
     }
 }
 

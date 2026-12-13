@@ -1349,9 +1349,15 @@ struct CUnk00487730 {
     // left arg evaluation of a y/x/z call loads
     // z, then x, then y, matching orig load order;
     // this permutation was untried).
-    __forceinline void Copy00487730(register int y,
-                                    register int x,
-                                    register int z)
+    // B20R10: register dose dropped, plain y/x/z params
+    // (orig loads z/x/y into ECX/EDX/EAX, z pair, push
+    // 0/mov ecx,esi, x/y dest-grouped; register y/x/z
+    // B20R6 colored z=EAX/y=EDI with push 0 ahead of
+    // the z pair, exact size -- plain params were only
+    // tried in z/x/y and x/y/z orders, plain y/x/z
+    // right-to-left evaluation loads z/x/y and should
+    // seat them ecx/edx/eax by evaluation order).
+    __forceinline void Copy00487730(int y, int x, int z)
     {
         // B20R5: x/y stores source-grouped (x pair,
         // then y pair) instead of dest-grouped
@@ -1725,7 +1731,6 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // size -- split live range should seat pid in ecx
     // and its push ahead of mov ecx,this at both
     // sites, no volatile over-pin).
-    unsigned short pid;
     if (flag) {
         // Batch 18 R14: threshold inlined into the compare
         // (orig fld/fmul, arg loads interleaved, fstp to
@@ -1809,7 +1814,17 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // should pin the xor/mov16 in ecx and its push
     // ahead of mov ecx,pool, and the shared claimant
     // should seat site 2's mov ecx between pushes).
-    pid = m_2d53; // B20R6: split assign, above
+    // B20R10: pid decl-init after the flag block, site 2
+    // back to field form below (orig prologue mov
+    // eax,[g]/push ebp, site 1 xor ecx/mov cx,pid/push
+    // ecx/mov ecx,ebp/push ebx, site 2 movzx eax,[esi+
+    // 2d53] field reload; split pid declared before the
+    // flag block and reused at site 2 in B20R6 gave a
+    // frame slot, push ecx at +0x0, 228 vs 224 -- a
+    // short-lived decl-init pid on the register-uid
+    // shape should drop the slot and seat its push
+    // ahead of mov ecx,pool).
+    unsigned short pid = m_2d53;
     pool.Method00467860U(id, pid);
     m_53d[uid]++;
     m_2cc9++;
@@ -1881,7 +1896,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // seat mov ecx,ebx between the pushes).
         (*(CSub00483AA0A *)subA)
             .Method0046ECA0U((unsigned short)uid,
-                             pid); // B20R6: split pid, above
+                             m_2d53); // B20R10: field, above
     }
 }
 
@@ -2669,8 +2684,18 @@ struct CMap00483490 {
     // 229 vs 231).
     // B19R3: volatile root REVERTED (R2 exploded
     // 229 -> 248 vs orig 231; plain root restored).
-    __forceinline void EraseInline(CNode00482A60 *root)
+    // B20R10: head itself is the EraseInline parameter,
+    // root derived inside (orig mov ecx,[esi+4] / mov
+    // ebp,[ecx+4] root, right mov edx,[edi+8]/push edx;
+    // register+split+volatile head local in B20R4-R6
+    // still colored head=EAX and right=EAX at
+    // +0x68/+0x75, exact size -- a parameter claimant
+    // for head should seat it in ecx, and the added
+    // live range may shift right off eax to edx).
+    // Sole caller: ClearInline below.
+    __forceinline void EraseInline(CNode00482A60 *head)
     {
+        CNode00482A60 *root = head->m_parent;
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -2784,12 +2809,8 @@ struct CMap00483490 {
         // colored EAX at +0x68/+0x6b same size --
         // register pointer was untried, register
         // reference in B19R14 colored EAX).
-        register CNode00482A60 *head;
-        // B20R5: volatile head load, same lever as
-        // right above (orig mov ebp,[ecx+4]; register
-        // split plain load B20R4 still colored EAX).
-        head = *(CNode00482A60 *volatile *)&m_head;
-        EraseInline(head->m_parent); // B20R3: above
+        EraseInline(*(CNode00482A60 *volatile *)
+                        &m_head); // B20R10: head param, above
         CNode00482A60 *h;
         h = *(CNode00482A60 *volatile *)&m_head;
         h->m_parent = h;
@@ -3400,7 +3421,16 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // named live range spanning the copy/stores, ebp's
     // first use is the elem offset after the early
     // return, so its push should sink there).
-    unsigned int idx = (unsigned int)id; // B20R2: above
+    // B20R10: register idx declared at its assignment
+    // after the calloc (orig push ebx/esi only, ebp/edi
+    // pushed after the scan, movzx ebp,si widened id;
+    // plain late idx on the member-form shape B20R6
+    // still pushed ebp at +0x1, 209 vs 208 -- register
+    // idx was only tried predeclared in B19R11, where
+    // the early claimant pulled the push up; a late
+    // declaration claimant should seat idx=ebp there
+    // and shrink-wrap its push past the early return).
+    register unsigned int idx = (unsigned int)id;
     CElem00487E90 &elem = *(CElem00487E90 *)(
         (char *)this + idx * 0x21); // B20R6: above
     // Batch 18 R4: strcpy through the buf local (orig
@@ -3841,7 +3871,15 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c,
     // split live range should claim edi at the
     // assignment point, as split forms seated
     // claims at 0x483490).
-    register char *str;
+    // B20R10: plain split str, register dose dropped
+    // (orig push edi/mov edi,s at +0x34 after the clear
+    // loop, no ebp, lea esi,[edx+1] dest walk; split
+    // register str on plain s B20R5 still pushed ebp
+    // there, 199 vs 197 -- the register claimant seats
+    // str in ebp, plain split was untried and should
+    // let first strlen use color str=edi, dropping
+    // the extra push/pop pair).
+    char *str;
     str = s;
     m_1301 = 1;
     m_321 = zero;

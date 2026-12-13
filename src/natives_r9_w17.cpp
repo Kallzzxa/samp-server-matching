@@ -66,7 +66,11 @@ int Func00472CB0(void *amx, int *params)
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            return pool->m_25d84[id]->m_3076;
+            // B20R10: named player local seats EAX
+            // (w14 evidence); direct return temp
+            // took EDX (obj 94/82 vs orig 84/80).
+            CPlayerW17 *player = pool->m_25d84[id];
+            return player->m_3076;
         }
     }
     return 0xffff;
@@ -83,7 +87,11 @@ int Func00472CF0(void *amx, int *params)
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            return pool->m_25d84[id]->m_3078;
+            // B20R10: named player local seats EAX
+            // (w14 evidence); direct return temp
+            // took EDX (obj 94/82 vs orig 84/80).
+            CPlayerW17 *player = pool->m_25d84[id];
+            return player->m_3078;
         }
     }
     return 0xffff;
@@ -106,19 +114,22 @@ int Func00472D30(void *amx, int *params)
     unsigned char slot = (unsigned char)params[2];
     if (slot < 13) {
         CPlayerPoolW17 *pool = g_004FC438->m_8;
-        if ((unsigned short)params[1] < 1000) {
-            register void *e =
-                pool->m_24de4[(unsigned short)params[1]];
-            if (e) {
-                CPlayerW17 *player =
-                    pool->m_25d84[(unsigned short)params[1]];
-                int *cell;
-                Helper00403100(amx, params[3], (int *)&cell);
-                *cell = player->m_3068[slot];
-                Helper00403100(amx, params[4], (int *)&cell);
-                *cell = (short)player->m_3034[slot];
-                return 1;
-            }
+        // B20R10: obj 145 vs orig 146 = cmp-mem fold
+        // of entry test (register hint ignored under
+        // call pressure).  Assignment in flat &&
+        // condition forces mov edx,[..]/test edx,edx
+        // (+1B); accessor dose recorded obj 149.
+        void *e;
+        if ((unsigned short)params[1] < 1000 &&
+            (e = pool->m_24de4[(unsigned short)params[1]])) {
+            CPlayerW17 *player =
+                pool->m_25d84[(unsigned short)params[1]];
+            int *cell;
+            Helper00403100(amx, params[3], (int *)&cell);
+            *cell = player->m_3068[slot];
+            Helper00403100(amx, params[4], (int *)&cell);
+            *cell = (short)player->m_3034[slot];
+            return 1;
         }
     }
     return 0;

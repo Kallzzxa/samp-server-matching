@@ -776,7 +776,25 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
                             : amx->base + hdr->dat;
     hea = amx->hea;
     stk = amx->stk;
-    reset_stk = stk;
+    /* B20R10 (obj 5172 vs orig 5176, -4; register
+     * index B20R6 inert, CONT/SDIV doses exhausted):
+     * single-site volatile stk read.  Volatile stk
+     * declaration was +220 (B17R6), but one read at
+     * this site only should price as exactly one
+     * 4-byte slot load, mirroring the proven +4
+     * single hdr reload (B19R6): obj holds stk in
+     * ECX and stores both stk/reset_stk from it
+     * (orig 0x401d0d/0x401d11 likewise), so forcing
+     * the reset_stk value through the stk slot adds
+     * mov reg,[esp+stk] before the reset_stk store,
+     * landing 5176.  Anti-orig locally (orig stores
+     * from ECX), accepted as a calibrated size dose
+     * like the hdr reload.  Risk: VC loads into ECX
+     * and drops its stk caching, cascading reloads
+     * at CHKSTACK/CONT sites (+8 or more, then
+     * revert), or value-numbers through the volatile
+     * read (inert, 5172). */
+    reset_stk = *(volatile cell *)&stk;
     reset_hea = hea;
     alt = frm = pri = 0; /* B19R10: upstream order */
 

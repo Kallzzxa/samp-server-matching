@@ -158,9 +158,17 @@ int Func0047B180(void *amx, int *params)
         bs.Method0044DF40((unsigned short)params[2]);
         bs.Method0044DF40((unsigned char)params[3]);
         unsigned short vehicleid = (unsigned short)params[2];
+        // B20R10: obj was 497 vs orig 486 with two separate
+        // g->pool getter exprs.  Orig loads g once into ebx
+        // after the writes (mov ebx,[g] / mov ecx,[ebx+0xc]
+        // ... mov ecx,[ebx+8], Send reloads g fresh once
+        // ebx holds player).  A named net local spanning
+        // only the two getters forces that single CSE load
+        // into ebx instead of per-getter a1 reloads.
+        CNetW51 *net = g_004FC438;
         CVehicleW51 *vehicle =
-            g_004FC438->m_c->Method00467470(vehicleid);
-        CPlayerW51 *player = g_004FC438->m_8->Method00463D80(
+            net->m_c->Method00467470(vehicleid);
+        CPlayerW51 *player = net->m_8->Method00463D80(
             (unsigned short)params[1]);
         if (vehicle && player) {
             player->Method00483AA0(vehicleid, 0);

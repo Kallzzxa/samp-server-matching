@@ -164,10 +164,16 @@ int Func00470D90(void *amx, int *params)
 // delete the re-check orig has).
 int Func00470E50(void *amx, int *params)
 {
+    // B20R10: guard via GetSlotState helper (explicit
+    // bound+slot guard obj 60 vs orig 74: VC proved
+    // GetPlayer's bound from the explicit <1000 test
+    // and deleted the re-check block cmp ax,1000/jb/
+    // xor ecx/movzx tail, -14). Helper-form guard
+    // (as matched IsPlayerAdmin) keeps ax live and
+    // GetPlayer's own bound re-check in orig form.
     CPlayerPoolW4 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        return pool->GetPlayer(params[1])->m_2fe9;
+    if (pool->GetSlotState((unsigned short)params[1])) {
+        return pool->GetPlayer((unsigned short)params[1])->m_2fe9;
     }
     return -1;
 }

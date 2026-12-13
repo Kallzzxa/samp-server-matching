@@ -176,7 +176,28 @@ char *Func00468C80(const char *s, const char *sub)
         // named value should seat DL once at the
         // outer top as orig first=helper(*sub),
         // scan cmp al,dl, dropping the excess byte.
-        register char subc = (char)Helper00468C60_19(*sub); // B20R4: register subc (named subc R3 inert 153/152; hint claims DL home, scan cmp al,dl)
+        // B20R10: (unsigned char) casts on the LEFT
+        // helper args only (subc init here, inner
+        // p[q - sub] below; obj 153 vs orig 152, je
+        // disp +1). Orig left args are xor eax /
+        // mov al,[ebp] / push eax (outer), xor eax /
+        // mov al,[esi] / push eax (peel, generated
+        // from the inner left arg), xor eax / mov
+        // al,[edi+ecx] / push eax (inner), while
+        // the right/scan args are plain push ecx
+        // (cached cl) and push edx (preloaded dl).
+        // Matched twin 468d50 proved plain deref
+        // args zero-extend into a scratch register
+        // (xor ecx/mov cl/push ecx) and only the
+        // (unsigned char) cast form takes the eax
+        // path; casts were last tried B18R4 on the
+        // pre-twin base, never on this twin +
+        // subc/q/d claimant base. Expected the
+        // eax-path left args to drop the excess
+        // byte, 153 -> 152, scan/inner-right
+        // push ecx/edx unchanged.
+        register char subc =
+            (char)Helper00468C60_19((unsigned char)*sub);
         while ((char)Helper00468C60_19(*p) != subc) {
             p++;
             if (!*p)
@@ -196,8 +217,9 @@ char *Func00468C80(const char *s, const char *sub)
         // the peel helper(*p) call, forcing the orig
         // helper(*sub) re-call. Expected 153 -> 152.
         register char d;
-        while ((d = (char)Helper00468C60_19(p[q - sub])) ==
-               (char)Helper00468C60_19(*q)) {
+        while ((d = (char)Helper00468C60_19(
+                    (unsigned char)p[q - sub])) ==
+               (char)Helper00468C60_19(*q)) { // B20R10: see subc
             q++;
             if (!*q)
                 return (char *)p;
@@ -735,7 +757,23 @@ struct CUnk0049B060 : CUnk0049B000 {
         // instead of body assignments m_4 then m_0
         // should flip which arg the scheduler loads
         // into eax first. Expected size unchanged.
-        CPair0049B060 t = { a, b };
+        // B20R10: local pair assignments reversed,
+        // m_0=a then m_4=b (aggregate t={a,b} R6
+        // exact size 144 but loads b->ecx / a->eax
+        // and stores before the EH ecx reload;
+        // orig loads b->eax, a->edx, EH->[esp+0x20]
+        // into ecx, then stores m_2c/m_28/vptr.
+        // R5 assignments m_4=b then m_0=a gave
+        // edx=b / eax=a). Assigning a first should
+        // seat a in edx (second store) and b in
+        // eax (first store), leaving ecx free for
+        // the EH load ahead of the stores; the
+        // m_28=t copy keeps orig store order.
+        // Expected size unchanged, +0x68.. loads
+        // to orig eax/edx/ecx.
+        CPair0049B060 t;
+        t.m_0 = a;
+        t.m_4 = b;
         m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store

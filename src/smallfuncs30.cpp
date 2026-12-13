@@ -1613,14 +1613,27 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         register int cached;
         found = index;
         cached = index;
-        for (; index < m_8; ++index) {
-            if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
-                if (found < *cnt) {
-                    *out = m_33c[index].m_id;
+        // B20R10: guard + do-while instead of for (volatile
+        // found + cached mirror R6 obj 212 vs orig 213).
+        // Orig pre-check is cmp word [ecx+8],di / mov
+        // slot,ebx / jbe exit with the found slot store
+        // before the branch, then xor edx / lea esp,[esp]
+        // alignment and a signed tail cmp edi,eax / jl.
+        // The explicit guard keeps that pre-check shape
+        // (found/cached already seeded above it) and the
+        // do-while tail is the ++index < m_8 test; the
+        // for form may have folded the pre-check one
+        // byte shorter.
+        if (index < m_8) {
+            do {
+                if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
+                    if (found < *cnt) {
+                        *out = m_33c[index].m_id;
+                    }
+                    ++out;
+                    cached = ++found;
                 }
-                ++out;
-                cached = ++found;
-            }
+            } while (++index < m_8);
         }
         *cnt = (unsigned short)cached;
         return 0;
@@ -2434,19 +2447,36 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // to edi, and plain f0/f3 -- which seated the
         // ebp shuttle only while a6/a7/vtable occupied
         // edi/esi/ebx -- claim edx/eax mov+push, -2).
+        // B20R10: explicit register shuttle declared
+        // first, tail/head pushes routed through it
+        // (register idd + plain f0/f3 R6 obj 176 vs
+        // orig 174, prefix +0x7 obj push ebp vs orig
+        // push esi: compiler shuttle seated ebp as a
+        // fourth callee-saved reg).  Orig set is edi
+        // shuttle / ebx=a6+bx word / esi vtable /
+        // edx=[a2] / eax=[a2+0xc].  A named register
+        // shuttle declared before f0/f3/idd should
+        // claim edi first in allocator order, leaving
+        // ebx for idd and esi for the vtable, dropping
+        // the ebp push/pop (-2 -> 174).  Else branch
+        // keeps the plain form (orig eax shuttle there).
+        register int sh;
         int f0;
         int f3;
         register unsigned int idd;
         return V21(*(volatile int *)&a1,
                    (f3 = ((CArg00451910 *)a2)->m_c),
                    (f0 = ((CArg00451910 *)a2)->m_0),
-                   *(volatile int *)&a3, *(volatile int *)&a4,
-                   *(volatile int *)&a5,
+                   (sh = *(volatile int *)&a3),
+                   (sh = *(volatile int *)&a4),
+                   (sh = *(volatile int *)&a5),
                    CId30((idd = a6),
                          *(volatile unsigned short *)&a7),
-                   *(volatile int *)&a8, *(volatile int *)&a9,
-                   *(volatile int *)&a10, *(volatile int *)&a11,
-                   *(volatile int *)&a12);
+                   (sh = *(volatile int *)&a8),
+                   (sh = *(volatile int *)&a9),
+                   (sh = *(volatile int *)&a10),
+                   (sh = *(volatile int *)&a11),
+                   (sh = *(volatile int *)&a12));
     }
     {
         // B18R7: mapping re-derived counting pushes: id=

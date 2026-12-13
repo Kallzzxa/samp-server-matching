@@ -249,7 +249,16 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // param-order; in the current shape a register count
     // should seat edi and trim the slot traffic).
     int state; // B20R5: state/count decl swapped, see above
-    register int count;
+    // B20R10: count plain slot + r plain eax local below
+    // (obj 345 vs orig 333, printvalue reloc +0xf0 vs orig
+    // +0xea; orig count is a frame slot stored/reloaded at
+    // case-1/max/return and r never leaves eax -- cmp -1/
+    // test/cmp 1 on the return value. Ours inverted both:
+    // register count claims a callee-saved home, rs.r slot
+    // pays store+reload per switch compare. Plain pair
+    // was only tried pre-switch; in current shape count
+    // must spill around the &width edi setup = orig slot)
+    int count;
     count = 0;
     state = 0;
     // B19R3: p/i scoped to no-params branch (orig esi=cells
@@ -278,9 +287,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
             }
         }
     } else if (*cells) {
-        struct { int r; } rs; // B19R6: r struct slot (obj frame
-#define r rs.r                // sub 78 vs orig 7c; third slot
-                              // below buf, reload per compare)
+        int r; // B20R10: plain r (see count note above)
         do { // B19R2: cells param walk (orig ebp), no p copy
             ch = (char)*cells;
             r = Helper00403D30_37A(ch, &state, &sign, &fill,
@@ -304,7 +311,6 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
             }
             cells++;
         } while (*cells);
-#undef r
     }
     return count; // B18R8: orig returns count (edi 0) on both paths
 }
@@ -760,7 +766,17 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
 // (packed or unpacked) into dst cells at char offset; src in eax,
 // dst in ecx, offset in edx, length on stack in orig. Returns 0.
 static int Func00405F6037B(int *dst, int *src,
-                           register int length, // B20R6: register
+                           int length, // B20R10: register length
+    // + register nmask both stripped (obj 403 vs orig 401,
+    // prefix +0x3 push ebx vs orig push ebp/mov ebp,length;
+    // register hints claim ebx first callee-saved seat and
+    // push it at entry, orig ebp=length/esi=src/edi=dst
+    // with ebx=~mask pushed late in the packed branch.
+    // Plain pair untried: pre-R3 plain length had scoped
+    // nmask, R4 hoisted register nmask. Upstream has no
+    // register keywords; natural allocator should seat
+    // length ebp and defer the ebx push)
+    // B20R6: register
     // dst/src params REVERTED (B20R5 flipped the static
     // convention to eax=offset/ecx=src/edx=dst with push
     // ebx at entry, obj 403 vs orig 401 cmp [edi]; orig
@@ -807,7 +823,8 @@ static int Func00405F6037B(int *dst, int *src,
     int mask;
     int keep;
     int v;
-    register int nmask; // B20R4: hoisted register nmask (orig
+    int nmask; // B20R10: plain (see signature note)
+    // B20R4: hoisted register nmask (orig
     // ebx=~mask pushed late in packed branch, ebp=length at
     // entry; scoped plain nmask + register length param
     // B20R3 still mismatch, pre-B20R3 obj 403 vs orig 401
@@ -1083,12 +1100,16 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
         // shr ebx,2 / lea eax,[edx+ebx*4], mov edx,edi; B20R3
         // cnt/dst temps only, still mismatch, pre-B20R3
         // same-size diff +0x137 shr/push first).
-        { int cntCall = count;
-          int *dstCall = dst;
-          int *srcCall = src + ((unsigned int)start >> 2);
-          int doneCall = done;
-          result = Func00405F6037B(dstCall, srcCall,
-                                     cntCall, doneCall); }
+        // B20R10: direct call, temps dropped (obj 394 vs
+        // orig 386, pack reloc +0x149 vs orig +0x145; the
+        // R3/R4 four-temp materialisation grew the setup
+        // +8 -- pre-temp direct form was same-size with
+        // shr/push order swapped. Volatile src R6 is new
+        // since: its slot reload should now seat lea
+        // eax,[edx+ebx*4] after push count as orig)
+        result = Func00405F6037B(dst,
+                                 src + ((unsigned int)start >> 2),
+                                 count, done);
         // B19R4: twin tail suffixes in both arms (obj +1,
         // prefix push ebx vs orig push ebp; identical return
         // suffixes cross-jump-merge per R4 lever and let
@@ -2794,7 +2815,8 @@ void CUnk0044FAE0::Method(CUnk0044FAE0 *other)
 
 // ---- 0x004519c0 (ban-list add, thiscall ret 8) ----
 extern int Helper0044E910_37E();            // tick count
-extern __declspec(align(1)) char g_sz004BAA98[10]; // exempt name
+extern char g_sz004BAA98[]; // exempt name, unknown size
+// B20R10: align(1)[10] decl dropped (see memcmp note)
 
 struct CMutex37E {
     char _pad[0x18];
@@ -2896,20 +2918,17 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // edi,0x4baa98 / mov esi,ebx / mov ecx,10 / xor eax /
     // repe cmpsb). Materialising exempt first should seat
     // edi=global ahead of the ecx=10 setup.
-    { register const char *exempt = g_sz004BAA98; // B20R4:
-      // register exempt (B20R3 named pointer still mismatch,
-      // pre-B20R3 obj 390 vs orig 386, prefix +0x1a mov ecx,10
-      // vs orig mov edi,0x4baa98/mov esi,ebx/mov ecx,10/xor
-      // eax/repe cmpsb; register hint should claim edi for
-      // the exempt pointer ahead of the ecx=10 setup)
-      if (memcmp(name, exempt, sizeof(g_sz004BAA98)) == 0)
-        // B20R6: name-first + direct ==0 (B20R5 swap still
-        // cmpsw ecx=5, obj 390 vs orig 386; orig esi=ebx
-        // =name / edi=global is memcmp(name,exempt) order,
-        // and direct ==0 is the repe cmpsb ecx=10 intrinsic
-        // form, cf. smallfuncs43 memcmp ==0; !memcmp chose
-        // cmpsw)
-        return; }
+    // B20R10: direct global, literal size, unknown-size
+    // extern decl above (obj 390 vs orig 386, prefix +0x1a
+    // mov ecx,10 vs orig mov edi,0x4baa98/mov esi,ebx/mov
+    // ecx,10/xor eax/repe cmpsb; every form through the
+    // align(1)[10] decl -- sizeof, exempt local, register
+    // exempt -- chose repe cmpsw ecx=5. Removing the
+    // known size/alignment from the decl leaves only the
+    // constant 10, so the intrinsic should fall back to
+    // cmpsb ecx=10 with edi=global/esi=name as orig)
+    if (memcmp(name, g_sz004BAA98, 10) == 0)
+        return;
     if (!name || !*name)
         return;
     if (strlen(name) > 0xf)

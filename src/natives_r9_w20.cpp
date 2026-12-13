@@ -81,8 +81,20 @@ int Func004732A0(void *amx, int *params)
     }
     if ((unsigned short)params[1] < 2000 &&
         (veh = g_004FC438->m_c->m_3f54[(unsigned short)params[1]])) {
-        int *cell;
-        Helper00403100(amx, params[2], (int *)&cell);
+        // B20R10: angle+cell in one frame struct (orig
+        // angle [esp+4] below cell [esp+8], fst angle /
+        // fcomp 0 / fld reload before fnstsw, fadd on
+        // the stacked value to the shared fstp; the
+        // standalone slot struct R9 fix4 was seen
+        // through as a plain local, obj 241 vs orig
+        // 237 -- angle must be a member of the frame
+        // that also holds the address-taken cell, as
+        // pkt.m_12 is in smallfuncs40).
+        struct FrameW20 {
+            float angle;
+            int *cell;
+        } frame;
+        Helper00403100(amx, params[2], (int *)&frame.cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps
@@ -92,7 +104,7 @@ int Func004732A0(void *amx, int *params)
         // duplicated the fstp in the fadd arm, obj 241
         // vs orig 237, prefix exact to the jae disp).
         if (veh->m_1c == g_004B2700 && veh->m_20 == g_004B2700) {
-            *cell = *(int *)&veh->m_92;
+            *frame.cell = *(int *)&veh->m_92;
         } else {
             // R9 fix4: angle through a reference alias to a
             // struct member (smallfuncs40 vehicle-sync angle
@@ -106,18 +118,14 @@ int Func004732A0(void *amx, int *params)
             // one extra 4-byte x87 fld/fstp in the adjust
             // block (fnstsw scheduled before the reload,
             // as direct-field access did in smallfuncs40).
-            struct CAngleW20 {
-                float m_0;
-            };
-            CAngleW20 slot;
-            float &angle = slot.m_0;
+            float &angle = frame.angle;
             angle = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
             if (angle < g_004B2700)
                 angle += g_004BB338;
             else if (angle >= g_004BB338)
                 angle -= g_004BB338;
-            *cell = *(int *)&slot.m_0;
+            *frame.cell = *(int *)&frame.angle;
         }
         return 1;
     }

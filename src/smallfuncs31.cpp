@@ -1059,8 +1059,22 @@ void CUnk0045D840::Wrap()
     // claimant strength: esi=self-then-e as
     // orig, forcing head/pp into ebx (+2)
     // without tail's extra seat.
-    register CUnk0045D840 *self = this;
     CQueue0045D840 q;
+    // B20R10: register self declared after q (obj 249
+    // vs orig 251, no ebx: edi=head/pp, ebp=cap then
+    // i, esi=e, self stack-homed or merged; every
+    // claimant form with self born before q R12-R14/
+    // B20R2-R6 kept 249 or overshot 262).  Orig homes
+    // this on the stack before the q ctor -- mov
+    // esi,ecx / mov [esp+0x10],esi / call ctor, esi
+    // then reused for e, Release ecx reloaded from
+    // the slot -- with ebx=head then pp.  Birthing
+    // self after q forces this to be saved across
+    // the ctor call in its stack slot as orig,
+    // freeing the register self was merged into so
+    // head/pp seat ebx (push/pop ebx +2 -> 251).
+    // EH scope unchanged (q only; self is POD).
+    register CUnk0045D840 *self = this;
     q.Method0044E2A0(self->m_10);
     cap = q.m_c;
     head = q.m_4;
@@ -1838,8 +1852,7 @@ struct CUnk00463C60 {
 // ebx/ebp/esi/edi as orig mov edi,[esp+0x20] / xor
 // esi,esi.  Top-level volatile is unmangled, row
 // unchanged.
-unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
-                                 int len,
+unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
                                  unsigned char *dst, int *out)
 {
     // R9: register src alias + register i, pad back to
@@ -1908,20 +1921,24 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // the +1 back to 254.  Volatile src kept (inert
     // R9, unmangled); types/order unchanged.
     CLocal00463B50 ctx;
-    volatile unsigned char hdr; // B20R5: volatile hdr (register o R4, 253/254; orig hdr homed [esp+0x20] and cmp cl,[esp+0x20], forced store/reload targets +1)
-    // B20R6: claimants declared l/i/s in orig push
-    // order, i zeroed after the s load (obj 253 vs
-    // orig 254, rotation ebp=src/edi=i-then-pad/
-    // esi=len-then-out vs orig edi=src/esi=i-then-
-    // pad/ebp=len-then-out, ebx=this/dst both; s
-    // declared first seated ebp and its load hoisted
-    // above the pushes).  Declaring l then i then s
-    // maps claimants to ebp/esi/edi as orig, while
-    // s=src before i=0 keeps orig init order mov
-    // edi,[esp+0x20] / xor esi,esi / cmp edi,esi.
-    register int l;
-    register int i;
-    unsigned char *s = src;
+    // B20R10: twin-mirror direct parameters, alias
+    // scaffolding dropped (B20R6 l/i/s claimant
+    // order dropped obj 253 -> 251 vs orig 254;
+    // s-first alias form was 253, rotation ebp=src/
+    // edi=i-then-pad/esi=len-then-out vs orig edi=
+    // src/esi=i-then-pad/ebp=len-then-out, ebx=
+    // this/dst both).  The matched encrypt twin
+    // 0x00463b50 in this TU uses plain ctx/pad/i
+    // locals, an hdr local born at its assignment,
+    // and src/len/dst/out parameters directly -- no
+    // s/l/d/o aliases, no register/volatile hints
+    // -- and the allocator seats its homes itself.
+    // Mirror that form: plain pad/i after ctx, hdr
+    // born at dst[0] below, parameters direct, so
+    // edi=src / esi=i then pad / ebp=len then out
+    // seat as orig (+3 back to 254).
+    unsigned char pad;
+    int i;
     i = 0;
     // B19R12: half dose -- register hint on i only
     // (R11 all-plain overshot down 255 -> 253 vs orig
@@ -1961,7 +1978,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // B18R13: REVERT B18R12 split null check (255 ->
     // 266 vs orig 254, regression): combined condition
     // restored, B18R11 form.
-    if (!s || (l = len) < 8 || l % 8 != 0) {
+    if (!src || len < 8 || len % 8 != 0) {
         // B19R1: explicit unsigned char return casts
         // (obj 255 vs orig 254, entry mov scheduled
         // before push esi; orig mov al,1 in both copy
@@ -1970,8 +1987,8 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
         // materialise xor/inc eax, +1 in one tail).
         return (unsigned char)0;
     }
-    for (; i < l; i += 8) {
-        this->Method004639C0(&s[i], &s[i + 4]); /* B19R10 */
+    for (; i < len; i += 8) {
+        this->Method004639C0(&src[i], &src[i + 4]);
     }
     // B18R11: named dst alias taken after the decrypt
     // loop (orig mov ebx,[esp+0x28] dst / mov al,[ebx]
@@ -1984,8 +2001,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // R10 255 form, d claimant after the loop is
     // untried and should materialise the +1 byte,
     // orig ebx=dst through hdr/pad/copy arms).
-    register unsigned char *d = dst;
-    hdr = d[0];
+    unsigned char hdr = dst[0]; /* B20R10: born here, twin form */
     // B19R9: pad as its own register local, i dead
     // after the decrypt loop (obj xor ecx,ecx / mov
     // cl,[ebx+1] / and ecx,0xf / mov edi,ecx widening
@@ -2007,8 +2023,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // Register int pad was R9, narrowed plain
     // pad R10; register unsigned char pad is
     // the untried combination, targeting +1.
-    register unsigned char pad =
-        (unsigned char)(d[1] & 0xf);
+    pad = (unsigned char)(dst[1] & 0xf); /* B20R10 */
     // B18R14: pad narrowed through unsigned char
     // (orig mov al,[ebx+1] / and al,0xf / movzx
     // esi,al; B18R13 combined-check form was 255
@@ -2029,7 +2044,6 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // excess); a named register alias mirroring the
     // d=dst alias above should seat ebp=out once and
     // shorten the copy-arm reloads (-1 -> 254).
-    register int *o = out; // B20R4: register o in register-d/pad context (plain o through R3 253/254; ebp=len->out succession claimant for +1 byte)
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /
@@ -2046,10 +2060,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
         // the length is built from the outLen value in
         // eax, not recomputed from len; B18R6 len-1+i
         // direct was 257 vs orig 254).
-        l -= pad; /* B19R9 */
-        int outLen = l - 2;
-        *o = outLen; /* B19R8: store through alias */
-        ctx.Method0044E170(s + 1, outLen + pad + 1); /* B19R9 */
+        len -= pad; /* B20R10 */
+        int outLen = len - 2;
+        *out = outLen;
+        ctx.Method0044E170(src + 1, outLen + pad + 1);
     }
     // B18R10: no h local, header check inline (orig
     // mov al,[ctx.m_8] / mov cl,al / shl cl,4 / xor
@@ -2060,11 +2074,11 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
                          (unsigned char)ctx.m_8) != hdr) {
         return 0;
     }
-    if (s == d) {
-        Helper004A0850(d, s + pad + 2, *o); /* B19R9 */
+    if (src == dst) {
+        Helper004A0850(dst, src + pad + 2, *out); /* B20R10 */
         return (unsigned char)1;
     }
-    memcpy(d, s + pad + 2, *o); /* B19R9 */
+    memcpy(dst, src + pad + 2, *out);
     return (unsigned char)1;
 }
 

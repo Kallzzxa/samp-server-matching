@@ -64,12 +64,14 @@ int Func004819E0(void *amx, int *params)
 }
 
 // 0x00481a20 (db_field_name)
-// fix4 dose: explicit return 0 after bad-idx set-empty
-// (was fallthrough to final return; obj -2). Orig has
-// duplicated xor/pop/ret after log + final epilogue
-// shared by !verbose je and bad-idx fallthrough;
-// extra return statement may stop tail-merge of the
-// log-branch return into a 2B jmp to final epilogue.
+// B20R10 dose: goto-encoded CFG matching orig layout
+// exactly -- !verbose je jumps forward to the final
+// epilogue shared with bad-idx fallthrough, while the
+// log branch falls through to its own duplicated
+// xor/pop/ret. All if/else-if return shapes (fix1-4)
+// cross-jumped the log epilogue into a 2B jmp (obj -2);
+// an explicit label target may keep the two epilogues
+// distinct in block layout.
 int Func00481A20(void *amx, int *params)
 {
     int id = params[1];
@@ -87,17 +89,20 @@ int Func00481A20(void *amx, int *params)
             return 1;
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
-        return 0;
-    } else if (g_004FC464) {
+    } else {
+        if (!g_004FC464) {
+            goto done;
+        }
         Helper00491FA0(g_sz004BEB90, id);
         return 0;
     }
+done:
     return 0;
 }
 
 // 0x00481ac0 (db_get_field)
-// fix4 dose: same explicit bad-idx return 0 as
-// db_field_name above (obj -2, duplicated log epilogue).
+// B20R10 dose: same goto-encoded CFG as db_field_name
+// above (obj -2, duplicated log epilogue in orig).
 int Func00481AC0(void *amx, int *params)
 {
     int id = params[1];
@@ -115,11 +120,14 @@ int Func00481AC0(void *amx, int *params)
             return 1;
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
-        return 0;
-    } else if (g_004FC464) {
+    } else {
+        if (!g_004FC464) {
+            goto done;
+        }
         Helper00491FA0(g_sz004BEBC4, id);
         return 0;
     }
+done:
     return 0;
 }
 

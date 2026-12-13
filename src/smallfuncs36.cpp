@@ -1478,6 +1478,26 @@ extern "C" void _ReadWriteBarrier(void);
 // mov esi,[ebp+8] / mov [ebp-0x20],ebx.  Mangling
 // unchanged (register not mangled, volatile ptr
 // RAX kept); EH shape unchanged.
+// B20R10: prolog (result = est; flag = 0) moved into a
+// forceinline helper taking result/flag by reference.
+// Barrier, slot-order decls, comma chain, volatile
+// params/result, register hints on est/pExcept/pCatch,
+// optimize a/w/t-off and the frame-struct form are all
+// recorded inert (452B, obj mov edi,[ebp+0xc] / mov
+// esi,[ebp+8] ahead of mov ebx,ecx at +0xd); an inline
+// instance boundary around the ebx claim is the untried
+// axis -- the edi/esi param loads belong to statements
+// after the helper call and should no longer hoist
+// above mov ebx,ecx / mov [ebp-0x20],ebx / and dword
+// [ebp-0x48],0 (orig order).  Mangling/EH unchanged;
+// risk __forceinline outlined (then a real call, revert).
+static __forceinline void Init974D(void *est, void *&result,
+                                   int &flag) // B20R10
+{
+    result = est;
+    flag = 0;
+}
+
 __declspec(noinline) static void *Func004A974D(
     register void *volatile est, void *dummyEdx,
     CExcept36 *pExcept,
@@ -1500,7 +1520,8 @@ __declspec(noinline) static void *Func004A974D(
     // 452 B span restored; prolog rotation (orig mov
     // ebx,ecx before mov edi,[ebp+0xc] / mov
     // esi,[ebp+8]) is the open question for CI.
-    register void *result = est;
+    void *result; // B20R10: register hint dropped (result
+    // is bound by reference in Init974D above)
     CExcept36 *excTmp;
     int excFlag;
     void *savedCatch;
@@ -1509,7 +1530,7 @@ __declspec(noinline) static void *Func004A974D(
     int saved80;
     int flag;
     CFrameInfo974D frameBuf;
-    flag = 0;
+    Init974D(est, result, flag); // B20R10
     savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo =
         Helper004A165A((void *)&frameBuf, pExcept->m_18);

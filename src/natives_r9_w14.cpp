@@ -40,7 +40,10 @@ struct CPlayerW14 {
         // pin fmul g_004BE490 / fmul g_004BE48C /
         // fadd g_004BE48C order (round 3 dose, kept).
         float t = (float)(m_1d & 0x3f) * g_004BE490;
-        return t * g_004BE48C + g_004BE48C;
+        // B20R10: compound *= then + (was t*c+c, which
+        // reassociated to fadd/fadd); pin fmul/fadd.
+        t *= g_004BE48C;
+        return t + g_004BE48C;
     }
 };
 #pragma pack(pop)
@@ -145,11 +148,15 @@ int Func004723E0(void *amx, int *params)
 // 0x004724a0 (PAWN native: GetPlayerCameraMode)
 int Func004724A0(void *amx, int *params)
 {
-    CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (pool &&
-        pool->GetSlotState((unsigned short)params[1])) {
+    // B20R10: net local, pool unnamed CSE temp in ECX
+    // dying at the player load so player reuses ECX
+    // (named pool local seated player in EAX, R2/R4);
+    // a1 g-load kept via the net local.
+    CNetW14 *net = g_004FC438;
+    if (net->m_8 &&
+        net->m_8->GetSlotState((unsigned short)params[1])) {
         CPlayerW14 *player =
-            pool->GetPlayer((unsigned short)params[1]);
+            net->m_8->GetPlayer((unsigned short)params[1]);
         if (player) {
             return player->GetModeW14();
         }
@@ -161,11 +168,11 @@ int Func004724A0(void *amx, int *params)
 int Func004724F0(void *amx, int *params)
 {
     float f = 0.0f;
-    CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (pool &&
-        pool->GetSlotState((unsigned short)params[1])) {
+    CNetW14 *net = g_004FC438; // B20R10: see 0x4724a0
+    if (net->m_8 &&
+        net->m_8->GetSlotState((unsigned short)params[1])) {
         CPlayerW14 *player =
-            pool->GetPlayer((unsigned short)params[1]);
+            net->m_8->GetPlayer((unsigned short)params[1]);
         if (player) {
             f = player->GetAspectW14();
         }
@@ -177,11 +184,11 @@ int Func004724F0(void *amx, int *params)
 int Func00472560(void *amx, int *params)
 {
     float f = 0.0f;
-    CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (pool &&
-        pool->GetSlotState((unsigned short)params[1])) {
+    CNetW14 *net = g_004FC438; // B20R10: see 0x4724a0
+    if (net->m_8 &&
+        net->m_8->GetSlotState((unsigned short)params[1])) {
         CPlayerW14 *player =
-            pool->GetPlayer((unsigned short)params[1]);
+            net->m_8->GetPlayer((unsigned short)params[1]);
         if (player) {
             f = player->GetZoomW14();
         }

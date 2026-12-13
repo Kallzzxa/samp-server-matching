@@ -504,33 +504,35 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // an unsigned greater-than against the ebx zero, not
     // != (je exit); the > spelling also keeps i as the
     // loop bound value live in ebx through the loop.
-    // B20R6: j as the resend-loop zero (baseline 1586
-    // vs orig 1595, need +9: obj adc edx,0 in the
-    // Serialize arm and no xor ebx,ebx at either
-    // needWrite0 arm or the resend backedge; orig
-    // mov ebx,0/adc edx,ebx, xor ebx,ebx at 0x45e6e5
-    // -- the shared entry/backedge target -- then
-    // cmp eax,ebx Size test, mov [edi+4],ebx Pop
-    // wrap stores, cmp ecx,ebx for m_34, cmp eax,ebx
-    // Pop head test).  i-as-zero and a separate zero
-    // local were inert/overshot in the pre-member-
-    // Size/Pop allocation, and i is not consumed in
-    // this loop; j is: it is re-zeroed by the plugin
-    // for-init inside the body, so spelling the loop
-    // as for (j = 0; Size() > j; j = 0) makes a zero
-    // value live at the loop head on entry and every
-    // backedge (exactly orig's xor site), clobbered
-    // in-body by the plugin loop (orig edi) and so
-    // rematerialised, not spilled.  The m_34 test
-    // against j adds a second zero use so the zero
-    // register is profitable at the Serialize adc
-    // too.  Semantics unchanged: j is 0 at every
-    // test and reset by both plugin for-inits.
-    for (j = 0; m_58.Size() > j; j = 0) {
+    // B20R10: i as the resend-loop zero (j-as-zero
+    // B20R6 inert, obj 1586 vs orig 1595, need +9:
+    // obj adc edx,0 in the Serialize arm, no xor
+    // ebx,ebx at the needWrite0 arm / resend
+    // backedge; orig mov ebx,0/adc edx,ebx, xor
+    // ebx,ebx at 0x45e6e5 -- shared entry/backedge
+    // target -- cmp eax,ebx Size test, mov
+    // [edi+4],ebx Pop wrap stores, cmp ecx,ebx for
+    // m_34, cmp eax,ebx Pop head test, ebx spilled
+    // to the i slot at priority entry).  j failed
+    // because the plugin loop clobbers it in-body,
+    // so its zero is rematerialised, never hoisted.
+    // i-as-zero was only tried pre-member-Size/Pop/
+    // Peek (B18R6/R10, inert at 1590); in the
+    // current allocation i is zeroed at declaration,
+    // unclobbered through this loop, and consumed
+    // by the priority for -- spelling the Size and
+    // m_34 tests against i makes that exact value
+    // live at the loop head and both zero sites, so
+    // it should materialise in EBX (mov ebx,0 at
+    // the Serialize adc, xor ebx,ebx at the shared
+    // entry/backedge) and spill to the i slot at
+    // priority entry as orig.  Semantics unchanged:
+    // i is 0 at every test.
+    while (m_58.Size() > i) {
         packet = m_58.Peek(); // B19R9: upstream Peek()
         if (packet->m_28 == 0) {
             m_58.Pop();
-            if (packet->m_34 != (void *)j) // cast for host check; cmp ecx,ebx form kept
+            if (packet->m_34 != (void *)i) // cast for host check; cmp ecx,ebx form kept
                 Helper004A1368_45(packet->m_34);
             m_728.Release(packet);
             continue;

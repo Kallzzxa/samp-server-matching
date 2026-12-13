@@ -119,7 +119,27 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     pPluginData->Unload = (Unload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Unload");
     pPluginData->Supports = (Supports_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Supports");
 
-    if (pPluginData->Load && pPluginData->Supports) {
+    // B20R10: negative-guard upstream layout, single
+    // shared cleanup (de-localized positive nesting
+    // B20R6 obj 345 vs orig 360, need +15; named
+    // locals overshot 362, dup cleanup merged). Orig
+    // block layout is the conform-first shape: tests
+    // jz to the conform log outlined after the
+    // success return, version-fail jmp to the
+    // mov ecx,[esi]/push ecx cleanup entry, Load-
+    // fail its own mov edx,[esi]/push edx/jmp into
+    // the FreeLibrary call -- three distinct entries
+    // the positive nesting + duplicated FreeLibrary
+    // cross-jumps into one. The guard flip was only
+    // reasoned about in the old shared TU, never
+    // tried in the lone TU de-localized form.
+    // Volatile flag/hModule reads and NULL stores
+    // kept; Supports should stay in eax across the
+    // test for call eax. Expect +10..+15 toward 360;
+    // risk a Supports reload (+3) or zero register.
+    if (!pPluginData->Load || !pPluginData->Supports) {
+        logprintf("  Plugin does not conform to architecture.");
+    } else {
         // B20R3: named flags local for the supports()
         // return (B20R2 plain log-arg read inert, obj
         // 361 vs orig 360, need -1). Holding the return
@@ -224,19 +244,19 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // a register from the test; expect -2..-3
             // toward 360. Risk orig reloads the member
             // (then size matches, bytes differ there).
+            // B20R10: Load-fail falls through to the
+            // single shared cleanup below (duplicated
+            // FreeLibrary + goto label dropped with
+            // the guard flip; orig Load-fail entry is
+            // the cross-jump suffix mov edx,[esi] /
+            // push edx / jmp FreeLibrary-call).
             if (pPluginData->Load(m_pPluginData)) { // B20R6: call [esi+8]
                 m_Plugins.push_back(pPluginData);
                 return TRUE;
-            } else {
-                FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
-                goto delete_plugin;
             }
         }
-    } else {
-        logprintf("  Plugin does not conform to architecture.");
     }
     FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
-delete_plugin:
     delete pPluginData;
     return FALSE;
 }

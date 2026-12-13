@@ -125,17 +125,32 @@ int Func00472A00(void *amx, int *params)
     return 0;
 }
 
+// B20R10: setter call seated params in edx and
+// speculated the pool (this=ecx) load before the jae
+// (+0x1 obj 54 vs orig 4c, +0xd obj 0d vs orig 51).
+// Dose: nested-positive inline casts + direct slot
+// test, no register temp / id / score locals.  Orig
+// fail is at the end (jae/je to xor eax), params in
+// ecx, score speculated into edx between cmp and
+// jae, pool then overwrites ecx, id movzx eax; with
+// eax=id, ecx=pool, edx=score the slot load temp is
+// forced to esi and its push/pop shrink-wraps around
+// load+test after the jae (w07 direct-slot-test
+// reasoning; flat && / register e hoisted push esi
+// above the jae with a duplicated pop).  Inline
+// g_004FC438->m_8 twice CSEs pool in ecx for the
+// store.  Predicted orig 58 bytes exactly.
 // 0x00472ad0 (PAWN native: SetPlayerScore)
 int Func00472AD0(void *amx, int *params)
 {
-    // Inline SetScore setter (see struct comment):
-    // both params reads are arguments, params dead
-    // before the pool (this=ecx) load.  Previous
-    // shapes (score local up front; params[2] in the
-    // guard body) both gave obj 63 vs orig 58 with
-    // params seated in eax/edx instead of ecx.
-    return g_004FC438->m_8->SetScore(
-        (unsigned short)params[1], params[2]);
+    if ((unsigned short)params[1] < 1000) {
+        if (g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+            g_004FC438->m_8->m_1394[(unsigned short)params[1]] =
+                params[2];
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // 0x00472b10 (PAWN native: GetPlayerScore)

@@ -1715,6 +1715,25 @@ int Func004708E0(void *amx, int *params)
     // shrink-wrapping push edi there and dropping
     // the fail-tail pop.  Predict 167 -> 166.
     unsigned short pid = *(unsigned short *)&params[1];
+    // B20R10: register name default-init BEFORE
+    // the check, conditional lea after the call
+    // with no else arm below (fastcall dummy
+    // B20R6 inert, obj 167 vs orig 166, push edi
+    // at entry +0x10 + pop edi fail tail: the
+    // element shares name's edi because name is
+    // born after the check).  A name=0 live
+    // across the check and the virtual call
+    // cannot share edi with the element, so the
+    // element should seat ecx (orig movzx ecx,ax
+    // / ecx=[edx+ecx*4+0x24de4] / test ecx) while
+    // the constant xor edi,edi and push edi sink
+    // to orig's slots (push edi at the call, xor
+    // edi,edi in the bound-fail arm), dropping
+    // the fail-tail pop.  Predict 167 -> 166.
+    // (Default-init was only tried after the
+    // call, B19R3, where name did not overlap
+    // the element test.)
+    register char *name = 0;
     if (pid >= 1000 ||
         !PlayerSet24(g_004FC438->m_8->m_24de4[pid])) {
         goto fail;
@@ -1756,7 +1775,8 @@ int Func004708E0(void *amx, int *params)
     // Born after the call, the hint should claim
     // edi late (orig push edi at the call) and
     // drop the fail-tail pop, -1.
-    register char *name;
+    // B20R10: name declared/default-init before
+    // the check above; no decl here.
     // R7: name computed manually in the caller (orig
     // mov ax,[esi+4] / cmp ax,0x3e8 / jc, xor edi,edi
     // on the bound fail, ecx=g / edx=[ecx+8] / movzx
@@ -1839,11 +1859,10 @@ int Func004708E0(void *amx, int *params)
     // arise at the lea and the entry push/fail pop
     // pair drop, 167 -> 166.  Bool dummy and nested
     // Import kept.
+    // B20R10: no else arm; name=0 default above.
     if (*(unsigned short *)&params[1] < 1000) {
         name = g_004FC438->m_8->m_26d24[
             *(unsigned short *)&params[1]];
-    } else {
-        name = 0;
     }
     // R10: Import result in a named ip local before the
     // Method004940E0 call (orig mov eax,[esp+8] id /

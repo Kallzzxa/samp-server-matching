@@ -499,31 +499,29 @@ struct CNode0040FDA0 {
     // Touch it is an independent store the
     // scheduler can sink past the pushes while
     // the child load rises ahead of the or.
-    __forceinline CNode0040FDA0 *Touch0040FDA0(
-        unsigned short value) // B20R5
+    __forceinline CNode0040FDA0 *Touch0040FDA0() // B20R10
     {
+        // B20R10: w20 store moved back out of Touch to
+        // the caller's second argument (below), where
+        // B18R12/B19R14 proved it sinks after both
+        // pushes; inside Touch it floated ahead of the
+        // or and the child load in both source orders
+        // (B20R5 flag-then-w20 and R6 w20-then-flag
+        // both emitted mov [esi+0x20],di / or byte ptr
+        // [esi+2],1 / mov eax,[esi+8]).  Touch now only
+        // loads the child into a named local FIRST,
+        // then binds the flag reference and ors: named
+        // child split the RMW in-body and in the free
+        // helper, but never inside this member Touch
+        // whose reference flag is the 47B memory-or
+        // form.  Live child in eax across the or plus
+        // w20-as-argument should give orig mov
+        // eax,[esi+8] / or byte ptr [esi+2],1 / push
+        // edi / push eax / mov [esi+0x20],di / call.
+        CNode0040FDA0 *child = m_8; // B20R10
         unsigned char &flag = m_b2;
-        // B20R4: or BEFORE child load in source,
-        // barrier dropped (barrier inside Touch
-        // B20R3 inert: 47B, or still ahead of mov
-        // eax,[esi+8] at +0x10). Every load-then-or
-        // source order emitted or-first; reversing
-        // the statements is the untried scheduler
-        // anti-order -- orig mov eax,[esi+8] /
-        // or byte ptr [esi+2],1 at same 47B.
-        // Dose: stores swapped vs B20R5 (flag-or then
-        // w20 emitted mov [esi+0x20],di / or byte ptr
-        // [esi+2],1 / mov eax,[esi+8] / pushes / call,
-        // 47B same-insns-reordered; orig mov eax,
-        // [esi+8] / or byte ptr [esi+2],1 / push edi /
-        // push eax / mov [esi+0x20],di / call).  The
-        // scheduler reversed the B20R5 source order,
-        // so w20-first source is the anti-order form:
-        // reversal would put the or ahead of the w20
-        // store.  Same insns/size expected either way.
-        m_w20 = value; // dose: w20 store first
         flag |= 1;
-        return m_8;
+        return child;
     }
     char _pad3[0x20 - 0x10];
     unsigned short m_w20;
@@ -856,8 +854,8 @@ void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsuppo
         // eax=[esi+8] should emit before or byte
         // [esi+2],1, then push edi/push eax/w20 store
         // as orig. Same size expected.
-        Walk0040FDA0(node->Touch0040FDA0(value), // B20R5
-                     value);
+        Walk0040FDA0(node->Touch0040FDA0(), // B20R10
+                     node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }

@@ -1042,7 +1042,21 @@ void Func0049CEA0(CPacket46 *packet)
     // playerId / lea eax,[esp+0x24] sret temp / call
     // [edx+0xe8], result never read).  A named addr2
     // local owned a frame slot orig does not have.
-    g_0051C18C_46->GetAddress46(playerIdInt);
+    // B20R10: named addr2, banned check below takes
+    // &addr2 (obj 1623 vs orig 1646 on the R6 frame
+    // struct base).  Re-reading orig offsets: packet
+    // addr is the slot every other site copies from
+    // (GetIndex/IsConnected/SendRPC/CloseConnection/
+    // ToString all load that dword+word), but the
+    // Equals46 argument lea points 0xc higher, at
+    // exactly the GetAddress sret slot -- orig passes
+    // &addr2 (the GetAddress result), not &addr.
+    // The discarded-return form lets the sret temp
+    // die at the call and Equals lea the packet addr
+    // slot; a named addr2 live until the banned
+    // check retains the sret slot across the reads
+    // and puts the lea on it, as orig.
+    CAddr46 addr2 = g_0051C18C_46->GetAddress46(playerIdInt);
     memset(auth, 0, 0x100); // B19R8: see name
     memset(gpci, 0, 0x100); // B19R8: see name
 
@@ -1095,7 +1109,7 @@ void Func0049CEA0(CPacket46 *packet)
         gpci[small.gpciLen] = 0;
     }
 
-    if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&small.addr)) {
+    if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&addr2)) { // B20R10: &addr2 (above)
         Helper00491FA0_46("Invalid client connecting from %s",
                           Helper004B2258_46(small.addr.m_0));
         g_0051C18C_46->CloseConnection46(small.addr);
@@ -1760,7 +1774,18 @@ int Func0049E480(unsigned int ip,
         int gameLen; // B19R11: back in struct (R5 base)
         int langLen;
         int total;   // B20R6: was plain local below
-        bool password; // B20R6: was plain local below
+        // B20R10: password back to a plain local
+        // below (R6 both-in-struct: obj frame 0x28
+        // vs orig 0x24, first diff +0x2, len still
+        // esi/edi unclaimed; pre-R6 both-plain frame
+        // was 0x20).  Orig total owns its slot
+        // (esp+0x28) but password is a byte in the
+        // dead len-parameter slot (setnz [esp+0x44],
+        // reload [esp+0x48] after the malloc push):
+        // total-in-struct + plain password is the
+        // split that should land the frame on 0x24
+        // exactly, with password slot-sharing as
+        // orig instead of reserving a struct slot.
     };
     CFrame46 frame;
     // B19R1: register hints dropped from gameLen/
@@ -1797,6 +1822,7 @@ int Func0049E480(unsigned int ip,
     // swapped -- bool slot allocation differs).
     // B20R6: password/total are frame members now
     // (see CFrame46 above); declarations removed.
+    bool password; // B20R10: plain again (above)
     // B20R2: ipCopy declared BEFORE lenCopy, both
     // last (R14 ipCopy-after-lenCopy inert, same
     // size, len=esi sharing, edi never claimed;
@@ -1909,13 +1935,13 @@ int Func0049E480(unsigned int ip,
         playersI = pool->Count46();
         maxPlayers = g_004FC43C_46->GetInt46("maxplayers") -
                      pool->NpcCount46();
-        frame.password =
+        password = // B20R10: plain local (above)
             g_004FC43C_46->GetString46("password")[0] != 0;
         frame.total = frame.hostLen + frame.gameLen + frame.langLen + 0x1c;
         buf = (char *)Helper0049F654_46(frame.total);
         memcpy(buf, dataCopy, 11);
         ptr = buf + 11;
-        *ptr++ = frame.password;
+        *ptr++ = password; // B20R10
         *(unsigned short *)ptr = (unsigned short)playersI;
         ptr += 2;
         *(unsigned short *)ptr = (unsigned short)maxPlayers;

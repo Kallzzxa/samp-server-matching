@@ -1065,10 +1065,23 @@ void Func00408010(void *a)
     // is born after it (orig mov edi,[g_004ED544] /
     // cdq / mov ebx,eax) and fn, born first, should
     // seat esi with saved edi. Mangling unchanged.
-    register int (__cdecl *fn)(void *, int, int, void *) =
-        (int (__cdecl *)(void *, int, int, void *)) *
-        (volatile int (__cdecl **)(void *, int, int, void *)) &
-        g_004ED540;
+    // B20R10: fn last argument a 4-byte struct by
+    // value, at passed whole below (R6 plain hi/lo2:
+    // obj 94 vs orig 95; passing at.p folds to the
+    // 4-byte push dword ptr [esp+...] in every prior
+    // form -- register copy, volatile deref, volatile
+    // local, frame-struct member). Orig reloads a as
+    // mov ecx,[esp+0x18] / push ecx (5 bytes); a
+    // struct-by-value argument copy should materialise
+    // that mov/push pair (+1). Mangling unchanged
+    // (local fn type only).
+    struct CArg00408010 {
+        void *p;
+    };
+    register int (__cdecl *fn)(void *, int, int, CArg00408010) =
+        (int (__cdecl *)(void *, int, int, CArg00408010)) *
+        (volatile int (__cdecl **)(void *, int, int, CArg00408010)) &
+        g_004ED540; // B20R10
     // B19R12: register hint dropped from saved (R11 real
     // types + volatile saved read: obj 93 vs orig 95,
     // fn=edi/saved=esi swapped, ebp hi half lost -- cdq
@@ -1154,12 +1167,12 @@ void Func00408010(void *a)
     // local copy must home in a slot and
     // reload mov ecx,[esp+0x18] / push ecx
     // as orig (+1).  Mangling unchanged.
-    struct { void *p; } at; // B20R4: frame-struct a temp (volatile aCopy R3 inert 94/95 push folds; aggregate member homes in slot, reload mov ecx,[esp+0x18]/push ecx +1)
+    CArg00408010 at; // B20R10: struct-by-value arg, see above
     at.p = a;
-    fn(saved, lo2, hi, at.p); // B20R4
+    fn(saved, lo2, hi, at); // B20R10
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
-    g_004ED540 = fn;
+    g_004ED540 = (int (__cdecl *)(void *, int, int, void *))fn; // B20R10
 }
 
 // 0x00404a00 (ecx=out, amx + object on stack, plain ret: static
@@ -1701,10 +1714,23 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // esi=result / edi=bOld with orig push esi /
     // push edi / mov edi,[ebp+0xc] order, dropping
     // the extra byte. Mangling unchanged.
-    bOld = bParam; // B19R8: late assignment, see above
+    // B20R10: both slot loads volatile, amx first, m_8
+    // via bOld again (R6 m_8 via bParam: same size,
+    // +0x5 obj mov eax,[ebp+0xc] b-load first vs orig
+    // mov edx,[ebp+8] / push esi / push edi / mov
+    // edi,[ebp+0xc] / mov ecx,[edi+8] -- the plain b
+    // load hoists ahead of the volatile amxArg read,
+    // and value-numbering makes bOld the early top
+    // claimant seating esi over result). Volatile
+    // reads order against each other, so the amx edx
+    // load seats first and the bOld edi load second;
+    // bOld's first deref is then the m_8 load through
+    // edi as orig, leaving esi for result.
+    // Mangling unchanged (local reads only).
+    void *amxArg = *(void *volatile *)&amxOld;
+    bOld = *(CUnk004056E0 *volatile *)&bParam; // B20R10
     result = 0; // B19R11: born after bOld, see above
-    void *amxArg = *(void *volatile *)&amxOld; // B20R4: volatile amxArg copy with pointer-bOld/int-result (volatile copy was int-bOld era; seats mov edx,[ebp+8] before pushes)
-    Helper00403100(amxArg, bParam->m_8, // B20R6: m_8 via bParam, not bOld (plain bOld R5: same 143B, bOld=esi/result=edi swapped, b load first vs orig mov edx,[ebp+8]/push esi,edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]; bOld's early deref makes it top claimant. bParam still original here, bOld first derefed for m_4 after calls, so result should seat esi, bOld edi via value-numbered mov edi,[ebp+0xc])
+    Helper00403100(amxArg, bOld->m_8, // B20R10
                    (int *)&bParam); // B19R10
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a

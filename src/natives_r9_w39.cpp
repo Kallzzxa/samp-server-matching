@@ -6,6 +6,20 @@
 // Placeholder names encode addresses.  Never run
 // the original binary; static only.
 //
+// B20R10 (CI 49082603437: E90 -4, Rot +1 g in edx,
+// FC0 rotation params edx/index esi, Show/Hide -3):
+// E90/FC0 tail via inline sub setters (w38 Outline
+// dose: td stays cx, setter re-movzx-es for m_400,
+// edi occupancy restored; FC0 setter args load
+// c2->dx/c1->si as orig, params may seat esi).
+// Show: td local assigned after sub (fresh pressure
+// axis; tail xor/mov ax + push eax unchanged in
+// shape).  Hide: __forceinline GetSlotState guard
+// (w26 template; w40 pool-local variant was -1 on
+// g load, so no pool local here).  Rot: volatile
+// a/b/c/d declared at top, assigned after sub
+// (declaration placement; orig frame a..d at
+// [esp+0x10..0x4], stores after sub load/test).
 // B20R9 fix round 4 (CI 49081239590: E90 -4, Rot -49,
 // FC0 same-size regalloc rotation, Show/Hide -3): the
 // occupancy test folds to cmp-mem in E90/Show/Hide/Rot
@@ -57,6 +71,18 @@ struct CSubW39 {
     CElemW39 *m_400[256];
     void Method0046FD60(unsigned short id, int a, int b,
                         int c, int d);
+    void SetPreviewModel(unsigned short id,
+                         unsigned short v)
+    {
+        m_400[id]->m_29 = v;
+    }
+    void SetPreviewVehCol(unsigned short id,
+                          unsigned short c1,
+                          unsigned short c2)
+    {
+        m_400[id]->m_3b = c1;
+        m_400[id]->m_3d = c2;
+    }
     void Method00488A20(int id);
     void Method00488B40(int id);
 };
@@ -72,7 +98,7 @@ struct CPlayerPoolW39 {
     char _pad[0x24de4];
     void *m_24de4[1000];
     CPlayerW39 *m_25d84[1000];
-    int GetSlotState(unsigned short id)
+    __forceinline int GetSlotState(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
@@ -104,18 +130,16 @@ int Func00476E90(void *amx, int *params)
 {
     if (g_004FC438) {
         unsigned short id = (unsigned short)params[1];
-        if (id < 1000) {
-            register void *e = g_004FC438->m_8->m_24de4[id];
-            if (e) {
-                CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(params[1]);
-                CSubW39 *sub = player->m_2d4b;
-                unsigned short td = (unsigned short)params[2];
-                if (sub && td < 256 && sub->m_pp[td]) {
-                    sub->m_400[td]->m_29 =
-                        (unsigned short)params[3];
-                    return 1;
-                }
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+            CPlayerW39 *player =
+                g_004FC438->m_8->GetPlayer(params[1]);
+            CSubW39 *sub = player->m_2d4b;
+            if (sub && (unsigned short)params[2] < 256 &&
+                sub->m_pp[(unsigned short)params[2]]) {
+                sub->SetPreviewModel(
+                    (unsigned short)params[2],
+                    (unsigned short)params[3]);
+                return 1;
             }
         }
     }
@@ -125,6 +149,10 @@ int Func00476E90(void *amx, int *params)
 // 0x00476f10 (PAWN native: PlayerTextDrawSetPreviewRot)
 int Func00476F10(void *amx, int *params)
 {
+    volatile int a;
+    volatile int b;
+    volatile int c;
+    volatile int d;
     if (g_004FC438) {
         unsigned short id = (unsigned short)params[1];
         if (id < 1000) {
@@ -133,10 +161,10 @@ int Func00476F10(void *amx, int *params)
                 CPlayerW39 *player =
                     g_004FC438->m_8->GetPlayer(params[1]);
                 CSubW39 *sub = player->m_2d4b;
-                volatile int a = params[3];
-                volatile int b = params[4];
-                volatile int c = params[5];
-                volatile int d = params[6];
+                a = params[3];
+                b = params[4];
+                c = params[5];
+                d = params[6];
                 if (sub && (unsigned short)params[2] < 256 &&
                     sub->m_pp[(unsigned short)params[2]]) {
                     sub->Method0046FD60(params[2], a, b, c, d);
@@ -151,19 +179,18 @@ int Func00476F10(void *amx, int *params)
 // 0x00476fc0 (PAWN native: PlayerTextDrawSetPreviewVehCol)
 int Func00476FC0(void *amx, int *params)
 {
-    register int *p = params;
     if (g_004FC438) {
-        unsigned short id = (unsigned short)p[1];
+        unsigned short id = (unsigned short)params[1];
         if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             CPlayerW39 *player =
-                g_004FC438->m_8->GetPlayer(p[1]);
+                g_004FC438->m_8->GetPlayer(params[1]);
             CSubW39 *sub = player->m_2d4b;
-            unsigned short td = (unsigned short)p[2];
-            if (sub && td < 256 && sub->m_pp[td]) {
-                sub->m_400[td]->m_3b =
-                    (unsigned short)p[3];
-                sub->m_400[td]->m_3d =
-                    (unsigned short)p[4];
+            if (sub && (unsigned short)params[2] < 256 &&
+                sub->m_pp[(unsigned short)params[2]]) {
+                sub->SetPreviewVehCol(
+                    (unsigned short)params[2],
+                    (unsigned short)params[3],
+                    (unsigned short)params[4]);
                 return 1;
             }
         }
@@ -182,9 +209,9 @@ int Func00477050(void *amx, int *params)
                 CPlayerW39 *player =
                     g_004FC438->m_8->GetPlayer(params[1]);
                 CSubW39 *sub = player->m_2d4b;
-                if (sub && (unsigned short)params[2] < 256 &&
-                    sub->m_pp[(unsigned short)params[2]]) {
-                    sub->Method00488A20((unsigned short)params[2]);
+                unsigned short td = (unsigned short)params[2];
+                if (sub && td < 256 && sub->m_pp[td]) {
+                    sub->Method00488A20(td);
                     return 1;
                 }
             }
@@ -198,17 +225,14 @@ int Func004770C0(void *amx, int *params)
 {
     if (g_004FC438) {
         unsigned short id = (unsigned short)params[1];
-        if (id < 1000) {
-            register void *e = g_004FC438->m_8->m_24de4[id];
-            if (e) {
-                CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(params[1]);
-                CSubW39 *sub = player->m_2d4b;
-                if (sub && (unsigned short)params[2] < 256 &&
-                    sub->m_pp[(unsigned short)params[2]]) {
-                    sub->Method00488B40((unsigned short)params[2]);
-                    return 1;
-                }
+        if (g_004FC438->m_8->GetSlotState(id)) {
+            CPlayerW39 *player =
+                g_004FC438->m_8->GetPlayer(params[1]);
+            CSubW39 *sub = player->m_2d4b;
+            if (sub && (unsigned short)params[2] < 256 &&
+                sub->m_pp[(unsigned short)params[2]]) {
+                sub->Method00488B40((unsigned short)params[2]);
+                return 1;
             }
         }
     }

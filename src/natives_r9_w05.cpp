@@ -56,20 +56,20 @@ struct CVehiclePoolW5 {
             int m_2014[2000]; // occupied flags
         };
     };
-    // Inline slot-state accessor (w27 template): its bound
-    // check is not CSE'd against the getter's, so the
-    // getter re-check survives; register temp seats in the
-    // free EDX here (AX=id, ECX=pool), no push/pop.
+    // Inline slot-state accessor: its bound check is not
+    // CSE'd against the getter's, so the getter re-check
+    // survives.  B20R10: direct flag return (w45 Entry
+    // form), not the w27 register temp -- register e
+    // seated in ESI with push/pop (obj 59 vs orig 57,
+    // jae disp +2); returning m_2014[id] itself seats
+    // the load/test in the free EDX (orig mov edx,
+    // [ecx+edx*4+0x2014] / test edx,edx), -2 bytes.
     int GetSlotStateW5(unsigned short id)
     {
         if (id >= 2000) {
             return 0;
         }
-        register int e = m_2014[id];
-        if (!e) {
-            return 0;
-        }
-        return 1;
+        return m_2014[id];
     }
     // Inline getter: orig re-checks id < 2000 (second CMP AX,0x7d0)
     // after the occupied check, then loads m_d4[id].
@@ -147,8 +147,11 @@ int Func00470F70(void *amx, int *params)
 // 49081239590). Dose: GetSlotState accessor guard +
 // getter, identical inline cast for both -- accessor
 // bound check is not CSE'd vs getter (re-check
-// survives), cast value CSE'd in AX so params dies and
-// no push/pop; positive if puts fail at end.
+// survives), cast value CSE'd in AX so params dies;
+// positive if puts fail at end.  B20R10: register-temp
+// accessor still gave push/pop esi (obj 59, jae disp
+// 0x2a vs orig 0x28); accessor now returns the flag
+// directly (see GetSlotStateW5) for orig EDX scratch.
 int Func00470FB0(void *amx, int *params)
 {
     if (g_004FC438->m_c->GetSlotStateW5(

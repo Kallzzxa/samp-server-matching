@@ -115,18 +115,25 @@ extern CNetW56 *g_004FC438;
 // 0x0047bbe0 shape (asm identical but RPC string):
 // fail epilogue inline before valid block, jae +0xe
 // / jne +0x18 short jumps.
+// B20R10: fix4 misread the twin -- w52's matched
+// shape is the NEGATED early-return guard, not
+// nested-positive; positive-if cost +4 (obj 217 vs
+// 213, one short jump widened to near).  Orig asm
+// is byte-identical to 0x0047bbe0 modulo relocs/RPC
+// string, so flip polarity only, keep pool/net
+// locals and Write overload as-is.
 int Func0047D3B0(void *amx, int *params)
 {
     CPlayerPoolW56 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
-        CBitW56 bs;
-        bs.Write((unsigned char)params[2]);
-        CNetW56 *net = g_004FC438;
-        net->Send00493C10(g_sz004BE93C, &bs,
-                          (unsigned short)params[1], 2);
-        return 1;
+    if (!pool->GetSlotState((unsigned short)params[1])) {
+        return 0;
     }
-    return 0;
+    CBitW56 bs;
+    bs.Write((unsigned char)params[2]);
+    CNetW56 *net = g_004FC438;
+    net->Send00493C10(g_sz004BE93C, &bs,
+                      (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047d8a0 (PAWN native: AttachTrailerToVehicle)

@@ -76,6 +76,17 @@ struct CPlayerPoolW58 {
         }
         return 1;
     }
+    // B20R10: pointer-return slot accessor for
+    // 0x0047eab0 (orig slot ptr in dying pool reg eax,
+    // no register temp); additive only, matched
+    // 0x0047e860 unaffected.
+    void *GetSlotPtr(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_24de4[id];
+    }
 };
 
 struct CPerPlayerObjPoolW58 {
@@ -140,20 +151,20 @@ extern CNetW58 *g_004FC438;
 // 0x0046fe30 (no null check on the second fetch).
 int Func0047E4D0(void *amx, int *params)
 {
-    // Fix4: restore fix2 two-stage guard (early pool
-    // return + nested-positive inner; obj was 438 vs
-    // 439, fix3 all-nested merged epilogues obj 415)
-    // with GetSlotState for the slot check: orig
-    // transient push ebx/push edi, movzx edi,ax,
-    // ebx=slot, pop edi/test ebx/pop ebx is the
-    // accessor's register temp dying; direct
-    // id<1000 && slot folded 1B short.
-    if (!g_004FC438->m_8 || !g_004FC438->m_14) {
+    // B20R10: obj 438 vs 439. Pool+opool locals seat
+    // g as dying eax temp (a1, ax=id overwrites it,
+    // push eax getter arg), pools in edx/ecx, so the
+    // slot index needs transient edi and slot ebx
+    // (orig push ebx/edi, movzx edi,ax, pop edi/test
+    // ebx/pop ebx); unnamed CSE freed eax for the
+    // index and folded 1B short.
+    CPlayerPoolW58 *pool = g_004FC438->m_8;
+    CPerPlayerObjPoolW58 *opool = g_004FC438->m_14;
+    if (!pool || !opool) {
         return 0;
     }
-    if (g_004FC438->m_8->GetSlotState(
-            (unsigned short)params[1]) &&
-        g_004FC438->m_14->Method0046FE70(
+    if (pool->GetSlotState((unsigned short)params[1]) &&
+        opool->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2])) {
         CVecW58 vec;
@@ -210,10 +221,17 @@ int Func0047E690(void *amx, int *params)
         WriteW58(&bs, vec.m_8);
         g_004FC438->Send00493C10(g_sz004B6C84, &bs,
                                  (unsigned short)params[1], 2);
-        if (CObjW58 *obj =
-                ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
-                    ->Method0046FE30((unsigned short)params[1],
-                                     (unsigned short)params[2])) {
+        // B20R10: size-exact, only +0x149 scheduling:
+        // obj hoisted mov si,[esi+4] above mov edx,g /
+        // mov ecx,[edx+0x14]; orig loads oid ax, cmp,
+        // then this via edx/ecx, then si. Flat obj
+        // assignment (vs condition-init) re-seats the
+        // getter evaluation order.
+        CObjW58 *obj =
+            ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+                ->Method0046FE30((unsigned short)params[1],
+                                 (unsigned short)params[2]);
+        if (obj) {
             obj->Method0049D8A0(&vec);
         }
         return 1;
@@ -249,11 +267,14 @@ int Func0047E860(void *amx, int *params)
 // return value.
 int Func0047E980(void *amx, int *params)
 {
-    // Fix4: size-exact, prologue wrong (obj push -1 at
-    // +6; orig mov edx,g before SEH pushes, ecx=[edx+8]
-    // tested, edx retained for [edx+0x14] getter pool).
-    // Pool local dose as in 0x0047e690 above.
-    CPlayerPoolW58 *pool = g_004FC438->m_8;
+    // B20R10: size-exact, prologue wrong (obj push -1
+    // at +6; orig mov edx,g before SEH pushes,
+    // ecx=[edx+8] tested, edx retained for [edx+0x14]
+    // getter pool). Pool local alone did not hoist
+    // the g load; named net local live until the
+    // m_14 getter load seats/retains edx=g.
+    CNetW58 *net = g_004FC438;
+    CPlayerPoolW58 *pool = net->m_8;
     if (pool &&
         pool->GetSlotState(
             (unsigned short)params[1])) {
@@ -265,10 +286,10 @@ int Func0047E980(void *amx, int *params)
         // against the getter (w14 template), so the
         // identical inline cast can be restored; orig
         // slot temp is ebx with edi=movzx ax.
-        if (((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+        if (((CPerPlayerObjPoolW58Inline *)net->m_14)
                     ->Method0046FE30((unsigned short)params[1],
                                      (unsigned short)params[2]) &&
-            ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+            ((CPerPlayerObjPoolW58Inline *)net->m_14)
                     ->Method004656C0((unsigned short)params[1],
                                      (unsigned short)params[2])) {
             CBitW58 bs;
@@ -299,15 +320,15 @@ int Func0047EAB0(void *amx, int *params)
     // inline after the slot test, jne to the body).
     CPlayerPoolW58 *pool = g_004FC438->m_8;
     unsigned short id = (unsigned short)params[1];
-    // Fix4: obj 817 vs 823.  Direct id>=1000 guard let
-    // VC7 prove id<1000 and delete the inlined strict
-    // getter's cmp di,0x3e8 / jae re-check (orig has
-    // it after cmp bx,0x7d0).  Negated GetSlotState
-    // accessor is not CSE'd against the getter, so
-    // the re-check survives; orig guard shape (cmp
-    // di/jae fail-inline, movzx edx,di, slot temp in
-    // dying pool reg eax, jne body) is the accessor.
-    if (!pool->GetSlotState(id)) {
+    // B20R10: obj 808 vs 823 (direct guard was 817,
+    // -6 = getter cmp di,0x3e8/jae re-check deleted;
+    // GetSlotState register-temp shape cost 9 more).
+    // Pointer-return accessor: orig slot ptr loads
+    // into dying pool reg eax (cmp di/jae fail-inline,
+    // movzx edx,di, test eax, jne body) and, like
+    // GetSlotState, is not CSE'd against the getter,
+    // so the re-check survives. Expect 817+6=823.
+    if (!pool->GetSlotPtr(id)) {
         return 0;
     }
     unsigned short oid = (unsigned short)params[2];

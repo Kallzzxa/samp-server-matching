@@ -85,32 +85,26 @@ static inline float CtofW8(int c)
 // range*range).
 int Func004714C0(void *amx, int *params)
 {
-    // R9 fix4: guard restyled on matched 0x471650
-    // (ushort id local + inline g_004FC438->m_8
-    // derefs, flat &&; fix3 register claimants +
-    // plain float locals still collapsed to obj 88
-    // vs orig 144 -- locals substituted back to the
-    // params cells and the float test folded to
-    // fsub memory operands).  Floats now come from
-    // the by-value CtofW8 inline, so range/x/y/z
-    // are x87-resident values with no memory home
-    // to fold into; passing them to the 4-arg
-    // inline method should materialise fld
-    // range/x/y/z in order, dz first spilled to the
-    // dead params slot, as in orig.  Predicted 144.
+    // B20R10: CtofW8 calls passed directly as the
+    // inline method's arguments, no float locals
+    // (R9 fix4 named locals still collapsed to obj
+    // 92 vs orig 144 -- locals substituted back to
+    // the params cells, test folded to fsub memory
+    // operands).  By-value inline returns have no
+    // memory home, so range/x/y/z should stay
+    // x87-resident in fld order, dz first spilled
+    // to the dead params slot, as in orig.
     unsigned short id = (unsigned short)params[1];
     if (g_004FC438->m_8 && id < 1000 &&
         g_004FC438->m_8->m_24de4[id]) {
         CPlayerW8 *player =
             g_004FC438->m_8->m_25d84[id];
-        if (player) {
-            float range = CtofW8(params[2]);
-            float x = CtofW8(params[3]);
-            float y = CtofW8(params[4]);
-            float z = CtofW8(params[5]);
-            if (player->Method004714C0(range, x, y, z)) {
-                return 1;
-            }
+        if (player &&
+            player->Method004714C0(CtofW8(params[2]),
+                                   CtofW8(params[3]),
+                                   CtofW8(params[4]),
+                                   CtofW8(params[5]))) {
+            return 1;
         }
     }
     return 0;
@@ -131,66 +125,38 @@ int Func004714C0(void *amx, int *params)
 // Method004840F0; plain params signature kept.
 int Func00471550(void *amx, int *params)
 {
-    // R9 fix: et frame-struct dropped, m_24de4 test
-    // folded into the guard below (obj was 131 vs
-    // orig 121; the volatile et.p store/reload plus
-    // its extra frame slot are the surplus -- pool/
-    // id/p claimants alone should seat the dying
-    // m_24de4 temp in esi push/pop as in 0x4714c0).
-    // R9 fix4: all register claimants dropped
-    // (fix2 register player and fix3 split guards
-    // both stayed obj 123 vs orig 121, prefix
-    // identical through the pool-null je at +0x1d;
-    // the +2 surplus sits after it -- a claimant-
-    // induced copy, likely player not seating
-    // straight into ecx).  Plain pool/p/id/player
-    // locals, split guards and c-frame kept;
-    // orig entry is a1 net / eax=pool, which a
-    // plain pool local already gives.  Predicted
-    // 121.
-    CPlayerPoolW8 *pool =
-        *(CPlayerPoolW8 *volatile *)&g_004FC438->m_8;
-    int *p = params;
-    unsigned short id =
-        *(volatile unsigned short *)&p[1];
+    // B20R10: guard restyled on 0x4714c0's orig
+    // entry (ushort id local + inline g_004FC438->m_8
+    // derefs, flat &&, nested player test; volatile
+    // pool/p/id locals + split guards stayed obj 123
+    // vs orig 121 with push esi hoisted into the
+    // prefix where orig has mov edx,params).  Inline
+    // derefs should give a1 net / eax=pool / test /
+    // edx=params / cx=id / mov [esp],0 / je, dying
+    // m_24de4 temp in esi push/pop, player straight
+    // into ecx.  C-frame call tail kept.
+    unsigned short id = (unsigned short)params[1];
     struct {
         volatile int iy;
         volatile int ix;
     } c;
     c.iy = 0;
-    // R9 fix2: register player (obj 123 vs orig 121,
-    // prefix identical through the pool-null je;
-    // orig loads player straight into ecx, the
-    // thiscall seat, and keeps it there through the
-    // coord loads -- a plain player likely seats in
-    // eax with a mov ecx,eax before the call, the
-    // exact +2 surplus).
-    CPlayerW8 *player;
-    // R9 fix3: m_24de4 test split into its own guard
-    // (obj 123 vs orig 121, prefix identical through
-    // the pool-null je; sibling 0x4715d0 B18R13: the
-    // flat && / || chain merges the dying slot temp
-    // into a caller-saved seat and frees pool/id for
-    // reloads, separate guards keep eax=pool/ecx=id/
-    // edx=params live at the m_24de4 load so the temp
-    // takes esi push/pop and the player load reuses
-    // eax/ecx with no extra copy -- net -2 target).
-    if (!pool || id >= 1000) {
-        return c.iy;
+    if (g_004FC438->m_8 && id < 1000 &&
+        g_004FC438->m_8->m_24de4[id]) {
+        CPlayerW8 *player =
+            g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            c.ix = params[2];
+            c.iy = params[3];
+            volatile int iz = params[4];
+            int res = iz;
+            *(float *)&res = player->Method004840F0(
+                *(float *)&c.ix, *(float *)&c.iy,
+                *(float *)&res);
+            return res;
+        }
     }
-    if (!pool->m_24de4[id]) {
-        return c.iy;
-    }
-    if (!(player = pool->m_25d84[id])) {
-        return c.iy;
-    }
-    c.ix = p[2];
-    c.iy = p[3];
-    volatile int iz = p[4];
-    int res = iz;
-    *(float *)&res = player->Method004840F0(
-        *(float *)&c.ix, *(float *)&c.iy, *(float *)&res);
-    return res;
+    return c.iy;
 }
 
 // 0x00471650 IsPlayerStreamedIn(playerid, forplayerid)
@@ -225,20 +191,20 @@ int Func00471650(void *amx, int *params)
 // Method00465B90(vehicleid) on the player.
 int Func004716C0(void *amx, int *params)
 {
-    // R9 fix4: back to fix2 shape (ids first, player
-    // pool inline via g_004FC438 -- exact size, entry
-    // edx=net/eax=params/ecx=ppool identical through
-    // +0xf) plus a named vpool local only.  Fix3
-    // named ppool+vpool flipped net into eax (a1 at
-    // +0x0); fix2's sole flaw was the vehicle-pool
-    // load scheduling after push esi/id loads.  A
-    // named vpool born before the condition should
-    // pull mov edx,[edx+0xc] ahead of push esi
-    // while inline ppool keeps ecx.  Predicted 112.
+    // B20R10: vpool assigned in the second &&
+    // operand (R9 fix4 named vpool born before the
+    // condition loaded it first, net flipped to ecx
+    // -- 8b 0d / 8b 51 0c vs orig 8b 15 / 8b 4a 08 /
+    // 85 c9 / 8b 52 0c; fix2 all-inline kept that
+    // entry but scheduled the vpool load after push
+    // esi/id loads).  Assignment sequenced after the
+    // ppool test should speculate mov edx,[edx+0xc]
+    // into its orig slot before push esi, net in
+    // edx and ppool in ecx.
     unsigned short vehicleid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
-    CVehiclePoolW8 *vpool = g_004FC438->m_c;
-    if (g_004FC438->m_8 && vpool &&
+    CVehiclePoolW8 *vpool;
+    if (g_004FC438->m_8 && (vpool = g_004FC438->m_c) &&
         vehicleid < 2000 &&
         vpool->m_2014[vehicleid] &&
         playerid < 1000 &&
@@ -258,15 +224,15 @@ int Func004716C0(void *amx, int *params)
 // < 1000, and Method00465BD0(actorid).
 int Func00471730(void *amx, int *params)
 {
-    // R9 fix4: same dose as 0x004716c0 (ids first,
-    // player pool inline, named apool local only;
-    // fix3 named pools flipped net into eax, fix2
-    // inline-only scheduled the actor-pool load
-    // after push esi).  Predicted 112.
+    // B20R10: same dose as 0x004716c0 (apool
+    // assigned in the second && operand; named apool
+    // born before the condition loaded it first with
+    // net in ecx -- 8b 51 28 vs orig 8b 4a 08 / 85 c9
+    // / 8b 52 28).
     unsigned short actorid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
-    CActorPoolW8 *apool = g_004FC438->m_28;
-    if (g_004FC438->m_8 && apool &&
+    CActorPoolW8 *apool;
+    if (g_004FC438->m_8 && (apool = g_004FC438->m_28) &&
         actorid < 1000 &&
         apool->m_fa0[actorid] &&
         playerid < 1000 &&

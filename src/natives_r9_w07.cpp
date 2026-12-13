@@ -70,26 +70,44 @@ extern CNetW7 *g_004FC438;
 // merged return-0, local id in ax/eax is reused for the
 // tail imul (no params reload), inline g->m_8 twice CSEs
 // pool into ecx across slot test and lea.  Predicted 75.
+// B20R10: flat && + accessor register e still hoisted
+// push esi between cmp and jae (obj 76, +0xc 56 vs orig
+// 73, duplicated pop in fail path); nested-positive +
+// register e did the same on twin GetPlayerName
+// 0x471370.  Dose: drop named/register e, test the slot
+// load directly in the inner condition -- eax=id (imul),
+// ecx=pool (lea), edx=params force the load temp to esi,
+// but as a short-lived temp its push/pop should
+// shrink-wrap around load+test past the jae (single pop,
+// je to merged fail).  Inline g->m_8 twice CSEs pool.
 // 0x004713c0 (PAWN native: GetPlayerVersion)
 int Func004713C0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->GetSlotState(id)) {
-        return Helper0046FCB0(amx, params[2],
-                              g_004FC438->m_8->m_1dc9c[id],
-                              params[3]);
+    if (id < 1000) {
+        if (g_004FC438->m_8->m_24de4[id]) {
+            return Helper0046FCB0(amx, params[2],
+                                  g_004FC438->m_8->m_1dc9c[id],
+                                  params[3]);
+        }
     }
     return 0;
 }
 
+// B20R10: same direct-slot-test dose as 0x4713c0, plus
+// pool local declared inside the bound block (pool load
+// stays after jae, pool pinned ecx for slot load + lea).
 // 0x00471410 (PAWN native: gpci)
 int Func00471410(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->GetSlotState(id)) {
-        return Helper0046FCB0(amx, params[2],
-                              g_004FC438->m_8->m_5214[id],
-                              params[3]);
+    if (id < 1000) {
+        CPlayerPoolW7 *pool = g_004FC438->m_8;
+        if (pool->m_24de4[id]) {
+            return Helper0046FCB0(amx, params[2],
+                                  pool->m_5214[id],
+                                  params[3]);
+        }
     }
     return 0;
 }

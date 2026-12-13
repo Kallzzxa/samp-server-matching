@@ -137,27 +137,21 @@ int Func004795E0(void *amx, int *params)
 int Func004796C0(void *amx, int *params)
 {
     CVecW46 pos;
-    // Orig: mov ecx,[params+8] (x) / mov edx,[params+0xc]
-    // (y) / store y [esp+4] / mov edx,[g] / store x [esp] /
-    // load+store z via ecx / pool ecx / angle edx / model
-    // eax.  Fix2 (net local between the y and x stores)
-    // and fix3 (named x local preloaded before the y
-    // store) both gave 61 but flipped: x in edx stored
-    // first, y in ecx -- the first-declared/long-lived
-    // temp takes edx, the second takes ecx.  So declare
-    // the y local first and x second, both preloaded:
-    // y should claim edx and x ecx, while the scheduler
-    // still emits the x load before the y load (as it
-    // hoisted it in fix2).  Then the y store must precede
-    // the net load (edx reuse) and the x store follows
-    // it, exactly orig's interleave.
-    int y = params[3];
-    int x = params[2];
-    pos.m_4 = y;
-    CNetW46 *net = g_004FC438;
-    pos.m_0 = x;
+    // B20R10: orig mov ecx,[params+8] (x) / mov edx,
+    // [params+0xc] (y) / store y [esp+4] / mov edx,[g] /
+    // store x [esp] / z via ecx / pool ecx / angle edx /
+    // model eax.  Named x/y preload locals (either decl
+    // order) + net local gave 61 flipped: x took edx and
+    // stored first, y ecx.  Drop all named temps: plain
+    // in-order field stores with g dereferenced only in
+    // the return call, so the scheduler itself must
+    // interleave the g load (edx reuse after the y store)
+    // between the y and x stores, x in ecx / y in edx.
+    pos.m_0 = params[2];
+    pos.m_4 = params[3];
     pos.m_8 = params[4];
-    return net->m_28->Method004645D0(params[1], &pos, params[5]);
+    return g_004FC438->m_28->Method004645D0(params[1], &pos,
+                                            params[5]);
 }
 
 // 0x00479700 DestroyActor(actorid)

@@ -116,12 +116,15 @@ int Func00476260(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    if (!pool->GetSlotState((unsigned short)params[1])) {
-        return 0;
+    // B20R10: positive-if layout; obj was byte-identical
+    // but fail block sat mid-function (jne over xor/ret),
+    // orig je to fail at end after success fallthrough.
+    if (pool->GetSlotState((unsigned short)params[1])) {
+        pool->SetShadow((unsigned short)params[1],
+                     (unsigned char)params[2]);
+        return 1;
     }
-    pool->SetShadow((unsigned short)params[1],
-                 (unsigned char)params[2]);
-    return 1;
+    return 0;
 }
 
 // 0x004762a0 (PAWN native: TextDrawSetOutline)
@@ -131,12 +134,15 @@ int Func004762a0(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    if (!pool->GetSlotState((unsigned short)params[1])) {
-        return 0;
+    // B20R10: positive-if layout; obj was byte-identical
+    // but fail block sat mid-function (jne over xor/ret),
+    // orig je to fail at end after success fallthrough.
+    if (pool->GetSlotState((unsigned short)params[1])) {
+        pool->SetOutline((unsigned short)params[1],
+                     (unsigned char)params[2]);
+        return 1;
     }
-    pool->SetOutline((unsigned short)params[1],
-                 (unsigned char)params[2]);
-    return 1;
+    return 0;
 }
 
 // 0x004762e0 (PAWN native: TextDrawBackgroundColor)
@@ -161,10 +167,13 @@ int Func00476320(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    if (!pool->GetSlotState((unsigned short)params[1])) {
-        return 0;
+    // B20R10: positive-if layout; obj was byte-identical
+    // but fail block sat mid-function (jne over xor/ret),
+    // orig je to fail at end after success fallthrough.
+    if (pool->GetSlotState((unsigned short)params[1])) {
+        pool->SetFont((unsigned short)params[1],
+                     (unsigned char)params[2]);
+        return 1;
     }
-    pool->SetFont((unsigned short)params[1],
-                 (unsigned char)params[2]);
-    return 1;
+    return 0;
 }

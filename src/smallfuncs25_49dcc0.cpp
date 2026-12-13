@@ -133,7 +133,20 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // copies (struct copy was -4 vs int copies in
     // the plain forms, 159 vs 163).  Expected
     // 172 -> ~166.
-    unsigned char flag = m_96;
+    // B20R10: flag/tmp int union (float/int union
+    // tmp B20R6 regressed obj 166 -> 178, jz disp
+    // +0xe orig 8e obj 9a; every separate-tmp form
+    // at 166 copies copy1 through eax, copies 2/3
+    // edx, orig all three edx right after the dl
+    // flag store).  One union home for the byte
+    // flag and the dword copy tmp should seat the
+    // tmp in the flag's own edx (dl just stored)
+    // for copy1 too, restoring the 166 base with
+    // mov eax,1 still split into copy3.  (B18R1
+    // flag/copy union had volatile copies, which
+    // confounded it; no volatile here.)
+    union { unsigned char flag; int tmp; } u;
+    u.flag = m_96;
     // B19R9: register self alias + int-tmp copies
     // below (R8 flag-first + struct copy obj 170
     // vs orig 166: volatile retval took a stack
@@ -210,7 +223,7 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // rematerialized, so it must take esi, while the
     // known-1 path still emits mov eax,1 between the
     // third copy load and store as in orig.
-    if (flag & 1) {
+    if (u.flag & 1) { // B20R10: flag/tmp union
         t *= self->m_98; // B19R9: self alias
         float d = self->Method0049D8D0();
         // B19R6: retval assigned the comparison
@@ -234,8 +247,8 @@ int CUnk0049DCC0::Wrap(volatile float t)
         // retval note above); plain t>=d test with
         // early return 1 in the copy arm.
         if (t >= d) {
-            flag &= ~1;
-            self->m_96 = flag; // B19R9: self alias
+            u.flag &= ~1; // B20R10: flag/tmp union
+            self->m_96 = u.flag; // B19R9: self alias
             // B18R4: single 12-byte memcpy for the vec copy
             // (int tmp copies R2/R3 161/166, copies through
             // eax, retval never claimed esi).  The intrinsic
@@ -358,12 +371,13 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // mov eax,1 still split into copy 3.
             // Risk: fld/fstp float copy (size
             // regress, informative) or inert.
-            register union { float f; int i; } tmp;
-            tmp.f = self->m_86;
-            *(int *)&self->m_3a = tmp.i;
+            // B20R10: copies 1/2 through u.tmp, the
+            // flag's union home (see u decl above).
+            u.tmp = *(int *)&self->m_86;
+            *(int *)&self->m_3a = u.tmp;
             _ReadWriteBarrier();
-            tmp.f = self->m_8a;
-            *(int *)&self->m_3e = tmp.i;
+            u.tmp = *(int *)&self->m_8a;
+            *(int *)&self->m_3e = u.tmp;
             _ReadWriteBarrier();
             tmp3 = *(int *)&self->m_8e; // B20R2
             retval = 1; // B19R14: split into third copy

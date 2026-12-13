@@ -151,11 +151,22 @@ int Func0047BDE0(void *amx, int *params)
 // 0x0047bf20 (PAWN native: AttachCameraToObject)
 int Func0047BF20(void *amx, int *params)
 {
-    CNetW52 *net = g_004FC438;
-    if (!net->m_8->GetSlotState((unsigned short)params[1])) {
+    // B20R10: pool local + inline g->m_14 (was net
+    // local).  Orig mov edx,ds:g (8b 15) at +6 before
+    // the SEH pushes, ecx=[edx+8] after the fs store,
+    // edx retained for ecx=[edx+0x14] in the object
+    // check; the net local compiled to a1 g-load +
+    // mov edx,eax, exactly the obj 245 vs orig 244.
+    // Pool local forces the init into the prologue
+    // (matched siblings above) while g stays an
+    // unnamed CSE temp retained for the second check,
+    // so it should load straight into edx.
+    CPlayerPoolW52 *pool = g_004FC438->m_8;
+    if (!pool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
-    if (!net->m_14->GetSlotState((unsigned short)params[2])) {
+    if (!g_004FC438->m_14->GetSlotState(
+            (unsigned short)params[2])) {
         return 0;
     }
     CBitW52 bs;
@@ -168,15 +179,23 @@ int Func0047BF20(void *amx, int *params)
 // 0x0047c020 (PAWN native: AttachCameraToPlayerObject)
 int Func0047C020(void *amx, int *params)
 {
-    CNetW52 *net = g_004FC438;
-    // Identical inline cast to the getter (was raw
-    // params[1]): keeps ax live from the slot check for
-    // the getter's id re-check (cmp ax,1000 in orig).
-    if (!net->m_8->GetSlotState((unsigned short)params[1])) {
+    // B20R10: pool local + inline g->m_14 (was net
+    // local, which seated g in ecx -- obj 8b 0d at +6
+    // and sub esp,0x118 at +0x1b).  Orig mov edx,ds:g
+    // at +6, ecx=[edx+8] before sub esp, edx retained
+    // for edx=[edx+0x14] interleaved in the getter
+    // checks.  Pool local forces ecx=[edx+8] into the
+    // prologue while g stays an unnamed CSE temp in
+    // edx for the inline getter.  Identical inline
+    // cast kept: ax stays live from the slot check
+    // (push/pop edi index) for the getter's id
+    // re-check (cmp ax,1000 in orig).
+    CPlayerPoolW52 *pool = g_004FC438->m_8;
+    if (!pool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
-    if (!net->m_14->Get((unsigned short)params[1],
-                        (unsigned short)params[2])) {
+    if (!g_004FC438->m_14->Get((unsigned short)params[1],
+                               (unsigned short)params[2])) {
         return 0;
     }
     CBitW52 bs;
