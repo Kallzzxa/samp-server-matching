@@ -232,17 +232,33 @@ int Func00476F10(void *amx, int *params)
         if (id < 1000) {
             register void *e = g_004FC438->m_8->m_24de4[id];
             if (e) {
+                /* B20R32: params touched exactly as orig
+                   loads it -- params[1] word once into ax/id
+                   (GetPlayer recheck cmp ax,1000, no reload),
+                   params[3..6] once into a-d frame, params[2]
+                   word once into dx/td after the sub-null je
+                   (cmp dx,256, movzx eax,dx for m_pp index,
+                   push edx as the method arg, params dead by
+                   then). Current source references params 9x
+                   (GetPlayer(params[1]), two (ushort)params[2]
+                   casts, int params[2] call arg), which keeps
+                   params the strongest claimant and seats it
+                   in ecx / g in edx (+1, prefix 15 vs orig 0d).
+                   id/td locals cut params to orig's 6 loads so
+                   the g->pool->player->sub ecx chain can win
+                   ecx as in matched Show/E90. */
                 CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(params[1]);
+                    g_004FC438->m_8->GetPlayer(id);
                 CSubW39 *sub = player->m_2d4b;
                 a = params[3];
                 b = params[4];
                 c = params[5];
                 d = params[6];
                 if (sub) {
-                    if ((unsigned short)params[2] < 256 &&
-                        sub->m_pp[(unsigned short)params[2]]) {
-                        sub->Method0046FD60(params[2], a, b, c, d);
+                    unsigned short td =
+                        (unsigned short)params[2];
+                    if (td < 256 && sub->m_pp[td]) {
+                        sub->Method0046FD60(td, a, b, c, d);
                         return 1;
                     }
                 }

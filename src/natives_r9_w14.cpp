@@ -220,22 +220,23 @@ struct CPlayerPoolTmplW14Mode {
 };
 #pragma pack(pop)
 
-int Func004724A0(void *amx, int *params)
+/* B20R32: whole body in a __fastcall forceinline
+   helper whose first argument (pool) homes in ECX.
+   Orig: pool in ECX (mov ecx,[eax+8]/test ecx) and
+   the player load overwrites that dying ECX seat
+   (8b 8c 81/test ecx/movzx eax,[ecx]); obj seats
+   player in EAX coalesced with the movzx eax,ax
+   index. Prior fastcall doses made the PLAYER the
+   fastcall argument (extractor, inert); making the
+   POOL the ECX-homed argument for the whole body
+   gives the allocator a this-like ECX live range
+   spanning Is()/At() for the player load to
+   coalesce with. Check order/polarity, split-source
+   id and merged or eax,-1 tail unchanged. */
+static __forceinline int __fastcall
+GetModePoolFastW14(CPlayerPoolTmplW14Mode *pool,
+                   int *params)
 {
-    /* B20R31: plain nested reconstruction from orig
-       asm -- pool fetched/tested before params read
-       (mov ecx,[eax+8]/test/je, then mov ax,[edx+4]),
-       one AX id value with bound re-check before the
-       player load (cmp ax,0x3e8/jae/movzx eax,ax),
-       all fails je to the merged or eax,-1 tail and
-       success ret inline (movzx eax,BYTE [ecx]).
-       Inline-cast id at both Is()/At() uses, player
-       decl-init inside the guard, direct m_0 read;
-       named id, early returns and the fastcall
-       extractor (dose artifacts, all inert) dropped.
-       Template pool kept. */
-    CPlayerPoolTmplW14Mode *pool =
-        (CPlayerPoolTmplW14Mode *)g_004FC438->m_8;
     if (pool && pool->Is((unsigned short)params[1])) {
         CPlayerW14 *player =
             pool->At((unsigned short)params[1]);
@@ -244,6 +245,13 @@ int Func004724A0(void *amx, int *params)
         }
     }
     return -1;
+}
+
+int Func004724A0(void *amx, int *params)
+{
+    return GetModePoolFastW14(
+        (CPlayerPoolTmplW14Mode *)g_004FC438->m_8,
+        params);
 }
 
 // 0x004724f0 (PAWN native: GetPlayerCameraAspectRatio)
@@ -317,32 +325,39 @@ struct CPlayerPoolTmplW14Aspect {
            unchanged. */
         return (CPlayerW14 *)((int *)m_players)[id];
     }
+    /* B20R32: whole getter as a pool member so
+       this=ECX spans Is()/At(); orig player load
+       8b 8c 81 overwrites pool's ECX seat (test
+       ecx, movzx ecx,BYTE [ecx+0x1e]), obj seats
+       player in EAX index temp (84/c0/48). Prior
+       thiscall dose was only a field accessor on
+       the player (seat erased by inlining); a
+       thiscall spanning the fetch is untried.
+       Fail paths return 0.0f for the merged
+       fstp/mov eax,[esp] tail. */
+    float GetAspectW14(int *params)
+    {
+        if (Is((unsigned short)params[1])) {
+            CPlayerW14 *player =
+                At((unsigned short)params[1]);
+            if (player) {
+                return (float)player->m_1e *
+                           g_004BE488 +
+                       g_004BE484;
+            }
+        }
+        return 0.0f;
+    }
 };
 #pragma pack(pop)
 
 int Func004724F0(void *amx, int *params)
 {
-    /* B20R31: plain nested reconstruction from orig
-       asm -- push ecx f slot, pool tested before
-       params read, f=0 store interleaved after
-       test ecx/before je, one AX id with bound
-       re-check, player load overwriting pool ECX,
-       movzx ecx,BYTE [ecx+0x1e] direct field read,
-       merged fstp/mov eax,[esp] tail. Inline-cast
-       id at both uses, player decl-init inside the
-       guard, direct aspect computation; decl-first
-       player, named comma id and fastcall extractor
-       (inert dose artifacts) dropped. */
     float f = 0.0f;
     CPlayerPoolTmplW14Aspect *pool =
         (CPlayerPoolTmplW14Aspect *)g_004FC438->m_8;
-    if (pool && pool->Is((unsigned short)params[1])) {
-        CPlayerW14 *player =
-            pool->At((unsigned short)params[1]);
-        if (player) {
-            f = (float)player->m_1e * g_004BE488 +
-                g_004BE484;
-        }
+    if (pool) {
+        f = pool->GetAspectW14(params);
     }
     return *(int *)&f;
 }
@@ -418,35 +433,42 @@ struct CPlayerPoolTmplW14Zoom {
         }
         return (CPlayerW14 *)m_players[id];
     }
+    /* B20R32: whole getter as a pool member so
+       this=ECX spans Is()/At(); orig player load
+       8b 8c 81 overwrites pool's ECX seat (test
+       ecx, mov cl,BYTE [ecx+0x1d]/and cl,0x3f),
+       obj seats player in EAX index temp
+       (84/c0/48). Prior thiscall dose was the
+       player-side GetZoomW14 accessor only; a
+       pool thiscall spanning the fetch is
+       untried on zoom. Split-product fmul/fmul/
+       fadd order and 0.0f fail return preserved
+       for the merged fstp tail. */
+    float GetZoomW14(int *params)
+    {
+        if (Is((unsigned short)params[1])) {
+            CPlayerW14 *player =
+                At((unsigned short)params[1]);
+            if (player) {
+                float t =
+                    (float)(player->m_1d & 0x3f) *
+                    g_004BE490;
+                t *= g_004BE48C;
+                return t + g_004BE48C;
+            }
+        }
+        return 0.0f;
+    }
 };
 #pragma pack(pop)
 
 int Func00472560(void *amx, int *params)
 {
-    /* B20R31: plain nested reconstruction from orig
-       asm -- push ecx f slot, pool tested before
-       params read, f=0 store after test ecx/before
-       je, one AX id with bound re-check, player
-       load overwriting pool ECX, mov cl,[ecx+0x1d]/
-       and cl,0x3f direct field read, fmul/fmul/fadd
-       order, merged tail. Inline-cast id at both
-       uses, player decl-init inside the guard,
-       split-product computation inline in the
-       native; reference-alias player, named comma
-       id and thiscall accessor (inert dose
-       artifacts) dropped. */
     float f = 0.0f;
     CPlayerPoolTmplW14Zoom *pool =
         (CPlayerPoolTmplW14Zoom *)g_004FC438->m_8;
-    if (pool && pool->Is((unsigned short)params[1])) {
-        CPlayerW14 *player =
-            pool->At((unsigned short)params[1]);
-        if (player) {
-            float t = (float)(player->m_1d & 0x3f) *
-                      g_004BE490;
-            t *= g_004BE48C;
-            f = t + g_004BE48C;
-        }
+    if (pool) {
+        f = pool->GetZoomW14(params);
     }
     return *(int *)&f;
 }

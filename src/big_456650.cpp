@@ -1190,8 +1190,20 @@ void __stdcall ProcessNetworkPacket(
            axes untouched, EH scopes unchanged. */
         int outBytes = out.GetNumberOfBytesUsed();
         char *outData = out.GetData();
+        /* B20R32: loop V07 data arg back to direct
+           out.GetData() (obj 2987 vs orig 2989, -2;
+           R29 caching both accessors saved 8, R30
+           decl-order swap inert). Orig loop reloads
+           m_c from the stack every iteration
+           (0x45706a mov eax,[esp+0x48]; push eax)
+           rather than pushing a cached register;
+           restoring that one disp8 reload (+3 gross,
+           pad reshuffle) targets +2 while outBytes
+           stays cached and outData still feeds
+           SendTo2. GetData is a pure m_c read, so
+           semantics identical; EH scopes untouched. */
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V07(outData, outBytes,
+            rakPeer->m_3b8.m_0[i]->V07(out.GetData(), outBytes,
                                        systemAddress);
         g_004F6331.SendTo2(rakPeer->m_c18, outData, outBytes,
                            rakPeer->V46(systemAddress),

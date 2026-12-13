@@ -1642,7 +1642,16 @@ __declspec(noinline) static void *Func004A974D(
                -0x28/-0x2c/-0x30/-0x34, assignment order
                unwind/state/tryMap/idx as orig, unsigned
                idx for the jae. Same values/EH shape. */
-            int state;
+            /* B20R32: register state (asm handler: state
+               held in eax from mov eax,[edi+8] through the
+               loop cmp eax,[esi+4] / cmp eax,[esi+8] to
+               push eax at the FrameUnwindToState call,
+               while still stored to [ebp-0x28] on init and
+               both match assignments; obj 455 vs orig 452,
+               +3 = one slot reload mov eax,[ebp-0x28] at
+               the loop-exit merge). Register hint keeps
+               the EH slot stores but pushes eax direct. */
+            register int state;
             CTryEntry974D *tryMap;
             CUnwindEntry36 *unwind;
             unsigned int idx;

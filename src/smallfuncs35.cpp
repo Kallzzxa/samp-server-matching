@@ -747,11 +747,18 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.Read(buf, 0x12);
         if (player) {
             player->Method004876A0(buf);
-            CFilterScripts35 *fs = m_4;
-            CGameMode35 *gm = m_0;
-            if (fs && gm) {
-                if (!(fs->Method0046BF30(packet->m_0) &&
-                      gm->Method0046EB60(packet->m_0))) {
+            /* B20R32: fs/gm accessed directly via members, no
+               fs/gm locals. Orig after player call: ecx=[esi+4]
+               test, ebp=[esi] test, fs call on ecx, gm held in
+               ebp across it; named fs/gm locals rotated
+               player=ebp/gm=ebx (push ebp +0x1b vs orig push
+               ebx). Member tests load gm before the fs call so
+               it still needs the late-pushed callee-saved home,
+               but with one fewer named claimant player may
+               retake ebx. Same tests/calls/order. */
+            if (m_4 && m_0) {
+                if (!(m_4->Method0046BF30(packet->m_0) &&
+                      m_0->Method0046EB60(packet->m_0))) {
                     if (m_8->Method00463DA0(packet->m_0)) {
                         player->m_2d55 = 0;
                     }
@@ -1833,11 +1840,18 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     if (i >= 0) {
         diff = (int)this - (int)&tmpA;
         for (; i >= 0; i--) {
+            /* B20R32: quot materialized via named qoff/quot
+               locals (orig lea edx,[edi+esi*4] then lea
+               eax,[esp+edx+0x14] before carry load/pushes;
+               inline quot expression folds the lea pair,
+               obj 235 vs orig 243). Plain (non-volatile)
+               locals in the clean shape; qoff=diff+i*4 and
+               quot=&tmpA+qoff keep both leas. Same address. */
+            int qoff = diff + i * 4;
+            unsigned int *quot =
+                (unsigned int *)((char *)&tmpA + qoff);
             Helper0049B1E0(fr.carry, ((unsigned int *)&tmpA)[i],
-                           divisor,
-                           (unsigned int *)((char *)&tmpA + diff +
-                                            i * 4),
-                           &fr.carry);
+                           divisor, quot, &fr.carry);
         }
     }
     if (rem) {
@@ -2537,21 +2551,30 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     if (m_e35[idx]) {
         Helper0049F666(m_e35[idx]);
     }
-    CElemView &e = *(CElemView *)((char *)this + idx * 0xd7);
+    /* B20R32: e as a plain pointer, not a reference (orig
+       ebp=this+idx*0xd7 computed after imul, fields at
+       ebp+0xc5; reference e in clean shape rotated
+       this=ebx/idx=ebp/e=esi, mov ebx,ecx at +0x1 vs orig
+       push esi/mov esi,ecx, idx=ebx). Pointer claimant
+       class untried in the clean shape. */
+    CElemView *e = (CElemView *)((char *)this + idx * 0xd7);
     m_e35[idx] = 0;
-    memset(&e.m_0, 0, 0xd7);
+    memset(&e->m_0, 0, 0xd7);
     strcpy((char *)(m_e35[idx] =
                         Helper004A1F7C(1, strlen(name) + 1)),
            name);
-    e.m_1 = a1;
-    e.m_0 = 2;
-    e.m_8a = a3;
-    Helper004A1970(e.m_8b, a4, 0x40);
-    e.m_cc = a5;
-    e.m_cd = a6;
-    e.m_ce = a7;
-    e.m_d2 = a8;
-    e.m_d6 = a9;
+    e->m_1 = a1;
+    e->m_0 = 2;
+    e->m_8a = a3;
+    Helper004A1970(e->m_8b, a4, 0x40);
+    /* B20R32: tail stores in orig order a6,a5,a9,a7,a8
+       (orig [ebp+0x192]=a6, [ebp+0x191]=a5, [ebp+0x19b]=a9,
+       [ebp+0x193]=a7, [ebp+0x197]=a8). */
+    e->m_cd = a6;
+    e->m_cc = a5;
+    e->m_d6 = a9;
+    e->m_ce = a7;
+    e->m_d2 = a8;
     m_c1++;
 }
 

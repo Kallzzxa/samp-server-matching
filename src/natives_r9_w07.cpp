@@ -341,14 +341,32 @@ int Func004713C0(void *amx, int *params)
        R26 nested-positive ran only with void* IsW7 on
        the shared struct, never PP29 int-Is + pp
        decl-init inside the block. Same semantics. */
+    /* B20R32: single-exit result variable (R31 pp
+       decl-init inside bound block still hoists push
+       esi above jae, obj 76 vs orig 75, +0xc 56 vs
+       73; every early-return/ternary/goto/loop/
+       accessor form duplicated the pop). Orig: jae
+       fail before pool load, push esi only around
+       mov esi,[ecx+eax*4+0x24de4]/test/pop esi, je
+       to the single trailing xor eax,eax/ret, Helper
+       result returned in eax. The flipped twin
+       GetPlayerTargetPlayer needed exactly this
+       single-exit r (born with fail value, sole
+       return) to fix its layout; r=0 folds into the
+       merged fail xor, Helper assignment keeps eax
+       as r's home, and with no early return inside
+       the guards the esi slot temp's live range is
+       strictly inside the bound block so push/pop
+       shrink-wraps past the jae. Same semantics. */
+    int r = 0;
     if (id < 0x3e8) {
         PP29 *pp = (PP29 *)g_004FC438->m_8;
         if (pp->Is(id)) {
-            return Helper0046FCB0(amx, params[2],
-                                  pp->names[id], params[3]);
+            r = Helper0046FCB0(amx, params[2],
+                               pp->names[id], params[3]);
         }
     }
-    return 0;
+    return r;
 }
 
 // B20R10F: B20R10 direct slot test + pool local inside

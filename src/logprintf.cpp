@@ -329,7 +329,22 @@ double GetElapsedTime()
            volatile t / reference getter/setter keep both
            fxch/fstp prev_time tails. Same value/order;
            perf branch and TU mates untouched. */
-        __forceinline SPrevTime(const double& v) : t(v) {}
+        /* B20R32: volatile-qualified store in ctor
+           only, t/Get/Set stay plain (R31 plain t:
+           obj 264 vs orig 272, init/steady x87 tails
+           merged -8; volatile t: 273 with fmul pinned
+           before guard load, orig mov cl,[guard] at
+           +0xc5 BEFORE fmul then mov eax,2/test/jne,
+           duplicated fld/fsubrp/fxch/fstp prev tails).
+           An observable ctor store makes the init
+           continuation differ from the steady path so
+           tails cannot merge (+8), while plain t and
+           plain Get/Set leave fmul/guard-load
+           scheduling free as in R31. Same value. */
+        __forceinline SPrevTime(const double& v)
+        {
+            const_cast<volatile double&>(t) = v;
+        }
         // B20R10F: inline setter for the prev_time store
         // (separate store statement B20R10 obj 270 vs
         // orig 272, -2 = one fxch pair on a tail; orig

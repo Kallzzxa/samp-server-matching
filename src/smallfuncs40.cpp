@@ -3272,7 +3272,22 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
        the call, not a copy inside the argument
        DAG (m_1c comma seated push edi at +0x8
        ahead of the loads, obj +2). */
-    vec = s->vec;
+    /* B20R32: manual float field stores in orig
+       load/store order, standalone before the call.
+       Asm evidence: orig mov eax,[esi+8] /
+       mov edx,[esi+0x10] / mov ecx,[esi+0xc], then
+       push edi, vec stores m_0/m_8/m_4 interleaved
+       with the timeout/m_1c pushes and the
+       global->m_c load.  Struct assignment
+       standalone (B20R31) hoists push edi ahead of
+       the loads at +0x8, obj +2; manual stores were
+       last tried pre-register-s/register-id
+       (B19R14).  Writing the stores m_0/m_8/m_4
+       makes the three loads issue in source order
+       eax/edx/ecx ahead of id's EDI save. */
+    vec.m_0 = s->vec.m_0;
+    vec.m_8 = s->vec.m_8;
+    vec.m_4 = s->vec.m_4;
     register unsigned short id =
         (unsigned short)g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18,
@@ -3600,9 +3615,23 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
        the m_1c load (+0x2e); copy placement walked
        m_1c->m_18->m_14->m_4 but never the timeout
        slot in this function. */
+    /* B20R32: manual float field stores in the
+       timeout comma slot, struct assignment dropped.
+       Asm evidence: orig mov ecx,[esi+8] at +0x25 /
+       mov edx,[esi+0xc], push timeout, vec stores
+       m_4 then m_0, ecx=[esi+0x10] store m_8
+       interleaved with the m_1c push -- direct
+       [esi+disp] loads, no lea of the source vec.
+       Struct assignment in this slot (B20R31)
+       emits lea at +0x25 (obj 8d vs orig 8b) and
+       obj +2.  Comma-sequenced manual stores keep
+       the orig m_4/m_0/m_8 store order and the
+       rightmost-slot evaluation while loading each
+       axis direct from s. */
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c,
-        (vec = s->vec, timeout));
+        (vec.m_4 = s->vec.m_4, vec.m_0 = s->vec.m_0,
+         vec.m_8 = s->vec.m_8, timeout));
     // di,di / cmp di,0xffff word tests; int tests
     // emitted dword compares, obj +1).
     if ((unsigned short)id && (unsigned short)id != 0xffff &&
@@ -4296,7 +4325,21 @@ int Func004747D0_40d(void *amx, int *params)
         format = 0;
         formatLen = 0;
     }
-    retval = 0;
+    /* B20R32: count register zeroed before the
+       FindPublic call, retval seeded from it.
+       Asm evidence: orig xor esi,esi and
+       mov [ebp-0x10],esi (retval=0) BEFORE
+       call 0x401710, count kept in ESI across the
+       call and the zero stores, then
+       mov [ebp-0x4],esi (count slot) after the
+       last zero store.  Source declared/zeroed
+       countReg only after the zero stores, so the
+       pre-call xor/store pair is missing (obj 822
+       vs 827).  Declaring countReg here and
+       seeding retval from it restores the orig
+       zeroing point; count40d store kept below. */
+    register int countReg40d = 0;
+    retval = countReg40d;
     if (Helper40d_00401710(amx, name, &idx) != 0) {
         return retval;
     }
@@ -4407,7 +4450,6 @@ int Func004747D0_40d(void *amx, int *params)
     // init, inc block mov esi,ecx after slot store,
     // s-empty reload mov esi,[ebp-4], tail test esi;
     // memory-only count40d++ obj -16).
-    register int countReg40d = 0;
     count40d = countReg40d;
     // R7: addrPtr/p/i setup inside the formatLen test
     // (orig test edi,edi before big zeroing, setup only
@@ -5805,8 +5847,21 @@ int Func004793F0_40d(register void *amx, register int *params)
            B18R6 in the pre-helper shape). */
         if (!str3 || (len = strlen(str3)) == 0)
             *(unsigned char *)&flag = 1;
+        /* B20R32: p1 through a register temp at the
+           tail call.  Asm evidence: orig loads
+           eax=[ebp-0x18] (p1 slot) after pushing
+           flag and before push 0 / push ebx(str2) /
+           push edx(str1) / edx=[ebp-0x14](p2) push,
+           then push eax last -- p1 travels in EAX,
+           not as a push dword ptr [ebp-0x18] memory
+           push (1 byte shorter, obj 382 vs 383 after
+           the B20R31 conditional flag store fixed
+           the prefix).  A born-at-call register temp
+           forces the load-then-push shape; guard,
+           fetches, flag store and arg order kept. */
+        register int p1v40d = p1;
         return g_004FC438_40d->m_38->Method004816D0_40d(
-            p1, p2, str1, str2, 0, flag, amx, str3);
+            p1v40d, p2, str1, str2, 0, flag, amx, str3);
         /* B20R28: dead ret040d label removed
            (orig mov eax,[g]/test eax,eax at
            +0xb before push ebx/esi/edi; obj 385

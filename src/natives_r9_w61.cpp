@@ -168,9 +168,22 @@ int Func00480D70(void *amx, int *params)
            while its load sinks below it; current nested
            form sinks push past the je, obj je-to-end).
            Getter reads par[1]; rest unchanged. */
-        int *par = params;
-        if (g_004FC438->m_8) {
-            if (g_004FC438->m_8->GetSlotStateW61(par[1])) {
+        /* B20R32: named pool local born between the
+           guard levels instead of the inert par alias
+           (asm: mov eax,[g+8] / test eax / push esi /
+           je pop-esi-tail / mov esi,params -- the esi
+           save is hoisted between the m_8 test and its
+           branch while the params load sinks below it;
+           obj sinks push esi below the je, je-to-
+           epilogue). A pool variable whose scope starts
+           before that branch is the claimant shape that
+           hoists the callee-saved save in the matched
+           EditAttachedObject sibling; pool itself stays
+           in scratch eax (single slot use), params
+           keeps esi. Getter/send/vec shapes kept. */
+        CPlayerPoolW61 *pool = g_004FC438->m_8;
+        if (pool) {
+            if (pool->GetSlotStateW61(params[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -343,7 +356,17 @@ int Func00480FF0(void *amx, int *params)
         bs.WriteT(vec.m_0);
         bs.WriteT(vec.m_4);
         bs.WriteT(vec.m_8);
-        register CPlayerPoolW61 *pp = g_004FC438->m_8;
+        /* B20R32: plain pp, register hint dropped
+           (asm: ebx=params from 0x481032 push ebx /
+           mov ebx,params, edi=playerPool; obj swaps
+           them, push edi at +0x42). The matched
+           SetActorFacingAngle twin has plain pp and
+           params wins ebx as first claimant; register
+           pp here gives the playerPool value (pp
+           coalesces with playerPool) allocation
+           priority over params, flipping ebx/edi.
+           Vec field stores and player-local loop kept. */
+        CPlayerPoolW61 *pp = g_004FC438->m_8;
         int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R31: player local for the m_25d84 load

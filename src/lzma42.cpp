@@ -135,8 +135,12 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         unsigned int numHashBytes = EU424(p, 0x48);
         unsigned int historySize = dictSize + 1;
         unsigned int hashSizeSum;
-        unsigned int hashBytes;
-        unsigned int cyclic;
+        /* B20R32: no hashBytes/cyclic locals (asm:
+           ebp=[esi+0x54] added straight into eax,
+           ecx=ebx history doubled in place, edi=
+           ecx+eax total; only hashSizeSum/total/
+           history/numHashBytes live, no extra homes
+           behind obj 372 vs orig 374). */
         unsigned int total;
         EU424(p, 0x20) = a4;
         EU424(p, 0x54) = 0;
@@ -165,15 +169,16 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
             EU424(p, 0x54) += 0x10000;
         if (numHashBytes > 4)
             EU424(p, 0x54) += 0x100000;
-        hashBytes = EU424(p, 0x54);
-        hashSizeSum += hashBytes;
+        /* B20R32: inline hashBytes/cyclic per asm
+           (see decl note); byte at +0x1d tested
+           before the 0x50/0x58/0x18 stores. */
+        hashSizeSum += EU424(p, 0x54);
+        total = historySize + hashSizeSum;
+        if (EB424(p, 0x1d))
+            total += historySize;
         EU424(p, 0x50) = dictSize;
         EU424(p, 0x58) = hashSizeSum;
         EU424(p, 0x18) = historySize;
-        cyclic = historySize;
-        if (EB424(p, 0x1d))
-            cyclic = historySize + historySize;
-        total = cyclic + hashSizeSum;
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             void *buf;
             Helper0048AA70_424(alloc, p);
@@ -566,13 +571,20 @@ __declspec(noinline) void Func0048B030(
     unsigned int len1 = 0;
     unsigned int *ptr0 = son + (cyclicBufferPos << 1);
     ptr1 = ptr0 + 1;
+    /* B20R32: delta born before the loop and
+       recomputed at the tail (asm: eax=pos-ebp
+       before the entry cutValue test, and again
+       at 0x48b12e before the tail cutValue test;
+       frame sub 0xc = ptr1/len0/len1 only, ptr0
+       reuses the matchPos slot -- obj frame was
+       0x10, one extra home for in-loop delta). */
+    {
+    unsigned int delta = pos - matchPos;
     while (cutValue != 0) {
-        unsigned int delta;
         unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
         cutValue--;
-        delta = pos - matchPos;
         if (delta >= cyclicBufferSize)
             break;
         pair = son + ((cyclicBufferPos - delta +
@@ -602,6 +614,9 @@ __declspec(noinline) void Func0048B030(
             matchPos = pair[0];
             len0 = len;
         }
+        /* B20R32: tail delta recompute (0x48b12e). */
+        delta = pos - matchPos;
+    }
     }
     *ptr0 = 0;
     *ptr1 = 0;
@@ -1086,9 +1101,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
         delta3 = pos - hash[0x400 + hash3Value];
-        *(volatile unsigned int *)&delta3 = delta3;
+        /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
         matchPos = hash[0x10400 + hashValue];
-        *(volatile unsigned int *)&matchPos = matchPos;
         hash[hash2Value] = pos;
         hash[0x400 + hash3Value] = pos;
         hash[0x10400 + hashValue] = pos;
@@ -1178,9 +1192,8 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
         delta3 = pos - hash[0x400 + hash3Value];
-        *(volatile unsigned int *)&delta3 = delta3;
+        /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
         matchPos = hash[0x10400 + hashValue];
-        *(volatile unsigned int *)&matchPos = matchPos;
         hash[hash2Value] = pos;
         hash[0x400 + hash3Value] = pos;
         hash[0x10400 + hashValue] = pos;

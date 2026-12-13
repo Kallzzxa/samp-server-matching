@@ -1387,7 +1387,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // never with plain rem hoisted + volatile
     // dest2 + register node; hint may claim edi
     // and restore homing bytes.
-    register int remaining = len;
+    register int remaining; /* B20R32: init after selection (orig loads p/m_18/dest, cmps lo before len homing) */
     // B20R2: plain node, register hint dropped
     // (obj 224 vs orig 228, need +4; seats
     // node=eax/remaining=ebx/offset ebp+edi, mov
@@ -1520,7 +1520,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // stored after rep movs; a volatile local
     // homes/reloads exactly so, freeing edi for
     // remaining and node->ebx, +4 homing bytes.
-    char *volatile dest2 = dest;
+    char *volatile dest2; /* B20R32: init after selection */
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
        need +5; plain rem homes in esi through the walk
@@ -1632,25 +1632,20 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        the early lo cmp, hi dword second. Same
        semantics (either dword differs). */
     /* B20R31: plain-field split compare (see struct). */
-    if (p->m_18 != (int)offset ||
-        p->m_1c != (int)(offset >> 32) || !offset) {
-    // Batch 18 round 9: register __int64 pos (orig pos
-    // lives only in eax/ecx through the walk -- add
-    // eax,0x3fc / adc ecx,0 / cmp ecx,esi / cmp eax,ebp,
-    // no home slot; the plain pos local homed and
-    // reloaded around the loop, obj 245 vs orig 228).
-    // Predict -17 toward orig.
+    /* B20R32: cached-first positive selection: orig jnz/jnz/jz to walk at 0x40e1ca, cached load fallthrough 0x40e1c5 then jmp join, walk else falls through to join. */
+    if (p->m_18 == (int)offset &&
+        p->m_1c == (int)(offset >> 32) && offset) {
+        node = p->m_20;
+    } else {
     register __int64 pos = 0;
     node = p->m_4;
     while (node) {
         pos += 0x3fc;
-        if (pos > offset) { // B19R10: R8 form restored
+        if (pos > offset) {
             break;
         }
         node = node->m_0;
     }
-    } else {
-        node = p->m_20;
     }
     break;
     }
@@ -1707,6 +1702,8 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        claimant (after register remaining/node) can
        take esi as offset-hi dies, restoring orig seat
        and pad bytes without volatile reload traffic. */
+    remaining = len; /* B20R32 */
+    dest2 = dest;
     register int rem = (int)(offset % 0x3fc);
     do {
         // Round 11: register avail/n in the copy loop

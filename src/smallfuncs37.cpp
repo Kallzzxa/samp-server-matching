@@ -223,7 +223,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // loads. Plain chars were only tried pre-count-slot/
     // pre-switch, obj +19 then; in the current shape the
     // byte accesses should trim the excess).
-    char ch;
+    int ch; /* B20R32: ch as int local (CI frame sub 0x78 vs orig 0x7c, push ebp early vs orig push esi/edi). Orig slot map: sign/fill bytes packed at E+0xe/0xf, count E+0x10, state E+0x14, ch byte store/load at E+0x18 in its OWN dword slot, width E+0x1c, prec E+0x20, buf E+0x24. Three plain chars pack into one dword, losing 4 frame bytes; an int ch (only sign/fill addresses escape, ch accesses stay byte via cl/al) restores the dword slot and exact ascending order. Semantics identical: ch holds sign-extended char. */
     char fill; // B20R5: fill/sign decl swapped (orig slots
     char sign; // sign below fill, count below state; current
     // sign-before-fill + count-before-state decl pairs seat
@@ -325,9 +325,10 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
         // excess in the formatstate setup. Named int temp
         // should seat eax as orig; ch slot kept for the
         // case -1/1 reloads)
-        do { // B19R2: cells param walk (orig ebp), no p copy
-            register int chInt = (signed char)*cells; /* B20R26: register hint on the per-iteration chInt (obj 334 vs orig 333, +1, excess ahead of the printvalue reloc at +0xea). Prior axes were decl/slot order, count/state homes and zeroing, switch/loop-tail/test forms, i scoping, the addr temp and chInt scoping itself (B20R16); chInt was never hinted. Orig movsx eax,byte[cells] feeds both the formatstate stack arg and the ch byte store from one eax value; a hint at chInt's birth should seat that sign-extended value in eax as orig instead of paying a slot store/reload in the formatstate setup, shedding the extra byte. Semantics identical. */
-            ch = (char)chInt;
+        int *p = cells; /* B20R32: format walk on branch-local p copy (CI +0xb obj push ebp vs orig push esi, +0xe obj xor vs orig push edi). Orig loads cells into eax, tests *cells, and only inside the format branch push ebp / mov ebp,eax; mutating the cells param itself claims ebp at entry. A p born after the *cells guard defers the ebp push into the branch as orig. Semantics identical: cells param never observed after. */
+        do {
+            register int chInt = (signed char)*p; /* B20R26: register hint on the per-iteration chInt (obj 334 vs orig 333, +1, excess ahead of the printvalue reloc at +0xea). Prior axes were decl/slot order, count/state homes and zeroing, switch/loop-tail/test forms, i scoping, the addr temp and chInt scoping itself (B20R16); chInt was never hinted. Orig movsx eax,byte[cells] feeds both the formatstate stack arg and the ch byte store from one eax value; a hint at chInt's birth should seat that sign-extended value in eax as orig instead of paying a slot store/reload in the formatstate setup, shedding the extra byte. Semantics identical. */
+            ch = chInt; /* B20R32: int ch store, see decl */
             switch (Helper00403D30_37A(chInt, &state, &sign, &fill,
                                    &prec, &width)) { // B20R11F: switch on eax directly, r temp eliminated (orig cmp eax,-1/test eax/cmp eax,1, no r slot; obj +10, printvalue reloc +3)
             // B19R10: switch(r) form (orig cmp -1 je putchar
@@ -393,7 +394,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                 Helper0049F565_37A(chInt); /* B20R30: putchar takes the live sign-extended chInt instead of reloading the ch byte slot (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i/chInt scoping and hint, switch/loop-tail/test forms, addr temp, flush-store form and state-reset placement; the case -1 argument source was never changed. Orig movsx eax,byte[cells] feeds formatstate from eax, so the putchar arm reusing that eax value drops the byte-slot reload/sign-extend. Semantics identical: ch == (char)chInt and putchar takes the int. */
                 break;
             }
-        } while (*++cells); // B20R14: see p walk above
+        } while (*++p); /* B20R32: p walk, see above */
     }
     return count; // B18R8: orig returns count (edi 0) on both paths
 }
@@ -937,21 +938,18 @@ static int Func00405F6037B(int *dst, int *src,
     // with no copy). Mangling unchanged (register not in it).
     if ((unsigned int)*src > 0xffffff) {
         rem = offset & 3;
-        if (rem == 0) {
-            int floor4;
+        if (rem == 0) { /* B20R32: floor4 local eliminated, pad only (obj 403 vs orig 401, prefix push ebx vs orig push ebp). Orig aligned arm keeps everything in eax/edi: memcpy size ((len+3)>>2)<<2 pushed, edi=dst+offset, then eax=(len>>2)<<2, edi+=eax, cmp ebp,eax, pad in eax, rep stos memset -- no floor/pad locals at all. Two branch locals are extra allocator claimants behind the entry ebx push; inlining floor4 (CSE'd in eax) and keeping only pad removes one. Semantics identical. */
             int pad;
-            Helper004A085037B( // B18R14: REVERT R13 base cache (405->385)
+            Helper004A085037B(
                 (char *)dst + offset, src,
                 (int)(((unsigned int)(length + 3) >> 2) * 4));
-            floor4 = (int)(((unsigned int)length >> 2) * 4);
-            // B19R7: unsigned >>2 (orig shr eax,2; signed sar)
-            // B18R3: orig branch shape, not ternary.
-            if (length == floor4)
+            if (length == (int)(((unsigned int)length >> 2) * 4))
                 pad = 4;
             else
-                pad = floor4 - length + 4;
+                pad = (int)(((unsigned int)length >> 2) * 4) - length + 4;
             if (pad > 0)
-                memset((char *)dst + offset + floor4, 0, pad);
+                memset((char *)dst + offset +
+                       (int)(((unsigned int)length >> 2) * 4), 0, pad);
             return 0;
         }
         { // B20R10F: branch-scoped cell/mask/nmask/keep
@@ -1175,19 +1173,19 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     // ecx,[esi+14] ahead of the jbe, dec ecx in the unpacked
     // arm; per-arm params->m_14 reads sink the load into
     // each branch)
-    int packed; /* B20R30: plain int packed like matched twin 0x4063a0 (int packed; packed = 0xffffff < (unsigned)pv), replacing the B20R29 unsigned-char struct slot (obj 391 vs orig 386, +5 ahead of pack reloc). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, maxlen materialisation, endAddr elimination and packed materialisation as plain-int-then-byte-slot; the twin's exact decl-then-assign int form was never transplanted. Byte-slot tests pay movzx/test per clamp and check site; an int packed tests in-register as the twin does, shedding the excess. Semantics identical. */
-    packed = 0xffffff < (unsigned int)*src;
-    if (packed) {
+    int endAddr; /* B20R32: packed materialisation dropped, endAddr local restored (obj 403 vs orig 386, pack reloc mismatch at +0x155). Orig never materialises a packed flag: cmp dword [src],0xffffff / mov ecx,[params+0x14] / jbe unpacked clamp, endAddr built in ecx inside each clamp arm (packed lea ecx,[m_4+eax*4-1], unpacked lea ecx,[m_4+eax*4+3]), then mov edi,ebp / call check; the packed branch re-tests cmp [edx],0xffffff later. The B20R30 int packed plus ternary endAddr added a claimant and a second test shape. Semantics identical: same clamps, same endAddr values. */
+    if ((unsigned int)*src > 0xffffff) {
         int maxlen = params->m_14;
         if ((unsigned int)count > (unsigned int)(maxlen * 4 - 1))
             count = maxlen * 4 - 1;
+        endAddr = params->m_4 +
+            (int)(((unsigned int)(count + 4) >> 2) * 4) - 1;
     } else {
         if (count > params->m_14 - 1)
             count = params->m_14 - 1;
+        endAddr = params->m_4 + count * 4 + 3;
     }
-    if (Helper004061C037B(amx, packed
-            ? params->m_4 + (int)(((unsigned int)(count + 4) >> 2) * 4) - 1
-            : params->m_4 + count * 4 + 3))
+    if (Helper004061C037B(amx, endAddr))
         return Helper004030F037B(amx, 10);
     if ((unsigned int)*src > 0xffffff) {
         // B19R9: done zeroed before start load (orig xor edi
@@ -3058,7 +3056,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
        at [esp+1c] as orig; freeing ebp from the
        self-store seat may also let mutex reuse ebp
        via add.  Volatile tick / self reloads kept. */
-    struct { CUnk004519C0 *self; volatile int tick; } slot; /* B20R21:
+    struct { volatile int tick; CUnk004519C0 *self; } slot; /* B20R32: tick member first again with self assigned first below (obj 390 vs orig 386, prefix +0xc orig 0x1c vs obj 0x14). Orig slots ascending: vec [esp+0x10], mutex [esp+0x14], tick [esp+0x18], self [esp+0x1c] -- tick BELOW self, so tick-first struct layout; B20R18 tick-first kept tick assigned before self, B20R21 flipped members. Tick-first layout plus self-first assignment (next patch) is the untried combination matching both slot order and store order. */ /* B20R21:
        struct members flipped, self first (CI +0xc orig 1c vs
        obj 18, +0x19 orig 18 vs obj 1c: tick store sits at
        [esp+18] in obj but [esp+1c] in orig, self store the
@@ -3070,8 +3068,8 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
        self-first is untried. Volatile tick / self reloads
        and frame size unchanged. */
 #define tick slot.tick
+    slot.self = this; /* B20R32: self stored before tick call as orig (mov [esp+0x1c],ebp; call tick; mov [esp+0x18],eax); source had tick assigned first, rotating entry stores. Semantics identical. */
     tick = Helper0044E910_37E();
-    slot.self = this;
 #define self slot.self
     // B20R2: name loaded after the tick call (R14 plain
     // memcmp sizeof: obj 390 vs orig 386, prefix +0x1a
@@ -3143,8 +3141,8 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     if (strlen(name) > 0xf)
         return;
     mutex = &m_394;
-    mutex->Lock(); // B19R10: i zeroed after Lock call in
-    i = 0;         // source (orig xor edi,edi scheduled
+    i = 0; /* B20R32: i zeroed before Lock call (orig add ebp,0x394; mov ecx,ebp; xor edi,edi; mov [mutex slot],ebp; call Lock -- xor edi precedes the call; source zeroed i after Lock). Semantics identical. */
+    mutex->Lock(); // B19R10: orig xor edi,edi scheduled
                    // before call, edi=i/ebp=mutex; obj
                    // ebp=i/esi=mutex/edi=cur, +4)
     count = self->m_3ac.m_4;

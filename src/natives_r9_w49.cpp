@@ -55,13 +55,24 @@ struct CPlayerPoolW49 {
     // vs orig 8b 15..); forceinline accessor evaluates
     // this=g->m_8 first, restoring early edx=g, while
     // bound still not propagated into GetPlayer re-cmp.
+    /* B20R32: asm evidence: orig slot load
+       overwrites pool ecx (mov ecx,[ecx+edi*4+
+       0x24de4], test ecx) with index in edi
+       (push edi/movzx edi,ax/pop edi) because
+       eax=id, ecx=pool, edx=g are all busy, and
+       pool is then reloaded mov ecx,[edx+8] for
+       GetPlayer.  The register e claimant lets obj
+       preserve pool in ecx and index in eax,
+       dropping push/pop edi (-2) and the pool
+       reload (-3) = obj 253 vs orig 258.  Plain
+       return in GetPlayer polarity restores the
+       slot-overwrites-ecx shape. */
     __forceinline void *GetSlotW49(unsigned short id)
     {
-        if (id >= 1000) {
-            return 0;
+        if (id < 1000) {
+            return m_24de4[id];
         }
-        register void *e = m_24de4[id];
-        return e;
+        return 0;
     }
     CPlayerW49 *m_25d84[1000];
     CPlayerW49 *GetPlayer(unsigned short id)
@@ -238,9 +249,19 @@ int Func00479F10(void *amx, int *params)
            No name/pdest claimant (R23-R29 inert);
            plain addr local for the first load + plain
            cell, inline dest/name/len. */
-        int addr = params[2];
+        /* B20R32: asm evidence: orig loads for the
+           GetAddr call in order ecx=params[2],
+           edx=amx, eax=&cell then push eax/ecx/edx;
+           obj rotated edx/eax/ecx (right-to-left arg
+           temps seated pcell first).  Materialise the
+           three values as plain locals in orig load
+           order (addr, a, pc) so allocator seats them
+           ecx/edx/eax.  Semantics identical. */
         int cell;
-        Helper00403100(amx, addr, &cell);
+        int addr = params[2];
+        void *a = amx;
+        int *pc = &cell;
+        Helper00403100(a, addr, pc);
         Helper00403250((int *)cell, elem->m_d, 0, 0, params[3]);
         return 1;
     }
@@ -294,8 +315,18 @@ static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
        eax=params[3] is loaded first, name is
        add esi,0x112 inline at the push. No dest/len/
        name locals (R24-R29 claimants inert). */
+    /* B20R32: asm evidence: orig loads for the
+       GetAddr call in order ecx=params[2], edx=amx,
+       eax=&cell then push eax/ecx/edx; obj rotated
+       edx/eax/ecx.  Materialise plain locals in orig
+       load order (addr, a, pc) inside the helper so
+       allocator seats them ecx/edx/eax.  Semantics
+       identical. */
     int cell;
-    Helper00403100(amx, params[2], &cell);
+    int addr = params[2];
+    void *a = amx;
+    int *pc = &cell;
+    Helper00403100(a, addr, pc);
     Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
     return 1;
 }
@@ -353,8 +384,17 @@ int Func0047A120(void *amx, int *params)
        mov cx reload with this ecx=[g] reload. No
        vid/interior/rpc/sendId/interiorByte claimants
        (obj 262 vs orig 263 with them). */
+    /* B20R32: asm evidence: orig mov eax,ds:g
+       (a1 moffs, 5 bytes) then mov ecx,[eax+0xc]
+       pool before sub esp; obj is 1 byte longer,
+       consistent with mov ecx,ds:g (8b 0d, 6 bytes)
+       dereferenced in the same register.  A named
+       net local is a separate claimant from the
+       pool this-pointer, seating net in eax and
+       pool in ecx.  Semantics identical. */
+    CNetW49 *net = g_004FC438;
     CVehicleW49 *veh =
-        g_004FC438->m_c->GetVehicleW49((unsigned short)params[1]);
+        net->m_c->GetVehicleW49((unsigned short)params[1]);
     if (veh) {
         veh->m_a2 = params[2];
         CBitW49 bs;

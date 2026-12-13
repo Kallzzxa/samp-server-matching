@@ -828,7 +828,19 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             *isOfflineMessage = true;
             return true;
         }
-        if (*(volatile short *)&diff == 0) {
+        /* B20R32: plain diff in the ==0 test only
+           (obj 2616 vs orig 2613, +3; R30 volatile
+           titration at diffv/log/==0/>0x8000 sites).
+           Orig asm holds diff purely in AX: movsx
+           ecx,ax (0x45fcd5), test ax,ax (66 85 c0,
+           3 bytes, 0x45fcec), cmp ax,0x8000, movzx
+           ebx,ax -- no diff slot reload anywhere.
+           A volatile ==0 test encodes cmp word
+           [esp+disp8],0 (6 bytes), exactly the +3
+           excess; plain diff restores test ax,ax.
+           Other volatile sites kept to avoid the
+           2582-basin cascade; diff never written. */
+        if (diff == 0) {
             if (m_424.Size() != 0)
                 m_424.Pop();
             m_434++;

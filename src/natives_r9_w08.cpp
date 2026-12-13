@@ -148,53 +148,40 @@ struct CPlayerW8 {
            home plus reload, aiming +6 over the
            138 shape toward 144, while dy/dx stay
            resident via fsubr. Same values/order. */
-        float mz = *(volatile float *)&m_2d05;
-        float dz = mz - z;
-        float dy = *(volatile float *)&m_2d01 - y;
-        float dx = *(volatile float *)&m_2cfd - x;
-        /* B20R17: volatile square/sum/range temps
-           (obj 102 vs orig 144; plain named squares
-           B20R16 still folded into fsub/fmul memory
-           operands, volatile dz B20R15 and volatile
-           arguments B20R14 only materialised the
-           inputs). Volatile dxSq/dySq/dzSq/distSq/
-           rangeSq each force an fstp store and fld
-           reload, so every square and both sides of
-           the comparison materialise as separate
-           x87 values with leftover pops, mirroring
-           orig resident squares + fcompp instead of
-           the folded tree. Same arithmetic/order. */
-        /* B20R20: squares/sums plain again, volatile
-           only on the dz/dy/dx member reads (obj 214
-           vs orig 144: volatile squares B20R17 plus
-           volatile member reads B20R18 stacked, each
-           volatile square/sum forcing fstp/fld homes
-           orig does not have). Plain named squares
-           were only tried with plain member reads
-           (folded, ~102); volatile diffs materialise
-           the resident inputs while plain squares let
-           fmul/fadd stay x87-resident toward fcompp,
-           shrinking toward 144. Same arithmetic. */
-        /* B20R21: merged single-expression comparison,
-           dropping the five named square/sum locals
-           (obj 174 vs orig 144). Plain named squares
-           B20R20 still give each square/sum a schedulable
-           identity the allocator homes with fstp/fld
-           pairs orig lacks; volatile diffs above already
-           materialise the inputs (the part plain-member
-           shapes folded away at ~102), so the anonymous
-           dx*dx+dy*dy+dz*dz tree should stay x87-resident
-           toward fcompp range*range, shrinking ~30.
-           Prior single-expression returns had plain
-           member reads; merged tree + volatile diffs is
-           untried. Same arithmetic/order. */
-        /* B20R31: comparison flipped to range*range
-           >= sum. Orig fcompp has rangeSq in st(0)
-           vs sum in st(1), fnstsw/test ah,1/jne fail
-           (fail iff rangeSq < sum); sum <= rangeSq
-           invites the opposite fcompp operand order. */
-        return range * range >=
-            dx * dx + dy * dy + dz * dz;
+        /* B20R32: two-level inline -- range*range is
+           the comparison LHS and x/y/z are arguments
+           to a nested inlined squared-distance calc.
+           Orig flds range,x,y,z in that order and
+           keeps x/y/range x87-resident as leftovers
+           (fstp pops after fcompp), dz computed
+           first and spilled to the dead params slot,
+           dy via fsubr, dx, squares summed
+           dx+dy+dz; the single-level method (obj 130
+           vs orig 144) substitutes the plain argument
+           cells and folds dy/dx into fsub memory
+           operands, so x/y/range never materialise
+           resident.  A nested inline call boundary
+           for x/y/z under the range LHS should
+           materialise all four floats resident as
+           in orig.  Same values/summation order. */
+        struct DistSqW8 {
+            CPlayerW8 *self;
+            __forceinline float Calc(float x, float y,
+                                     float z)
+            {
+                float mz =
+                    *(volatile float *)&self->m_2d05;
+                float dz = mz - z;
+                float dy =
+                    *(volatile float *)&self->m_2d01 - y;
+                float dx =
+                    *(volatile float *)&self->m_2cfd - x;
+                return dx * dx + dy * dy + dz * dz;
+            }
+        };
+        DistSqW8 distSq;
+        distSq.self = this;
+        return range * range >= distSq.Calc(x, y, z);
     }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
@@ -212,16 +199,21 @@ struct CPlayerPoolW8 {
     // eliminates against the first.  Only the
     // B20R10F functions below use them; matched
     // 0x00471650 keeps its direct array accesses.
+    /* B20R32: 16-bit bound in both getters (orig
+       cmp cx,0x3e8 / jae, then movzx ecx,cx; plain
+       int bound invites cmp ecx,1000 and reseats
+       params/id).  Only 0x004714c0/0x00471550 use
+       these getters, both orig cmp cx. */
     void *GetSlotState(unsigned short id)
     {
-        if (id >= 1000) {
+        if (id >= (unsigned short)1000) {
             return 0;
         }
         return m_24de4[id];
     }
     CPlayerW8 *GetPlayerW8(unsigned short id)
     {
-        if (id >= 1000) {
+        if (id >= (unsigned short)1000) {
             return 0;
         }
         return m_25d84[id];
@@ -414,8 +406,23 @@ int Func00471550(void *amx, int *params)
        eax test / cx=id / [esp]=0), slot tested as
        int via getter (bounds cmp cx,1000 once,
        GetPlayerW8 re-check eliminates). */
-    unsigned short id = (unsigned short)params[1];
+    /* B20R32: birth order pool/id/fDistance per
+       orig asm (sub esp,8 / mov eax,[g] / mov
+       eax,[eax+8] pool / test eax / mov edx,params
+       / mov cx,[edx+4] id / mov [esp],0 fDistance
+       / je fail / cmp cx,1000), mirroring the
+       byte-identical-shape twin 0x004715d0.
+       Id-first B20R31 (obj 115 vs orig 121) lets
+       params/id claim the entry seats and the
+       coord locals fold into direct pushes;
+       pool-first with the int slot test and
+       16-bit getter bound is untried here and
+       should restore x->[esp+4], y->[esp] over
+       the zero, z pushed + stored to dead params
+       slot, y/x reload pushes, fstp result to
+       params slot.  Same values/order. */
     CPlayerPoolW8 *pool = g_004FC438->m_8;
+    unsigned short id = (unsigned short)params[1];
     float fDistance = 0.0f;
     if (pool && (int)pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
@@ -585,12 +592,25 @@ int Func004716C0(void *amx, int *params)
        edx,[g]); repeated derefs let net die into
        edx (reused for vpool), params claim eax,
        ppool ecx, ids esi/eax, index edi, slot ebx. */
-    unsigned short vehicleid = (unsigned short)params[1];
-    unsigned short playerid = (unsigned short)params[2];
+    /* B20R32: ids assigned inside the && chain
+       after both pool tests.  Orig order: net edx,
+       params eax, ppool ecx/test, vpool edx=
+       [edx+0xc], THEN push esi / si=params[1] /
+       ax=params[2] / push edi / je ppool / test
+       vpool; flat ids-first B20R31 emits push esi
+       + si/ax loads BEFORE the vpool load (CI
+       +0xf obj 56 vs orig 8b 52 0c).  Sequencing
+       the id assignments after the pool tests in
+       the chain should sink push esi/si/ax below
+       the vpool load while the plain loads still
+       hoist above the je/test branches as orig.
+       Same short-circuit order/values. */
+    unsigned short vehicleid;
+    unsigned short playerid;
     if (g_004FC438->m_8 && g_004FC438->m_c &&
-        vehicleid < 2000 &&
+        (vehicleid = (unsigned short)params[1]) < 2000 &&
         g_004FC438->m_c->m_2014[vehicleid] &&
-        playerid < 1000 &&
+        (playerid = (unsigned short)params[2]) < 1000 &&
         g_004FC438->m_8->m_24de4[playerid]) {
         CPlayerW8 *player =
             g_004FC438->m_8->Method00463D80(playerid);
@@ -669,12 +689,25 @@ int Func00471730(void *amx, int *params)
        temp allocation (obj111 vs orig112); in the
        flat chain every slot value dies at its test
        exactly as orig. */
-    unsigned short actorid = (unsigned short)params[1];
-    unsigned short playerid = (unsigned short)params[2];
+    /* B20R32: ids assigned inside the && chain
+       after both pool tests (vehicle twin dose).
+       Orig order: net edx, params eax, ppool
+       ecx/test, apool edx=[edx+0x28], THEN push
+       esi / si=params[1] / ax=params[2] / push
+       edi / je ppool / test apool; flat ids-first
+       B20R31 emits push esi + si/ax loads BEFORE
+       the apool load (CI +0xf obj 56 vs orig
+       8b 52 28).  Sequencing the id assignments
+       after the pool tests should sink push
+       esi/si/ax below the apool load while plain
+       loads still hoist above je/test as orig.
+       Same short-circuit order/values. */
+    unsigned short actorid;
+    unsigned short playerid;
     if (g_004FC438->m_8 && g_004FC438->m_28 &&
-        actorid < 1000 &&
+        (actorid = (unsigned short)params[1]) < 1000 &&
         g_004FC438->m_28->m_fa0[actorid] &&
-        playerid < 1000 &&
+        (playerid = (unsigned short)params[2]) < 1000 &&
         g_004FC438->m_8->m_24de4[playerid]) {
         CPlayerW8 *player =
             g_004FC438->m_8->Method00463D80(playerid);

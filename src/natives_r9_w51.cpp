@@ -187,7 +187,16 @@ int Func0047B180(void *amx, int *params)
        later net local below is a separate dose). */
     CNetW51 *net = g_004FC438;
     CPlayerPoolW51 *playerPool = net->m_8;
-    CVehiclePoolW51 *vehiclePool = net->m_c;
+    /* B20R32: vehiclePool load deferred into the guard
+       (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
+       / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /
+       je 0x47b34f -- m_c loaded only after the m_8 test
+       passes, net still in eax; obj loads both pools
+       before sub esp, first diff +0x1d). Short-circuit
+       assignment keeps the single shared pool-fail
+       epilogue and sequences the m_c load after the
+       playerPool test as in orig. */
+    CVehiclePoolW51 *vehiclePool;
     /* B20R28: split pool guard into two separate early
        returns (obj 480 vs orig 486, -6; R27 success-guard
        split shrank 485->480). Splits/merges were tried on
@@ -201,7 +210,7 @@ int Func0047B180(void *amx, int *params)
     /* B20R31: merged pool guard (asm: test ecx,ecx /
        je 0x47b34f and test edx,edx / je 0x47b34f, both
        pool tests jump to the SAME no-pops epilogue). */
-    if (!playerPool || !vehiclePool) {
+    if (!playerPool || !(vehiclePool = net->m_c)) {
         return 0;
     }
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16

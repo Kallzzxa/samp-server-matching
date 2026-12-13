@@ -353,20 +353,38 @@ int Func00472090(void *amx, int *params)
            sequences the addr load ahead of the volatile
            RHS read, flipping the coloring to orig while
            slot layout (addr below x/y/z) is unchanged. */
+        /* B20R32: addr load made volatile, sequenced
+           before the volatile component load via a
+           pointer temp. Orig asm loads destination
+           pointer BEFORE value in all three cycles
+           (eax=[esp+14] addr / ecx=[esp+18] x /
+           mov [eax],ecx; ecx=addr/edx=y; eax=addr/
+           edx=z); obj loads the volatile RHS first
+           (eax=x/ecx=addr/mov [ecx],eax, diffs
+           +0x7e/+0x82 disp exchanged, +0x88 08/01,
+           +0x97 20/28) -- copy region and frame
+           layout (addr below x/y/z) already match.
+           R31 reference binding was inert: the
+           non-volatile addr load sinks below the
+           volatile RHS load. Two volatile loads
+           must keep source order, so a volatile
+           addr load in its own statement pins
+           addr-first coloring; slot layout and
+           store shapes unchanged. */
         Helper00403100(amx, params[2], &fr[0]);
         {
-            int &rx = *(int *)fr[0];
-            rx = *(volatile int *)&fr[1];
+            int *px = *(int * volatile *)&fr[0];
+            *px = *(volatile int *)&fr[1];
         }
         Helper00403100(amx, params[3], &fr[0]);
         {
-            int &ry = *(int *)fr[0];
-            ry = *(volatile int *)&fr[2];
+            int *py = *(int * volatile *)&fr[0];
+            *py = *(volatile int *)&fr[2];
         }
         Helper00403100(amx, params[4], &fr[0]);
         {
-            int &rz = *(int *)fr[0];
-            rz = *(volatile int *)&fr[3];
+            int *pz = *(int * volatile *)&fr[0];
+            *pz = *(volatile int *)&fr[3];
         }
         return 1;
     }
@@ -522,20 +540,39 @@ int Func00472160(void *amx, int *params)
            flipping coloring to orig; the {addr,vec}
            slot layout that matched the copy region is
            unchanged. */
+        /* B20R32: addr load made volatile, sequenced
+           before the volatile component load via a
+           pointer temp, mirroring the camera-pos
+           twin. Orig asm loads destination pointer
+           BEFORE value in all three cycles
+           (eax=[esp+14] addr / ecx=[esp+18] x /
+           mov [eax],ecx; ecx=addr/edx=y; eax=addr/
+           edx=z); obj loads the volatile RHS first
+           (eax=x/ecx=addr/mov [ecx],eax, diffs
+           +0x7e/+0x82 disp exchanged, +0x88 08/01,
+           +0x97 20/28) -- copy region and the
+           {addr,vec} frame layout already match.
+           R31 reference binding was inert: the
+           non-volatile addr load sinks below the
+           volatile RHS load. Two volatile loads
+           must keep source order, so a volatile
+           addr load in its own statement pins
+           addr-first coloring; slot layout and
+           store shapes unchanged. */
         Helper00403100(amx, params[2], (int *)&fr.addr);
         {
-            int &rx = *fr.addr;
-            rx = *(volatile int *)&fr.vec.x;
+            int *px = *(int * volatile *)&fr.addr;
+            *px = *(volatile int *)&fr.vec.x;
         }
         Helper00403100(amx, params[3], (int *)&fr.addr);
         {
-            int &ry = *fr.addr;
-            ry = *(volatile int *)&fr.vec.y;
+            int *py = *(int * volatile *)&fr.addr;
+            *py = *(volatile int *)&fr.vec.y;
         }
         Helper00403100(amx, params[4], (int *)&fr.addr);
         {
-            int &rz = *fr.addr;
-            rz = *(volatile int *)&fr.vec.z;
+            int *pz = *(int * volatile *)&fr.addr;
+            *pz = *(volatile int *)&fr.vec.z;
         }
         return 1;
     }

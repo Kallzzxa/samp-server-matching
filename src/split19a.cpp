@@ -135,380 +135,61 @@ __declspec(noinline) int Helper00468C60_19(unsigned char c)
    parameter claimant after register p it should
    claim ebp ahead of q/d/subc and drop the excess
    shuffle byte. Mangling unaffected. */
-char *Func00468C80(register const char *p,
-                   register const char *sub)
+char *Func00468C80(const char *s, const char *sub)
 {
-    // B19R10: verbatim twin-copy of the announce
-    // stristr algorithm (announce/src/httpclient.cpp
-    // 0x00401920, same shared source; there the
-    // toupper is a macro, here the helper call), with
-    // a named p copy of s and NO extra first-char
-    // recheck guard. R9 pure-deref + guard form obj
-    // 173 vs orig 152: compiler duplicated the scan
-    // loop, added cmp [ecx],0 / lea ecx,[ebp+1]
-    // inner pre-increment, seated esi=q-sub+s
-    // instead of edi=s-sub, and reversed the inner
-    // helper order. Orig block layout is exactly
-    // this algorithm compiled plain: cl=*p cached,
-    // first=helper(*sub) in DL recomputed at the
-    // outer top (advance back-edge jne to it), scan
-    // push ecx / cmp al,dl, peeled inner first
-    // compare helper(*p) vs helper(*sub) re-called
-    // (dl, cmp dl,al), then edi=p-sub, inner
-    // dl=q[1] / inc ecx / test dl je found /
-    // helper([edi+ecx]) in BL / push edx /
-    // helper(*q) / cmp bl,al. Expected 173 -> ~152.
-    // B19R11: named c/first/d locals on the R10 twin
-    // form (R10 obj 156 vs orig 152). R10 diffs: initial
-    // *p check peeled before ebx/ebp pushes with je32
-    // (+5), first cached in BL across scan+peel+inner
-    // (peel reuses it, inner result demoted to DL, inner
-    // mismatch back-edge skips first recompute), scan
-    // advance reloads *p in EAX. Orig: all pushes before
-    // test cl,cl / je8, c cached in CL with c=p[1]
-    // advance (mov cl,[esi+1]/inc esi), first in DL
-    // recomputed at outer top after inner mismatch,
-    // peel re-calls helper(*p)/helper(*sub), inner
-    // result in BL. Naming d for the inner result
-    // claims BL there, pushing first to DL; naming c
-    // gives the p[1] advance and cl cache; naming
-    // first per outer iteration gives the recompute.
-    // Expected 156 -> ~152. No EH in this function.
-    // B19R12: R11 named c+first+d REGRESSED 156 -> 190
-    // (c homed to a frame slot, scan duplicated).
-    // Dose halved: back to the R10 twin form with ONLY
-    // c named (first/d unnamed again, so helper(*sub)
-    // is LICM-hoisted per outer iteration and the peel
-    // re-calls it, orig dl/bl split). Named c alone
-    // should seat cl with the c=p[1] advance in both
-    // scan and inner-mismatch paths and pull the
-    // ebx/ebp/edi pushes ahead of the entry test
-    // (je8 to the shared ret-0 tail). Expected
-    // 190 -> ~152. No EH in this function.
-    // B19R14: outer loop as for (; *p; p++) on the
-    // R10 twin form, named c dropped (R12 c-only
-    // regressed/stuck at obj 190 vs orig 152, c homed
-    // to a frame slot + scan duplicated; R10 unnamed
-    // was 156, diffs: initial *p check peeled before
-    // the ebx/ebp pushes with je32, first cached in
-    // BL across scan+peel+inner, scan advance
-    // reloads *p in EAX).  Orig: all pushes before
-    // test cl,cl / je8 to the shared ret-0 tail, c
-    // cached in CL, first in DL recomputed at the
-    // outer top after an inner mismatch, peel
-    // re-calls helper(*p)/helper(*sub), inner result
-    // in BL.  Putting the *p test in the for
-    // condition makes entry and inner-mismatch
-    // advance share one test at the outer top (the
-    // orig back-edge target), so the entry test
-    // cannot peel ahead of the pushes and the tested
-    // byte is the cl cache the scan condition then
-    // consumes; first stays unnamed so it recomputes
-    // in DL per outer iteration.  The for-condition
-    // outer form was never tried on the twin base
-    // (do-while/goto shapes B18R9-R13 were on the
-    // pre-twin bases, 172).  Expected je32 -> je8
-    // (-4) and 156 -> ~152.  No EH in this function.
-    // B20R10F: register p (B20R10 uchar casts inert,
-    // obj 153 vs orig 152, entry je disp +1). Register
-    // hints on subc (R4), q (R5) and d (R6) were each
-    // inert, but p -- the main scan pointer, orig
-    // esi=p with cl=*p cached and the c=p[1] advance
-    // -- was never hinted; as the first-declared
-    // claimant it should seat esi ahead of ebp=sub /
-    // ecx=q / bl=d / dl=subc and drop the excess
-    // byte. Casts from R10 kept (not an overshoot).
-    /* B20R21: p is the register parameter itself, local
-       copy dropped (obj 153 vs orig 152, entry je disp
-       +1 at +0xd; register p local B20R10F, register
-       params only pre-twin B18R11 in the goto shape).
-       Orig esi is the mutated s parameter, not a copy:
-       a parameter claimant seats differently from a
-       local copy claimant against subc/d/q, which may
-       drop the excess byte. Body below unchanged (p
-       already names the scan pointer everywhere);
-       mangling unaffected by param name/register. */
-    for (; *p; p++) {
-        // B20R2: scan operands swapped (obj 153 vs
-        // orig 152, je disp +1; orig helper(*sub)
-        // first into DL, then helper(*p) cmp al,dl
-        // in the scan loop).  Left operand first
-        // evaluation should LICM helper(*sub) into
-        // DL once and drop the excess byte.
-        // B20R3: helper(*sub) named subc per outer
-        // iteration (operand swap B20R2 inert, obj
-        // 153 vs orig 152, +0xd je disp). Explicit
-        // named value should seat DL once at the
-        // outer top as orig first=helper(*sub),
-        // scan cmp al,dl, dropping the excess byte.
-        // B20R10: (unsigned char) casts on the LEFT
-        // helper args only (subc init here, inner
-        // p[q - sub] below; obj 153 vs orig 152, je
-        // disp +1). Orig left args are xor eax /
-        // mov al,[ebp] / push eax (outer), xor eax /
-        // mov al,[esi] / push eax (peel, generated
-        // from the inner left arg), xor eax / mov
-        // al,[edi+ecx] / push eax (inner), while
-        // the right/scan args are plain push ecx
-        // (cached cl) and push edx (preloaded dl).
-        // Matched twin 468d50 proved plain deref
-        // args zero-extend into a scratch register
-        // (xor ecx/mov cl/push ecx) and only the
-        // (unsigned char) cast form takes the eax
-        // path; casts were last tried B18R4 on the
-        // pre-twin base, never on this twin +
-        // subc/q/d claimant base. Expected the
-        // eax-path left args to drop the excess
-        // byte, 153 -> 152, scan/inner-right
-        // push ecx/edx unchanged.
-        /* B20R20: plain (non-register) subc (obj 153
-           vs orig 152, entry je disp 0x7d vs orig
-           0x7c at +0xd -- one excess byte in the
-           jumped-over body). Register subc dates to
-           B20R4, before register p (R10F), register
-           d/q and the d-before-q order (R18) joined
-           it: four register hints now compete for
-           esi/ebp/edi/ecx/dl/bl/cl homes. Dropping
-           only subc's hint (plain subc was last seen
-           pre-register-p) lets the allocator seat
-           subc in DL naturally as orig first, while
-           p/d/q keep their hints. Semantics same. */
-        /* B20R26: unsigned char subc (see scan hunk
-           below; subc type stayed signed char in every
-           twin-base dose). Orig keeps first in DL and
-           compares bytes cmp al,dl; a signed char local
-           can force a sign-extension of the helper
-           result, the long-standing excess byte. */
-        /* B20R27: subc split declaration, signed char
-           again (R26 unsigned char subc regressed: CI
-           +0xd je disp 0x2f vs orig 0x7c, +0x20 obj
-           8b d8 0f mov ebx,eax vs orig 8a d0 51 mov
-           dl,al/push ecx -- the unsigned local promoted
-           to a full-int ebx claimant and collapsed the
-           byte compares). Signed char subc restores the
-           cmp al,dl / DL home; the split uninitialized
-           declaration + separate assignment (never tried:
-           subc was always copy-initialised, named/register/
-           plain/unsigned) changes claimant birth order
-           vs p/sub/q/d and may drop the long-standing
-           excess byte. Semantics identical. */
-        /* B20R28: copy-initialised subc again, result
-           cast dropped (R27 split declaration collapsed
-           obj 153 -> 126 vs orig 152: the uninitialised
-           declaration let VC7.1 merge/elide scan work;
-           copy-init was the 153 base). Fresh lever on
-           that base: implicit int->char conversion
-           instead of the explicit (char) cast on the
-           helper result -- the cast was present in
-           every twin-base dose and can force a byte
-           truncation/extension after the call, the
-           long-standing excess byte; implicit
-           conversion lets subc birth directly in DL
-           for cmp al,dl as orig. Semantics identical. */
-        /* B20R29: explicit (char) cast restored +
-           register subc (R28 cast-drop kept the R27
-           collapse at obj 126 vs orig 152 -- without
-           the cast VC7.1 proves the inner first
-           compare from the scan exit and elides it;
-           the cast was the barrier on the 153 base).
-           Register subc was only tried at B20R4, on
-           the char-helper base with a local p copy
-           and no register params; in the current
-           context (register p+sub params, int-return
-           uchar-param helper, register d/q) subc as
-           an explicit claimant should seat DL for
-           cmp al,dl ahead of d/q and drop the one
-           excess byte, 153 -> 152. Semantics same. */
-        /* B20R31: subc from a volatile read of *sub.
-           Asm evidence: orig peel re-calls BOTH helpers
-           (468cbf push eax/call helper(*p) -> dl, then
-           468cc9 xor eax/mov al,[ebp]/push eax/call
-           helper(*sub), add esp,8, cmp dl,al) even though
-           scan exit already proved helper(*p)==dl=subc.
-           Obj is 140 vs orig 152: the R30 volatile LHS
-           restored the left peel call, but RHS helper(*q)
-           with q==sub is still value-numbered equal to
-           the plain-read subc and elided (~12 bytes:
-           mov ecx,ebp/xor eax/mov al,[ebp]/push/call).
-           Deriving subc from a volatile *sub read makes
-           the plain inner *q read unprovable against it,
-           forcing the orig RHS peel call, while inner
-           iterations keep the dl=q[1] preload/push edx
-           forwarding (468ce0) since *q itself stays
-           non-volatile. Outer-top load shape unchanged:
-           xor eax/mov al,[ebp]/push eax/call/mov dl,al
-           (468c92). Semantics identical. */
-        register char subc =
-            (char)Helper00468C60_19(
-                (unsigned char)*(volatile const char *)sub);
-        /* B20R14: flat && scan condition (obj 153 vs
-         * orig 152, entry je32 disp +1 at +0xd; prior
-         * axes on this twin base were operand swap,
-         * named/register subc, uchar casts, register
-         * p/q/d and the nc preload -- the scan loop
-         * shape itself stayed while+break+recheck).
-         * Orig scan is one loop head: cl=*p cached,
-         * test cl, helper(*p) cmp al,dl, advance
-         * mov cl,[esi+1] back to the same test. The
-         * break form forces a second *p test (inside
-         * the loop and again after it) that the
-         * scheduler cannot fully merge, plausibly the
-         * excess byte. Flat *p && helper(*p)!=subc
-         * puts the NUL test at the single loop head
-         * orig uses; helper is still never called on
-         * the NUL (short-circuit, and the outer for
-         * already tested the first byte), and the
-         * post-loop return-0 check is unchanged.
-         * Semantics identical. */
-        /* B20R15: flat scan operands swapped, helper
-           test first (fresh axis; R14 flat *p-first
-           regressed obj 153 -> 136 vs orig 152, the
-           short-circuit NUL test let VC7.1 merge the
-           scan head with the outer for test and drop
-           the separate cl test/reload orig keeps).
-           Testing helper(*p)!=subc first forces the
-           scan loop head to materialise cl=*p and
-           call/compare before the NUL re-test, the
-           orig single-head layout (test cl, helper,
-           cmp al,dl, advance), restoring the merged
-           bytes. Helper on the NUL byte is side-effect
-           free (visible body returns 0) and the
-           post-loop return-0 check is unchanged, so
-           semantics are identical. */
-        /* B20R16: scan as a for loop with p++ in the
-           increment slot, keeping the B20R15 helper-first
-           operand order (while+body-increment scan in
-           every twin-base dose; prior axes operand swap,
-           named/register subc, uchar casts, register
-           p/q/d, nc preload, flat && condition).  Obj 153
-           vs orig 152, entry je disp +1 at +0xd.  The
-           for-head makes test/advance one loop-back edge
-           as orig (test cl, helper cmp al,dl, mov cl,[esi+1]
-           /inc esi back to the same head), dropping the
-           excess byte the separate body increment costs. */
-        /* B20R25: scan advance folded into the
-           condition, while (helper(*p) != subc &&
-           *++p) with an empty body (obj 153 vs
-           orig 152, entry je disp 0x7d vs orig
-           0x7c at +0xd -- one excess byte). Prior
-           scan shapes on this twin base: while +
-           body if (!*++p) break (current), flat
-           && with a plain *p NUL test in both
-           operand orders (R14/R15), and for with
-           p++ in the increment slot (R16) -- the
-           pre-increment was never part of the
-           condition itself. Folding *++p into the
-           short-circuit makes advance+test+retest
-           one loop-back edge exactly as orig
-           (mov cl,[esi+1] / inc esi / test cl back
-           to the helper compare), with no separate
-           break block for the scheduler to emit a
-           second NUL test around, dropping the
-           excess byte. Semantics identical: on a
-           match short-circuit skips the increment,
-           on advancing to the NUL the post-loop
-           return-0 check fires as before. */
-        while ((char)Helper00468C60_19(*p) != subc &&
-               *++p) {
+    /* B20R32: exact twin structure restored (orig asm:
+       esi=p loaded, cl=*p tested, je ret0, THEN ebp=sub
+       loaded at 468c8e; outer top 468c92 recomputes
+       helper(*sub) into DL; scan push ecx/cmp al,dl with
+       cl=p[1] advance; peel *p retest je ret0, helper(*p)
+       dl vs helper(*sub) re-called cmp dl,al; inner
+       dl=q[1]/inc ecx/test je found, helper(p[q-sub]) bl
+       vs push edx helper(*q) cmp bl,al; advance cl=p[1]/
+       inc esi/test jne outer top, else fall to ret0).
+       That is the announce twin verbatim: p local copy,
+       entry if(!*p) return, for(;;), scan while+break,
+       if(!*p) return, q=sub inner while with q++ /
+       if(!*q) return, p++ / if(!*p) return. Current form
+       (register params, for(;*p;p++), named register subc
+       from volatile *sub, named register d, volatile inner
+       LHS, && *++p scan, if(!*++q)) is obj 158 vs orig 152
+       with entry je disp 0x29 vs orig 0x7c -- the volatile
+       doses overshot and moved the ret0 block. Twin form
+       was only tried at B19R10 (156) with the char(char)
+       helper; it was never combined with the current
+       int(unsigned char) helper. No named subc/d claimants:
+       orig DL/BL split is the unnamed peel/inner results
+       (dl occupied by q[1] preload in inner, so LHS lands
+       in bl). Casts: (unsigned char) on the invariant
+       *sub and inner p[q-sub] args (orig xor eax/mov al/
+       push eax), plain *p scan arg (push ecx, cl cache)
+       and plain *q inner arg (push edx, dl preload).
+       Semantics identical. */
+    const char *p = s;
+    if (!*p)
+        return 0;
+    for (;;) {
+        while ((char)Helper00468C60_19(*p) !=
+               (char)Helper00468C60_19(
+                   (unsigned char)*sub)) {
+            p++;
+            if (!*p)
+                break;
         }
         if (!*p)
             return 0;
-        /* B20R18: declaration order swap -- register d
-           declared before register q (obj 153 vs orig
-           152, entry je disp +1 at +0xd).  Prior axes:
-           operand swaps, named/register subc, uchar
-           casts, register p/q/d individually, nc
-           preload forms, flat && / for scan shapes,
-           unnamed *++q -- claimant ORDER of q vs d
-           never changed.  VC7.1 seats register
-           claimants in declaration order; d (orig BL,
-           live across the second helper call) claiming
-           before q (orig ECX inner walk) should seat
-           bl/ecx as orig without the extra shuffle
-           byte.  Semantics identical. */
-        register char d;
-        register const char *q = sub; // B20R5: register q (register subc R4, obj 153/152; q claimant should seat ecx inner walk, drop excess byte)
-        // B20R6: named register d for the inner left
-        // helper result (obj 153 vs orig 152: subc
-        // seated in BL, scan/peel cmp al,bl and inner
-        // cmp dl,al; orig subc in DL, scan cmp al,dl,
-        // peel re-calls helper(*sub) into DL, inner
-        // result in BL cmp bl,al). A named d live
-        // across the second helper call claims BL,
-        // pushing subc to DL; DL then dies across
-        // the peel helper(*p) call, forcing the orig
-        // helper(*sub) re-call. Expected 153 -> 152.
-        /* B20R30: volatile read of the inner left
-           byte (obj 126 vs orig 152: since R27 the
-           inner first compare is elided -- VC7.1
-           proves helper(*p)==subc from the scan
-           exit and helper(*sub)==subc, so the peel
-           re-calls orig emits are dead; cast/
-           register-subc restoration R28/R29 did
-           not bring them back). Reading p[q-sub]
-           through a volatile pointer makes that
-           byte load non-elidable and unprovable,
-           forcing both helper calls on the first
-           inner iteration (orig peel: helper(*p)
-           vs helper(*sub) re-called) and the plain
-           mov al,[edi+ecx] load thereafter; size
-           should grow 126 -> ~152. Semantics
-           identical for ordinary memory. */
-        while ((d = (char)Helper00468C60_19(
-                    (unsigned char)((volatile const char *)p)[q - sub])) ==
-               (char)Helper00468C60_19(*q)) { // B20R10: see subc
-            // B20R11: inner advance as q[1] pre-check
-            // (obj 153 vs orig 152, entry je disp +1).
-            // Orig inner advance preloads dl=q[1],
-            // inc ecx, test dl,dl, je found, and dl is
-            // then push edx as the next helper(*q)
-            // argument; q++; if (!*q) can instead emit
-            // inc + cmp byte ptr [ecx],0 plus a dl
-            // reload for that argument (the excess
-            // byte). Testing q[1] before incrementing
-            // forces the dl preload orig uses; q is
-            // dead on the return path, so semantics
-            // are identical. Expected 153 -> 152.
-            /* B20R12: plain (non-register) nc preload
-             * (obj 161 vs orig 152, entry branch long at
-             * +0xc; the named register nc of R11F sits on
-             * top of register p/q/subc/d claimants, five
-             * register hints for a function whose orig
-             * homes are esi/ebp/edi/ecx/dl/bl/cl -- claimant
-             * over-subscription forcing homing/long entry
-             * branch). Dropping only nc's register hint
-             * keeps the q[1] preload/test shape orig uses
-             * (dl=q[1], test, inc ecx, push edx next arg)
-             * while letting the allocator seat nc in dl
-             * naturally; plain named nc was never tried
-             * (R11 unnamed q[1], R11F register nc). */
-            /* Dose: pre-increment preload (plain nc=q[1]
-             * plus separate q++ regressed obj 153 to 161;
-             * unnamed q[1] R11 was 153, register nc R11F
-             * also overshot). Folding the advance into the
-             * preload makes nc exactly the next *q, live
-             * into the next inner-condition helper(*q)
-             * argument -- orig dl=q[1] / inc ecx / test dl
-             * / je found / push edx -- with no separate
-             * increment statement for the scheduler to
-             * home or reload around. Semantics identical:
-             * q is dead on the found-return path. */
-            /* B20R17: unnamed pre-increment test (obj 153
-               vs orig 152, entry je disp +1 at +0xd).
-               Prior inner-advance forms were unnamed q[1]
-               test-then-inc (R11), register nc (R11F) and
-               plain named nc = *++q (current, overshot
-               claimant set alongside register p/subc/q/d).
-               Testing *++q directly keeps orig dl=q[1] /
-               inc ecx / test dl / je found / push edx
-               shape with no named claimant for the
-               scheduler to home or reload, dropping the
-               excess byte; q is dead on the return path. */
-            if (!*++q)
+        const char *q = sub;
+        while ((char)Helper00468C60_19(
+                   (unsigned char)p[q - sub]) ==
+               (char)Helper00468C60_19(*q)) {
+            q++;
+            if (!*q)
                 return (char *)p;
         }
+        p++;
+        if (!*p)
+            return 0;
     }
-    return 0;
 }
 
 // 0x004910c0 (factory: new object with 5 args; map _Buynode)
@@ -1047,7 +728,7 @@ struct CUnk0049B060 : CUnk0049B000 {
     // map may change with the COMDAT form.
     __declspec(noinline) CUnk0049B060(int a, int b)
         : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
-          m_28(a), m_2c(b) /* B20R31: mem-init plain ints, orig direct arg loads/stores m_2c,m_28,vptr-last */
+          m_28(a) /* B20R32: m_2c assigned in body below, see there */
     {
         // B20R6: aggregate-init local pair (R5 local
         // pair + assignments exact size 144, only
@@ -1318,10 +999,25 @@ struct CUnk0049B060 : CUnk0049B000 {
            as orig; cross-assigning t.x/t.y into
            m_28 fields keeps a at +0x28, b at +0x2c.
            CPair stays POD; semantics/size same. */
-        /* B20R31: body empty; m_28/m_2c mem-initialised
-           above (orig has no local pair temp: args load
-           straight from [esp+0x30]/[esp+0x34] to edx/eax
-           and store to [esi+0x28]/[esi+0x2c]). */
+        /* B20R32: split construction phases -- m_28
+           mem-initialised above, m_2c assigned here in
+           the body. Asm evidence: orig tail loads
+           eax=b / edx=a / ecx=EH-prev then stores
+           [esi+0x2c]=eax, [esi+0x28]=edx, vptr imm
+           LAST; obj (both plain ints mem-initialised,
+           R31) stores m_2c, vptr, m_28 (+0x77 c7 06
+           vptr vs orig 89 56, +0x7d 89 56 vs orig
+           02 4c) -- the scheduler interleaves the
+           vptr store between the two mem-init stores.
+           Every prior form kept both stores in one
+           phase (both mem-init, both body, pair
+           member/local/ctor/copy). Putting m_2c in
+           the body phase sequences its store after
+           the member-init phase, so the vptr store
+           should schedule after both member stores
+           as orig, with b still loading eax first.
+           Semantics identical. */
+        m_2c = b;
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

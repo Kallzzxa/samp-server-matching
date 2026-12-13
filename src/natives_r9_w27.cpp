@@ -377,6 +377,22 @@ int Func00474B40(void *amx, int *params)
            occupied, so esi is the free seat, as orig).
            Layout/semantics identical; At bounds check
            unchanged. */
+        /* B20R32: player-pool local declared/loaded BEFORE
+           the object-pool At() load (obj 218 vs orig 221,
+           need +3 = folded mov esi,[eax+0x14]). Orig loads
+           edi,[eax+8] unconditionally (even on the xor
+           ebp,ebp id>=2000 arm, between test ebp,ebp and
+           je), so the player pool is a live local claimed
+           before obj is tested; every prior dose declared
+           it after obj=At() (R27 register seat included),
+           leaving VC free to fold net->m_14 into the indexed
+           disp [eax+edx*4+0xf46294]. Claiming edi for the
+           player pool first (eax=net, ecx=id, edx=index,
+           ebp=obj) leaves esi as the only seat for pool2,
+           materialising mov esi,[eax+0x14] ahead of
+           mov ebp,[esi+edx*4+0xf46280] as orig. Load is
+           side-effect free; semantics identical. */
+        register CPlayerPoolW27 *pool = net->m_8;
         union {
             CObjPoolW27 *p;
             CObjPoolAtW27 *a;
@@ -412,7 +428,7 @@ int Func00474B40(void *amx, int *params)
            mov edi,[eax+8] as its own seat before
            [edi+0x30d50]; a register hint on this local
            claims edi and forces that 3-byte load. */
-        register CPlayerPoolW27 *pool = net->m_8;
+        /* B20R32: player-pool local moved above At() (see above). */
         if (obj && pool) {
             int highest = pool->m_30d50;
             for (int i = 0; i <= highest; i++) {

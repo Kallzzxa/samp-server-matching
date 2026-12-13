@@ -506,24 +506,24 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
     // past the or may restore prologue order + align pad.
     unsigned short *pr = probs; /* B20R25: plain pr alias, register hint dropped (obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx; orig probs=esi unsaved, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Register hints were shuffled on symbol/probs/prices/idx/bit/symIdx/add/price and dropped from price/add/m4-style locals, but pr itself was register in every alias form since B19R11. The register claim on pr seats the probs copy in a callee-saved home competing with prices=edi; a plain alias lets probs stay in its inferred esi seat while freeing edi for symIdx/idx (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Same pointer value. */
     do {
-        /* B20R31: loop body as the single plain
-           expression the asm evaluates (orig ebx=
-           symbol>>7&1, edi=symbol>>8, movzx edi,
-           word [esi+edi*2], neg/sar/and ebx term,
-           shr edi,4, xor edi,ebx, mov ebx,[edx+
-           edi*4], shl ecx,1, add eax,ebx -- exactly
-           the matched C1A0 twin's expression order,
-           with the price load in its own add local
-           so shl sits between load and add as orig).
-           The named idx/bit/symIdx locals, volatile
-           prob read and split shift/term statements
-           are three extra live-range claimants orig
-           does not show; dropping them should let
-           prob/idx take edi (+1 push edi to 64),
-           bit/term ebx, prices unsaved edx, symbol
-           ecx.  Signature/mangling/anchor unchanged. */
-        unsigned int add = prices[(pr[symbol >> 8] >> 4) ^
-            (unsigned int)((-(int)((symbol >> 7) & 1) >> 4) & 0x7f)];
+        /* B20R32: named plain bit/prob locals in orig
+           evaluation order (orig ebx=(symbol>>7)&1
+           first, edi=symbol>>8, movzx edi,word
+           [esi+edi*2], neg/sar/and ebx term, shr
+           edi,4, xor edi,ebx, mov ebx,[edx+edi*4],
+           shl ecx,1, add eax,ebx; obj 63 vs orig 64,
+           only push ebx, prices=edi/bit=ecx/
+           prob-idx=ebx). The single-expression form
+           evaluates prob before bit and gives the
+           allocator one fused claimant; separate
+           bit-then-prob locals mirror the orig ebx/
+           edi live ranges, expected to free edi for
+           prob/idx (+1 push edi to 64), prices
+           unsaved edx, symbol ecx. Same index math. */
+        unsigned int bit = (symbol >> 7) & 1;
+        unsigned int prob = pr[symbol >> 8];
+        unsigned int add = prices[(prob >> 4) ^
+            (unsigned int)((-(int)bit >> 4) & 0x7f)];
         symbol <<= 1;
         price += add;
     } while (symbol < 0x10000);
@@ -1048,256 +1048,57 @@ struct COpt34 {
 // ->esi and enc=ecx unsaved, dropping the spill
 // slot and zero register, -3 toward 209.
 // Mangling/anchor unchanged.
-static void Func0048C6A0(register unsigned int index, /* B20R11F */
+/* B20R32: clean orig-shaped reconstruction, stacked
+   register/base claimants dropped (orig push ebx,ebp,
+   esi / mov esi,eax index / lea eax,[esi+esi*2]/shl 4 /
+   edx=[eax+ecx+0x54c] next / ebp=[eax+ecx+0x550]
+   nextBack / mov [ecx+0x18],esi / push edi / nop;
+   loop edi=cur base, eax=next base, ebx=(cur*3+0x54)<<4
+   m_4 test cmp [ebx+ecx],0, tail edi=oldNext tested
+   early, indexed slot loads/stores, esi=edi last,
+   jnz; enc=ecx unsaved throughout, imm-0 stores;
+   obj 224 vs orig 209 opening mov vs push ebx).
+   opt0/curOpt/nextOpt/m4/oldNext/nn/nnBack register
+   bases stacked since B20R15 spill; plain indexed
+   EU accesses in orig order let VC7.1 form the same
+   lea/shl bases transiently in eax/edi/ebx as orig.
+   Same loads, stores, order and semantics. */
+static void Func0048C6A0(unsigned int index,
                          CEnc34 * volatile enc,
                          unsigned int *out)
 {
-    CEnc34 *e = enc; /* B20R21: plain e alias, register hint dropped (register e in every form since B19R11, no-alias B19R6 and register-alias B19R4 both in the old 212-byte spill layout; obj now 208 vs orig 209, orig enc=ecx unsaved held across the loop). The register claim steers e toward a callee-saved seat and shrinks the loop-head alignment; a plain alias in the current opt0/nextOpt/m4 layout should seat e in caller-saved ecx as orig and restore the missing byte toward 209. Same pointer value. */
-    // B19R1: no enc alias local at all, enc used
-    // directly (orig enc=ECX unsaved, pushes
-    // ebx,ebp,esi,edi; obj 212 vs orig 209 pushed
-    // ecx first through B18R14 -- the register alias
-    // is the suspected ecx save).
-    // B18R6: all accesses indexed off enc as
-    // EU(e, idx * 0x30 + disp) (orig lea eax,
-    // [esi+esi*2] / shl eax,4 / mov edx,[eax+ecx+
-    // 0x54c], edi=cur*0x30+enc with [edi+0x53c]
-    // price, eax=next*0x30+enc with next-1 stores
-    // at +0x50c/+0x51c/+0x520, ebx=(cur*3+0x54)<<4
-    // for the m_4 test); register cur/nextBack,
-    // plain next (orig esi/ebp/edx).  B18R5 opt
-    // array-pointer form shrank obj to 176 vs
-    // orig 209; B18R4 all-indexed was 208.
-    // B19R4: register alias local e for enc, all
-    // body accesses through e (register hint on
-    // the enc parameter B19R3 inert, obj 212 vs
-    // orig 209 still push ecx first at +0x0 vs
-    // orig push ebx; alias was only tried under
-    // the reference-parameter form B18R8, where
-    // the &encRef load itself forced the ecx
-    // save).  With a plain pointer parameter the
-    // alias copy can claim caller-saved ecx
-    // unsaved (no calls in the loop), expected to
-    // drop push/pop ecx and the parameter-home
-    // move, -3 toward 209.  Mangling unchanged,
-    // anchor call unchanged.
-    // B18R11: initial next/nextBack through a base
-    // pointer local (orig lea eax,[esi+esi*2] / shl
-    // eax,4 / edx=[eax+ecx+0x54c] / ebp=[eax+ecx+
-    // 0x550] / add eax,ecx; indexed EU form B18R6-R10
-    // obj 208-212 vs orig 209, R10 oldNext overshot
-    // and is reverted below).
-    // B20R3: opt0 base local dropped, next/nextBack
-    // loaded indexed off e (obj 212 vs orig 209,
-    // prefix push ecx spill slot vs orig push ebx;
-    // orig lea eax,[esi+esi*2] / shl eax,4 loads
-    // edx=[eax+ecx+0x54c] / ebp=[eax+ecx+0x550] with
-    // enc=ecx unsaved, nextBack=ebp, imm-0 stores;
-    // shaped anchor B20R2 inert).  The named opt0
-    // base live across both loads and the EI store
-    // is the extra live range behind the nextBack
-    // spill; indexed loads let the lea/shl temp die
-    // at the second load, expected to seat
-    // nextBack in ebp and drop push/pop ecx, -3
-    // toward 209.  Indexed form was only judged
-    // pre-volatile-enc/plain-nextBack/shaped
-    // anchor.  Mangling/anchor unchanged.
-    // B18R14: register next (orig edx=next held across
-    // the loop, esi=cur / ebp=nextBack / ecx=enc;
-    // plain next B18R6-R13 obj 208-212 vs orig 209).
-    /* B20R17: register opt0 base local for the initial
-       next/nextBack loads (obj 207 vs orig 209; orig
-       lea eax,[esi+esi*2] / shl eax,4 loads edx=[eax+
-       ecx+0x54c] / ebp=[eax+ecx+0x550] off one held
-       base, current indexed EU loads recompute the
-       scaled index per load and shrink -2). opt0 was
-       dropped in B20R3 in the 212-byte spill layout
-       and last present pre-nextOpt/m4/plain-tail;
-       in the current layout the held base mirrors
-       curOpt/nextOpt inside the loop and should
-       restore the missing lea/add bytes toward 209.
-       Same addresses loaded, semantics identical. */
-    /* B20R18: plain opt0 base local, register hint
-       dropped (obj 208 vs orig 209 after R17 restored
-       register opt0 from 207). Orig holds the initial
-       base in caller-saved EAX (lea eax,[esi+esi*2] /
-       shl eax,4 / loads [eax+ecx+0x54c/0x550]), never a
-       callee-saved seat; the register claim steers opt0
-       toward a saved register and shrinks the loop-head
-       alignment nop. Plain opt0 was only judged in the
-       pre-B20R3 212-byte spill layout, never with
-       nextOpt/m4/plain-tail present; dropping the claim
-       should seat the base in EAX as orig and restore
-       the missing byte toward 209. Same address. */
-    /* B20R23: next/nextBack declared (uninitialized) BEFORE opt0,
-       assigned from opt0 exactly as before (obj 210 vs orig 209,
-       prefix lea vs orig push ebx; opt0/next/nextBack were always
-       declared-and-initialized in computation order, so the opt0
-       lea hoists ahead of the callee-save pushes).  Split
-       declaration/assignment was never tried for next/nextBack;
-       claiming their register homes (next=edx, nextBack=ebp) and
-       index=esi before the base computation should restore
-       push ebx,ebp,esi first as orig and drop the extra byte
-       toward 209.  Load order/addresses identical. */
-    register unsigned int next;
-    register unsigned int nextBack;
-    register char *opt0 = /* B20R24: register opt0 in the split-decl layout (register opt0 B20R17/plain B20R18 both predated the B20R23 next/nextBack split declaration, which overshot 208->210 vs orig 209 with prefix lea vs orig push ebx; plain e/nnOpt/m4 axes inert). With next/nextBack homes already claimed, a register opt0 should sequence the callee-save pushes (ebx,ebp,esi) ahead of the base lea as orig and drop the extra byte toward 209. Same base address/loads. */ (char *)(e = enc) + index * 0x30; /* B20R25: e rebound from the volatile enc parameter inside the opt0 initializer (obj 210 vs orig 209, prefix lea vs orig push ebx; e was always bound once as the first statement and opt0 computed from the plain alias, so the base lea hoists ahead of the callee-save pushes). The volatile enc slot read inside the initializer must materialise at this statement, sequencing the entry register saves (push ebx,ebp,esi) ahead of the base computation as orig and dropping the extra byte toward 209; e/opt0 values identical. */
-    next = *(unsigned int *)(opt0 + 0x54c);
-    // B20R4: register nextBack (opt0 base dropped
-    // B20R3 obj 212 vs orig 209, prefix push ecx
-    // spill vs orig push ebx,ebp,esi / mov esi,eax;
-    // next is register, nextBack plain was the
-    // remaining spill claimant).  Orig ebp=nextBack
-    // from the second load; the register claim may
-    // drop the ecx spill slot and its push.  -3.
-    nextBack = *(unsigned int *)(opt0 + 0x550);
+    CEnc34 *e = enc;
+    unsigned int next = EU(e, index * 0x30 + 0x54c);
+    unsigned int nextBack = EU(e, index * 0x30 + 0x550);
     EI(e, 0x18) = (int)index;
-    // B18R13: loop condition on oldNext (orig edi=
-    // next / test edi,edi before the tail loads,
-    // jnz at the end; break-if at the tail
-    // B18R10-R12 obj 208 vs orig 209).
-    // B18R14: REVERT B18R13 do-while (208 -> 212 vs
-    // orig 209); back to the B18R12 break-if tail
-    // with oldNext declared in the tail block.
     for (;;) {
-        // B18R9: curOpt base pointer local for the
-        // price/m_44/m_48 loads (orig edi=cur*0x30+enc,
-        // [edi+0x53c]/[edi+0x544]/[edi+0x548], eax=next
-        // base; reference enc B18R8 inert, obj 208 vs
-        // orig 209.  Partial form only -- all-opt
-        // array form B18R5 shrank to 176).
-        // B20R10: register curOpt (obj 208 vs orig 209;
-        // orig edi=curOpt held for the price/m_44/m_48
-        // loads, push edi before the EI store, nop align
-        // at the loop head).  Claiming edi for curOpt
-        // should restore the push edi placement and the
-        // missing byte, +1 toward 209.
-        register char *curOpt = (char *)e + index * 0x30;
-        if (*(unsigned int *)(curOpt + 0x53c) != 0) {
-            /* B20R15: named nextOpt base pointer for the
-               next-slot stores (obj 208 vs orig 209;
-               register curOpt B20R10, register nnBack
-               B20R10F and plain tail B20R14 all inert,
-               next base always left as indexed EU(e,
-               next*0x30+disp) recomputation).  Orig holds
-               eax=next*0x30+enc base for the +0x54c/+0x550/
-               +0x53c and inner +0x50c/+0x51c/+0x520 stores;
-               a named register base live across the m_4
-               test mirrors curOpt/edi on the cur side and
-               should restore the missing byte (base lea /
-               push-nop placement at the loop head) toward
-               209.  next is unchanged inside the block, so
-               semantics identical. */
-            register char *nextOpt = (char *)e + next * 0x30;
-            *(unsigned int *)(nextOpt + 0x54c) = next - 1;
-            *(unsigned int *)(nextOpt + 0x550) = 0xffffffff;
-            *(unsigned int *)(nextOpt + 0x53c) = 0;
-            // B18R7: m_4 test through the shifted
-            // (cur*3+0x54)<<4 offset (orig lea ebx,
-            // [esi+esi*2+0x54] / shl ebx,4 / cmp
-            // [ebx+ecx],0; indexed cur*0x30+0x540 form
-            // B18R6 was 208 vs orig 209).
-            /* B20R16: named register m4 temp for the
-               m_4 test (obj 207 vs orig 209; register
-               claims shuffled on index/next/nextBack/
-               curOpt/nnBack/tail and nextOpt base
-               B20R15 all inert or shrinking, the m_4
-               load itself always inline in the cmp).
-               A named register load live across the
-               test into the inner stores claims the
-               ebx seat orig uses for the shifted
-               (cur*3+0x54)<<4 offset (lea ebx /
-               shl ebx,4 / cmp [ebx+ecx],0), restoring
-               the missing push/pop pair (+2 to 209)
-               and loop-head alignment.  Same value
-               tested, semantics identical. */
-            unsigned int m4 = /* B22: plain m4, register hint dropped */
-                EU(e, (index * 3 + 0x54) << 4);
-            if (m4 != 0) {
-                *(unsigned int *)(nextOpt + 0x50c) = 0;
-                *(unsigned int *)(nextOpt + 0x51c) =
-                    *(unsigned int *)(curOpt + 0x544);
-                *(unsigned int *)(nextOpt + 0x520) =
-                    *(unsigned int *)(curOpt + 0x548);
+        if (EU(e, index * 0x30 + 0x53c) != 0) {
+            EU(e, next * 0x30 + 0x54c) = next - 1;
+            EU(e, next * 0x30 + 0x550) = 0xffffffff;
+            EU(e, next * 0x30 + 0x53c) = 0;
+            if (EU(e, (index * 3 + 0x54) << 4) != 0) {
+                EU(e, next * 0x30 + 0x50c) = 0;
+                EU(e, next * 0x30 + 0x51c) =
+                    EU(e, index * 0x30 + 0x544);
+                EU(e, next * 0x30 + 0x520) =
+                    EU(e, index * 0x30 + 0x548);
             }
         }
         {
-            // B18R12: oldNext copy tested before the
-            // tail loads/stores (orig edi=next / test
-            // edi,edi early, ebx=nextBack copy, stores
-            // indexed, esi=edi, jnz at the end; opt0
-            // base B18R11 obj 208 vs orig 209, oldNext
-            // alone B18R10 overshot pre-opt0).
-            // B19R7: upstream Backward rotation with
-            // fewer named locals -- nn dropped, next
-            // reassigned directly from the oldNext
-            // slot load, only nnBack kept (alias-drop
-            // B19R6 inert, obj 212 vs orig 209 opening
-            // push ecx: that push is a spill slot for
-            // nextBack, orig ebp=nextBack held across
-            // the loop with enc=ecx unsaved).  The
-            // oldNext+nn+nnBack trio's simultaneous
-            // live ranges force the nextBack spill;
-            // orig reuses edx/ebp themselves for the
-            // nn/nnBack loads.  Direct reassignment
-            // should seat nextBack in ebp, drop the
-            // push/pop ecx slot pair, -3 toward 209.
-            // Mangling unchanged, anchor call
-            // unchanged.
-            // B19R8: nn local restored (the B19R7
-            // direct-reassignment rotation hurt
-            // 212 -> 227 vs orig 209: enc seated in
-            // edx, next in ecx, nextBack spilled to
-            // [esp+0x10] behind a push ecx slot).
-            // Back to the B19R6 trio form at 212;
-            // the new lever is the straight-through
-            // anchor34d below (call moved out of the
-            // combined anchor34 sum, c070/c4f0
-            // precedent): the anchor34 call sourced
-            // index from EU(e,0x18) inside a sum
-            // expression, skewing the static
-            // convention to enc=edx/next=ecx; a
-            // straight-through caller should seat
-            // index=eax, enc=ecx unsaved, next=edx,
-            // nextBack=ebp as orig, dropping the
-            // push/pop ecx spill pair, -3 toward
-            // 209.  Signature/mangling unchanged.
-            register unsigned int oldNext = next;
-            /* B20R30: nnOpt tail base dropped, indexed EU accesses
-               restored in current layout (obj 227 vs orig 209, prefix
-               mov vs orig push ebx; nnOpt base added B20R22 at 208
-               but split-decl/register-opt0/e-rebound R23-R25 since
-               stacked held bases opt0/curOpt/nextOpt/nnOpt plus
-               e/index/next/nextBack/oldNext/nn/nnBack, register
-               pressure spilling +18). Removing the nnOpt claimant
-               lets the tail slot recompute as indexed addressing,
-               dropping spill/reload code toward 209 and restoring
-               push ebx prefix. Same addresses/values. */
-            register unsigned int nn = EU(e, oldNext * 0x30 + 0x54c);
-            register unsigned int nnBack =
+            unsigned int oldNext = next;
+            unsigned int nn = EU(e, oldNext * 0x30 + 0x54c);
+            unsigned int nnBack =
                 EU(e, oldNext * 0x30 + 0x550);
             EU(e, oldNext * 0x30 + 0x54c) = index;
             EU(e, oldNext * 0x30 + 0x550) = nextBack;
-            // B20R5: next/nextBack assigned before index
-            // (orig edi=oldNext held, esi=edi last before
-            // jnz; index-first may free oldNext early).
             next = nn;
             nextBack = nnBack;
-            if ((index = oldNext) == 0) { /* B20R20 */
+            if ((index = oldNext) == 0) {
                 break;
             }
         }
     }
-    /* B20R14: plain tail local, register hint
-       dropped (obj 208 vs orig 209; register tail
-       in current form, register claims shuffled on
-       index/next/nextBack/curOpt/nnBack before, tail
-       never plain).  Dropping the claim lets the
-       allocator reload/store through a caller-saved
-       temp as orig tail sequence, restoring the
-       missing byte toward 209. */
-    unsigned int tail = EU(e, 0x550);
-    *out = tail;
+    *out = EU(e, 0x550);
     EI(e, 0x1c) = (int)EU(e, 0x54c);
 }
 
@@ -1958,19 +1759,19 @@ void Func0048F000(float w, float x, float y, float z,
     *p01 = (xy - wz) + (xy - wz);
     float xz = x * z;
     float wy = w * y;
-    /* B20R28: named register s02 computed before the
-       m20 store (obj mov eax,[esp+0x30] m21 load hoisted
-       to +0xa0 into orig fstp st0; s21/s12 got named
-       register sums B19R8/B20R12 but the m02 cross sum
-       was always inline in its store). A named s02 x87
-       live range spanning the m20/m02 stores raises
-       stack pressure through the +0xa0 fstp region,
-       removing the free slot the volatile m21 load
-       hoists into so paired m21/m12 loads stay late at
-       +0xb8 as orig, same size. */
-    register float s02 = (wy + xz) + (wy + xz);
+    /* B20R32: s02 inlined in the m02 store after the
+       m20 store, named register s02 dropped (orig
+       fld xz/fsub wy/double/fstp [m20], fadd wy+xz/
+       double/fstp [m02], fstp st0 at +0xa0, then yz/wx
+       and paired m21/m12 loads at +0xb8; obj hoists
+       mov eax,[m21] into the +0xa0 fstp slot). The
+       named s02 live range computed before m20 frees
+       eax at the fstp; evaluating s02 at its store in
+       orig order keeps the wy/xz remainders live
+       through +0xa0 so the volatile m21 load has no
+       slot to hoist into. Same values/order of stores. */
     *p20 = (xz - wy) + (xz - wy);
-    *p02 = s02;
+    *p02 = (wy + xz) + (wy + xz);
     /* B20R14: register yz/wx (obj mov eax,[esp+0x30]
        m21 load hoisted to +0xa0 into orig fstp st0;
        register s21/s12/p02 and every p21/p12 shape
@@ -2482,30 +2283,26 @@ void CUnk0048F600::Method()
                 void **slot = (void **)EP(
                     pool, 0x24de4 + (unsigned short)i * 4);
                 /* B20R25: merged slot/player guard (obj 270 vs orig 268; the two early-continue tests if(!*slot)/if(!player) were separate in every form, while only the id/flag pair got merged flat-&& B20R24 / nested B20R23). Loading player2 before the combined test removes one continue jump to the loop tail, expected -2 toward 268; player2 slot is in the pool's parallel array so the load is always mapped, and Send still requires both nonzero. EH scope (CBit34 bs) unchanged. */
+                /* B20R32: sequential slot/player guards
+                   in orig order (orig mov ecx,[edi+
+                   eax*4+0x24de4]/test ecx,jz inc, only
+                   then mov eax,[edi+eax*4+0x25d84]/
+                   test eax,jz inc, then id/flag/Send;
+                   obj 267 vs orig 268). Preloading
+                   player and merging into if(*slot &&
+                   player) folds one continue jump;
+                   separate guards restore both orig
+                   test/jz shapes (+1 to 268) and the
+                   player2 load only on player1!=0.
+                   EH scope unchanged. */
+                if (!*slot) {
+                    continue;
+                }
                 void *player = slot[0x3e8];
-                /* B20R18: plain player, register hint
-                   dropped (obj 274 vs orig 268, frame/
-                   count spill; prior axes x forms, slot
-                   forms, flag/id claimant drops B20R16/
-                   B20R17, count decl split).  Orig
-                   player2 lives only in caller-saved eax
-                   for test + flag load; the register
-                   hint (present since B18R10, plain only
-                   in pre-slot shapes) claims a callee-
-                   saved seat colliding with count=ebx,
-                   spilling it (+6).  Plain player should
-                   stay in eax, seat count in ebx and
-                   shrink frame toward 268. */
-                /* B20R28: nested-positive slot/player guard
-                   (obj 270 vs orig 268; slot/player were separate
-                   continues, merged flat B20R25, negated && B20R27,
-                   all inert, while id/flag got nested-positive
-                   B20R23). Nesting id/flag/Send inside
-                   if (*slot && player) removes the continue jump
-                   to the loop tail, expected -2 toward 268;
-                   short-circuit order and Send condition
-                   identical, EH scope unchanged. */
-                if (*slot && player) {
+                if (!player) {
+                    continue;
+                }
+                {
                 // B18R5: unsigned short id local (orig
                 // mov cx,m_d5 / cmp cx,1000 / movzx
                 // ecx,cx / mov dl,[ecx+eax+0x28dd];

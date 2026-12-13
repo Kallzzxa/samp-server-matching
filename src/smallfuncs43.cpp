@@ -214,20 +214,19 @@ void Func0048E760(CEnc43a *enc) /* B20R30: plain enc param (CI +0x3 orig ed xor 
            obj zero43 variable wins ebx, i=ebp, push edi hoisted
            above [esi+0x44] store). Orig zero is compiler CSE of
            literal 0, lower allocator priority than named i. */
-        struct CHead43a {
-            char _pad[0x34];
-            int m_34;
-            int m_38;
-            int m_3c;
-            int m_40;
-            int m_44;
-        };
-        CHead43a *head = (CHead43a *)enc;
-        head->m_44 = 0;
-        head->m_34 = 0;
-        head->m_38 = 0;
-        head->m_3c = 0;
-        head->m_40 = 0;
+        /* B20R32: direct EI43a literal stores, no head-pointer
+           local (asm enc=esi, [esi+0x44]=ebp before push edi,
+           zero=ebp, i=ebx; obj xor ebx,ebx zero wins ebx and
+           push edi hoisted above [esi+0x44] store). The head
+           local added with literal-zero R31 is an extra
+           claimant coalesced with enc; orig stores are plain
+           [esi+off] off enc itself. Removing it may reseat
+           i=ebx/zero=ebp and sink push edi. */
+        EI43a(enc, 0x44) = 0;
+        EI43a(enc, 0x34) = 0;
+        EI43a(enc, 0x38) = 0;
+        EI43a(enc, 0x3c) = 0;
+        EI43a(enc, 0x40) = 0;
     }
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
     register unsigned short *spec; /* B20R25: register spec, dead probs decl dropped (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig 89 6e 44 mov [esi+0x44],ebp vs obj 57 push edi/lea hoisted: zero wins ebx, i takes ebp, edi save hoists above the 0x44 store). Prior axes all worked on i/zero43 themselves: register hints every combo, decl order, signed i, init placement, scoped short-lived zero43, signed zero43. The edi claimant (spec, born after the rc-init call) was never hinted and the dead probs decl still sits in the allocator's decl order ahead of it; an explicit register spec declared at its birth point may reseat the whole colouring (i=ebx, zero43=ebp) and sink push edi below the 0x44 store as orig. probs was unused, semantics identical. */
@@ -3884,30 +3883,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
     unsigned char a;
     char buf[0x44];
     /* B20R28: pool local dropped, m_8 field form for Get (obj 319 vs orig 314, +5 after register gm R27). Prior axes: pid43 local, 63da0 reload, register player/gm -- pool was always cached in a local claimant used only for this one Get, unlike siblings where it also feeds later checks. Inlining m_8->Get removes that claimant and its slot traffic, trimming toward orig and possibly reseating player/gm. Semantics identical. */
-    int pid43 = packet->m_0; /* B20R29: int-width pid43
-       (obj 316 vs orig 314, +2). Prior axes: ushort pid43
-       local R25, packet reload at 63da0 R26, register gm
-       R27, pool local dropped R28 -- pid43 was always
-       ushort-width, so each int-param script call paid a
-       movzx/push widening. An int pid43 (value still
-       0..65535 from packet->m_0, Get truncates back to
-       ushort) pushes directly at both script calls,
-       trimming toward orig while the 63da0 reload keeps
-       its xor edx/mov dx form. Semantics identical. */
-    /* B20R25: named ushort pid43 local feeding Get and the three script/pool checks below (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed, +0x3b orig 9c vs obj ac, +0x65 orig 8d vs obj 0f: player/gm seat swap persists). Prior axes: plain/register packet, sibling decl shape, state after bs, plain gm, register player as sole early claimant -- all kept packet->m_0 reloaded per call, so no ushort claimant ever competed in colouring. The template-shaped ushort id local is the proven lever (natives_tmpl flips); orig xor edx/mov dx widening at the 63da0 call suggests exactly such a ushort local, whose claimant may reseat player=ebx/gm=ebp. pid43 is packet->m_0 unchanged, semantics identical. */
-    /* B20R24: register player in the state-after-bs /
-       plain-gm context (CI +0x1b orig 53 push ebx vs obj
-       55 push ebp, +0x34 orig db vs obj ed: player/gm
-       seat swap, SEH prologue already fixed). Prior axes:
-       plain packet param, sibling decl shape, state loaded
-       after bs ctor, plain gm dropping its register hint
-       -- plain player still loses ebx to gm. Register
-       player was only tried with register gm / state-before
-       -bs claimants competing; now it is the sole early
-       claimant, so it should take ebx (pushed in prologue
-       as orig) and leave ebp for plain gm pushed inside
-       the block. */
-    register CPlayer43c *player = m_8->Get(pid43);
+    register CPlayer43c *player = m_8->Get(packet->m_0);
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e; /* B20R21: state loaded AFTER the bs ctor
        (orig mov eax,fs:[0] SEH load first at +0x0; obj push -1
@@ -3927,7 +3903,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
     // the lea above the branch)
     if (state == 1) { // B20R4: positive-if + direct bs (register pbs inert same size lea after jne; orig lea ecx,&bs before jne, positive branch may hoist this-setup above jne like orig)
         a = 0; // B20R5: a=0 separate statement, matched-twin 0x4953a0 form (comma a-zero + positive-if still lea after jne, same size; separate store may let lea ecx,&bs hoist above jne and share the dtor lea like orig)
-        bs.ReadBits((char *)&a, 8, 1); /* B20R30: literal 1 ReadBits arg, matched-twin 0x495490 form (obj 320 vs orig 314, +6; int pid43 R29 overshot). Prior axes: pid43 width/local, pool drop, register player/gm, state placement -- state always stayed live into the branch as the ReadBits arg, a claimant across the bs calls. Inside state==1 the literal is identical and state dies at the test, trimming its seat/reload traffic toward orig. */
+        bs.ReadBits((char *)&a, 8, state); /* B20R32: state arg + packet->m_0 reloads, no pid43 local (asm push eax state value, movzx edx/eax,word [edi] at fs/gm calls, xor edx/mov dx,[edi] at 63da0, Get mov ax,[edi]/cmp 1000/movzx eax,ax; obj 320 vs orig 314 with int pid43 claimant + literal push 1). Orig has no pid local: every use reloads packet->m_0 and ReadBits pushes the state register. Removing pid43 claimant + restoring push eax trims toward orig. */
         bs.Read(buf, 0x44);
         if (player && Helper0048EDC0(buf + 0x26) &&
             Helper0048ED50(buf + 6)) {
@@ -3945,8 +3921,8 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
                 gm = m_0;
                 if (fs) {
                     if (gm) {
-                        if (fs->Method0046BF30(pid43)) {
-                            if (gm->Method0046EB60(pid43))
+                        if (fs->Method0046BF30(packet->m_0)) {
+                            if (gm->Method0046EB60(packet->m_0))
                                 goto done94dc0;
                         }
                         if (m_8->Method00463DA0(packet->m_0)) /* B20R26: packet field reload restored at the 63da0 check only (obj 310 vs orig 314, -4 after pid43 local landed). Prior axes: plain/register packet, sibling decl shape, state after bs, plain gm, register player, named ushort pid43 feeding every check -- pid43 CSE'd all four uses into one register push. Orig evidence in this file: xor edx/mov dx widening at the 63da0 call, i.e. that one arg reloads packet->m_0 from memory while the script checks use the local. Restoring just that reload re-emits the xor/mov-dx/push widening sequence (+4) without disturbing pid43's seat for Get/script calls. packet->m_0 == pid43, semantics identical. */
@@ -4418,8 +4394,8 @@ NET43D(CUnk00495490)
 
 void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=ebp, player=ebx, vehicle=esi, this=edi; register packet obj seats packet=ebx, player/vehicle=edi, this=esi) */ /* B20R27: register packet param (obj 561 vs orig 566, -5; register vehicle R26 inert). Prior axes: bound/unbound/separate vehicle bind, volatile/plain vehw, pool/id/flag shapes, register vehicle/player in old contexts -- packet was always a plain stack-arg reload. Orig packet=ebp kept across bs/dest/script calls alongside this=edi/player=ebx/vehicle=esi; an explicit packet claimant should force the ebp save/restore + arg mov pair and reseat the other claimants, restoring the missing ~5 bytes. Register param not mangled, semantics identical. */
 {
-    int state = m_5e;
-    if (state == 1) {
+    /* B20R32: direct m_5e test + no pool local below (asm mov eax,[edi+0x5e]/cmp 1/jnz end with this=edi, pool eax=[edi+8] single load feeding Get, packet=ebp/player=ebx/vehicle=esi; obj 573 vs orig 566 after R31 plain-packet/volatile-flag bundle). State and pool locals are single-use claimants orig does not have; dropping both may reseat registers and trim spill traffic. */
+    if (m_5e == 1) {
         // Batch 17 R4: U16_43d conversion for id (orig xor ecx;
         // mov cx,[packet]; cmp cx,0x3e8; dword slot store) and
         // unsigned char buf (orig movzx byte/word script args;
@@ -4500,12 +4476,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         // (orig player=ebx packet=ebp frame 1a4;
         // register player + pad obj +1 frame -8).
         volatile int pad43; // B19R10: pad slot before bs (orig frame 0x1a4 bs esp+0xa0; no pad frame -8)
-        // B19R11: pool local cached before Get
-        // (orig eax=[edi+8] pool, player=[eax+ecx*4
-        // +0x25d84]; m_8 field form edx reload,
-        // player=ebp, obj +1)
-        CPlayerPool43d *pool = m_8;
-        CPlayer43d *player = pool->Get(idu.w); /* B20R31: plain player (asm player=ebx no home slot; obj player=edi with home stores both Get arms + final reload) */
+        CPlayer43d *player = m_8->Get(idu.w); /* B20R31: plain player (asm player=ebx no home slot; obj player=edi with home stores both Get arms + final reload) */
         CBit43d bs(packet->m_10, packet->m_8, 0);
         a = 0;
         bs.ReadBits((char *)&a, 8, 1);
@@ -5279,7 +5250,15 @@ void CUnk00496CE0::Wrap(int id)
        slot at esp+0x14 shifts b/x to +0xc/+0x10 vs orig
        b+0x10/x+0x14/bs+0x18 and head cmp edi,eax merged with
        bounds jc, -2). */
-    if (m_109 != (i = 0)) {
+    /* B20R32: head test on m_109 alone, i zeroed inside
+       (asm mov eax,[ebx+0x109], xor edi,edi, cmp eax,edi,
+       je end, then bounds cmp edi,eax/jc with xor esi else;
+       obj 503 vs orig 505, head cmp merged into bounds jc).
+       i=0 in the test expression lets VC fold head+bounds
+       into one cmp; zeroing i inside the branch forces the
+       separate head cmp eax,edi/je pair (+2). */
+    if (m_109 != 0) {
+        i = 0;
         pid = id;
         do {
     {

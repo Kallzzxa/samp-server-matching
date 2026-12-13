@@ -466,6 +466,18 @@ struct CBit0047B650 {
         unsigned short w = v;
         Write0047B650_0044DF40((char *)&w, 16, 1);
     }
+    /* B20R32: Write8 twin of the const-ref Write16 above
+       (orig byte temp at bs-8, ushort temp at bs-4: two
+       inlined Write<T> temps in distinct slots; named/
+       volatile yr forms all packed the ushort temp into
+       yr or inflated the frame +4). Const-ref byte temp
+       should load cl,[esi+c] before the pushes and store
+       to its own slot below the ushort temp. */
+    __forceinline void Write8(const unsigned char &v)
+    {
+        unsigned char w = v;
+        Write0047B650_0044DF40((char *)&w, 8, 1);
+    }
 };
 struct CByte0047B650 {
     unsigned char m_0;
@@ -814,10 +826,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        with the byte at bs-8 as orig; the dead-between-writes Write16
        temp should stack-pack into yr's upper half at bs-4, frame
        total unchanged (bs+8). Width of the byte struct untried. */
-    struct CByte8_0047B650 { unsigned char m_0; char _pad[7]; };
-    volatile CByte8_0047B650 yr;
-    (void)&yr;
-    yr.m_0 = params->m_c;
+    /* B20R32: byte via inlined Write8 temp, yr8 dropped
+       (see Write8 above); call site below. */
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -855,7 +865,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // is an extra claimant/slot candidate, a
     // reference binds fr.y directly so the lea
     // should materialise in edx with no home).
-    bs.Write0047B650_0044DF40((char *)(CByte0047B650 *)&yr, 8, 1);
+    bs.Write8(params->m_c);  /* B20R32: see above */
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
     // ecx,[4fc438] BEFORE push 3 / push 0xffff / lea
@@ -898,7 +908,13 @@ struct CBit0047B730 {
     // argument evaluated ahead of the Write pushes
     // with its own temp slot may restore the
     // missing 2 bytes.
-    __forceinline void Write8(unsigned char v)
+    /* B20R32: Write8 v by const reference, twin of the
+       const-ref Write16 above (by-value Write8 B18R11 was
+       in the by-value-Write16 era, obj 211 vs orig 213;
+       dead-claimant+volatile-yr form packs ushort temp
+       into yr, disp -4). Two inlined Write<T> temps
+       should seat ushort at bs-4, byte at bs-8 as orig. */
+    __forceinline void Write8(const unsigned char &v)
     {
         unsigned char w = v;
         Write0047B730_0044DF40((char *)&w, 8, 1);
@@ -1159,8 +1175,8 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        once dead, so the Write16 temp should pack into it at orig
        disp. Frame-member/volatile dead slots tried; plain
        standalone claimant untried. */
-    unsigned short dead0047B730;  // B20R25: ushort claimant
-    (void)&dead0047B730;
+    /* B20R32: dead claimant dropped, byte via Write8
+       below (see Write8 above). */
     bs.Write16(params->m_8);
     bs.Write16(params->m_c);
     // B18R5: no id local, par[2] inline at the Send
@@ -1199,10 +1215,8 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        no dead claimant). Dead slot is sole pre-write
        claimant, so Write16 temp should pack into it at
        orig w disp (bs-4), yr seats below (bs-8). */
-    volatile CByte0047B730 yr;
-    (void)&yr;
-    yr.m_0 = params->m_10;
-    bs.Write0047B730_0044DF40((char *)(CByte0047B730 *)&yr, 8, 1);
+    /* B20R32: yr dropped, Write8 temp below. */
+    bs.Write8(params->m_10);  /* B20R32: see above */
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
     // local after bs R3 and inline params->m_4 R5 both
@@ -1603,7 +1617,15 @@ int Func0047D7A0(void *amx,
     // the fresh combination) may claim push ebx /
     // push esi in the prologue while the params
     // load still sinks past the pool test.
-    int flag;
+    /* B20R32: register flag in current id-init/member-
+       Write16/template-pool shape (register flag last
+       tried pre-B20R26 id-init and pre-B20R29 pool layout;
+       plain flag now: push esi shrink-wrapped past lea
+       ecx,bs at +0x1c, orig push ebx/push esi/lea ecx,
+       [esp+c], edi shrink-wrapped inside branch). Extra
+       register claimant ahead of bs may claim callee-saved
+       saves in prologue order, size exact. */
+    register int flag;
     /* B20R14: register id with plain flag, both split-declared
        before bs (register flag+id B20R10 and plain flag+register
        id after bs B20R11F both shrink-wrapped push esi past
@@ -3264,7 +3286,14 @@ void CUnk0048A230::Wrap(int a1, int model)
            the push-edi point, which may claim edi for self and
            leave esi for the slot reference as in orig. */
         register CUnk0048A230 &self = *this;
-        register int idx = (unsigned char)(m + 0x18);
+        /* B20R32: idx as unsigned char local (register int
+           idx in every dose; orig mov al,bl/add al,18/movzx
+           eax,al then movzx ecx,byte[eax+4befa0] and cmp
+           edx,eax -- idx is a byte value zero-extended in
+           eax). Byte-typed claimant changes allocation
+           priority vs self/slot, may recolor this=edi/
+           slot=esi (obj swapped at +0x28/+0x4a), same size. */
+        register unsigned char idx = (unsigned char)(m + 0x18);
         /* B20R23: slot as reference bound from self
            reference (slot pointer/register/const forms
            and self pointer/reference aliases all inert:

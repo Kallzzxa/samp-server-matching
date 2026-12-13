@@ -333,7 +333,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // should claim a callee-saved home (EBP resend
     // / EDI priority as orig), seat Pop's head
     // there, and drop the slot reloads toward 1595.
-    register CPacket45 *packet;
+    CPacket45 *packet; /* B20R32: plain packet, orig slot [esp+0x14] stored at Peek/Pop and reloaded at every use (mov eax,[esp+0x14] class); register hint fights that home */
     // B19R8: volatile ackBits restored (R7 removal
     // regressed 1590 -> 1573, frame 0x28 -> 0x24).
     // Orig slot [esp+0x28] zeroed at entry beside
@@ -358,7 +358,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
        maxBits compares, adding reload bytes and
        packet register pressure toward orig EBP/EDI
        seating. Same values, same compares. */
-    volatile int size;
+    int size; /* B20R32: plain size -- orig nextPacketBitLength lives only in EAX (GetPacketSize ret + m_30 + bits, cmp [esp+0x24] maxBits) in BOTH loops, no size slot traffic; volatile B20R27 overshot 1572->1610 */
     // B19R12: i zero-initialized at declaration and
     // the priority for-init dropped (R11 register
     // packet obj 1586 vs orig 1595, frame now 0x2c
@@ -378,7 +378,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // the priority loop becomes orig's count-up
     // form instead of the countdown.  Expect
     // 1586 -> ~1595.
-    unsigned int i = 0;
+    unsigned int i; /* B20R32: no decl init -- orig entry stores only ackBits [esp+0x28]=0 and sent [esp+0x18]=0; i zero materialises in EBX in the ACK arms (mov ebx,0 / xor ebx,ebx) */
     // B20R10F: register j (B20R10 i-as-resend-zero
     // inert, obj 1586 vs orig 1595, need +9; obj adc
     // edx,0 in the Serialize arm, no xor ebx,ebx at
@@ -445,7 +445,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // both loop tests); unsigned char matches
     // that slot form without volatile bool's
     // cascade (B20R2 1648).
-    unsigned char needWrite0b = 0;
+    unsigned char needWrite0b; /* B20R32: no init -- orig byte slot [esp+0x44] (dead mtuSize slot) is only stored 0/1 inside the ACK arms, never at entry; all arms assign */
     unsigned int sent = 0;
     // B19R2: volatile needWrite0 (B19 literal-zero
     // inert 1590/1595). Orig byte slot traffic at
@@ -564,9 +564,9 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                [edi+4],ebx) to the i-slot spill at priority
                entry.  mtuSize is by-value, semantics
                unchanged; other arms keep literal i=0. */
-            i = mtuSize - mtuSize;
             m_368 += m_1c.Serialize(bitStream,
                                     (mtuSize - 0x1c) * 8 - 1, 1);
+            i = 0; /* B20R32: literal zero AFTER Serialize -- orig mov ebx,0 sits between the m_368 low add and adc edx,ebx (0x45e6a5-0x45e6b2), not a computed mtuSize-mtuSize before the call */
             // B19R14: i = ackBits in the Serialize arm
             // only (R12 i=0-at-decl inert, obj 1586 vs
             // orig 1595, still no EBX zero/adc edx,0).
@@ -603,7 +603,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                through the resend loop (cmp eax,ebx,
                mov [edi+4],ebx) to the priority-entry
                i-slot spill. Semantics unchanged. */
-            i = mtuSize - mtuSize;
+            i = 0; /* B20R32: literal zero, orig xor ebx,ebx at shared needWrite0 arm 0x45e6e5 */
         }
     } else {
         needWrite0b = true;

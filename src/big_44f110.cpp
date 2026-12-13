@@ -1155,22 +1155,24 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
              * schedule amid the staging stores and hold
              * in edi as orig.  Same value (no intervening
              * write), same instruction multiset/size. */
-            /* B20R25: commutative operand swap on the
-               received-kbits fmul only.  Every prior dose
-               varied the queue local (type/qualifier/
-               storage/forest position/sequencing/overlay/
-               getter B20R24) and the load always sank to
-               its push (sole cluster +0x380 orig mov
-               edi,[esi+0x108] vs obj mov [esp+0x78],ecx);
-               the competing staging/fmul tree itself was
-               never reshaped.  0.001 * x is the identical
-               fmul instruction/constant/value with the
-               IL operand order reversed, a fresh scheduler
-               tie-break input at exactly that slot, which
-               may let the queue load schedule amid the
-               staging stores held in edi as orig.  Size
+            /* B20R32: operand order back to x * 0.001.
+               Asm: orig cluster is mov edi,[esi+0x108] /
+               mov [esp+0x78],ecx / fmul double ptr
+               [0.001] -- the fmul takes the constant as
+               its memory operand, like every other fmul
+               in the function (inst/sent kbits are both
+               x * 0.001 in source).  The 0.001 * x form
+               (B20R25) was introduced while the queue
+               count was a pre-call local and its load
+               sank to its push; with the queue count
+               inline (B20R31) the load now sits one slot
+               late, immediately after the staging store,
+               so the fmul tree's operand order is the
+               remaining tie-break input for this
+               three-instruction cluster.  Same value,
+               constant and instruction multiset; size
                should stay 2341. */
-            0.001 * kbitsPerSecondReceived);
+            kbitsPerSecondReceived * 0.001);
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.
         Helper0049F710(

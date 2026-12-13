@@ -1723,8 +1723,20 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
            to seat j=eax as SIB base with off=d=esi/ecx as index, as
            orig, same size/homes. Outer Put signature/call sites same. */
         __forceinline char &Slot(int off) { return buf[off]; }
+        /* B20R32: Put body as integral-subscript-of-pointer
+           ((int)base)[(char *)off] inside the helper (direct
+           integral subscript B20R17 and helper off[base] with
+           int off B20R22 both inert at 93, SIB [esi+eax]/
+           [ecx+eax] vs orig [eax+esi]/[eax+ecx]; Slot(off)
+           reference helper B20R30 also inert). Orig stores seat
+           j=eax as SIB base with dst=esi/ecx index, exactly as
+           the matched load s[i] seats subscript i=edx as base
+           with s=ebx index. Here the subscript VALUE is the
+           integral parameter base=j and the subscripted operand
+           is the pointer (char *)off=dst, across the inline
+           boundary -- the one combination not yet tried. */
         static __forceinline void __fastcall Put(char *base, int off, char c)
-        { ((CStore00496C30 *)base)->Slot(off) = c; }
+        { ((int)base)[(char *)off] = c; }
     };
     /* B20R16: register hint on j (every addressing-node
        form inert at same size 93: subscript both orders,
@@ -2045,10 +2057,14 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     unsigned int na = 4;
     while (na > 0 && a[na - 1] == 0)
         na--;
-    unsigned int nc = 4;
-    while (nc > 0 && b[nc - 1] == 0)
-        nc--;
-    unsigned int ia = 0;
+    /* B20R32: nc via __fastcall Trim0049B8F0 (n homes edx)
+       and register ia (orig nc=edx, ia=esi callee-saved,
+       ecx untouched; plain B20R31 body obj 117 vs orig 119
+       = missing push/pop esi, ia kept in a volatile reg).
+       Register hint on ia should claim esi (+2 push/pop);
+       fastcall trim seats nc in edx as orig. */
+    unsigned int nc = Trim0049B8F0(b, 4);
+    register unsigned int ia = 0;
     while (ia < na && a[ia] == 0)
         ia++;
     unsigned int ic = 0;
@@ -2117,10 +2133,14 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     unsigned int na = 3;
     while (na > 0 && a[na - 1] == 0)
         na--;
-    unsigned int nc = 3;
-    while (nc > 0 && b[nc - 1] == 0)
-        nc--;
-    unsigned int ia = 0;
+    /* B20R32: nc via static __fastcall member Trim (n homes
+       edx) and register ia (orig nc=edx, ia=esi callee-saved,
+       ecx untouched; plain B20R31 body obj 117 vs orig 119
+       = missing push/pop esi, ia kept in a volatile reg).
+       Register hint on ia should claim esi (+2 push/pop);
+       fastcall trim seats nc in edx as orig. */
+    unsigned int nc = Trim(b, 3);
+    register unsigned int ia = 0;
     while (ia < na && a[ia] == 0)
         ia++;
     unsigned int ic = 0;

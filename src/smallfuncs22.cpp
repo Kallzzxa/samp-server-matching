@@ -3909,8 +3909,14 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        the prologue and sink the ebp push past the
        early return (-1).  Same widening, same uses. */
     /* B20R28: signed int idx (obj 209 vs orig 208, ebp pushed at +0x1 vs orig push ebx/esi, ebp/edi shrink-wrapped past scan). Unsigned idx in plain/register/const/split forms and At() helper were inert; signedness of the widened-id claimant was never changed and should reseat id=esi in prologue, sinking ebp push past early return (-1). Same value/uses. */
-    int idx;
-    idx = (int)id;
+    /* B20R32: no named idx/At() helper; elem is the
+       member-array element m_elem[id] below and the
+       flag store is m_8400[id], so the widened id
+       (orig movzx ebp,si after calloc, imul ecx,0x21,
+       ebp reused for [ebx+ebp*4+0x8400]=1) is a
+       compiler temp born after the calloc, not a
+       named claimant pulling push ebp into the
+       prologue (obj 209 vs orig 208, ebp at +0x1). */
     /* B20R22: elem through a forceinline At() helper
        (obj 209 vs orig 208, ebp pushed at +0x1 vs
        orig push ebx/esi, ebp/edi shrink-wrapped
@@ -3922,15 +3928,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        and gives elem/idx a fresh claimant birth
        after the calloc, which should seat id=esi
        and sink ebp past the scan (-1). */
-    struct At00487E90 {
-        static __forceinline CElem00487E90 &Call(
-            CUnk00487E90 *self, unsigned int i)
-        {
-            return *(CElem00487E90 *)(
-                (char *)self + i * 0x21);
-        }
-    };
-    CElem00487E90 &elem = At00487E90::Call(this, idx);
+    CElem00487E90 &elem = m_elem[id]; /* B20R32: above */
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
@@ -3980,7 +3978,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     elem.m_19 = -1;
     elem.m_1d = f;
     elem.m_1f = g;
-    m_8400[idx] = 1; // B20R6: member form, above
+    m_8400[id] = 1; /* B20R32: widened-id temp reused, above */
     Method00487CE0(id); // B20R6: member form, above
     return id;
 }
@@ -4274,9 +4272,25 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     /* B20R30: q/r split declaration/assignment (obj 199 vs orig 197, ebp push/pop pair seated instead of orig push edi/mov edi,s at +0x34 after the loop). Declaration order q-before-r B20R27 and every str/dest claimant form were inert; split decl/assign was tried for str/i/dest but never for the two loop pointers themselves, whose claimant birth moving to the assignments should reseat claimant order ahead of zero/i/str, leaving edi for str and dropping the extra pair (-2). Same pointers/loop. */
     /* B20R31: indexed for loop (orig lea ecx,[edx+0x1305] / lea eax,[edx+0x41] / mov esi,12 / xor bl,bl, pad, body [eax-0x20]=bl / [eax]=bl / [ecx]=1 / add eax,0x40 / add ecx,4 / dec esi / jnz: VC7.1 strength-reduced countdown of an indexed for loop over 0x40-stride byte fields at +0x21/+0x41 and m_1305[i]=1, store order +0x21 then +0x41 then int. Explicit q/r pointer locals are extra named claimants seating an ebp push/pop pair, obj 199 vs orig 197; indexed form lets eax/ecx be the induction pointers and leaves edi for s after the loop). */
     unsigned char zero = 0;
+    /* B20R32: 12-element array of 0x40-stride sub-objects
+       at +0x21 (fields +0/+0x20), not byte-pointer
+       arithmetic on this (orig lea ecx,[edx+0x1305] /
+       lea eax,[edx+0x41] / mov esi,12 / xor bl,bl, body
+       [eax-0x20]=bl / [eax]=bl / [ecx]=1 / add eax,0x40 /
+       add ecx,4 / dec esi: strength-reduced indexed loop
+       over subs[i].m_0/m_20 + m_1305[i]=1; byte-index
+       form seated push edi in the prologue, obj 200 vs
+       orig 197, edi only for s after the loop). */
+    struct Sub00492E90 {
+        unsigned char m_0;
+        char _pad[0x1f];
+        unsigned char m_20;
+        char _pad2[0x1f];
+    };
+    Sub00492E90 *subs = (Sub00492E90 *)((char *)this + 0x21);
     for (int i = 0; i < 12; i++) {
-        ((unsigned char *)this)[0x21 + i * 0x40] = zero;
-        ((unsigned char *)this)[0x41 + i * 0x40] = zero;
+        subs[i].m_0 = zero;
+        subs[i].m_20 = zero;
         m_1305[i] = 1;
     }
     // Round 9: str local declared after the clear loop
@@ -4461,8 +4475,7 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        at the assignment point after the clear loop,
        leaving esi for the dest walk and dropping
        the extra pair (-2).  Same value, same uses. */
-    register char *str;
-    str = Str00492E90::Call(s);
+    char *str = s; /* B20R32: plain decl-init str born after loop (orig push edi/mov edi,s at +0x34, pop edi before strcpy copy; register+split+identity-call claimant seated edi in prologue) */
     m_1301 = 1;
     m_321 = zero;
     m_341 = zero;

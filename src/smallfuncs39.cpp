@@ -172,10 +172,8 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     if (m_4) {
         char ipList[10][16];
         memset(m_3dc, 0, sizeof(unsigned int) * 256);
-        m_7f0 = 0;
-        m_7ec = 0;
-        m_7e8 = 0;
-        m_7e4 = 0;
+        /* B20R32: chained zero assignment (asm evidence: orig stores descend m_7f0,m_7ec,m_7e8,m_7e4 all from EDI zero after xor EDI,EDI post-rep-stosd, and EDI zero is still live at cmp EBX,EDI and the thread pushes push EDI/push EDI/mov [esp+0x24],EDI; obj re-xors EDI at +0x1e4 with four separate literal stores. Right-to-left chain evaluation emits the descending stores from one zero value, keeping EDI as the chain value through the block). */
+        m_7e4 = m_7e8 = m_7ec = m_7f0 = 0;
         m_364 = 0;
         m_4 = 0;
         m_c14 = a3;
@@ -2050,9 +2048,10 @@ void CUnk0045DD40::Wrap()
            histogram result temp). */
         __int64 hist = m_438 + 500000 + pingProd;
         m_448 = hist;
+        /* B20R32: m_28 load/store between the histogram stores (asm evidence: orig mov [ESI+0x448],EAX / mov [ESI+0x44c],ECX / mov EAX,ECX / mov ECX,[ESI+0x400] / add EDX,0x3d090 / adc EAX,EBX / mov [ESI+0x28],ECX / push 0x3e8 -- hist high half is copied ECX->EAX precisely because ECX is reused for the m_118->m_28 copy before m_440 is stored; m_28 after both stores lets obj keep high in ECX and drop the copy, obj -3). */
+        m_28 = m_2e8.m_118;
         m_440 = hist + 250000;
     }
-    m_28 = m_2e8.m_118;
     m_2d5 = (bool)zero;
     m_2d4 = (bool)zero;
     m_b8 = zero;
@@ -3301,7 +3300,12 @@ void CUnk004646A0::Wrap(unsigned short id, int to)
     // test m_fa0[ESI], jnz body over the dtor block;
     // R11 separate returns duplicated the dtor, +44;
     // R10 combined + idx-after obj +5).
-    if (id < 1000 && m_fa0[idx = id]) { // B20R11F: combined && with explicit return+e2 local kept (orig jnc short to shared duplicated bs-dtor block, movzx ESI,CX, test m_fa0, jnz body over dtor block; nested-if+return obj +3, combined without return shared tail dtor -17)
+    /* B20R32: separate early returns in current decl context (asm evidence: orig cmp CX,0x3e8 / jnc short to one shared duplicated bs-dtor block at +0x50, movzx ESI,CX, mov EAX,m_fa0[ESI] / test / jnz body over that block, block ends jmp epilogue, second dtor copy at tail; combined && + explicit return obj +3 with seh-tail reloc mismatch, separate returns were last tried without idx/pre-declared e). */
+    if (id >= 1000)
+        return;
+    if (!m_fa0[idx = id])
+        return;
+    {
     // B18R12: body unblocked, e function-scope (orig
     // one duplicated dtor block shared by both checks,
     // push EBX mid-body; blocked e obj +3).
@@ -3338,8 +3342,7 @@ void CUnk004646A0::Wrap(unsigned short id, int to)
     if (e2->m_21) {
         e2->Method0048F420(to, e2->m_22);
     }
-    return; // B20R10F: explicit return inside nested body (orig duplicated bs-dtor block shared by both checks before body + tail dtor; nested fallthrough B20R10 shared one tail dtor, obj -17)
-    } // B20R4: positive nested form
+    } /* B20R32: body block after separate early returns; fallthrough tail dtor (orig tail dtor copy at +0x109, early shared copy at +0x50). */
 }
 
 // ---- 0x00464a80 (send gang zone to player) ----
@@ -3533,7 +3536,8 @@ void CUnk00465560::Wrap(float dt)
         // at head; per-iteration idx movzx at head,
         // cmp EAX,highest, obj -2).
         register unsigned int idx = 0; // B20R5: register idx (orig idx=EDI xor before loop, movzx EDI,AX at tail; plain idx obj -1)
-        do {
+        /* B20R32: for-loop rotation (asm evidence: orig xor EDI,EDI / push EBP / jmp head over 7-byte pad, head cmp AX,0x3e8, tail inc EAX / movzx EDI,AX / cmp EDI,highest / store i / jle head = rotated for loop with i++/idx widen in the increment and highest test at tail, entry test proven by highest>=0 guard; do-while source falls into head with no entry jmp, obj -2). */
+        for (; (int)idx <= highest; i++, idx = (unsigned short)i) {
             if ((unsigned short)i < 1000 && pool->m_24de4[idx]) {
                 // Batch 17 r4: explicit countdown slot (orig
                 // frame 0x10 with [esp+0x10]=0x7d0 before the
@@ -3575,9 +3579,8 @@ void CUnk00465560::Wrap(float dt)
                     used++;
                 } while (--countdown);
             }
-            i++; // B20R4: split inc/widen at outer tail (orig inc EAX/movzx EDI,AX/cmp EDI,EDX/store i slot; fused ++i form obj -1)
-            idx = (unsigned short)i;
-        } while ((int)idx <= highest);
+            /* B20R32: i++/idx widen moved to for increment (orig tail inc EAX/movzx EDI,AX/cmp EDI,EDX/store i/jle head). */
+        }
     }
     // B19R7: flag-pointer iteration with explicit
     // element offsets (orig ESI=&m_f44340[j] +=4, used

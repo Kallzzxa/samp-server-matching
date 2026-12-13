@@ -1152,7 +1152,24 @@ void CUnk0045D840::Wrap()
            which should seat head (then pp) in ebx
            as orig (push/pop ebx +2 over the 249
            base -> 251).  Semantics identical. */
-        register unsigned int size;
+        /* B20R32: plain size (obj 249 vs orig 251,
+           missing push/pop ebx).  Orig size is an
+           eax scratch only: mov eax,ecx / sub
+           eax,ebx / jmp test, cap arm mov eax,ebp /
+           sub eax,ebx / add eax,ecx, test eax,eax /
+           jz exit -- never a callee-saved home,
+           while ebx=head then pp, ebp=cap, esi=e,
+           edi=i.  The register hint on size is a
+           leftover of the B20R24 merged-store dose
+           (paired with q.m_4 = ++head, superseded
+           by the B20R27/B20R31 pop order); plain
+           size in the current register-head /
+           orig-store-order context is untried and
+           should stop size competing for a
+           callee-saved seat, letting head/pp
+           succession take ebx (push/pop +2 -> 251).
+           Semantics identical. */
+        unsigned int size;
         if (head <= tail) {
             size = tail - head;
         } else {
@@ -2142,11 +2159,28 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        order ctx/hdr/pad/i/outLen, direct params, for loop,
        separate *out store. Semantics identical. */
     CLocal00463B50 ctx;
-    unsigned char hdr;
-    int pad;
-    int i;
-    int outLen;
-    i = 0;
+    /* B20R32: i is the sole entry claimant, born
+       initialised (orig sub esp,0xc / push ebx,ebp,
+       esi,edi / mov edi,src / xor esi,esi / cmp
+       edi,esi / mov ebx,this / mov [ctx.m_8],esi /
+       ctx word stores / jz fail -- one zeroing of
+       esi serves ctx.m_8 and the decrypt-loop
+       counter, whose entry test is cmp ebp,esi /
+       jle with no second xor; hdr/pad/outLen are
+       born only after the loop: hdr reuses the src
+       param slot mov [esp+0x20],al, pad movzx
+       esi,al succeeds i in esi, outLen lea
+       eax,[ebp-2] is eax-only.  Declaring hdr/pad/
+       outLen uninitialised at entry plus the double
+       i=0 (decl block + for-init) made VC7.1 hoist
+       the src load between push ebp and push esi
+       (obj 255 vs orig 254, prefix +0x5 orig 56
+       push esi obj 8b mov).  Register i initialised
+       at declaration, for-test on the already-zero
+       i, and hdr/pad/outLen declared at their orig
+       birth points should seat all four pushes
+       before the src load.  Semantics identical. */
+    register int i = 0;
     ctx.m_8 = i;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
@@ -2154,13 +2188,13 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     if (!src || len < 8 || len % 8 != 0) {
         return 0;
     }
-    for (i = 0; i < len; i += 8) {
+    for (; i < len; i += 8) {
         Method004639C0(src + i, src + i + 4);
     }
-    hdr = dst[0];
-    pad = dst[1] & 0xf;
+    unsigned char hdr = dst[0];
+    int pad = dst[1] & 0xf;
     len -= pad;
-    outLen = len - 2;
+    int outLen = len - 2;
     *out = outLen;
     ctx.Method0044E170(src + 1, outLen + pad + 1);
     {

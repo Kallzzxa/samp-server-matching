@@ -1477,7 +1477,16 @@ struct CUnk0044FF40 {
        Member type does not enter Method mangling
        (QBEEPAUCId30@@PAG@Z kept); struct is local
        to this function, no matched twin shares it. */
-    CEntry0044FF40 * volatile m_33c;
+    /* B20R32: plain m_33c member again (R30 volatile
+       member regressed obj 213 -> 226 vs orig 213).
+       Orig guard is mov eax,[ecx+0x33c] / test eax,eax /
+       je tail, and that same eax is carried into the
+       out==0 loop as the entry base (no reload there),
+       while the out loop reloads [ecx+0x33c] per
+       iteration.  A volatile member forces reloads
+       everywhere (+13); plain member + the named list
+       copy below reproduces both behaviours. */
+    CEntry0044FF40 *m_33c;
     unsigned char Method(CId30 *out, unsigned short *count) const;
 };
 
@@ -1609,7 +1618,23 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        should emit test eax,eax / je, cmp byte m_4,1 / je
        as orig, edx zeroed inside the out branch, size
        kept.  Body, helper and tail untouched. */
-    if (CGuard0044FF40::Has(m_33c)) if (m_4 != true) {
+    /* B20R32: named list copy of m_33c taken before the
+       guard, guard tests the copy (every guard spelling
+       R18-R30 -- split/positive/nested/bool-cast/helper/
+       volatile member -- still hoists xor edx,edx at +0x6
+       vs orig 85 c0 test eax,eax / je tail; the guard
+       operand was always the member itself).  Orig loads
+       eax=[ecx+0x33c] first, tests eax, and carries that
+       eax into the out==0 loop as entry base with no
+       reload, while the out loop reloads the member per
+       iteration.  A named copy live only into the else
+       branch seats eax=list at entry, tests it in place
+       with no shared zero live across the guard (edx
+       zeroed inside the out branch as orig), and the
+       else entry=list below drops its reload.  Helper
+       struct left unused; body/seating untouched. */
+    CEntry0044FF40 *list = m_33c;
+    if (list) if (m_4 != true) {
     // B19R9: register copy of count taken after the guard,
     // used for the loop bound and the final store (R8
     // upstream mirror obj 227 vs orig 213: count ptr
@@ -1838,7 +1863,10 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // from this branch, targeting the missing byte.
         register int i = m_8;
         register int found = 0;
-        CEntry0044FF40 *entry = m_33c;
+        /* B20R32: else entry from the guard list copy
+           (orig else loop walks eax, the guard load,
+           by 0xcb8 with no [ecx+0x33c] reload). */
+        CEntry0044FF40 *entry = list;
         /* B20R14: else guard + do-while countdown (guard+
            do-while was applied only to the out branch in
            R10; else kept the R10F for-countdown, obj 212
@@ -2830,7 +2858,17 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            ebx/esi/edi as orig and push/pop ebp drops
            (-2 -> 174), restoring push esi.  Else
            branch unchanged. */
-        CUnk00451910 *self = this;
+        /* B20R32: self copy deleted (R30 left it unused
+           after switching to direct this->V21, obj still
+           176 vs orig 174, prefix +0x7 push ebp vs orig
+           push esi).  Orig callee-saved set is exactly
+           ebx=a6/bx word, esi=vtable, edi=push shuttle
+           (if) / esi=a6, edx=vtable, eax=shuttle (else).
+           The both-inline baseline was 172 (one seat
+           short); self+t5 together overshoot to 176.
+           Deleting self and keeping t5 as the single
+           long-lived claimant below targets exactly
+           the missing seat. */
         /* B20R22: register temp for a12 only, if branch
            (obj 172 vs orig 174, -2 = one missing
            push/pop callee-saved seat; self claimant
@@ -2903,7 +2941,20 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            push, shortening t5's live range to nothing while
            plain self keeps the esi vtable seat: ebp push/pop
            drops (-2 -> 174), push esi restored. */
-        int t5;
+        /* B20R32: t5 initialised before the call again,
+           now as the ONLY artificial claimant (t5 was
+           only ever tried with self and/or t12: R24
+           self+t12+t5 obj175, R25 self+t5 176, R28 t5
+           assigned at its slot with self still present
+           176; both-inline baseline 172, one push/pop
+           seat short of orig 174).  Orig a5 is pushed
+           late via the edi shuttle after the id build
+           (mov edi,[esp+0x3c] / push edi), so a t5 live
+           across the tail pushes + id build and pushed
+           at the sixth-argument slot should claim the
+           missing callee-saved seat (+2) without the
+           ebp displacement the self+t5 pair caused. */
+        int t5 = *(volatile int *)&a5;
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at
@@ -2954,7 +3005,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)arg,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
-                   (t5 = *(volatile int *)&a5),
+                   t5,
                    CId30(a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8,

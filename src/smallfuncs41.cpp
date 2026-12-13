@@ -625,8 +625,8 @@ int Func0047B970(void *amx, int *params)
        ahead of fr41 seat at -0x10/-0x14 above cell/len
        -0x18/-0x1c; dead plain locals coalesce with the
        by-value Write temps as in orig. Same values. */
-    int time; /* B20R29: plain time/style beside R28 pad-inside-fr41 (both-volatile R26 + pad R28: by-value Write temps lea params slot 0c/f0 at +0xb0/+0xb3 vs orig f0/ec, slen lea f0 vs orig ec -- volatile slots cannot coalesce with by-value temps). Plain dead locals coalesce with by-value temps into their own f0/ec slots (proven x-slot lever); pad member keeps fr41 seated e8/e4, frame 0x24. Prior plain-both R22 had no pad (fr41 overlapped style); plain-both + pad never tried. Same values/order. */
-    int style; // B20R29: plain style (see above)
+    int style; /* B20R32: style declared before time (asm: params[3]->[ebp-0x10] f0, params[4]->[ebp-0x14] ec, first Write temp ec; CI obj had f0/ec swapped at +0xb0/+0xb3/+0xde/+0xe5, so decl order time,style seated time=ec/style=f0 -- reverse decls to seat style=ec/time=f0, slen via time=f0 as orig) */
+    int time; // B20R32: time second decl (see above)
     /* B20R28: trailing volatile pad member INSIDE fr41
        (standalone volatile gap41b R27 inert: frame still
        0x20 vs orig 0x24, cell/len lea ec/e8 vs orig e8/e4;
@@ -736,8 +736,8 @@ int Func0047D495(void *amx, int *params)
         }
         Helper00403100(amxr, par[3], &cell2); // B20R10: amxr arg
         Helper004031D0(cell2, (int *)&x); // B19R7: cast volatile x addr
-        if (x > 0 && (str2 = (char *)_alloca(x + 1)) != 0) {
-            Helper00403350(str2, cell2, 0, x + 1);
+        if (x > 0 && (str2 = (char *)_alloca(len2 = x + 1)) != 0) { /* B20R32: len2=x+1 in existing register len2 (asm 47d570 eax=[x+0x58], test/jle, lea ebx,[eax+1], alloca from ebx, edi=esp, push ebx at Helper, later mov ebx,eax strlen(str2); obj -4 recomputing x+1 at alloca+Helper sites, symmetric to R30 str1 len1 fix; len2 overwritten by strlen below) */
+            Helper00403350(str2, cell2, 0, len2); // B20R32: push ebx len2
         } else {
             str2 = 0;
         }
@@ -1253,8 +1253,9 @@ int Func004802D5(void *amx, int *params)
        domain test, but it emits test/jne to the alloca
        body as in orig instead of cmp/jge, and the flag
        form may reseat the ++len register to esi. */
-    if (*(volatile unsigned int *)&len != 0 && (str = (char *)_alloca(++len)) != 0) { /* B20R21: volatile len test read (CI +0x34 orig 75 jne vs obj 7d jge, +0x38 inc esi vs inc edi despite B20R18 len!=0 and B20R20 unsigned len -- VC still range-transforms the plain unsigned test to signed jge and seats ++len in edi; prior volatile axes were state/v-slots, never the len test itself. A volatile load must be materialized and tested as-is: test/jne, and the reload frees esi for the in-place ++len inc as in orig) */
-        Helper00403350(str, addr, 0, len);
+    register int lenr = (int)len; /* B20R32: register len copy, signed test, ++lenr in place (asm 480376 mov ebx,[ebp+0x54] len, test ebx,ebx/jle fallback, inc ebx, alloca, edi=esp, push ebx at Helper; len slot itself never stored back and is reused as id Write temp +0x54. Obj +3 from volatile unsigned len!=0 test + ++len slot store/reload R18/R20/R21; register len copy like sibling 0x47f275 len1r never tried here) */
+    if (lenr > 0 && (str = (char *)_alloca(++lenr)) != 0) { // B20R32: lenr form
+        Helper00403350(str, addr, 0, lenr); // B20R32: push ebx lenr
     } else {
         str = g_004FC400_B41;
     }
@@ -1887,8 +1888,9 @@ int Func00481DF0(void *amx, int *params)
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
     register char *strr; // B19R10: strr ebx claimant (orig mov ebx,esp test ebx, str slot -4)
-    if (len > 0 && (str = strr = (char *)_alloca(len + 1)) != 0) { // B19R10: strr form
-        Helper00403350(strr, (int)params, 0, len + 1); // B19R10: push ebx
+    register int len1; /* B20R32: len1=len+1 register claimant in && (asm 481e67 lea esi,[eax+1], alloca rounding from esi, 481e83 push esi at Helper; obj -2 recomputing len+1 at alloca+Helper sites merges/shortens, cf. str1 fix R30 in 0x47d495; prior axes here were register cnt/value/er claimants R27-R29, never extraction len1) */
+    if (len > 0 && (str = strr = (char *)_alloca(len1 = len + 1)) != 0) { // B20R32: len1 form
+        Helper00403350(strr, (int)params, 0, len1); // B20R32: push esi len1
     } else {
         str = strr = 0;
     }

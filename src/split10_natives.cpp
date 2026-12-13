@@ -334,7 +334,20 @@ int Func00471C40(void *amx, int *params)
     /* B20R29: lg via a derived struct (obj 129 vs orig 130, -1 = orig push ecx len slot; plain/volatile/array/SLen/functor/named-ctor-object len homes B19R10-B20R28 all slot-shared dead amx [ebp+8]). Inheritance layout never tried: lg is now a derived-class object whose ctor chain (derived + base SLenGet) is sequenced at the first declaration, and len binds to the inherited member lg.l at offset 0, so accesses encode identically. The base-subobject construction node may make VC7.1 home lg in its own [ebp-4] frame slot (push ecx at entry, lea eax,[ebp-4] for &len) instead of reusing the dead amx parameter slot, exactly +1 -> 130. Empty ctors emit no store; body/temps/tail unchanged, twin untouched. */
     struct SOuter00471C40 : SLenGet00471C40 { SOuter00471C40() {} };
     char *str; /* B20R31: str declared first, twin 0x004774c0 order (orig push ecx len slot first, esi=str) */
-    SOuter00471C40 lg;
+    /* B20R32: plain int len + plen=&len taken HERE, before
+       a=amx/addr temps and GetAddr (obj 127 vs orig 130;
+       derived-ctor lg B20R29-R31 still slot-shared dead amx
+       [ebp+8]). Orig: push ecx len slot at +0x3, lea
+       eax,[ebp-4] for &len after GetAddr, mov eax,[ebp-4]
+       reload, lea esp,[ebp-0x10]+mov esp,ebp epilogue.
+       Address-taking len while amx is still live for
+       a=amx/GetAddr makes len's live range overlap amx's,
+       so it cannot reuse [ebp+8]; plen is rematerialised
+       as lea eax,[ebp-4] at the StrLen call. Early plain
+       pointer-to-len never tried (B20R28 bound a reference
+       to lg.l, not &plain-len). */
+    int len;
+    int *plen = &len;
     /* B20R28: bind int &len = lg.l HERE, before the
        a/p/addr temps kill amx (obj 129 vs orig 130,
        -1 = orig push ecx len slot; lg declared first
@@ -352,7 +365,7 @@ int Func00471C40(void *amx, int *params)
        GetAddr dropped, semantics identical.  Early
        reference binding never tried (B20R25 bound
        len after GetAddr).  Twin untouched. */
-    int &len = lg.l;
+    /* B20R32: len is the plain local above; plen aliases it. */
     /* B20R12: actually instantiate the SLen aggregate
        for len under the current a/p/addr temps +
        &params-direct + combined-&& shape (obj 129 vs
@@ -441,7 +454,7 @@ int Func00471C40(void *amx, int *params)
        by-value member temp (136) and by-ref temp
        copied to int (136); named-object + reference
        alias never tried. */
-    Helper004031D0((int)cptr, &len);
+    Helper004031D0((int)cptr, plen); /* B20R32: orig lea eax,[ebp-4] */
     if (len > 0) {
         int n = len + 1;
         str = (char *)_alloca(n);

@@ -229,7 +229,8 @@ int Func0047A6B0(void *amx, int *params)
     if (pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW50 *player = pool->GetPlayer(params[1]);
         {
-            int skin = params[2];
+            /* B20R32: register skin claimant (orig push ebx after g_004FC444 test, mov ebx,[edi+8], cmp ebx,0x4e20, push ebx for mapping call, stores from ebx, pop ebx before spawned je; R31 plain skin dropped the hint, obj -2 = push/pop ebx pair). */
+            register int skin = params[2];
             int r;
             if (g_004FC444 && skin > 20000 &&
                 (r = g_004FC444->Method00497120(skin)) != -1) {
@@ -284,7 +285,9 @@ int Func0047A8A0(void *amx, int *params)
     CNetW50 *net = g_004FC438;
     if (net->m_8->GetSlotState((unsigned short)params[1])) {
         CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
-        player->m_30ad = -1;
+        /* B20R32: register neg claimant (orig or edi,-1 reusing guard idx reg, m_30ad store from edi, edi retained across Write/Send calls for SEH state store mov [esp+0x128],edi before dtor; literal -1 form obj -1). */
+        register int neg = -1;
+        player->m_30ad = neg;
         player->m_30ac = 0;
         CBitW50 bs;
         int x;
@@ -320,10 +323,18 @@ int Func0047A9B0(void *amx, int *params)
        Send id xor/mov dx params[1] reload (no vid/pid/
        mode caches). Accessor guards + raw-params
        getters via net, fresh-g vehicle getter. */
-    CNetW50 *net = g_004FC438;
-    if (net->m_8->GetSlotState((unsigned short)params[1])) {
-        if (net->m_c->GetSlotState((unsigned short)params[2])) {
-            CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
+    /* B20R32: inline g expressions, net local dropped
+       (orig edx=ds:g retained only as CSE temp: pool
+       ecx=[edx+8], vpool esi=[edx+0xc], then GetPlayer
+       pool reload mov edx,[edx+8] CLOBBERS g in edx, so
+       vehicle Get must reload mov edx,ds:g / mov
+       ecx,[edx+0xc] fresh at 0x47aa52; named net local
+       let VC prove net==g and reuse edx for vehicle
+       Get, dropping the 6-byte fresh load, obj -5). */
+    if (g_004FC438->m_8->GetSlotState((unsigned short)params[1])) {
+        if (g_004FC438->m_c->GetSlotState((unsigned short)params[2])) {
+            CPlayerW50 *player =
+                g_004FC438->m_8->GetPlayer(params[1]);
             player->m_30ad = (unsigned short)params[2];
             player->m_30ac = 2;
             CVehicleW50 *veh = g_004FC438->m_c->Get(params[2]);
@@ -400,216 +411,68 @@ int Func0047AB50(void *amx, int *params)
 
 // 0x0047ad00 SetPlayerTeam(playerid, teamid) -- team byte
 // stored, then broadcast to all except 0xffff (0x00493960).
-int Func0047AD00(void *amx, int *params)
-{
-    // B20R11: unscoped net/pool/player/bs (scoped-block
-    // form stayed -5: net rematerialized from stack at
-    // Send, dying ebx/edi slot temps dropped).  Net
-    // local first for orig edx=ds:g before SEH pushes,
-    // pool=[edx+8] in ecx retained through guard and
-    // GetPlayer; net dead after pool init so Send
-    // reloads mov ecx,ds:g as orig.
-    CNetW50 *net = g_004FC438;
-    CPlayerPoolW50 *pool = net->m_8;
-    if (!pool) {
-        return 0;
-    }
-    // B20R11F: inline the slot guard with dying register
-    // temps (obj 284 vs orig 289): orig cmp ax,1000/jae
-    // fail, then push ebx/push edi, movzx edi,ax,
-    // mov ebx,[ecx+edi*4+0x24de4], pop edi, test ebx,
-    // pop ebx, je fail -- the GetSlotState form kept the
-    // index/entry in caller-saved regs and dropped the
-    // push/pop pair (-4) plus a byte.  e declared before
-    // idx so e seats in ebx and idx in edi; bound check
-    // stays on the ax cast before the pushes, and
-    // GetPlayer still re-checks ax from raw params[1].
+/* B20R32: clone pool accessor for SetPlayerTeam only:
+   orig guard temps are dying callee-saved push ebx /
+   push edi around the slot load (pop edi, test ebx,
+   pop ebx, je fail), unlike the shared accessor's
+   caller-saved temps in this context; register idx+e
+   inside a scoped inline accessor reproduce that seat
+   without touching the shared struct used by matched
+   functions. */
+struct CPlayerPoolW50Team {
+    char _pad[0x24de4];
+    void *m_24de4[1000];
+    __forceinline int GetSlotState(unsigned short id)
     {
-        register void *e;
-        if ((unsigned short)params[1] >= 1000) {
+        if (id >= 1000) {
             return 0;
         }
-        register unsigned short idx =
-            (unsigned short)params[1];
-        e = pool->m_24de4[idx];
+        register unsigned short idx = id;
+        register void *e = m_24de4[idx];
         if (!e) {
             return 0;
         }
+        return 1;
     }
-    /* B20R14: named register id local declared after
-       the guard, feeding GetPlayer only (prior axes:
-       net/pool scoping, inline dying e/idx guard).
-       Guard idx dies at the test; orig -4 is the id
-       reload (movzx from params) plus its callee-saved
-       push/pop seating before the getter re-check,
-       which the raw params[1] form lets VC fold into
-       the guard's ax.  Distinct id local forces the
-       reload/seating without touching guard shape. */
-    /* B20R15: volatile ushort read feeding the R14 id
-       local (prior axes: net/pool scoping, inline dying
-       e/idx guard, plain id local which gained only +1:
-       obj 285 vs orig 289).  The plain cast lets VC fold
-       id into the guard's surviving ax, dropping orig
-       params reload; a volatile load cannot be folded,
-       forcing the movzx reload from params memory plus
-       id's callee-saved seating (+4) without touching
-       guard shape or the getter re-check. */
-    /* B20R16: widen id to register unsigned int
-       (plain ushort R14 obj 285, volatile ushort R15
-       overshot to 297 vs orig 289).  A 32-bit zero-
-       extended id cannot fold into guard's surviving
-       ax the way plain ushort did, forcing orig movzx
-       reload from params plus callee-saved seating
-       (+4), but without volatile load's extra frame/
-       reload cost (+12).  GetPlayer truncates to
-       ushort as before; guard shape untouched. */
-    /* B20R17: volatile ushort read fed directly to
-       GetPlayer, id local dropped (prior: register ushort
-       id B20R14 obj 285, volatile read via id local B20R15
-       obj 297, register unsigned int id B20R16 obj 298 vs
-       orig 289).  The id local's callee-saved seating and
-       widening cost ~+9..13; a direct volatile getter read
-       (the SetPlayerSkin/TogglePlayerSpectating sibling
-       shape in this file) keeps the unprovable value that
-       preserves orig GetPlayer cmp/jb/xor/jmp re-check and
-       the params reload, without the id seat/push-pop. */
-    /* B20R18: union-alias ushort view of params for the
-       getter id (prior: plain id local B20R14 obj 285,
-       volatile read via id B20R15 / direct B20R17 obj
-       297 vs orig 289 -- volatile costs +12, need only
-       +4 over plain).  Reading the id as
-       ((unsigned short *)params)[2] is a different-typed
-       lvalue from the guard's (unsigned short)params[1],
-       so VC7.1 alias analysis cannot prove it equals the
-       guard-proven ax: the movzx reload from params+4
-       and the GetPlayer cmp/jb/xor/jmp re-check return
-       with orig encoding, but without the volatile
-       load's frame/reload overhead that overshot +8. */
-    /* B20R24: register ushort id local fed by the
-       R18 union-alias read, and team temp dropped
-       (obj 310 vs orig 289; every team temp form
-       R20-R23 exploded +18..25 over the 285 no-team
-       baseline, so b.m_0 returns to the direct
-       params[2] reload). Need +4 over baseline:
-       plain-cast id local (R14) gained only +1 by
-       folding into guard ax, union-alias direct
-       getter (R18) stayed 285 with no seat -- the
-       combination was never tried. A register id
-       whose value VC cannot prove equals guard ax
-       must materialise the params reload plus its
-       callee-saved push/pop seat before the getter
-       re-check. Semantics identical. */
-    /* B20R27: plain (non-register) union-alias id
-       (obj 291 vs orig 289, need -2; R26 volatile-m_8
-       getter overshot +6 from the 285 baseline). Id
-       has been a register claimant in every form
-       (R14/R16/R24), yet it dies at the GetPlayer
-       call, so its callee-saved push/pop seat is pure
-       overhead now that the volatile-m_8 reload
-       supplies the getter bytes. Plain id keeps the
-       union-alias distinct expression (re-check and
-       params reload preserved) while shedding the
-       seat pair. Semantics identical. */
-    unsigned short id =
-        ((unsigned short *)params)[2];
-    /* B20R25: register hint on player (obj 285 vs
-       orig 289, need +4). Prior axes were all id forms
-       (R14-R18/R24, inert at 285) and team temps
-       (R20-R23, exploding +18..25) -- player itself
-       was never claimed in this function, unlike the
-       Skin/Toggle/Spectate siblings. Player is born in
-       the GetPlayer result and consumed by the m_2fe9
-       store before bs construction, so a register
-       claimant should add its callee-saved push/pop
-       seat plus the getter-result reload shuffle
-       without touching guard/id/team shapes. */
-    /* B20R26: volatile read of the m_8 pool field for
-       GetPlayer (obj 285 vs orig 289, need +4). Prior
-       axes: every id form (plain/volatile/widened/
-       union-alias R14-R18/R24, inert at 285), team
-       temps (R20-R23, exploding), register player
-       (R25) -- the getter always went through the
-       pool local, letting VC CSE the guard's pool
-       value and drop orig's pool reload before the
-       getter re-check. A volatile field read cannot
-       CSE with the guard load, forcing the reload
-       pair back (cf. Toggle R18 / Skin R17 volatile-
-       m_8 lever in this file, untried here).
-       Semantics identical. */
-    CPlayerW50 *player =
-        (*(CPlayerPoolW50 *volatile *)&net->m_8)->GetPlayer(id);
-    /* B20R20: named register team temp feeding both
-       the m_2fe9 store and the later b.m_0 write
-       (obj 285 vs orig 289, need +4; prior axes
-       were all id/guard forms).  Team live across
-       the 16-bit Write call seats in a callee-saved
-       byte register, adding its push/pop pair and
-       reloads, replacing the two params[2] loads. */
-    /* B20R21: plain int team temp instead of the R20
-       register unsigned char (obj 307 vs orig 289,
-       +18 -- the register byte seat across the Write
-       exploded into callee-saved shuffles; baseline
-       without any team temp was 285, need +4).  A
-       plain dword local homes on the stack across the
-       16-bit Write and reloads its low byte for both
-       stores, adding only the frame store/reload
-       bytes orig has, with no register claim.  Prior
-       axes were id/guard forms plus register team;
-       a widened plain temp is untried. */
-    /* B20R22: team temp declared AFTER bs/x/b
-       (obj 307 vs orig 289, +18; no-team baseline
-       was 285). R20 register-uchar and R21 plain-int
-       team both exploded to 307, so the cost is not
-       the temp's type/hint but its declaration
-       position: declared before bs, it shifts the
-       proven bs/x/b frame seats (reverse-order
-       allocation) and the SEH/frame layout with
-       them. Storing m_2fe9 from params[2] directly
-       (as pre-R20) and declaring team after bs/x/b
-       restores those seats while team still lives
-       across the 16-bit Write for b.m_0. Prior axes
-       were id/guard forms and team type/hint, never
-       team declaration placement. */
-    player->m_2fe9 = (unsigned char)params[2];
-    CBitW50 bs;
-    int x;
-    CByteW50 b;
-    /* B20R23: plain unsigned char team after bs/x/b
-       (obj 310 vs orig 289; no-team baseline 285).
-       Prior team forms: register uchar before bs (R20)
-       and plain int before/after bs (R21/R22), all
-       exploding +18..25 -- the dword temp homes in a
-       frame slot that shifts bs/x/b seats and SEH
-       layout. A plain byte temp declared after bs/x/b
-       (combination never tried) can seat in a byte
-       register/stack byte across the 16-bit Write
-       without moving frame seats, aiming at orig's
-       +4 over baseline instead of the int explosion. */
-    /* B20R28: consume the union-alias id temp at the
-       16-bit Write instead of reloading params[1]
-       (obj 291 vs orig 289, need -2). Prior axes: id
-       type/hint/feed forms, volatile-m_8 getter,
-       register player, team temps -- id always died
-       at GetPlayer and x always reloaded params[1]
-       (xor+mov16). Feeding x from the already-
-       materialised ushort id replaces that reload
-       with a plain move, shedding 2 bytes; id holds
-       exactly (unsigned short)params[1]. */
-    /* B20R30: restore the params[1] reload for x and
-       drop the register hint on player together
-       (obj 313 vs orig 289). x=id (R28) extended id's
-       live range across the bs ctor and exploded
-       291->313; restoring the xor+mov16 reload returns
-       to the 291 baseline (plain union id + volatile
-       m_8 getter + register player). Plain player was
-       never combined with that baseline: player dies
-       at the m_2fe9 store before bs construction, so
-       shedding its callee-saved push/pop seat gives
-       the -2 to 289. Semantics identical. */
-    x = (unsigned short)params[1];
-    bs.Write((char *)&x, 16, 1);
-    b.m_0 = (unsigned char)params[2];
-    bs.Write((char *)&b, 8, 1);
-    g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
-    return 1;
+};
+
+int Func0047AD00(void *amx, int *params)
+{
+    /* B20R32: orig-asm reconstruction, clean nested form.
+       Orig: edx=ds:g before SEH pushes, pool ecx=[edx+8]
+       retained through guard and GetPlayer re-check of
+       the SAME ax (no params reload, no pool reload);
+       pool-null test ecx/push esi/je to the single fail
+       epilogue at 0x47ae09 shared with guard jae/je,
+       success epilogue separate (mov eax,1/pop esi) --
+       the prior early-return form merged epilogues
+       (~-25 tail, dtor at obj+0x104 vs orig+0xe9, SEH
+       tail relocation mismatch) while union-id/volatile
+       m_8 getter reloads bloated the body (+27) for net
+       obj 291 vs orig 289. Nested if(pool && guard) with
+       return 1 inside / return 0 after restores both
+       epilogues; getter via net->m_8 raw params[1] keeps
+       edx=g live to the getter (orig edx-form load, not
+       a1) while VC CSEs pool in ecx; team byte cl reload
+       for m_2fe9 and again for b.m_0; bs,x,b seats b/x/bs
+       low-to-high; Write16 x=xor/mov dx params[1] reload,
+       Send mov ecx,ds:g first, push 0xffff broadcast. */
+    CNetW50 *net = g_004FC438;
+    CPlayerPoolW50 *pool = net->m_8;
+    if (pool &&
+        ((CPlayerPoolW50Team *)pool)->GetSlotState(
+            (unsigned short)params[1])) {
+        CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
+        player->m_2fe9 = (unsigned char)params[2];
+        CBitW50 bs;
+        int x;
+        CByteW50 b;
+        x = (unsigned short)params[1];
+        bs.Write((char *)&x, 16, 1);
+        b.m_0 = (unsigned char)params[2];
+        bs.Write((char *)&b, 8, 1);
+        g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
+        return 1;
+    }
+    return 0;
 }

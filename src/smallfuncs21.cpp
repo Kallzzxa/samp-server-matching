@@ -1080,8 +1080,8 @@ struct CUnk00465320 {
        stores/counts. */
     static int Clear00465320(int zero, int i, int *b,
                              int j); // B20R10F: a/c dropped
-    static void Inner00465320(int zero, int *p,
-                              int j); // B20R31: q dropped
+    static void Inner00465320(int zero, int *p, int *q,
+                              int j); /* B20R32: q restored (see body) */
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1316,7 +1316,8 @@ struct CUnk00465320 {
 /* B20R31: plain single-cursor inner loop (see body) */
 __forceinline void CUnk00465320::Inner00465320(register int zero,
                                                 register int *p,
-                                                register int j)
+                                                register int *q,
+                                                register int j) /* B20R32: q restored */
 {
     /* B20R15: inner stores through volatile int casts
        (obj 69 vs orig 92; nested forceinline Inner call
@@ -1360,10 +1361,18 @@ __forceinline void CUnk00465320::Inner00465320(register int zero,
        zero/i/b/j claimants should fold to the orig
        single-cursor form and restore pad/push
        layout to 92.  Same addresses/values. */
+    /* B20R32: restore volatile p/q stride walk (obj 73
+       vs orig 92; R31 plain displacement store collapsed
+       the 91-byte coloring to the flat 73 walk -- the
+       volatile q walk is what blocks IV interchange and
+       keeps ebp/edi dec/jnz counters, ebx zero, esi
+       cursor and both alignment pads of orig). Same
+       addresses/values: q = p + 2002000 at the call. */
     do {
-        p[0] = zero;
-        p[2002000] = zero;
+        *(volatile int *)p = zero;
+        *(volatile int *)q = zero;
         p += 2000;
+        q += 2000;
     } while (--j);
 }
 
@@ -1386,6 +1395,16 @@ __forceinline int CUnk00465320::Clear00465320(register int zero,
        swaps.  Same addresses/values stored. */
     register int *c = b - 2004000;
     register int *a = b - 2000;
+    /* B20R32: d = b + 2000 claimant, m_b store via
+       d[-2000] (pre-R31 obj 91 vs orig 92, ebp never
+       claimed, pushes ebx/esi/edi only; orig zero=ebx,
+       i=ebp, b=esi, j=edi, pushes ebx/ebp/esi/edi).
+       a/c claimants lifted obj to 91; d is one more
+       live claimant across the outer stores aiming at
+       the fourth callee-saved seat (push/pop ebp net
+       +1 after pad shrink = 92) while IV folds d[-2000]
+       back to orig [esi]. Same address/value stored. */
+    register int *d = b + 2000;
     /* B20R18: outer stores in orig a/b/c order with
        p/q born only after them (obj 91 vs orig 92
        after R17 moved a/c before Inner; b-store first
@@ -1418,7 +1437,7 @@ __forceinline int CUnk00465320::Clear00465320(register int zero,
        with callee-saved seats and aligned pads. Same
        addresses/values stored. */
     a[0] = zero;
-    b[0] = zero;
+    d[-2000] = zero; /* B20R32: m_b store via d claimant */
     c[0] = zero;
     register int *p = b - 4004000;
     /* B20R21: q back to p-relative AND born in the
@@ -1435,7 +1454,7 @@ __forceinline int CUnk00465320::Clear00465320(register int zero,
        seat zero/i/b/j on ebx/ebp/esi/edi with p on
        edx and the aligned pads, netting the last
        byte to 92.  Same address stored. */
-    Inner00465320(zero, p, j); /* B20R31: q dropped */
+    Inner00465320(zero, p, p + 2002000, j); /* B20R32: q restored */
     return i - 1;
 }
 

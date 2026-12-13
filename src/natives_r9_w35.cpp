@@ -352,7 +352,7 @@ struct CPoolW35V {
 };
 
 // 0x004764b0 TextDrawSetPreviewVehCol
-int Func004764B0(void *amx, int *params)
+int Func004764B0(void *amx, register int *params) /* B20R32: register param claims esi for params (orig mov esi,[esp+0xc], ax=word[esi+4], movzx edx,ax index; obj swaps params/index edx/esi at +0xe/+0x13/+0x1d/+0x20, exact size; register p aliases/assignment-in-guard/named id/slot/colour locals all inert or +1/+2, register parameter never tried) */
 {
     CPoolW35V *pool = (CPoolW35V *)g_004FC438->m_1c;
     /* B20R18: early-return pool guard, mirroring the

@@ -190,50 +190,29 @@ int Func0047EDF0(void *amx, int *params)
        objectid first mirrors orig load order so the
        params load heads the chain and ecx=[g] follows
        in the SEH gap.  Same values/checks. */
+    /* B20R32: orig-asm reconstruction. Asm: edx=params,
+       ecx=[g] net BEFORE SEH pushes, eax=[ecx+8] pool;
+       si=word params[1] cmp 1000, slot=[eax+si*4+0x24de4];
+       only then di=word params[2] cmp 2000, eax=[ecx+0x14]
+       objPool, re-cmp si,1000, index (si+1001)*2000+di.
+       No eager objectid/objPool/playerid2 claimants
+       (R31 declared all upfront, g load sank past SEH);
+       objectid/obj declared at orig load points. */
     unsigned short playerid = (unsigned short)params[1];
-    unsigned short objectid = (unsigned short)params[2];
     CNetW59 *net = g_004FC438;
-    CPlayerPoolW59 *pool = net->m_8;
-    CObjPoolW59 *objPool = net->m_14;
-    CObjW59 *obj;
-    unsigned short playerid2 = (unsigned short)params[1];
-    if (pool->GetSlotState(playerid) &&
-        (objectid = (unsigned short)params[2],
-         objPool = net->m_14,
-         obj = objPool->GetPlayer(playerid2, objectid))) {
-        register unsigned int mf = obj->m_96;
-        if (mf & 1) {
-        /* B20R15: named byte temp for the clear,
-           replacing the volatile read (volatile
-           overshot obj 301 vs orig 292 and crossed
-           the SEH tail boundary; plain self-assign
-           was -1, folding to AND-mem). The temp is
-           the same value the guard just tested, so
-           its load CSEs with the guard load and only
-           and al,0xfe / mov [obj+0x96],al remain:
-           exactly +1 over the AND-mem form, with no
-           volatile reload disturbing the SEH tail. */
-        /* B20R16: register hint on the byte temp (plain
-           named temp B20R15 still folded to AND-mem, obj
-           291 vs orig 292; volatile overshot 301). A
-           register-resident mf cannot fold into the
-           memory AND: guard load stays in al, then
-           and al,0xfe / mov [obj+0x96],al = exactly +1
-           over AND-mem, no reload, SEH tail untouched. */
-        /* B20R17: mf widened to register unsigned int (plain
-           byte temp B20R15 and register byte temp B20R16 both
-           folded to AND-mem, obj 291 vs orig 292; volatile
-           overshot). A 32-bit mf cannot be satisfied by the
-           byte guard load alone: it forces a movzx eax,byte
-           [obj+0x96] (one byte longer than mov al,[obj+0x96])
-           feeding and al,0xfe / mov [obj+0x96],al, exactly
-           the +1, with no extra reload or SEH-tail change. */
-        obj->m_96 = (unsigned char)(mf & 0xfe);
-        CBitW59 bs;
-        Write16UW59(&bs, objectid);
-        g_004FC438->Send00493C10(g_sz004BE95C, &bs,
-                                 playerid, 2);
-        return 1;
+    if (net->m_8->GetSlotState(playerid)) {
+        unsigned short objectid = (unsigned short)params[2];
+        CObjW59 *obj = net->m_14->GetPlayer(playerid, objectid);
+        if (obj) {
+            register unsigned int mf = obj->m_96;
+            if (mf & 1) {
+                obj->m_96 = (unsigned char)(mf & 0xfe);
+                CBitW59 bs;
+                Write16UW59(&bs, objectid);
+                g_004FC438->Send00493C10(g_sz004BE95C, &bs,
+                                         playerid, 2);
+                return 1;
+            }
         }
     }
     return 0;
@@ -273,8 +252,14 @@ int Func0047F7E0(void *amx, int *params)
        sink past SEH registration; net=&netRef CSEs to
        the same edx value for both pool loads. Same
        single g read, same values, no size change. */
-    CNetW59 &netRef = *g_004FC438;
-    CNetW59 *net = &netRef;
+    /* B20R32: orig-asm reconstruction. Asm: edx=[g] net
+       BEFORE SEH pushes, ecx=[edx+0x14] objPool right
+       after SEH registration, esi=params; [edx+8] pool
+       loaded only after global-object check. Plain net
+       plus eager objPool local (R29 reference binding
+       sank the g load past SEH); guard uses objPool. */
+    CNetW59 *net = g_004FC438;
+    CObjPoolW59 *objPool = net->m_14;
     // B20R12: named ushort id locals (prior axes were
     // float-slot declaration order and int bit-cast
     // hoists; obj still +2).  Repeated inline casts of
@@ -318,7 +303,7 @@ int Func0047F7E0(void *amx, int *params)
        id locals/getters/early-return/float hoists, never
        the negated-conjunction shape) -- one inverted
        test on the second slot may drop a byte. */
-    if (!(GetObjectW59(net->m_14, params[1]) &&
+    if (!(GetObjectW59(objPool, params[1]) &&
           net->m_8->GetPlayer(params[2]))) {
         return 0;
     }
@@ -460,7 +445,12 @@ int Func0047F9D0(void *amx, int *params)
     if (player) {
         player->m_301f = (unsigned char)params[2];
         CBitW59 bs;
-        Write8W59(&bs, (unsigned char)params[2]);
+        /* B20R32: asm reloads byte params[2] into al after
+           ctor, lea ecx for temp/bs, stores al to temp
+           slot; explicit byte local + direct method call
+           (helper temp took dl/eax) seats value in al/ecx. */
+        unsigned char level = (unsigned char)params[2];
+        bs.Method0044DF40((char *)&level, 8, 1);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -494,18 +484,19 @@ int Func0047FAC0(void *amx, int *params)
     CPlayerPoolW59 *pool = net->m_8;
     unsigned char style = (unsigned char)params[2];
     unsigned short playerid = (unsigned short)params[1];
+    /* B20R32: orig-asm reconstruction. Asm: pool-null je
+       and style cmp/je chain (4,5,6,7,15,16) all target
+       shared fail return-0 block placed BEFORE valid
+       block; valid falls to shared return-1 after dtor.
+       Early-return negated-AND form (R31 goto chain
+       obj +2, SEH tail shifted) reproduces that layout. */
     if (!pool) {
-        goto fail;
+        return 0;
     }
-    if (style == 4) goto valid;
-    if (style == 5) goto valid;
-    if (style == 6) goto valid;
-    if (style == 7) goto valid;
-    if (style == 15) goto valid;
-    if (style == 16) goto valid;
-fail:
-    return 0;
-valid:
+    if (style != 4 && style != 5 && style != 6 &&
+        style != 7 && style != 15 && style != 16) {
+        return 0;
+    }
     if (playerid < 1000 && pool->m_24de4[playerid]) {
         net->m_8->m_25d84[playerid]->m_3020 = style;
         CBitW59 bs;

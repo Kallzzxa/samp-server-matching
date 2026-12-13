@@ -585,7 +585,7 @@ bool CRakPeer::RunUpdateCycle()
      * here, targeting +30 toward 4780.  EH scopes
      * unchanged, semantics identical. */
     /* B20R26: volatile ping (obj 4751 vs orig 4780, -29; union-member lastPing B20R24 and volatile i B20R23 each added only +1, and every ping/lastPing/i seat permutation landed on the 4750 cascade or 4785 both-top). Volatile was tried on i and the socket local, never on ping: ping is written once in the pong handler then read five times (ping<lastPing*3, ping<1200, three (unsigned short)ping fills), so a volatile ping must store to and reload from its frame slot at each read instead of riding a register/CSE, adding a few bytes per site toward the missing +29 without moving any declaration or EH scope. Semantics identical. */
-    volatile unsigned int ping;
+    unsigned int ping; /* B20R32: plain, not volatile (obj 4816 vs orig 4780, +36). Orig pong keeps ping in eax with no frame slot: cmp ecx,edx/jbe/sub eax,edx, cmp eax,esi (lastPing*3)/jnc, cmp eax,0x4b0/jnc, mov [edx],ax, mov [edi+0x778],ax, movzx edx,ax for Method0045C520. Volatile ping (B20R26, measured +49) forces slot store+reload at every read, none of which orig has. */
     /* B20R12: ping hoisted back to the top block,
      * lastPing stays scoped in the pong handler
      * (B20R10F scoping both overshot 4785 -> 4750
@@ -654,7 +654,7 @@ bool CRakPeer::RunUpdateCycle()
        unchanged (anonymous union, C++03); its address
        is never taken. */
     /* B20R28: volatile lastPing union member (obj 4768 vs orig 4780, -12; B20R27 pingShort snapshot overshot 4800->4768). Volatile was tried on ping/i/socket and union-member claim on lastPing B20R24, but never volatile on lastPing itself: it is written once in the pong handler then read twice (lastPing<=0, lastPing*3), so volatile forces a frame-slot store plus reload at each read instead of register/CSE residence, targeting roughly +12 without moving any declaration seat or EH scope. Semantics identical; address never taken. */
-    union { volatile unsigned int lastPing; unsigned int lastPingAlias; };
+    unsigned short lastPing; /* B20R32: plain unsigned short, not volatile union member (obj 4816 vs orig 4780, +36). Orig: movzx esi,word [edi+edx*8+0x74c]/test esi,esi/jbe/lea esi,[esi+esi*2]/cmp eax,esi -- lastPing is a ushort value in esi, no frame slot, no reload. Volatile union member (B20R24/R28) forces slot store+reloads orig lacks; m_74c element m_0 is already unsigned short so truncation is a no-op. */
     /* B20R23: volatile i (obj 4750 vs orig 4780, -30;
        every ping/lastPing/i declaration permutation
        landed on the 4750 cascade, B20R12/18/20/21/22,

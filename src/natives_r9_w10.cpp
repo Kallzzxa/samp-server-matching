@@ -284,10 +284,23 @@ int Func00471E30(void *amx, int *params)
     if (id < 1000) {
         CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
         if (player) {
-            if (player->m_2f95 == 2) {
-                return player->m_3021;
-            }
-            if (player->m_2f95 == 3) {
+            /* B20R32: switch on state. Orig: mov cl,
+               [eax+0x2f95]; cmp cl,2; je seat(+9);
+               cmp cl,3; je seat(+4); or eax,-1; ret;
+               seat: movzx eax,[eax+0x3021]; ret -- both
+               cmps je FORWARD to one out-of-line seat
+               block after the -1 fallthrough. B20R31's
+               two separate ifs instead laid seat as
+               fallthrough (cmp cl,3; jne fail, seat
+               before fail: jae/je disps +8, first je
+               disp 5 vs 9). A two-case switch emits
+               cmp/je per case to the shared case body
+               with default (-1) as fallthrough, exactly
+               orig block order; switch never tried in
+               prior ||/else/ternary/helper/if shapes. */
+            switch (player->m_2f95) {
+            case 2:
+            case 3:
                 return player->m_3021;
             }
         }

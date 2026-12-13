@@ -352,13 +352,34 @@ int Func00472AD0(void *amx, int *params)
        edx=score.  Prior id+score forms all carried
        an extra claimant (register e R12, pool local
        R17/R18, Is() this R23/R29) that stole ecx. */
+    /* B20R32: sequential early-return guards, the
+       matched GetPlayerScore twin shape below (R10-R31
+       tried nested-positive, flat &&, setter/Is()
+       overlays and register temps, never early
+       returns; params kept seating edx +0x1 obj 54 vs
+       orig 4c, jae right after cmp +0xc obj 73 vs orig
+       8b). Orig asm: mov ecx,[esp+8] / mov ax,[ecx+4]
+       / cmp ax,1000 / mov edx,[ecx+8] speculated
+       between cmp and jae / jae fail-at-end, pool
+       overwrites ecx only after the jae, slot temp
+       esi push/pop, je fail-at-end, store edx at
+       [ecx+eax*4+0x1394], merged xor-eax fail. Both
+       orig branches jump forward to the trailing
+       fail block with success falling through -- the
+       early-return layout, not flat-&&/nested. With
+       id+score extracted first params is dead and
+       can seat ecx, score speculating into edx in
+       the cmp/jae shadow. */
     unsigned short id = (unsigned short)params[1];
     int score = params[2];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        g_004FC438->m_8->m_1394[id] = score;
-        return 1;
+    if (id >= 1000) {
+        return 0;
     }
-    return 0;
+    if (!g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    g_004FC438->m_8->m_1394[id] = score;
+    return 1;
 }
 
 // 0x00472b10 (PAWN native: GetPlayerScore)

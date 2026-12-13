@@ -1806,11 +1806,26 @@ int Func004708E0(void *amx, int *params)
        reads + goto shared fail tail reproduce
        that order; name is born after the virtual
        call below, so edi claim starts there. */
+    /* B20R32: single combined early return, goto
+       shared fail tail + inner block removed (obj
+       167 vs orig 166, push edi at entry +0x10 +
+       pop edi on fail tail). Orig 0x4708f0 jae /
+       0x47090a je both to the fail tail at
+       0x47097f which pops esi only; push edi is
+       shrink-wrapped to the virtual call at
+       0x470914, after both checks. The goto-to-end
+       layout defeats VC7.1 shrink-wrapping (edi
+       saved at entry so the shared tail can pop
+       it); a plain early return before name is
+       born lets the edi save sink past the check
+       as in orig, dropping the fail-tail pop.
+       Combined early return was last tried at the
+       B18 base, before the B20R31 guard-return
+       GetName form. Predict 167 -> 166. */
     if ((unsigned short)params[1] >= 1000 ||
         !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        goto fail;
+        return 0;
     }
-    {
     // R5: name declared before id, assigned after the
     // virtual call (orig push edi at the call, name in
     // EDI; name declared at assignment obj 163/166).
@@ -2001,9 +2016,6 @@ int Func004708E0(void *amx, int *params)
     // short callee parameter produces it.
     g_004FC438->Method00494040(*(unsigned short *)&params[1]);
     return 1;
-    }
-fail:
-    return 0;
 }
 
 // 0x00475c10

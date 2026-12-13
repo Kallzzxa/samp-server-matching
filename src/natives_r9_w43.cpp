@@ -152,14 +152,27 @@ int Func00477C10(void *amx, int *params)
        and register element cache of the matched pool
        twin. Local helper only; shared pool helper and
        struct layouts untouched. Semantics identical. */
-    struct CLabelSlotW43 {
-        static void *GetSlotState(CSubW43 *sub,
-                                              unsigned short id)
+    /* B20R32: asm-guided member-helper form (obj 112
+       vs orig 111, je disp 0x5f vs 0x5e). Orig
+       func_00477c10.s: sub is loaded into ecx AFTER
+       the label bound check (cmp dx,0x400/jae at
+       0x477c53, mov ecx,[eax+0x2d4f] at 0x477c5a),
+       the label element lands in esi (mov
+       esi,[ecx+eax*4+0x8400]) and ecx is still the
+       this for the Delete call -- i.e. GetSlotState
+       is a member of the label pool (this=ecx,
+       load sunk below its own bound check) and the
+       pool pointer is CSEd between the two member
+       calls, never seated in a callee-saved register
+       as the named sub local + static helper forced.
+       Derived clone keeps shared CSubW43 untouched. */
+    struct CLabelSubW43 : CSubW43 {
+        void *GetSlotState(unsigned short id)
         {
             if (id >= 0x400) {
                 return 0;
             }
-            register void *e = sub->m_8400[id];
+            register void *e = m_8400[id];
             return e;
         }
     };
@@ -255,7 +268,7 @@ int Func00477C10(void *amx, int *params)
        1-byte excess.  Plain sub should seat in ecx as
        in orig, freeing esi for playerId/label element.
        Semantics identical. */
-    CSubW43 *sub;
+    /* B20R32: no named sub local (see above). */
     CPlayerPoolW43 *pool = g_004FC438->m_8;
     /* B20R26: labelId declaration deferred inside the
        player guard (CI diff at +0xa: orig 56 74 5e =
@@ -292,9 +305,11 @@ int Func00477C10(void *amx, int *params)
                slot test instead of preserving the assignment
                result across argument setup, plausibly the
                1-byte excess. Same value/order/call. */
-            sub = player->m_2d4f;
-            if (CLabelSlotW43::GetSlotState(sub, labelId)) {
-                sub->Method00487F60(labelId);
+            /* B20R32: member calls on player->m_2d4f
+               twice; VC CSEs the load into ecx as orig. */
+            if (((CLabelSubW43 *)player->m_2d4f)->
+                    GetSlotState(labelId)) {
+                player->m_2d4f->Method00487F60(labelId);
                 return 1;
             }
         }

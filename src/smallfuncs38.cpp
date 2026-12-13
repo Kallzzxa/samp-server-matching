@@ -1496,6 +1496,12 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        slot above bs); diff/buf/onStack plain locals, onStack
        reusing idx's bl (xor bl,bl before alloca test). */
     CRpc38 rpc;
+    /* B20R32: bs constructed before rpc field stores
+       (orig: push 0/len/data, call bs ctor, only then
+       id dword+word and rpc.m_e=this stores interleaved
+       with IgnoreBits(8) push; obj loaded data into ebx
+       at +0x24 vs orig edi -- ctor-first order should
+       seat data=edi, this=esi as orig). */
     CBit38 bs(data, len, 0);
     rpc.m_e = this;
     rpc.m_8 = id;
@@ -1899,16 +1905,20 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     u.c = len;
     bs2.Write((char *)&u.c, 8, 1);
     bs2.Write2(name, len);
-    char *bsdata = bs2.m_c;
+    /* B20R32: bsbits claimed before bsdata (orig:
+       mov ebx,[bs2.m_0] held across GetTime, bsdata
+       stored to the dead name slot [esp+0x14] and
+       reloaded for Send; obj -3). */
     int bsbits = bs2.m_0;
+    char *bsdata = bs2.m_c;
     Method00453AC0(bsdata, bsbits, 0, 8, 0, *id, 0, 0,
                    (unsigned int)Helper0044E910());
     remote->m_8ac = flag;
     if (flag) {
-        ((unsigned int *)remote->m_89c)[0] = key->m[0];
-        ((unsigned int *)remote->m_89c)[1] = key->m[1];
-        ((unsigned int *)remote->m_89c)[2] = key->m[2];
-        ((unsigned int *)remote->m_89c)[3] = key->m[3];
+        /* B20R32: key copied as one struct assignment
+           (orig lea eax,[edi+0x89c] then four [eax+N]
+           dword stores from key in ecx). */
+        *(CBig4 *)remote->m_89c = *key;
         remote->m_cb0 = 7;
     }
 }
@@ -2238,11 +2248,21 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
            once trims the duplicate arg-push/call
            traffic; broadcast=1 exactly when eq, else
            0, same id/time) */
-        {
-            register int bsbits = bs.m_0;
-            register char *bsdata = bs.m_c;
-            unsigned int now = Helper0044E910();
-            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, eq, 0, now);
+        /* B20R32: duplicated GetTime/Send arms per eq
+           value (orig: Equal, test al, ebx=bs.m_c /
+           edi=bs.m_0 loads, jz to second arm; each arm
+           calls GetTime then pushes 0/eax/0/1-or-0 into
+           a shared id-copy tail. Merged single call with
+           eq as broadcast arg is obj 347 vs orig 367,
+           -20 = one duplicated GetTime+push sequence). */
+        register int bsbits = bs.m_0;
+        register char *bsdata = bs.m_c;
+        if (eq) {
+            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
+                           (unsigned int)Helper0044E910());
+        } else {
+            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
+                           (unsigned int)Helper0044E910());
         }
         return; /* B20R15: explicit return ending the broadcast arm (obj 358 vs orig 367, -9 = one lea ecx,[bs] + call ~CBit38 dtor tail; the V12 arms already each carry their own dtor tail via explicit returns B19R14, but the broadcast arm falls through and shares the function-end dtor. Prior axes were eq type, load sequencing/register claimants, volatile reload and arm asymmetry; a broadcast-arm return is untried and should duplicate the dtor tail) */
     } else {
@@ -2439,15 +2459,17 @@ void *CRak38::Method00457CA0()
        (test eax / cmp eax,2), not a switch. */
     if (!V10())
         return 0;
-    unsigned int i;
+    /* B20R32: packet/node declared before i and plugin
+       loops written as for loops (orig: this=esi at +0x4,
+       i=edi in first loop / ebx in second, packet=edi;
+       obj seated this=ebx, +1 byte. Orig loop heads are
+       test eax,eax/jbe on m_4 with inc/cmp/jc tail --
+       the VC7.1 for(i=0;i<size;i++) unsigned shape). */
     void *packet;
     void *node;
-    i = 0;
-    if (i < m_3b8.m_4) {
-        do {
-            ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
-        } while (++i < m_3b8.m_4);
-    }
+    unsigned int i;
+    for (i = 0; i < m_3b8.m_4; i++)
+        ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
 drain:
     node = m_dd0.Head();
     while (node) {
@@ -2467,18 +2489,17 @@ drain:
         V15(packet);
         goto drain;
     }
-    i = 0;
-    if (i < m_3b8.m_4) {
-        do {
-            int pluginResult =
-                ((CPlugin38 **)m_3b8.m_0)[i]->V04(this, packet);
-            if (pluginResult == 0) {
-                V15(packet);
-                goto drain;
-            }
-            if (pluginResult == 2)
-                goto drain;
-        } while (++i < m_3b8.m_4);
+    /* B20R32: second plugin loop also a for loop (orig
+       xor ebx / test eax,jbe head, inc ebx/cmp/jc tail). */
+    for (i = 0; i < m_3b8.m_4; i++) {
+        int pluginResult =
+            ((CPlugin38 **)m_3b8.m_0)[i]->V04(this, packet);
+        if (pluginResult == 0) {
+            V15(packet);
+            goto drain;
+        }
+        if (pluginResult == 2)
+            goto drain;
     }
     return packet;
 }

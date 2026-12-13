@@ -332,8 +332,21 @@ void *StlBuynodeEarlyAnchor(void *expose,
    only the caller shape varies; anchor class is
    not a unit and later anchors still emit the
    matched COMDATs, risk bounded to _Buynode 136. */
-#pragma optimize("s", on)
-#pragma auto_inline(off)
+/* B20R32: natural pragmas for the first odr-use
+   (obj 136 vs orig 114, catch in-body at +0x72
+   instead of outlined Catch@00491132; orig
+   func_004910c0.s hot path is exactly the 114B
+   body, EH catch is the separate funclet). R30/R31
+   made the first operator[] route a console-like
+   member defined out-of-line but kept the R27
+   optimize-s + R29 auto_inline(off) pragmas around
+   it -- a context the orig console TU (default
+   /O2 /Ob2, no pragmas, out-of-line CConsole
+   members) never had. Dropping both pragmas is
+   the untried cell: member + out-of-line + natural
+   inlining/optimize state. Restore pragmas after
+   Register stay as harmless no-ops; matched
+   COMDATs keep their later proven routes. */
 struct StlConsoleLike
 {
     CMapStrStl m;

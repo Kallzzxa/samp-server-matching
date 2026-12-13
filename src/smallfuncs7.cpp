@@ -1368,7 +1368,8 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        by the pair construction is the live range that
        seats the increment in ESI; base/cnt/node-copy/
        comma contortions took EAX and stored pre-push. */
-    int id = (int)++self->m_c;
+    /* B20R32: no live id local (see pair below). */
+    ++self->m_c;
     node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
@@ -1471,7 +1472,8 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // B19R9: by-value temp argument + named result from
     // the by-value return (see Helper decl above; named
     // value + explicit out rotated the lea/store order).
-    CPair00482F40 result = self->Helper(CPair00482F40(id, node)); // B20R2
+    /* B20R32: pair id reloaded from m_c as orig mov eax,[edi+0xc] / mov [esp+0x10],eax. */
+    CPair00482F40 result = self->Helper(CPair00482F40((int)self->m_c, node)); // B20R2
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
@@ -1987,14 +1989,27 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
        sub dead after receiver load seats in EAX; the
        >=0x80 if/else with return 1 in each branch gives
        the duplicated tails and cmp cl,0x80 form. */
-    if (g_p00475D30->GetPlayer(p->m_w8) && g_p00475D30->m_18) {
+    /* B20R32: receiver temp + w local. Orig seats the
+       Helper receiver in EAX on BOTH branches (xor eax
+       for >=0x80, mov eax,[eax+ecx*4] for the load) and
+       only then mov ecx,eax/push edx/call, with the
+       whole tail duplicated -- a single obj variable
+       assigned in if/else and called once after, which
+       VC tail-duplicates. Direct per-branch calls let
+       obj use xor ecx / mov ecx,[...] and merge,
+       92 vs 98. w read once into a register ushort
+       keeps dx=[esi+8]/cmp dx,1000 and push edx tails. */
+    register unsigned short w;
+    w = p->m_w8;
+    if (g_p00475D30->GetPlayer(w) && g_p00475D30->m_18) {
+        CObj00475D30 *obj;
         if (p->m_b4 >= 0x80) {
-            ((CObj00475D30 *)0)->Helper(p->m_w8);
-            return 1;
+            obj = 0;
         } else {
-            g_p00475D30->m_18->m_pp[p->m_b4]->Helper(p->m_w8);
-            return 1;
+            obj = g_p00475D30->m_18->m_pp[p->m_b4];
         }
+        obj->Helper(w);
+        return 1;
     }
     return 0;
 }
@@ -2191,8 +2206,15 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     int best = 0xffff;
     int i = 0;
     CItem00453A50 *item = obj->m_items;
+    /* B20R32: explicit do-while. Orig has no loop-entry
+       test: body runs, then inc edi (i) BEFORE add
+       ecx,8 (item), cmp edi,5/jl at the bottom. The
+       for-form puts item++ in the body and i++ in the
+       increment clause, reversing that order and
+       seating w in AX (cmp ax,0xffff 4B) instead of
+       DX (cmp dx,0xffff 5B) -- obj 102 vs 103. */
     unsigned short w;
-    for (; i < 5; i++) {
+    do {
         w = item->m_w0;
         if (w == 0xffff) {
             break;
@@ -2201,8 +2223,9 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
             result = item->m_4;
             best = w;
         }
+        i++;
         item++;
-    }
+    } while (i < 5);
     return result;
 }
 
@@ -3498,7 +3521,8 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
                    on every iteration, trim the excess
                    bytes and free ECX/self pressure so
                    node can take ESI). */
-                base[i] = base[i - 1];
+                /* B20R32: shift load via self, store via base (orig mov esi,[ecx+eax*4] / mov [edi+eax*4],esi). */
+                base[i] = self->m_pp[i - 1];
             } while (--i > pos);
         }
         self->m_pp[pos] = arg.m_0;

@@ -1107,25 +1107,19 @@ void Func00408010(void *a)
        for its fields in layout order, leaving esi=fn /
        edi=saved as orig, with cdq still splitting lo2.
        Mangling unchanged (local types only). */
-    struct CPair00408010 {
-        int loF;
-        int hiF;
-    } pair;
-    /* B20R30: pair fields accessed DIRECTLY (macro
-       spelling keeps the body unchanged), reference
-       aliases dropped (obj 97 vs orig 95, prefix
-       push ebp vs orig push esi: the R29 int& aliases
-       take the fields' addresses, homing pair and
-       forcing the ebp frame, exactly the +2 overshoot;
-       scalar lo2/hi were 94 with fn=ebx, pair seating
-       itself never got a clean test). With no address
-       taken the fields scalarize and claim ebx/ebp in
-       layout order as R29 intended, leaving esi=fn /
-       edi=saved, no frame, and aArg's volatile-seeded
-       reload materialising the final +1 to 95.
-       Mangling unchanged (local types only). */
-#define lo2 pair.loF
-#define hi pair.hiF
+    /* B20R32: lo/hi back to scalar register ints in
+       the pair's declaration slot, pair aggregate and
+       macros dropped (obj 97 vs orig 95, prefix push
+       ebp vs orig push esi: orig has NO frame -- push
+       esi/test esi first, ebp is the cdq hi half pushed
+       third -- so the aggregate local itself, not only
+       the R29 reference aliases, forces the ebp frame
+       costing exactly +2). Scalar register lo2/hi
+       declared ahead of fn/saved claim ebx/ebp as the
+       R29/R30 pair was meant to, leaving esi=fn /
+       edi=saved, no frame. Mangling unchanged. */
+    register int lo2;
+    register int hi;
     register int (__cdecl *fn)(void *, int, int, void *) =
         (int (__cdecl *)(void *, int, int, void *)) *
         (volatile int (__cdecl **)(void *, int, int, void *)) &
@@ -1313,7 +1307,17 @@ void Func00408010(void *a)
        home or frame. Mangling unchanged (call-
        site cast only). */
     /* B20R31: &a volatile copy dropped (obj 97 vs orig 95, prefix push ebp vs orig push esi: taking a's address forces the ebp frame, +2, same mechanism as B20R26 reference wrapper). Orig reloads a as mov ecx,[esp+0x18] / push ecx (5B) instead of folded push dword ptr [esp+...] (4B, the 94 form). Reading a twice in the call -- comma use in the first argument plus the last argument -- value-numbers a into a register loaded once from its slot, so the last-argument push should materialise as mov ecx,[esp+0x18] / push ecx, exactly +1 over the 94 direct form, no address taken, no frame, fn seats esi first. Self-assignment (a=a) B20R18 folded; duplicate comma use untried. Mangling unchanged. */
-    fn((a, saved), lo2, hi, a);
+    /* B20R32: comma duplicate-a dropped, a passed
+       through an int cast (orig mov ecx,[esp+0x18] /
+       push ecx reloads the parameter slot into a
+       register before the push; plain a folds to the
+       4-byte push dword ptr [esp+...] in every prior
+       form, and the R31 comma never got a clean test
+       beside the frame-forcing pair). The cast is a
+       value node the scheduler must materialise in a
+       register, so the push should be of ecx, +1 over
+       the folded form. Mangling unchanged. */
+    fn(saved, lo2, hi, (void *)(int)a);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F

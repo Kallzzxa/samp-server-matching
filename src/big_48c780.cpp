@@ -1400,7 +1400,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
 
         data = GetData(p);
         curByte = data[0];
-        matchByte = data[-1 - (int)reps[0]];
+        /* B20R32: bind repData0 once at matchByte time (orig 0x48cef7-0x48cf16: eax=data-reps[0], matchByte=[eax-1], dec eax, stored to slot [esp+0x40]; reloaded 0x48d0f6 for the !newLen scan) instead of recomputing data[len-reps[0]-1] in the scan loop; obj -3. */
+        unsigned char *repData0 = data - reps[0] - 1;
+        matchByte = repData0[0];
         posState = position & EU(p, 0x58);
         // posState*0x110 is NOT computed here: orig computes
         // posState * 0x110 inside the rep loop after the
@@ -1483,7 +1485,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             unsigned int len = 1;
             if (limit > numAvailableBytes)
                 limit = numAvailableBytes;
-            while (len < limit && data[len] == data[len - reps[0] - 1])
+            while (len < limit && data[len] == repData0[len]) /* B20R32: scan via bound repData0 (orig slot reload 0x48d0f6) */
                 len++;
             len--;
             if (len >= 2) {

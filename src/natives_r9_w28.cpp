@@ -516,7 +516,17 @@ int Func00474DA0(void *amx, int *params)
        ushort Method0049DA60I parameter, reseating
        the claimants for the missing +2; value is
        still the ushort-truncated params[2]. */
-    unsigned short attachid = (unsigned short)params[2]; /* B20R31: mov si,[eax+8], push esi */
+    /* B20R32: register attachid (obj 217 vs orig 218).
+       Orig loads si amid the rot stores with push ebx/
+       push esi interleaved there and pushes esi at the
+       call; plain attachid atop the R31 no-objectid/
+       no-flagv shape lets VC shrink-wrap the esi push
+       out of the stores. Register hint on the ushort
+       attachid alone (register int attachid pre-R31 sat
+       beside objectid/flagv locals orig lacks) should
+       seat it callee-saved with the interleaved push
+       for the missing +1. Same truncated value. */
+    register unsigned short attachid = (unsigned short)params[2];
     L.rot[2] = params[8];
     L.flag = (unsigned char)params[9];
     /* B20R23: plain obj local, register hint dropped

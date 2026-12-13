@@ -372,9 +372,31 @@ int Func004732A0(void *amx, int *params)
                register-veh/early-return layout was
                never tried (R14 direct was shared-tail
                layout). Cast form from R29 kept. */
-            frame.angle = (float)(atan2(-veh->m_1c,
-                    veh->m_20) * g_004BB33C);
-            if (frame.angle < g_004B2700) {
+            /* B20R32: assignment fused into the first
+               compare on the direct frame.angle member
+               (obj 241 vs orig 237, jae disp +4 so the
+               guard is exact and the excess is in the
+               body). Orig angle block: fpatan / fmul
+               180/pi / fst [esp+4] (no pop) / fcomp 0 /
+               fld [esp+4] / fnstsw / test ah,5 / jp to
+               the fcomp 360 arm; fadd 360 on the reload
+               jmps to the single shared fstp [esp+4].
+               A separate assign-then-compare (B20R31
+               direct form) must fstp the product then
+               fld it back for the compare -- one extra
+               4-byte fld [esp+4], exactly the excess.
+               Assignment-in-compare keeps the product on
+               the x87 stack: fst stores the float, fcomp
+               consumes it, the single fld reload feeds
+               fadd/fcomp-360 as orig. B20R10F fused the
+               assignment but predated the early-return
+               zero arm, register veh and plain-ushort id
+               layout; direct-member fused form in the
+               current layout was never tried. Semantics
+               identical. */
+            if ((frame.angle = (float)(atan2(-veh->m_1c,
+                    veh->m_20) * g_004BB33C)) <
+                    g_004B2700) {
                 frame.angle += g_004BB338;
             } else if (frame.angle >= g_004BB338) {
                 frame.angle -= g_004BB338;

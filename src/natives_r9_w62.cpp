@@ -91,19 +91,22 @@ static __forceinline CElemW62 *LookupW62A(int id,
 
 int Func00481A20(void *amx, int *params)
 {
-    /* B20R31: orig-asm reconstruction. Orig prologue is
-       params->edx, count->ecx, push esi, id->esi, lea
-       eax,[esi-1], cmp eax,ecx/jae fail, ecx=g_004FC404,
-       ecx=[ecx+eax*4], test ecx/jne success: the plain
-       scalar-global lookup of matched twin Func00481B70
-       (id/e=0/idm1), not the R29 pool-struct reference
-       (obj loads id before count). Orig bounds cmp is
-       against memory [ecx+4] (no nf local), and the
-       success call pushes len (ecx=params[4]) BEFORE the
-       je that selects name vs empty string, then dst,
-       then amx: the ternary is inline in the call
-       argument, not pre-resolved into name. Log tail
-       keeps r^r (orig duplicates xor/pop/ret). */
+    /* B20R32: two-return if/else reconstruction. Orig
+       block order is test ecx,e / jne success (0x481a5d),
+       log-flag test / je final tail (0x481ab1), log call
+       then its OWN xor eax,eax/pop esi/ret, success arm,
+       idx-fail set-empty arm falling through to the final
+       xor/pop/ret. That is exactly two return-0 statements:
+       one inside the log branch, one shared final reached
+       by the log-disabled je and the idx-fail fallthrough.
+       The R31 three-return form (log return + !e return +
+       final return, log value r^r) still obj -2: the tail
+       merger cross-jumps the log epilogue into the final
+       one (2B jmp replacing 4B xor/pop/ret). Dropping the
+       middle return and putting the success/fail arms in
+       the else block keeps orig block order while removing
+       the third identical tail that enables the merge;
+       plain void log call as in matched twins. */
     int id = params[1];
     CElemW62 *e = 0;
     int idm1 = id - 1;
@@ -112,20 +115,19 @@ int Func00481A20(void *amx, int *params)
     }
     if (!e) {
         if (g_004FC464) {
-            extern int Helper00491FA0W62(const char *fmt, ...);
-            int r = Helper00491FA0W62(g_sz004BEB90, id);
-            return r ^ r;
+            Helper00491FA0(g_sz004BEB90, id);
+            return 0;
         }
-        return 0;
+    } else {
+        int idx = params[2];
+        if (idx >= 0 && idx < e->m_4) {
+            char *name = e->m_8[idx];
+            Helper0046FCB0(amx, params[3],
+                           name ? name : g_sz004B6404, params[4]);
+            return 1;
+        }
+        Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     }
-    int idx = params[2];
-    if (idx >= 0 && idx < e->m_4) {
-        char *name = e->m_8[idx];
-        Helper0046FCB0(amx, params[3],
-                       name ? name : g_sz004B6404, params[4]);
-        return 1;
-    }
-    Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     return 0;
 }
 
@@ -155,21 +157,18 @@ static __forceinline CElemW62 *LookupW62B(int id,
 
 int Func00481AC0(void *amx, int *params)
 {
-    /* B20R31: orig-asm reconstruction. Orig prologue is
-       count->edx first, push esi, params->esi, id->ecx,
-       lea eax,[ecx-1], cmp eax,edx/jae fail, edx=
-       g_004FC404, eax=[edx+eax*4]: plain scalar-global
-       lookup of matched twin Func00481B70, not the R29
-       pool struct (obj 163 vs 162, params load first).
-       Orig has no volatile idx/len preloads and no nf/
-       row locals: idx->ecx, edx=[eax+4] loaded once for
-       cmp+imul (e->m_4 written twice, CSE as in twin),
-       edi=[eax+0x10], inc edi, imul edi,edx, add
-       edi,ecx, eax=[arr+edi*4]; params[4] is loaded in
-       each arm (ecx=[esi+0x10]) and pushed BEFORE the
-       je selecting v vs empty string, so the ternary
-       is inline in the call argument. Log tail keeps
-       r^r (orig duplicates xor/pop/ret). */
+    /* B20R32: two-return if/else reconstruction, same
+       evidence as db_field_name: orig is test eax,e /
+       jne success (0x481afd), log-flag test / je final
+       tail (0x481b5e), log call then its OWN xor/pop/ret,
+       success arm (push edi index computation, pop edi
+       before the len push), idx-fail set-empty arm falling
+       through to the final xor/pop/ret. Exactly two
+       return-0 statements (log branch + shared final);
+       the R31 three-return r^r form still obj -2 via the
+       log epilogue cross-jumping into the final tail.
+       Success/fail arms move into the else block, middle
+       return dropped, plain void log call. */
     int id = params[1];
     CElemW62 *e = 0;
     int idm1 = id - 1;
@@ -178,20 +177,19 @@ int Func00481AC0(void *amx, int *params)
     }
     if (!e) {
         if (g_004FC464) {
-            extern int Helper00491FA0W62(const char *fmt, ...);
-            int r = Helper00491FA0W62(g_sz004BEBC4, id);
-            return r ^ r;
+            Helper00491FA0(g_sz004BEBC4, id);
+            return 0;
         }
-        return 0;
+    } else {
+        int idx = params[2];
+        if (idx >= 0 && idx < e->m_4) {
+            char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
+            Helper0046FCB0(amx, params[3],
+                           v ? v : g_sz004B6404, params[4]);
+            return 1;
+        }
+        Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     }
-    int idx = params[2];
-    if (idx >= 0 && idx < e->m_4) {
-        char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
-        Helper0046FCB0(amx, params[3],
-                       v ? v : g_sz004B6404, params[4]);
-        return 1;
-    }
-    Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     return 0;
 }
 

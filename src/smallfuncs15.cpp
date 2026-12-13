@@ -557,9 +557,10 @@ static __inline int Scan0046D2A0(const int *s, int prec)
     return n;
 }
 
+/* B20R32: register width (see body note). */
 void Func0046D2A0(register char **out, int *rem,
-                  register const int *s, int width,
-                  int prec)
+                  register const int *s,
+                  register int width, int prec)
 {
     /* B20R31: orig-asm reconstruction, twin 0x46d320
        matched shape.  Orig: push ebx / mov ebx,out /
@@ -585,6 +586,18 @@ void Func0046D2A0(register char **out, int *rem,
        and edi=rem seats ahead of esi=s (twin s=edi /
        rem=esi, wide reversed), while the rem load
        itself sinks to the clamp mov edi,[esp+0x14]. */
+    /* B20R32: register width (obj exact 126, only
+       p=edx/prec=ecx swapped vs orig p=ecx/prec=edx
+       at +0x6/+0x13/+0x17/+0x1c; r-at-top already
+       seats edi/push-edi as orig).  Orig pad reuses
+       prec's edx seat: mov edx,width / sub edx,eax,
+       so width/prec/pad are one edx chain while p
+       holds ecx from mov ecx,[ebx] through both
+       loops.  Register width was only tried in the
+       old pr/p-after-scan shape; with p born at
+       entry and r seated edi it strengthens the
+       width->pad chain's claim on edx, leaving ecx
+       for p.  Same values/tests. */
     register char *p = *out;
     register int *r = rem;
     register int n = 0;
@@ -889,7 +902,19 @@ int Func004715D0(void *amx, int *volatile params)
     CPool004715D0 *pool = g_004FC438->m_c;
     unsigned short id = (unsigned short)params[1];
     float fDistance = 0.0f;
-    if (pool && (int)pool->GetSlotState(id)) {
+    /* B20R32: slot state tested as pointer, (int)
+       cast dropped (obj 122 vs orig 121, params=ecx
+       vs orig edx at +0xe).  Orig: mov edx,params /
+       mov cx,[edx+4] / cmp cx,2000 / movzx ecx,cx /
+       push esi / mov esi,[eax+ecx*4+0x2014] / test
+       esi,esi / pop esi -- a pointer test with id
+       widening into ecx only after params seats edx.
+       The (int) cast makes the slot value an int
+       temp claimant competing for ecx at entry,
+       seating params there instead; plain pointer
+       test (as sibling 0x4714c0 shape) removes that
+       claimant.  Same test/value. */
+    if (pool && pool->GetSlotState(id)) {
         CPool004715D0::CObj004715D0 *obj =
             pool->GetObject(id);
         if (obj) {

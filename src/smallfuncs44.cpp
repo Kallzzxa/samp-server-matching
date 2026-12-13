@@ -680,7 +680,7 @@ void Func00497EF0(CRpc44A *arg)
         // +21, likely frame/disp growth; halving the pad
         // to 8 may keep the distinct lea (+4) without the
         // frame cost. Version/serial keep WriteByte.)
-        struct { char _pad[8]; unsigned char reason; } nr;
+        struct { char _pad[2]; unsigned char reason; } nr; /* B20R32: pad-2 name reason struct (obj 1097 vs orig 1089, +8; pad-8 caller struct B20R11F/B20R30 baseline, pad-16 B20R5 also overshot, same-helper merged lea was -4). Orig mov byte [esp+0x20],2/lea ecx,[esp+0x20]/jmp push tail: distinct name slot, but a 12-byte pad-8 struct costs frame words; a 4-byte pad-2 struct keeps a distinct lea (reason at +2, can land at orig 0x20) in one word, expected -8 to 1089. */
         nr.reason = 2;
         bsOut.Write((char *)&nr.reason, 8, 1);
     } else {
@@ -2869,6 +2869,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // WriteShortT44C helper above replaces it.
     }; /* B20R31: frame struct type only, no instance; plain bs local below (orig sub esp,0x11c = bs 0x114 + two helper-temp words x esp+8 int/ushort and b esp+0xc byte, bs esp+0x10; obj sub 0x120 with bs/temp slots +4 because the frame instance adds a third word below bs). Helper temps themselves are the x/b slots as in orig. */
     CBit44C bs;
+    CByte44C b; /* B20R32: explicit persistent byte temp declared after bs (obj frame sub 0x118/bs esp+0xc vs orig sub 0x11c/bs esp+0x10, diffs +0x17/+0x22/+0x3b/+0x3f all -4: plain-bs B20R31 removed both frame words but int/ushort/byte helper temps coalesce into one word). Orig int/ushort temp x esp+8, byte temp b esp+0xc distinct, bs esp+0x10; a caller CByte local born after bs and before the helper temps should take the b word between x and bs, restoring frame/bs/EH offsets. Byte sites below write through b directly. */
     // B19R12: R11 local-union temps regressed to 761
     // (+31; R10 union-w overlay 745, R9 free helper
     // 740, best 728). Twin-copy the MATCHED sibling
@@ -2940,7 +2941,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
     WriteInt44C(&bs, m_4e); // B19R12: twin helper
     WriteInt44C(&bs, m_52); // B19R12: twin helper
     WriteInt44C(&bs, m_a0); // B19R12: twin helper
-    WriteByte44C(&bs, m_97); // B19R12: twin helper
+    b.m_0 = m_97; /* B20R32: byte write through explicit b slot, see decl */
+    bs.Write44C((char *)&b, 8, 1);
     // Batch 19 R1: a4/a6 as block-scope ushort locals
     // like the first write (orig xor reg/mov reg16/
     // dword store at x x3; one helper-param site still
@@ -3006,7 +3008,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
         WriteInt44C(&bs, m_b4); // B19R12: twin helper
         WriteInt44C(&bs, m_b8); // B19R12: twin helper
         WriteInt44C(&bs, m_bc); // B19R12: twin helper
-        WriteByte44C(&bs, m_c0); // B19R12: twin helper
+        b.m_0 = m_c0; /* B20R32: byte write through explicit b slot */
+        bs.Write44C((char *)&b, 8, 1);
         }
     }
     // Batch 17 R9: orig guard is mov eax,[m_c1]/cmp
@@ -3017,7 +3020,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // Batch 18 R3: no count local -- orig byte-loads m_c1
     // for the write and reloads it for guard/bottom cmp;
     // the count local cached it (-6).
-    WriteByte44C(&bs, *(unsigned char *)&m_c1); // B19R12: twin helper
+    b.m_0 = *(unsigned char *)&m_c1; /* B20R32: byte write through explicit b slot */
+    bs.Write44C((char *)&b, 8, 1);
     // Batch 17 R5: R4 while-form still cmp-mem guard + jl
     // bottom (-2); orig reloads m_c1 into eax for the guard
     // (cmp eax,edi / jle) and bottom test is jne. Guarded

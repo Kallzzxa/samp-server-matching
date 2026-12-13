@@ -757,7 +757,23 @@ void CUnk00465EA0::Wrap(int id)
             if (i == (unsigned short)id) {
                 continue;
             }
-            CElem00465EA0 *e = Get(i);
+            /* B20R32: register e (obj 95 vs orig 93,
+               excess mov ecx,eax, e=EAX; orig ecx=
+               m_pp[i] test, ecx=m_pp2[i] test same ECX
+               overwritten, cmp si,0x3e8, movzx eax,si,
+               dl=[eax+ecx+0x155], push esi, call, no
+               mov -- EAX is already claimed by the
+               loop index home xor eax/movzx eax,bx).
+               The register hint was never applied to
+               e here (axes were dummy/getter/guards/
+               reuse/hoist/uid/GetFlag); register idx
+               gained a byte on 0x00463f80 (B20R26), so
+               VC7.1 does honour it in allocator
+               priority.  Register e born at the Get(i)
+               load should claim ECX as flag base +
+               Helper this ahead of the index's EAX,
+               deleting mov ecx,eax (-2). */
+            register CElem00465EA0 *e = Get(i);
             if (e && (unsigned short)id < 1000 &&
                 e->m_flag[(unsigned short)id]) {
                 e->Helper(id);
@@ -1396,8 +1412,26 @@ void __stdcall Func00463F80(int id)
             CElem00463F80 *e =
                 ((CPool00463F80 *)pool)->Get(
                     (unsigned short)i);
+            /* B20R32: reversed flag subscript, index
+               operand first (obj 95 vs orig 97, e=ECX,
+               movzx edx,bx, al flag, no mov; orig
+               eax=m_pp2[i] overwriting dead index,
+               cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+
+               0x14dd], push ebx, mov ecx,eax, call).
+               Every prior dose wrote the flag base-first
+               (e->m_flag[id] or (char*)e+id raw), giving
+               e first claim on ECX as base+this.  Orig
+               addressing is index-first [ecx+eax+off]:
+               writing ((ushort)id)[e->m_flag] puts the
+               movzx index operand first so it should
+               claim ECX, leave e in EAX as the second
+               operand, put the byte in DL and
+               materialise mov ecx,eax (+2).  Reversed
+               subscript was only tried on 0x00465ea0
+               (R8, inert there where e already sat in
+               EAX); never here. */ 
             if (e && (unsigned short)id < 1024 &&
-                e->m_flag[(unsigned short)id]) {
+                ((unsigned short)id)[e->m_flag]) {
                 e->Helper(id);
             }
         } while (++i != 1000);

@@ -1364,20 +1364,31 @@ void Func0049CEA0(CPacket46 *packet)
                0x49d2f7) and s2-fail arm, reason=0 only
                on s2-pass (0x49d2ec); size compares read
                [eax+0x14] straight from B860 return. */
+            /* B20R32: goto out of the s1/s2 scopes on
+               success. Orig keeps both strings alive to
+               one cleanup join: ebx=1 / alive slot=1
+               after s1, slot=3 after s2, reason imm byte
+               stored per arm (0 at 0x49d2ec, 1 at
+               0x49d2f7), then test bl,2 / ~s2, test bl,1
+               / ~s1 before the reason test. Obj (nested
+               scopes, if/else reason) destructs s2/s1
+               inside each arm and materialises reason
+               via cmp/sbb al/inc al. A goto from inside
+               both scopes to authDone forces the
+               alive-flag cleanup join and the imm reason
+               stores orig has. Semantics identical. */
             if (small.out == 0) {
                 CStr46 s1 = big.Method0049B860(0x10);
                 if (s1.m_14 <= 0x28) {
                     CStr46 s2 = big.Method0049B860(0x10);
-                    if (s2.m_14 > 1)
+                    if (s2.m_14 > 1) {
                         small.reason = 0;
-                    else
-                        small.reason = 1;
-                } else {
-                    small.reason = 1;
+                        goto authDone;
+                    }
                 }
-            } else {
-                small.reason = 1;
             }
+            small.reason = 1;
+        authDone:;
         }
         if (small.reason != 0) {
             /* B20R22: closeAddr copy eliminated, addr2
@@ -2314,12 +2325,21 @@ int Func0049E480(unsigned int ip,
             ptr += nameLen;
             *(int *)ptr = pool->Score46(i);
             ptr += 4;
-            {
-                CAddr46 addr =
-                    g_0051C18C_46->GetAddress46(i);
-                *(int *)ptr = g_0051C18C_46->GetPing46(addr);
-                ptr += 4;
-            }
+            /* B20R32: nested GetPing(GetAddress(i)).
+               Orig keeps the peer vtable in esi across
+               GetAddress (mov esi,[ecx] / call [esi+0xe8],
+               sret temp overlapping the frame at
+               esp+0x2e, copy to the by-value slot, peer
+               reloaded for this, call [esi+0x4c]). Obj
+               (named addr local) owns a frame slot for
+               addr (frame 0x28 vs orig 0x24) and reloads
+               both the peer global and its vtable before
+               GetPing. The nested expression makes addr
+               an unnamed temp as orig. Semantics same. */
+            *(int *)ptr =
+                g_0051C18C_46->GetPing46(
+                    g_0051C18C_46->GetAddress46(i));
+            ptr += 4;
         }
         Helper004B2264_46(sock, buf, ptr - buf, 0,
                           &g_0051C190_46, 16);
