@@ -1356,47 +1356,23 @@ struct CTryEntry974D {
     char _pad[8];
 };
 
-// B19R9: frame-struct temp for Func004A974D result
-// (see R9 note at the declaration).
-// B19R11: ctor added (see R11 note at the
-// declaration); trivial/no dtor, so no EH cleanup
-// state should be introduced.
-struct CResult974D {
+// B20 dose: EHRegistrationNode-shaped frame-info buffer
+// (authentic CRT frame.cpp local: 2-pointer registration
+// node passed by address to _CreateFrameInfo).  The
+// B19R12 full-frame aggregate (CFrame974D with its
+// 0x14 _ehgap) regressed obj 452 -> 454: frame push
+// 0x54 vs orig 0x40, est spilled to a stack param
+// ([ebp+8], params shifted +4), xor ebx,ebx / mov
+// flag,ebx instead of orig mov ebx,ecx / and flag,0,
+// main locals 0x14 deeper than orig slots.  The gap
+// duplicated the compiler's own EH/filter/handler
+// temp area.  Dose: scalar locals again (below) with
+// only frameBuf struct-typed -- that combination was
+// never compiled (struct frameBuf only inside the
+// aggregate; scalar form always char[8]).
+struct CFrameInfo974D {
     void *m_0;
-    CResult974D(void *p) : m_0(p) {}
-};
-
-// B19R12: full frame-struct temp for Func004A974D
-// (see R12 note at the declaration).  Member order
-// mirrors orig slots from the deepest local up:
-// frameBuf [ebp-0x50], flag -0x48, saved80 -0x44,
-// saved7c -0x40, frameInfo -0x3c, savedCatch -0x38,
-// EH-registration gap, result -0x20.  Ctor body
-// (not initializer list, so result stores before
-// flag=0 as in orig) is trivial/no dtor: no EH
-// cleanup state expected.
-struct CFrame974D {
-    char frameBuf[8];
-    int flag;
-    void *saved80;
-    void *saved7c;
-    void *frameInfo;
-    void *savedCatch;
-    char _ehgap[0x14];
-    void *result;
-    // B20R3: flag &= 0 inside ctor after result
-    // (statement flag&=0 B20R2 inert, obj 454 vs
-    // orig 452; ctor flag=0 R12 overshot, AND
-    // form in ctor node untried). Sequenced in
-    // the ctor, orig 83 65 b8 00 AND should emit
-    // at prolog position, -2 to 452.
-    // B20R5: result via initializer list, flag
-    // &= 0 in body (body-assignment form B20R3/
-    // B20R4 obj 454 vs orig 452). Member-init
-    // sequencing may drop the +2 prolog traffic
-    // while keeping orig result store then
-    // and flag,0 order.
-    CFrame974D(void *est) : result(est) { flag &= 0; }
+    void *m_4;
 };
 
 // Batch 18 R3: volatile-est form judged same-size,
@@ -1508,230 +1484,43 @@ __declspec(noinline) static void *Func004A974D(
     void *pCatch, int a, void *b, void *c, int d)
 {
     (void)dummyEdx;
-    // B18R12: register est alias claimed before every
-    // other local (plain result R11, barrier R9,
-    // slot-order decls R7/R8, comma R4, volatile
-    // params R3 all same-size 452, edi/esi param loads
-    // scheduled ahead of mov ebx,ecx).  The alias is
-    // the first live range in the function, so ebx is
-    // claimed for est before the pCatch/pExcept loads
-    // (orig mov ebx,ecx / mov edi,[ebp+0xc] / mov
-    // esi,[ebp+8] / mov [ebp-0x20],ebx).  EH shape and
-    // mangling unchanged.
-    // B19R1: estReg alias dropped, register result
-    // below initialized straight from the volatile
-    // est param (same size 452, first diff +0xd:
-    // obj mov edi,[ebp+0xc] / mov esi,[ebp+8] ahead
-    // of mov ebx,ecx.  optimize("a",off) R14 was
-    // never tried without the alias layer; the alias
-    // copy is a plain register move the scheduler
-    // can sink below the param loads, while the
-    // volatile read feeding the result slot store
-    // sequences at the declaration).
-    // B19R8: result declared FIRST, before frameBuf/
-    // flag/saved* (R7 comma flag=0 in initializer inert:
-    // exact size 452, first diff +0xd, obj mov edi,
-    // [ebp+0xc] / mov esi,[ebp+8] / and flag,0 ahead of
-    // mov ebx,ecx; result-before-filter-temps R6, decl
-    // slot-order, barrier, volatile params/result,
-    // register param hints, optimize a/w-off all inert).
-    // Result was declared after six other locals; first
-    // declaration raises its allocator priority above
-    // the pCatch/pExcept homes so the volatile est read
-    // claims ebx before the edi/esi param loads, as in
-    // orig mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,
-    // [ebp+8] / mov [ebp-0x20],ebx. flag=0 is a plain
-    // statement after the declarations below. EH shape
-    // and mangling unchanged; slot-shift risk noted.
-    // B19R9: result as a frame-struct temp
-    // (CResult974D above), declared first and
-    // member-initialized from the volatile est
-    // (R8 result-declared-first inert: exact size
-    // 452, first diff +0xd, obj mov edi,[ebp+0xc]
-    // / mov esi,[ebp+8] ahead of mov ebx,ecx, rest
-    // of the span identical; decl order, barrier,
-    // volatile params/result, register param
-    // hints, comma chain, optimize a/w-off all
-    // inert).  A scalar register result's ebx
-    // claim is a free IR node the scheduler sinks
-    // below the edi/esi param loads; a struct
-    // temp's member store to its frame slot
-    // [ebp-0x20] is an address-taken aggregate
-    // write sequenced at the declaration, so the
-    // volatile est read (mov ebx,ecx) should
-    // claim ebx before mov edi,[ebp+0xc] / mov
-    // esi,[ebp+8] / mov [ebp-0x20],ebx as in orig.
-    // EH shape and mangling unchanged; risk slot
-    // reseat for the aggregate (then revert to
-    // the R8 scalar form, still 452).
-    // B19R11: result ctor-initialized from est
-    // (R10 register hint on est inert: exact size
-    // 452, first diff +0xd, obj mov edi,[ebp+0xc] /
-    // mov esi,[ebp+8] ahead of mov ebx,ecx; R9
-    // struct member store, R8 decl-first, barrier,
-    // volatile params/result, comma chain, slot-
-    // order decls, optimize a/w-off all inert).
-    // A member assignment is a free IR node the
-    // scheduler sinks below the param loads; a
-    // constructor call node is sequenced at the
-    // declaration like a real call, so the inlined
-    // est read should claim ebx (mov ebx,ecx)
-    // before mov edi,[ebp+0xc] / mov esi,[ebp+8] /
-    // mov [ebp-0x20],ebx as in orig.  Ctor is
-    // trivial with no dtor: no EH state/cleanup
-    // expected, size should stay 452; risk VC
-    // still sinks the inlined store (inert, then
-    // this prolog rotation is a scheduling wall)
-    // or the ctor introduces an EH state byte
-    // change in the scope table -- flag for CI.
-    // B19R12: ALL frame locals in one frame-struct
-    // temp (CFrame974D above), ctor-initialized from
-    // est (R11 single-member ctor result inert:
-    // exact size 452, first diff +0xd, obj mov edi,
-    // [ebp+0xc] / mov esi,[ebp+8] ahead of mov
-    // ebx,ecx, rest of span identical; R9 struct
-    // member store, decl order, barrier, volatile
-    // params/result, register hints incl. est R10,
-    // comma chain, optimize a/w-off all inert).
-    // Escalating the struct dose: result/flag/
-    // savedCatch/frameInfo/saved7c/saved80/frameBuf
-    // were separate locals whose slot stores are
-    // free IR nodes; as one address-taken aggregate
-    // (frameBuf address escapes to Helper004A165A)
-    // the ctor's result/flag stores sequence at the
-    // declaration as aggregate writes, so the
-    // volatile est read should claim ebx (mov
-    // ebx,ecx) before mov edi,[ebp+0xc] / mov esi,
-    // [ebp+8] / mov [ebp-0x20],ebx / and flag,0 as
-    // in orig.  Member order mirrors orig slots
-    // (frameBuf -0x50 .. result -0x20, EH gap
-    // preserved); ctor trivial/no dtor, EH shape
-    // and mangling unchanged.  Risks: aggregate
-    // reseats slots (then revert to R11 form, still
-    // 452) or ctor adds an EH state byte -- flag
-    // for CI; TU mates share only the /Os pragma.
-    // Upstream note: body is CRT frame.cpp
-    // CallCatchBlock (neighbors _CallCatchBlock2 /
-    // _CallSETranslator already lib:libcmt.lib
-    // adoptions), but this entry's ecx=handler /
-    // plain-ret convention matches no public
-    // _CallCatchBlock symbol I can verify, and it
-    // is absent from config/lib_matched.csv -- no
-    // adoption row proposed without a verified
-    // symbol name.
-    CFrame974D frame(est);
-    // B19R14: flag=0 as a plain statement after the
-    // frame declaration (R12 full frame struct
-    // overshot 452 -> 454 vs orig 452; the ctor-body
-    // flag store is the +2 candidate -- orig and
-    // flag,0 sits after the result slot store in
-    // the prolog sequence, not inside a ctor node).
-    // Expect -2 back to 452, prolog rotation kept.
-    // B20R2: flag &= 0, orig AND form (flag=0 as
-    // plain statement B19R14 inert, obj 454 vs
-    // orig 452; orig prolog and dword [ebp-0x48],0
-    // 83 65 b8 00, not a mov imm32 store). The
-    // read-modify-write spelling should emit the
-    // 4-byte AND instead of the longer store,
-    // -2 to 452, frame struct otherwise kept.
-    // B20R3: flag &= 0 moved into CFrame974D ctor above.
-    // Rounds 6-8 (flag-at-declaration, result-first
-    // assignment, estSaved copy) all scheduled the edi/esi
-    // param loads ahead of mov ebx,ecx (same size, first
-    // diff +0xd; rest of the 452 B span identical).  Orig
-    // mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] /
-    // mov [ebp-0x20],ebx: the establisher claims ebx before
-    // the param loads.  Round 9: result declared first and
-    // initialized from est at the declaration, so the
-    // ebx claim is tied to the first local's initializer
-    // instead of a later assignment statement.
-    // Batch 18: volatile est param (mangling RAX) +
-    // register result alias -- the volatile read claims
-    // EBX before the edi/esi param loads (orig mov EBX,ECX
-    // / mov EDI,[EBP+0xc] / mov ESI,[EBP+8]; R9 obj loaded
-    // edi/esi first, same size, first diff +0xd).
-    // B18R4: comma-sequenced alias assignments in one
-    // statement (volatile params R3 still scheduled
-    // edi/esi param loads ahead of mov ebx,ecx, 457/452).
-    // Separate declarations are independent IR nodes the
-    // scheduler reorders; a comma chain sequences the est
-    // read first, so mov ebx,ecx precedes mov edi,[ebp+0xc]
-    // / mov esi,[ebp+8] as in orig.  Mangling unchanged.
-    // B18R5: initializer-at-declaration in orig order
-    // (comma chain R4, volatile params R3 still loaded
-    // edi/esi before mov ebx,ecx, 457/452).  Declaration
-    // initializers sequence in declaration order, so
-    // mov ebx,ecx (result=est) precedes mov edi,[ebp+0xc]
-    // / mov esi,[ebp+8].  Mangling unchanged.
-    // B19R12: flag/saved80/saved7c/frameInfo/
-    // savedCatch declarations removed -- now
-    // CFrame974D members (see frame above).
-    // B19R6: result declared before the filter temps
-    // excFlag/excTmp (orig mov ebx,ecx / mov edi,
-    // [ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx;
-    // R5 plain /Os exact size 452 with edi/esi param
-    // loads scheduled ahead of mov ebx,ecx -- every
-    // in-body layer tried: barrier, volatile params/
-    // result, register param hints, slot-order decls,
-    // comma chain, optimize a/w-off, /Ot.  Result was
-    // the last local declared, after the two filter
-    // temps; declaring it before them raises its
-    // allocator priority so the ebx claim sequences
-    // before the edi/esi loads.  Slot-order decls for
-    // the frame locals above are unchanged; EH shape
-    // and mangling unchanged).
-    // B18R8: initializer on the result declaration in
-    // the R7 slot-order declarations (R7 assignment form
-    // same-size, edi/esi loads still ahead of mov
-    // ebx,ecx; R5 initializers were in orig order, not
-    // slot order).  The initializer sequences the est
-    // read at the declaration point, before flag/saved
-    // Catch, so mov ebx,ecx precedes the param loads.
-    // B19R4: volatile result REVERTED to register
-    // result (volatile R3 overshot 452->454 vs orig
-    // 452) and the _ReadWriteBarrier dropped with
-    // it (barrier inert since B18R9 in every form;
-    // volatile slot store + barrier sequenced an
-    // extra reload). Register result + no barrier +
-    // no param register hints is the untested
-    // combination for orig mov ebx,ecx before mov
-    // edi,[ebp+0xc] / mov esi,[ebp+8]. EH shape
-    // unchanged; mangling unchanged.
-    // B19R7: flag=0 sequenced inside the result
-    // initializer as a comma (R6 result-before-
-    // filter-temps inert: exact size 452, first
-    // diff +0xd, obj mov edi,[ebp+0xc] / mov esi,
-    // [ebp+8] ahead of mov ebx,ecx; decl order,
-    // barrier, volatile params/result, register
-    // param hints, optimize a/w-off all inert).
-    // The standalone flag=0 store was a free IR
-    // node the scheduler could float; folding it
-    // into the initializer ties the volatile est
-    // read to the first sequenced statement of
-    // the prolog block, so mov ebx,ecx should
-    // precede the edi/esi param loads as in orig
-    // (mov ebx,ecx / mov edi,[ebp+0xc] / mov
-    // esi,[ebp+8] / mov [ebp-0x20],ebx).  EH
-    // shape, slots and mangling unchanged.
-    // B20R4: excTmp declared before excFlag
-    // (flag&=0 in ctor B20R3, obj 454 vs orig
-    // 452). Declaration order is slot/seating
-    // order; swapping the two EH locals may
-    // drop the +2 prolog/slot traffic.
+    // B20 dose (see CFrameInfo974D note above): scalar
+    // locals in authentic CRT declaration/slot order --
+    // result [ebp-0x20], savedCatch -0x38, frameInfo
+    // -0x3c, saved7c -0x40, saved80 -0x44, flag -0x48,
+    // frameBuf -0x50; filter temps excTmp/excFlag
+    // declared after result.  saved80 is int (authentic
+    // _curcontext/savedDepth), not void*.  flag = 0 is
+    // a plain statement after result = est: with est
+    // back in ecx/ebx (no zero register live) /Os
+    // should encode orig and dword [ebp-0x48],0.
+    // Mangling unchanged
+    // (?Func004A974D@@YAPAXRAXPAXPAUCExcept36@@1H11H@Z);
+    // EH shape unchanged.  Expect frame push 0x40 and
+    // 452 B span restored; prolog rotation (orig mov
+    // ebx,ecx before mov edi,[ebp+0xc] / mov
+    // esi,[ebp+8]) is the open question for CI.
+    register void *result = est;
     CExcept36 *excTmp;
     int excFlag;
-    // B19R12: flag=0 now in CFrame974D ctor above.
-    frame.savedCatch = *(void **)((char *)pCatch - 4);
-    frame.frameInfo =
-        Helper004A165A(frame.frameBuf, pExcept->m_18);
-    frame.saved7c = Helper004A577D()->m_7c;
-    frame.saved80 = Helper004A577D()->m_80;
+    void *savedCatch;
+    void *frameInfo;
+    void *saved7c;
+    int saved80;
+    int flag;
+    CFrameInfo974D frameBuf;
+    flag = 0;
+    savedCatch = *(void **)((char *)pCatch - 4);
+    frameInfo =
+        Helper004A165A((void *)&frameBuf, pExcept->m_18);
+    saved7c = Helper004A577D()->m_7c;
+    saved80 = (int)Helper004A577D()->m_80;
     Helper004A577D()->m_7c = pExcept;
     Helper004A577D()->m_80 = (void *)a;
     __try {
         __try {
-            frame.result =
-                Helper004A16EF(pCatch, b, frame.result, c, d);
+            result =
+                Helper004A16EF(pCatch, b, result, c, d);
         } __except ((excTmp = ((CExcPtrs36 *)_exception_info())->m_0)
                         ->m_0 == (int)0xe06d7363 &&
                     excTmp->m_10 == 3 &&
@@ -1770,22 +1559,22 @@ __declspec(noinline) static void *Func004A974D(
             }
             Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,
                          state);
-            frame.result = 0;
+            result = 0;
         }
     } __finally {
-        *(void **)((char *)pCatch - 4) = frame.savedCatch;
-        Helper004A16A3(frame.frameInfo);
-        Helper004A577D()->m_7c = frame.saved7c;
-        Helper004A577D()->m_80 = frame.saved80;
+        *(void **)((char *)pCatch - 4) = savedCatch;
+        Helper004A16A3(frameInfo);
+        Helper004A577D()->m_7c = saved7c;
+        Helper004A577D()->m_80 = (void *)saved80;
         if (pExcept->m_0 == (int)0xe06d7363 && pExcept->m_10 == 3 &&
             (pExcept->m_14 == 0x19930520 ||
              pExcept->m_14 == 0x19930521) &&
-            frame.flag == 0 && frame.result != 0 &&
+            flag == 0 && result != 0 &&
             Helper004A1682(pExcept->m_18)) {
             Helper004A96E9(pExcept, Helper004A17F2());
         }
     }
-    return frame.result;
+    return result;
 }
 #pragma optimize("a", on)
 

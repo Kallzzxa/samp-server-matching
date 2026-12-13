@@ -229,9 +229,13 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
         register unsigned int historySize = dictSize + 1;
         EU424(p, 0x20) = a4;
         EU424(p, 0x54) = 0;
-        unsigned int numProbs;
+        // B20R6: upstream hashSizeSum branch var
+        // (orig eax=numProbs/inc/hashSizeSum, edi=
+        // dict, ebp=a4; separate numProbs local took
+        // ecx with dict/a4 swapped, -1 byte).
+        unsigned int hashSizeSum;
         if (numHashBytes == 2) {
-            numProbs = 0xffff;
+            hashSizeSum = 0xffff;
         } else {
             unsigned int v = dictSize - 1;
             v |= v >> 1;
@@ -245,10 +249,10 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
                 else
                     v >>= 1;
             }
-            numProbs = v;
+            hashSizeSum = v;
         }
-        EU424(p, 0x2c) = numProbs;
-        numProbs++;
+        EU424(p, 0x2c) = hashSizeSum;
+        hashSizeSum++;
         // Round 2: sequential independent adds (original
         // add [p+0x54] forms, no folded constants).
         if (numHashBytes > 2)
@@ -266,7 +270,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
         // B20R4: upstream hashSizeSum/newSize separate
         // locals (orig eax=hashSizeSum kept, lea edi,
         // [ecx+eax]=newSize; mutated total folded in place).
-        unsigned int hashSizeSum = numProbs + EU424(p, 0x54);
+        hashSizeSum += EU424(p, 0x54);
         EU424(p, 0x50) = dictSize;
         EU424(p, 0x58) = hashSizeSum;
         EU424(p, 0x18) = historySize;
@@ -524,10 +528,13 @@ __declspec(noinline) unsigned int *Func0048AEB0(
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
-            // Batch 17 R3: pb[len] index form (orig unrolls two
-            // iterations, then pointer loop with neg-delta).
-            while (++len != lenLimit && cur[len] == pb[len])
-                ;
+            // B20R6: break-form len loop, twin of
+            // 48b030 B20R5 (orig unrolls two len
+            // steps then pointer loop, shared zero
+            // exit; && form obj -42 bytes).
+            while (++len != lenLimit)
+                if (cur[len] != pb[len])
+                    break;
             if (matchMinLen < len) {
                 // B20R5: upstream *distances++ writes
                 // (orig edi=[distances slot], [edi]=len,
@@ -710,7 +717,11 @@ __declspec(noinline) void Func0048B030(
     // drops the volatile home keeping ptr0's slot
     // reuse, -3; mangling unchanged).
     for (;;) {
-        register unsigned int delta = pos - matchPos;
+        // B20R6: plain delta on B20R3 skeleton
+        // (orig frame sub 0xc, eax=delta, ptr0 over
+        // matchPos slot, shared zero exit; register
+        // delta frame sub 0x10, obj -11).
+        unsigned int delta = pos - matchPos;
         unsigned int cyclicPos;
         unsigned int *pair;
         const unsigned char *pb;
@@ -962,9 +973,15 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
                 // m_4, ecx=m_8, inc ebx/edi/edx, eax=
                 // edx cmp ecx; cbp-first rotated to
                 // eax=m_4/edi=m_14/edx=m_0, -8 total).
-                unsigned int cpos = p->m_4;
+                // B20R6: advance locals in orig decl
+                // order cbp/ccur/cpos/clim both tails
+                // (orig ebx=m_14, edi=m_0, edx=m_4,
+                // ecx=m_8 duplicated; cpos-first +
+                // field-increment second tail rotated
+                // eax/edi/edx, obj -18).
                 unsigned int cbp = p->m_14;
                 unsigned char *ccur = p->m_0;
+                unsigned int cpos = p->m_4;
                 unsigned int clim = p->m_8;
                 cbp++;
                 ccur++;
@@ -991,10 +1008,20 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // one copy.  Source-distinct MovePos form at
     // this exit should emit the second tail as
     // orig duplicates it, +25).
-    p->m_14++;
-    p->m_0++;
-    if (++p->m_4 == p->m_8)
-        Helper0048AD70_424(p);
+    {
+        unsigned int cbp = p->m_14;
+        unsigned char *ccur = p->m_0;
+        unsigned int cpos = p->m_4;
+        unsigned int clim = p->m_8;
+        cbp++;
+        ccur++;
+        cpos++;
+        p->m_14 = cbp;
+        p->m_0 = ccur;
+        p->m_4 = cpos;
+        if (cpos == clim)
+            Helper0048AD70_424(p);
+    }
     return count;
 }
 
@@ -1060,8 +1087,12 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     // copy and ebx,0xffff after delta2; masked-at-
     // calc hash2/hash3 was the emulation form).
     // Twin 48b560 gets decl-order dose instead.
+    // B20R6: masked-at-calc HASH4 form, twin of
+    // 48b560 (orig ebp=hash2 slot, ebx=hash3,
+    // edi=pos, frame sub 0x10; unmasked copies
+    // masked late B20R5 frame sub 0x14, obj -3).
     hashValue = p->m_60[cur[0]] ^ cur[1];
-    hash2Value = hashValue;
+    hash2Value = hashValue & 0x3ff;
     // B19R8: hash2Value spill early, before pos
     // (orig ebp=hash2 spilled to its slot, ebx=
     // hash3, edi=pos mid-hash, edx=delta2; no
@@ -1069,7 +1100,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     // spill was +16 in R6).
     pos = p->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
-    hash3Value = hashValue;
+    hash3Value = hashValue & 0xffff;
     // Batch 18 R6: delta3 spill only, hash2Value
     // plain (both spills overshot +20 vs orig, was
     // +7 with neither; orig delta3 slot reloaded for
@@ -1085,8 +1116,6 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     // the matchPos spill overshot the slot traffic).
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= p->m_2c;
-    hash2Value &= 0x3ff; /* B20R5 mask copies late */
-    hash3Value &= 0xffff;
     // B19R9: hashValue spill after the mask, as in
     // twin 0x48b560 (orig prefix byte-identical to
     // b560: ebp=hash2 slot, ebx=hash3, edi=pos,
@@ -1269,8 +1298,13 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     // store and the Spec2 call; volatile matchPos
     // reloaded on every use).
     unsigned int matchPos;
-    unsigned int delta2;
+    // B20R6: pos declared before delta2/delta3
+    // (orig edi=pos mid-hash, ebx=hash3, delta3
+    // slot, frame sub 0x10; pos declared between
+    // deltas spilled pos+hash3, frame sub 0x14,
+    // obj +3).
     unsigned int pos;
+    unsigned int delta2;
     unsigned int delta3;
     unsigned int count;
     unsigned int len;

@@ -655,9 +655,11 @@ void Func00497EF0(CRpc44A *arg)
         // lea ecx,[esp+0x20] distinct from version/serial
         // esp+0x10; union-int B20R4 still shared/merged).
         // Pad overlaps dead slots, lea disp8 unchanged.
-        struct { char pad[16]; unsigned char b; } reason;
-        reason.b = 2;
-        bsOut.Write((char *)&reason.b, 8, 1);
+        // B20R6: name site WriteByte member like
+        // version/serial (B20R5 padded-struct reason at
+        // obj 1106 vs orig 1089; member shape was the
+        // 1094-era form, shared lea/call tail).
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(2);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -904,9 +906,12 @@ void Func00498340(CRpc44A *arg)
     // pid16 live range may pin id to edi, in-place
     // was only tried on the fresh-pid frame B18R12).
     id = (unsigned short)id;
-    if (filter->Method0046B200((unsigned short)id, f.buf)) {
+    // B20R6: no casts at uses (id already truncated in
+    // place above; obj re-truncated movzx eax,di/movzx
+    // edi,ax, +3 = whole delta; orig movzx esi,si once).
+    if (filter->Method0046B200(id, f.buf)) {
         if (f.gamemode) {
-            f.gamemode->Method0046DE60((unsigned short)id, f.buf);
+            f.gamemode->Method0046DE60(id, f.buf);
         } else {
             player->Method00484EB0(f.buf, f.len);
         }
@@ -1307,7 +1312,11 @@ void Func00499090(CRpc44A *arg)
     // the loop (reloaded only after the Write calls, not on
     // the skip path); as a struct member it reloaded every
     // iteration (+6). Final write temp reuses its dead slot.
-    int highest;
+    // B20R6: highest born by initializer at the tick
+    // call below, after id (orig id=ebx/tick=ebp; obj
+    // swapped at exact size through decl/hint/identity/
+    // split/claimant doses -- top-scope highest competed
+    // for a callee-saved pick from entry).
     struct {
         int x;
     } v;
@@ -1402,7 +1411,7 @@ void Func00499090(CRpc44A *arg)
     // merging tick/highest live ranges changes the
     // allocator weights so id may take sender's dead
     // ebx and tick/i ebp. No size change expected.
-    highest = g_004FC43844A->Method004933A0();
+    int highest = g_004FC43844A->Method004933A0(); // B20R6
     // B20R3: B20R2 plain-id combo still frame +4
     // (sub 0x130 vs orig 0x12c, first diff bytes).
     // Drop the separate id16 live range (split was
@@ -2454,7 +2463,10 @@ void CUnk0049DFC044C::Wrap(int playerid)
             int x;
             unsigned short w;
         };
-        CByte44C b;
+        // B20R6: no frame b member (obj frame +4, x/bs
+        // slots +4 vs orig; body writes via helper temps,
+        // so dead frame x/b plus temp slots = one extra
+        // word -- byte temp should take the b slot).
         CBit44C bs;
         // Batch 18 R7: member WriteShort (orig xor reg/
         // mov reg16/dword store at x for all three
@@ -3391,12 +3403,12 @@ void *Func004A103544C(void *p, unsigned int size)
                 // that guard had no EH object beside it;
                 // here the guard is scoped exactly over
                 // the old __try body.) Expected toward 412.
-                {
-                struct CLockGuard44C {
-                    CLockGuard44C() { Helper004A3A6F44C(4); }
-                    ~CLockGuard44C() { Helper004A39BA44C(4); }
-                } lockGuard;
-                {
+                // B20R6: authentic CRT _lock/__try/__finally
+                // (B19R14 RAII guard collapsed EH: obj 367
+                // vs orig 412, no SEH prolog; __try form was
+                // 425, orig outlined funclet 0x4a119d).
+                Helper004A3A6F44C(4);
+                __try {
                     block = Helper004A487B44C(p);
                     if (block) {
                         if (size <= g_0051C92044C) {
@@ -3433,8 +3445,9 @@ void *Func004A103544C(void *p, unsigned int size)
                             Helper004A48A644C(block, p);
                         }
                     }
+                } __finally {
+                    Helper004A39BA44C(4); // B20R6: unlock in __finally, before if(!block) as orig
                 }
-                } // B19R14: lockGuard dtor unlocks here, before if(!block) as orig
                 if (!block) {
                     if (!size) {
                         size = 1;
@@ -3607,7 +3620,7 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     __try {
         pw = (unsigned short *)_alloca(pwBytes);
         memset(pw, 0, pwBytes);
-    } __except (_exception_code() == 0xc00000fdUL ? 1 : 0) { // B19R14: obj 457 vs orig 434 (+23 = orig outlined filter/handler gap 0x17 exactly, body exact-size). R9 plain real filter grew to 473 (branch-form filter funclet); explicit ternary may emit setcc-form filter closer to orig 23-byte gap. __except(1) was 457.
+    } __except (1) { // B20R6: revert B19R14 ternary filter (obj 473 vs orig 434; __except(1) was 457, body exact-size, remaining +23 outlined-funclet gap)
         pw = 0;
         Helper004AB99944D();
     }
@@ -3854,16 +3867,16 @@ int Func004AFD1644D(int sig)
     // (+~25 bytes) and different register picks.
     switch (sig) {
     case 22:
-        handler = g_0051C6B844D;
-        slot = &g_0051C6B844D;
+        slot = &g_0051C6B844D; // B20R6: slot born as address, handler deref (orig mov esi,addr/mov edi,[addr]; obj handler=ebx/slot=edi)
+        handler = *slot;
         goto globalTail; // B19R14: merged tail, see above
     case 21:
-        handler = g_0051C6B444D;
-        slot = &g_0051C6B444D;
+        slot = &g_0051C6B444D; // B20R6: slot born as address, handler deref (orig mov esi,addr/mov edi,[addr]; obj handler=ebx/slot=edi)
+        handler = *slot;
         goto globalTail; // B19R14: merged tail, see above
     case 15:
-        handler = g_0051C6BC44D;
-        slot = &g_0051C6BC44D;
+        slot = &g_0051C6BC44D; // B20R6: slot born as address, handler deref (orig mov esi,addr/mov edi,[addr]; obj handler=ebx/slot=edi)
+        handler = *slot;
         goto globalTail; // B19R14: merged tail, see above
     case 4:
     case 8:
@@ -3878,8 +3891,8 @@ int Func004AFD1644D(int sig)
         handler = *slot;
         break;
     case 2:
-        handler = g_0051C6B044D;
-        slot = &g_0051C6B044D;
+        slot = &g_0051C6B044D; // B20R6: slot born as address, handler deref (orig mov esi,addr/mov edi,[addr]; obj handler=ebx/slot=edi)
+        handler = *slot;
         goto globalTail; // B19R14: merged tail, see above
     default:
         return -1;
@@ -3964,7 +3977,10 @@ int Func004AC85344D(int type, const char *src, int len,
     // Batch 18 R6: converted born at entry (orig xor esi
     // zero reg is converted, also storing result/alloc;
     // ansi-block local took a slot instead).
-    char *converted = 0;
+    // B20R6: register converted (obj extra home slot
+    // [ebp-0x20] store, frame 0x20 vs orig 0x1c;
+    // orig converted=esi register-only).
+    register char *converted = 0;
     if (!g_0051C60C44D) {
         unsigned short probe;
         // Batch 18 R8: named one (orig xor edi/inc edi,
@@ -4506,7 +4522,7 @@ int Func004A2D1C44D(CWinLoc44D *volatile loc, volatile int type,
             fr.allocFlag = 0;
             __try {
                 fr.buf = (char *)_alloca(fr.len);
-            } __except (_exception_code() == 0xc00000fdUL) {
+            } __except (1) { // B20R6: constant filter (obj +10, in-body filter cmp/sete vs orig outlined; ac853/aee74 __except(1) precedent)
                 fr.buf = 0;
                 Helper004AB99944D();
             }
@@ -4923,16 +4939,17 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // orig depth and drops digits to orig slot even
     // if the cookie still does not emit; disp8 sizes
     // unchanged, expected slot-exact prefix.
-    struct {
-        int pad[2];
-        wchar_t m[13];
-    } digitsS;
+    // B20R6: plain char digits[33] (B20R5 pad struct
+    // eliminated, frame stayed 0x54 vs orig 0x5c, digits
+    // high; address-taken plain array cannot eliminate,
+    // +7 frame toward orig slot depth; logic caps 25).
+    char digitsBuf[33];
     // B19R14: no digits pointer local (orig lea
     // esi,[ebp-0x30] straight into pd/savedPd; the
     // digits local took a slot/register and compressed
     // the frame to 0x54 vs orig 0x5c, digits ebp-0x20
     // vs orig ebp-0x30). Cast at the four use sites.
-#define digits44d ((char *)digitsS.m) // B20R2: struct-wrapped, see above
+#define digits44d (digitsBuf) // B20R6: plain array, see above
     struct {
         CLd12_44D ld;
     } fr;

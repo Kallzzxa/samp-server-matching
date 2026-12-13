@@ -1341,9 +1341,17 @@ struct CUnk00487730 {
     // as did z/x/y in B19R12 -- z/y/x is the untried
     // permutation, claimant order should seat z in
     // ecx by first store use).
-    __forceinline void Copy00487730(register int z,
-                                    register int y,
-                                    register int x)
+    // B20R6: y/x/z parameter order (orig loads
+    // z/x/y into ECX/EDX/EAX, z pair, push 0/mov
+    // ecx,esi, x/y dest-grouped; z/y/x register
+    // params + source-grouped stores B20R5 still
+    // colored z=EAX/y=EDI, exact size -- right-to-
+    // left arg evaluation of a y/x/z call loads
+    // z, then x, then y, matching orig load order;
+    // this permutation was untried).
+    __forceinline void Copy00487730(register int y,
+                                    register int x,
+                                    register int z)
     {
         // B20R5: x/y stores source-grouped (x pair,
         // then y pair) instead of dest-grouped
@@ -1489,8 +1497,8 @@ void CUnk00487730::Wrap()
         // z=ecx, and the mid-sequence call should seat
         // its arg setup between the pairs; named
         // locals/struct copy/frame temp all rotated).
-        Copy00487730(m_2ff3.m_8, m_2ff3.m_4,
-                     m_2ff3.m_0); // B20R4: z/y/x, above
+        Copy00487730(m_2ff3.m_4, m_2ff3.m_0,
+                     m_2ff3.m_8); // B20R6: y/x/z, above
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
         // for Method00484290 hoists between the z pair and
@@ -1708,6 +1716,16 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // cmp/load, 228 vs 224).
     CVeh00483AA0 *obj =
         (CVeh00483AA0 *)pool.Get((unsigned short)id, uid);
+    // B20R6: pid split decl/assign around the flag
+    // block, plain ushort (orig xor ecx/mov cx,pid/
+    // push ecx/mov ecx,ebp/push ebx, site 2 movzx
+    // eax,pid/push eax/mov ecx,ebx/push edi; volatile
+    // pid ref B20R4 + register uid B20R5 still pushed
+    // ebx/edi ahead of mov ecx at +0x94/+0xd1, exact
+    // size -- split live range should seat pid in ecx
+    // and its push ahead of mov ecx,this at both
+    // sites, no volatile over-pin).
+    unsigned short pid;
     if (flag) {
         // Batch 18 R14: threshold inlined into the compare
         // (orig fld/fmul, arg loads interleaved, fstp to
@@ -1791,8 +1809,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // should pin the xor/mov16 in ecx and its push
     // ahead of mov ecx,pool, and the shared claimant
     // should seat site 2's mov ecx between pushes).
-    volatile unsigned short &pid = m_2d53;
-    pool.Method00467860U(id, pid); // B20R4: volatile pid ref
+    pid = m_2d53; // B20R6: split assign, above
+    pool.Method00467860U(id, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -1863,7 +1881,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // seat mov ecx,ebx between the pushes).
         (*(CSub00483AA0A *)subA)
             .Method0046ECA0U((unsigned short)uid,
-                             pid); // B20R4: pid ref, above
+                             pid); // B20R6: split pid, above
     }
 }
 
@@ -2663,7 +2681,15 @@ struct CMap00483490 {
         // -- pre-guard node should hoist mov edi,ebp
         // between cmp and jne, named right should
         // color edx; same size expected here).
-        CNode00482A60 *node = root; // B19R11: above
+        // B20R6: register node (orig head load mov
+        // ecx,[esi+4]/mov ebp,[ecx+4], right load mov
+        // edx,[edi+8]/push edx, sret lea eax, head
+        // free mov ecx,[esi+4]/push ecx; volatile
+        // head/right loads B20R5 still colored EAX at
+        // +0x68/+0x75, exact size -- register node
+        // claimant, inlined into ClearInline, should
+        // shift the short-lived loads off eax).
+        register CNode00482A60 *node = root;
         // Round 5: faithful Dinkumware _Tree::_Erase -- root and
         // working node both live (orig root in EBP pushed in the
         // prologue, working node in EDI, mov ebp,edi per round;
@@ -3284,7 +3310,14 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // vs 208 pushed ebp there; R12 register self
     // claimed ebp at entry -- plain reference was
     // untried, id/str keep their register hints).
-    CUnk00487E90 &self = *this; // B19R14: plain, above
+    // B20R6: self reference dropped, member form
+    // below (orig push ebx/esi only, id=ESI, ebp/edi
+    // pushed after the scan, elem=ECX computed after
+    // the calloc; plain self + plain id B20R5 still
+    // pushed ebp at +0x1 and hoisted elem ahead of
+    // the calloc, 209 vs 208 -- removing the self
+    // claimant on the plain-id/no-str shape should
+    // seat id=esi and sink ebp past the scan).
     // B20R2: idx declared at its assignment after the
     // calloc below (orig push ebx/esi, ebp pushed
     // only after the scan loop for the widened id;
@@ -3299,7 +3332,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // removing the claimant should sink ebp).
     unsigned short id = 0;
     while (id < 1024) {
-        if (!self.m_8400[id]) { // B19R12: self above
+        if (!m_8400[id]) { // B20R6: member form, above
             break;
         }
         id++;
@@ -3369,7 +3402,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // return, so its push should sink there).
     unsigned int idx = (unsigned int)id; // B20R2: above
     CElem00487E90 &elem = *(CElem00487E90 *)(
-        (char *)&self + idx * 0x21); // B19R12: self
+        (char *)this + idx * 0x21); // B20R6: above
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
@@ -3424,8 +3457,8 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     elem.m_19 = -1;
     elem.m_1d = fv;
     elem.m_1f = gv;
-    self.m_8400[idx] = 1; // B19R12: self above
-    self.Method00487CE0(id); // B19R12: self above
+    m_8400[idx] = 1; // B20R6: member form, above
+    Method00487CE0(id); // B20R6: member form, above
     return id;
 }
 
@@ -3834,17 +3867,23 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c,
     // stores a, load/store e, cmp d/sete/inc al, stores
     // c from ECX, loads f, pop esi, then the byte/f
     // stores; direct field stores in R9 were 199 vs 197).
-    int av = a;
-    int cv = c;
-    m_1341 = av;
+    // B20R6: av/cv/ev/fv locals dropped, direct
+    // param stores in orig order below (orig loads
+    // a/c up front, stores a, load/store e, cmp
+    // d/sete/inc al, stores c from ECX, loads f,
+    // pop esi, byte/f stores; named locals on the
+    // split-str shape still loaded e/f early and
+    // cmp'd d in a register, 199 vs 197 -- direct
+    // stores should restore the scheduler's a/c
+    // preload and the memory cmp on d).
+    m_1341 = a;
     // Batch 18 R12: e loaded into a named local between
     // the a store and the e store (orig loads a/c up
     // front, stores a, loads e, stores e, cmp d/sete/inc
     // al, stores c from ECX, loads f, pop esi, then the
     // byte/f stores; direct m_1349 = e in R11 stayed
     // 199 vs 197).
-    int ev = e;
-    m_1349 = ev;
+    m_1349 = e; // B20R6: direct, above
     // Batch 18 R5: named flag local (orig cmp d/sete/inc
     // al, store c from ECX, load f into ECX, pop esi, then
     // 1351/1352/1353/f stores; R4 inline 1351 expression
@@ -3875,15 +3914,14 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c,
     // that was with the for-loop).
     unsigned char flag = (unsigned char)(d == 2);
     flag++;
-    m_1345 = cv;
+    m_1345 = c; // B20R6: direct, above
     // Batch 18 R11: f loaded into a named local after
     // the c store (orig cmp d/sete/inc al, store c from
     // ECX, load f into ECX, pop esi, then the
     // 1351/1352/1353/f stores; direct m_134d = f in R10
     // loaded f ahead of the byte stores, 199 vs 197).
-    int fv = f;
     m_1351 = flag;
     m_1352 = zero;
     m_1353 = zero;
-    m_134d = fv;
+    m_134d = f; // B20R6: direct, above
 }

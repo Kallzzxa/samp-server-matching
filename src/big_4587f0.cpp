@@ -705,14 +705,26 @@ bool CRakPeer::RunUpdateCycle()
     // ignores the hint at /O2, as with packetId.
     buffered = m_7f4.First(); // B19R6: upstream bcs local
     while (buffered) {
-        // Round 7 fresh lever (R6 register packetId inert,
-        // obj 4789 vs orig 4780): buffered-id local pointer.
-        // Orig lea ebx,[edi+0xd] at 0x4588bd and reuses ebx
-        // for the Send id copy, NotEqual this (0x458910)
-        // and Method00453950 id copy; close branch adds
-        // edi,0xd. Source re-derived &buffered->m_d at
-        // each use. Predicted -4..-9 if lea repeats go.
-        CId *bufferedId = &buffered->m_d;
+        /* B20R6: bufferedId local removed, outer remote
+         * reused (obj 4783 vs orig 4780, +3, frame 0x91c
+         * vs 0x914; tightest cluster is this loop head).
+         * The loop-top bufferedId local hoists lea ebx,
+         * [buffered+0xd] to obj +0xa5, before the time==0
+         * test/GetTimeUS call, and keeps ebx live across
+         * it; orig lea ebx,[edi+0xd] sits at +0xcd, after
+         * push time, inside the send branch only, and the
+         * close branch instead mutates the dead pointer
+         * (add edi,0xd at +0x181) -- the no-local shape,
+         * where VC CSEs &buffered->m_d within the send
+         * branch (Send copy, NotEqual this at +0x120,
+         * Method00453950 copy) but not across branches.
+         * Likewise the shadow CRemote *remote could claim
+         * its own home distinct from the top remote;
+         * upstream reuses the one remoteSystem variable.
+         * Predicted lea sinks to orig point, close-branch
+         * add shape, possible esi<->edi cascade (orig
+         * zero/time=esi, buffered=edi; obj swapped) and
+         * frame toward 0x914.  EH scopes unchanged. */
         if (!buffered->m_28) {
             if (time == 0)
                 time = Helper0044E970();
@@ -722,18 +734,18 @@ bool CRakPeer::RunUpdateCycle()
             callerDataAllocationUsed =
                 Method00453AC0(buffered->m_24, buffered->m_0,
                                buffered->m_4, buffered->m_8,
-                               buffered->m_c, *bufferedId,
+                               buffered->m_c, buffered->m_d,
                                buffered->m_13, 1, time);
             if (callerDataAllocationUsed == false)
                 Helper004A1368(buffered->m_24);
             if (buffered->m_14 &&
-                bufferedId->NotEqual(&g_004CAC3C)) {
-                CRemote *remote = Method00453950(*bufferedId, 1, 1);
+                buffered->m_d.NotEqual(&g_004CAC3C)) {
+                remote = Method00453950(buffered->m_d, 1, 1);
                 if (remote)
                     remote->m_cb0 = buffered->m_14;
             }
         } else {
-            Method004564D0(*bufferedId, 0, 1, buffered->m_c);
+            Method004564D0(buffered->m_d, 0, 1, buffered->m_c);
         }
         m_7f4.Advance();
         buffered = m_7f4.First();

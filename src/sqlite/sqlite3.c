@@ -61577,9 +61577,9 @@ case OP_OpenWrite: {
       goto abort_due_to_error;
     }
   }
-  if( pOp->p4type==P4_KEYINFO ){ /* B20R5 fork: nested assignment, nField load precedes ENC(p->db) */
-    u.aw.nField =
-        (u.aw.pKeyInfo = pOp->p4.pKeyInfo)->nField+1;
+  if( pOp->p4type==P4_KEYINFO ){ /* dose: local copy of pKeyInfo */
+    { KeyInfo *pKI = pOp->p4.pKeyInfo; u.aw.pKeyInfo = pKI;
+    u.aw.nField = pKI->nField+1; }
     u.aw.pKeyInfo->enc = ENC(p->db);
   }else if( pOp->p4type==P4_INT32 ){
     u.aw.nField = pOp->p4.i;
@@ -64635,7 +64635,7 @@ SQLITE_API int sqlite3_blob_open(
     rc = SQLITE_NOMEM;
     goto blob_open_out;
   }
-  do {
+  for(;;){ /* dose: for+break restructure, nAttempt test first */
     memset(pParse, 0, sizeof(Parse));
     pParse->db = db;
 
@@ -64778,7 +64778,7 @@ SQLITE_API int sqlite3_blob_open(
       zErr = sqlite3MPrintf(db, sqlite3_errmsg(db));
       v = 0;
     }
-  } while( rc==SQLITE_SCHEMA ? nAttempt<5 : 0 ); /* B20R5 fork: ternary condition form */
+    if( nAttempt>=5 || rc!=SQLITE_SCHEMA ) break; }
 
   if( rc==SQLITE_ROW ){
     /* The row-record has been opened successfully. Check that the
@@ -71453,9 +71453,9 @@ static void openStatTable(
 
   /* Open the sqlite_stat[12] tables for writing. */
   for(i=0; i<ArraySize(aTable); i++){
-    sqlite3VdbeAddOp3(v, OP_OpenWrite, iStatCur+i, aRoot[i], iDb), /* B20R5 fork: comma-merged calls */
+    sqlite3VdbeAddOp3(v, OP_OpenWrite, iStatCur+i, *(aRoot+i), iDb), /* dose: pointer-deref form */
       sqlite3VdbeChangeP4(v, -1, (char *)3, P4_INT32),
-      sqlite3VdbeChangeP5(v, aCreateTbl[i]);
+      sqlite3VdbeChangeP5(v, *(aCreateTbl+i));
   }
 }
 
@@ -91588,14 +91588,14 @@ SQLITE_PRIVATE void sqlite3Update(
     if( aRegIdx==0 ) goto update_cleanup;
   }
   for(j=0, pIdx=pTab->pIndex; pIdx; pIdx=pIdx->pNext, j++){
-    int reg;
+    int reg; Parse *pp = pParse; /* dose: local copy of pParse */
     if( chngRowid ){
       reg = pParse->nMem+1; pParse->nMem = reg; /* B20R5 fork: nMem update via reg temp */
     }else{
       reg = 0;
       for(i=0; i<pIdx->nColumn; i++){
         if( aXRef[pIdx->aiColumn[i]]>=0 ){
-          reg = ++pParse->nMem;
+          reg = ++pp->nMem;
           break;
         }
       }

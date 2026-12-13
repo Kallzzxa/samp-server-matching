@@ -644,8 +644,13 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     struct CFrame0047B650 {
         CByte0047B650 y;
     };
-    volatile CFrame0047B650 fr;
+    // B21: w declared before volatile fr (volatile fr
+    // + w-after seated w one slot below fr.y, orig y
+    // below w below bs; w-first was pre-volatile and
+    // stack-packed, volatile fr now keeps homes
+    // distinct so decl order should seat orig slots).
     unsigned short w;
+    volatile CFrame0047B650 fr;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write (R11 slot-store
     // helper: same size 211, first diff +0x39 lea
@@ -882,8 +887,13 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     struct CFrame0047B730 {
         CByte0047B730 y;
     };
-    volatile CFrame0047B730 fr;
+    // B21: w declared before volatile fr (volatile fr
+    // + w-after seated w one slot below fr.y, orig y
+    // below w below bs; w-first was pre-volatile and
+    // stack-packed, volatile fr now keeps homes
+    // distinct so decl order should seat orig slots).
     unsigned short w;
+    volatile CFrame0047B730 fr;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write, twin of 47b650
     // B19R12 (R11 slot-store helper same size 213,
@@ -1224,6 +1234,14 @@ int Func0047D7A0(void *amx,
     // +0x1c same size -- claimant order pool/par
     // should claim ebx/esi in the prologue in order).
     register CPool0047D7A0 *pool;
+    // B21: register flag split-declared before bs
+    // (flag split inside if(pool) B20R5: push esi
+    // shrink-wrapped into branch, lea ecx,[esp+8] vs
+    // orig push ebx/push esi/lea ecx,[esp+c]).
+    // Claimant order pool/flag ahead of bs may claim
+    // ebx/esi/edi in prologue order while params
+    // load sinks to first use after pool test.
+    register int flag;
     // B20R4: par alias dropped, register params used
     // directly (register params + par B19R14/B20R3
     // same size, diff at the params load; plain
@@ -1316,7 +1334,6 @@ int Func0047D7A0(void *amx,
         // claimant order flag/id/pool should claim
         // edi/esi/ebx in the prologue while the
         // params load sinks to first use here).
-        int flag;
         unsigned short id = (unsigned short)params->m_4;  // B19R9
         if (pool->Check(id)) {
         // B18R6: plain int flag, no register keyword
@@ -1739,8 +1756,13 @@ void CUnk00485DB0::Wrap(char *p)
         struct CFrame00485DB0 {
             CByte00485DB0 y;
         };
-        volatile CFrame00485DB0 fr;
+        // B21: w declared before volatile fr (volatile fr
+        // + w-after seated w one slot below fr.y, orig y
+        // below w below bs; w-first was pre-volatile and
+        // stack-packed, volatile fr now keeps homes
+        // distinct so decl order should seat orig slots).
         unsigned short w;
+        volatile CFrame00485DB0 fr;
         // B20R5: byte through a reference alias,
         // twin of 47b650 B20R5 (B20R4 pointer alias;
         // orig lea ecx,slot / push ecx / lea ecx,bs
@@ -2315,7 +2337,12 @@ int __fastcall Func0048966F(CUnk0048966F *self,
     // register/switch/guard form stayed 95 -- the +1
     // bound form may add the prologue byte that
     // shifts the head onto the 2-byte pad).
-    for (int i = 0; i < highest + 1; i++) {
+    // B21: bound back to i<=highest, guard-continue
+    // body kept (i<highest+1 + guards obj 97: mov
+    // eax,[edx+30d50]/lea edi,[eax+1], jle head, jl
+    // bottom vs orig edi=highest, jl guard, jle
+    // bottom; guard-continue on <= bound untried).
+    for (int i = 0; i <= highest; i++) {
         // B18R6: for(;;) with bottom break test
         // (do-while R4/R5 and for R3 obj 95 vs orig
         // 96). Orig edi=highest / xor esi / test edi
@@ -2625,8 +2652,11 @@ void CUnk0048A230::Wrap(int a1, int model)
         // / lea esi,[ecx+edi+b7]) is a new
         // allocation claimant that may seat slot
         // in esi and this in edi.  Expected 261.
-        unsigned char off =
-            g_table0048A230[(unsigned char)(model + 0x18)];  // B19R14
+        // B21: off local dropped, table load inlined
+        // into register slot init below (off B19R14
+        // pre-dates register+member slot B20R5; obj
+        // this=esi/slot=edi vs orig this=edi/slot=esi
+        // -- one fewer claimant may recolor slot).
         // B20R3: slot as reference to the m_b7 member
         // element (orig this=edi/slot=esi, lea esi,
         // [ecx+edi+b7]; member-array pointer in B20R2
@@ -2650,7 +2680,8 @@ void CUnk0048A230::Wrap(int a1, int model)
         // B20R2 was plain, reference B20R3 -- the
         // register+member combination is untried and
         // should claim esi for slot, edi for this).
-        register unsigned char *slot = &m_b7[off];
+        register unsigned char *slot =
+            &m_b7[g_table0048A230[(unsigned char)(model + 0x18)]];
         int idx = (unsigned char)(model + 0x18);  // B19R12: plain
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs

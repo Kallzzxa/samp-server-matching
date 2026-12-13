@@ -1533,7 +1533,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // from its slot load and free edi for index, letting
     // cnt claim ebp; vfound initialized from the zeroed
     // index register below kills the immediate store).
-    register int index; // B20R5: register index (pointer foundp R4; index claimant untried, orig edi=index with found slot-only/ebx cache)
+    int index;
     // B19R10: branch-local found -- volatile in the out
     // branch, plain in the else branch -- plus walking
     // *out store (R9 register cnt inert, obj 227 vs orig
@@ -1595,18 +1595,34 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // found in that slot; accesses may still
         // cache in ebx, targeting +10 over plain
         // without volatile's final reload.
-        int *foundp = (int *)&count; // B20R4: found via pointer local (ref alias R3, frame-struct 203, volatile 215 vs orig 213; pointer claimant homes slot [esp+0x18] with ebx cache, no final reload)
-        *foundp = index;
+        // B20R6: volatile found + register cached mirror
+        // (pointer-to-count-slot foundp + register index
+        // obj 209 vs orig 213: cnt seated ebx, found edi,
+        // index esi, out walked in its stack slot, ebp
+        // mere scratch -- one claimant short of orig
+        // ebx/ebp/esi/edi set.  Volatile found alone
+        // (R12) seated ebp=cnt/esi=out/edi=index at obj
+        // 215, excess = final slot reload; cached is
+        // the fourth claimant for ebx scratch, seeded
+        // from the zeroed index (xor ebx / slot store)
+        // and assigned cached=++found so the inc reload
+        // lands in ebx and the final mov [ebp],bx needs
+        // no reload, exactly orig.  Index plain again
+        // as in R12 seating).
+        volatile int found;
+        register int cached;
+        found = index;
+        cached = index;
         for (; index < m_8; ++index) {
             if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
-                if (*foundp < *cnt) {
+                if (found < *cnt) {
                     *out = m_33c[index].m_id;
                 }
                 ++out;
-                ++*foundp;
+                cached = ++found;
             }
         }
-        *cnt = (unsigned short)*foundp;
+        *cnt = (unsigned short)cached;
         return 0;
     } else {
         register int found;
@@ -2404,13 +2420,30 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // f3 inline volatile field gives orig
         // mov eax,[eax+0xc] / push eax, and the
         // ebp seat drops (-2 -> 174).
-        register int f3; // B20R5: single claimant on m_c field instead (register f0 R4; f3 claimant claims eax=[a2+0xc] live across id build, m_0 inline volatile gives edx=[a2], no ebp shuttle)
+        // B20R6: register claimant moved from f3 to the
+        // id dword, fields plain locals at their arg
+        // slots (register f3 obj 176 vs orig 174: push
+        // ebp shuttle, a6 in edi, a7 word in esi, vtable
+        // ebx, edx=[a2] first, eax=[a2+0xc] late.  Orig
+        // register set is edi shuttle / ebx=a6+bx word /
+        // esi vtable / edx=[a2] / eax=[a2+0xc]: a6 and
+        // its word share ebx/bx, freeing edi as shuttle.
+        // A register idd assigned at the id arg slot
+        // should claim ebx (word then reuses bx after
+        // the dword store), vtable falls to esi, shuttle
+        // to edi, and plain f0/f3 -- which seated the
+        // ebp shuttle only while a6/a7/vtable occupied
+        // edi/esi/ebx -- claim edx/eax mov+push, -2).
+        int f0;
+        int f3;
+        register unsigned int idd;
         return V21(*(volatile int *)&a1,
                    (f3 = ((CArg00451910 *)a2)->m_c),
-                   ((CArg00451910 *)a2)->m_0,
+                   (f0 = ((CArg00451910 *)a2)->m_0),
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30(a6, *(volatile unsigned short *)&a7),
+                   CId30((idd = a6),
+                         *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);
@@ -2465,10 +2498,17 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // too (orig eax shuttle, esi=a6 after the a11
         // push, edx=vtable, si=a7 word late; R10 obj
         // edi shuttle, ebx=vtable, edx=a5, eax=a7 early).
+        // B20R6: register idd claimant here too (see
+        // if-branch; orig eax shuttle, esi=a6/si word,
+        // edx vtable -- idd claiming a callee-saved reg
+        // with the word reusing its low half frees eax
+        // as shuttle and drops the ebp seat).
+        register unsigned int idd;
         return V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30(a6, *(volatile unsigned short *)&a7),
+                   CId30((idd = a6),
+                         *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);

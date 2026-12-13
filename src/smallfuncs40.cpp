@@ -143,7 +143,11 @@ void CUnk00466880::Wrap(int to)
     // to its slot and pushed ebx/edi late at the
     // loop entry, register self after bs R11 was
     // only tried without the frame struct).
-    register int i = 0;
+    // B21: unsigned-short i (orig xor ebp,ebp /
+    // xor esi,esi, cmp bp,1000, movzx esi,bp tail;
+    // int i with casts seated pool=ECX, push edi
+    // late at +0x56, every slot disp -4, obj -4).
+    register unsigned short i = 0;
     struct Frame40a {
         unsigned char b;
         char _pad40a[3];
@@ -731,27 +735,22 @@ void CUnk00467860::Wrap(int id, int to)
         // structs B20R2/R3 both landed x at esp+0xc
         // as the struct base shifted; volatile pads
         // force both pad slots to be allocated).
-        struct X40a {
-            // B20R5: three volatile pad words before
-            // plate x (orig tail stores/leas at dead
-            // pkt esp+0x10, trailer x3 esp+0xc; two
-            // volatile pads B20R4 still landed x low;
-            // third pad shifts x onto pkt if the
-            // struct base anchors at esp+4).
-            volatile int _pad40a[3];
-            int x;
-        } x40aS;
-        x40aS.x = strlen(elem->m_ce);
-        if (x40aS.x != 0) {
+        // B21: plain plate x local, pad struct dropped
+        // (orig frame 0x258, bs esp+0x14c, pkt esp+0x10;
+        // volatile pads B20R4/R5 forced allocation,
+        // frame 0x260 and every head disp shifted).
+        int x40aS;
+        x40aS = strlen(elem->m_ce);
+        if (x40aS != 0) {
         CBit40a bs2;
         // B18R8: int len (orig len=EBX full strlen,
         // byte store bl, movzx eax,bl for Write2;
         // B18R7 unsigned-char local was same-size).
         int len = strlen(elem->m_ce);
-        x40aS.x = id;
-        bs2.Write((char *)&x40aS.x, 16, 1);
-        *(unsigned char *)&x40aS.x = (unsigned char)len;
-        bs2.Write((char *)&x40aS.x, 8, 1);
+        x40aS = id;
+        bs2.Write((char *)&x40aS, 16, 1);
+        *(unsigned char *)&x40aS = (unsigned char)len;
+        bs2.Write((char *)&x40aS, 8, 1);
         bs2.Write2(elem->m_ce, (unsigned char)len);
         g_004FC438_40a->Send00493C10(g_sz004BB330_40a, &bs2, to, 2);
         }
@@ -1049,9 +1048,15 @@ void CUnk00468540::Process()
                     Helper004A0850_40b(m_7217, m_7217 + m_721b + 4,
                                        iTotalLen);
                 }
-                char *szLenField =
+                // B21: scan pointer is the helper result
+                // itself, += 0x10 in the arm (orig p=EAX
+                // c=CL, mov cl,[eax+0x10] before add
+                // eax,0x10; separate szLenField + derived
+                // p seated p=ECX c=AL, lea ecx,[eax+0x10]).
+                register char *p =
                     Helper00468C80_40b(m_7213, g_sz004BB578_40b);
-                if (szLenField) {
+                if (p) {
+                    p += 0x10;
                     // R5: literal szTmp[-1] after the p scan
                     // (orig lea edi,szTmp / mov cl,[edi-1];
                     // the R4 tmpLen local emitted a real
@@ -1066,7 +1071,6 @@ void CUnk00468540::Process()
                     // 0x10, p=EAX c=CL; named uchar c R8
                     // seated p=ECX c=AL, lea ecx,[eax+
                     // 0x10], obj +1 overall).
-                    register char *p = szLenField + 0x10;
                     while (*p && *p != '\n') {
                         p++;
                     }
@@ -1475,11 +1479,14 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         // w[i-16]/w[i-7]; s1-first + s1+s0 assoc
         // B20R2/R3 still differed at +0xae, same
         // size; named s0+s1 partial untried).
-        register unsigned int s0 = ROTR40B(x15, 7) ^
-                                   ROTR40B(x15, 18) ^ (x15 >> 3);
-        register unsigned int s1 = ROTR40B(x2, 17) ^
-                                   ROTR40B(x2, 19) ^ (x2 >> 10);
-        register unsigned int t40b = s0 + s1;
+        // B21: one t40b expression, s0 terms in orig
+        // evaluation order 18/7/>>3 before s1 17/19/>>10
+        // (orig s0 into EDI first, s1 into EAX, add
+        // edi,eax; separate s0/s1 locals through every
+        // decl/assoc dose scheduled s1 first into EDI).
+        register unsigned int t40b =
+            (ROTR40B(x15, 18) ^ ROTR40B(x15, 7) ^ (x15 >> 3)) +
+            (ROTR40B(x2, 17) ^ ROTR40B(x2, 19) ^ (x2 >> 10));
         // B20R3: sum associated s1+s0 first (orig
         // s0 into EDI, s1 into EAX, add eax,edi then
         // w[i-16]/w[i-7]; s1-declared-first B20R2
@@ -1568,7 +1575,11 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // alias (orig i=EAX, lea edi,[eax+esi] after
     // mov edx,ecx/shr; reference-first R5-R8 seated
     // i=EDX and hoisted the lea, same size).
-    unsigned int i = ctx->m_40;
+    // B21: register i with the volatile-n arms kept
+    // (orig i=EAX, lea edi after the length sub; plain
+    // i seated EDX with the lea hoisted, same size;
+    // register i was only tried pre-arm-shape B19R2).
+    register unsigned int i = ctx->m_40;
     CSha40b &c40b = *ctx;
     // B19R6: i assigned inside the index expression on
     // the reference alias (orig esi=ctx, eax=[esi+0x40],
@@ -2273,9 +2284,12 @@ void Func0046D3A0(char *out, int size, double val, int width,
     // sub esp, edi=out loaded before the prec=6
     // store, ebx=size after; p-after-prec B19R1 and
     // digit-ref B19R2 separately both +15).
-    p = out;
+    // B21: p assigned after the prec fix (orig prec
+    // loaded/tested before p=EDI=out, ebx=prec; p-first
+    // dropped the ebx prec load, obj +26).
     if (prec < 0)
         prec = 6;
+    p = out;
     // B18R7: size<3 jumps to the shared tail store
     // (orig jl to the final mov byte [edi],0 block;
     // separate early return duplicated the epilogue).
@@ -2466,8 +2480,12 @@ int Func0046D680(char *out, int size, int *fmt,
     // fmt=ECX, idx=EDI, zero=EBX; register idx R8
     // seated fmt=EBX/idx=ESI/zero=ECX, obj +20).
     int idx;
-    frame40c.maxparam = (unsigned int)params[0] >> 2;
+    // B21: remaining stored before maxparam (orig
+    // ecx=fmt, eax=size stored [ebp-4], cmp *fmt, then
+    // params[0]>>2; maxparam-first seated fmt=EBX and
+    // loaded params[0] before the size store, obj +20).
     frame40c.remaining = size;
+    frame40c.maxparam = (unsigned int)params[0] >> 2;
     idx = *paramidx;
     while ((char)*fmt) {
         if (frame40c.remaining <= 0)
@@ -2922,9 +2940,13 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     register int vz40c;
     register int vx40c;
     CVec40c vec;
-    vx40c = *(int *)&s->vec.m_0;
+    // B21: loads in orig order vz/vy/vx, stores kept
+    // (orig edx=[esi+0x10] ecx=[esi+0xc] before the
+    // vec stores; vx/vz/vy load order swapped the
+    // ecx/edx seats, obj +1).
     vz40c = *(int *)&s->vec.m_8;
     vy40c = *(int *)&s->vec.m_4;
+    vx40c = *(int *)&s->vec.m_0;
     *(int *)&vec.m_0 = vx40c;
     *(int *)&vec.m_8 = vz40c;
     *(int *)&vec.m_4 = vy40c;
@@ -3069,13 +3091,19 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     // disps esp+0x1c/0x20; plain int temps B20R4
     // swapped ecx/edx, disps -4, same size; register
     // temps untried in this function).
+    // B21: vz register temp like 0x470070 (orig
+    // ecx=[esi+8] edx=[esi+0xc], stores vec.m_4 then
+    // vec.m_0, push s->m_1c early; direct vec.m_8
+    // copy swapped ecx/edx and delayed the pushes).
     register int vy40c;
+    register int vz40c;
     register int vx40c;
     vx40c = *(int *)&s->vec.m_0;
     vy40c = *(int *)&s->vec.m_4;
+    vz40c = *(int *)&s->vec.m_8;
     *(int *)&vec.m_4 = vy40c;
     *(int *)&vec.m_0 = vx40c;
-    vec.m_8 = s->vec.m_8;
+    *(int *)&vec.m_8 = vz40c;
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
     // B18R14: unsigned-short id tests (orig test
@@ -3172,8 +3200,12 @@ int Func00474420(void *amx, int *volatile params)
     // big -0x440; plain locals R1-R11 slotted addr
     // ebp-0xc and rotated every disp, obj -1 with
     // volatile params reloads).
+    // B21: big as its own local after the scalar
+    // frame struct (orig mov ebp,esp / sub 0x440,
+    // scalars ebp-4..-0x40, big ebp-0x440; big inside
+    // the struct gave lea ebp,[esp-0x70] / sub 0x444
+    // and params at ebp+0x7c, obj +17).
     struct Frame40c {
-        int big[0x100];
         void *arr;
         int idx;
         int sz;
@@ -3191,6 +3223,7 @@ int Func00474420(void *amx, int *volatile params)
         int addr;
         CUnk0046F910 *target;
     } frame40c;
+    int big40c[0x100];
 #define target frame40c.target
 #define addr frame40c.addr
 #define count frame40c.count
@@ -3369,7 +3402,7 @@ int Func00474420(void *amx, int *volatile params)
         // to a fill; pointer-increment stores were
         // +27 with the frame, indexed volatile
         // pointer untried).
-        volatile int *zp40c = frame40c.big;
+        volatile int *zp40c = big40c;
         zp40c[0] = 0;
         zp40c[1] = 0;
         zp40c[2] = 0;
@@ -3395,7 +3428,7 @@ int Func00474420(void *amx, int *volatile params)
         // B19R2 was -1).
         count = 0;
         if (fl) {
-            addrPtr = frame40c.big;
+            addrPtr = big40c;
             param = &params[fl + 3];
             len = fl;
             // B19R5: fl itself is the loop index
@@ -3451,7 +3484,7 @@ int Func00474420(void *amx, int *volatile params)
         }
         Helper00401C90_40c(target, &result, idx);
         while (count)
-            Helper004031B0_40c(target, frame40c.big[--count]);
+            Helper004031B0_40c(target, big40c[--count]);
     } while (++addr < 16);
     return result;
 }
@@ -3654,8 +3687,12 @@ int Func004747D0_40d(void *amx, int *params)
     // formatLen=EDI; plain locals R1-R11 slotted
     // cell ebp-4/len -0x18/name -8 and gave
     // formatLen a slot, obj -21).
+    // B21: big as its own local after the scalar
+    // frame struct (orig mov ebp,esp / sub 0x430,
+    // scalars ebp-4..-0x30, big ebp-0x430; big inside
+    // the struct gave lea ebp,[esp-0x70] / sub 0x434
+    // and params at ebp+0x7c, obj +3).
     struct Frame40d {
-        int big[0x100];
         int len2;
         int idx;
         int len3;
@@ -3669,6 +3706,7 @@ int Func004747D0_40d(void *amx, int *params)
         int cell;
         char *name;
     } frame40d;
+    int big40d[0x100];
 #define name frame40d.name
 #define cell frame40d.cell
 #define len frame40d.len
@@ -3821,21 +3859,21 @@ int Func004747D0_40d(void *amx, int *params)
     // count last, jz; plain indexed stores B20R4
     // merged to a fill; volatile-cast stores were
     // only tried before the frame struct B19R4).
-    *(volatile int *)&frame40d.big[0] = 0;
-    *(volatile int *)&frame40d.big[1] = 0;
-    *(volatile int *)&frame40d.big[2] = 0;
-    *(volatile int *)&frame40d.big[3] = 0;
-    *(volatile int *)&frame40d.big[4] = 0;
-    *(volatile int *)&frame40d.big[5] = 0;
-    *(volatile int *)&frame40d.big[6] = 0;
-    *(volatile int *)&frame40d.big[7] = 0;
-    *(volatile int *)&frame40d.big[8] = 0;
-    *(volatile int *)&frame40d.big[9] = 0;
-    *(volatile int *)&frame40d.big[10] = 0;
-    *(volatile int *)&frame40d.big[11] = 0;
-    *(volatile int *)&frame40d.big[12] = 0;
-    *(volatile int *)&frame40d.big[13] = 0;
-    *(volatile int *)&frame40d.big[14] = 0;
+    *(volatile int *)&big40d[0] = 0;
+    *(volatile int *)&big40d[1] = 0;
+    *(volatile int *)&big40d[2] = 0;
+    *(volatile int *)&big40d[3] = 0;
+    *(volatile int *)&big40d[4] = 0;
+    *(volatile int *)&big40d[5] = 0;
+    *(volatile int *)&big40d[6] = 0;
+    *(volatile int *)&big40d[7] = 0;
+    *(volatile int *)&big40d[8] = 0;
+    *(volatile int *)&big40d[9] = 0;
+    *(volatile int *)&big40d[10] = 0;
+    *(volatile int *)&big40d[11] = 0;
+    *(volatile int *)&big40d[12] = 0;
+    *(volatile int *)&big40d[13] = 0;
+    *(volatile int *)&big40d[14] = 0;
     // B20R3: no fl40d local, formatLen register
     // tested/used directly below (orig test edi,edi
     // before the zeroing, eax=formatLen before the
@@ -3843,13 +3881,13 @@ int Func004747D0_40d(void *amx, int *params)
     // fl40d local B19R14 obj +3, first diff +0x1;
     // direct formatLen use was only tried with the
     // counted-loop/pointer forms).
-    *(volatile int *)&frame40d.big[15] = 0;
+    *(volatile int *)&big40d[15] = 0;
     count40d = 0;
     // R7: addrPtr/p/i setup inside the formatLen test
     // (orig test edi,edi before big zeroing, setup only
     // on nonzero path; obj was -2 with setup hoisted).
     if (formatLen) {
-        addrPtr40d = frame40d.big;
+        addrPtr40d = big40d;
         params = &params[formatLen + 3];
         i40d = formatLen;
         // B19R5: formatLen itself is the loop index
@@ -3914,7 +3952,7 @@ int Func004747D0_40d(void *amx, int *params)
     {
         int n = count40d;
         while (n) {
-            Helper40d_004031B0(amx, frame40d.big[--n]);
+            Helper40d_004031B0(amx, big40d[--n]);
         }
     }
     return retval;
@@ -4003,10 +4041,14 @@ int Func00474E80_40d(void *amx, int *params)
     // B18R7: byte/word loads from params (orig mov
     // cx,[params+4] / mov dl,[params+8] / mov
     // ax,[params+0xc] interleaved with slot stores).
+    // B21: assignments in orig load order id/color/
+    // a/b (orig cx=[esi+4] edi=[esi+0x18] byte store
+    // a, edx=[esi+0x10]; id/a/b/color order loaded
+    // params[4] before params[6], obj -2).
     frame40d.id = *(unsigned short *)&params[1];
+    frame40d.color.i = params[6];
     frame40d.a = *(unsigned char *)&params[2];
     frame40d.b = *(unsigned short *)&params[3];
-    frame40d.color.i = params[6];
     Helper40d_00403100(amx, params[4], &frame40d.cell);
     Helper40d_004031D0(frame40d.cell, &frame40d.len);
     if (frame40d.len > 0) {
@@ -4318,7 +4360,6 @@ int Func00477ED0_40d(void *amx, int *params)
     // params dies; plain params alias B20R4 and
     // register params B20R3 both obj +6; volatile
     // alias untried, may pin the edi load order).
-    int *volatile params40d = params;
     // B20R3: register str2 with register amx/params
     // aliases kept (orig push ebx/mov ebx,amx at
     // +0x9, push esi/edi, mov edi,params, str2=EDI
@@ -4339,7 +4380,11 @@ int Func00477ED0_40d(void *amx, int *params)
     // to ebp+0xc; plain cell local B18R4 got its own
     // slot, p/cast form was +16).
     int &cell = *(int *)&params;
-    Helper40d_00403100(amx40d, params40d[1], &cell);
+    // B21: params used directly, volatile alias
+    // dropped (orig edi=params, lea eax,[ebp+0xc]
+    // cell slot; volatile params40d loaded params[1]
+    // before the lea and seated edi late, obj +6).
+    Helper40d_00403100(amx40d, params[1], &cell);
     Helper40d_004031D0(cell, &frame40d.len);
     if (frame40d.len > 0) {
         frame40d.str1 = (char *)_alloca(frame40d.len + 1);
@@ -4351,7 +4396,7 @@ int Func00477ED0_40d(void *amx, int *params)
     } else {
         frame40d.str1 = 0;
     }
-    Helper40d_00403100(amx40d, params40d[2], &frame40d.cell2);
+    Helper40d_00403100(amx40d, params[2], &frame40d.cell2);
     Helper40d_004031D0(frame40d.cell2, &frame40d.len2);
     if (frame40d.len2 > 0) {
         str2 = (char *)_alloca(frame40d.len2 + 1);
@@ -4639,9 +4684,11 @@ int Func004784B0_40d(void *amx, int *params)
             } else {
                 str2 = g_004FC400_40d;
             }
-            bool r40d = player->m_30cb->Method00489050_40d(str1, str2,
-                                                            0) != 0;
-            return r40d;
+            // B21: direct != 0 return, bool local
+            // dropped (orig neg/sbb/neg tail; bool
+            // local gave test/setne/movzx, obj -1).
+            return player->m_30cb->Method00489050_40d(str1, str2,
+                                                      0) != 0;
         }
     }
     return 0;
@@ -4772,7 +4819,11 @@ int Func004793F0_40d(void *amx, int *params)
     // ebx ahead of the test, obj +1; volatile net
     // local was only tried positive-nested and
     // before the frame struct R7).
-    CNet40d *volatile net40d = g_004FC438_40d;
+    // B21: plain net local (orig test eax,eax on the
+    // global load, params=ESI; volatile net forced a
+    // xor ebx,ebx zero register and cmp eax,ebx for
+    // every null test, obj +2).
+    CNet40d *net40d = g_004FC438_40d;
     if (!net40d)
         return 0;
     {

@@ -518,8 +518,18 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // at 64 it is the new combination.  Mangling
         // unchanged, anchor call unchanged.
         register unsigned int prob = pr[symbol >> 8]; /* B20R3 via alias */
-        unsigned int idx = (prob >> 4) ^
-                           (unsigned int)((-bit >> 4) & 0x7f);
+        // B21R1: two-step register idx (obj 63 vs orig
+        // 64, symbol=edx/prices=edi/bit=ecx/prob-idx=
+        // ebx, only push ebx, shr prob before and
+        // bit,0x7f; orig symbol=ecx/prices=edx
+        // unsaved/bit=ebx/prob-idx=edi, push ebx+edi,
+        // and ebx,0x7f before shr edi,4 / xor edi,ebx).
+        // idx=prob>>4 then idx^=bit term mirrors the
+        // orig edi sequence and claims edi for idx,
+        // expected to seat bit=ebx, prices unsaved
+        // edx, symbol ecx and add push edi, +1 to 64.
+        register unsigned int idx = prob >> 4;
+        idx ^= (unsigned int)((-bit >> 4) & 0x7f);
         symbol <<= 1;
         // B19R9: bit reused for the price load (register
         // prob B19R8 inert, obj same size 64 opening or
@@ -726,8 +736,20 @@ static void Func0048C270(unsigned short *probs, CRange34 *rc,
 // load ahead of the callee-save pushes as orig.
 // Mangling unchanged (register not mangled),
 // matched caller Func0048C430 unchanged in shape.
+// B21R1: register hint on probs dropped (same size
+// 261, obj push edi early / edi=probs held across
+// calls, edx=prices loads; orig mov edx,[probs]
+// before push ebx,ebp,esi, edi=p1 copy, probs
+// reloaded from its stack slot at loop heads).
+// The register claim seats probs in callee-saved
+// edi; plain probs (only tried pre-p0-first /
+// volatile-b) should reload from the slot as orig,
+// pr alias taking edx for the prologue loads and
+// edi freeing for p1.  Mangling unchanged
+// (register not mangled), matched caller
+// Func0048C430 call shape unchanged.
 __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
-                  register unsigned short *probs,
+                  unsigned short *probs,
                   volatile unsigned int posState,
                   volatile unsigned int num,
                   unsigned int * volatile out)
@@ -1185,7 +1207,20 @@ struct COpt34 {
 // bytes.  COORDINATOR mangling back to
 // ?Func0048C6A0@@YAXIRAUCEnc34@@PAI@Z;
 // anchor34d call shape unchanged.
-static void Func0048C6A0(register unsigned int index,
+// B21R1: register hint on index dropped (obj 212
+// vs orig 209, push ecx spill slot, index=edx,
+// enc=esi, next=eax, nextBack spilled, ebx zero
+// register; orig push ebx,ebp,esi / mov esi,eax,
+// enc=ecx unsaved, next=edx, nextBack=ebp, imm-0
+// stores).  The register claim may be steering
+// the static convention inference to seat index
+// in edx and enc in esi; plain index (only tried
+// pre-volatile-enc / shaped anchor / register
+// nextBack / tail reorder) should seat index=eax
+// ->esi and enc=ecx unsaved, dropping the spill
+// slot and zero register, -3 toward 209.
+// Mangling/anchor unchanged.
+static void Func0048C6A0(unsigned int index,
                          CEnc34 * volatile enc,
                          unsigned int *out)
 {
@@ -2012,12 +2047,22 @@ void Func0048F000(float w, float x, float y, float z,
     // before the pointer declarations should keep
     // the loads after the s21 computation as orig.
     // Same size expected, signature unchanged.
-    // B20R5: r21/r12 reference locals bound before s21 is
-    // computed (orig m21/m12 ptr loads paired late at
-    // +0xb8; binding between sums B20R4 still hoisted m21).
-    float &r21 = *m21;
-    float &r12 = *m12;
+    // B21R1: s21 computed first, then r12 bound
+    // before r21 (same size 205, same insns
+    // reordered: obj mov ecx,[m21] hoisted to
+    // +0x80 into orig fstp st0 slot, fstp [ecx]
+    // at +0xbc; orig paired mov ecx,m21 /
+    // mov edx,m12 at +0xb8 after the s21 doubling,
+    // fstp [ecx] at +0xc0).  Refs bound before s21
+    // (B20R5) hoisted furthest; binding between
+    // the sums with r12 first (r21-first in every
+    // prior form) sequences both volatile slot
+    // reads after s21 with no r21-first hoist
+    // candidate, expected to pair the loads late
+    // as orig at same size.  Signature unchanged.
     float s21 = (wx + yz) + (wx + yz);
+    float &r12 = *m12;
+    float &r21 = *m21;
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to
@@ -2146,6 +2191,21 @@ void CUnk0048F600::Method()
         return;
     }
     {
+        // B21R1: register count declared before bs,
+        // assigned at its load point after the
+        // Write16 call below (obj 273 vs orig 268,
+        // frame 0x11c, no push ebx, count spilled
+        // to [esp+0xc] / edx; orig push ebx before
+        // the bs ctor, ebx=count loaded after the
+        // Write16 call, frame 0x118).  Declaring
+        // count at the load point (B18R11) lets the
+        // allocator spill it; the split decl/init
+        // claims ebx from the ctor point as orig
+        // while keeping the load after the call,
+        // expected to drop the spill slot/frame
+        // byte and seat count=ebx, -5 toward 268.
+        // EH scope (CBit34 bs) unchanged.
+        register int count;
         CBit34 bs;
         // R7: Write16U ushort local (orig xor ecx,ecx /
         // mov cx,[ebp+0xd5] / mov [x],ecx; R6 zero-int /
@@ -2255,8 +2315,7 @@ void CUnk0048F600::Method()
             // after the Write16 call; count predeclared
             // before the pool test B18R1-R10 obj 271
             // vs orig 268).
-            register int count =
-                EI(*(void **)EP(g_004FC438, 8), 0x30d50);
+            count = EI(*(void **)EP(g_004FC438, 8), 0x30d50); /* B21R1 */
             // B18R6: guard + do-while loop shape (orig
             // test ebx,ebx / jl exit with i=0 known,
             // body, inc esi / cmp esi,ebx / jle; the

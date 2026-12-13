@@ -256,9 +256,13 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // walk, eax=i; hoisted pair held slots/registers across
     // the format branch, +19)
     if (!params) {
+        // B20R6: *cells checked before p is born (orig
+        // ecx=cells/edx=*cells/xor eax, esi=cells copy only
+        // inside the loop; p-first seated p in esi at entry,
+        // obj +12 frame sub 78 vs orig 7c).
         int i = 0;
-        int *p = cells;
-        if (*p) {
+        if (*cells) {
+            int *p = cells;
             do {
                 buf[i++] = (char)*p;
                 if (i == 99) {
@@ -755,13 +759,14 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
 // ---- 0x00405f60 (401 bytes): pack length chars from src cells
 // (packed or unpacked) into dst cells at char offset; src in eax,
 // dst in ecx, offset in edx, length on stack in orig. Returns 0.
-static int Func00405F6037B(register int *dst, register int *src,
-                           register int length, // B20R5: register
-    // dst/src params (orig edi=dst/esi=src/ebp=length, ebx
-    // =~mask late; register length + hoisted register nmask
-    // B20R4 still push ebx vs push ebp prefix, len in ebx.
-    // Hinting dst/src should claim edi/esi at entry and
-    // free ebp for length. Mangling unchanged)
+static int Func00405F6037B(int *dst, int *src,
+                           register int length, // B20R6: register
+    // dst/src params REVERTED (B20R5 flipped the static
+    // convention to eax=offset/ecx=src/edx=dst with push
+    // ebx at entry, obj 403 vs orig 401 cmp [edi]; orig
+    // eax=src/ecx=dst/edx=offset, ebx=~mask pushed late,
+    // and matched callers 4063a0/406930 use orig order).
+    // Plain dst/src + register length only.
                            int offset) // B20R3: register length param
     // B19R12: upstream amx_StrPack param order (dest,source,
     // len,offs) -- the order the orig compiler saw. R8-R11
@@ -988,7 +993,12 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
     struct { union { int count; int len; }; } cnt;
 #define count cnt.count
 #define len cnt.len
-    int *src;
+    // B20R6: volatile src (orig reloads src from its slot
+    // at both packed tests, the align-loop tail and both
+    // call setups, edx=src; obj keeps src in eax, +2 with
+    // mov eax,edi at the pack call and a src reload in the
+    // unpacked arm).
+    int *volatile src;
     // B20R2: volatile dst (R14 named d copy inert: same
     // size, +0x137 obj shr ebx,2/push src-offset first vs
     // orig mov ecx,[esp+0x14] dst-slot load first; a
@@ -1001,7 +1011,7 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
     // R2 plain hoisted start pushed ebx at entry, amx lost ebp, +1)
     int result;
     int endAddr;
-    Helper0040310037B(amx, params->m_8, &src);
+    Helper0040310037B(amx, params->m_8, (int **)&src); // B20R6 volatile src
     Helper0040310037B(amx, params->m_4, (int **)&dst); // B20R2 volatile dst
     Helper004031D037B(src, &len);
     if (params->m_c < 0)
@@ -2892,13 +2902,13 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
       // vs orig mov edi,0x4baa98/mov esi,ebx/mov ecx,10/xor
       // eax/repe cmpsb; register hint should claim edi for
       // the exempt pointer ahead of the ecx=10 setup)
-      if (!memcmp(exempt, name, sizeof(g_sz004BAA98))) // B20R5:
-        // operands swapped (every prior form memcmp(name,
-        // global): obj 390 vs orig 386, prefix mov ecx,10
-        // vs orig mov edi,0x4baa98/mov esi,ebx/mov ecx,10/
-        // xor eax/repe cmpsb -- edi is memcmp's first
-        // operand, so exempt first seats edi=global and
-        // esi=name exactly as orig)
+      if (memcmp(name, exempt, sizeof(g_sz004BAA98)) == 0)
+        // B20R6: name-first + direct ==0 (B20R5 swap still
+        // cmpsw ecx=5, obj 390 vs orig 386; orig esi=ebx
+        // =name / edi=global is memcmp(name,exempt) order,
+        // and direct ==0 is the repe cmpsb ecx=10 intrinsic
+        // form, cf. smallfuncs43 memcmp ==0; !memcmp chose
+        // cmpsw)
         return; }
     if (!name || !*name)
         return;

@@ -325,6 +325,36 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
      * already produced the JA form) -- then the
      * -3 is pad/slot, not type.  bs/ackRanges EH
      * scopes untouched. */
+    // B21: slot-map dose (obj 2610 vs orig 2613,
+    // frame 0x15c vs orig 0x154; diff head: hole
+    // slot already orig-exact [esp+0x2c] but
+    // messagesLimit store [esp+0x44] vs orig
+    // [0x38], bs/ackRanges/EH-state all +8).
+    // Orig scalar map: hole 0x2c, pluginTime/
+    // extracted 0x30, timeMs 0x34, messages 0x38,
+    // channel 0x3c, zero 0x40, expiry 0x48, bs
+    // 0x50 -- no slots for i (edi in both loops)
+    // or ackedHistogramCounter (eax compare only).
+    // Obj +12 on messages / +8 frame fits three
+    // extra dwords below messages (i,
+    // ackedHistogramCounter, channel declared
+    // after hole) with bs pushed +8.  Dose 1:
+    // i scoped into each for-init and
+    // ackedHistogramCounter into the seq-loop
+    // body, removing their top slot claims.
+    // Dose 2: channel declared FIRST among the
+    // top scalars so descending-by-declaration
+    // allocation puts its slot above
+    // messagesLimit (orig 0x3c > 0x38) instead of
+    // below it.  Predicted: frame 0x15c -> 0x154,
+    // messages 0x44 -> 0x38, timeMs -> 0x34,
+    // pluginTime -> 0x30, channel -> 0x3c, bs ->
+    // 0x50; size 2610 -> ~2610-2613 (disp8 lengths
+    // unchanged, move is pad/slot reshuffle).
+    // bs/ackRanges EH scopes untouched; if frame
+    // stays 0x15c, i/acked were already register-
+    // only and the +8 is count/size or heap.
+    unsigned char channel;
     unsigned int messagesLimit;
     int timeMs;
     int messageHoleLimit;
@@ -360,7 +390,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // at the OnReceive arg kept. Expected back to
     // ~2610 plus slot/pad reshuffle toward 2613;
     // bs/ackRanges EH scopes untouched.
-    unsigned char channel;
+    // (channel decl moved above messagesLimit, B21)
     // B20R3: pluginTime top decl REVERTED to in-loop
     // (B20R2 cascaded 2610 -> 2586 vs orig 2613, same
     // -24 as dword channel -- top-scalar slot claims
@@ -443,8 +473,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // their only use block should restore frame
     // 0x154 and pull size 2651 toward 2613.
     // bs/ackRanges EH scopes untouched.
-    unsigned int i;
-    unsigned int ackedHistogramCounter;
+    // B21: i / ackedHistogramCounter top decls
+    // removed (scoped at use sites below).
     hasAcks = false; // B19R11: frame member (above)
     messageHoleLimit = Func00491DE0();
     messagesLimit = Func00491DF0();
@@ -478,7 +508,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     if (hasAcks) {
         if (!ackRanges.Deserialize(&bs))
             return false;
-        for (i = 0; i < ackRanges.Size(); i++) { // B19R6: upstream i
+        for (unsigned int i = 0; i < ackRanges.Size(); i++) {
             if (ackRanges.At(i)->m_0 > ackRanges.At(i)->m_2)
                 return false;
             m_3d8 += ackRanges.At(i)->m_2 - ackRanges.At(i)->m_0;
@@ -499,7 +529,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                  seq++) {
                 hasAcks = true;
                 m_414++;
-                ackedHistogramCounter =
+                unsigned int ackedHistogramCounter =
                     RemoveFromResendList(seq, time);
                 if (time >= m_448 &&
                     ackedHistogramCounter != (unsigned int)-1 &&
@@ -630,7 +660,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // the orig slot map / loop-pad reshuffle (+3).
         {
             int pluginTime = (int)(time / 1000);
-            for (i = 0; i < messageHandlerList.Size(); i++) {
+            for (unsigned int i = 0;
+                 i < messageHandlerList.Size(); i++) {
                 messageHandlerList.m_0[i]->OnReceive(
                     packet, m_6fc, systemAddress,
                     *(volatile int *)&pluginTime, 0);

@@ -258,13 +258,19 @@ int Func00471C40(void *amx, int *params)
     // frame -0x10, +3 to 130. Twin untouched.
     struct SLen00471C40 {
         int v;
-        // B20R3: ctor member-initializes v=0 (empty
-        // ctor struct B20R2 inert, obj 127 vs orig
-        // 130, len shares dead amx slot). A real
-        // member store in the ctor node must claim
-        // its own [ebp-4] slot: push ecx, frame
-        // -0x10, +3 to 130. Twin untouched.
-        SLen00471C40() : v(0) {}
+        // Dose: empty ctor again (B20R5 direct params
+        // finally claimed len's own [ebp-4] slot --
+        // push ecx, lea eax,[ebp-4], frame -0x10 --
+        // but obj overshot 137 vs orig 130, sole
+        // non-reloc diff mov DWORD PTR [ebp-4],0,
+        // the 7B v(0) store from B20R3, dead because
+        // Helper004031D0 overwrites &len.v). Dropping
+        // only the member initializer keeps the
+        // aggregate/ctor node, direct params and
+        // amx?str:str liveness that seat the slot,
+        // and should remove exactly those 7B. Twin
+        // 0x004774c0 untouched.
+        SLen00471C40() {}
     };
     SLen00471C40 len;
     char *str;

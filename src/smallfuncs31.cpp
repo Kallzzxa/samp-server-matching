@@ -1066,12 +1066,19 @@ void CUnk0045D840::Wrap()
     head = q.m_4;
     for (;;) {
         unsigned int tail = q.m_8; // B20R3: plain, see self
-        unsigned int size;
-        if (head > tail) {
-            size = cap - head + tail;
-        } else {
-            size = tail - head;
-        }
+        // B20R6: size as <=-first ternary initialiser
+        // (obj 249 vs orig 251, no ebx: edi=head/pp,
+        // ebp=cap then i, size arms inverted -- cmp
+        // edi,eax / jbe else / sub eax,edi / add
+        // eax,ebp vs orig cmp ebx,ecx / ja cap-arm /
+        // mov eax,ecx / sub eax,ebx / jmp test, tail
+        // in ecx, head in ebx).  The ternary seats
+        // the <= arm first with eax=tail as the
+        // accumulator, matching orig arm order; the
+        // if/else assignment form let VC7.1 invert
+        // the branch and merge head/pp into edi.
+        unsigned int size =
+            head <= tail ? tail - head : cap - head + tail;
         if (!size) {
             break;
         }
@@ -1902,7 +1909,20 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // R9, unmangled); types/order unchanged.
     CLocal00463B50 ctx;
     volatile unsigned char hdr; // B20R5: volatile hdr (register o R4, 253/254; orig hdr homed [esp+0x20] and cmp cl,[esp+0x20], forced store/reload targets +1)
+    // B20R6: claimants declared l/i/s in orig push
+    // order, i zeroed after the s load (obj 253 vs
+    // orig 254, rotation ebp=src/edi=i-then-pad/
+    // esi=len-then-out vs orig edi=src/esi=i-then-
+    // pad/ebp=len-then-out, ebx=this/dst both; s
+    // declared first seated ebp and its load hoisted
+    // above the pushes).  Declaring l then i then s
+    // maps claimants to ebp/esi/edi as orig, while
+    // s=src before i=0 keeps orig init order mov
+    // edi,[esp+0x20] / xor esi,esi / cmp edi,esi.
+    register int l;
+    register int i;
     unsigned char *s = src;
+    i = 0;
     // B19R12: half dose -- register hint on i only
     // (R11 all-plain overshot down 255 -> 253 vs orig
     // 254; R10 frame-first + register s/i/l was 255).
@@ -1910,7 +1930,6 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // materialised byte (esi=i home known at entry,
     // orig xor esi,esi after the four pushes) without
     // the s/l hints that added the second excess byte.
-    register int i = 0;
     // B19R14: register l as second claimant, s stays
     // plain (dose arithmetic: R10 register s/i/l
     // obj 255, R11 all-plain 253, R12 register i
@@ -1925,7 +1944,6 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // with plain s should seat ebp=len / esi=i,
     // keep edi=src load after the four pushes, and
     // materialise the one missing byte -> 254).
-    register int l;
     // B18R9: ctx.m_8 seeded from i (orig xor esi,esi /
     // cmp edi,esi / mov ebx,ecx / mov [ctx.m_8],esi --
     // the i zero register is the store source; B18R8

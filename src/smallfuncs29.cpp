@@ -317,10 +317,6 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         // as in orig) and hdr enters only as the
         // integer index: base/index should flip
         // to [eax+esi-4], size unchanged.
-        struct CHdrPtr00401320 {
-            char _pad[0x18];
-            char *stp;
-        };
         // B20R3: subscript spelling (pointer-typed
         // stp member B20R2 inert, SIB obj 06
         // [esi+eax-4] vs orig 30 [eax+esi-4]).
@@ -335,7 +331,6 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         // pointer member (B20R2) each inert alone;
         // combined, stp temp is the pointer base
         // (eax) with hdr=esi as index.
-        char *stp = ((CHdrPtr00401320 *)hdr)->stp;
         // B20R5: volatile sentinel store (named
         // temp + subscript B20R4 inert, SIB obj 06
         // [esi+eax-4] vs orig 30 [eax+esi-4]). A
@@ -343,7 +338,18 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         // and may bypass the address canonicali-
         // sation that always takes hdr=esi as base,
         // flipping base/index at identical size.
-        *(volatile int *)&stp[(int)hdr - 4] = 0;
+        // Dose: destination-pointer temp, deref at
+        // constant offset (volatile + named stp
+        // temp + pointer member inert). The -4
+        // now comes from dest[-1] on an int* temp
+        // whose value is stp+hdr, so the address
+        // tree is (stp+hdr)-4 with stp the leading
+        // pointer operand, not stp[hdr-4]; folding
+        // dest into the store should take eax=stp
+        // as SIB base, esi=hdr as index, disp -4,
+        // flipping the one byte at identical size.
+        int *dest = (int *)((char *)hdr->stp + (int)hdr);
+        dest[-1] = 0;
     }
     a->hlw = hdr->hea - hdr->dat;
     a->stp = hdr->stp - hdr->dat - 4;

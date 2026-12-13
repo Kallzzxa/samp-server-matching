@@ -710,19 +710,50 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     unsigned int cur;
     unsigned int i;
     unsigned char *data;
-    unsigned char curByte;
-    unsigned char matchByte; /* B18R16: volatile inert, reverted */
-
+    /* B20R6 (obj 4545 vs orig 4548, -3, /Ob1; frame
+     * sub 0x64 vs orig 0x6c): three head-cluster
+     * doses, all upstream SDK shape.  The diff's
+     * only cluster is the head (0x00-0xce): orig
+     * homes backRes in EDI before the early-exit
+     * branch (0x48c78e), data in ESI (0x48c824,
+     * dec ESI), curByte in the dead p-arg byte
+     * slot [esp+0x80] and matchByte at [esp+0x13];
+     * obj homes backRes in ESI after the branch,
+     * keeps data in EAX, pushes EDI only at the
+     * rep loop, and packs curByte at [esp+0xf].
+     * (1) Early exit in index form below, no opt
+     * pointer: the pointer form lets VC keep
+     * &optimum[cur] in a caller-saved register and
+     * schedule the backRes load after the branch;
+     * index mentions are the SDK form and may
+     * reseat backRes/data into EDI/ESI.
+     * (2) Chained optimumEndIndex =
+     * optimumCurrentIndex = 0, the SDK idiom:
+     * orig interleaves the additionalOffset load/
+     * cmp with the two zero stores from EBX
+     * (0x48c7bb-0x48c7ca) and reuses that zero for
+     * the rep-loop slot inits.
+     * (3) curByte/matchByte declared at their
+     * first assignments (below) instead of with
+     * the function-scope scalars: byte locals
+     * declared late take the dead arg-slot /
+     * packed-byte homes orig shows, and may claim
+     * frame the hoisted decls alias away (two
+     * slots short).  Expected net +2..+8,
+     * bracketing 4548; risk: all three inert
+     * (CSE/slot allocation unchanged, as with the
+     * litPrice/newLen/numFastBytes hoists) or a
+     * register-rotation cascade either way --
+     * then the -3/frame gap is main-loop
+     * allocation, not head shape. */
     cur = EU(p, 0x1c);
     if (EU(p, 0x18) != cur) {
-        COptimum *opt = &p->optimum[cur];
-        unsigned int len = opt->PosPrev - cur;
-        *backRes = opt->BackPrev;
-        EU(p, 0x1c) = opt->PosPrev;
+        unsigned int len = p->optimum[cur].PosPrev - cur;
+        *backRes = p->optimum[cur].BackPrev;
+        EU(p, 0x1c) = p->optimum[cur].PosPrev;
         return len;
     }
-    EU(p, 0x18) = 0;
-    EU(p, 0x1c) = 0;
+    EU(p, 0x18) = EU(p, 0x1c) = 0;
 
     if (EU(p, 0x30) == 0) {
         lenMain = ReadMatchDistances(p, (unsigned int *)&numPairs);
@@ -739,7 +770,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         numAvailableBytes = 0x111;
 
     data = GetData(p);
-    curByte = data[0];
+    unsigned char curByte = data[0]; /* B20R6 decl-at-use */
     repMaxIndex = 0;
     // R7: plain index form (SDK source shape).  Orig strength-
     // reduces it into THREE counters: byte offset in EAX
@@ -783,7 +814,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         return lenMain;
     }
 
-    matchByte = data[-1 - (int)reps[0]];
+    unsigned char matchByte =
+        data[-1 - (int)reps[0]]; /* B20R6 decl-at-use */
     if (lenMain < 2 && curByte != matchByte && repMaxLen < 2) {
         *backRes = 0xffffffff;
         return 1;

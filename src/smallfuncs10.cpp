@@ -749,8 +749,24 @@ void CUnk00465EA0::Wrap(int id)
             // Positive nesting with e scoped inside
             // the m_pp arm (matched-sibling shape)
             // should seat e=ecx as flag base+this.
-            if (i != (unsigned short)id && m_pp[i]) {
-                CElem00465EA0 *e = m_pp2[i];
+            // B20R6: one typed e reused for BOTH pool
+            // loads in this nested-positive form (obj
+            // ecx=m_pp[i] test, eax=m_pp2[i], movzx
+            // ecx,si, dl=[ecx+eax+0x155], push esi,
+            // mov ecx,eax; orig ecx=m_pp[i], ecx=
+            // m_pp2[i] overwriting it, movzx eax,si,
+            // dl=[eax+ecx+0x155], push esi, call, no
+            // mov).  Typed reuse was only tried in
+            // the && chain with the Flag dummy (R12),
+            // whose dummy boundary pulled e into EAX;
+            // with the inline flag here, e's first
+            // load home ECX should carry to the
+            // second load, freeing EAX for the movzx
+            // index and deleting mov ecx,eax.
+            CElem00465EA0 *e;
+            if (i != (unsigned short)id &&
+                (e = (CElem00465EA0 *)m_pp[i])) {
+                e = m_pp2[i];
                 if (e && (unsigned short)id < 1000 &&
                     *(unsigned char *)((unsigned short)id +
                                        (int)e + 0x155)) { // B20R5:
@@ -1323,17 +1339,24 @@ void __stdcall Func00463F80(int id)
             if ((unsigned short)id >= 1024) {
                 continue;
             }
-            if (!*(unsigned char *)((unsigned short)id + e + 0x14dd)) {
-                // B20R5: flag operands swapped, id first
-                // (B20R4 int e guard form, e-first flag
-                // still obj 96/97 class: orig eax=m_pp2[i]
-                // / cmp bx,0x400 / movzx ecx,bx /
-                // dl=[ecx+eax+0x14dd] / push ebx /
-                // mov ecx,eax -- id is the SIB base in
-                // ecx, e the index in eax. Writing id
-                // first in int arithmetic should seat
-                // movzx ecx,bx + e=eax and materialise
-                // mov ecx,eax for the thiscall)
+            // B20R6: flag via member subscript on the
+            // cast int e (B20R5 id-first int arithmetic
+            // obj 95 vs orig 97: ecx=m_pp[i], ecx=
+            // m_pp2[i], movzx edx,bx, al=[edx+ecx+
+            // 0x14dd], push ebx, call, no mov; orig
+            // ecx=m_pp[i], eax=m_pp2[i], cmp bx,0x400,
+            // movzx ecx,bx, dl=[ecx+eax+0x14dd], push
+            // ebx, mov ecx,eax, call).  The m_flag
+            // subscript is the matched siblings' form
+            // (0x00465e40/0x00465f00: e=EAX overwriting
+            // the dead index, movzx ecx,id, dl flag,
+            // mov ecx,eax); it was only tried here
+            // with a typed e in guards (B20R2, obj 96)
+            // and in && chains, never with the int e
+            // whose cast breaks the this-claim on ECX.
+            // Expect e=EAX, movzx ecx,bx, dl, +2 mov.
+            if (!((CElem00463F80 *)e)
+                     ->m_flag[(unsigned short)id]) {
                 continue;
             }
             ((CElem00463F80 *)e)->Helper(id);

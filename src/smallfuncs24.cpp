@@ -1636,6 +1636,15 @@ __forceinline bool PlayerAt24(CPool004708E0 *pool,
     return pool->m_24de4[id] != 0;
 }
 
+// B20R6: single-pointer __fastcall test dummy
+// (see Func004708E0).  First fastcall argument
+// seats in ecx, mirroring orig movzx ecx,ax /
+// ecx=[edx+ecx*4+0x24de4] / test ecx,ecx.
+__forceinline bool __fastcall PlayerSet24(void *p)
+{
+    return p != 0;
+}
+
 // 0x004708e0
 int Func004708E0(void *amx, int *params)
 {
@@ -1693,8 +1702,21 @@ int Func004708E0(void *amx, int *params)
     // ushort value seats movzx ecx,ax once with
     // element test in ecx, leaving name the sole
     // edi claimant born at its lea as orig.
+    // B20R6: element test through PlayerSet24
+    // __fastcall dummy (register name after call
+    // B20R5 inert, obj 167 vs orig 166: element
+    // seated in edi, push edi at entry + pop edi
+    // on fail tail; orig element in ecx, push edi
+    // only at the virtual call, fail tail pops
+    // esi only).  The dummy's sole pointer
+    // argument is a fastcall ecx claimant, so the
+    // element load/test should seat ecx and name
+    // becomes the first edi user after the call,
+    // shrink-wrapping push edi there and dropping
+    // the fail-tail pop.  Predict 167 -> 166.
     unsigned short pid = *(unsigned short *)&params[1];
-    if (pid >= 1000 || !g_004FC438->m_8->m_24de4[pid]) {
+    if (pid >= 1000 ||
+        !PlayerSet24(g_004FC438->m_8->m_24de4[pid])) {
         goto fail;
     }
     {

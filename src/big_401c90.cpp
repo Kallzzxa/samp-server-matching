@@ -555,7 +555,32 @@ enum OPCODE {
         amx->reset_hea = reset_hea; \
     } while (0)
 
-extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
+/* B20R6 (obj 5172 vs orig 5176, -4; CONT stock order
+ * inert, hea half overshot 5184 and reverted, SDIV
+ * alt-reload dose in tree also net-inert at 5172):
+ * the only diff cluster is the entry schedule.
+ * Orig: cod in ECX (caller-saved, dies at the code
+ * store 0x401cde), dat in ESI, codesize in EDX,
+ * hea EDX / stk ECX, PUSH EBP late at 0x401cfd and
+ * index loaded into EBP (0x401cfe), EBP then reused
+ * as cip in every branch; index is reloaded from
+ * its stack slot for the publics compare
+ * (0x401d89) and the CONT check.  Obj instead
+ * pushes EBP first at the cod load, keeps cod in
+ * EBP, and carries index in EAX -- the cod/index
+ * register assignment is swapped vs orig, and the
+ * -4 sits in this cluster (rest of the function
+ * resyncs).  Dose: `register` on the index
+ * parameter, mirroring the existing register
+ * data/pri hints, to raise index's allocator
+ * priority so it claims EBP (coalescing with cip
+ * as in orig) and cod falls to a caller-saved
+ * register.  Expected: entry schedule cascades
+ * toward orig, size 5172 -> ~5176; risk inert
+ * (VC7.1 ignores the hint, cod stays in EBP) or
+ * cascade past 5176 via the publics/CONT index
+ * reloads, then revert. */
+extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
 {
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates

@@ -1117,8 +1117,8 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    register int hi = lo >> 31;
-    register int lo2 = lo;
+    int hi = lo >> 31; // B20R6: plain hi/lo2 (register saved R5: obj 94 vs orig 95, fn=ebx/lo=esi, hi rematerialised by sar at fn call; hinting all four claimants seats lo ahead of fn. Plain hi/lo2 live across both calls should take ebx/ebp cdq pair after register fn=esi/saved=edi, restoring push/pop ebp +1)
+    int lo2 = lo; // B20R6
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1704,7 +1704,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     bOld = bParam; // B19R8: late assignment, see above
     result = 0; // B19R11: born after bOld, see above
     void *amxArg = *(void *volatile *)&amxOld; // B20R4: volatile amxArg copy with pointer-bOld/int-result (volatile copy was int-bOld era; seats mov edx,[ebp+8] before pushes)
-    Helper00403100(amxArg, bOld->m_8, // B20R4
+    Helper00403100(amxArg, bParam->m_8, // B20R6: m_8 via bParam, not bOld (plain bOld R5: same 143B, bOld=esi/result=edi swapped, b load first vs orig mov edx,[ebp+8]/push esi,edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]; bOld's early deref makes it top claimant. bParam still original here, bOld first derefed for m_4 after calls, so result should seat esi, bOld edi via value-numbered mov edi,[ebp+0xc])
                    (int *)&bParam); // B19R10
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a

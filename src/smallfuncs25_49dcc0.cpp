@@ -345,11 +345,25 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // is a different allocator class; dl
             // just freed by flag store, tmp should
             // colour edx for all copies.
-            register void *tmp = *(void **)&self->m_86;
-            *(int *)&self->m_3a = (int)tmp;
+            // B20R6: float/int union tmp (void* tmp
+            // B20R5 inert: same size 166, copy 1
+            // still eax vs orig edx, copies 2/3
+            // edx). A tmp born as float (m_86/m_8a
+            // load) and consumed as int (dword
+            // store) is a different allocator
+            // class from every int/void* form
+            // tried; dl just freed by the flag
+            // store, so the union tmp should
+            // colour edx for copy 1 too, with
+            // mov eax,1 still split into copy 3.
+            // Risk: fld/fstp float copy (size
+            // regress, informative) or inert.
+            register union { float f; int i; } tmp;
+            tmp.f = self->m_86;
+            *(int *)&self->m_3a = tmp.i;
             _ReadWriteBarrier();
-            tmp = *(void **)&self->m_8a;
-            *(int *)&self->m_3e = (int)tmp;
+            tmp.f = self->m_8a;
+            *(int *)&self->m_3e = tmp.i;
             _ReadWriteBarrier();
             tmp3 = *(int *)&self->m_8e; // B20R2
             retval = 1; // B19R14: split into third copy

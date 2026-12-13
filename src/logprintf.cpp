@@ -282,7 +282,16 @@ double GetElapsedTime()
         // then the steady-path fmul the scheduler
         // can hoist to the same point. Perf branch
         // / TU mates untouched.
-        SPrevTime(double v) : t(v * 0.001) {} // B20R5
+        // Dose: __forceinline ctor (B20R5 multiply-in-ctor
+        // obj 287 vs orig 272: under /Ob1 the ctor stopped
+        // inlining -- fstp [esp] spill + out-of-line ctor
+        // call on init path, reload+fmul on steady path;
+        // orig single fmul after mov cl,[guard] at +0xc5,
+        // duplicated fld/fsubrp/fxch/fstp prev tails).
+        // Forcing the inline keeps the multiply sequenced
+        // after the guard load while dropping the call
+        // and spill; perf branch / TU mates untouched.
+        __forceinline SPrevTime(double v) : t(v * 0.001) {}
     };
     static SPrevTime prev_time(cur_raw); // B20R5
     const double cur_sec = cur_raw * 0.001; // B20R2

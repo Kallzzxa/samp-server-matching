@@ -185,7 +185,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // exit test, plain lenLimit stays cached.
     // Scalar volatile is unmangled, row unchanged;
     // twin of the 48b030 volatile-lenLimit dose).
-    register unsigned int len, volatile unsigned int lenLimit,
+    unsigned int len, volatile unsigned int lenLimit, /* plain len: register hint seated len=ecx, orig eax->ebx; distances/skeleton now plain */
     volatile unsigned int matchPos,
     // B19R9: volatile pos (orig pos reloaded from its slot
     // at the tail to recompute delta, ecx=[pos]-[matchPos];
@@ -276,7 +276,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // exit test, plain lenLimit stays cached.
     // Scalar volatile is unmangled, row unchanged;
     // twin of the 48b030 volatile-lenLimit dose).
-    register unsigned int len, volatile unsigned int lenLimit,
+    unsigned int len, volatile unsigned int lenLimit, /* plain len: register hint seated len=ecx, orig eax->ebx; distances/skeleton now plain */
     volatile unsigned int matchPos,
     // B19R9: volatile pos (orig pos reloaded from its slot
     // at the tail to recompute delta, ecx=[pos]-[matchPos];
@@ -743,8 +743,14 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             unsigned int hashValue =
                 ((unsigned int)data[2] << 8) ^ hash2Value;
             hashValue &= p->m_2c;
-            oldPos = hash[hashValue + 0x400];
+            // pos live across the oldPos load (obj mask=ebx
+            // hoisted, hash=edi, hashValue copied edx->ecx,
+            // pos=edx, +2; orig hash=ecx, mask->pos=edi,
+            // oldPos=ebx, hashValue stays edx.  Pos claiming
+            // edi while hash is live to the stores should
+            // force hash to the freed ecx and drop the copy).
             register unsigned int pos = p->m_4;
+            oldPos = hash[hashValue + 0x400];
             hash[hashValue + 0x400] = pos;
             // B20R5: hash2 mask statement at its orig
             // point between the stores (orig and
@@ -1043,9 +1049,16 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // copies are live, forcing hash2Copy=edi and
             // hash3Copy=edx; in-place &= gives the long
             // and-forms, +5).
+            // Single hash local at the orig load point
+            // (field base reloads edi/ebx/edx per store,
+            // obj 224 vs orig 213; orig eax=hash once,
+            // before and ecx,ebx, all stores through eax.
+            // Plain local in the current interleaved-mask
+            // context, not the volatile-member form).
+            unsigned int *hash = p->m_24;
             hashValue &= mask;
             register unsigned int oldPos =
-                p->m_24[hashValue + 0x10400];
+                hash[hashValue + 0x10400];
             // B18R10: register pos (orig ebx=mask, then
             // ebx=pos held across the three hash stores
             // and pushed to the helper, ebp=oldPos;
@@ -1056,11 +1069,11 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // store, and edi,0x3ff, hash2 store; both
             // masks before the stores B20R4 was the
             // emulation grouping).
-            p->m_24[hashValue + 0x10400] = p->m_4;
+            hash[hashValue + 0x10400] = p->m_4;
             hash3Value &= 0xffff;
-            p->m_24[hash3Value + 0x400] = p->m_4;
+            hash[hash3Value + 0x400] = p->m_4;
             hash2Value &= 0x3ff;
-            p->m_24[hash2Value] = p->m_4;
+            hash[hash2Value] = p->m_4;
             // B18R11: helper pos argument reloaded from
             // the field (orig ebx=pos for the hash
             // stores, then ecx=m_4 reloaded and pushed;
@@ -1353,18 +1366,25 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // hash3Copy=edx; in-place &= gives the long
             // and-forms, +5).
             hashValue &= p->m_2c; /* B20R5 field mask */
+            // Single hash local at the orig load point
+            // (field base reloads eax/ebp/edx per store,
+            // obj 176 vs orig 171; orig eax=hash once,
+            // after and ecx,ebp, all stores through eax.
+            // Plain local in the current no-mask-local
+            // context, not the volatile-member form).
+            unsigned int *hash = p->m_24;
             // B18R7: register oldPos (orig ebp=mask,
             // then ebp=oldPos held across the three
             // hash stores into son[cyc], ebx=pos;
             // plain oldPos B18R5-R6 was 159 vs
             // orig 171).
             register unsigned int oldPos =
-                p->m_24[hashValue + 0x10400];
+                hash[hashValue + 0x10400];
             hash2Value &= 0x3ff; /* B20R4 masked locals */
             hash3Value &= 0xffff;
-            p->m_24[hashValue + 0x10400] = pos;
-            p->m_24[hash3Value + 0x400] = pos;
-            p->m_24[hash2Value] = pos;
+            hash[hashValue + 0x10400] = pos;
+            hash[hash3Value + 0x400] = pos;
+            hash[hash2Value] = pos;
             p->m_28[p->m_14] = oldPos;
             {
                 // B18R2: all four loads first, incs, cmp,

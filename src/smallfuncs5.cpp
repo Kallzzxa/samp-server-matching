@@ -511,8 +511,18 @@ struct CNode0040FDA0 {
         // the statements is the untried scheduler
         // anti-order -- orig mov eax,[esi+8] /
         // or byte ptr [esi+2],1 at same 47B.
+        // Dose: stores swapped vs B20R5 (flag-or then
+        // w20 emitted mov [esi+0x20],di / or byte ptr
+        // [esi+2],1 / mov eax,[esi+8] / pushes / call,
+        // 47B same-insns-reordered; orig mov eax,
+        // [esi+8] / or byte ptr [esi+2],1 / push edi /
+        // push eax / mov [esi+0x20],di / call).  The
+        // scheduler reversed the B20R5 source order,
+        // so w20-first source is the anti-order form:
+        // reversal would put the or ahead of the w20
+        // store.  Same insns/size expected either way.
+        m_w20 = value; // dose: w20 store first
         flag |= 1;
-        m_w20 = value; // B20R5: store inside Touch
         return m_8;
     }
     char _pad3[0x20 - 0x10];

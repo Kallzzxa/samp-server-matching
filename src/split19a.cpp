@@ -185,7 +185,18 @@ char *Func00468C80(const char *s, const char *sub)
         if (!*p)
             return 0;
         register const char *q = sub; // B20R5: register q (register subc R4, obj 153/152; q claimant should seat ecx inner walk, drop excess byte)
-        while ((char)Helper00468C60_19(p[q - sub]) ==
+        // B20R6: named register d for the inner left
+        // helper result (obj 153 vs orig 152: subc
+        // seated in BL, scan/peel cmp al,bl and inner
+        // cmp dl,al; orig subc in DL, scan cmp al,dl,
+        // peel re-calls helper(*sub) into DL, inner
+        // result in BL cmp bl,al). A named d live
+        // across the second helper call claims BL,
+        // pushing subc to DL; DL then dies across
+        // the peel helper(*p) call, forcing the orig
+        // helper(*sub) re-call. Expected 153 -> 152.
+        register char d;
+        while ((d = (char)Helper00468C60_19(p[q - sub])) ==
                (char)Helper00468C60_19(*q)) {
             q++;
             if (!*q)
@@ -715,10 +726,17 @@ struct CUnk0049B060 : CUnk0049B000 {
     __declspec(noinline) CUnk0049B060(int a, int b)
         : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
     {
-        CPair0049B060 t; // B20R5: local pair + struct assignment (volatile stores R4; pair built in orig m_4/m_0 order then one assignment, loads both args before m_2c/m_28 stores, vptr last)
-        t.m_4 = b; // B20R5
-        t.m_0 = a; // B20R5
-        m_28 = t; // B20R5
+        // B20R6: aggregate-init local pair (R5 local
+        // pair + assignments exact size 144, only
+        // arg loads swapped: obj edx=b / eax=a vs
+        // orig eax=b / edx=a, stores m_2c/m_28/vptr
+        // already orig order). Initialising t in
+        // member declaration order m_0=a, m_4=b
+        // instead of body assignments m_4 then m_0
+        // should flip which arg the scheduler loads
+        // into eax first. Expected size unchanged.
+        CPair0049B060 t = { a, b };
+        m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

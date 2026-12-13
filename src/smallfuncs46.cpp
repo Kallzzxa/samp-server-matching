@@ -642,6 +642,37 @@ struct CBig46 {
     CStr46 Method0049B860(int radix);               // 0x0049b860
 };
 
+// B20R6: frame struct for the large locals in orig
+// ascending order (bsIn, bsOut, name, gpci, auth).
+// Separate declarations (R12 base, obj 1632 vs orig
+// 1646) allocate bsOut after auth (obj bsOut
+// esp+0x4b0, name esp+0x198, gpci esp+0x2a0, auth
+// esp+0x3a8; orig bsOut esp+0x170 adjacent to bsIn,
+// name esp+0x2a8, gpci esp+0x3b0, auth esp+0x4b8)
+// because bsOut's first use is the late reject path.
+// Struct members allocate adjacently in declaration
+// order, so bsOut cannot drift after the arrays.
+// No s2-temp gap member: obj bsIn already sits
+// +0x28 above orig (esp+0x80 vs esp+0x58), which
+// absorbs orig's 0x24 gap after bsOut, landing
+// name/gpci/auth on their orig absolute offsets if
+// bsIn stays put.  __forceinline ctor forwards the
+// bsIn arguments (pair-ctor shape, R7); reference
+// aliases at the declaration site keep use sites
+// unchanged.  EH risk: one struct ctor vs two
+// separate BitStream ctors.
+struct CFrame46s {
+    CBit46s in;
+    CBit46s out;
+    char name[0x108];
+    char gpci[0x108];
+    char auth[0x108];
+    __forceinline CFrame46s(char *data, int bytes)
+        : in(data, bytes, 0), out()
+    {
+    }
+};
+
 struct CPool46 {
     // B18R7: ushort id parameters (see playerId below).
     void *Get46(unsigned short id);                 // 0x00463da0
@@ -938,18 +969,19 @@ void Func0049CEA0(CPacket46 *packet)
     // orig offsets.  Reference aliases keep every
     // use site unchanged.  EH risk: pair ctor EH
     // state shape vs two separate ctors.
-    CBit46s bsIn(data, dataLen / 8, 0); // B19R12: separate (above)
-    CBit46s bsOut;
+    // B20R6: large locals in one frame struct (see
+    // CFrame46s above); aliases keep use sites as-is.
     // B19R8: arrays are 0x108 stride in orig (name
     // esp+0x2a8, gpci esp+0x3b0, auth esp+0x4b8, big
     // esp+0x5c0) though each memset is 0x100 bytes
-    // (rep stosd ecx=0x40); 0x100 arrays pulled gpci/
-    // auth/big 8/16/24 low and misplaced the s2 temp
-    // gap.  Explicit 0x100 memsets below keep orig
-    // memset size.  Obj 1632 vs orig 1646.
-    char name[0x108];
-    char gpci[0x108];
-    char auth[0x108];
+    // (rep stosd ecx=0x40).  Explicit 0x100 memsets
+    // below keep orig memset size.
+    CFrame46s frame(data, dataLen / 8);
+    CBit46s &bsIn = frame.in;
+    CBit46s &bsOut = frame.out;
+    char (&name)[0x108] = frame.name;
+    char (&gpci)[0x108] = frame.gpci;
+    char (&auth)[0x108] = frame.auth;
     CBig46 big;
     // Round 7: no function-scope CStr46 locals.  Orig
     // copy-initializes s1/s2/s from the by-value return
@@ -1706,6 +1738,20 @@ int Func0049E480(unsigned int ip,
     // frame stays 0x24.  Register doses were inert at
     // the pre-struct base; this is the first try with
     // the frame already correct.
+    // B20R6: total/password into the frame struct
+    // (obj frame 0x20 vs orig 0x24, same size, homes
+    // rotated len=esi/data=edi/ip=ebx vs orig
+    // len=edi/data=ebx/ip=esi).  Plain total/password
+    // slot-share with the dead 'i'-case neighbours,
+    // leaving the frame one slot short and every
+    // parameter offset 4 low; orig total owns its
+    // own slot (esp+0x28, separate from hostname/
+    // gamemode/language/langLen) and password its
+    // own byte (len param slot).  Struct members
+    // cannot slot-share among themselves, so the
+    // block grows by the missing slot(s) and the
+    // added slot pressure is the claimant that may
+    // rotate len/data/ip back to edi/ebx/esi.
     struct CFrame46 {
         char *hostname;
         char *gamemode;
@@ -1713,6 +1759,8 @@ int Func0049E480(unsigned int ip,
         int hostLen;
         int gameLen; // B19R11: back in struct (R5 base)
         int langLen;
+        int total;   // B20R6: was plain local below
+        bool password; // B20R6: was plain local below
     };
     CFrame46 frame;
     // B19R1: register hints dropped from gameLen/
@@ -1747,8 +1795,8 @@ int Func0049E480(unsigned int ip,
     // in the 'i' case; unsigned char rounds left obj
     // frame 0x18-0x20 vs orig 0x24, data/len homes
     // swapped -- bool slot allocation differs).
-    bool password;
-    int total;
+    // B20R6: password/total are frame members now
+    // (see CFrame46 above); declarations removed.
     // B20R2: ipCopy declared BEFORE lenCopy, both
     // last (R14 ipCopy-after-lenCopy inert, same
     // size, len=esi sharing, edi never claimed;
@@ -1861,13 +1909,13 @@ int Func0049E480(unsigned int ip,
         playersI = pool->Count46();
         maxPlayers = g_004FC43C_46->GetInt46("maxplayers") -
                      pool->NpcCount46();
-        password =
+        frame.password =
             g_004FC43C_46->GetString46("password")[0] != 0;
-        total = frame.hostLen + frame.gameLen + frame.langLen + 0x1c;
-        buf = (char *)Helper0049F654_46(total);
+        frame.total = frame.hostLen + frame.gameLen + frame.langLen + 0x1c;
+        buf = (char *)Helper0049F654_46(frame.total);
         memcpy(buf, dataCopy, 11);
         ptr = buf + 11;
-        *ptr++ = password;
+        *ptr++ = frame.password;
         *(unsigned short *)ptr = (unsigned short)playersI;
         ptr += 2;
         *(unsigned short *)ptr = (unsigned short)maxPlayers;
@@ -1883,7 +1931,7 @@ int Func0049E480(unsigned int ip,
         *(int *)ptr = frame.langLen;
         ptr += 4;
         memcpy(ptr, frame.language, frame.langLen);
-        Helper004B2264_46(sock, buf, total, 0, &g_0051C190_46, 16);
+        Helper004B2264_46(sock, buf, frame.total, 0, &g_0051C190_46, 16);
         Helper0049F666_46(buf);
         break;
     }

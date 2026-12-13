@@ -1813,17 +1813,18 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // and d=esi/ecx as index, as orig, at
                 // identical size. Terminator store below
                 // gets the same form.
-                *(char *)((int)j + (int)d) = c; // B20R5: int+int
-                // store, j first (__based B20R4 inert per
-                // coordinator, same 93, SIB [esi+eax]/
-                // [ecx+eax] vs orig [eax+esi]/[eax+ecx];
-                // every pointer/subscript/struct/based
-                // form canonicalised dst as base. Two
-                // plain int operands, j first, is the
-                // one form never written: no pointer
-                // operand for the canonicaliser to seat
-                // as base, so j=eax should stay SIB base
-                // with d=esi/ecx index, as orig)
+                *(char *)((int)d + (int)j) = c; // Dose: int+int
+                // store, d first, j second (B20R5 int+int
+                // j-first inert, same 93, SIB [esi+eax]/
+                // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
+                // The matched load s[i] = *(s+i) seats the
+                // SECOND operand i as SIB base ([edx+ebx]);
+                // B20R5's (int)j+(int)d likewise seated
+                // second operand d as base. With no pointer
+                // operand to override, flipping the int
+                // order should seat j=eax as base with
+                // d=esi/ecx as index, as orig. Terminator
+                // store below gets the same flip.
                 j++;
             }
             if (++i != len) {
@@ -1832,7 +1833,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         } else {
             d = (CCell00496C30 *)dst; // B20R3: empty arm load
         }
-        *(char *)((int)j + (int)d) = 0; // B20R5: int+int, see above
+        *(char *)((int)d + (int)j) = 0; // Dose: int+int flip, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -2226,8 +2227,21 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // volatile edx home. Twin 0x0049b970 same.
     // B19R12: ic/o named assignments, see decl note.
     ic = Scan0049B8F0(bb, nc);
-    o = out;
-    Helper0049B720(aa, bb, o, ia, na, ic, nc);
+    // Dose: o born as a call-argument assignment
+    // (B20R5 trim-helper na still nc=ecx/ia xor edx
+    // vs orig nc=edx/ia=esi, same 119; obj loads out
+    // into esi before the pushes, i.e. o claims the
+    // callee home ia needs, pushing ia to edx and nc
+    // to ecx). Assigning o inside the argument list
+    // births it during right-to-left evaluation,
+    // after the ic push frees eax -- orig push edx /
+    // push eax / mov eax,[esp+0x24] / push edi /
+    // push esi / push eax -- so o should take eax
+    // for its single push, freeing esi for ia and
+    // edx for nc. Named o kept (arg-expression out
+    // alone dropped the ebp push/pop pre-helper).
+    // Twin 0x0049b970 gets the same form.
+    Helper0049B720(aa, bb, o = out, ia, na, ic, nc);
 }
 
 struct CUnk0049B970 {
@@ -2591,8 +2605,17 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // edi / push esi / push eax is right-to-left
     // evaluation with ic born in eax as the scan
     // return, leaving edx for nc, ecx untouched.
-    o = out; // B19R12: named o, see decl note
-    return Helper0049B7C0(aa, bb, o, ia, na,
+    // Dose: o born as a call-argument assignment,
+    // same form as twin 0x0049b8f0 above (B20R5
+    // member Scan ia still nc=ecx/ia xor edx vs orig
+    // nc=edx/ia=esi, same 119; obj o claims esi,
+    // pushing ia to edx and nc to ecx). Birthing o
+    // during right-to-left argument evaluation,
+    // after the ic push frees eax, should seat o in
+    // eax for its single push (orig mov
+    // eax,[esp+0x24] between the ic and na pushes),
+    // freeing esi for ia and edx for nc.
+    return Helper0049B7C0(aa, bb, o = out, ia, na,
                           ic, nc);
     }
 }

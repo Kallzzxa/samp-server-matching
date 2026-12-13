@@ -636,21 +636,31 @@ void Func0046D2A0(register char **out, int *rem,
     *r -= n;
     // B19R12: pad born here, twin shape (R11 pad
     // predeclared first inert, see pr note above).
-    register int pad = width - n;
+    // B20R6: pr REUSED as pad, pad variable dropped
+    // (every birth-order/register dose inert at exact
+    // 126: obj p=edx, prec and pad coalesced in ecx
+    // vs orig p=ecx, prec/pad chain in edx).  As two
+    // variables prec/pad are coloured by their separate
+    // weights and p (two loops) outranks each; as ONE
+    // variable pr carries scan tests/cmp plus pad
+    // test/dec/test, outranking p for the first
+    // caller-saved seat edx and leaving ecx for p.
+    // Same load/sub/test/dec shape, no extra insn.
+    pr = width - n;
     if (n != 0) {
         register int i = n;
         do
             *p++ = (char)*s++;
         while (--i);
     }
-    if (pad > 0) {
+    if (pr > 0) {
         do {
             if (!*r)
                 break;
             (*r)--;
-            pad--;
+            pr--;
             *p++ = ' ';
-        } while (pad > 0);
+        } while (pr > 0);
     }
     *out = p;
 }
@@ -1000,8 +1010,26 @@ int Func004715D0(void *amx, int *volatile params)
     // assigned p[3] below.  ix declared first
     // (uninitialised) to mirror R11 ix-before-iy
     // slot order (ix [esp+4], iy [esp]).
-    volatile int ix;
-    volatile int iy = 0;
+    // B20R6: ix/iy as volatile members of an 8-byte
+    // frame struct, iy first (obj 116 vs orig 121:
+    // volatile iy homed in the dead params slot
+    // [esp+0x10] -- same slot as res -- so success/
+    // fail tails merged and iz took frame [esp];
+    // orig iy zero/y at frame [esp], ix at [esp+4],
+    // iz register-only, res in params slot, separate
+    // fail tail mov eax,[esp]).  A lone volatile int
+    // fits a dead param slot; an 8-byte aggregate
+    // cannot, so c must frame-home as [esp]=iy /
+    // [esp+4]=ix (sub esp,8), displacing iz from
+    // [esp] and unmerging the tails (+5).  Volatile
+    // members block the scalarisation that collapsed
+    // the plain frame struct in B19R7; iy is still
+    // the rr cell (zero seed, guard returns).
+    struct {
+        volatile int iy;
+        volatile int ix;
+    } c;
+    c.iy = 0;
     // B18R11: register obj claimant + plain float z
     // below (orig eax=pool / ecx=id / edx=params live
     // at the m_2014 load, dying e in esi push/pop,
@@ -1032,7 +1060,7 @@ int Func004715D0(void *amx, int *volatile params)
     // return tails should suffix-merge to the
     // single orig fail tail).
     if (!pool || id >= 2000) {
-        return iy; /* B19R12: iy cell is the rr slot */
+        return c.iy; /* B19R12: iy cell is the rr slot */
     }
     {
         // B19R2: plain load again (B19 volatile load
@@ -1047,10 +1075,10 @@ int Func004715D0(void *amx, int *volatile params)
         // push/pop esi pair, the && merged the e
         // temporary into a caller-saved seat).
         if (!et.p) {
-            return iy; /* B19R12: iy cell is the rr slot */
+            return c.iy; /* B19R12: iy cell is the rr slot */
         }
         if (!(obj = pool->m_3f54[id])) {
-            return iy; /* B19R12: iy cell is the rr slot */
+            return c.iy; /* B19R12: iy cell is the rr slot */
         }
         {
         // B18R4: volatile x/y homed in the frame slots
@@ -1146,8 +1174,8 @@ int Func004715D0(void *amx, int *volatile params)
         // Expected 119 -> ~121.
         // B19R12: ix/iy assigned here (declared at
         // the rr slot above; iy overwrites its zero).
-        ix = p[2];
-        iy = p[3];
+        c.ix = p[2];
+        c.iy = p[3];
         // B20R2: plain iz + plain res below (volatile
         // res R14 overshot 116 -> 131 vs orig 121,
         // iy slot shifted; plain res was 116 with
@@ -1201,13 +1229,13 @@ int Func004715D0(void *amx, int *volatile params)
         // params-slot store + fstp + mov eax reload
         // (+5).  Expect 116 -> 121.
         int res = iz; // B20R3: int res cell, see above
-        *(float *)&res = obj->Wrap(*(float *)&ix,
-                                   *(float *)&iy,
+        *(float *)&res = obj->Wrap(*(float *)&c.ix,
+                                   *(float *)&c.iy,
                                    *(float *)&res);
         return res;
         }
     }
-    return iy; /* B19R12: iy cell is the rr slot */
+    return c.iy; /* B19R12: iy cell is the rr slot */
 }
 
 // 0x00472fb0 (PAWN native: player time to cells)

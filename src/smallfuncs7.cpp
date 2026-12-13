@@ -1244,12 +1244,16 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // B20R5: register aa/bb/cc (orig eax=a/ecx=b/edx=c
     // loaded together after strcpy, stores interleaved;
     // plain locals may spill/reload around the stores).
-    register int aa = a;
-    register int bb = b;
-    register int cc = c;
-    node->m_107 = bb;
-    node->m_ff = aa;
-    node->m_103 = aa;
+    // Dose: aa/bb/cc locals dropped, params used direct
+    // (exact size, but obj edx=b, c reloaded late into
+    // eax past the m_107 store, add-esp sunk; orig
+    // eax=a/ecx=b/edx=c loaded together before the
+    // stores -- the register locals' live ranges are
+    // the remaining claim rotating b/c and sinking
+    // the cleanup, direct params should load together).
+    node->m_107 = b;
+    node->m_ff = a;
+    node->m_103 = a;
     // Batch 18 R2: value declared before result (orig result
     // slot at [esp+8], value at [esp+0x10] -- value is the
     // higher/earlier slot; result-first swapped the lea
@@ -1279,7 +1283,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // slot, id/node stores, m_c reload; pair array +
     // named value obj 137 vs 140 -- three pair slots
     // vs orig two, named result+value is untried).
-    node->m_10f = cc; /* B19R9: result is the Helper return below */
+    node->m_10f = c; /* B19R9: result is the Helper return below */
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
@@ -1813,7 +1817,17 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // entry to both tails should claim DX and rotate
     // global/pool/sub/b to ECX/EDI/EAX/CL).
     register unsigned short w = p->m_w8;
-    if (g_p00475D30->GetPlayer(w) && g_p00475D30->m_18) {
+    // Dose: named player temp for the GetPlayer result
+    // (obj 90 vs 98, ax=w, edx=global, ecx=pool/player/
+    // sub, dl=m_b4, push eax hoisted over merged tails;
+    // orig dx=w, ecx=global, push edi/edi=pool,
+    // movzx eax,dx, eax=player, pop edi, eax=m_18,
+    // cl=m_b4, push edx at both tails -- a player value
+    // born in EAX should force w into DX, rotating
+    // global/pool/sub/b to ECX/EDI/EAX/CL and
+    // unmerging the tails for the missing bytes).
+    void *player = g_p00475D30->GetPlayer(w);
+    if (player && g_p00475D30->m_18) {
         // B19R14: sign test on m_b4 (R12 duplicated tails
         // overshot obj 92 -> 99 vs orig 98, +1; cmp cl,0x80
         // is 3 bytes where orig's cl sign test is test
@@ -2030,7 +2044,14 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     // 3-byte form vs orig cmp dx,0xffff 4-byte). best is
     // the other 0xffff claimant; as a ushort it should
     // take AX, rotating w to DX for the loop compare.
-    register unsigned short best = 0xffff;
+    // Dose: best back to int in the current combination
+    // (exact size now, but obj edi=best/esi=i, xor edx
+    // before the loop, cmp dx,di/jae; orig esi=best,
+    // edi=i, movzx edx,dx/cmp edx,esi/jge -- w already
+    // sits in DX, so an int best should restore the
+    // movzx/signed compare and the esi/edi seats at
+    // the same size, freeing eax for the id temp).
+    register int best = 0xffff;
     // B19R4: i declared/initialised before item (orig
     // xor ebx/mov esi,0xffff/xor edi/lea ecx,items then
     // 7-byte align pad at loop head; item-before-i obj
@@ -3109,7 +3130,14 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // B19: register base, plain pp (orig lea edi=base
         // kept for the shift loop, esi=pp cursor; register
         // pp obj 108 vs 109).
-        register CNode0040C470 **base; /* B19R2: + register pp below */
+        // Dose: base init-declared from self->m_pp
+        // (obj 108 vs 109, ebx=base/ecx=pos/eax=pp cursor;
+        // orig edi=base, edx=pos, esi=pp cursor, 6-byte
+        // align pad at the shift head -- base born at its
+        // declaration, before pos, should claim EDI and
+        // restore the pad byte; the lea can still sink
+        // behind the m_0 test as orig).
+        register CNode0040C470 **base = self->m_pp; /* B19R2: + register pp below */
         // B19R3: register pos (orig xor edx=pos, edi=base,
         // esi=pp cursor, 6-byte align pad at shift head;
         // register base+pp obj 108 vs 109 inert -- register
@@ -3132,7 +3160,6 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // vs 109, the guarded do-while alone was obj 110 --
         // combined with the R9 for-loop shift it is untried).
         if (self->m_0 > 0) {
-            base = self->m_pp;
             // B18R14: register pp cursor (orig esi=pp cursor,
             // ebp=*pp, cmp [ebp+4],ebx, ebp=m_0 reloaded at
             // the loop bottom; plain pp obj 108 vs 109).

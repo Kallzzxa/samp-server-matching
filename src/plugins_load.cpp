@@ -101,13 +101,25 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     // as orig; Load local is the ecx test.  Predict
     // +9..+20 toward orig 360 (near jumps may also
     // shorten once ebx leaves the layout).
-    Load_t load = (Load_t)GetProcAddress(pPluginData->hModule, "Load");
-    pPluginData->Load = load;
+    // B20R6: de-localized Load/Supports -- direct
+    // member assigns/tests/calls (obj 353 vs orig
+    // 360; named locals forced sub esp,8 stack
+    // slots, ebp=xor-zero register with this spilled
+    // to [esp+0xc], ebx holding Load, cmp reg,ebp
+    // tests).  Orig: push ecx spill slot, ebp=this,
+    // ctor zero dies in ecx via edx, mov ecx,[esi+8]
+    // / test ecx / test eax (Supports retained in
+    // eax from GetProcAddress) / call eax, and Load
+    // called through the member call [esi+8] with
+    // push ebp.  No stack locals should restore
+    // that frame and register allocation; volatile
+    // NULL stores / flag tests / hModule reloads
+    // and the duplicated FreeLibrary entry kept.
+    pPluginData->Load = (Load_t)GetProcAddress(pPluginData->hModule, "Load");
     pPluginData->Unload = (Unload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Unload");
-    Supports_t supports = (Supports_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Supports");
-    pPluginData->Supports = supports;
+    pPluginData->Supports = (Supports_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Supports");
 
-    if (load && supports) {
+    if (pPluginData->Load && pPluginData->Supports) {
         // B20R3: named flags local for the supports()
         // return (B20R2 plain log-arg read inert, obj
         // 361 vs orig 360, need -1). Holding the return
@@ -126,7 +138,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         // the branch (register pressure the orig
         // does not have); the direct form frees that
         // pressure and emits the orig reload shape.
-        pPluginData->dwSupportFlags = supports(); // B20R5
+        pPluginData->dwSupportFlags = pPluginData->Supports(); // B20R6: call eax retained
         // B20R4: named version local (flags local
         // B20R3, obj 361 vs orig 360, need -1).
         // Masking once into version lets test and
@@ -142,9 +154,13 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // a plain read may reuse it instead of
             // mov eax,[esi+4]. Volatile tests for
             // AmxLoad/ProcessTick below kept.
+            // B20R6: volatile log-arg read -- orig
+            // reloads mov eax,[esi+4] / and eax,0xffff
+            // / push eax instead of reusing the masked
+            // test value in eax (+8 toward orig 360).
             logprintf("  Unsupported version - This plugin requires version %x.",
-                      pPluginData->dwSupportFlags &
-                          SUPPORTS_VERSION_MASK); // B20R5
+                      *(volatile DWORD *)&pPluginData->dwSupportFlags &
+                          SUPPORTS_VERSION_MASK);
         } else {
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_AMX_NATIVES) {
@@ -208,7 +224,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // a register from the test; expect -2..-3
             // toward 360. Risk orig reloads the member
             // (then size matches, bytes differ there).
-            if (load(m_pPluginData)) {
+            if (pPluginData->Load(m_pPluginData)) { // B20R6: call [esi+8]
                 m_Plugins.push_back(pPluginData);
                 return TRUE;
             } else {

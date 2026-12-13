@@ -68,6 +68,51 @@ typedef std::map<std::string, ConsoleVariable_s *> CMapStrStl;
 typedef std::map<unsigned int, void *> CMapUintStl;
 typedef std::vector<int> CVecIntStl;
 
+// B20R6 _Buynode dose: orig 0x4910c0 is 114B and its EH
+// catch handler is a separate 21B funclet (Catch@00491132,
+// immediately after it); our obj body is 136B = the same
+// 114B plus that catch block emitted inline at +0x72
+// (deallocate + rethrow + int3 pad), everything else byte-
+// identical.  The 136B body already existed in round 4,
+// before the inline_depth(0) anchor below, so it comes
+// from the explicit instantiation definitions: explicit
+// instantiation apparently emits the catch inline, while
+// the orig TU (console) got _Buynode by implicit
+// instantiation through the _Insert call chain and VC7.1
+// outlined the catch as a funclet there.  Lever: odr-use
+// _Buynode through this exposer BEFORE the explicit
+// instantiation lines, at natural inline depth and with
+// no pragmas, so implicit instantiation (orig-TU style)
+// wins and the later explicit instantiation is a no-op
+// for this member.  Scoping: only _Buynode is odr-used
+// here; deriving from CMapStrStl instantiates the class
+// declarations, not the insert/erase/_Lbound bodies, and
+// the explicit instantiations below stay under default
+// pragmas, so the 7 matched COMDATs should be untouched.
+// If _Buynode is inline-defined and inlines into the
+// anchor instead, no early COMDAT is emitted and the
+// explicit instantiation below reproduces today's 136B
+// body unchanged (inert dose, no regression).
+// Guarded: modern-MSVC host compile check has no
+// _Buynode in its xtree; only VC7.1 (1310) sees this.
+#if defined(_MSC_VER) && (_MSC_VER < 1400) // B20R6
+struct StlBuynodeExpose : CMapStrStl // B20R6
+{
+    void *CallBuynode(const value_type &v) // B20R6
+    {
+        return (void *)_Buynode(0, 0, 0, v, 0); // B20R6
+    }
+};
+
+// Early anchor: forces the implicit instantiation above.
+// Never called; result returned so the call stays.
+void *StlBuynodeEarlyAnchor(void *expose, // B20R6
+                            const CMapStrStl::value_type &v)
+{
+    return ((StlBuynodeExpose *)expose)->CallBuynode(v); // B20R6
+}
+#endif // B20R6
+
 // Explicit instantiation definitions: emit every member of
 // these specializations (and their _Tree/vector bases) as
 // COMDATs from the real Dinkumware headers.
@@ -154,26 +199,11 @@ void StlInstCallAnchors(CMapStrStl &m, CMapUintStl &u,
 // already match through them).
 volatile int StlInsertSink; // B20R5
 
-// B20R5: _Buynode is protected in _Tree; expose it through a
-// derived class so it can be odr-used by a plain call (orig
-// 0x4910c0 is the standalone 114B body: operator new 0x30 +
-// call to the _Node ctor; our obj body is 136B).  Null
-// node pointers avoid spelling the _Tree_nod types.
-// Defined inside the inline_depth(0) region below so the
-// _Buynode call in CallBuynode is not inlined either.
-// Guarded: modern-MSVC host compile check has no _Buynode
-// in its xtree; only VC7.1 (1310) sees the exposer.
-#if defined(_MSC_VER) && (_MSC_VER < 1400) // B20R5
-#pragma inline_depth(0) // B20R5
-struct StlBuynodeExpose : CMapStrStl // B20R5
-{
-    void *CallBuynode(const value_type &v) // B20R5
-    {
-        return (void *)_Buynode(0, 0, 0, v, 0); // B20R5
-    }
-};
-#endif // B20R5
-
+// B20R5/B20R6: _Buynode is protected in _Tree; the
+// exposer derived class now lives above the explicit
+// instantiation lines (see B20R6 dose there).  The call
+// below stays inside this inline_depth(0) region so it
+// keeps odr-using the COMDAT without inlining it here.
 #pragma inline_depth(0) // B20R5
 int StlInsertCallAnchors(CMapStrStl &m, CMapUintStl &u, // B20R5
                          const CMapStrStl::value_type &v,
