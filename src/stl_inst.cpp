@@ -104,10 +104,11 @@ void StlInstAnchors(void **out)
             const CMapUintStl::value_type &))&CMapUintStl::insert);
     out[4] = AddrOf((CMapUintStl::iterator (CMapUintStl::*)(
         CMapUintStl::iterator))&CMapUintStl::erase);
-    out[5] = AddrOf((void (CVecIntStl::*)(CVecIntStl::iterator,
-                                           CVecIntStl::size_type,
-                                           const int &))&
-                    CVecIntStl::insert);
+    // vector<int>::insert anchor omitted: return type differs
+    // between Dinkumware VC7.1 (void) and modern MSVC
+    // (iterator), breaking the host compile check; the
+    // explicit instantiation above already emits the body.
+    out[5] = 0;
     out[6] = AddrOf((std::string & (std::string::*)(
         std::string::size_type, std::string::size_type,
         char))&std::string::insert);
