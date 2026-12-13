@@ -941,20 +941,17 @@ static int Func00405F6037B(int *dst, int *src,
     if ((unsigned int)*src > 0xffffff) {
         rem = offset & 3;
         if (rem == 0) { /* B20R32: floor4 local eliminated, pad only (obj 403 vs orig 401, prefix push ebx vs orig push ebp). Orig aligned arm keeps everything in eax/edi: memcpy size ((len+3)>>2)<<2 pushed, edi=dst+offset, then eax=(len>>2)<<2, edi+=eax, cmp ebp,eax, pad in eax, rep stos memset -- no floor/pad locals at all. Two branch locals are extra allocator claimants behind the entry ebx push; inlining floor4 (CSE'd in eax) and keeping only pad removes one. Semantics identical. */
-            /* B20R38: pad local eliminated, ternary inline (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length). Orig aligned arm: eax=(len>>2)<<2, edi+=eax, cmp ebp,eax, pad in eax (4 or eax-len+4), test eax, rep stos -- no pad local claimant. B20R32 dropped floor4 but kept pad; inlining pad as CSE'd ternary in test+memset removes last aligned-arm claimant so length seats ebp and ebx is nmask late. Semantics identical. */
+            int pad;
             Helper004A085037B(
                 (char *)dst + offset, src,
                 (int)(((unsigned int)(length + 3) >> 2) * 4));
-            if ((length == (int)(((unsigned int)length >> 2) * 4)
-                     ? 4
-                     : (int)(((unsigned int)length >> 2) * 4) -
-                           length + 4) > 0)
+            if (length == (int)(((unsigned int)length >> 2) * 4))
+                pad = 4;
+            else
+                pad = (int)(((unsigned int)length >> 2) * 4) - length + 4;
+            if (pad > 0)
                 memset((char *)dst + offset +
-                           (int)(((unsigned int)length >> 2) * 4), 0,
-                       length == (int)(((unsigned int)length >> 2) * 4)
-                           ? 4
-                           : (int)(((unsigned int)length >> 2) * 4) -
-                                 length + 4);
+                       (int)(((unsigned int)length >> 2) * 4), 0, pad);
             return 0;
         }
         { // B20R10F: branch-scoped cell/mask/nmask/keep
@@ -1075,19 +1072,33 @@ int Func004063A037B(void *amx, CUnk004063A0 *params)
     int packed;
     int cap;
     int total;
-    /* B20R38: maxlen reused as endAddr, separate endAddr local dropped (obj 387 vs orig 386, prefix +0x3 push ebx vs orig push ebp). Orig ecx=maxlen loaded before jbe, shl/dec in arms, then ecx=endAddr lea in same register, mov edi,ebp/call check -- one sequential claimant, never two. Source maxlen+endAddr are two allocator claimants; reusing maxlen after the clamp mirrors ecx reuse and should drop the extra entry ebx push, seating amx ebp/params esi with ebx=start late. Semantics identical: maxlen dead after clamp. */
-    if ((unsigned int)*src > 0xffffff) {
-        maxlen <<= 2; /* R33: shl ecx,2 as orig */
-        if ((unsigned int)count > (unsigned int)(maxlen - 1))
-            count = maxlen - 1;
-        maxlen = params->m_4 +
-            (int)(((unsigned int)(count + 4) >> 2) * 4) - 1;
+    int endAddr; // B19R6: plain endAddr register (orig ecx;
+                 // volatile slot dose R5 overshot to +13)
+    int result;
+    Helper0040310037B(amx, params->m_8, &src);
+    Helper0040310037B(amx, params->m_4, &dst);
+    Helper004031D037B(src, &lenSrc);
+    Helper004031D037B(dst, &lenDst);
+    // B18R4: branchy packed test + hoisted total (orig edi).
+    // B18R6: single sbb/neg packed test (orig ebx).
+    { int pv = *dst; // B19R1: branchy load (orig test/jnz, two cmp)
+      if (!pv)
+          pv = *src;
+      packed = 0xffffff < (unsigned int)pv; }
+    cap = params->m_c;
+    total = lenDst + lenSrc;
+    if (packed) {
+        cap <<= 2;
+        if ((unsigned int)total > (unsigned int)(cap - 1))
+            lenSrc = cap - lenDst - 1;
+        endAddr = (int)(((unsigned int)(lenDst + lenSrc + 4) >> 2) * 4) +
+                  params->m_4 - 1;
     } else {
-        if (count > maxlen - 1) /* R33: dec ecx form */
-            count = maxlen - 1;
-        maxlen = params->m_4 + count * 4 + 3;
+        if (total > cap - 1)
+            lenSrc = cap - lenDst - 1;
+        endAddr = params->m_4 + (lenDst + lenSrc) * 4 + 3;
     }
-    if (Helper004061C037B(amx, maxlen))
+    if (Helper004061C037B(amx, endAddr))
         return Helper004030F037B(amx, 10);
     if (packed) {
         result = Func00405F6037B(dst, src, lenSrc, lenDst); // B19R12 upstream order
@@ -3155,7 +3166,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     }
     }
     mutex->Unlock();
-    register CElem37E *elem = (CElem37E *)operator new(8); /* B20R38: register elem (obj 391 vs orig 386, frame sub 0x14 vs orig 0x10 at +0x2: one extra slot). Orig tail esi=elem across operator new(0x10)/strcpy/Lock/Push/Unlock, frame only vec/mutex/tick/self; name/i/cur/count already hinted, elem never hinted (volatile elem/copy tried). Hinting elem should claim esi, drop its frame slot to sub 0x10 and realign displacements. Semantics identical. */ /* B20R29: plain
+    CElem37E *elem = (CElem37E *)operator new(8); /* B20R29: plain
        elem with a volatile copy pointer instead (obj 394 vs orig
        386, prefix +0xc orig 1c vs obj 14; volatile elem B20R28
        overshot 374 -> 394, +20 for one slot home). Prior axes

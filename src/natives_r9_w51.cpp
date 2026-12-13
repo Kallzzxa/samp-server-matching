@@ -218,7 +218,7 @@ int Func0047B180(void *amx, int *params)
        declaration order ahead of the eax net temp's
        reuse: playerPool first free reg ecx, vehiclePool
        next edx. Same loads/tests/order/values. */
-    /* B20R38: no named pool locals; anonymous net->m_8/net->m_c derefs below (see guard). */
+    register CPlayerPoolW51 *playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
        / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /
@@ -228,6 +228,7 @@ int Func0047B180(void *amx, int *params)
        assignment keeps the single shared pool-fail
        epilogue and sequences the m_c load after the
        playerPool test as in orig. */
+    register CVehiclePoolW51 *vehiclePool; /* B20R35: see above */
     /* B20R33: sequential pool tests (obj same size as
        orig 486, only 4 bytes differ, all register
        allocation: obj playerPool=edx / vehiclePool=eax
@@ -254,8 +255,7 @@ int Func0047B180(void *amx, int *params)
        0x24de4]), leaving edx for vehiclePool loaded
        from the still-live eax net (orig mov edx,
        [eax+0xc]); vehicle guard stays direct. */
-    /* B20R38: anonymous pool derefs via register net */
-    if (!net->m_8 || !net->m_c) {
+    if (!playerPool || !(vehiclePool = net->m_c)) {
         return 0;
     }
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16
@@ -325,7 +325,7 @@ int Func0047B180(void *amx, int *params)
        was last tried in the old nested layout (R10F/
        R11, both pools); player-only in the current
        exact-size layout is the regalloc lever. */
-    if (!net->m_8->GetSlotState(
+    if (!playerPool->GetSlotState(
             (unsigned short)params[1])) {
         return 0;
     }
