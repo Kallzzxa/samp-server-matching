@@ -293,13 +293,30 @@ int Func004732A0(void *amx, int *params)
            gives the alias the same packed-member access
            shape as the twin without touching shared
            structs. Semantics identical. */
-#pragma pack(push, 1)
-        struct FrameW20 {
-            float angle;
-            int *cell;
-        } frame;
-#pragma pack(pop)
-        Helper00403100(amx, p[2], (int *)&frame.cell);
+/* B20R39: plain cell+angle locals, frame struct and
+           reference alias dropped (obj 241 vs orig 237,
+           jae disp +4: guard exact, excess in body).
+           Orig frame is sub esp,8 with exactly two slots:
+           angle at [esp+4] below cell at [esp+8] (after
+           push esi), lea ecx,[esp+8] for the GetAddr out
+           arg, fst/fcomp/fld single reload of [esp+4] in
+           the adjust, shared fstp [esp+4]. Declaration
+           order cell-then-angle homes cell in the higher
+           slot and angle in the lower as orig. Every dose
+           since B20R10 kept angle as a struct member
+           (plain, then pack(1) B20R37) accessed direct or
+           through the reference alias, fused or separate,
+           compound or not -- all 241, one extra 4-byte
+           x87 reload; plain-local angle was only tried
+           pre-frame-struct/pre-register-veh/pre-named-p
+           (R9 fix2/fix3, separate assign). A plain float
+           local lets the fused assignment keep the product
+           on the x87 stack for fst/fcomp with the single
+           fld reload feeding fadd/fcomp-360 as orig.
+           Semantics identical. */
+        int *cell;
+        float angle;
+        Helper00403100(amx, p[2], (int *)&cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps
@@ -331,7 +348,7 @@ int Func004732A0(void *amx, int *params)
            early return predates all three.  Angle arm
            keeps the shared store/return below. */
         if (veh->m_1c == g_004B2700 && veh->m_20 == g_004B2700) {
-            *frame.cell = *(int *)&veh->m_92;
+            *cell = *(int *)&veh->m_92;
             return 1;
         } else {
             // R9 fix4: angle through a reference alias to a
@@ -523,7 +540,6 @@ int Func004732A0(void *amx, int *params)
                multiply in the current pack-frame/
                register-veh/early-return layout was never
                tried. Semantics identical. */
-            float &angle = frame.angle;
             if ((angle = (float)atan2(-veh->m_1c,
                                       veh->m_20) *
                          g_004BB33C) < g_004B2700) {
@@ -532,7 +548,7 @@ int Func004732A0(void *amx, int *params)
                 angle = angle - g_004BB338;
             }
         }
-        *frame.cell = *(int *)&frame.angle;
+        *cell = *(int *)&angle;
         return 1;
     }
     return 0;

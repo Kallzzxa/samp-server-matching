@@ -798,30 +798,31 @@ void CUnk00465EA0::Wrap(int id)
                ECX as flag base + Helper this, deleting
                mov ecx,eax (-2).  Test order/polarity and
                bound-before-flag-access unchanged. */
-            /* B20R38: mirror-swap with 0x00463f80's
-               current shape (obj 95 vs orig 93, excess
-               mov ecx,eax, e=EAX; orig cmp bx,si
-               self-skip, ecx=m_pp[i] test, ecx=
-               m_pp2[i] test overwriting same ECX, cmp
-               si,0x3e8, movzx eax,si, dl=[eax+ecx+
-               0x155], push esi, call, no mov).  This
-               function's assignment-in-chain form
-               seats e in EAX (proven by its own obj),
-               while 0x00463f80's idx-first + e-from-
-               inline-Get + single && flag form seats
-               e in ECX with movzx index in the other
-               register and no mov (proven by its obj
-               95 vs orig 97, missing mov) -- exactly
-               this orig pattern.  Transplant that
-               shape under the self-skip: idx born
-               first, const e2 from Get(i) (m_pp test
-               inside Get, m_pp2 return overwriting
-               ECX), e/bound/flag in one &&.  Test
-               order/polarity unchanged. */
+            /* B20R39: idx dropped, flag via member
+               GetFlag (obj 95 vs orig 93, excess
+               mov ecx,eax, e=EAX, index ECX; orig
+               ecx=m_pp[i] test, ecx=m_pp2[i] test
+               overwriting same ECX, cmp si,0x3e8,
+               movzx eax,si, dl=[eax+ecx+0x155],
+               push esi, call, no mov).  The B20R38
+               idx-first transplant claims ECX for
+               the movzx index -- that is 0x00463f80's
+               orig seat, the opposite of this one.
+               Here e must stay ECX as flag base +
+               Helper this with the index in EAX: a
+               member GetFlag(id) gives e two ECX
+               this-claims (flag load + Helper) and
+               puts the (ushort)id movzx in EAX
+               inside the member, deleting mov
+               ecx,eax (-2).  GetFlag under the
+               Get(i) shape was never tried (B20R28
+               predates it).  Test order unchanged:
+               self-skip, m_pp/m_pp2 via Get, e test,
+               bound, flag. */
             if (i != (unsigned short)id) {
-                unsigned short idx = (unsigned short)id;
-                CElem00465EA0 * const e2 = Get(i);
-                if (e2 && idx < 1000 && e2->m_flag[idx]) {
+                CElem00465EA0 *e2 = Get(i);
+                if (e2 && (unsigned short)id < 1000 &&
+                    e2->GetFlag(id)) {
                     e2->Helper(id);
                 }
             }
@@ -1504,32 +1505,42 @@ void __stdcall Func00463F80(int id)
                priority for movzx ecx,bx, e keeps its EAX
                Get-return home, flag byte DL, and the
                thiscall materialises mov ecx,eax (+2). */
-            /* B20R38: mirror-swap with 0x00465ea0's
-               current shape (obj 95 vs orig 97, e=ECX,
-               no mov; orig cmp si,0x3e8, ecx=m_pp[i]
-               test, eax=m_pp2[i] test, cmp bx,0x400,
-               movzx ecx,bx, dl=[ecx+eax+0x14dd], push
-               ebx, mov ecx,eax, call).  This function's
-               idx-first + const-e-from-Get form seats
-               e in ECX (proven by its own obj), while
-               0x00465ea0's assignment-in-chain form
-               seats e in EAX with mov ecx,eax (proven
-               by its obj 95 vs orig 93, excess mov) --
-               exactly this orig pattern.  Transplant
-               that shape: i bound + m_pp test + e
-               assigned inside the && chain + id bound,
-               flag test split into the inner if.
-               Test order/polarity unchanged. */
-            CElem00463F80 *e;
-            if ((unsigned short)i < 1000 &&
-                pool->m_pp[(unsigned short)i] &&
-                (e = (CElem00463F80 *)
-                         pool->m_pp2[(unsigned short)i]) &&
-                (unsigned short)id < 1024) {
-                if (e->m_flag[(unsigned short)id]) {
-                    e->Helper(id);
-                }
+            /* B20R39: continue guards in orig order,
+               e from inline pool Get (obj 95 vs orig
+               97, e=ECX, no mov; orig cmp si,0x3e8
+               jae tail, ecx=m_pp[i] test, eax=
+               m_pp2[i] test, cmp bx,0x400, movzx
+               ecx,bx, dl=[ecx+eax+0x14dd], push ebx,
+               mov ecx,eax, call -- every failing
+               test branches straight to the inc
+               tail).  The B20R38 assignment-in-chain
+               form seats e in ECX; the matched
+               siblings 0x00465e40/0x00465f00 use
+               sequential continue guards with e born
+               at the pool load, which homes e in EAX
+               (Get return / load home overwriting
+               the dead i index), index movzx in ECX,
+               flag byte DL, and materialises
+               mov ecx,eax for the thiscall (+2).
+               Get(i) carries the head i<1000 cmp +
+               m_pp test; e/bound/flag guards follow
+               in orig order/polarity.  Continue-guard
+               + Get combination was never tried here
+               (B20R2 guards used manual loads,
+               B20R31 Get used nested &&). */
+            CElem00463F80 *e =
+                ((CPool00463F80 *)pool)
+                    ->Get((unsigned short)i);
+            if (!e) {
+                continue;
             }
+            if ((unsigned short)id >= 1024) {
+                continue;
+            }
+            if (!e->m_flag[(unsigned short)id]) {
+                continue;
+            }
+            e->Helper(id);
         } while (++i != 1000);
     }
 }

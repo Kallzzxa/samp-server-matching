@@ -109,9 +109,23 @@ struct CQueue45 {
            merge; wrapped eax=cap/sub eax,edx/add eax,ecx.
            head<=tail plain-first is that exact layout;
            wrapped-first forces inverted layout/jmps. */
+        /* B20R39: upstream wrapped algebra under the
+           orig plain-first test (obj 1627 vs orig
+           1595; R37 cap-head+tail spelling added +17
+           over the 1610 base, R38 plain-first test
+           inert at 1627). Orig both Size sites:
+           edx=head/ecx=tail/cmp edx,ecx/ja wrapped,
+           plain sub ecx,edx fallthrough; wrapped
+           eax=cap/sub eax,edx/add eax,ecx -- that is
+           VC7.1's algebra transform of upstream
+           capacity-(head-tail), not the source
+           spelling. Keep m_4<=m_8 plain-first layout
+           (orig cmp/ja) but restore m_c-(m_4-m_8) so
+           the transform happens with the pre-R37
+           allocation at all four inline sites. */
         if (m_4 <= m_8)
             return m_8 - m_4;
-        return m_c - m_4 + m_8;
+        return m_c - (m_4 - m_8);
     }
     CPacket45 *Pop()
     {

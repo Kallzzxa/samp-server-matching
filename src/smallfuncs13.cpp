@@ -1779,7 +1779,13 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        every 93-byte form, so ((char*)d)[j] canonicalised d as
        base; a plain unsigned subscript j should seat j=eax as
        base, d=esi/ecx index, as orig stores. j++/return same. */
-    unsigned int j;
+    /* B20R39: j is a plain signed int (unsigned j B20R36 and every
+       addressing node inert at 93, SIB [esi+eax]/[ecx+eax] vs orig
+       [eax+esi]/[eax+ecx]). Orig store seats j=eax as SIB base like
+       the matched load s[i]=[edx+ebx] seats its subscript; a signed
+       subscript j (stores below drop the unsigned cast) is the one
+       plain-integer type not yet tried for j. j++/return unchanged. */
+    int j;
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -2000,7 +2006,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    operand, aiming to seat j=eax as SIB
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
-                ((char *)d)[(unsigned int)j] = c; /* B20R35: direct subscript, j++ separate (see CJ note) */
+                ((char *)d)[j] = c; /* B20R39: signed subscript j, see decl */
                 j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
@@ -2022,7 +2028,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             u.i = d; // B20R15: member offset, see above
         }
         {
-            ((char *)d)[(unsigned int)j] = 0; // R34W21: direct subscript
+            ((char *)d)[j] = 0; // B20R39: signed subscript j, see decl
         }
         return (int)j; // B19R12: written length in eax
     }
@@ -2140,7 +2146,16 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
-    Helper0049B720(aa, bb, out, ia, na, ic, nc);
+    /* B20R39: late-born oo copy of out, assigned after both scans
+       (dropping o B20R38 regressed obj 119->117 vs orig 119, one
+       callee push/pop short; early register o claimed esi and
+       displaced ia/nc). Orig loads out mid-push mov eax,[esp+0x24]
+       after pushing nc/ic and holds it in eax across push edi/esi:
+       a short-lived oo born here should take eax, while ia (live
+       across the ic scan) claims callee esi (+push/pop = 119) and
+       nc stays edx, ecx untouched. */
+    register unsigned int *oo = out;
+    Helper0049B720(aa, bb, oo, ia, na, ic, nc);
 }
 
 struct CUnk0049B970 {
@@ -2252,7 +2267,16 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
-    return Helper0049B7C0(aa, bb, out, ia, na, ic, nc);
+    /* B20R39: late-born oo copy of out, assigned after both scans
+       (dropping o B20R38 regressed obj 119->117 vs orig 119, one
+       callee push/pop short; early register o claimed esi and
+       displaced ia/nc). Orig loads out mid-push mov eax,[esp+0x24]
+       after pushing nc/ic and holds it in eax across push edi/esi:
+       a short-lived oo born here should take eax, while ia (live
+       across the ic scan) claims callee esi (+push/pop = 119) and
+       nc stays edx, ecx untouched. Twin of 0x0049b8f0. */
+    register unsigned int *oo = out;
+    return Helper0049B7C0(aa, bb, oo, ia, na, ic, nc);
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)

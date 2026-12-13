@@ -67,7 +67,7 @@ extern __declspec(dllimport) void __stdcall Import00459B40_004B2060(
 extern unsigned __stdcall Thread00459B40(void *arg);
 extern void *Helper00459B40_004A1EF1(void *security, unsigned int stack,
                                      unsigned (__stdcall *start)(void *),
-                                     void *arg, unsigned int flags,
+                                     void *arg, void *flags, /* B20R39: flags param void* (asm evidence: orig push EDI flags at +0x1e4 and push EDI security, same EDI zero claimant; obj xor reg,reg at +0x1e4 +2 jump disps with literal-0 flags R37 and register void* zero R38 -- unsigned flags conversion/literal breaks CSE with the void* zero, same-type void* flags lets both pushes share EDI) */
                                      unsigned int *threadId);
 extern void Helper00459B40_0045AE30(int ms);
 
@@ -210,7 +210,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
                unsigned flags conversion breaks CSE with the
                EDI zero claimant, literal 0 CSEs to push EDI) */
             m_374 = Helper00459B40_004A1EF1(zero, 0x200000,
-                                            Thread00459B40, this, 0,
+                                            Thread00459B40, this, zero, /* B20R39: flags=zero void* (orig push EDI flags + push EDI security, one EDI claimant; literal 0 R37/R38 obj xor at +0x1e4) */
                                             &ProcessPacketsThreadID);
             if (m_374 == zero) {
                 V09((int)zero, (int)zero);
@@ -770,7 +770,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        hints on all three make allocation follow decl
        order pkt=EBX/header=ESI/self=EDI) */
     register CPacket0045C120 *pkt;
-    register int header;
+    int header; /* B20R39: header plain, pkt/self register only (asm evidence: orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this, header=ESI from call result mov ESI,EAX; all-register R37 and all-plain R36 both colored pkt=ESI/header=EBX obj push ESI at +0x7 -- register header claimant outranks pkt for EBX, plain header lets register pkt claim EBX first and header take ESI as call result) */
     register CUnk0045C120 *self;
     pkt = packet;
     /* B20R38: self assigned before the header call and
@@ -2067,7 +2067,7 @@ void CUnk0045DD40::Wrap()
     // high store delayed past the histogram; R11
     // whole assign stored low before the fld at
     // +0xac, same size).
-    register __int64 histEnd; /* B20R38: register histEnd (asm evidence: orig no frame, push EBX first, histEnd pair EDX:EAX via mov EAX,ECX/add EDX,250000/adc EAX,EBX then stores delayed past zero stores; obj sub esp frame +5 = plain histEnd/hist spilled to slots. Register pair claimant EDX:EAX, untried) B20R34: histEnd scoped out so m_440 store can interleave with zero stores below */
+    __int64 histEnd; /* B20R39: histEnd plain, t438/hist register kept (asm evidence: orig no frame push EBX first, histEnd EDX:EAX via mov EDX,EAX/add EDX,250000/adc EAX,EBX, stores delayed past zero stores; register histEnd+t438+hist R38 obj sub esp frame +5 = three register __int64 pairs exceed regs and spill; plain histEnd takes EDX:EAX naturally from hist) B20R34: histEnd scoped out so m_440 store can interleave with zero stores below */
     {
         // B20R10: whole m_438 direct assign + FP trio
         // direct in contiguous context (orig fld g, low
@@ -3594,7 +3594,7 @@ void CUnk00465560::Wrap(float dt)
     // (orig highest slot cmp at outer tail, pool
     // slot reloaded at head; R11 plain both obj -1,
     // R9 volatile both reloads at entry obj -1).
-    CPool00465560 *volatile pool; // B20R2: volatile pool declared before highest (orig pool slot esp+0xc, highest esp+0x18; R14 highest-first obj -1)
+    CPool00465560 *pool; /* B20R39: pool/highest plain (asm evidence: orig pool ECX cached at outer head cmp AX,0x3e8/[ECX+EDI*4+0x24de4], reloads mov EAX i/mov ECX pool/mov EDX highest only after inner loop calls, cmp EDI,EDX register at tail; volatile pool/highest R38 obj -2 -- volatile forces head/condition reloads orig lacks, plain locals still slot-spill across inner calls giving orig reloads) */ // B20R2: volatile pool declared before highest (orig pool slot esp+0xc, highest esp+0x18; R14 highest-first obj -1)
     /* B20R38: pool via temp, store after test (asm
        evidence: orig mov ECX,[EAX+8]/test ECX,ECX at +0xe/
        mov [ESP+0xc],ECX/jz; obj mov store before test at
@@ -3606,7 +3606,7 @@ void CUnk00465560::Wrap(float dt)
             return;
         pool = poolTmp;
     }
-    volatile int highest; // B20R3: volatile highest beside volatile pool, pool-first order (orig pool slot esp+0xc reloaded at head, highest esp+0x18 cmp at tail; R2 volatile pool + plain highest obj -1; volatile-highest-only and highest-first both-volatile also -1)
+    int highest; // B20R3: volatile highest beside volatile pool, pool-first order (orig pool slot esp+0xc reloaded at head, highest esp+0x18 cmp at tail; R2 volatile pool + plain highest obj -1; volatile-highest-only and highest-first both-volatile also -1)
     highest = pool->m_30d50; /* B20R38: null test moved to poolTmp above (orig single test/jz) */
     // B18R3: int i in a slot, ushort cast only for the
     // bound check (orig cmp ax,0x3e8 / inc eax / movzx

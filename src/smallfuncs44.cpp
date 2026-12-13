@@ -479,7 +479,7 @@ struct CBit44AWriteByte {
     // orig dead slot esp+0x20 and jmp the shared push
     // tail), version/serial back to plain/outlined as
     // R6. Expected between 1094 and 1100, toward 1089.
-    void WriteByteName(unsigned char v) // B19R12: plain again (R11 direct-Write all sites regressed 1094->1112; restore R6 both-plain member shape, max site below is the new dose)
+    __forceinline void WriteByteName(unsigned char v) /* B20R39: distinct forceinline name helper (orig name mov byte [esp+0x20],2/lea ecx,[esp+0x20]/jmp push tail, slot distinct from version/serial esp+0x10; name via same WriteByte R34 merged its temp with version/serial, WriteByteName was plain/outlined or forceinline only on old baselines). A distinct inlined helper instance may keep the name temp in its own dead slot 0x20 while suffix cross-jumps to the shared push tail, removing part of +10. */
     {
         unsigned char b = v;
         ((CBit44A *)this)->Write((char *)&b, 8, 1);
@@ -580,11 +580,7 @@ void Func00497EF0(CRpc44A *arg)
            to plain B20R37; with both distinct sites plain
            and v/s/name WriteByte, suffix merging should
            match orig and remove the +10. Semantics same. */
-        {
-            CByte44A reason;
-            reason.m_0 = 4;
-            bsOut.Write((char *)&reason, 8, 1);
-        }
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(4); /* B20R39: early reject back to forceinline WriteByte (obj 1099 vs orig 1089; R38 plain-CByte early regressed +4 from 1095, orig early push 1/8/lea ecx,[esp+0x18]/push ecx/lea ecx,bsOut/mov byte [esp+0x1c],4/call Write is the same suffix shape as max/version/serial/name). Restoring the inlined shape removes the R38 +4; combined with distinct name helper below. */
         // Batch 18 R4: distinct sender copy for the early
         // tail -- plain Write (R3) still cross-jumped the
         // identical V32 sequence into the chain tail (-33);
@@ -734,7 +730,7 @@ void Func00497EF0(CRpc44A *arg)
            lea ecx / jmp tail, version/serial slot 0x10) without
            the pad struct's extra lea/frame cost, expected -6.
            Max/early keep plain Write. Semantics unchanged. */
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(2);
+        ((CBit44AWriteByte *)&bsOut)->WriteByteName(2); /* B20R39: name via distinct helper, see WriteByteName */
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -1052,7 +1048,7 @@ void Func00498340(CRpc44A *arg)
        params, so semantics are unchanged, but its live
        range weighting may yield pool's dead edi to
        game/filter and take sender's dead esi as orig. */
-    long pid; /* B20R28: pid as long (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig game=edi/pid=esi; pid was int/unsigned int B20R23/ushort-split, never signed long). Long is a distinct allocator type class; pid is truncated in place to ushort below and only feeds ushort/int params, so semantics unchanged, but its live-range weighting may yield pool's dead edi to game/filter and take sender's dead esi as orig. */
+    enum EPid00498340 { EPid00498340_ } pid; /* B20R39: pid as a local enum type (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si; pid was int/unsigned int B20R23/long B20R28/ushort-split, never an enum). An enum is a distinct allocator type class from every integer spelling tried; pid only feeds ushort/int params after in-place truncation, so semantics unchanged, but its live-range weighting may yield pool's dead edi to game/filter and take sender's dead esi as orig. */
     /* B20R27: game claimant as a single-member struct
        wrapper instead of the pp/net union (exact size,
        diffs only game/pid reg bytes +0x19a..+0x1a4, obj
@@ -1091,7 +1087,7 @@ void Func00498340(CRpc44A *arg)
        mov ecx,[edi+8]/mov esi,eax), which may seat game in
        pool's dead edi and pid in sender's dead esi; the
        union u is now unused. Order/semantics unchanged. */
-    pid = g_0051C18C44A->V57(sender), u.net = (CNet44A *)g_004FC43844A; /* R34W15: exact-size u.pp form restored, see decl */
+    pid = (EPid00498340)g_0051C18C44A->V57(sender), u.net = (CNet44A *)g_004FC43844A; /* B20R39: enum pid cast, see decl */
     /* B20R30: filter loaded BEFORE the 63D80 player call
        (exact size, game/pid reg bytes swapped; filter was
        always loaded after player, only its order vs gamemode
@@ -1166,7 +1162,7 @@ void Func00498340(CRpc44A *arg)
     // frame (orig movzx esi,si in place; separate
     // pid16 live range may pin id to edi, in-place
     // was only tried on the fresh-pid frame B18R12).
-    pid = (unsigned short)pid; // B20R10F: pid local
+    pid = (EPid00498340)(unsigned short)pid; /* B20R39: enum pid in-place truncation, orig movzx esi,si */
     // B20R6: no casts at uses (id already truncated in
     // place above; obj re-truncated movzx eax,di/movzx
     // edi,ax, +3 = whole delta; orig movzx esi,si once).
@@ -1823,7 +1819,7 @@ void Func00499090(CRpc44A *arg)
            distinct claimant class from the reference alias,
            which may reseat id in sender's dead ebx and leave
            ebp for tick/i; order/semantics unchanged. */
-        __forceinline bool Bad(CPlayerPool44A *pool, long id) /* B20R37: Bad id parameter as long, matching u44.id's long member (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort/unsigned int, never long, and u44.id itself became long B20R28 after those). Orig mov ebx,eax/cmp bx,1000/movzx edi,bx/push ebx with tick-i in ebp: a long inlined-param live range identical in type to its argument is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */ /* B20R36: Bad id parameter as unsigned int (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort, never unsigned int). Orig cmp bx,1000/movzx edi,bx with push ebx full for 66120: unsigned-int inlined-param live range is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */
+        enum EId00499090 { EId00499090_ }; /* B20R39: Bad id param as local enum (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax/movzx edi,bx; guard param types tried int/ushort/unsigned int/long B20R37, never enum). Enum inlined-param is a distinct claimant type class; casts inside keep cmp bx/movzx/push ebx semantics, may seat id in sender's dead ebx leaving ebp for tick/i. */ __forceinline bool Bad(CPlayerPool44A *pool, EId00499090 id) /* B20R37: Bad id parameter as long, matching u44.id's long member (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort/unsigned int, never long, and u44.id itself became long B20R28 after those). Orig mov ebx,eax/cmp bx,1000/movzx edi,bx/push ebx with tick-i in ebp: a long inlined-param live range identical in type to its argument is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */ /* B20R36: Bad id parameter as unsigned int (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort, never unsigned int). Orig cmp bx,1000/movzx edi,bx with push ebx full for 66120: unsigned-int inlined-param live range is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
@@ -1843,7 +1839,7 @@ void Func00499090(CRpc44A *arg)
        call, guard, then tick test unchanged, and m_4274 is
        still read only when the guard passes. */
     if ((highest = g_004FC43844A->Method004933A0(),
-         guard44.Bad(pool, u44.id)) || // B20R21
+         guard44.Bad(pool, (CIdGuard44A::EId00499090)u44.id)) || /* B20R39: enum id cast, see Bad decl */
         highest - ((long *)pool)[0x109d + u44.id16] < 2000) { /* B20R29: m_4274 tick array accessed via raw long* base+index arithmetic (0x4274/4=0x109d) instead of struct member array (exact size, id/tick-i reg bytes swapped; guard-helper/union/type/hint axes inert, pool access path always member form). Scaled-index addressing through a differently-typed view changes load/store scheduling around the guard, which may seat id in sender's dead ebx and tick/i in ebp; same address/width, semantics identical. */
         return;
     }
@@ -3268,6 +3264,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
                claimant is a live range no prior dose had;
                m_c1 through this may materialise in eax for
                cmp eax,edi (+2 = whole delta). */
+            enum ECnt0049DFC0 { ECnt0049DFC0_ }; /* B20R39: count member enum type, see mp44 */
             __forceinline void Run(long i, CBit44C &bs) /* B20R37: Run i parameter as long (obj 728 vs orig 730, guard cmp-mem/member-pointer vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, bottom inc edi/cmp edi,eax/jne; Run i was int by-ref/by-value, never long). A long inlined-param live range is a distinct claimant/type class from the int count member, so the guard comparison may materialise m_c1 in eax for cmp eax,edi (+2 = whole delta) instead of folding to cmp-mem; i converts back at Wrap0049DD70's int param, semantics unchanged. */
             {
                 /* B20R16: register count born from a
@@ -3352,7 +3349,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    is a distinct live range, so m_c1 may load
                    into eax for cmp eax,edi. Semantics same. */
                 /* B20R36: guard through a member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; flip/volatile/identity/getter/bitfield/comparator/subtraction/assignment-expr/union/helper/this-clone axes all folded to cmp-mem). Dereferencing this->*mp cannot fold into a cmp memory operand the way the plain member does: the count should materialise in eax for cmp eax,edi (+2 = whole delta); bottom test unchanged, semantics identical. */
-                int CLoop44C::*mp44 = &CLoop44C::m_c1;
+                ECnt0049DFC0 CLoop44C::*mp44 = &CLoop44C::m_c1; /* B20R39: enum count via member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; m_c1 int through all prior guard axes, never enum). Enum member-pointer deref is a distinct load class that may materialise eax for cmp eax,edi (+2 = delta); offset/semantics unchanged. */
                 if (this->*mp44 <= i) { /* B20R35: m_c1 through this, see Run decl */
                     return;
                 }
@@ -3362,7 +3359,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
                 } while (i != this->*mp44); /* B20R38: bottom test also through the member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, bottom inc edi/mov eax,[esi+0xc1]/cmp edi,eax/jne; mp44 was only used at the guard, bottom always plain m_c1). Keeping mp44 live across the loop makes the count access a member-pointer deref at both sites, so the guard load should materialise in eax for cmp eax,edi (+2 = whole delta) instead of folding to cmp-mem, and the bottom reload stays mov eax,[esi+0xc1]/cmp edi,eax. Semantics unchanged. */
             }
             char _pad0049DFC0[0xc1]; /* B20R35: layout clone, m_c1 at +0xc1 */
-            int m_c1;
+            ECnt0049DFC0 m_c1; /* B20R39: enum count member at +0xc1, see mp44 */
         };
         ((CLoop44C *)this)->Run(i, bs); // B20R35: member Run, this=esi
     }

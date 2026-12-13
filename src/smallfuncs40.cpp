@@ -3362,7 +3362,8 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
        vy second (mov ecx,[esi+0xc] at +0xc, obj
        325 vs 324). */
     vec = s->vec;
-    register unsigned short id =
+    /* B20R39: plain unsigned short id, register hint dropped. Asm: orig vec loads eax/edx/ecx then push edi at +0x11; obj push edi at +0x8 ahead of loads, +2. Register id (R27) + ushort (R29) + body helper (R33) + standalone struct copy (R38) never tried plain ushort in current shape; dropping hint may sink EDI save below loads. */
+    unsigned short id =
         (unsigned short)g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18,
         s->m_1c, 0x1d4c0);
@@ -3728,7 +3729,9 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
        combined with the comma slot.  Comma-
        sequenced temp loads vx then vy, stores
        vy then vx, match orig load/store order. */
+    /* B20R39: m_1c load sequenced before vec stores via comma in m_1c slot; timeout slot keeps only vx/vy loads. Asm: orig push timeout / mov eax,[esi+0x1c] / store vec.m_4 / global / store vec.m_0 / ecx=[esi+0x10] store vec.m_8; obj stored vec.m_4 at +0x2c before m_1c load. */
     register int vx40c;
+    register int m1c40c;
     register int vy40c;
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14,
@@ -3757,7 +3760,10 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
            m_1c read is a memory access the scheduler
            cannot move the plain m_18 load ahead of,
            seating m_1c first as orig. */
-        *(volatile int *)&s->m_1c,
+        (m1c40c = *(volatile int *)&s->m_1c,
+         *(int *)&vec.m_4 = vy40c,
+         *(int *)&vec.m_0 = vx40c,
+         vec.m_8 = s->vec.m_8, m1c40c),
         /* B20R35: both vec temp loads volatile inside
            the timeout comma slot (orig mov ecx,[esi+8]
            then mov edx,[esi+0xc], push timeout, eax=
@@ -3770,9 +3776,7 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
            the comma DAG so vx seats ECX, vy EDX. */
         (vx40c = *(volatile int *)&s->vec.m_0,
          vy40c = *(volatile int *)&s->vec.m_4,
-         *(int *)&vec.m_4 = vy40c,
-         *(int *)&vec.m_0 = vx40c,
-         vec.m_8 = s->vec.m_8, timeout));
+         timeout));
     // di,di / cmp di,0xffff word tests; int tests
     // emitted dword compares, obj +1).
     if ((unsigned short)id && (unsigned short)id != 0xffff &&
@@ -5633,7 +5637,15 @@ int Func004784B0_40d(register void *amx, int *params)
            id40d (widened to int, cast back inside)
            is untried and matches the retained-AX
            shape. */
-        player = pool->GetInline_40d(id40d);
+        /* B20R39: explicit if/else direct-index second get via volatile id2 reload. Asm: orig second cmp ax,1000/jc movzx eax,ax/load [ecx+eax*4+0x25d84]/store [ebp-8], else mov [ebp-8],0; obj 295 vs 303, GetInline(id40d) R31 let compiler drop second check entirely (-8). Direct ternary R30 was +5 (308); if/else form in current str2-prestore body untried, volatile reload keeps check non-redundant. */
+        {
+            unsigned short id2 =
+                *(volatile unsigned short *)&params[1];
+            if (id2 < 1000)
+                player = pool->m_25d84[id2];
+            else
+                player = 0;
+        }
     }
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
@@ -6100,7 +6112,8 @@ int Func004793F0_40d(register void *amx, register int *params)
            declaring in load order starts live
            ranges as orig. */
         register void *amxv40d = amx;
-        register int flagv40d = flag;
+        /* B20R39: flag tail temp via volatile dword load. Asm: orig mov eax,[ebp-0xc]/push eax load-then-push for flag; obj 382 vs 383, one tail arg still memory-pushes despite R32-R38 born-at-call temps in load order. Volatile load cannot coalesce into push dword ptr [ebp-0xc], forcing +1 load-then-push. */
+        register int flagv40d = *(volatile int *)&flag;
         register int p1v40d = p1;
         register int p2v40d = p2;
         /* B20R36: str1 through a register temp too

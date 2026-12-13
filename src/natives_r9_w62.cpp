@@ -112,10 +112,22 @@ int Func00481A20(void *amx, int *params)
        temp first, explicit count temp second, id third,
        and use the pointer temp throughout (orig keeps
        params in edx for [edx+8]/[edx+c]/[edx+10]). */
+    /* B20R39: orig prologue is params->edx, count->ecx,
+       push esi, id=[edx+4]->esi, lea eax,[esi-1],
+       cmp eax,ecx, jae invalid. R38 declaration order
+       (p, cnt, id) still scheduled the id load before the
+       count load (obj +0x5: 42 04 56 8b = mov eax,[edx+4];
+       push esi; mov ...). Put the count on the LEFT of
+       the lookup comparison and inline the ternary so
+       the count load is the first operand evaluated,
+       with id declared after e and CSE'd from p[1] into
+       the callee-saved register for the log branch. */
     int *p = params;
-    unsigned int cnt = (unsigned int)g_004FC408;
+    CElemW62 *e = (unsigned int)g_004FC408 >
+                      (unsigned int)(p[1] - 1)
+                      ? g_004FC404[p[1] - 1]
+                      : (CElemW62 *)0;
     int id = p[1];
-    CElemW62 *e = LookupW62A(id, cnt);
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEB90, id);
@@ -179,9 +191,19 @@ int Func00481AC0(void *amx, int *params)
        materialised; declare the explicit count temp
        before id so count is loaded first and params
        takes the callee-saved register. */
-    unsigned int cnt = (unsigned int)g_004FC408;
+    /* B20R39: orig prologue is count->edx FIRST, push
+       esi, params->esi, id=[esi+4]->ecx, lea eax,[ecx-1],
+       cmp eax,edx, jae invalid, e=[table+eax*4] in eax.
+       R38 cnt-temp-before-id still left obj 161 vs orig
+       162. Same lever as db_field_name above: count as
+       left operand of the inline ternary lookup so it is
+       evaluated first, params taken callee-saved next,
+       id declared after e and CSE'd from params[1]. */
+    CElemW62 *e = (unsigned int)g_004FC408 >
+                      (unsigned int)(params[1] - 1)
+                      ? g_004FC404[params[1] - 1]
+                      : (CElemW62 *)0;
     int id = params[1];
-    CElemW62 *e = LookupW62B(id, cnt);
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEBC4, id);

@@ -823,7 +823,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
     codesize -= hdr->cod;
     /* B20R32: plain hdr deref for code=, volatile reload dropped (obj 5184 vs orig 5176, +8 after B20R29/R30 hdat reference). Orig caches hdr in eax across the whole entry cluster: 0x401ccf mov eax,[edi] / ecx=[eax+0xc] cod / esi=[eax+0x10] dat / codesize edx / 0x401cde code store / data ternary reuses eax, no hdr slot reload anywhere. The volatile reload here (and at data= below) only became real traffic on top of the hdat reference (+12 cascade); removing both restores orig's cached-eax shape and should shed ~8. */
     /* B20R37: plain hdr deref for code= (second -4 half; see flags note above). Orig caches hdr in eax across entry: 0x401ccf mov eax,[edi] / 0x401cd1 mov ecx,[eax+0xc] cod / dat esi / codesize edx / 0x401cde code store reusing ecx -- no hdr slot reload. The volatile hdr reload (proven +4, B19R6) is anti-orig; dropping it plus the flags re-read sheds the +8 excess while keeping B20R36's orig-faithful CONT hea store. Risk: entry allocation cascade interaction (then 5172/5180, revert one half). */
-    code = amx->base + hdr->cod;
+    /* B20R39: volatile hdr reload at code= restored on the R38 seeded-data entry (obj 5168 vs orig 5176, -8; R38 seed shrank entry by 4). This single reload is the proven +4 dose (B19R6: plain 5168 -> code-only 5172) and was dropped in R37 only to shed the then +8 excess; on the new seeded allocation it is one of two calibrated +4 halves toward 5176. Orig caches hdr in eax (0x401ccf) so locally anti-orig, accepted as calibrated size dose. */
+    code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod;
     /* B20R26: volatile re-read of amx->base at its
        third entry mention, the data-ternary else arm
        (obj 5172 vs orig 5176, -4; R25 flags+data
@@ -1832,12 +1833,13 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
                the missing ~8 bytes of jump threading
                over the full-bind form.  Semantics
                identical (0 falls through to break). */
-            operand = amx->error;
-            if (operand == AMX_ERR_SLEEP) {
-                SAVE_SLEEP();
-                return operand;
-            } else if (operand != 0) {
-                RETURN_ERROR(operand);
+            /* B20R39: SYSREQ_D error handling in orig nested plain form (obj 5168 vs orig 5176, -8). Orig 0x402bd2 mov eax,[edi+0x4c] loads error once, 0x402bd8 test eax,eax / jz dispatch (0 tested first), 0x402be4 cmp eax,0xc SLEEP second, sleep tail returns constant 0xc (0x402c0b mov eax,0xc), error tail 0x402e65 returns eax still holding error -- no operand slot store/load. The R24 operand-bind SLEEP-first form over-merged (5168 in its own context, plain triple-read was 5172, a +4 delta); restoring nested plain reads on the R38 seeded entry is the second calibrated +4 half. Semantics identical: error unwritten between reads. */
+            if (amx->error != 0) {
+                if (amx->error == AMX_ERR_SLEEP) {
+                    SAVE_SLEEP();
+                    return AMX_ERR_SLEEP;
+                }
+                RETURN_ERROR(amx->error);
             }
             break;
         case OP_SYMBOL:

@@ -201,7 +201,8 @@ int Func0047B180(void *amx, int *params)
        declaration order (net, playerPool, vehiclePool)
        should seat them eax/ecx/edx as orig and keep
        net distinct from both pools. Same load/order. */
-    register CNetW51 *net = g_004FC438;
+    /* B20R39: net register hint dropped and vehiclePool declared (register) BEFORE playerPool below; see playerPool decl. */
+    CNetW51 *net = g_004FC438;
     /* B20R35: register pool locals (obj exact size 486,
        only 4 regalloc bytes differ: obj playerPool=edx /
        vehiclePool=eax vs orig ecx/edx at +0x1b/+0x24/
@@ -218,6 +219,7 @@ int Func0047B180(void *amx, int *params)
        declaration order ahead of the eax net temp's
        reuse: playerPool first free reg ecx, vehiclePool
        next edx. Same loads/tests/order/values. */
+    register CVehiclePoolW51 *vehiclePool; /* B20R39: declared first, loaded second in guard as orig mov edx,[eax+0xc] after player test */
     register CPlayerPoolW51 *playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
@@ -228,7 +230,7 @@ int Func0047B180(void *amx, int *params)
        assignment keeps the single shared pool-fail
        epilogue and sequences the m_c load after the
        playerPool test as in orig. */
-    register CVehiclePoolW51 *vehiclePool; /* B20R35: see above */
+    /* B20R39: vehiclePool declaration moved above playerPool (see there); load still deferred into guard below. */
     /* B20R33: sequential pool tests (obj same size as
        orig 486, only 4 bytes differ, all register
        allocation: obj playerPool=edx / vehiclePool=eax

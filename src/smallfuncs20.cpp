@@ -1183,7 +1183,7 @@ void Func00408010(void *a)
     // call; named locals live across that call seat
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
-    register int aArg = (int)a; /* B20R38: aArg copy born BEFORE the Helper00407E90 call, comma duplicate-a dropped (obj 94 vs orig 95: aArg copy right before fn call B20R37 still folds to 4-byte push dword ptr [esp+...]). Orig mov ecx,[esp+0x18]/push ecx reloads a's parameter slot; a copy live across the Helper00407E90 call with esi/edi/ebx/ebp all claimed (fn/saved/lo2/hi) must spill to that slot and reload mov ecx,[esp+0x18]/push ecx, exactly +1. Mangling unchanged. */
+    register int aArg; /* B20R39: aArg left uninitialized here, assigned in the fn call argument below (obj 94 vs orig 95: aArg copy born before Helper00407E90 B20R38 and right before fn B20R37 both fold to 4-byte push dword ptr [esp+...]; self-assignment a=a B20R18 also folded). Orig mov ecx,[esp+0x18]/push ecx reloads a's slot into a register. An assignment expression to a DISTINCT register local is a store node whose value must materialise in a register (ecx, the free caller-saved at last-arg evaluation) before the push, while the dead store to aArg elides: exactly +1, no frame/home. Mangling unchanged. */ /* B20R38: aArg copy born BEFORE the Helper00407E90 call, comma duplicate-a dropped (obj 94 vs orig 95: aArg copy right before fn call B20R37 still folds to 4-byte push dword ptr [esp+...]). Orig mov ecx,[esp+0x18]/push ecx reloads a's parameter slot; a copy live across the Helper00407E90 call with esi/edi/ebx/ebp all claimed (fn/saved/lo2/hi) must spill to that slot and reload mov ecx,[esp+0x18]/push ecx, exactly +1. Mangling unchanged. */
     Helper00407E90(g_004ED530);
     // B19R14: a taken into a short-lived register
     // copy right before the fn call (R12 named
@@ -1333,7 +1333,7 @@ void Func00408010(void *a)
        +1 over the folded push dword ptr [esp+...].
        Mangling unchanged. */
     // B20R38: aArg declared above, before Helper00407E90.
-    fn(saved, lo2, hi, (void *)aArg);
+    fn(saved, lo2, hi, (void *)(aArg = (int)a)); /* B20R39: assignment-expression last argument, see aArg declaration above. */
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -2044,8 +2044,26 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
             result = Helper0049FC99(buf, bOld->m_4);
         }
     } else {
+        /* B20R39: cells routed through result itself
+           (obj +0x5 mov eax,[ebp+0xc]/push esi/mov
+           esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push
+           esi/push edi/mov edi,[ebp+0xc]: bOld seats
+           esi, result edi, amx load deferred; decl
+           order, class swaps, hints, born placement,
+           pair struct and the len==0 result use
+           B20R38 all closed). Orig else arm is mov
+           esi,[edi+4] / push 1 / call / mov esi,eax:
+           esi is BOTH result and the helper's esi
+           register argument (cells), so the original
+           source likely assigned bOld->m_4 to result
+           first and passed result as cells. That
+           extra def+use of result in this arm weights
+           its allocator claim ahead of bOld, so result
+           should seat esi, bOld edi, freeing edx for
+           the amx load. Mangling unchanged. */
+        result = (char *)bOld->m_4;
         result = Helper00405120(
-            bParam, (int *)bOld->m_4, 1); // B20R10F
+            bParam, (int *)result, 1);
     }
     return result; // B20R10F
 }

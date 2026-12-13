@@ -1479,22 +1479,19 @@ __forceinline void CUnk00465320::Clear00465320(register int zero, /* B20R38: voi
     a[0] = zero;
     d[-2000] = zero; /* B20R32: m_b store via d claimant */
     c[0] = zero;
-    register int *p = &self->m_w[0][2000 - i]; /* B20R36: i-indexed inner cursor */
-    /* B20R21: q back to p-relative AND born in the
-       Inner call argument (obj collapsed 91 -> 74 vs
-       orig 92 after R20 derived q from b: tying both
-       inner cursors to the outer cursor let IV fold
-       the nest back to the flat walk).  Restoring
-       q = p + 2002000 returns to the 91-byte coloring
-       (a/c stores before Inner R17/R18, volatile q
-       walk R15/R16); spelling it as a call-argument
-       expression instead of a named register local
-       is the fresh axis -- no q local competing for
-       a callee-saved seat, so the allocator should
-       seat zero/i/b/j on ebx/ebp/esi/edi with p on
-       edx and the aligned pads, netting the last
-       byte to 92.  Same address stored. */
-    Inner00465320(zero, zero2, p, p + 2002000, j); /* B20R33 */ /* B20R38: dead return i-1 dropped */
+    /* B20R39: p/q both derived by i-indexing m_w/m_v
+       in the Inner call (obj 91 vs orig 92, ebp never
+       claimed; orig edx=&m_w[0][col] via lea
+       edx,[esi-0xf46280], [edx]/[edx+0x7a3140] stores,
+       ebp=2000 dec/jnz). R36 i-indexed only p, q stayed
+       p+2002000 so i had a single use before Inner and
+       died there; indexing m_v by the same 2000-i gives
+       i a second address use feeding the inner loop,
+       boosting its claimant priority toward ebp while
+       CSE should still fold q to p+2002000 displacement.
+       Same addresses/values stored. */
+    Inner00465320(zero, zero2, &self->m_w[0][2000 - i],
+                  &self->m_v[0][2000 - i], j);
 }
 
 /* B20R34: outer loop in its own forceinline member

@@ -375,9 +375,14 @@ struct CPoolW35V {
        colour loads.  Clone V is VehCol-only,
        matched siblings untouched; semantics
        identical. */
-    __forceinline void __fastcall SetPreviewVehCol(unsigned short id,
+    /* B20R39: setter parameter order mirrors orig load order
+       (dx=word[esi+0xc] c2 first, si=word[esi+8] c1 second,
+       ax=id kept, movzx eax,ax last); __fastcall first arg
+       seats c2 in edx, leaving esi for params and ax for id,
+       instead of id-first claiming the widened index in esi. */
+    __forceinline void __fastcall SetPreviewVehCol(unsigned short c2,
                                         unsigned short c1,
-                                        unsigned short c2)
+                                        unsigned short id)
     {
         m_2000[id]->m_3b = c1;
         m_2000[id]->m_3d = c2;
@@ -636,7 +641,7 @@ int Func004764B0(void *amx, register int *params) /* B20R32: register param clai
             register unsigned short c1;
             unsigned short c2 = sp[6];
             c1 = sp[4];
-            pool->SetPreviewVehCol(sp[2], c1, c2);
+            pool->SetPreviewVehCol(c2, c1, sp[2]); /* B20R39: arg order c2,c1,id mirrors orig dx/si/ax load order */
             return 1;
         }
     }

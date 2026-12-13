@@ -273,9 +273,28 @@ int Func00474B40(void *amx, int *params)
                 return m_f46280[oid];
             }
         };
-        CObjW27 *obj =
-            ((CObjPoolViewW27 *)g_004FC438->m_14)
-                ->GetAt((unsigned short)id);
+        /* B20R39: named register pool2 feeding At()
+           (obj 218 vs orig 221, missing 3B
+           mov esi,[eax+0x14]). Orig seats at the obj
+           load: eax=g (live for mov edi,[eax+8]),
+           ecx=id (cx casts, dword home), edx=movzx
+           index, ebp=obj, edi=ppool -- esi, later the
+           loop counter, is the only seat for pool2,
+           and orig materialises mov esi,[eax+0x14]
+           there. The anonymous cast temporary in R38
+           has no named live range, so the allocator
+           folds the m_14 deref into the ebp load
+           base. A named register pool2 local gives
+           the pool pointer its own live range ending
+           at the GetAt load, seating it in esi and
+           materialising the load. Register pool2 was
+           last tried R11/R12 with ushort id and an
+           unscoped first pool; now combined with
+           R31 int id, R36 scoped pool and R38
+           pool-side At(). Semantics identical. */
+        register CObjPoolViewW27 *pool2 =
+            (CObjPoolViewW27 *)g_004FC438->m_14;
+        CObjW27 *obj = pool2->GetAt((unsigned short)id);
         CPlayerPoolW27 *ppool = g_004FC438->m_8;
         if (obj && ppool) {
             int highest = ppool->m_30d50;

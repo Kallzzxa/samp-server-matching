@@ -379,13 +379,28 @@ int Func00471E30(void *amx, int *params)
                case body (seat) out-of-line after
                it -- exactly orig.  Outer bound/
                player -1 cross-jumps into default. */
-            switch (((P00471E30 *)player)->state) {
-            default:
+            /* B20R39: loop-break tail. Orig: mov cl,
+               [eax+0x2f95]; cmp cl,2; je seat(+9);
+               cmp cl,3; je seat(+4); or eax,-1; ret;
+               seat: movzx eax,[eax+0x3021]; ret -- both
+               cmps je FORWARD to one out-of-line seat
+               block after the -1 fallthrough. R38
+               switch-default-first still laid seat
+               fallthrough (jae/je disps +8, first
+               branch jb +0xd vs orig je +9), as did
+               ||/if/else/ternary/goto/helper shapes.
+               Untried: for(;;) with break on each
+               state -- break is a forward je to the
+               loop-exit (seat load) placed after the
+               loop body, whose fallthrough is return
+               -1; outer bound/player -1 cross-jumps
+               into it. State byte CSEs into cl. */
+            for (;;) {
+                if (((P00471E30 *)player)->state == 2) break;
+                if (((P00471E30 *)player)->state == 3) break;
                 return -1;
-            case 2:
-            case 3:
-                return ((P00471E30 *)player)->seat;
             }
+            return ((P00471E30 *)player)->seat;
         }
     }
     return -1;

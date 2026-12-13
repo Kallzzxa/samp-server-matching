@@ -276,8 +276,24 @@ int Func00471370(void *amx, int *params)
        e stays a named int: eax=id, ecx=pool, edx=params
        all live across the test, forcing e into esi. */
     if (id < 1000) {
-        CShotPoolW6 *pool =
-            (CShotPoolW6 *)g_004FC438->m_8;
+        /* B20R39: volatile pool-chain load.  Asm: cmp
+           ax,1000 / jae fail at +0xc, THEN mov ecx,[g] /
+           mov ecx,[ecx+8] / movzx eax,ax / push esi /
+           esi=m_used[id] / test / pop esi / je fail.
+           Every guard shape (nested/flat/early-return/
+           goto/helper/scoped R34-R38) leaves obj 76 vs
+           orig 75 with push esi hoisted to +0xc above
+           the jae: the save is scheduled up across the
+           branch and the plain pool loads.  A volatile
+           read of m_8 is a sequenced access between
+           the jae and the esi temp's birth that the
+           stack push cannot be scheduled across, so
+           push esi should stay below the pool load /
+           movzx, shrink-wrapped around the m_used
+           load+test as in orig.  Same bytes for the
+           two pool loads, same values/order. */
+        CShotPoolW6 *pool = (CShotPoolW6 *)
+            ((volatile CNetW6 *)g_004FC438)->m_8;
         int e = pool->m_used[id];
         if (e) {
             return Helper0046FCB0(amx, params[2],

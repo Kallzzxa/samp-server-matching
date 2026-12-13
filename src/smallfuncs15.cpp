@@ -653,7 +653,22 @@ void Func0046D2A0(register char **out, int *rem,
        (non-overlapping) coalesces there, p falls to
        ecx.  Prec read directly as orig param load.
        Same values/tests. */
-    register int pad;
+    /* B20R39: pad initialised from prec at birth,
+       before p (exact size 126, only p=edx/prec=ecx
+       swapped vs orig p=ecx/prec=edx at +0x6/+0x13/
+       +0x17/+0x1c; pad merely declared register
+       before p B20R38 inert, pr copies inert).
+       Orig prec and pad are one edx chain: mov edx,
+       [esp+0x1c] prec, test/jl, scan cmp eax,edx,
+       then mov edx,width / sub edx,eax pad in the
+       same seat, while p holds ecx from mov ecx,
+       [ebx].  Giving pad prec's value at birth makes
+       pad/prec a single live claimant from entry
+       (compiler coalesces the copy into the prec
+       load, no new instruction), claiming edx ahead
+       of p so p falls to ecx; pad is overwritten by
+       width-n before any use.  Same values/tests. */
+    register int pad = prec;
     /* B20R35: p plain, register hint dropped (exact
        size 126, only p=edx/prec=ecx swapped vs orig
        p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c;
@@ -1044,8 +1059,23 @@ int Func004715D0(void *amx, int *volatile params)
        store (the orig dead spill) and reload for the
        call, without the fld/fstp pair a volatile
        float would add.  Same bit values/order. */
-    float x;
-    float y;
+    /* B20R39: x/y as volatile int homes like z
+       (obj 116 vs orig 121; R38 volatile-int z alone
+       moved 93 -> 116, so continue that direction).
+       Orig coord traffic is pure dword bit-copy with
+       named homes and register reloads: mov eax,
+       [edx+8] / mov [esp+4],eax (x), mov eax,[edx+0xc]
+       / mov [esp],eax (y over fDistance zero), mov
+       edx,[edx+0x10] (z) pushed + spilled to params
+       slot, mov eax,[esp+8] x reload, mov edx,[esp+4]
+       y reload, push edx / push eax, no x87 until
+       fstp result.  Plain float x/y still fold partly
+       into direct cell pushes (5 bytes short);
+       volatile int homes must materialise the dword
+       stores and reloads exactly as z's did, without
+       fld/fstp.  Same bit values/order. */
+    volatile int x;
+    volatile int y;
     volatile int z;
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
@@ -1077,10 +1107,11 @@ int Func004715D0(void *amx, int *volatile params)
                locals should restore the missing
                ~16 bytes of stores/reload pushes and
                the fstp/reload tail.  Same values. */
-            x = *(float *)&p[2];
-            y = *(float *)&p[3];
+            x = p[2];
+            y = p[3];
             z = p[4];
-            fDistance = obj->Wrap(x, y,
+            fDistance = obj->Wrap(*(float *)(int *)&x,
+                                  *(float *)(int *)&y,
                                   *(float *)(int *)&z);
         }
     }

@@ -176,8 +176,16 @@ int Func00479F10(void *amx, int *params)
        and passed directly to SetString with no cast
        reload claimant: &dest is the eax lea orig
        carries and dest reload seats ecx. */
+    /* B20R39: asm evidence: orig edi=params live
+       across both calls, esi=elem, GetAddr loads
+       ecx=params[2]/edx=amx/eax=&dest; obj rotates
+       edx/eax/ecx. Prior hints sat on elem/len/
+       addr/name, never on params itself. A register
+       params claimant declared before elem reseeds
+       allocator order (edi first, esi second). */
+    register int *p = params;
     register CElemW49 *elem =
-        g_004FC444->Method00496EE0(params[1]);
+        g_004FC444->Method00496EE0(p[1]);
     if (elem) {
         /* B20R23: plain named name local declared
            before cell (size exact, colouring only:
@@ -313,8 +321,8 @@ int Func00479F10(void *amx, int *params)
            are extra live claimants.  Drop them: plain
            cell, direct amx/params[2] args, dest reload
            inline, len params[3] direct. */
-        Helper00403100(amx, params[2], (int *)&destTop);
-        Helper00403250(destTop, elem->m_d, 0, 0, params[3]);
+        Helper00403100(amx, p[2], (int *)&destTop);
+        Helper00403250(destTop, elem->m_d, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -414,11 +422,17 @@ int Func00479F70(void *amx, int *params)
     if (!g_004FC444) {
         return 0;
     }
+    /* B20R39: exact twin of Func00479F10: orig
+       edi=params, esi=elem, GetAddr ecx=params[2]/
+       edx=amx/eax=&dest; obj rotated edx/eax/ecx.
+       Register params claimant before elem (never
+       tried; hints sat on elem/len/addr/name). */
+    register int *p = params;
     register CElemW49 *elem =
-        g_004FC444->Method00496F20(params[1]);
+        g_004FC444->Method00496F20(p[1]);
     if (elem) {
-        Helper00403100(amx, params[2], (int *)&destTop);
-        Helper00403250(destTop, elem->m_112, 0, 0, params[3]);
+        Helper00403100(amx, p[2], (int *)&destTop);
+        Helper00403250(destTop, elem->m_112, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -478,10 +492,18 @@ int Func0047A120(void *amx, int *params)
        takes ecx.  Semantics identical. */
     CNetW49 *net = g_004FC438;
     CVehiclePoolW49 *pool = net->m_c;
+    /* B20R39: asm evidence: orig esi=params loaded
+       after pool ecx=[eax+0xc]/frame, Write value
+       xor eax/mov ax,[esi+4] in eax, lea ecx temp;
+       obj value edx/lea eax. Prior axes reshaped
+       the Write value/temp claimants, never params
+       itself. Register params claimant seated after
+       pool (orig load order) reseeds allocator. */
+    register int *p = params;
     CVehicleW49 *veh =
-        pool->GetVehicleW49((unsigned short)params[1]);
+        pool->GetVehicleW49((unsigned short)p[1]);
     if (veh) {
-        veh->m_a2 = params[2];
+        veh->m_a2 = p[2];
         CBitW49 bs;
         /* B20R34: forceinline overload + direct
            cast (matched w53 twin); template
@@ -509,10 +531,10 @@ int Func0047A120(void *amx, int *params)
            expression as template argument (as the
            matching uchar Write below) materialises
            the cast in eax, temp lea in ecx. */
-        bs.Method0044DF40((unsigned short)params[1]);
-        bs.Method0044DF40((unsigned char)params[2]);
+        bs.Method0044DF40((unsigned short)p[1]);
+        bs.Method0044DF40((unsigned char)p[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
-                                 (unsigned short)params[1],
+                                 (unsigned short)p[1],
                                  0xffff, 2);
         return 1;
     }
@@ -579,7 +601,16 @@ int Func0047A380(void *amx, int *params)
        makes net/pool/index/slot four simultaneous
        values with ax live, forcing edi + reload. */
     CNetW49 *net = *(CNetW49 * volatile *)&g_004FC438;
-    unsigned short id = (unsigned short)params[1];
+    /* B20R39: asm evidence: orig esi=params, edx=g
+       live, ecx pool overwritten by slot load (push
+       edi/movzx edi,ax/pop edi), pool reload
+       mov ecx,[edx+8] is 3 bytes; R38 volatile pool
+       reload overshot obj 260 vs orig 258 (+5 over
+       255). Plain pool local + register params
+       claimant (never tried) aims natural reload
+       without volatile overshoot. */
+    register int *p = params;
+    unsigned short id = (unsigned short)p[1];
     if (id < 1000 && net->m_8->m_24de4[id]) {
         /* B20R35: asm evidence: orig re-cmps ax,1000
            (cmp ax,0x3e8/jae) before the m_25d84 load
@@ -599,17 +630,16 @@ int Func0047A380(void *amx, int *params)
            258 = exactly that reload CSEd away.
            Volatile pool reload from net forces
            mov ecx,[edx+8] for GetPlayer. */
-        CPlayerPoolW49 *pool =
-            *(CPlayerPoolW49 * volatile *)&net->m_8;
+        CPlayerPoolW49 *pool = net->m_8;
         CPlayerW49 *player =
-            pool->GetPlayer((unsigned short)params[1]);
+            pool->GetPlayer((unsigned short)p[1]);
         if (player) {
             player->m_2cf5 = 1;
         }
         CBitW49 bs;
         bs.Method0044DF40(2);
         g_004FC438->Send00493C10(g_sz004BE888, &bs,
-                                 (unsigned short)params[1], 2);
+                                 (unsigned short)p[1], 2);
         return 1;
     }
     return 0;

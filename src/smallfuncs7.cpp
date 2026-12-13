@@ -1100,9 +1100,9 @@ struct CPair00482F40 {
        with const-ref params keep m_0-then-m_4 written
        order and should schedule both stores after the
        sret push as orig. Semantics identical. */
-    CPair00482F40(const int &a, CNode00482F40 *const &b)
+    /* B20R39: mixed ctor, m_0 init-list + m_4 body assign. Orig lea/push &value, zero stores, eax=m_c, lea edx=&result, push edx, mov ecx,edi, mov [esp+0x10],eax (m_0), mov [esp+0x14],esi (m_4), call: both stores after sret push, m_0 first. Init-list both (R37) and body-assign both (R38) hoist the m_4=esi store ahead of push edx (CI +0x71 orig 52 vs obj 89) because esi is ready early. Mixed form untried: m_0 init-list phase ties construction start to the late eax=m_c load, m_4 body assign is a second phase after it, so neither store should hoist ahead of the sret push. */
+    CPair00482F40(const int &a, CNode00482F40 *const &b) : m_0(a)
     {
-        m_0 = a;
         m_4 = b;
     }
 };
@@ -2124,7 +2124,8 @@ struct CId00453A50 {
        (EAX reserved for the esp temp) and delaying
        the b load to the m_w4 init after the pushes,
        in the current exact-size claim set. */
-    /* B20R36: no user ctor; aggregate init at call site (see Wrap). */
+    /* B20R39: mixed ctor, m_0 init-list + m_w4 body assign (see Wrap). */
+    CId00453A50(int x, unsigned short y) : m_0(x) { m_w4 = y; }
     // Round 6: no user dtor on the id temp (orig sub esp,8 /
     // eax=esp temp stores / call with no EH or cleanup;
     // the empty dtor kept obj 1 short of the align pad).
@@ -2325,10 +2326,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        obj/item/w hoists were only tried pre-sequential-
        assign. Semantics identical. */
     CObj00453A50 *obj;
-    CId00453A50 id;
-    id.m_0 = a;
-    id.m_w4 = b;
-    obj = Helper(id, 1, 1);
+    obj = Helper(CId00453A50(a, b), 1, 1); /* B20R39: inline mixed-ctor temp at esp, see CId decl */
     if (!obj) {
         return 0;
     }
@@ -3346,7 +3344,7 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg);
 // obj delta).  Mangling becomes
 // ?Insert@CUnk0040C470@@QAAXUCArg0040C470@@ZZ (coordinator).
 static __declspec(noinline) void
-Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* R34: static register-arg, see decl */
+Insert0040C470(int dummy, register CUnk0040C470 *self, CArg0040C470 arg) /* B20R39: register self, see below */
 {
     // Batch 18 R2: no node local (orig esi=arg.m_0, eax=m_0
     // loaded before ebx=key, arg reloaded from its stack

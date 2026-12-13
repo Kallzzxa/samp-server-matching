@@ -184,11 +184,20 @@ int Func00480D70(void *amx, int *params)
        R37 sank push esi below the pool je, the only
        diff bytes +0x2d..0x30). Getter, model-first,
        vec copy and ushort SendU kept. */
+    /* B20R39: flat && with NO pool local (asm:
+       mov eax,g / test eax / je no-pop epilogue,
+       mov eax,[eax+8] / test eax / push esi / je
+       pop-esi tail -- esi save hoists between pool
+       test and its je, as in matched
+       EditAttachedObject where the pool is a direct
+       g->m_8 condition load; the nested
+       assignment-in-condition pool local R38 sank
+       push esi below the je, sole diff +0x2d..0x30).
+       Direct member load in the chain, getter and
+       body unchanged. */
     register int *par = params;
-    CPlayerPoolW61 *pool;
-    if (g_004FC438)
-        if ((pool = g_004FC438->m_8) &&
-            pool->GetSlotStateW61(par[1])) {
+    if (g_004FC438 && g_004FC438->m_8 &&
+        g_004FC438->m_8->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -357,8 +366,23 @@ int Func00480FF0(void *amx, int *par)
            contiguous stack slots 0x481060/64, z pushed
            from register copy, WriteT reloads vec fields
            by displacement; field stores R29 shrank twin). */
-        CVecW61 vec = *(CVecW61 *)&par[2];
-        actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
+        /* B20R39: int-field vec clone (asm: every
+           vec transfer is a dword mov -- x/y stored
+           [esp+0xc]/[esp+0x10], z loaded to eax,
+           pushed from register copy and stored late
+           [esp+0x1c], x/y reloaded for the call; no
+           fld/fstp anywhere, and callee 0x48f280
+           itself takes three ints. Float-field vec
+           copy/field-stores R29-R38 all obj 484 vs
+           orig 486; int fields force the mov
+           store/reload pattern orig keeps, +2).
+           WriteT reads below stay float-typed via
+           the same reinterpret casts. */
+        struct CVecIntW61 { int m_0; int m_4; int m_8; };
+        CVecIntW61 vec = *(CVecIntW61 *)&par[2];
+        actor->Method0048F280(*(float *)&vec.m_0,
+                              *(float *)&vec.m_4,
+                              *(float *)&vec.m_8);
         /* B20R33: playerPool/pp via __forceinline
            GetPlayerPoolW61 getter (asm: ebx=params,
            edi=playerPool; obj swaps them, size
@@ -409,9 +433,9 @@ int Func00480FF0(void *amx, int *par)
            Semantics identical. */
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
-        bs.WriteT(vec.m_0);
-        bs.WriteT(vec.m_4);
-        bs.WriteT(vec.m_8);
+        bs.WriteT(*(float *)&vec.m_0);
+        bs.WriteT(*(float *)&vec.m_4);
+        bs.WriteT(*(float *)&vec.m_8);
         /* B20R32: plain pp, register hint dropped
            (asm: ebx=params from 0x481032 push ebx /
            mov ebx,params, edi=playerPool; obj swaps

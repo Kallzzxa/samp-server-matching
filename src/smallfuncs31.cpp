@@ -1193,177 +1193,32 @@ void CUnk0045D840::Wrap()
                only, loop bound still re-read each
                iteration, reloads skipped only when q
                is unchanged. */
-            i = 0;
-            /* B20R14: volatile cnt entry-test local
-               (obj 245 vs orig 251; B20R12 plain cnt
-               guard was inert because VC7.1 proves the
-               guard redundant against the for test
-               i < e->m_4+1 with no call between, merging
-               both into one entry test and dropping the
-               entered-path shape; every claimant/self/
-               tail/pp axis R2-R12 kept 245-249 with no
-               ebx or overshot 262, and volatile was
-               tried only on self, never on cnt).  Orig
-               entry is a distinct test: xor edi,edi /
-               mov edx,[esi+4] / inc edx / test edx,edx /
-               jle skip, lea ebx,[esi+0xd0] only on the
-               entered path, bottom reload per iteration.
-               A volatile cnt cannot merge with the for
-               test: its store plus reload-and-test
-               materialise the separate entry test, sink
-               the pp lea and cap/head reloads to the
-               entered path, and seat pp succeeding head
-               in ebx (push/pop ebx), +6 -> 251.
-               Semantics identical: cnt is still only
-               the initial entry test, bound re-read
-               each iteration. */
-            /* B20R15: cnt via a volatile READ of e->m_4,
-             * plain cnt local (obj 261 vs orig 251: the
-             * B20R14 volatile cnt local overshot +16
-             * from the 245 plain-guard form -- slot
-             * store plus reload-and-test; plain cnt
-             * guard B20R12 was merged away as redundant
-             * against the for test).  A volatile read
-             * is a distinct observable access VC7.1
-             * cannot merge with the for condition's
-             * plain e->m_4 reload, so the separate
-             * entry test (mov edx,[esi+4] / inc edx /
-             * test edx,edx / jle skip, lea ebx,[esi+
-             * 0xd0] only on the entered path) should
-             * materialise without the volatile slot
-             * store/reload pair, landing between 245
-             * and 261 at orig 251 with pp succeeding
-             * head in ebx.  Semantics identical: cnt
-             * is still only the initial entry test. */
-            int cnt = *(volatile int *)&e->m_4 + 1;
-            if (cnt > 0) {
-                /* B20R16: plain pp2, register hint
-                   dropped (obj 249 vs orig 251, need
-                   push/pop ebx +2).  Every claimant
-                   axis R2-R15 varied head/pp/cap/e/i/
-                   tail/self/cnt seating, but the inner
-                   walk pointer always carried a
-                   register hint (pp walk B19R10, pp2
-                   since the cnt-guarded for), letting
-                   VC merge head/pp succession into
-                   edi/ebp.  A plain pp2 born on the
-                   entered path is a fresh claimant
-                   shape: orig lea ebx,[esi+0xd0] with
-                   ebx succeeding head, so pp2 should
-                   seat ebx without the hint forcing
-                   the merged allocation. */
-                /* B20R18: reuse the pre-q pp claimant
-                   (obj 249 vs orig 251, need push/pop
-                   ebx +2).  pp is declared before q in
-                   orig claimant order head/pp/cap/e/i
-                   but has been dead since the inner
-                   walk moved to a block-local pp2
-                   (plain pp2 R16 inert); a claimant
-                   known at entry, assigned lea
-                   ebx,[esi+0xd0] on the entered path
-                   succeeding head, should seat ebx
-                   where the late-born pp2 merged into
-                   edi/ebp.  Prior axes: every register/
-                   plain/volatile variant of head, pp2,
-                   cap, e, i, tail, self and cnt, but
-                   never reviving the entry-order pp. */
-                /* B20R26: pp computed by explicit byte
-                   offset, (void **)((char *)e + 0xd0),
-                   instead of array-member decay e->m_d0
-                   (obj 249 vs orig 251, need push/pop
-                   ebx +2).  Prior pp axes varied hint,
-                   lifetime (pp2 vs revived entry pp),
-                   increment placement (body / for-clause
-                   / call argument) and every claimant
-                   order, but the pp source expression
-                   was always e->m_d0 decay, which VC7.1
-                   can fold into the merged head/pp
-                   allocation.  Orig materialises lea
-                   ebx,[esi+0xd0] on the entered path
-                   with ebx succeeding head; the explicit
-                   char* offset arithmetic is a distinct
-                   address computation that should seat
-                   that lea in ebx.  Semantics identical:
-                   same slot address, same walk. */
-                /* R34: children[i] indexing, pp walk
-                   dropped (obj 249 vs orig 251, need
-                   push/pop ebx +2; R33 pp in for-incr
-                   inert).  Upstream FreePages pushes
-                   ptr->children[i] by reference; orig
-                   lea ebx,[esi+0xd0] / push ebx / add
-                   ebx,4 is VC7.1 strength-reducing that
-                   indexing, with ebx succeeding head.
-                   The explicit pp pointer (every form
-                   R10-R33) lets the allocator merge
-                   head/pp into edi/ebp; indexing makes
-                   the induction address a compiler-
-                   generated claimant alongside i, which
-                   should seat ebx.  Semantics identical:
-                   same slot address pushed per i. */
-                /* B20R21: pp++ moved from loop body into
-                   the for increment clause after i++
-                   (obj 249 vs orig 251, need push/pop
-                   ebx +2).  Prior axes varied claimant
-                   order/hints, self/tail/cnt forms and
-                   pp vs pp2 lifetime, but pp always
-                   incremented as a body statement before
-                   the for i++.  Orig loop bottom is inc
-                   edi / add ebx,4 / reload e->m_4 / cmp
-                   -- both increments in the loop-control
-                   tail, i first then pp.  Putting pp++
-                   in the increment clause makes pp a
-                   loop-control claimant alongside i, so
-                   its add should schedule in that tail
-                   and seat pp succeeding head in ebx.
-                   Semantics identical: pp still advances
-                   once per pushed element, after the call. */
-                /* B20R25: pp postincrement moved into the
-                   push-call argument, for increment is
-                   i++ only (obj 249 vs orig 251, need
-                   push/pop ebx +2).  Prior pp axes: pp2
-                   plain/register, revived entry pp,
-                   register pp (R20), pp++ as body
-                   statement and pp++ in the for
-                   increment clause after i++ (R21) --
-                   all inert at 249 with head/pp merged
-                   out of ebx.  Argument-evaluation
-                   postincrement makes pp updated and
-                   live across the Method0044E2A0 call
-                   itself, a loop-body claimant at the
-                   call point matching orig push ebx /
-                   add ebx,4 with ebx succeeding head;
-                   that call-crossing liveness should
-                   seat pp in ebx.  Semantics identical:
-                   same slot address pushed once per
-                   iteration, pp advances after the
-                   argument value is taken. */
-                /* R33: pp++ back in the for increment
-                   clause after i++, plain pp argument
-                   (obj 249 vs orig 251, need push/pop
-                   ebx +2).  The increment-clause form
-                   was inert in the B20R21 context, but
-                   since then the pop order (R27/R31),
-                   register head (R30) and plain size
-                   (R32) all changed the claimant pool;
-                   the current argument postincrement
-                   (B20R25) updates pp before the call,
-                   giving it a call-crossing live range
-                   orig does not have -- orig bottom is
-                   inc edi / add ebx,4 / reload e->m_4 /
-                   cmp, both increments in the loop-
-                   control tail, i first then pp.  As a
-                   loop-control claimant alongside i, pp
-                   should seat ebx succeeding head.
-                   Semantics identical: same slot pushed
-                   once per iteration, pp advances after
-                   the call. */
-                for (; i < e->m_4 + 1; i++) {
-                    q.Method0044E2A0(&e->m_d0[i]);
-                }
-                /* B20R37: cap/head reloads dropped --
-                   Size() re-reads q.m_4/q.m_c at the
-                   loop top as orig mov ebp,[q.m_c] /
-                   mov ebx,[q.m_4] after the pushes. */
+            /* B20R39: cnt guard dropped, plain for
+               with i initialised in the for-init
+               (obj 256 vs orig 251; upstream loop
+               R37 kept the volatile-read cnt guard
+               from the fused context, and R38 dead-
+               local removal was inert at 256).  Orig
+               evidence: the inner entry test IS the
+               for test -- mov edx,[esi+4] / xor
+               edi,edi / inc edx / test edx,edx /
+               jle skip, lea ebx,[esi+0xd0] only on
+               the entered path, bottom mov eax,
+               [esi+4] / inc edi / add ebx,4 / inc
+               eax / cmp edi,eax / jl, cap/head
+               reloads mov ebp,[esp+0x20] / mov ebx,
+               [esp+0x18] only on the entered path.
+               There is no second entry test in orig:
+               the volatile cnt read materialises a
+               duplicate test (+5) the fused form
+               needed but the upstream Size()/Pop()
+               form does not (unguarded for was only
+               tried in the fused context, R11F).
+               children[i] indexing strength-reduces
+               to the lea ebx walk as orig.
+               Semantics identical. */
+            for (i = 0; i < e->m_4 + 1; i++) {
+                q.Method0044E2A0(&e->m_d0[i]);
             }
         }
         self->Method0045C910(e); /* B19R12: via self alias */
@@ -2222,19 +2077,24 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     for (; i < len; i += 8) {
         self->Method004639C0(src + i, src + i + 4);
     }
-    unsigned char hdr = dst[0];
-    /* B20R37: pad extraction at byte width (obj 255 vs
-       orig 254, prefix +0x5 orig push esi obj mov --
-       every claimant/guard/self axis R31-R36 inert).
-       Orig pad is mov al,[ebx+1] / and al,0xf /
-       movzx esi,al: the AND is on AL, then zero-
-       extended into i's esi home.  Plain dst[1]&0xf
-       promotes to int, letting VC7.1 widen first
-       (movzx + and eax,0xf, +1 byte and a load
-       schedulable between the entry pushes).  The
-       unsigned char cast forces the orig byte AND
-       + movzx shape.  Semantics identical. */
-    i = (unsigned char)(dst[1] & 0xf);
+    /* B20R39: register dst alias born after the loop
+       (obj 250 vs orig 254 = push ebx + pop ebx in
+       the three tails missing; register self R38 was
+       inert under the goto guards, ebx never seated
+       and dst was stack-reloaded).  Orig evidence:
+       dst is loaded once after the decrypt loop,
+       mov ebx,[esp+0x28], hdr/pad read through ebx,
+       ebx stays live across the ctx call, then
+       cmp edi,ebx (src==dst), push ebx on the
+       memmove arm and mov edi,ebx on the rep-movs
+       arm -- dst is the fourth callee-saved claimant
+       succeeding this in ebx.  A register alias born
+       at that load point, used for every dst access
+       below, should seat ebx (+4 -> 254).
+       Semantics identical. */
+    register unsigned char *d = dst;
+    unsigned char hdr = d[0];
+    i = (unsigned char)(d[1] & 0xf);
     len -= i;
     int outLen = len - 2;
     *out = outLen;
@@ -2246,11 +2106,11 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
             goto fail;
         }
     }
-    if (src == dst) {
-        Helper004A0850(dst, src + i + 2, *out);
+    if (src == d) {
+        Helper004A0850(d, src + i + 2, *out);
         return 1;
     }
-    memcpy(dst, src + i + 2, *out);
+    memcpy(d, src + i + 2, *out);
     return 1;
 fail:
     return 0;

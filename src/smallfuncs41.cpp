@@ -181,6 +181,16 @@ extern char g_sz004BE95C_A41[];
 extern float g_004BE954_A41;
 
 // ---- 0x004798d0 (PAWN native: two strings + int + 4 bools + int) ----
+/* B20R39: identity helpers forcing register loads of call args
+   (asm 4799df edx=[esi+0x20] par8, ecx=[esi+0x24] par9 push ecx,
+   ecx=[esi+0x1c] par7, test/setnz dl/cl, push edx... -- every
+   bool arg is register load+test reg+setnz byte reg and par9 is
+   load+push reg; direct (bool)par[N] allows cmp dword[esi+off],0
+   memory form and push dword[esi+0x24], 1 byte shorter each,
+   obj 346 vs orig 351 = -5. Inline parameter binding materialises
+   the load in a register, as U16_A41 does for ushort) */
+static __forceinline bool BoolA41(int v) { return v != 0; }
+static __forceinline int IntA41(int v) { return v; }
 int Func004798D0(void *amx, int *params)
 {
     // Round 3 (b18): register par, plain params/str1 (volatile reloads +56). Round 7: decl order str1/cell/len/pool (slots -4/-8/-c/-10
@@ -250,8 +260,8 @@ zero241g:
 done241g:; // B20R11F: done label
     if (str1r && str2 && // B20R6: guard tests reloaded str1r nested positive guard
         (obj = (*(CPool28A41 *volatile *)&pool)->Get0046FE10((unsigned short)par[1]))) { /* B20R37: volatile pool reload + direct ushort arg (asm 4799cc mov ecx,[ebp-0x10] pool slot reload at Get, 4799cf xor eax / mov ax,word[esi+4] / push eax; plain pool member can cache in a register and U16_A41 int return converts via movzx, obj 346 vs orig 351) */
-        obj->Method0048F710(str1r, str2, par[4], (bool)par[5], /* B20R38: bool-cast args (asm 4799df edx=[esi+0x20] par8, ecx=[esi+0x24] par9 push, ecx=[esi+0x1c] par7, test edx,edx/setnz dl, test ecx,ecx/setnz cl, push edx, edx=[esi+0x18] par6, ecx=[esi+0x14] par5, test/setnz dl/cl, push edx, edx=[esi+0x10] par4, push ecx/edx -- each bool arg is register load + test reg,reg + setnz byte reg, the int->bool parameter conversion shape. par[N]!=0 expressions can cmp dword[esi+off],0/setnz in memory form, ~1 byte shorter per bool, obj 346 vs orig 351) */
-                            (bool)par[6], (bool)par[7], (bool)par[8], par[9]); // B20R38: bool casts
+        obj->Method0048F710(str1r, str2, par[4], BoolA41(par[5]), /* B20R39: BoolA41/IntA41 register-load args (asm mov/test/setnz per bool, mov ecx,par9/push ecx; R38 (bool) casts inert at obj 346, cmp-mem/push-mem forms -1 each) */
+                            BoolA41(par[6]), BoolA41(par[7]), BoolA41(par[8]), IntA41(par[9])); // B20R39: register-load args
         return 1;
     }
 ret041g: // B19R9: return-0 tail after return 1 (orig layout)
@@ -638,11 +648,11 @@ int Func0047B970(void *amx, int *params)
        params stays live in ebx to the send, so temps must
        coalesce into the dead style/time member slots, and
        volatile members give orig reload/restore at Writes. */
+    volatile int time; /* B20R39: plain volatile time/style locals + len/cell struct (asm 47ba4c mov edx,[ebp-0x14] style, push 1/0x20, lea eax,[ebp-0x14], push eax, lea ecx,bs, mov [state],0, mov [ebp-0x14],edx, call Write -- by-value Write32 temp coalesces into the style slot itself with late store; R38 self-assign+direct Write emitted restore store before push eax at +0xe6. Struct-member temps took an extra slot (frame 0x128); plain volatile locals seat time-0x10/style-0x14 above cell-0x18/len-0x1c and their slots coalesce with the by-value temps as in orig) */
+    volatile int style; // B20R39: plain volatile style
     struct Frame41b {
         int len;
         volatile int cell;
-        volatile int style;
-        volatile int time;
     } fr41;
     /* B20R31: no par copy; params used directly so it stays
        live in ebx until the send mov cx,[ebx+4] (orig), and
@@ -671,8 +681,8 @@ int Func0047B970(void *amx, int *params)
     // Round 12 (b18): time/style loaded/stored in the
     // fallback shadow (orig test esi, eax=time, ecx=style,
     // stores, jnz skip fallback).
-    fr41.time = params[3]; /* R34: member stores (orig eax=[ebx+0xc] store [ebp-0x10] f0, ecx=[ebx+0x10] store [ebp-0x14] ec) */
-    fr41.style = params[4];
+    time = params[3]; /* B20R39: plain volatile time/style stores (orig eax=[ebx+0xc] store [ebp-0x10], ecx=[ebx+0x10] store [ebp-0x14]) */
+    style = params[4]; // B20R39: style store
     if (!str) // B19R2: ternary inert (-1); register unsigned slen route
         str = g_004FC400_A41;
     /* B20R36: reuse len1 for strlen (asm: edi=len+1 at
@@ -699,12 +709,10 @@ int Func0047B970(void *amx, int *params)
        takes the extra word above fr41. Self-assign gives the
        volatile reload+late restore, direct &member Write
        needs no temp slot, frame back to 0x124) */
-    fr41.style = fr41.style; // B20R38: volatile reload/restore
-    bs.Write((char *)(int *)&fr41.style, 32, 1); // B20R38: direct style slot
-    fr41.time = fr41.time; // B20R38: volatile reload/restore
-    bs.Write((char *)(int *)&fr41.time, 32, 1); // B20R38: direct time slot
-    fr41.time = len1; // B20R36: len1 temp into dead time slot (orig mov [ebp-0x10],edi)
-    bs.Write((char *)(int *)&fr41.time, 32, 1); // R34: slen via time member slot
+    Write32A41(&bs, style); /* B20R39: by-value style temp into style slot (asm load edx,[ebp-0x14], push 1/0x20, lea eax,[ebp-0x14] push, lea ecx,bs, state store, late mov [ebp-0x14],edx, call) */
+    Write32A41(&bs, time); // B20R39: by-value time temp into time slot (asm ecx=[ebp-0x10], pushes, lea edx,[ebp-0x10], late store ecx)
+    time = len1; // B20R39: len1 into dead time slot (orig mov [ebp-0x10],edi after lea ecx,bs)
+    bs.Write((char *)&time, 32, 1); // B20R39: direct time slot Write
     bs.Write2(str, len1); // B20R36: push edi
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE8E8_A41, &bs,
@@ -726,11 +734,11 @@ int Func0047D495(void *amx, int *params)
     // (de-volatile), no pad local.
     // Round 5: bool slots b6=+0x5f b7=+0x5e b8=+0x5d (decl
     // b,b6,b7,b8), && extraction both strings.
-    volatile bool b5; /* B20R38: volatile bool b5-b8 (asm setnz byte[ebp+0x57/0x5f/0x5e/0x5d] stores, later mov al,byte[slot]/test al,al before each Write1/Write0. R37 volatile-uchar reads promote to int: movzx eax,byte[slot]/test eax,eax is 1 byte longer each, obj 782 vs orig 778 = +4. Volatile bool read is byte load into al + test al,al, exact orig width; setnz byte store unchanged) */
+    bool b5; /* B20R39: plain bool b5-b8 (asm setnz byte[ebp+0x57/0x5f/0x5e/0x5d] stores, reads mov al,byte[slot]/test al,al; volatile bool/uchar reads promote/normalise via movzx eax,byte[slot]/test eax,eax, +1 byte each, obj 782 vs orig 778 = +4 through R37/R38. Plain bool slots stay (4 bools live across Write calls, only bl byte callee-saved) and read at orig byte width) */
     int x; // B20R11: plain x (volatile blocks by-value temp coalescing into x slot +0x58; orig id/len1a/cell2 temps store late into +0x58)
-    volatile bool b8; // B20R38: volatile bool packing order
-    volatile bool b7; // B20R38: volatile bool
-    volatile bool b6; // B20R38: volatile bool
+    bool b8; // B20R39: plain bool packing order
+    bool b7; // B20R39: plain bool
+    bool b6; // B20R39: plain bool
     volatile unsigned char b; // B19R2: par inert (-2); volatile b reload/restore at Writes
     // B19R7: still -2; x is the reused len2/Write-temp slot --
     // volatile x (declared in x's slot position via alias below
@@ -1999,8 +2007,8 @@ found41:
            i<0 test, unlike orig). */
         if (i < 0) // B20R11F: separate bounds returns (orig test edi/near jl + cmp edi,eax/near jge straight to early xor tail)
             return 0;
-        register int cnt41 = count; /* B20R38: register cnt41 claimant declared after the i<0 test (asm 481f03 mov eax,[ebp-8] count, cmp edi,eax, jge, mov ecx,[e], edx=[ecx+0x10], inc edx, imul edx,eax -- one eax load feeds both cmp and imul. Plain cnt41 can coalesce into the dead count member slot, giving cmp edi,[slot]/imul edx,[slot] one byte shorter, obj 330 vs orig 331. Prior register cnt claimants R27-R29 loaded before the i<0 test; register-after-test never tried) */
-        if (i >= cnt41)
+        int cnt41; /* B20R39: cnt41 assigned in bounds condition (asm 481f03 mov eax,[ebp-8] count, cmp edi,eax, jge, mov ecx,[e], edx=[ecx+0x10], inc edx, imul edx,eax -- one eax load feeds cmp and imul; R38 register cnt41 inert at obj 330 vs orig 331, hint ignored and cnt41 coalesced into count slot giving cmp edi,[slot] 1 byte shorter. Assignment-in-condition materialises the volatile count read in eax for the cmp, eax stays live for imul) */
+        if (i >= (cnt41 = count)) // B20R39: eax load feeds cmp+imul
             return 0;
         char *value = arr[(e->m_10 + 1) * cnt41 + i]; // R33: plain value eax
         // Round 11 (b18): separate null test (orig test eax/

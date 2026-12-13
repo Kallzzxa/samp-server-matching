@@ -259,11 +259,16 @@ int Func0047EDF0(void *amx, register int *params)
        first. Pool first claimant (eax), net subexpression
        head (ecx) makes g-load+pool-load one chain headed
        in prologue gap. Same single g read/values. */
-    CPlayerPoolW59 *pool;
-    CNetW59 *net;
-    pool = (net = g_004FC438)->m_8;
+    /* B20R39: pool local eliminated, net only. Asm: edx=params,
+       ecx=[g] net before SEH pushes, eax=[ecx+8] pool transient
+       after SEH reg, si=params[1]; pool used once for slot test,
+       ecx=net retained to [ecx+0x14]. Obj sinks ecx=[g] past SEH
+       pushes (CI +0xa) with pool as extra first claimant (R38
+       coupling); single net claimant + fresh net->m_8 in guard
+       mirrors orig transient eax pool load. Same checks/values. */
+    CNetW59 *net = g_004FC438;
     unsigned short playerid = (unsigned short)params[1];
-    if (pool->GetSlotState(playerid)) {
+    if (net->m_8->GetSlotState(playerid)) {
         unsigned short objectid = (unsigned short)params[2];
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
@@ -346,7 +351,14 @@ int Func0047F7E0(void *amx, int *params)
        register objPool (R35); register hint on net itself
        never tried here -- net is orig's retained edx
        claimant, objPool the transient ecx. Same g read. */
-    register CNetW59 *net = g_004FC438;
+    /* B20R39: register hint dropped from net, wtemp kept.
+       Asm: edx=[g] net, ecx=[edx+0x14] objPool, ecx=[edx+8]
+       pool after object check; obj 477 vs orig 481 (-4) after
+       R38 register net + wtemp overshot from 489. Plain net
+       with wtemp direct Write16s is the untried combination;
+       register claimant likely folded a 4-byte pool reload.
+       Same g read, loads and checks. */
+    CNetW59 *net = g_004FC438;
     CObjPoolW59 *objPool = net->m_14;
     // B20R12: named ushort id locals (prior axes were
     // float-slot declaration order and int bit-cast
@@ -633,7 +645,14 @@ int Func0047F9D0(void *amx, int *params)
            the by-value helper param temp (matched Write8
            shape elsewhere) was never tried in this function.
            v assignment coupled into helper arg keeps its slot below bs. Same byte written. */
-        Write8W59(&bs, v = (unsigned char)params[2]);
+        /* B20R39: member by-value overload with coupled v.
+           Asm: mov al,[esi+8], push 1, push 8, lea ecx,temp,
+           push ecx, lea ecx,bs, mov [temp],al. Static helper
+           (R38), direct sink (R35/R37) and member fresh-cast
+           (R33) all seat dl/eax (CI +0x5e/+0x65); member
+           overload + named v-before-bs + coupled assignment
+           is the untried combination mirroring al/ecx. */
+        bs.Method0044DF40(v = (unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);

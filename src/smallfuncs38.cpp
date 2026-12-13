@@ -1505,7 +1505,6 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        idx. rpc.m_8 stored before rpc.m_e: orig id
        dword store before the IgnoreBits(8) push,
        m_e and id word stores after the bs lea). */
-    register unsigned char idx;
     struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
     register CRpcFn38 *fn;
     /* B20R37: explicit register p declared after idx/fn
@@ -1515,6 +1514,13 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        idx -- a declared register local after idx should
        claim edi while idx keeps bl). */
     register char *p = data;
+    /* B20R39: idx declared last, after p (orig push
+       ebx/esi/edi, mov edi,[data], idx/onStack in bl,
+       fn reusing edi; p declared last in B20R37 took
+       ebx ahead of idx -- last-declared register local
+       claims ebx first, so idx last should seat bl
+       and push p/fn to edi, this staying esi). */
+    register unsigned char idx;
     CBit38 bs(p, len, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
@@ -1674,10 +1680,16 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         (*(unsigned int **)&broadcast)[0] = idx2;
         f.count = 1;
     } else {
+        /* B20R39: m_8 cached in register n (orig movzx
+           edi,word [esi+8]/lea eax,[edi*4] alloca arg,
+           test edi,edi/jbe return-0 after idx=0 store;
+           direct member uses reload m_8 for the test,
+           obj +5). Scan bound still reloads m_8. */
+        register unsigned int n = m_8;
         *(unsigned int **)&broadcast =
-            (unsigned int *)_alloca(m_8 * 4);
+            (unsigned int *)_alloca(n * 4);
         f.idx = 0;
-        if (!m_8)
+        if (!n)
             return 0;
         do {
             if (m_33c[f.idx].m_0 &&
@@ -1931,6 +1943,16 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        m_cb0=7 stored after the copy. */
     CBit38 bs(0xf);
     union { int x; unsigned char c; } u;
+    /* B20R39: one shared int scratch x for all int
+       Writes (orig byte scratch slot esp+0x10, int
+       scratch slot esp+0x14 reused for addr/port/
+       sysIdx/global then name/bsdata; separate plain
+       locals B20R36 and separate volatile locals
+       B20R37 both -10 as VC substitutes the source
+       address/value and skips slot stores -- one
+       reused x whose address escapes each Write
+       should keep every load/store pair). */
+    int x;
     u.c = 0x22;
     /* B20R36: int Write args are named int locals, not
        union punn stores (orig addr mov ecx,[edi+1]
@@ -1952,14 +1974,14 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        [scratch],ecx global, lea scratch pushed each
        time; plain named locals let VC substitute the
        source address/value and skip slot stores, -10). */
-    volatile int addr = id->m_0;
-    bs.Write((char *)&addr, 32, 1);
-    volatile int port = id->m_4;
-    bs.Write((char *)&port, 16, 1);
-    volatile int sysIdx = Method004538A0(*id, 1);
-    bs.Write((char *)&sysIdx, 16, 1);
-    volatile int global = g_004FC470;
-    bs.Write((char *)&global, 32, 1);
+    x = id->m_0;
+    bs.Write((char *)&x, 32, 1);
+    x = id->m_4;
+    bs.Write((char *)&x, 16, 1);
+    x = Method004538A0(*id, 1);
+    bs.Write((char *)&x, 16, 1);
+    x = g_004FC470;
+    bs.Write((char *)&x, 32, 1);
     /* B20R35: int idx (obj -10; orig full signed
        mod sequence and ebx,0x800000ff/jns/dec/or/
        inc, then mov [remote+0xcb4],bl and movzx
@@ -2590,11 +2612,16 @@ void *CRak38::Method00457CA0()
     queue = &m_de8;
 drain:
     list = &m_dd0;
-    node = list->Head();
-    while (node) {
+    /* B20R39: drain as for loop with Head() increment
+       (orig two Head call sites: initial mov ecx,ebx/
+       call Head/test edi/jz, body p=*node, Next,
+       second Head scheduled before Push(&p), test
+       edi/jnz loop; explicit while with node=Head()
+       inside lets VC merge/rotate to one Head site,
+       obj -12). */
+    for (node = list->Head(); node; node = list->Head()) {
         p = *(void **)node;
         list->Next();
-        node = list->Head();
         queue->Push(&p);
     }
     /* B20R33: named size local (obj -2; orig Size()

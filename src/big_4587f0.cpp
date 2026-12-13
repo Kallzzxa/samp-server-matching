@@ -611,7 +611,7 @@ bool CRakPeer::RunUpdateCycle()
        residence, targeting roughly +13 without moving
        any declaration seat or EH scope. Semantics
        identical; address never taken. */
-    volatile unsigned int numberOfBitsUsed;
+    unsigned int numberOfBitsUsed; /* B20R39: plain again -- orig slot store mov [esp+0x40],ecx after test ecx,ecx and single Decode reload mov ecx,[esp+0x40] is plain-local spill across calls, not volatile reloads; R34 volatile measured +25 (4767->4792) and R38 volatile bits overshot to 4802 vs orig 4780 (+22), so removing the older volatile dose targets ~4777-4780 while keeping R38's bits dose */
     /* B20R38: volatile bits (obj 4743 vs orig 4780,
        -37). Volatile was tried on ping/lastPing/i/
        socket/numberOfBitsUsed, never on bits. Orig

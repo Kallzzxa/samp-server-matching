@@ -506,7 +506,7 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
     // past the or may restore prologue order + align pad.
     unsigned short *pr = probs; /* B20R25: plain pr alias, register hint dropped (obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx; orig probs=esi unsaved, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Register hints were shuffled on symbol/probs/prices/idx/bit/symIdx/add/price and dropped from price/add/m4-style locals, but pr itself was register in every alias form since B19R11. The register claim on pr seats the probs copy in a callee-saved home competing with prices=edi; a plain alias lets probs stay in its inferred esi seat while freeing edi for symIdx/idx (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Same pointer value. */
     unsigned int bit;
-    unsigned int prob;
+    unsigned short prob; /* B20R39: prob as unsigned short matching orig movzx edi,word ptr [esi+edi*2] access width (obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx; orig probs=esi, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Prob was unsigned int in every form; a word local materialises via movzx into its own register as orig edi, freeing the idx claimant from ebx and expected +1 push edi to 64, prices unsaved edx, symbol ecx. Same value (prob>>4 unchanged). */
     unsigned int add;
     unsigned int term; /* B20R37: split term local (see below) */
     do {
@@ -1113,7 +1113,7 @@ static void Func0048C6A0(unsigned int index,
        +1 to 209). Loop body unchanged. */
     /* B20R38: register opt element pointer (orig lea eax,[esi+esi*2]/shl eax,4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx materialising the element base in eax even though the loop recomputes edi, push edi, mov [ecx+0x18],esi, nop align; obj 208 vs orig 209). Plain opt B20R37 lets VC7.1 drop/merge the dead add eax,ecx base materialisation; a register claim on opt forces the base into a register as orig, expected +1 to 209. Same loads/order. */
     register COpt34 *opt = (COpt34 *)EP(e, index * 0x30 + 0x53c);
-    unsigned int next = opt->m_10;
+    register unsigned int next = opt->m_10; /* B20R39: register next (orig mov edx,[eax+ecx+0x54c] next / mov ebp,[eax+ecx+0x550] nextBack, add eax,ecx, push edi, mov [ecx+0x18],esi, nop align; obj 208 vs orig 209, register opt B20R38 inert). Next was plain in the clean reconstruction while nextBack/opt are register-claimed; claiming next's orig edx home should restore the initial load seating and loop-head nop alignment, +1 to 209. Same loads/order. */
     register unsigned int nextBack = opt->m_14;
     EI(e, 0x18) = (int)index;
     for (;;) {
@@ -1998,7 +1998,8 @@ void Func0048F000(float w, float x, float y, float z,
        reads after s21 (aggregate init obj hoists m21
        load to +0xa0 into orig fstp st0; orig paired
        mov ecx,m21 / mov edx,m12 at +0xb8). */
-    float *tail[2];
+    /* B20R39: volatile tail array slots (orig fstp st0 at +0xa0, yz/wx, s21 doubled, only then paired mov ecx,[esp+0x30] m21 / mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov eax,[esp+0x30] into the +0xa0 fstp slot, volatile store lvalue B20R38 inert). Volatile was tried on params, separate locals and the store lvalue, never on the tail array elements; volatile element stores must sequence at their assignment points after s21, pinning both parameter loads late as orig. Same stores/values. */
+    float * volatile tail[2];
     tail[0] = m21;
     tail[1] = m12;
     /* B20R38: s21 store through a volatile float lvalue (orig fstp st0 at +0xa0, yz/wx, s21 doubled, only then paired mov ecx,m21/mov edx,m12 at +0xb8, fstp [ecx]; obj hoists mov eax,[m21] into the +0xa0 fstp slot). Volatile was tried on the m21/m12 parameters and tail locals, never on the store lvalue itself; a volatile store pins its address load to the store point after the doubling, while plain m12 load can still pair before it as orig. Same value/store. */
@@ -2438,7 +2439,7 @@ void CUnk0048F600::Method()
                    two inline member reads; dropping
                    the claimant may seat count in ebx
                    and shrink frame 0x11c->0x118 (-6). */
-                register unsigned short id = m_d5; /* B20R26: register id (obj 270 vs orig 268; x/slot/player/flag/count claimant axes and merged/flat guards B20R23-B20R25 all tried, id itself was only ever plain ushort B18R5/B20R22 or dropped B20R17, never register-claimed). Orig loads m_d5 once into cx, cmp cx,1000, movzx ecx,cx feeding the flag SIB; a register claim on the word local should keep that single cx live range instead of a reload/second movzx behind the +2, -2 toward 268. Same value, EH scope unchanged. */ /* B20R22: ushort id local restored in the current layout (id dropped B20R17 when obj was 274 with count spill/frame growth; since then plain player B20R18, plain flag B20R16 and register count at load point B20R21 brought obj to 270 vs orig 268, and id was never present with that seating). Orig loads m_d5 once: mov cx,[ebp+0xd5] / cmp cx,1000 / movzx ecx,cx feeding the flag SIB; two inline member reads can reload, a single ushort id CSEs to the orig one-load shape, expected -2 toward 268. Same value at both uses. */
+                unsigned short id = m_d5; /* B20R39: plain id, register hint dropped in current layout (orig mov cx,[ebp+0xd5]/cmp cx,0x3e8/jae/movzx ecx,cx/mov dl,[ecx+eax+0x28dd], ebx=count/esi=i/edi=pool/ebp=this, frame 0x118; obj 273 vs orig 268, plain flag B20R38 inert). Register id arrived B20R26 before idx-direct/plain-player/struct-flag/plain-flag seating; the claim now competes with count=ebx behind the +5, cx needs no claim. EH scope unchanged. */ /* B20R26: register id (obj 270 vs orig 268; x/slot/player/flag/count claimant axes and merged/flat guards B20R23-B20R25 all tried, id itself was only ever plain ushort B18R5/B20R22 or dropped B20R17, never register-claimed). Orig loads m_d5 once into cx, cmp cx,1000, movzx ecx,cx feeding the flag SIB; a register claim on the word local should keep that single cx live range instead of a reload/second movzx behind the +2, -2 toward 268. Same value, EH scope unchanged. */ /* B20R22: ushort id local restored in the current layout (id dropped B20R17 when obj was 274 with count spill/frame growth; since then plain player B20R18, plain flag B20R16 and register count at load point B20R21 brought obj to 270 vs orig 268, and id was never present with that seating). Orig loads m_d5 once: mov cx,[ebp+0xd5] / cmp cx,1000 / movzx ecx,cx feeding the flag SIB; two inline member reads can reload, a single ushort id CSEs to the orig one-load shape, expected -2 toward 268. Same value at both uses. */
                 /* B20R23: nested-positive id/flag guards, continue
                    form dropped (obj 270 vs orig 268; x/flag/id/slot/
                    player/count claimant and declaration axes all

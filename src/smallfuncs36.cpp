@@ -1598,6 +1598,20 @@ __declspec(noinline) static void *Func004A974D(
     void *result = est;
     CExcept36 *excTmp;
     int excFlag;
+    /* B20R39: handler locals declared at top level
+       between excFlag and savedCatch. Orig slots:
+       excTmp [ebp-0x1c], result -0x20, excFlag -0x24,
+       state -0x28, tryMap -0x2c, unwind -0x30, idx
+       -0x34, savedCatch -0x38 -- exactly this
+       declaration order, so authentic CRT declared
+       state/tryMap/unwind/idx here, not inside the
+       __except block (R31-R38 block-scoped form:
+       obj 455 vs orig 452, +3 merge reload of state).
+       Assignments/loop unchanged. */
+    int state;
+    CTryEntry974D *tryMap;
+    CUnwindEntry36 *unwind;
+    unsigned int idx;
     void *savedCatch;
     void *frameInfo;
     void *saved7c;
@@ -1656,9 +1670,6 @@ __declspec(noinline) static void *Func004A974D(
                with EH homing stores [ebp-0x28]/[ebp-0x34] is
                natural allocation, and the merge reload
                mov eax,[ebp-0x28] +3 persisted under the hints). */
-            int state;
-            CTryEntry974D *tryMap;
-            CUnwindEntry36 *unwind;
             /* B20R35: register idx + fi local dropped
                (obj 461 vs orig 452 after R34; R33 form
                was 455, so register fi cost +6 -- it
@@ -1685,7 +1696,6 @@ __declspec(noinline) static void *Func004A974D(
                duplicate idx store/reload at the
                increment merge (-3, the R33 excess)
                dies.  Same values/EH shape/mangling. */
-            unsigned int idx; /* B20R38: plain, see state note */
             unwind =
                 (CUnwindEntry36 *)((CFuncInfo974D *)b)->m_8;
             state = ((CReg36 *)pCatch)->m_8;

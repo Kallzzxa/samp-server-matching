@@ -365,10 +365,18 @@ int Func0047A8A0(void *amx, int *params)
        claims ecx, net takes edx; eager pool=net->m_8
        anchors the load pre-frame, guard via pool,
        getter reloads [edx+8] below). */
+    /* B20R39: register pool+net, pool assigned from
+       (net=g)->m_8, pid last (asm mov edx,ds:g 8b15 /
+       mov ecx,[edx+8] before sub esp,0x118, ax guard
+       after params esi; CI obj mov ecx,ds:g 8b0d, sub
+       esp at +0x1b, pool load sunk -- uninit pool decl
+       gave no claim. Register pool first claims ecx
+       as guard this, net second edx retained for
+       [edx+8] getter reload, pid eax/ax). */
+    register CPlayerPoolW50 *pool;
+    register CNetW50 *net;
+    pool = (net = g_004FC438)->m_8;
     unsigned short pid = (unsigned short)params[1];
-    CPlayerPoolW50 *pool;
-    register CNetW50 *net = g_004FC438;
-    pool = net->m_8;
     if (pool->GetSlotState(pid)) {
         /* B20R34: volatile m_8 reload for the getter
            (obj 259 vs orig 260; orig cmp ax,1000 / mov
@@ -453,10 +461,18 @@ int Func0047A9B0(void *amx, int *params)
        Declaration order is claim order: pool ecx,
        net edx retained for [edx+0xc] vehicle guard
        and [edx+8] GetPlayer reload). */
+    /* B20R39: register pool+net, pool=(net=g)->m_8,
+       pid last (asm mov edx,ds:g 8b15 / mov
+       ecx,[edx+8] before sub esp,0x11c, params ebx,
+       cmp ax,1000, idx esi, vehicle guard cx with
+       vpool esi=[edx+0xc], GetPlayer reload
+       edx=[edx+8]; obj -3 = net ecx seat + sunk pool
+       load + lost reload pressure. Pool claims ecx,
+       net edx retained, pid ax). */
+    register CPlayerPoolW50 *pool;
+    register CNetW50 *net;
+    pool = (net = g_004FC438)->m_8;
     unsigned short pid = (unsigned short)params[1];
-    CPlayerPoolW50 *pool;
-    register CNetW50 *net = g_004FC438;
-    pool = net->m_8;
     if (pool->GetSlotState(pid)) {
         if (net->m_c->GetSlotState((unsigned short)params[2])) {
             /* B20R36: neg-form getter (orig cmp ax,1000 /
@@ -493,10 +509,16 @@ int Func0047A9B0(void *amx, int *params)
                (asm mov ax,[ebx+8] / cmp ax,2000 / mov
                edx,ds:g 8b15 / mov ecx,[edx+0xc] / jb;
                claim order vpool ecx, fresh edx). */
-            CVehiclePoolW50 *vpool;
-            register CNetW50 *fresh =
-                *(CNetW50 *volatile *)&g_004FC438;
-            vpool = fresh->m_c;
+            /* B20R39: register vpool+fresh,
+               vpool=(fresh=volatile g)->m_c (asm mov
+               ax,[ebx+8]/cmp ax,2000/mov edx,ds:g
+               8b15/mov ecx,[edx+0xc]/jb; uninit plain
+               vpool gave no ecx claim, fresh could
+               seat eax a1 -1). */
+            register CVehiclePoolW50 *vpool;
+            register CNetW50 *fresh;
+            vpool = (fresh =
+                *(CNetW50 *volatile *)&g_004FC438)->m_c;
             CVehicleW50 *veh =
                 ((CVehiclePoolW50Neg *)vpool)->Get(vid);
             player->Method00486620(veh->m_3c, veh->m_40,
@@ -592,10 +614,17 @@ int Func0047AB50(void *amx, int *params)
                (asm mov ax,[ebx+8] / cmp ax,1000 / mov
                edx,ds:g 8b15 / mov ecx,[edx+8] / jb;
                claim order tpool ecx, fresh edx). */
-            CPlayerPoolW50 *tpool;
-            register CNetW50 *fresh =
-                *(CNetW50 *volatile *)&g_004FC438;
-            tpool = fresh->m_8;
+            /* B20R39: register tpool+fresh,
+               tpool=(fresh=volatile g)->m_8 (asm mov
+               ax,[ebx+8]/cmp ax,1000/mov edx,ds:g
+               8b15/mov ecx,[edx+8]/jb over xor esi,
+               target esi; obj -1 = fresh a1 eax seat,
+               uninit plain tpool gave no ecx claim).
+               Tpool claims ecx, fresh edx, tid ax. */
+            register CPlayerPoolW50 *tpool;
+            register CNetW50 *fresh;
+            tpool = (fresh =
+                *(CNetW50 *volatile *)&g_004FC438)->m_8;
             CPlayerW50 *target =
                 ((CPlayerPoolW50Neg *)tpool)
                     ->GetPlayer(tid);
@@ -688,10 +717,19 @@ int Func0047AD00(void *amx, int *params)
        ebx/edi -4. Pid claims eax, pool ecx, net edx,
        leaving ebx/edi for the clone accessor idx/e;
        raw-params getter keeps the re-check). */
+    /* B20R39: register pool+net, pool=(net=g)->m_8,
+       pid last (asm mov edx,ds:g 8b15 / mov
+       ecx,[edx+8] / sub esp,0x11c / test ecx / push
+       esi / je, ax guard, push ebx/push edi dying
+       guard temps, getter via retained ecx; obj -4
+       = missing push/pop ebx/edi because net ecx
+       seat left edx free for clone idx/e. Pool
+       claims ecx, net edx pressure forces ebx/edi,
+       pid ax). */
+    register CPlayerPoolW50 *pool;
+    register CNetW50 *net;
+    pool = (net = g_004FC438)->m_8;
     unsigned short pid = (unsigned short)params[1];
-    CPlayerPoolW50 *pool;
-    register CNetW50 *net = g_004FC438;
-    pool = net->m_8;
     if (pool &&
         ((CPlayerPoolW50Team *)pool)->GetSlotState(pid)) {
         CPlayerW50 *player =

@@ -2379,9 +2379,21 @@ void CUnk00487A50::Wrap422(volatile float a)
                ftol call, past fld/push edi). */
             register int t; /* B20R37: comma float global store, no bits local (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol; obj 372 vs orig 370 -- the bits local is an extra claimant whose load/store pair costs the +2; a float-to-float store in the comma's second operand is the same ecx bit copy with no named local, and the sequence point keeps it after the fld/push-edi setup yet before the ftol call) */
             /* B20R38: volatile int bits load before the conversion, int-view global store after it (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol; obj fld/push/call first at +0xc1, same size -- comma float store sank past ftol; a volatile load cannot sink past the fld, and bits in caller-saved ecx must store before the ftol call, past fld/push edi) */
-            int bits = *(volatile int *)&m_30a8;
+            /* B20R39: int-view global store issued before the
+               conversion, no bits local (orig mov ecx,[m_30a8];
+               fld m_30a8; push edi; mov [g],ecx; call ftol --
+               obj 372 vs orig 370, ftol reloc at +0xd0; the
+               volatile bits local is live across the ftol call
+               in source order, forcing a callee-saved/spill
+               claimant for the +2, while float/volatile stores
+               before t hoisted mov [g],ecx ahead of the fld.
+               An int-view store vs the float fld load are
+               different type classes, so the scheduler can sink
+               the store past fld/push-edi yet must keep it
+               ahead of the ftol call, with the bit copy in
+               caller-saved ecx and no named claimant) */
+            *(int *)&g422_004FC414 = *(int *)&m_30a8;
             t = (int)m_30a8;
-            *(int *)&g422_004FC414 = bits;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -2975,9 +2987,22 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        memset zeros and reseat their scheduling;
        plain locals dead at scope exit let the three
        memset zeros take edx/eax/ecx in orig order) */
-    int vx = *(int *)&m_86.x;
-    int vy = *(int *)&m_86.y;
-    int vz = *(int *)&m_86.z;
+    /* B20R39: vec locals declared vz,vy,vx but assigned
+       vx,vy,vz (orig eax=[m_86.x]; ecx=[m_86.y];
+       edx=[m_86.z]; m_3c stores; xor edx,edx; xor eax,eax;
+       lea ecx,[m_4c] eax stores; xor ecx,ecx; lea
+       eax,[m_58] edx stores; obj 469 vs orig 465, xor eax
+       first at +0xac -- decl+init in x/y/z order seats the
+       memset-zero claimants eax-first; declaring vz first
+       gives the edx claimant allocator priority for the
+       first xor while assignment order keeps the orig
+       eax/ecx/edx load sequence and m_3c stores) */
+    int vz;
+    int vy;
+    int vx;
+    vx = *(int *)&m_86.x;
+    vy = *(int *)&m_86.y;
+    vz = *(int *)&m_86.z;
     *(int *)&m_3c.x = vx;
     *(int *)&m_3c.y = vy;
     *(int *)&m_3c.z = vz;
@@ -3299,9 +3324,22 @@ void CUnk00489790::Wrap()
        seating zero in ebx/bl and neg in edi with mov
        al,0xff; plain vec locals live only to the m_3c/
        m_0 stores, freeing ebx for the byte-used neg) */
-    int vy = *(int *)&m_86.y;
-    int vx = *(int *)&m_86.x;
-    int vz = *(int *)&m_86.z;
+    /* B20R39: vec locals declared vx,vy,vz but assigned
+       vy,vx,vz (orig mov ecx,[m_86.y]; mov eax,[m_86.x];
+       mov edx,[m_86.z]; or ebx,-1; xor edi,edi; obj 383
+       vs orig 381, prefix mismatch at +0x48 orig 8a obj 86
+       = obj loads [m_86.x] where orig loads [m_86.y] --
+       decl+init vy-first seats vx ahead in allocator
+       order; declaring vx,vy,vz first matches the
+       eax/ecx/edx homes while assignment order mirrors
+       the orig y/x/z load sequence, freeing ebx/bl for
+       neg and edi for zero) */
+    int vx;
+    int vy;
+    int vz;
+    vy = *(int *)&m_86.y;
+    vx = *(int *)&m_86.x;
+    vz = *(int *)&m_86.z;
     /* B20R32: ef fill value as a byte local live across
        the two 0x4933a0 calls (orig or ebx,-1; xor edi,edi;
        c6/ca from ebx, imm0 byte zeros, ef stores from bl,
@@ -3740,8 +3778,20 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
         // first (orig ecx=p4, push ebx, ebx=p0, test
         // ebx then ecx, edi=movzx bp; p0-first swapped
         // the load/test registers, -1 byte).
-        CSubB423 *p4 = g423_004FC438->m_4;
-        CSubA423 *p0 = g423_004FC438->m_0;
+        /* B20R39: p0 declared before p4, assigned p4 then
+           p0 (orig mov eax,[g]; mov ecx,[eax+4]; push ebx;
+           mov ebx,[eax]; test ebx,ebx; je; test ecx,ecx --
+           p4 is the caller-saved ecx load issued first, p0
+           the callee-saved ebx claimant; obj 384 vs orig
+           382 with dtor reloc 2 late at +0x162; decl+init
+           p4-first gives p4 allocator priority for a
+           callee-saved home, while declaring p0 first
+           seats it in ebx and assignment order keeps the
+           orig ecx-then-ebx load sequence) */
+        CSubA423 *p0;
+        CSubB423 *p4;
+        p4 = g423_004FC438->m_4;
+        p0 = g423_004FC438->m_0;
         if (p0 && p4) {
             p4->Method423_0046C640(m_64, (unsigned short)tov.i);
             p0->Method423_0046F150(m_64, (unsigned short)tov.i);

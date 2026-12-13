@@ -82,8 +82,25 @@ struct CPlayerW8 {
            dy/dx stay x87-resident. Prior volatile
            axes were on args/member reads, never the
            dz local itself. Same values/order. */
+        /* B20R39: volatile dy local too, continuing
+           the B20R38 volatile-dz axis (130 -> 136,
+           orig 144). Orig keeps range/x/y x87-resident
+           under dz (spilled to dead params slot), dy
+           via fsubr mem and dx via fld+fsub st(2),
+           squares dx+dy+dz with dz^2 off its spill
+           home, range squared last, fcompp, leftover
+           fstp pops. Volatile dz alone restored its
+           store+reload; dy is the next delta whose
+           square orig takes off a resident copy
+           (fld st(2)/fmul st(3)) while the current
+           tree folds the y load into the fsub
+           operand, losing the preload/pop bytes.
+           A volatile dy home forces dy materialise
+           (fstp home, fld/fmul home for its square)
+           exactly as dz, keeping y resident for the
+           fsubr. Same values/order. */
         volatile float dz = m_2d05 - z;
-        float dy = m_2d01 - y;
+        volatile float dy = m_2d01 - y;
         float dx = m_2cfd - x;
         /* B20R34: named sum local + flipped polarity
            (obj 130 vs orig 144).  Orig preloads
@@ -472,18 +489,36 @@ int Func00471550(void *amx, int *params)
        *(float*)& call casts must materialise in
        [esp]/[esp+4] with dword stores/reloads, as
        in the twin. Same bit values/order. */
-    int x;
-    int y;
-    int z;
+    /* B20R39: float x/y homes + volatile int z
+       home, transplant of twin 0x004715d0 B20R38
+       (int homes B20R38 collapsed obj 115 -> 93,
+       orig 121; same collapse in the twin). Orig
+       coord traffic is dword bit-copy into named
+       homes: x->[esp+4], y->[esp] over the
+       fDistance zero, z in edx pushed AND spilled
+       mov [esp+0x14],edx to the dead params slot,
+       then y/x dword reload pushes, fstp result
+       to params slot; slot temp dying in esi
+       push/pop (pool eax + id ecx + params edx
+       live). Int homes with *(float*)& casts fold
+       into direct pushes from the cells (93).
+       Float x/y restore the store/reload-push
+       homes (115 shape); z alone as volatile int
+       must materialise its home store (the orig
+       dead spill) and reload for the call, without
+       the fld/fstp pair a volatile float adds.
+       Same bit values/order. */
+    float x;
+    float y;
+    volatile int z;
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
-            x = p[2];
-            y = p[3];
+            x = *(float *)&p[2];
+            y = *(float *)&p[3];
             z = p[4];
             fDistance = player->Method004840F0(
-                *(float *)&x, *(float *)&y,
-                *(float *)&z);
+                x, y, *(float *)(int *)&z);
         }
     }
     return *(int *)&fDistance;

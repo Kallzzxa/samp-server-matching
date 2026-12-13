@@ -223,11 +223,23 @@ void Func0048E760(register CEnc43a *enc) /* B20R36: register enc in literal-zero
            claimant coalesced with enc; orig stores are plain
            [esi+off] off enc itself. Removing it may reseat
            i=ebx/zero=ebp and sink push edi. */
-        EI43a(enc, 0x44) = 0;
-        EI43a(enc, 0x34) = 0;
-        EI43a(enc, 0x38) = 0;
-        EI43a(enc, 0x3c) = 0;
-        EI43a(enc, 0x40) = 0;
+        /* B20R39: chained zero assignment, innermost 0x44
+           first (asm xor ebp,ebp zero, mov [esi+0x44],ebp
+           before push edi/lea rc, then 0x34/0x38/0x3c/0x40
+           stores, i=ebx mov ebx,12 after prob leas; obj
+           xor ebx,ebx zero CSE wins ebx, i=ebp, push edi
+           hoisted). Five separate literal stores make the
+           zero CSE a high-use claimant winning ebx; a
+           single chained assignment expression (nested
+           right-to-left, so store order stays
+           0x44,0x34,0x38,0x3c,0x40 as orig) makes the
+           zero an assignment-result temp with lower
+           allocator priority, which may seat i=ebx and
+           zero=ebp and sink push edi below the 0x44 store.
+           Same values/stores, semantics identical. */
+        EI43a(enc, 0x40) = EI43a(enc, 0x3c) =
+            EI43a(enc, 0x38) = EI43a(enc, 0x34) =
+            EI43a(enc, 0x44) = 0;
     }
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
     unsigned short *spec; /* B20R38: plain spec in register-enc/register-i/literal-zero context (asm push ebx/push ebp/xor ebp,ebp, enc=esi, [esi+0x44]=ebp before push edi, i=ebx mov ebx,12 after prob leas, spec=edi only at [esi+0x60] load; obj xor ebx,ebx zero CSE wins ebx, i=ebp, push edi hoisted above 0x44 store). Register spec was added R25 long before literal-zero R31/register-i R35/register-enc R36/i-born-first R37; its edi claimant may force the edi save hoist and reseat zero/i. Dropping it may sink push edi below the 0x44 store and seat i=ebx/zero=ebp. */
@@ -3909,7 +3921,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
         bs.Read(buf, 0x44);
         if (player && Helper0048EDC0(buf + 0x26) &&
             Helper0048ED50(buf + 6)) {
-            CGameMode43c *gm; /* R33: plain gm in no-pid43 context (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x2e orig mov ecx,[esi+8] vs obj jc: register gm wins ebx, player ebp, Get cmp merged early). Dropping gm claimant may seat player=ebx/gm=ebp pushed inside block. */ /* B20R27: register gm in the pid43 + 63da0-reload context (obj 319 vs orig 314, +5 after R26 reload overshot the -4). Register gm was only tried pre-pid43 (B20R11, dropped B20R22 when plain player lost ebx to it); now register player + pid43 claimants sit ahead of gm, so a gm claimant should take ebp cleanly (orig gm=ebp pushed inside block) instead of homed slot store/reload traffic, trimming the +5 excess without touching the reload widening. */ /* B20R22: plain gm, register hint dropped in the state-after-bs context (CI now +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed: player/gm seat swap, SEH prologue fixed by R21). Register gm B20R11 was added when player sat ebp for other reasons; now the gm claimant itself wins ebx ahead of plain player, pushing player to ebp. Dropping it lets earlier-declared player claim ebx and plain gm take ebp, pushed inside the block as orig. */ // B20R11: register gm (inline m_8 Get inert, obj push ebp in prologue vs orig push ebx at +0x1b; orig gm=ebp pushed inside block, player=ebx -- gm claimant may take ebp and reseat player to ebx)
+            register CGameMode43c *gm; /* B20R39: register gm alongside register player (asm push ebx/esi/edi prologue, player=ebx xor ebx,ebx in Get arm, gm=ebp push ebp inside block before player call, lea ecx,&bs before jne; obj push ebp at +0x1b, player=ebp, gm wins ebx). Register gm alone (plain player) won ebx and plain gm with register player still wins ebx; both-register claimant order player-then-gm may seat player=ebx first and gm=ebp. Not mangled, semantics identical. */ /* R33: plain gm in no-pid43 context (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x2e orig mov ecx,[esi+8] vs obj jc: register gm wins ebx, player ebp, Get cmp merged early). Dropping gm claimant may seat player=ebx/gm=ebp pushed inside block. */ /* B20R27: register gm in the pid43 + 63da0-reload context (obj 319 vs orig 314, +5 after R26 reload overshot the -4). Register gm was only tried pre-pid43 (B20R11, dropped B20R22 when plain player lost ebx to it); now register player + pid43 claimants sit ahead of gm, so a gm claimant should take ebp cleanly (orig gm=ebp pushed inside block) instead of homed slot store/reload traffic, trimming the +5 excess without touching the reload widening. */ /* B20R22: plain gm, register hint dropped in the state-after-bs context (CI now +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed: player/gm seat swap, SEH prologue fixed by R21). Register gm B20R11 was added when player sat ebp for other reasons; now the gm claimant itself wins ebx ahead of plain player, pushing player to ebp. Dropping it lets earlier-declared player claim ebx and plain gm take ebp, pushed inside the block as orig. */ // B20R11: register gm (inline m_8 Get inert, obj push ebp in prologue vs orig push ebx at +0x1b; orig gm=ebp pushed inside block, player=ebx -- gm claimant may take ebp and reseat player to ebx)
             player->Method00487040(buf, 0);
             // B20R6: nested-if/goto script check, fs cached,
             // gm loaded unconditionally (a-separate inert same
@@ -4504,11 +4516,22 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         // plain flag above (R7 order swap moved
         // obj +1 to +2; CByte flag slot may cost
         // the other byte).
-        register CVehicle43d *vehicle; /* B20R37: register vehicle on pool-before-id base (asm vehicle=esi mov esi,[ecx+eax*4+0x2014]/test esi, then mov esi,eax from Method00467470, kept across dest stores/script calls; pool-before-id obj 565 vs orig 566, -1). Register vehicle was inert at 561 (R26) and plain was +1 in older context; on the -1 base the esi claimant may restore the missing byte. */ /* B20R31: plain vehicle (asm vehicle=esi mov esi,[ecx+eax*4+0x2014]/test esi then mov esi,eax; obj cmp dword mem,0, vehicle=edi) */
+        /* B20R39: plain vehicle declared at use inside the
+           player/vehw test (asm vehicle=esi mov
+           esi,[ecx+eax*4+0x2014]/test esi, then mov esi,eax
+           from Method00467470 kept across dest stores/script
+           calls; obj 571 vs orig 566, register vehicle R37
+           overshot the 565 plain-vehicle base by +6 and
+           register player R38 was inert). Declaring vehicle
+           at its first load, plain, removes the early
+           register claimant born before the player test
+           while keeping the esi live range; may trim the
+           +5 toward orig. Semantics identical. */
         if (player &&
             (vehw = *(unsigned int *)buf,
              (unsigned short)vehw < 2000)) {
-            vehicle = m_c->m_2014[(unsigned short)vehw];
+            CVehicle43d *vehicle =
+                m_c->m_2014[(unsigned short)vehw];
             if (vehicle && player->m_53d[(unsigned short)vehw]) {
             // Batch 18 R13: register vehicle (orig
             // vehicle=esi kept across dest stores
@@ -4925,6 +4948,16 @@ void CUnk00496450::Wrap(CPacket43d *packet)
     // tmp, obj -11).
     // Batch 18 R10: plain tmp restored (volatile tmp
     // regressed -1 to +15).
+    /* B20R39: ip declared before tmp/id/len, orig slot
+       order (asm ip homed esp+0x10 loaded [esp+0x10] for
+       script calls, tmp esp+0x14, id esp+0x18, len
+       esp+0x1c, bs esp+0x20; obj 735 vs orig 739).
+       Decl order was player/a/tmp/id/len/ip, so ip was
+       the last scalar claimant despite the lowest slot;
+       declaring ip first among the homed scalars mirrors
+       orig slot/claimant order and may restore the
+       missing homing/reload traffic. Semantics identical. */
+    char *volatile ip; // B20R3: volatile ip (register pass inert obj -8; orig ip homed esp+0x14 across script calls, slot reloads may add ~+8)
     int tmp; // B20R11F: plain tmp (orig tmp homed slot esp+0x14 shared with ip: mov [esp+0x14],eax tmp=id store + mov edi,[esp+0x14] reload in success branch = 8B; register tmp keeps it in a register and drops both, obj -8; plain tmp untried with register len + B20R11 fail-arg id)
     // Batch 18 R3: plain id again (orig id=esi homed
     // esp+0x18, cmp si,0x3e8; volatile id forced slot
@@ -4948,7 +4981,6 @@ void CUnk00496450::Wrap(CPacket43d *packet)
     // at obj -9; orig ip homed esp+0x14, tok=edi,
     // id=esi -- register dose moved to ip/pass
     // across strcmp/script calls).
-    char *volatile ip; // B20R3: volatile ip (register pass inert obj -8; orig ip homed esp+0x14 across script calls, slot reloads may add ~+8)
     // Batch 18 R4: tok/pass declared at top (orig tok=edi,
     // ip homed esp+0x14 reusing tmp, id=esi; decl-at-use
     // shrank/reordered slots, obj -5).

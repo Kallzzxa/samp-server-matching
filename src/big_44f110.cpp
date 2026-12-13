@@ -1205,7 +1205,31 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->sentPacketsContainingOnlyAcks,
             s->sentPacketsWithOnlyAcksAndResends,
             s->reliableMessagesResent,
-            (s->reliableMessageDataBitsResent + 7) >> 3,
+            /* B20R39: commuted +7 in the competitor
+               argument only. Asm evidence: sole cluster
+               +0x380 -- orig mov edi,[esi+0x108] (queue
+               load) BEFORE mov [esp+0x78],ecx, the staging
+               spill of reliableMessageDataBitsResent low
+               (ecx loaded [esi+0x90] at +0x33c, high edx
+               [esi+0x94] at +0x372) for this (x+7)>>3
+               argument; obj emits the spill first, queue
+               load one slot late, then fmul 0.001. Const
+               on the competitor field (B20R36), on the
+               bracketing badBitsReceived field (B20R38)
+               and cast/const/signed on the queue side
+               (B20R35/R34/R33) were all inert; operand
+               order was only ever dosed on the received-
+               kbits fmul (B20R25/B20R32), never on the
+               integer argument tree whose staging store
+               competes with the queue load. Writing
+               7 + x changes that tree's operand order
+               (scheduler tie-break input at this slot,
+               B18R14 precedent) while the u64 add/shift,
+               spill, pushes and vararg slot stay
+               bit-identical; size should stay 2341.
+               Risk: c2 canonicalizes constant-add order
+               (cluster unchanged). */
+            (7 + s->reliableMessageDataBitsResent) >> 3,
             ((s->reliableMessageTotalBitsResent -
               s->reliableMessageDataBitsResent) + 7) >> 3,
             (s->reliableMessageTotalBitsResent + 7) >> 3,

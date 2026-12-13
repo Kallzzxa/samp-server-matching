@@ -1204,6 +1204,12 @@ void Func0049CEA0(CPacket46 *packet)
     // Orig read order is version, modByte, nameLen: the byte
     // at esp+0x2b (read second) is compared against m_6b,
     // the byte at esp+0x1e (read third) is the name length.
+    /* B20R39: restore version ReadBits (dropped in
+       R38 patch): orig push 1 / push 0x20 / lea
+       version slot / push / lea bsIn / call, with
+       authLen/gpciLen zero stores interleaved,
+       before modByte/nameLen reads. */
+    bsIn.ReadBits46((unsigned char *)&small.version, 0x20, 1);
     bsIn.ReadBits46((unsigned char *)&small.modByte, 8, 1);
     bsIn.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
     bsIn.ReadCompressed46(name, small.nameLen);
@@ -1309,7 +1315,7 @@ void Func0049CEA0(CPacket46 *packet)
        assigned on the short-circuit path that reaches
        FindByName, exactly as orig, and is 0 whenever
        control falls through to the auth block. */
-    register int findResult = 0;
+    register int findResult; /* B20R39: orig reuses FindByName eax zero, no init */
     if ((int)strlen(name) != small.nameLen ||
         Helper00468EE0_46(name) != 0 ||
         small.nameLen < 3 || small.nameLen > 0x14 ||
@@ -1448,19 +1454,26 @@ void Func0049CEA0(CPacket46 *packet)
                authFail from before the inner block
                reproduces orig's alive-flag join on the
                out!=0 arm; semantics identical. */
-            if (small.out != 0)
-                goto authFail;
-            {
+            /* B20R39: nested s1/s2 scopes again (R37
+               sequential goto-fail grew obj ~+19,
+               masked by R38 version-read deletion;
+               orig arms out!=0/s1>0x28/s2<=1 store
+               reason 1, s2>1 stores reason 0, all
+               joining the one alive-flag cleanup
+               test bl,2/~s2, test bl,1/~s1). */
+            if (small.out == 0) {
                 CStr46 s1 = big.Method0049B860(0x10);
-                if (s1.m_14 > 0x28)
-                    goto authFail;
-                CStr46 s2 = big.Method0049B860(0x10);
-                if (s2.m_14 <= 1)
-                    goto authFail;
-                small.reason = 0;
+                if (s1.m_14 <= 0x28) {
+                    CStr46 s2 = big.Method0049B860(0x10);
+                    if (s2.m_14 > 1)
+                        small.reason = 0;
+                    else
+                        small.reason = 1;
+                    goto authDone;
+                }
+                small.reason = 1;
                 goto authDone;
             }
-        authFail:
             small.reason = 1;
         authDone:;
         if (small.reason != 0) {
@@ -2011,7 +2024,7 @@ int Func0049E480(unsigned int ip,
        pool/playersI and leaves edi to maxPlayers
        alone; the hint is the claimant for the edi
        home and its prolog/epilogue save. */
-    register char *buf;
+    char *volatile buf; /* B20R39: orig buf slot store/reloads (see below) */
     // B18R12: register ptr (size already = orig;
     // R11 register gameLen inert).  Orig homes ptr
     // in ebp through the 'c'/'d' loops (mov

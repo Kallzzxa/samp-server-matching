@@ -679,7 +679,8 @@ void __stdcall ProcessNetworkPacket(
         // (obj 3117 vs orig 2989, +121 over R4 2996):
         // unconditional lengthBits locals restored in
         // all three V08 loops exactly as R4.
-        int lengthBits = length * 8;
+        /* B20R39: register hint on the banned-branch lengthBits (obj 2991 vs orig 2989, +2; R36-R38 register hints in ping tail inert, mutex/ba/found axes exhausted). Orig seats length<<3 in esi across this V08 loop (lea esi,[ecx*8] before loop, push esi per iteration, cf. 0x456790/0x456ec0 shape) with no spill slot; only the third lengthBits carries a register hint in source, the first two are plain. Hinting this first claimant mirrors orig seating and targets the 2B pad excess; semantics/EH unchanged. */
+        register int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                  systemAddress);

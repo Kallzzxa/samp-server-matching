@@ -1459,7 +1459,21 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // volatile remaining homing in its slot,
     // node may claim ebx as orig.
     register CNode0040E190 *node;
-    int remaining; /* B20R38: declared after node, mirroring orig push ebx(node) first / push edi(remaining) last; assignment order dest2 then remaining=len unchanged */
+    /* B20R39: register remaining, declared after node.
+       Orig push order ebx(node), ebp(offset-lo, cmp
+       ecx,ebp), esi(offset-hi), edi(len->remaining,
+       homed [esp+0x10]); CI obj instead seats plain
+       remaining in ebp (ebp load disp 0x18 = len slot
+       at +0x11 vs orig 0x1c offset-lo) and pushes esi
+       before the cmp (+0x12), with cachedLo/dest
+       swapped eax/ecx. Register remaining was only
+       tried declared BEFORE node (took ebp, R37) and
+       plain-after-node was inert (R38); register +
+       after-node is the untried claimant order asking
+       node=ebx first, remaining=edi last, freeing
+       ebp/esi for offset and restoring cmp-before-
+       push-esi scheduling. */
+    register int remaining;
     // B19R1: remaining plain, register hint dropped
     // (orig edi=remaining homed in the push-ecx slot
     // [esp+0x10], reloaded at the loop bottom around

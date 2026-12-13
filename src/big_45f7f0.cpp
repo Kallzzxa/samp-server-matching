@@ -1233,8 +1233,18 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                                 heap->Advance(0);
                             }
                         } while (--count != 0);
+                        /* B20R39: direct goto mirrors orig
+                           0x46001c test bl,bl / jz 0x46012a
+                           straight to the nextPacket
+                           deserialize block; break fell out
+                           of the while into the goto below,
+                           leaving an extra jmp (the +1
+                           excess at 2614 vs orig 2613, same
+                           shape R38 fixed for size<=0).
+                           No code sits between break and
+                           that goto, so semantics identical. */
                         if (indexFound == false)
-                            break;
+                            goto nextPacket;
                     }
                 }
                 goto nextPacket;

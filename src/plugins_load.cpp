@@ -93,8 +93,17 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        imm0 else stores and duplicated Load-fail cleanup. */
     pPluginData->Load =
         (Load_t)GetProcAddress(pPluginData->hModule, "Load");
+    /* B20R39: orig reloads hModule from [esi] at
+       every GetProcAddress after the first (mov
+       ecx,[esi]/push ecx, mov edx,[esi]/push edx,
+       mov edx/eax/ecx,[esi] for AmxLoad/AmxUnload/
+       ProcessTick; only Load uses eax straight
+       from LoadLibrary) and has no ebx. Volatile
+       hModule reads force those reloads and deny
+       VC a callee-saved hModule/zero register
+       (obj 345 vs orig 360). */
     pPluginData->Unload =
-        (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
+        (Unload_t)GetProcAddress(*(HMODULE volatile *)&pPluginData->hModule, "Unload");
     /* B20R38: orig never reloads Supports from
        [esi+0x10]: GPA result stays in eax across
        mov ecx,[esi+8] / test ecx / test eax /
@@ -109,7 +118,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        both values live in eax as in orig instead of
        member re-reads reseating registers. */
     Supports_t pfnSupports =
-        (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
+        (Supports_t)GetProcAddress(*(HMODULE volatile *)&pPluginData->hModule, "Supports");
     pPluginData->Supports = pfnSupports;
     if (pPluginData->Load && pfnSupports) {
         if ((int)((pPluginData->dwSupportFlags = pfnSupports()) &
@@ -120,8 +129,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         } else {
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_AMX_NATIVES) {
-                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad"); /* B20R35: call edi */
-                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload"); /* B20R35: call edi */
+                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(*(HMODULE volatile *)&pPluginData->hModule, "AmxLoad"); /* B20R35: call edi */
+                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(*(HMODULE volatile *)&pPluginData->hModule, "AmxUnload"); /* B20R35: call edi */
             } else {
                 /* B20R36: memset-expansion imm0 stores
                    (orig mov [esi+0x18],0 / mov [esi+0x1c],0
@@ -140,7 +149,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             }
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_PROCESS_TICK) {
-                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick"); /* B20R35: call edi */
+                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(*(HMODULE volatile *)&pPluginData->hModule, "ProcessTick"); /* B20R35: call edi */
             } else {
                 memset(&pPluginData->ProcessTick, 0,
                        sizeof(pPluginData->ProcessTick));

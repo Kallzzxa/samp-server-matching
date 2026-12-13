@@ -550,7 +550,20 @@ double GetElapsedTime()
        perf branch and TU mates untouched. */
     /* B20R37: static declared between fild and fmul; init expr is the multiply itself, cur_sec recomputed from cur_raw after the declaration. */
     static double prev_time = cur_raw * 0.001;
-    double cur_sec = cur_raw * 0.001;
+    /* B20R39: const cur_sec in the split-raw form (R38
+       born-as-subtraction obj 270 vs orig 272, -2 = one
+       fxch missing on a duplicated tail; const cur_sec
+       B19R6 predates the else block / split raw and
+       merged at 264, dropped B20R16 in the ctor-static
+       form). Orig never homes cur to a frame slot: it
+       stays on the x87 stack from fmul through the
+       guard, under the result, for fxch/fstp prev_time
+       on BOTH init and steady tails. A const local
+       cannot be homed/spilled, so cur_sec stays a
+       distinct x87 value under result through the
+       subtraction and prev_time store, restoring the
+       missing fxch (+2). Perf branch untouched. */
+    const double cur_sec = cur_raw * 0.001;
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline

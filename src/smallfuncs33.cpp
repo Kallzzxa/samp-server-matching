@@ -841,18 +841,22 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        the 2nd write, while y's live range across the
        writes keeps its home distinct and seats the
        temp in the slot above it as orig. */
-    bs.Write16(params->m_4);
-    // B18R12: second write via member Write16, first
-    // stays free reversed (par ref R11 same size,
-    // diff; both-free and both-member forms diff).
-    // Orig 1st lea ecx,slot/push ecx/lea ecx,bs/SEH/
-    // mov slot,eax, 2nd xor edx/mov dx,[esi+8]/push
-    // 1/16/lea eax,slot/push eax/lea ecx,bs/mov
-    // slot,edx: mixed forms may split the slot-lea
-    // register choice ecx vs eax as in orig.
-    // B19R12: second write direct, twin of first
-    // (orig xor edx/mov dx,[esi+8] / lea eax,slot).
-    bs.Write16(params->m_8);  // B20R15: see above
+    /* B20R39: named ushort w reused for both writes, direct
+       Write calls (member Write16 plain-w temp R38 + 8-byte
+       Write8 temp: temp disp -4 at +0x39/+0x4d/+0x60/+0x69,
+       temp packs into the Write8 temp's lower half at bs-8,
+       orig w slot bs-4, byte slot bs-8, frame bs+8). Orig
+       xor eax/mov ax,[esi+4] ... mov [bs-4],eax then xor edx/
+       mov dx,[esi+8] stored to the same bs-4 slot: one named
+       address-taken w home claimed before the byte temp exists
+       seats at bs-4, the 8-byte Write8 temp then spans bs-8..
+       bs-1 overlapping only w's dead range. Named-w direct
+       writes were only tried with yr/fr byte claimants, never
+       with the R34 Write8 temp. */
+    unsigned short w = params->m_4;
+    bs.Write0047B650_0044DF40((char *)&w, 16, 1);
+    w = params->m_8;
+    bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     /* B20R29: yr widened to a local 8-byte struct and the dead
        claimant dropped (layout axis: temp packs into 4-byte yr
        at bs-8, orig w slot bs-4 stays a hole, disp -4 at
@@ -1237,8 +1241,17 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        standalone claimant untried. */
     /* B20R32: dead claimant dropped, byte via Write8
        below (see Write8 above). */
-    bs.Write16(params->m_8);
-    bs.Write16(params->m_c);
+    /* B20R39: named ushort w reused for both writes, direct
+       Write calls, twin of 47b650 B20R39 (member temp R38:
+       disp -4 at +0x39/+0x4d/+0x60/+0x69, packs into Write8
+       temp lower half bs-8; orig w bs-4, byte bs-8). Orig
+       xor eax/mov ax,[esi+8] dword-stored bs-4, xor edx/mov
+       dx,[esi+c] same slot. Named w claimed before the byte
+       temp seats bs-4; never tried with R34 Write8 temp. */
+    unsigned short w = params->m_8;
+    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
+    w = params->m_c;
+    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -1640,21 +1653,28 @@ int Func0047D7A0(void *amx,
        reloading xor/mov cx|ax,[esi+4]. Simple form with
        ushort m_4 (R36) + void* Is pool clone (R29) +
        member Write16 (R27) is the untried combination. */
+    /* B20R39: flat pool && Is(params->m_4) guard in the plain
+       R37/R38 body (nested if(pool){if(Is)}: push esi shrink-
+       wrapped past lea ecx,bs at +0x1c, orig push ebx/push esi/
+       lea ecx,[esp+c] then ctor, pool test, mov esi,[esp+134]
+       only after the pool je). Flat-&& was only tried in the
+       pre-R29 claimant-zoo shape; with ushort m_4 + void* Is +
+       member Write16, params appearing in the guard expression
+       itself may claim esi in the prologue while its load still
+       sinks past the pool test. Semantics identical. */
     CBit0047D7A0 bs;
     CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
-    if (pool) {
-        if (pool->Is(params->m_4)) {
-            int flag = params->m_8;
-            bs.Write16(params->m_4);
-            if (flag || pool->At(params->m_4)) {
-                g_p0047D7A0_004FC438->SendC00493A40(
-                    g_sz0047D7A0_004BE944, &bs,
-                    (unsigned short)params->m_4, 2);
-            }
-            g_p0047D7A0_004FC438->Send00493C10(
+    if (pool && pool->Is(params->m_4)) {
+        int flag = params->m_8;
+        bs.Write16(params->m_4);
+        if (flag || pool->At(params->m_4)) {
+            g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs,
                 (unsigned short)params->m_4, 2);
         }
+        g_p0047D7A0_004FC438->Send00493C10(
+            g_sz0047D7A0_004BE944, &bs,
+            (unsigned short)params->m_4, 2);
     }
     return 1;
 }
@@ -2975,8 +2995,16 @@ void CUnk0048A230::Wrap(int a1, int model)
            this=edi, slot=esi; idx-bound forms were only
            tried in the pre-R37 claimant-zoo shape. */
         unsigned char idx = (unsigned char)(m + 0x18);
-        unsigned char *slot = &m_b7[g_table0048A230[idx]];
-        unsigned char c = *slot;
+        /* B20R39: slot as a plain reference (named pointer R37/
+           R38: this=esi/slot=edi swapped at +0x28/+0x2a/+0x4a/
+           +0x4c; orig push edi/mov edi,ecx between the bx
+           compares, push esi/lea esi,[ecx+edi+b7], mov cl,[esi],
+           final mov byte[esi],0). A reference claimant bound at
+           the slot lea may take esi ahead of this=edi in the
+           plain R37 body; reference forms were only tried
+           register/volatile in the claimant-zoo shape. */
+        unsigned char &slot = m_b7[g_table0048A230[idx]];
+        unsigned char c = slot;
         if (c && c - 1 == idx) {
             CBit0048A230 bs;
             unsigned short w = m_64;
@@ -2986,7 +3014,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             int a = a1;
             g_pNetGame0048A230->Send00493B20(
                 g_sz0048A230, &bs, m_64, a, 2);
-            *slot = 0;
+            slot = 0;  /* B20R39: reference slot, see above */
         }
     }
 }

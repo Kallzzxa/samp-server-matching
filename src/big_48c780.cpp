@@ -1546,7 +1546,25 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             unsigned int len = 1;
             if (limit > numAvailableBytes)
                 limit = numAvailableBytes;
-            while (len < limit && data[len] == repData0[len - 1]) /* B20R33: -1 at use site, orig dec+slot reload 0x48d0f6 */
+            /* B20R39: scan pointer bound via one volatile
+               read of repData0 (obj 4545 vs orig 4548, -3).
+               Asm 0x48cf0f-0x48cf16: dec eax / mov
+               [esp+0x40],eax homes repData0 in a frame slot
+               at the bind site, and 0x48d0f6 mov
+               esi,[esp+0x40] reloads it once before the
+               literal+short-rep scan (sub esi,data, then
+               the byte-compare loop). R33 bound repData0
+               without the -1 but left it a plain local the
+               allocator can keep in a callee-saved register
+               across the literal/short-rep calls, dropping
+               the slot store+reload. One volatile read here
+               forces the slot home and the single reload,
+               expected +3..+6 bracketing 4548; the scan
+               itself mentions the plain bound pointer, so
+               no per-iteration reload. Semantics identical. */
+            unsigned char *repScan =
+                *(unsigned char *volatile *)&repData0;
+            while (len < limit && data[len] == repScan[len - 1])
                 len++;
             len--;
             if (len >= 2) {

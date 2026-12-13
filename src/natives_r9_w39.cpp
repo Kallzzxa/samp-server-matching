@@ -281,9 +281,24 @@ int Func00476F10(void *amx, int *params)
                links reuse ecx naturally, leaving net
                first claimant for ecx and p for edx.
                Same loads/order/semantics. */
-            CPlayerPoolW39 *pool =
-                net->m_8;
-            register void *e = pool->m_24de4[id];
+            /* B20R39: pool local dropped, net->m_8
+               recomputed at both pool accesses (obj
+               177 vs orig 176, +0x1 orig 0d mov
+               ecx,[g] vs obj 15 mov edx,[g]). Orig
+               colors one ecx chain g->pool [ecx+8]
+               reused as base for both m_24de4[esi]
+               and GetPlayer m_25d84[eax], params
+               edx. Every dose since R35 used net
+               exactly once (pool = net->m_8, then
+               net dead) while p is used 6x through
+               the td load, so p wins ecx. Deref-ing
+               net again for GetPlayer extends net's
+               live range across the occupancy test
+               to mid-function and doubles its use
+               count; CSE keeps the single [ecx+8]
+               pool load, so no extra instruction.
+               Same loads/order/semantics. */
+            register void *e = net->m_8->m_24de4[id];
             if (e) {
                 /* B20R32: params touched exactly as orig
                    loads it -- params[1] word once into ax/id
@@ -332,7 +347,7 @@ int Func00476F10(void *amx, int *params)
                    to edx, dropping the extra reg-move byte.
                    Same loads/order/semantics. */
                 CPlayerW39 *player =
-                    pool->GetPlayer(p[1]);
+                    net->m_8->GetPlayer(p[1]);
                 CSubW39 *sub = player->m_2d4b;
                 /* B20R37: a-d declared here, after sub
                    load/test and before the sub-null je

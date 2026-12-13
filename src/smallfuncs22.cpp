@@ -1396,12 +1396,39 @@ struct CUnk00487730 {
    preservation are the alias/scheduling facts the
    orig compiler had; restoring them should reseat
    z=ecx/x=edx/y=eax and the arg setup). */
-struct CFind00487730 {
-    int Method004841A0(int a);
-};
+/* B20R39: 0x004841a0 as a local noinline __stdcall
+   leaf with its exact switch mapping (orig 4841a0:
+   movzx eax,byte [esp+4], cmp 0x2e, jump table,
+   eax-only, ret 4 -- it preserves ECX, so 484290
+   preserves ECX and orig Wrap needs no mov ecx,esi
+   reload before Method00483630(8); the member-form
+   unknown dummy call made Wrap reload ecx, obj 168
+   vs orig 166, +0xd jne disp 95 vs 93). */
+static __declspec(noinline) int __stdcall
+Find00487730(unsigned char c)
+{
+    switch (c) {
+    case 0: case 1: return 0;
+    case 2: case 3: case 4: case 5: case 6:
+    case 7: case 8: case 9: return 1;
+    case 22: case 23: case 24: return 2;
+    case 25: case 26: case 27: return 3;
+    case 28: case 29: case 32: return 4;
+    case 30: case 31: return 5;
+    case 33: case 34: return 6;
+    case 35: case 36: case 37: case 38: return 7;
+    case 16: case 17: case 18: case 39: return 8;
+    case 41: case 42: case 43: return 9;
+    case 10: case 11: case 12: case 13:
+    case 14: case 15: return 10;
+    case 44: case 45: case 46: return 11;
+    case 40: return 12;
+    default: return -1;
+    }
+}
 __declspec(noinline) void CUnk00487730::Method00484290(int a)
 {
-    int r = ((CFind00487730 *)this)->Method004841A0(a);
+    int r = Find00487730((unsigned char)a);
     if (r == -1) {
         ((unsigned char *)this)[0xa2] &= 0xc0;
     } else {
@@ -2164,7 +2191,15 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        R33/B20R37; plain member call with assignment
        pid arg is the untried combo and matches orig
        call shape). */
-    pool.Method00467860U(id, pid = m_2d53);
+    /* B20R39: comma-pid sequenced in the id argument
+       (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/
+       push ebx; obj push ebx/mov ecx,ebp/push ecx at
+       +0x94, exact size). Comma-this-ref B20R14 was
+       inert; a read of pid itself in the first-arg
+       evaluation node, sequenced after the pid
+       assignment/push right-to-left, should delay
+       push ebx past mov ecx,pool. No code emitted. */
+    pool.Method00467860U((pid, id), pid = m_2d53);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2237,7 +2272,12 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
            site 1 (orig movzx eax,pid/push eax/mov
            ecx,ebx/push edi; obj pushes edi ahead of
            mov ecx at +0xd1, exact size). */
-        subA->Method0046ECA0U((unsigned short)uid, pid = m_2d53);
+        /* B20R39: comma-pid in the uid argument, as
+           site 1 (orig movzx eax,pid/push eax/mov
+           ecx,ebx/push edi; obj push edi ahead of
+           mov ecx at +0xd1, exact size). */
+        subA->Method0046ECA0U((pid, (unsigned short)uid),
+                              pid = m_2d53);
     }
 }
 
@@ -3798,8 +3838,16 @@ struct CUnk00487E90 {
        helper adds a return-value live range across the
        whole body; void helper + caller return id should
        drop those bytes and seat id=esi/ebp shrink-wrap. */
-    static void __fastcall AddAt00487E90(
-        CUnk00487E90 *self, unsigned short id, char *s,
+    /* B20R39: plain member forceinline helper, self
+       param dropped (orig push ebx/esi only, this=ebx,
+       id=esi, ebp/edi shrink-wrapped past scan; void
+       fastcall helper + register id obj 211 vs 208,
+       ebp at +0x1). Fastcall self/id claimants duplicate
+       this/id live ranges across the scan; member form
+       was only tried returning id (R33, 209), void
+       member + plain id below is untried. */
+    void AddAt00487E90(
+        unsigned short id, char *s,
         int a, int b, int c, int d, int e,
         unsigned short f, unsigned short g,
         unsigned char h);
@@ -3840,9 +3888,9 @@ struct CUnk00487E90 {
    boundary born inside the id!=1024 branch should
    shrink-wrap ebp/edi past the scan (-1).  Sole
    caller: Wrap below. */
-__forceinline void __fastcall
+__forceinline void
 CUnk00487E90::AddAt00487E90(
-    CUnk00487E90 *self, unsigned short id, char *s,
+    unsigned short id, char *s,
     int a, int b, int c, int d, int e,
     unsigned short f, unsigned short g, unsigned char h)
 {
@@ -3954,7 +4002,7 @@ CUnk00487E90::AddAt00487E90(
        and gives elem/idx a fresh claimant birth
        after the calloc, which should seat id=esi
        and sink ebp past the scan (-1). */
-    CElem00487E90 &elem = self->m_elem[id]; /* R34: self */
+    CElem00487E90 &elem = m_elem[id]; /* B20R39: member */
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
@@ -4004,8 +4052,8 @@ CUnk00487E90::AddAt00487E90(
     elem.m_19 = -1;
     elem.m_1d = f;
     elem.m_1f = g;
-    self->m_8400[id] = 1; /* R34: self */
-    self->Method00487CE0(id); // R34: self
+    m_8400[id] = 1; /* B20R39: member */
+    Method00487CE0(id); // B20R39: member
     /* B20R37: no return value, Wrap returns id. */
 }
 
@@ -4111,7 +4159,11 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        for id in the caller should seat id=esi in the
        prologue and shrink-wrap ebp/edi past the
        early return). */
-    register unsigned short id;
+    /* B20R39: plain id, register dropped on the
+       member-helper base (orig id=esi from xor esi
+       scan, ebp/edi past scan; register id B20R38
+       on fastcall base stayed 211, ebp at +0x1). */
+    unsigned short id;
     // B20R14: flat && scan condition (orig push
     // ebx/esi only, id=ESI, ebp/edi pushed after
     // the scan; while+break scan on register s/id/
@@ -4159,7 +4211,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        the orig jne-to-body boundary so ebp/edi sink past the scan
        (-1).  Same scan/helper/return values. */
     if (id != 1024) {
-        AddAt00487E90(this, id, s, a, b, c, d, e, f, g, h);
+        AddAt00487E90(id, s, a, b, c, d, e, f, g, h); /* B20R39 */
         return id; /* B20R37: caller-side return, above */
     }
     return 0xffff;

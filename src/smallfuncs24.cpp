@@ -1876,8 +1876,23 @@ int Func004708E0(void *amx, int *params)
        call, unlike the B18 named-name nested form)
        mirrors orig jump-to-tail layout and should sink
        push edi past both checks, dropping fail pop. */
+    /* B20R39: element test through PlayerSet24
+       __fastcall dummy under the nested-positive
+       guard (obj 167 vs orig 166, push edi at +0x10
+       before orig jae + pop edi fail tail). Orig
+       0x4708f6 movzx ecx,ax / eax=g / edx=[eax+8] /
+       ecx=[edx+ecx*4+0x24de4] / test ecx,ecx /
+       je fail; push edi only at the virtual call
+       0x470914, fail tail pops esi only. The
+       fastcall dummy was only tried on the
+       early-return/goto bases (B20R6), never with
+       nested-positive + name-as-arg-temp (R33/R37);
+       its sole pointer argument is an ecx claimant,
+       seating the element load/test in ecx and
+       leaving name the sole edi user born at its
+       lea, dropping entry push + fail pop. -1. */
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        PlayerSet24(g_004FC438->m_8->m_24de4[(unsigned short)params[1]])) {
     // R5: name declared before id, assigned after the
     // virtual call (orig push edi at the call, name in
     // EDI; name declared at assignment obj 163/166).

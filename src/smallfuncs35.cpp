@@ -771,10 +771,22 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bsp->ReadBits((char *)&a, 8, state);
         bsp->Read(buf, 0x12);
         if (player) {
+            /* B20R39: asm evidence: orig push ebp at
+               player-block entry, ebp=[esi] (m_0) loaded
+               between test ecx (m_4) and its jz, test ebp,
+               mov ecx,ebp for Method0046EB60, pop ebp:
+               gm is a callee-saved local, last claimant
+               after ebx=player/esi=this/edi=packet. Obj
+               -3 = reload form (cmp [esi],0/mov ecx,[esi]
+               vs push+mov+test+mov+pop). Plain gm declared
+               inside player block, assigned after the
+               Method004876A0 call, m_4 tested first. */
+            CGameMode35 *gm;
             player->Method004876A0(buf);
-            if (m_4 && m_0) {
+            gm = m_0;
+            if (m_4 && gm) {
                 if (!m_4->Method0046BF30(packet->m_0) ||
-                    !m_0->Method0046EB60(packet->m_0)) {
+                    !gm->Method0046EB60(packet->m_0)) {
                     if (m_8->Method00463DA0(packet->m_0)) {
                         player->m_2d55 = 0;
                     }
@@ -960,13 +972,23 @@ void Func00497890(CArg00497890 *arg)
        arg->m_8 passed directly to V57 and V32; sender
        pair is a CSE temp after pool claimant, giving
        pool=esi, lo=edi, hi=bx. */
+    /* B20R39: asm evidence: orig eax=arg/add eax,8/
+       edi=[eax]/bx=[eax+4] sender pair loaded before
+       bs ctor, esi=[ecx+8] pool loaded after ctor;
+       sender pair reused for V57 and V32 arg copies.
+       Obj +13 with arg->m_8 passed directly (reloads).
+       Pid struct copy declared before bs (orig load
+       point), register pool assigned after bs ctor so
+       pool is first claimant (esi) ahead of pid
+       lo/hi (edi/bx); register axis untried here. */
+    CId35 pid = arg->m_8;
     CBit35 bs;
-    CPlayerPool35 *pool = g_004FC438_35->m_8;
-    unsigned short id = g_0051C18C_35->V57(arg->m_8);
+    register CPlayerPool35 *pool = g_004FC438_35->m_8;
+    unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
         g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
-                           arg->m_8, 0, 0);
+                           pid, 0, 0);
     }
 }
 // Decompiled small self-contained functions from samp-server.exe
@@ -1819,7 +1841,16 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        letting VC strength-reduce &m_0[i] against
        tmp[i] base into the edi diff itself. */
     unsigned int carry;
-    unsigned int tmp[100];
+    /* B20R39: asm evidence: orig loop entry mov edi,edx
+       (this)/lea eax,[esp+0x10] (&tmp)/sub edi,eax diff
+       in edi, quot lea eax,[esp+edx+0x14] with edx=
+       edi+i*4. Plain-array tmp + explicit/inline diff
+       folded in R35/R37/R38 (obj 235 vs 243 = exactly
+       the 8-byte diff computation). Tmp as struct
+       object same type as this (untried combo with
+       natural quot below) so VC strength-reduces
+       &m_0[i] against tmp base into the edi diff. */
+    CBig0049B4C0 tmp;
     register int i;
     if (divisor == 0) {
         if (rem) {
@@ -1837,7 +1868,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     memset(m_0, 0, 400);
     carry = 0;
     {
-        unsigned int *sp = &tmp[97];
+        unsigned int *sp = &tmp.m_0[97];
         i = 99;
     scan49b4c0:
         if (sp[2] != 0) {
@@ -1870,10 +1901,12 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                (char*)this-(char*)tmp inline so LICM
                hoists diff computation to loop entry
                in edi exactly as orig. */
-            Helper0049B1E0(carry, tmp[i], divisor,
-                           (unsigned int *)((char *)&tmp[i] +
-                               ((char *)this - (char *)tmp)),
-                           &carry);
+            /* B20R39: natural quot=&m_0[i], lo=tmp.m_0[i]
+               (orig mov ecx,[esp+esi*4+0x14] tmp limb,
+               quot from edi diff); inline byte-diff form
+               folded in R38. */
+            Helper0049B1E0(carry, tmp.m_0[i], divisor,
+                           &m_0[i], &carry);
             i--;
         } while (i >= 0);
     }
@@ -2591,9 +2624,18 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        (ebp, disp 0xc5+off) after idx/this/name. */
     m_e35[idx] = 0;
     memset(&m_c5[idx], 0, 0xd7);
-    strcpy((char *)(m_e35[idx] =
-                        Helper004A1F7C(1, strlen(name) + 1)),
-           name);
+    /* B20R39: asm evidence: orig stores calloc result to
+       m_e35[idx] then mov ecx,edi/mov edi,edi before the
+       strcpy loop (ecx=src copy, edi=name preserved);
+       obj lea esp,[esp] pad only, loop mutates edi.
+       Assignment-expression dst makes name dead at the
+       intrinsic; named dst local stored first, then
+       strcpy(dst,name) as separate statement. */
+    {
+        char *dst = (char *)Helper004A1F7C(1, strlen(name) + 1);
+        m_e35[idx] = dst;
+        strcpy(dst, name);
+    }
     m_c5[idx].m_1 = a1;
     m_c5[idx].m_0 = 2;
     m_c5[idx].m_8a = a3;

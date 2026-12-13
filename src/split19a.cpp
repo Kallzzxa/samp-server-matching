@@ -162,7 +162,7 @@ __declspec(noinline) char Helper00468C60_19(unsigned char c)
    seat esi=p / ebp=sub ahead of q/diff/result
    claimants and restore the orig push order
    ebx,ebp,esi,edi. Mangling unaffected. */
-char *Func00468C80(const char *s, register const char *sub)
+char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const char *sub)
 {
     /* B20R32: exact twin structure restored (orig asm:
        esi=p loaded, cl=*p tested, je ret0, THEN ebp=sub
@@ -249,8 +249,22 @@ char *Func00468C80(const char *s, register const char *sub)
        ebx/bl exactly like ca in matched twin 468d50,
        restoring push ebx first. Peel is redundant
        after the scan match, semantics identical. */
-    char ca;
-    register const char *p = s;
+    /* B20R39: register ca, plain p/sub. Orig pushes
+       ebx,ebp,esi,edi: bl=inner helper result is the
+       FIRST callee-saved claimant, ahead of ebp=sub
+       and esi=p; obj 156 pushes esi first. Register
+       p/sub hints (R33W27) were added before the
+       char(unsigned char) helper (R34W30) and before
+       explicit-peel ca (B20R38, plain char) was
+       combined with them; register ca was only tried
+       pre-peel (B20R35, unnamed-peel while form).
+       Hinting ca alone and dropping p/sub hints should
+       seat ebx=ca first, then ebp=sub/esi=p/edi=p-sub
+       by live range, restoring orig push order and
+       dropping the excess shuffle bytes. Semantics
+       identical. */
+    register char ca;
+    const char *p = s;
     if (!*p)
         return 0;
     for (;;) {

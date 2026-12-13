@@ -1995,7 +1995,20 @@ tail0044FF40:
        guard, so the zero materialises in the tail as orig
        (xor edx there, -2 prefix / +2 tail, size kept) and
        the guard test becomes test eax,eax / je. */
-    return *(volatile unsigned short *)count = 0;
+    /* B20R39: plain immediate tail store (volatile tail
+       R28 + off=found R35 + register list R38 still hoist
+       xor edx,edx / cmp eax,edx at +0x6 vs orig test
+       eax,eax / je tail).  Orig tail is mov ecx,[esp+8] /
+       mov word ptr [ecx],0 / xor al,al: an immediate store
+       with NO zero register at all.  The volatile merged
+       return forced a materialised zero in edx that the
+       allocator shares with the guard compare; a plain
+       *count=0 immediate store plus return 0 (xor al)
+       leaves no zero live across the guard, so test
+       eax,eax / je as orig.  Plain tail was only tried
+       before off=found broke the off-zero sharing. */
+    *count = 0;
+    return 0;
 }
 
 // ---- 0x004504d0: create Huffman object (virtual dispatch, EH) ----
@@ -3061,6 +3074,16 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            keeps its spare seat, union exactly
            ebx/esi/edi as orig. */
         register CUnk00451910 *self = this;
+        /* B20R39: register idd assigned at the ctor slot
+           (obj 172 vs orig 174, one callee-saved seat
+           short; register arg/self/volatile-a6 R35-R38
+           inert).  Orig loads ebx=a6 after the a12/a11
+           pushes and holds it across a10..a8 pushes to
+           the in-place id store, bx then reused for the
+           a7 word.  A register idd assigned inside the
+           ctor argument loads at exactly that RTL point
+           and claims the ebx seat (+2 push/pop). */
+        register unsigned int idd;
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at
@@ -3124,7 +3147,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30(*(volatile unsigned int *)&a6,
+                   CId30(idd = *(volatile unsigned int *)&a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,
@@ -3223,10 +3246,16 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            both-inline baseline) without touching
            the if branch's edi/ebx/esi set. */
         register CUnk00451910 *self = this;
+        /* B20R39: register idd in else too, assigned at
+           ctor slot (orig mov esi,a6 after the a11 push,
+           held across remaining pushes to mov [eax],esi
+           id store, si reused for a7 word; obj one
+           callee-saved seat short at 172 vs orig 174). */
+        register unsigned int idd;
         return self->V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30(*(volatile unsigned int *)&a6,
+                   CId30(idd = *(volatile unsigned int *)&a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
