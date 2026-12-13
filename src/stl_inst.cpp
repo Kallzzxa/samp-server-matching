@@ -248,16 +248,6 @@ void *StlBuynodeEarlyAnchor(void *expose,
 // proved in round 5 to emit erase/_Lbound, and insert via
 // the inline_depth(0) anchor.
 template class std::map<unsigned int, void *>;
-typedef std::_Tmap_traits<std::string, ConsoleVariable_s *,
-    std::less<std::string>,
-    std::allocator<std::pair<const std::string,
-        ConsoleVariable_s *> >, false> CMapTraitsStl;
-typedef std::_Tree_nod<CMapTraitsStl>::_Node CMapNodeStl;
-#pragma optimize("s", on)
-template CMapNodeStl *std::_Tree<CMapTraitsStl>::_Buynode(
-    CMapNodeStl *, CMapNodeStl *, CMapNodeStl *,
-    const CMapStrStl::value_type &, char);
-#pragma optimize("", on)
 template class std::vector<int>;
 template class std::basic_string<char>;
 
