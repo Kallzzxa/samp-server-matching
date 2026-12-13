@@ -1203,6 +1203,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
                                         p->m_30,
                                         distances + count, len) -
                            distances);
+advance:
     Advance424(p);
     return count;
 }
