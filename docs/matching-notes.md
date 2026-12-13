@@ -2250,3 +2250,23 @@ union: samp-server **3539/3740 (94.63%, bytes
 531338/652768 = 81.40%)**, total **3978/5243 (75.87%,
 bytes 65.16%)**. Remaining: 201. Yield satuan/round;
 plateau otherwise unchanged; 100% all-C++ not near.
+
+## Batch 20 round 46 (2026-12-14)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the 110 closest samp-server mismatches
+(39 Pawn natives first; sqlite3.c excluded), feedback CI
+49139264462; 153 dose patches proposed, 142 applied over
+48 files (10 over per-addr cap, 1 old_text not unique).
+CI 49140678323 failed compile
+(natives_r9_w49, smallfuncs21/22/46) and CI 49140849360
+failed compile (smallfuncs44, stl_inst); those doses
+dropped. CI 49141061321 success: **+2 matched, zero
+losses** ([MATCH] 3802 -> 3804 unique addr+symbol;
+announce 47 / samp-npc 392 unchanged). Gains: natives
+TextDrawSetPreviewVehCol 0x4764b0 (77B), db_field_name
+0x481a20 (149B). matched.txt union: samp-server
+**3541/3740 (94.68%, bytes 531564/652768 = 81.43%)**,
+total **3980/5243 (75.91%, bytes 65.19%)**. Remaining:
+199. Yield satuan/round; plateau otherwise unchanged;
+100% all-C++ not near.
