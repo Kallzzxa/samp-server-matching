@@ -139,7 +139,7 @@ int Func00479F10(void *amx, int *params)
         int *cell[1];
         register int addr = params[2];
         void *a = amx;
-        Helper00403100(a, addr, cell);
+        Helper00403100(a, addr, (int *)cell);
         Helper00403250(cell[0], elem->m_d, 0, 0, params[3]);
         return 1;
     }
