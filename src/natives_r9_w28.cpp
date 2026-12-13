@@ -183,9 +183,24 @@ int Func00474C20(void *amx, int *params)
                (orig movzx + MOV EAX,[edi+edx*4+disp]
                shape) and reseats i, adding missing bytes
                without touching bounds test or call arg. */
+            /* B20R17: split the R16 cast -- bound keeps
+               (unsigned short)i, slot index back to
+               plain i (obj 215 vs orig 206, +9 overshoot;
+               R16 cast both bound and index and jumped
+               199 -> 215, so the index cast's second
+               movzx + i reseat cost ~16B, far more than
+               the -7 it was chasing).  Pre-R16 both were
+               plain (199) and R16 both cast (215); the
+               split was never tried.  The bound cast
+               alone keeps orig's 16-bit cmp/movzx at the
+               loop test, while the plain int index
+               restores the sign-extended slot addressing
+               and i's original seat, removing the excess
+               ~9B without touching the volatile slot
+               read, register ids or call argument. */
             if ((unsigned short)i < 1000 &&
                 *(void * volatile *)
-                     &playerPool->m_24de4[(unsigned short)i]) {
+                     &playerPool->m_24de4[i]) {
                 obj->Method0049DFC0(i);
             }
         }
@@ -261,13 +276,25 @@ int Func00474DA0(void *amx, int *params)
        params mov first, as orig, deleting the extra
        reload traffic (-3).  Prior axes here were plain id
        extraction, volatile flag/slot and slot index type. */
-    register unsigned short objectid = (unsigned short)params[1];
-    register unsigned short attachid = (unsigned short)params[2];
+    /* B20R17: frame struct L declared BEFORE the
+       register id locals (obj 221 vs orig 218, +3;
+       prefix +0x5 orig 8b mov params vs obj 83 sub
+       esp). Register ids B20R16 / plain ids B20R14 /
+       volatile flag+slot / ushort slot index all
+       kept ids-first, letting VC shrink-wrap the
+       pushes ahead of the frame sub and re-derive
+       params around the stores. Declaring the frame
+       first (untried order here) should emit the
+       sub esp in the prologue before the params
+       mov as orig and drop the extra reload
+       traffic (-3). */
     struct {
         unsigned char flag;
         int rot[3];
         int offset[3];
     } L;
+    register unsigned short objectid = (unsigned short)params[1];
+    register unsigned short attachid = (unsigned short)params[2];
     L.offset[0] = params[3];
     L.offset[1] = params[4];
     L.offset[2] = params[5];

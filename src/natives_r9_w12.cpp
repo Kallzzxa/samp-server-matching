@@ -171,8 +171,18 @@ int Func00472040(void *amx, int *params)
 // x store) and be pushed for the first Helper call.
 int Func00472090(void *amx, int *params)
 {
-    CVectorVolW12 vec;
+    /* B20R17: addr declared BEFORE vec (declaration-order
+       axis, untried: R11/R12 volatile stores, R14 struct
+       copy, R15 plain scalar stores, R16 volatile-int vec
+       type all kept vec-first). CI size-exact with frame
+       displacements swapped (+0x7e orig 0x14 obj 0x18,
+       +0x82 orig 0x18 obj 0x14, +0x97 orig 0x20 obj 0x28):
+       vec and addr slots sit one slot apart from orig.
+       Declaring addr first shifts vec's slot assignment
+       by one dword toward orig without touching the
+       store/read shapes R16 settled. */
     int *addr;
+    CVectorVolW12 vec;
     if (!g_004FC438->m_8) {
         return 0;
     }
@@ -237,8 +247,17 @@ int Func00472160(void *amx, int *params)
        frame displacements (+0x7e/+0x82 0x14/0x18, +0x97
        0x20 vs 0x28). Plain float vec with *(volatile int*)
        reads still forces frame materialization/reloads. */
-    CVectorW12 vec;
+    /* B20R17: addr declared before vec (size exact, frame
+       displacements swapped +0x7e/+0x82 0x14/0x18, +0x88
+       0x08 vs 0x01, +0x97 0x20 vs 0x28).  Prior axes only
+       changed vec type/store volatility/read casts (R11-R16)
+       and never the declaration order of the two frame
+       locals; VC7.1 assigns frame slots in declaration
+       order, so swapping addr/vec should swap the vec/addr
+       slot displacements toward orig without changing any
+       instruction selection or size. */
     int *addr;
+    CVectorW12 vec;
     if (!g_004FC438->m_8) {
         return 0;
     }

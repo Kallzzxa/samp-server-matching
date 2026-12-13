@@ -161,7 +161,7 @@ void Func0048E760(register CEnc43a *enc)
     // zero=ebx, i=ebp, lea hoisted above the 0x44
     // store, same size -- first-declared claimant
     // may take ebx and leave ebp for the zero)
-    register unsigned int i; /* B20R16: i declared uninitialized, assigned 12 after the zero stores below (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; dual register i-then-zero B20R15 still seated zero=ebx with push edi/lea hoisted, CI +0x3 db vs ed, +0x9 57 vs 89 -- i keeps first declaration claim on ebx but its value materializes late, so zero's xor ebp and the 0x44 store emit first and push edi sinks below them; initialized-vs-uninitialized placement untried) */ /* B20R14: register hint moved
+    register int i; /* B20R17: signed i, zero register/uninit-i placement kept (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj xor ebx,ebx + push edi/lea hoisted, zero seated ebx and i ebp). Register-hint placement, decl order and initialized-vs-uninitialized axes B20R12-R16 all kept i unsigned and zero kept winning ebx by use priority; signedness is the untried type lever -- a signed counter (dec/cmp in the fill loop, i only ever 12..1) changes i's allocator class/weight vs unsigned zero, which may seat i=ebx and zero=ebp and sink push edi below the 0x44 store. */ /* B20R16: i declared uninitialized, assigned 12 after the zero stores below (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; dual register i-then-zero B20R15 still seated zero=ebx with push edi/lea hoisted, CI +0x3 db vs ed, +0x9 57 vs 89 -- i keeps first declaration claim on ebx but its value materializes late, so zero's xor ebp and the 0x44 store emit first and push edi sinks below them; initialized-vs-uninitialized placement untried) */ /* B20R14: register hint moved
        from zero to i, zero plain (orig xor ebp,ebp at +0x3 then
        mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj
        xor ebx,ebx + push edi/lea hoisted -- B20R12 register zero
@@ -1339,10 +1339,21 @@ void CUnk0048F420::Method(int id, register CData43a *data) // B20R1: register da
        fail jump chain; the extra test/je pair is the missing
        2 bytes, and orig tests pool (mov eax,[ecx+8]/test)
        before the id cmp dx / movzx esi,dx slot index. */
+    /* B20R17: fully nested triple-if (B20R16 split only
+       the pool test out, inner id/slot stayed flat && and
+       obj stayed 470 vs orig 472; prior flat-&&/uid/
+       volatile/register-id axes all -2 or overshoot).
+       Nesting the slot test inside its own if under the
+       id<1000 if stops VC7.1 merging id cmp + slot test
+       into one fail chain; the separate test/je pair is
+       the missing 2 bytes, orig cmp dx,1000 / movzx
+       esi,dx / slot test order preserved. */
     if (pool) {
-        if ((unsigned short)id < 1000 &&
-            pool->m_25d84[(unsigned short)id]) {
-            g_p004FC43843a->Send(g_sz004BF20C43a, &bs, id, 2);
+        if ((unsigned short)id < 1000) {
+            if (pool->m_25d84[(unsigned short)id]) {
+                g_p004FC43843a->Send(g_sz004BF20C43a, &bs,
+                                     id, 2);
+            }
         }
     }
 }
@@ -3774,7 +3785,15 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
     // fs/gm/pool field form, packet->m_0 per
     // call; bs-first + pid/fs/gm locals same
     // size, push -1 prolog, ebp player).
-    int state; /* B20R16: state split decl/assign, declared
+    register int state; /* B20R17: register state claimant
+       -- prior state axes were placement only (after bs,
+       before bs, split decl first R16), CI still +0x0
+       push -1 vs orig mov eax,fs:[0].  State is live
+       across the bs ctor to the cmp/ReadBits push, so a
+       register hint seats it in a callee-saved register
+       (edi class) whose prologue push scheduling may
+       hoist the fs:[0] load ahead of push -1 as orig,
+       and reseat player=ebx/gm=ebp. */ /* B20R16: state split decl/assign, declared
        first but still loaded after player=pool->Get and
        before bs (prior: state after bs, then B20R15 state
        declared+loaded before bs -- CI regressed to +0x0
@@ -5067,7 +5086,19 @@ void CUnk00496CE0::Wrap(int id)
        assignment-expression form forces xor edi,edi
        materialised before cmp eax,edi/je, restoring
        the orig head cmp pair (+2). */
-    if ((i = 0) != m_109) do {
+    /* B20R17: named register count temp for the head
+       test (prior axes: loop rotations, signed/
+       unsigned/register i, volatile x/pid, positive
+       Get, assignment-expression i=0 B20R16; obj -2 =
+       one merged cmp). Comparing i directly against
+       m_109 lets VC merge the head test into a single
+       cmp [ebx+0x109],edi; orig materialises the
+       count first (mov eax,[ebx+0x109] / cmp eax,edi
+       / je) before the Get bounds cmp. A register
+       count identity forces that load+cmp pair (+2)
+       without touching the tail reload or Get. */
+    register int count = m_109;
+    if ((i = 0) != count) do {
     {
             // B19R5: Get bounds expanded as ternary
             // (orig bounds cmp edi,eax/jc with xor

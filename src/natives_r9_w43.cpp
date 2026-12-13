@@ -120,14 +120,25 @@ int Func00477C10(void *amx, int *params)
     if (!player) {
         return 0;
     }
-    if ((unsigned short)params[2] < 0x400 &&
-        (sub = player->m_2d4f)->m_8400[
+    /* B20R17: flat early-return final label guard
+       (B20R16 flattened only the pool/slot/player
+       guards and stayed obj 115 vs orig 111, first je
+       disp 0x62 vs 0x5e; the final label test kept the
+       nested-positive shape in every prior dose).
+       Inverting it to >=0x400 || !slot -> return 0
+       lets its fail exit merge with the shared
+       return-0 tail above instead of jumping over a
+       private xor eax/ret after the call, shortening
+       the body by the excess 4 and the first je span
+       to 0x5e.  Short-circuit order, sub assignment
+       point and call are unchanged. */
+    if ((unsigned short)params[2] >= 0x400 ||
+        !(sub = player->m_2d4f)->m_8400[
             (unsigned short)params[2]]) {
-        sub->Method00487F60(
-            (unsigned short)params[2]);
-        return 1;
+        return 0;
     }
-    return 0;
+    sub->Method00487F60((unsigned short)params[2]);
+    return 1;
 }
 
 // 0x00477c80 (PAWN native: Attach3DTextLabelToPlayer)

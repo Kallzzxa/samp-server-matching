@@ -394,7 +394,17 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        claims edx for mp live across the son store as orig,
        freeing eax for len->ebx; volatile/diff-order/mp-copy
        axes differ, this is only the hint on the copy). */
-    son[cyclicBufferPos] = mp;
+    /* B20R17: pointer-arithmetic store *(son + cyclicBufferPos)
+       = mp (mp decl-order/plain/register/signedness axes
+       B20R10F/B20R14-B20R16 all seat mp=eax, obj 232 vs orig
+       227, prefix +0x2 orig 54 obj 44 = first load edx vs eax;
+       orig edx=matchPos, ecx=son, eax=len->ebx). Computing the
+       destination address first as son+cyclicBufferPos claims
+       ecx for the son/address side before mp is consumed, so
+       the already-loaded mp should seat in edx and eax stays
+       free for len, dropping the +5 rotation. Statements and
+       mp declaration otherwise unchanged. */
+    *(son + cyclicBufferPos) = mp;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
     // delta before the loop + recompute at the body tail,
@@ -825,6 +835,21 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                decl-at-use B20R12 / register/volatile axes differ). */
             unsigned int hash2Value = data[1];
             unsigned int hashValue = (unsigned int)data[2] << 8;
+            /* B20R17: register pos born before the hash
+               load -- pos was always declared after the
+               mask (claiming edi only across the oldPos
+               load), leaving crc=ebx/hash=edi and the
+               +2 mov ecx,edx copy (obj 165 vs orig 163).
+               Pos live across the hash load, both xors
+               and the mask is a long-lived claimant that
+               should take edi (orig crc->mask->pos chain
+               seat) while hash is still to be seated,
+               forcing hash into the freed ecx and crc
+               out of ebx, dropping the copy (-2); the
+               load itself can sink to its orig point.
+               Prior axes: decl-at-use, byte1-first,
+               register oldPos, volatile data/mask. */
+            register unsigned int pos = p->m_4;
             unsigned int *hash = p->m_24; /* B20R12 decl-at-use */
             hash2Value ^= crcValue;
             hashValue ^= hash2Value;
@@ -835,7 +860,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // oldPos=ebx, hashValue stays edx.  Pos claiming
             // edi while hash is live to the stores should
             // force hash to the freed ecx and drop the copy).
-            register unsigned int pos = p->m_4;
+            /* B20R17: pos declared above, before hash. */
             /* B20R15: register oldPos born at its load (obj crc=ebx/
                hash=edi per +0x1f 5c vs orig 7c and +0x26 hash load
                vs orig xor edx,edx; byte1-first B20R14/decl-at-use
@@ -1188,7 +1213,21 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // before and ecx,ebx, all stores through eax.
             // Plain local in the current interleaved-mask
             // context, not the volatile-member form).
-            unsigned int *hash = p->m_24;
+            /* B20R17: register hash-base local (obj 210
+               vs orig 213, -3 = mov edx,eax hash3 copy +
+               long and edx,0xffff; every prior dose
+               steered hash2/hash3/crc/shiftedByte2
+               claims, copy locals, masked calcs and
+               the volatile m_24 member, but the hash
+               base itself stayed a plain local in this
+               byte1-first context -- register hash is
+               only used in the 48b930 sibling below.
+               Hinting hash, live across all three
+               stores, should claim EAX at its load as
+               orig, evicting hash3Value from EAX into
+               the mov edx,eax copy with the long
+               and-form at its masked store, +3). */
+            register unsigned int *hash = p->m_24;
             hashValue &= mask;
             register unsigned int oldPos =
                 hash[hashValue + 0x10400];
@@ -1335,7 +1374,21 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // body passes 127 bytes = 171).
             register unsigned int hash2Value;
             register unsigned int hash3Value;
-            unsigned int hashValue;
+            /* B20R17: register hashValue in the current
+               byte2/crc3-temp context (obj 163 vs orig 171,
+               -8 = hash2/hash3 copy movs coalesced + short
+               and-form + head jmp rel8; hashValue has been
+               plain since B19R3, register trio only tried
+               B18R9 in the pre-byte1-first/pre-crc-local
+               context, and B20R14/B20R15/B20R16 added
+               register crc3/hash-base/byte2 temps around a
+               plain hashValue). Claiming a register home
+               for hashValue (orig ecx=hash, xor ecx,eax)
+               adds allocator pressure at hash3's birth,
+               forcing mov edi,eax / mov edx,eax copies and
+               long and-forms; body crosses 127 so the head
+               jmp expands rel32, +8. */
+            register unsigned int hashValue;
             // B19R7: pos declared before mask (orig
             // ebx=pos, edi=crc->hash2 copy, ebp=mask->
             // oldPos; R6 mask-before-pos obj 161 vs

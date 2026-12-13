@@ -1963,6 +1963,24 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        seats push ecx then mov ecx,pool, site2
        subA=ecx seats mov ecx,ebx between pushes
        with pid in eax by elimination). */
+    /* B20R17: forceinline identity-call for the stack
+       argument at both notify sites (orig push pid /
+       mov ecx,this / push id at +0x94 and +0xd1; obj
+       pushes ebx/edi ahead of mov ecx, exact size;
+       fastcall helpers B20R15, assignment args B20R16,
+       comma this-ref, register pid, direct calls and
+       param swaps all inert).  A nested call expression
+       as the stack argument is a fresh evaluation-order
+       node: VC must materialise its result after the
+       fastcall register claimants (pid/pool, subA/pid)
+       are seated, so its push should schedule after
+       mov ecx,this instead of before it; identity
+       inlines to no code, keeping ebx/edi pushes. */
+    struct Id00483AA0 {
+        static __forceinline int Call(int v) { return v; }
+        static __forceinline unsigned short Call(
+            unsigned short v) { return v; }
+    };
     struct Notify1_00483AA0 {
         static __forceinline void __fastcall Call(
             unsigned short pid, CPool00483AA0 *pool, int id)
@@ -1989,7 +2007,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        should schedule after mov ecx,pool/subA instead
        of before it; id=id / uid=uid emit no code and
        keep ebx/edi as the pushed registers. */
-    Notify1_00483AA0::Call(pid, &pool, id = id);
+    Notify1_00483AA0::Call(pid, &pool, Id00483AA0::Call(id));
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2059,7 +2077,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
         Notify2_00483AA0::Call(subA, Pid00483AA0(),
-                               (unsigned short)(uid = uid));
+                               Id00483AA0::Call((unsigned short)uid));
     }
 }
 
@@ -2941,7 +2959,20 @@ struct CMap00483490 {
            at that birth and should cascade the two
            short-lived transient loads off EAX to
            ECX/EDX.  Same load, same semantics. */
-        CNode00482A60 *root;
+        /* B20R17: register root on the B20R16 split
+           declaration (orig mov ecx,[esi+4]/mov
+           ebp,[ecx+4], right mov edx,[edi+8]/push
+           edx; obj colors head and right both EAX
+           at +0x68/+0x75, exact size).  Register was
+           tried on head/right/node and volatile on
+           the root parameter (B19R2, exploded), but
+           never as a hint on the split root local
+           itself: root is the EBP claimant born
+           immediately after the head load, so
+           pinning its claimant order should cascade
+           the two short-lived transient loads off
+           EAX to ECX/EDX.  Same load, same size. */
+        register CNode00482A60 *root;
         root = ((CNode00482A60 **)head)[1];
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
@@ -3512,7 +3543,18 @@ struct CUnk00487E90 {
 // claim callee-saved homes at entry, dropping both
 // should seat id=esi and sink ebp/edi past the scan;
 // top-level volatile is unmangled, no row change).
-unsigned short CUnk00487E90::Wrap(register char *s, int a, int b,
+/* B20R17: drop register hint on s parameter. Obj 211
+   vs orig 208, ebp pushed at +0x1 vs orig push ebx/esi.
+   Register s was added before R14 flat-&&/R15 nested-
+   positive/R16 plain-idx shape and never removed on it;
+   plain s was only tried on early-return shapes. The
+   register param is an entry claimant competing for a
+   callee-saved home though s is first used at strlen
+   after scan; plain s should reload from param slot
+   there (orig s=EDI loaded after scan), seat id=ESI
+   and shrink-wrap ebp/edi past scan. Nested body,
+   register id, plain idx unchanged. */
+unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
                                   int c, int d,
                                   int e, unsigned short f,
                                   unsigned short g, unsigned char h)
@@ -4028,13 +4070,23 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     // push edi displaced).
     int *r = m_1305;
     unsigned char *q = (unsigned char *)this + 0x41;
-    int i;
+    /* B20R17: i decl-initialized before zero (obj 199
+       vs orig 197, +0x34 orig push edi/mov edi,s vs obj
+       mov).  Split i with i=12 after zero=0 initializes
+       zero first, reversing orig's mov esi,12 / xor
+       bl,bl claimant order and seating an extra
+       callee-saved register (ebp pair) ahead of str.
+       Decl-init i=12 ahead of zero restores i=esi /
+       zero=bl order, leaving edi free to be pushed at
+       the str assignment after the loop.  Prior axes
+       were all str/dest claimant forms and volatile s;
+       i initialization form/order was never changed. */
+    int i = 12;
     unsigned char zero = 0;
     // Batch 19 R1: do-while countdown (orig esi=12, pad,
     // body, dec esi / jnz back with no entry test, edi
     // pushed only after the loop for str; the for-form
     // pushed edi ahead of the loop setup, 199 vs 197).
-    i = 12;
     do {
         q[-0x20] = zero;
         q[0] = zero;

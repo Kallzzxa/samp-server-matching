@@ -223,7 +223,20 @@ int Func0047E4D0(void *amx, int *params)
         opool->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2])) {
-        CVecW58 vec;
+        /* B20R17: volatile vec (obj 420 vs orig 439).
+           Unlike matched twin 0x0047e690, where &vec is
+           passed to Method0049D8A0, here vec's address is
+           never taken, so VC7.1 scalarizes/forwards the
+           params[3..5] floats straight to the Write temps
+           and the obj field stores and drops the vec slot
+           stores (~19B).  A volatile vec is observable
+           memory: the three params stores materialize in
+           real vec slots before the BitStream ctor and
+           the Writes/obj stores reload from them, as in
+           orig.  Prior axes were guard polarity, net/
+           pool/opool locals and volatile pool members --
+           volatile vec was never tried. */
+        volatile CVecW58 vec;
         vec.m_0 = *(float *)&params[3];
         vec.m_4 = *(float *)&params[4];
         vec.m_8 = *(float *)&params[5];
@@ -452,7 +465,19 @@ int Func0047EAB0(void *amx, int *params)
                getter-id, result placement, flag temp vs direct
                member, float locals and comparison order --
                compound-assignment form never tried. */
-            obj->m_96 &= 0xfe;
+            /* B20R17: int mask ~1 in direct load/store
+               (obj 830 vs orig 823: B20R16 &= 0xfe cost
+               +8 over the 822 B20R15 direct-store form,
+               so compound form is wrong; plain & 0xfe
+               direct store was 822, -1).  Spelling the
+               mask as ~1 keeps the promoted int width:
+               movzx/and eax,-2 (83 e0 fe) instead of
+               and al,0xfe is the missing +1 byte, while
+               dropping &= removes its +8.  Prior axes:
+               flag temp, direct &0xfe, &=, reversed
+               comparisons, result placement, guard/id --
+               mask signedness/width never tried. */
+            obj->m_96 = obj->m_96 & ~1;
             CBitW58 bs2;
             WriteW58(&bs2, oid);
             g_004FC438->Send00493C10(g_sz004BE95C, &bs2, id, 2);

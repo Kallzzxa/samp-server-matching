@@ -83,9 +83,17 @@ struct CSubW38W {
 // caller is Func00476D80 below.
 #pragma pack(push, 1)
 struct CTdW38P {
-    unsigned char _f0 : 4;
-    unsigned char m_prop : 1;   // byte 0, bit 4
-    unsigned char _f1 : 3;
+    /* B20R17: bitfields widened to an unsigned int allocation
+       unit (prior axes: pack(1) element, bool/int setter param,
+       manual byte RMW, (bool)v cast, explicit xor/and/xor byte
+       expr -- all collapsed to a byte and/or, obj 116 vs orig
+       138). A dword allocation unit makes the insert a 32-bit
+       RMW like orig's generic SETNE/SHL/XOR/AND/XOR tail instead
+       of a byte op VC can simplify; m_prop stays bit 4 of byte 0
+       and the setter below returns to the plain bitfield store. */
+    unsigned int _f0 : 4;
+    unsigned int m_prop : 1;   // byte 0, bit 4
+    unsigned int _f1 : 3;
     char _pad[0x19];
     unsigned char m_1a;         // outline
     char _pad2[4];

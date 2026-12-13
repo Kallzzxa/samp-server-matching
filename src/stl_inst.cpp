@@ -301,7 +301,20 @@ void StlInstCallAnchors(CMapStrStl &m, CMapUintStl &u,
                         const CMapUintStl::value_type &w,
                         const std::string &k)
 {
-    m.insert(v);
+    /* B20R17: natural-depth m.insert(v) call anchor
+       removed (obj 136 vs orig 114, catch in-body at
+       +0x72).  Prior doses removed the early anchor
+       (R13), definition-point pragmas (R15) and the late
+       direct CallBuynode anchor (R16), but this natural
+       /Ob2 insert call -- which inlines insert here and
+       odr-uses _Insert/_Buynode from that inlined context,
+       a route the orig console TU never had -- remained
+       in every round.  Insert still emits via the
+       inline_depth(0) anchor below (proven R5) and the
+       address-of anchor, so _Buynode's sole chain context
+       becomes the depth-0 insert/_Insert path, which may
+       outline the catch as Catch@00491132.  Erase and
+       lower_bound anchors unchanged. */
     m.erase(m.begin());
     m.lower_bound(k);
     u.insert(w);

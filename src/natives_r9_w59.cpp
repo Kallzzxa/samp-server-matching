@@ -168,7 +168,15 @@ int Func0047EDF0(void *amx, int *params)
            memory AND: guard load stays in al, then
            and al,0xfe / mov [obj+0x96],al = exactly +1
            over AND-mem, no reload, SEH tail untouched. */
-        register unsigned char mf = obj->m_96;
+        /* B20R17: mf widened to register unsigned int (plain
+           byte temp B20R15 and register byte temp B20R16 both
+           folded to AND-mem, obj 291 vs orig 292; volatile
+           overshot). A 32-bit mf cannot be satisfied by the
+           byte guard load alone: it forces a movzx eax,byte
+           [obj+0x96] (one byte longer than mov al,[obj+0x96])
+           feeding and al,0xfe / mov [obj+0x96],al, exactly
+           the +1, with no extra reload or SEH-tail change. */
+        register unsigned int mf = obj->m_96;
         obj->m_96 = (unsigned char)(mf & 0xfe);
         CBitW59 bs;
         Write16UW59(&bs, objectid);
@@ -240,6 +248,18 @@ int Func0047F7E0(void *amx, int *params)
         // esp+0x18/0x1c just below bs at esp+0x20, while
         // f6/f7/f8 sit at esp+8/0xc/0x10); assignments
         // stay after the Write16s where orig hoists them.
+        /* B20R17: f3 hoist local joining f4..f8 (prior
+           axes: f4/f5 decl order, int bit-cast hoists
+           for params[4..8] and their placement, named
+           id locals, getter restoration, early-return
+           guard; obj still +1).  params[3] was the one
+           float never hoisted -- its WriteFloat reloads
+           through a lea of params+0xc while f4..f8 use
+           stack slots.  A sixth contiguous slot lets
+           all six loads schedule as one block after
+           the ctor, dropping the extra lea/reload
+           encoding (-1) before the SEH tail. */
+        float f3;
         float f4;
         float f5;
         float f6;
@@ -254,6 +274,7 @@ int Func0047F7E0(void *amx, int *params)
            ctor lets the allocator interleave the int
            loads into the Write16 temp setup and drop
            the extra register copies (-2). */
+        *(int *)&f3 = params[3];
         *(int *)&f4 = params[4];
         *(int *)&f5 = params[5];
         *(int *)&f6 = params[6];
@@ -261,7 +282,7 @@ int Func0047F7E0(void *amx, int *params)
         *(int *)&f8 = params[8];
         Write16UW59(&bs, (unsigned short)params[1]);
         Write16UW59(&bs, (unsigned short)params[2]);
-        WriteFloatW59(&bs, *(float *)&params[3]);
+        WriteFloatW59(&bs, f3);
         WriteFloatW59(&bs, f4);
         WriteFloatW59(&bs, f5);
         WriteFloatW59(&bs, f6);
@@ -296,8 +317,21 @@ int Func0047F9D0(void *amx, int *params)
        should claim esi ahead of the bs frame setup
        and seat the pushes in orig order.  Mangling
        unchanged, semantics identical. */
+    /* B20R17: named ushort playerid local live from
+       GetPlayer through the Send (prior axes: pool
+       local, Write8/level forms, single level load,
+       register player B20R16; playerid identity never
+       tried here, unlike twin FAC0). CI +0x24 orig
+       mov esi,[esp+0x30] vs obj push edi/mov edi,...:
+       obj defers the edi push to branch entry because
+       only player is callee-saved-live, while orig
+       already has both seats claimed. A playerid
+       claimant surviving the bs ctor/Write/Send calls
+       forces the second push into the prologue and
+       seats player in esi as in orig. */
+    unsigned short playerid = (unsigned short)params[1];
     register CPlayerW59 *player =
-        pool->GetPlayer((unsigned short)params[1]);
+        pool->GetPlayer(playerid);
     if (player) {
         /* B20R15: construct bs first, then ONE level load
            feeding both the m_301f store and the Write8
@@ -315,7 +349,7 @@ int Func0047F9D0(void *amx, int *params)
         player->m_301f = level;
         Write8W59(&bs, level);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
-                                 (unsigned short)params[1], 2);
+                                 playerid, 2);
         return 1;
     }
     return 0;
@@ -380,7 +414,19 @@ valid:
         // pool via [edx+8] for the store; the inline
         // slot test CSE'd both away (obj -6).
         if (pool->GetSlotState(playerid)) {
-            net->m_8->SetStyleW59(playerid, style);
+            /* B20R17: inline (ushort)params[1] cast at the
+               setter only (prior axes: goto layout, inline
+               setter shape, GetSlotState guard, bs-before-
+               guards, sequential style tests, playerid local
+               at the Sends B20R15; obj 319 vs orig 333).
+               Passing the same playerid local lets VC7.1 CSE
+               the guard's slot pointer/index into the store;
+               a fresh truncated reload of params[1] at the
+               setter breaks that value numbering, restoring
+               orig [edx+8] pool reload + slot index recompute
+               for m_25d84[id]->m_3020. Sends keep playerid. */
+            net->m_8->SetStyleW59((unsigned short)params[1],
+                                  style);
             Write16UW59(&bs, playerid);
             Write8W59(&bs, style);
             /* B20R15: pass the existing playerid local to

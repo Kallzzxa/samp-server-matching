@@ -85,16 +85,30 @@ int Func00472CB0(void *amx, int *params)
        and seat the player in EAX (orig 84/80), while
        the re-test itself is provably true in the
        if(e) arm and should be eliminated. */
+    /* B20R17: single-exit result variable instead of
+       early returns + e re-check (B20R15 re-check was
+       inert: player still EDX, +0x26 94 vs orig 84,
+       +0x2e 82 vs 80).  Prior axes (named/register
+       player, getter, ternary, goto, e-recheck) all
+       returned the field directly from the inner arm,
+       letting the player reuse dead e's EDX.  Here r
+       is born before the guards with the fail value
+       and is the sole return, so r's home (AX/EAX)
+       is live across the player load and the field
+       extraction must seat the player base in EAX
+       overwriting the dead id index (orig 8b 84 81 /
+       movzx eax,[eax+0x3076]); the fail init folds
+       into the merged tail. */
+    unsigned short r = 0xffff;
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            unsigned short r = pool->m_25d84[id]->m_3076;
-            return e ? r : 0xffff;
+            r = pool->m_25d84[id]->m_3076;
         }
     }
-    return 0xffff;
+    return r;
 }
 
 // 0x00472cf0 (PAWN native: GetPlayerTargetActor)
@@ -115,7 +129,21 @@ int Func00472CF0(void *amx, int *params)
        away, preserving exact size.  Prior named-local
        and assignment-expression doses never kept e
        live past the load. */
-    unsigned short id = (unsigned short)params[1];
+    /* B20R17: register id (obj size exact, +0x26
+       orig 84 obj 94 / +0x2e orig 80 obj 82: player
+       load dest EDX vs orig EAX, field base EDX vs
+       EAX).  Prior axes were register e/player,
+       forceinline getter, ternary and the R15 entry
+       re-check -- all left e dead or provably-true
+       at the player load, so EDX stayed free for the
+       player.  Register was never put on id itself:
+       id's index home is EAX (movzx/cmp ax, index
+       eax), and a register hint makes that EAX home
+       the preferred coalescing target for the player
+       load dest (mov eax,[ecx+eax*4+disp] overwriting
+       the dead index), while e keeps EDX.  Entry
+       test, getter, r temp and re-check unchanged. */
+    register unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
@@ -139,34 +167,29 @@ int Func00472CF0(void *amx, int *params)
 // materialise the entry with an in-function register
 // temp under a nested bound check (merged fail at
 // end), keeping inline id casts (CSE proven at 145).
-static __forceinline int EntryNonNullW17(void *e)
-{
-    return e != 0;
-}
-
 int Func00472D30(void *amx, int *params)
 {
-    /* B20R15: obj 145 vs orig 146; register/int entry
-       temps, volatile read and the R14 switch
-       scrutinee all folded to cmp dword ptr [mem],0.
-       Fresh lever = forceinline predicate helper
-       shape: passing the entry as a by-value argument
-       materialises the argument temp in a register
-       (mov edx,[ecx+eax*4+0x24de4] / test edx,edx,
-       +1B over the cmp-mem fold = 146) even though
-       the helper only compares it to 0.  Nested
-       bound/pool/slot shape and inline id casts are
-       kept exactly as the proven 145-byte prefix;
-       unlike the whole-accessor dose, no slot state
-       crosses a call boundary here. */
+    /* B20R17: obj 145 vs orig 146. By-value forceinline
+       predicate (R15), register/int entry temps, volatile
+       read and switch scrutinee all folded to cmp dword
+       ptr [mem],0 instead of orig mov edx,[mem]/test
+       edx,edx (+1B). Fresh lever = entry re-check AFTER
+       the player load (twin CB0/CF0 axis, untried here):
+       named e re-tested once player is loaded must stay
+       live in a register across that load, so the first
+       test cannot fold to a memory compare; re-test is
+       provably true inside if(e) and should eliminate.
+       Slot/pool/nested shape, inline id casts kept. */
     unsigned char slot = (unsigned char)params[2];
     if (slot < 13) {
         CPlayerPoolW17 *pool = g_004FC438->m_8;
         if ((unsigned short)params[1] < 1000) {
-            if (EntryNonNullW17(
-                    pool->m_24de4[(unsigned short)params[1]])) {
+            void *e = pool->m_24de4[(unsigned short)params[1]];
+            if (e) {
                 CPlayerW17 *player =
                     pool->m_25d84[(unsigned short)params[1]];
+                if (!e)
+                    return 0;
                 int *cell;
                 Helper00403100(amx, params[3], (int *)&cell);
                 *cell = player->m_3068[slot];

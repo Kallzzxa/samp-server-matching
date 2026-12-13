@@ -166,11 +166,26 @@ int Func004713C0(void *amx, int *params)
        only between branches, shrink-wrapping push/pop
        past jae (orig single pop, 75).  Inline g->m_8
        twice CSEs pool into ecx; id ax/eax reused imul. */
-    return id >= 1000 ? 0
-        : g_004FC438->m_8->m_24de4[id] == 0 ? 0
-        : Helper0046FCB0(amx, params[2],
-                         g_004FC438->m_8->m_1dc9c[id],
-                         params[3]);
+    /* B20R17: positive outer ternary (inverted nested
+       ternaries B20R16 obj 79 vs orig 75, jb 72 at +0xc
+       vs orig jae 73; flat &&, De Morgan, nested-positive
+       if, goto-merged, getter/accessor, register/block e,
+       split early-return and while-loop all missed).  The
+       positive bound arm holds the slot/Helper work and
+       the merged 0 is the outer false arm, so VC should
+       invert the bound to a forward jae straight to the
+       trailing merged fail (orig layout) instead of the
+       jb-to-body layout the inverted form produced, with
+       the slot je to the same fail and esi push/pop
+       shrink-wrapped between the branches.  Positive-arm
+       ternary nesting untried here.  Inline g->m_8 twice
+       CSEs pool into ecx; id ax/eax reused for imul. */
+    return id < 1000
+        ? (g_004FC438->m_8->m_24de4[id] == 0 ? 0
+           : Helper0046FCB0(amx, params[2],
+                            g_004FC438->m_8->m_1dc9c[id],
+                            params[3]))
+        : 0;
 }
 
 // B20R10F: B20R10 direct slot test + pool local inside
@@ -241,17 +256,29 @@ int Func00471410(void *amx, int *params)
        from the goto/while forms already tried.  Inline
        g_004FC438->m_8 twice CSEs pool into ecx; id in
        ax/eax reused for the tail imul. */
-    do {
-        if (id >= 1000) {
-            break;
+    /* B20R17: else-block scoped register slot temp
+       (do-while R16, nested ternaries, getter/accessor,
+       flat &&, goto-merged and named register e in flat
+       && all hoisted push esi above the jae, obj 76 vs
+       orig 75, +0xc 56 vs 73).  The else block gives e
+       a lexical live range that begins only on the
+       bound-pass path and ends before the Helper tail,
+       so VC can shrink-wrap push/pop esi around just
+       the slot load+test past the jae (orig single pop
+       before je to the merged fail) instead of hoisting
+       the push into the prologue and duplicating the
+       pop on the bound-fail path.  Inline g_004FC438->m_8
+       twice CSEs pool into ecx; id ax/eax reused imul. */
+    if (id >= 1000) {
+        return 0;
+    } else {
+        register void *e = g_004FC438->m_8->m_24de4[id];
+        if (e) {
+            return Helper0046FCB0(amx, params[2],
+                                  g_004FC438->m_8->m_5214[id],
+                                  params[3]);
         }
-        if (g_004FC438->m_8->m_24de4[id] == 0) {
-            break;
-        }
-        return Helper0046FCB0(amx, params[2],
-                              g_004FC438->m_8->m_5214[id],
-                              params[3]);
-    } while (0);
+    }
     return 0;
 }
 

@@ -551,8 +551,22 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // should claim edi for idx, seat bit=ebx,
         // prices unsaved edx, symbol ecx, +1 push
         // edi to 64.
-        register unsigned int idx =
-            pr[symbol >> 8] >> 4;
+        /* B20R17: two-step idx -- load then separate
+           >>= 4 statement (obj 63 vs orig 64, only
+           push ebx, symbol=edx/prices=edi/bit=ecx/
+           prob-idx=ebx; orig symbol=ecx/prices=edx
+           unsaved/bit=ebx/prob-idx=edi, push ebx+edi,
+           movzx edi,word [esi+edi*2] / shr edi,4).
+           The single-expression idx (B20R11F) and every
+           register-hint shuffle since let the shifted
+           temp coalesce into ebx; splitting load and
+           shift into two statements on the named idx
+           mirrors orig's edi live range literally and
+           should claim edi for idx (+1 push edi to
+           64), seating bit=ebx, prices unsaved edx,
+           symbol ecx.  Value computed is identical. */
+        register unsigned int idx = pr[symbol >> 8];
+        idx >>= 4;
         // B21R1: two-step register idx (obj 63 vs orig
         // 64, symbol=edx/prices=edi/bit=ecx/prob-idx=
         // ebx, only push ebx, shr prob before and
@@ -903,7 +917,19 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        statement sequences the volatile probs read
        before any save grouping, forcing mov edx,
        [probs] first as orig. */
-    unsigned int p0; /* B20R16: plain p0, register hint dropped
+    /* B20R17: p0 as unsigned short local (same size,
+       obj pushes ebx,ebp,esi at +0x3 vs orig mov
+       edx,[esp+0xc] probs load before the pushes;
+       volatile p0 read, split assignment, plain
+       p0/prices and register probs axes all left the
+       pushes first, p0's local type was always
+       unsigned int).  A word-typed p0 matches the
+       movzx load width and changes its home/register
+       pressure in the b/t adds, which may defer the
+       callee-save grouping so the probs slot load
+       materialises into edx first as orig; value is
+       a 16-bit prob, promotions keep semantics. */
+    unsigned short p0; /* B20R16: plain p0, register hint dropped
        (obj pushes ebx,ebp,esi at +0x3 vs orig mov edx,[esp+0xc]
        probs load before the pushes; register p0 present through
        volatile-p0-read B20R12/B20R14 and plain-prices B20R15,
@@ -1402,7 +1428,20 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
     // B18R14: register next (orig edx=next held across
     // the loop, esi=cur / ebp=nextBack / ecx=enc;
     // plain next B18R6-R13 obj 208-212 vs orig 209).
-    register unsigned int next = EU(e, index * 0x30 + 0x54c);
+    /* B20R17: register opt0 base local for the initial
+       next/nextBack loads (obj 207 vs orig 209; orig
+       lea eax,[esi+esi*2] / shl eax,4 loads edx=[eax+
+       ecx+0x54c] / ebp=[eax+ecx+0x550] off one held
+       base, current indexed EU loads recompute the
+       scaled index per load and shrink -2). opt0 was
+       dropped in B20R3 in the 212-byte spill layout
+       and last present pre-nextOpt/m4/plain-tail;
+       in the current layout the held base mirrors
+       curOpt/nextOpt inside the loop and should
+       restore the missing lea/add bytes toward 209.
+       Same addresses loaded, semantics identical. */
+    register char *opt0 = (char *)e + index * 0x30;
+    register unsigned int next = *(unsigned int *)(opt0 + 0x54c);
     // B20R4: register nextBack (opt0 base dropped
     // B20R3 obj 212 vs orig 209, prefix push ecx
     // spill vs orig push ebx,ebp,esi / mov esi,eax;
@@ -1411,7 +1450,7 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
     // from the second load; the register claim may
     // drop the ecx spill slot and its push.  -3.
     register unsigned int nextBack =
-        EU(e, index * 0x30 + 0x550);
+        *(unsigned int *)(opt0 + 0x550);
     EI(e, 0x18) = (int)index;
     // B18R13: loop condition on oldNext (orig edi=
     // next / test edi,edi before the tail loads,
@@ -2755,8 +2794,21 @@ void CUnk0048F600::Method()
                 // ecx,cx / mov dl,[ecx+eax+0x28dd];
                 // B18R4 unsigned int id gave movzx +
                 // 32-bit cmp, obj 269 vs orig 268).
-                unsigned short id = m_d5;
-                if (id >= 1000) {
+                /* B20R17: m_d5 read inline at both uses,
+                   named id local dropped (prior axes:
+                   x forms, slot/player/flag claimants,
+                   count decl split, guard shapes; obj
+                   +6 vs orig 268, frame/count spill).
+                   The id local has been present since
+                   B18R5 in every later shape and is an
+                   extra live range competing with
+                   count=ebx across the flag load.
+                   Orig mov cx,[ebp+0xd5] / cmp cx,1000
+                   / movzx ecx,cx is exactly the CSE of
+                   two inline member reads; dropping
+                   the claimant may seat count in ebx
+                   and shrink frame 0x11c->0x118 (-6). */
+                if (m_d5 >= 1000) {
                     continue;
                 }
                 // B18R12: flag through id-offset base
@@ -2791,7 +2843,7 @@ void CUnk0048F600::Method()
                    form B19R8, register flag B19R9 onward
                    in every later shape). */
                 unsigned char flag =
-                    EB((char *)player + id, 0x28dd);
+                    EB((char *)player + m_d5, 0x28dd);
                 if (!flag) {
                     continue;
                 }

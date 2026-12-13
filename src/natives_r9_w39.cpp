@@ -180,28 +180,20 @@ int Func00476F10(void *amx, int *params)
     volatile int c;
     volatile int d;
     if (g_004FC438) {
-        /* B20R14: actually apply the int-id lever --
-           the B20R12 comment above described it but
-           the declaration stayed unsigned short, so
-           CI is unchanged (obj 177 vs orig 176, +0x1
-           orig 0d obj 15 = g in edx not ecx; cx id
-           evicts g).  Unmasked int load seats id in
-           eax (mov eax,[params+4], one byte shorter
-           than movzx cx), freeing ecx for g and edx
-           for params as orig; GetSlotState's ushort
-           parameter still truncates, semantics same.
-           Flat guard / volatile-top already tried. */
-        int id = params[1];
-        /* B20R16: named pool local claimed once --
-           prior axes were flat guard, volatile a-d
-           placement, int id and the sub accessor, all
-           leaving g in edx (obj +2).  Reloading
-           g_004FC438->m_8 for both GetSlotState and
-           GetPlayer keeps g live across the guard;
-           a single pool claimant lets g die after
-           mov ecx,[g]/mov ecx,[ecx+8], freeing the
-           ecx-first colouring orig shows. */
+        /* B20R17: pool declared/loaded BEFORE id --
+           prior axes (flat guard, volatile a-d top,
+           int id B20R14, sub accessor B20R15, named
+           pool B20R16) all kept id=params[1] as the
+           first load, seating params in ecx and g in
+           edx (obj 178 vs orig 176, +0x1 orig 0d
+           mov ecx,[g] vs obj 15 mov edx,[g]).
+           Declaration order itself was never swapped:
+           loading g->m_8 first makes g the first
+           claimant (ecx, as orig) and params the
+           second (edx); id's unmasked int load then
+           lands in eax. Same loads, same semantics. */
         CPlayerPoolW39 *pool = g_004FC438->m_8;
+        int id = params[1];
         if (pool->GetSlotState(id)) {
             {
                 CPlayerW39 *player =

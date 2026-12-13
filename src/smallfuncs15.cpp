@@ -733,15 +733,29 @@ void Func0046D2A0(register char **out, int *rem,
             *p++ = (char)*s++;
         while (--i);
     }
-    if (pad > 0) {
-        do {
-            if (!*r)
-                break;
-            (*r)--;
-            pad--;
-            *p++ = ' ';
-        } while (pad > 0);
+    /* B20R17: split p's live range at the pad loop into a
+       second named claimant q (every birth-order/register/
+       pr-copy/volatile-prec/helper-arg/lim dose inert at
+       exact size 126, obj p=edx/prec+pad=ecx vs orig
+       p=ecx/prec+pad=edx).  p spanning BOTH copy and pad
+       loops outranks prec for the first caller-saved seat
+       edx; p-copy-only and q-pad-only each carry roughly
+       half that weight, so prec/pad should claim edx and
+       p/q fall to ecx.  Copy coalesces, no new insn. */
+    {
+        register char *q = p;
+        if (pad > 0) {
+            do {
+                if (!*r)
+                    break;
+                (*r)--;
+                pad--;
+                *q++ = ' ';
+            } while (pad > 0);
+        }
+        *out = q;
     }
+}
     *out = p;
 }
 
@@ -1001,17 +1015,26 @@ int Func004715D0(void *amx, int *volatile params)
     int *p = params;
     unsigned short id = (unsigned short)p[1];
     volatile float fDistance = 0.0f;
-    if (pool) {
-        if ((e = pool->GetSlotState(id)) != 0) {
-        CPool004715D0::CObj004715D0 *obj =
-            pool->GetObject(id);
-        if (obj) {
-            float x = *(float *)&p[2];
-            float y = *(float *)&p[3];
-            float z = *(float *)&p[4];
-            fDistance = obj->Wrap(x, y, z);
-        }
-        }
+    CPool004715D0::CObj004715D0 *obj;
+    /* B20R17: flat && chain (pool && e && obj) instead of
+       nested positive ifs. Prior axes: p-alias R11F,
+       ushort id R12, named e in-block R14, register hint
+       R15, register-first uninitialized e R16 -- all kept
+       the nested-if structure and VC tested e in eax and
+       discarded it (obj 115 vs orig 121, missing orig
+       push esi/mov esi,e/test esi/pop esi/jz = 6). In one
+       flat && expression e and obj are both operands of
+       the same condition with pool/id/p live across it,
+       so e's value must survive the obj operand
+       evaluation in the allocator's view, claiming
+       callee-saved esi as in orig; short-circuit order
+       and semantics unchanged. */
+    if (pool && (e = pool->GetSlotState(id)) != 0 &&
+        (obj = pool->GetObject(id)) != 0) {
+        float x = *(float *)&p[2];
+        float y = *(float *)&p[3];
+        float z = *(float *)&p[4];
+        fDistance = obj->Wrap(x, y, z);
     }
     return *(int *)&fDistance;
 }

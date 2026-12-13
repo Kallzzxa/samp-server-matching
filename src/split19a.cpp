@@ -308,8 +308,18 @@ char *Func00468C80(const char *s, const char *sub)
              * increment statement for the scheduler to
              * home or reload around. Semantics identical:
              * q is dead on the found-return path. */
-            char nc = *++q;
-            if (!nc)
+            /* B20R17: unnamed pre-increment test (obj 153
+               vs orig 152, entry je disp +1 at +0xd).
+               Prior inner-advance forms were unnamed q[1]
+               test-then-inc (R11), register nc (R11F) and
+               plain named nc = *++q (current, overshot
+               claimant set alongside register p/subc/q/d).
+               Testing *++q directly keeps orig dl=q[1] /
+               inc ecx / test dl / je found / push edx
+               shape with no named claimant for the
+               scheduler to home or reload, dropping the
+               excess byte; q is dead on the return path. */
+            if (!*++q)
                 return (char *)p;
         }
     }
@@ -924,15 +934,31 @@ struct CUnk0049B060 : CUnk0049B000 {
            as in orig.  Derived local pair slices into
            m_28 = t exactly as before; size/semantics
            unchanged. */
+        /* B20R17: static __fastcall Fill(&t, a, b)
+           (member Fill B20R16 inert: obj mov ecx,
+           [esp+0x30]=a / mov eax,[esp+0x34]=b at
+           +0x68, orig mov eax,b / mov edx,a then EH
+           reload ecx; thiscall this=ecx preference
+           did not occupy ecx during the arg loads).
+           __fastcall seating is explicit: &t takes
+           ecx, a (second arg) takes edx, b stays on
+           the stack, so the inlined body loads b
+           into eax for the m_4 store and a is
+           already the edx claimant for m_0, leaving
+           ecx to the EH reload ahead of the stores
+           as orig. Prior static Fill forms were
+           plain __cdecl (all args stack-seated, a
+           coloured ecx). Size/semantics unchanged. */
         struct CLocalPair0049B060 : CPair0049B060 {
-            __forceinline void Fill(int y, int x)
+            static __forceinline void __fastcall
+            Fill(CLocalPair0049B060 *t, int y, int x)
             {
-                m_4 = x;
-                m_0 = y;
+                t->m_4 = x;
+                t->m_0 = y;
             }
         };
         CLocalPair0049B060 t;
-        t.Fill(a, b);
+        CLocalPair0049B060::Fill(&t, a, b);
         m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store

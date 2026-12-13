@@ -76,7 +76,17 @@ int Func004732A0(void *amx, int *params)
     // && chain pushed esi before the pool branch
     // (+0xd obj=56 vs orig=75, obj 239 vs 237).
     CVehicleW20 *veh;
-    if (!g_004FC438->m_c) {
+    /* B20R17: named pool local (obj 247 vs orig 237,
+       prefix diff +0x24 in guard area; prior doses
+       worked angle/frame/alias/id while the pool was
+       reloaded via g_004FC438->m_c for the slot load
+       after the null check). One pool load held in a
+       register across the id load serves both the
+       null test and m_3f54[id], dropping the global
+       reload chain in the guard. Params still
+       untouched before the pool check, as orig. */
+    CVehPoolW20 *pool = g_004FC438->m_c;
+    if (!pool) {
         return 0;
     }
     /* B20R16: named unsigned short id local declared
@@ -94,7 +104,7 @@ int Func004732A0(void *amx, int *params)
        before it, as orig. */
     unsigned short id = (unsigned short)params[1];
     if (id < 2000 &&
-        (veh = g_004FC438->m_c->m_3f54[id])) {
+        (veh = pool->m_3f54[id])) {
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
         // fcomp 0 / fld reload before fnstsw, fadd on

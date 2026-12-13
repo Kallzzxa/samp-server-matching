@@ -1802,24 +1802,22 @@ int Func004708E0(void *amx, int *params)
        ecx) may keep the element out of edi so
        name is born at its lea after the virtual
        call, dropping entry push edi + fail pop. */
-    CPool004708E0 *pool = g_004FC438->m_8;
-    /* B20R16: volatile element load in the combined
-       check, fastcall dummy dropped (obj 167 vs orig
-       166, push edi at entry +0x10 + pop edi fail
-       tail: element colours edi in every dummy/plain
-       form B19R9-B20R15, name/id/pool moves inert).
-       A volatile load result is single-use and cannot
-       be seated in callee-saved edi ahead of the
-       branch; it should load/test in ecx/eax at the
-       check point as orig movzx ecx,ax / ecx=[edx+
-       ecx*4+0x24de4] / test ecx, leaving name the
-       sole edi claimant born at its lea after the
-       virtual call, dropping entry push + fail pop.
-       Volatile element was only tried pre-pool-local
-       where it broke the g CSE; pool is already a
-       named local now. Predict 167 -> 166. */
+    /* B20R17: pool local dropped, volatile element
+       load via g->m_8 direct (obj 168 vs orig 166,
+       prefix +0x0 orig 83 sub esp,8 vs obj 8b mov:
+       the pool-init load is the first executable
+       statement and schedules ahead of the frame
+       alloc, and the pool claimant added a byte on
+       top of the 167 base when volatile R16 landed).
+       Volatile-direct was only tried pre-id-first/
+       pre-else-arm-name (R2 era, broke g CSE then);
+       with id declared first and name assigned on
+       both arms, the direct g load should seat eax=g
+       retained for m_40, edx=pool, element test in
+       ecx, sub esp first as orig, and name sole edi
+       claimant at its lea. Predict 168 -> 166. */
     if (*(unsigned short *)&params[1] >= 1000 ||
-        !*(void *volatile *)&pool->m_24de4[
+        !*(void *volatile *)&g_004FC438->m_8->m_24de4[
             *(unsigned short *)&params[1]]) {
         goto fail;
     }

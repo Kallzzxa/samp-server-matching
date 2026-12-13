@@ -902,7 +902,22 @@ void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsuppo
         };
         CFlagView0040FDA0 &view =
             *(CFlagView0040FDA0 *)node;
-        view.m_b2alias |= 1;
+        /* B20R17: bare byte reference bound to the
+           union-alias member -- direct union-member
+           or (B20R16) and pointer/reference view
+           (B20R14/R15) all split the RMW, obj 52 vs
+           orig 47; the bare reference form (B18R8)
+           is the known whole or byte ptr [esi+2],1
+           emitter at 47 but kept the or ahead of
+           mov eax,[esi+8].  Binding that reference
+           through the type-distinct union alias is
+           untried: reference or should emit whole,
+           while the alias-distinct binding may let
+           the child load rise ahead of it (orig
+           order), w20 arg store sinking after the
+           pushes.  Predict 52 -> 47. */
+        unsigned char &flag = view.m_b2alias;
+        flag |= 1;
         Walk0040FDA0(node->m_8, node->m_w20 = value);
         node = node->m_c;
     } while (node);

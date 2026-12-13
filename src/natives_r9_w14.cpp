@@ -191,7 +191,18 @@ int Func004724A0(void *amx, int *params)
     if (!pool || !pool->GetSlotState(id)) {
         return -1;
     }
-    CPlayerW14 *player = pool->GetPlayer(id);
+    /* B20R17: split-source id -- named id feeds only
+       the slot test, GetPlayer re-reads params[1]
+       inline. R16 named id for both uses shrank obj
+       to 60 vs orig 70 (bound re-cmp ax,0x3e8/jae and
+       movzx proven away by the slot test on the same
+       local); pure inline casts (pre-R16) kept the
+       re-check but seated player in EAX. The fresh
+       reload is unrelated to id, so GetPlayer's bound
+       re-check must be emitted again (+~10) while id
+       remains a live claimant through the slot test
+       for the ECX player seat. */
+    CPlayerW14 *player = pool->GetPlayer((unsigned short)params[1]);
     if (!player) {
         return -1;
     }
@@ -233,17 +244,27 @@ int Func004724F0(void *amx, int *params)
        extractor is kept so only the guard shape
        changes; early-return was tried on the mode
        twin, never on this float-return function. */
+    /* B20R17: named unsigned short id + nested-positive
+       merged return (obj 97 vs orig 100 after R16 early
+       returns; R15 fastcall extractor kept).  Every prior
+       aspect form cast params[1] inline at each use, so
+       the index temp died into EAX and the player coalesced
+       with it; a named id is a distinct live claimant
+       spanning the slot test, bound re-check and player
+       load index (the mode twin's R16 lever, never tried
+       on this float function), pushing the player toward
+       pool's ECX seat.  Restoring the pre-zeroed f and
+       merged return also restores the 3 bytes the R16
+       cross-jumped early returns shaved off. */
     CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (!pool ||
-        !pool->GetSlotState((unsigned short)params[1])) {
-        return 0;
+    unsigned short id = (unsigned short)params[1];
+    float f = 0.0f;
+    if (pool && pool->GetSlotState(id)) {
+        CPlayerW14 *player = pool->GetPlayer(id);
+        if (player) {
+            f = GetAspectFastW14(player);
+        }
     }
-    CPlayerW14 *player =
-        pool->GetPlayer((unsigned short)params[1]);
-    if (!player) {
-        return 0;
-    }
-    float f = GetAspectFastW14(player);
     return *(int *)&f;
 }
 
@@ -297,9 +318,25 @@ int Func00472560(void *amx, int *params)
     CPlayerW14 *player = 0;
     float f = 0.0f;
     CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (pool &&
-        pool->GetSlotState((unsigned short)params[1])) {
-        player = pool->GetPlayer((unsigned short)params[1]);
+    /* B20R17: named unsigned short id local -- prior
+       zoom axes (decl order R12, flat && R13, pool
+       reuse R14, null-init player R15, fastcall
+       extractor R16) all cast params[1] inline at
+       each use and the player coalesced with the
+       dying EAX index temp (obj 84/c0/48 vs orig
+       8c/c9/49).  A named id is a distinct live
+       claimant spanning the slot test, the bound
+       re-check (orig re-cmp ax,0x3e8) and the player
+       load index (orig [ecx+eax*4+disp]); with EAX
+       claimed by id, the GetPlayer load should
+       colour into the dying pool's ECX seat.  Nested
+       guard, null-init player and the R16 fastcall
+       extractor are kept; only the id form changes
+       (named id was tried on the mode twin, never
+       on zoom). */
+    unsigned short id = (unsigned short)params[1];
+    if (pool && pool->GetSlotState(id)) {
+        player = pool->GetPlayer(id);
         if (player) {
             f = GetZoomFastW14(player);
         }

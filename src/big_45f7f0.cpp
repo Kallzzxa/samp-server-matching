@@ -943,10 +943,31 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                          * smaller frame/EH layout. */
                         count = size;
                         while (count-- > 0) {
-                            CPacket0045F7F0 *queued =
+                            /* B20R17: single extracted
+                               identity for the queued head
+                               and the Extract result (obj
+                               2610 vs orig 2613; prior axes
+                               were slot/decl/volatile/
+                               countdown levers, and the
+                               extracted/pluginTime alias
+                               R19R2 hurt).  Orig homes
+                               extracted in the pluginTime
+                               slot [esp+0x30] and pushes
+                               its address; two identities
+                               (queued register temp +
+                               extracted slot) let VC keep
+                               the head in a register and
+                               shrink the loop by ~3.  One
+                               local born at the head load,
+                               reassigned by Extract and
+                               address-taken by Push, forces
+                               the orig slot store/reload
+                               shape.  Same semantics: head
+                               m_12 tested before Extract. */
+                            CPacket0045F7F0 *extracted =
                                 heap->m_8->m_0;
-                            if (queued->m_12 == *expected) {
-                                CPacket0045F7F0 *extracted =
+                            if (extracted->m_12 == *expected) {
+                                extracted =
                                     (CPacket0045F7F0 *)
                                     heap->Extract();
                                 m_c.Push(&extracted);

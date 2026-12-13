@@ -231,10 +231,25 @@ int Func00472AD0(void *amx, int *params)
        load speculating into edx (orig 8b 51 08 at +0xc)
        before the jae; pool then overwrites ecx, slot
        temp forced to esi, merged xor-eax fail. */
+    /* B20R17: named pool local (matched-twin axis;
+       R10-R16 all used inline g_004FC438->m_8 CSE or a
+       setter this-arg, never a pool local, and params
+       kept seating edx +0x1 obj 54 vs orig 4c with jae
+       right after cmp +0xc obj 73 vs orig 8b).  Matched
+       GetPlayerMoney below is id local + pool local +
+       flat &&, seating id ax/eax and pool ecx loaded
+       between cmp and jae.  Here score is extracted
+       between id and pool so params dies after both
+       loads and can seat ecx (mov ecx,[esp+8] /
+       mov ax,[ecx+4]), score speculates into edx
+       (orig 8b 51 08 at +0xc) between cmp ax,1000 and
+       jae, and the named pool then overwrites ecx for
+       the slot test/store, slot temp forced to esi. */
     unsigned short id = (unsigned short)params[1];
-    int score;
-    if ((score = params[2], id < 1000) && g_004FC438->m_8->m_24de4[id]) {
-        g_004FC438->m_8->m_1394[id] = score;
+    int score = params[2];
+    CPlayerPoolW16 *pool = g_004FC438->m_8;
+    if (id < 1000 && pool->m_24de4[id]) {
+        pool->m_1394[id] = score;
         return 1;
     }
     return 0;

@@ -316,7 +316,21 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
             // printvalue fallthrough; R9 if-chain put putchar
             // fallthrough first, obj +12). Case order -1/0/1.
             case 1:      // order (printvalue fallthrough, max
-                count += Func00403AA0(params[count], ch, sign, amx, width); // check, putchar last)
+                /* B20R17: count = count + call instead of
+                   count += call (obj 343 vs orig 333,
+                   printvalue reloc +0xed vs orig +0xea).
+                   Compound assignment forces the count
+                   slot load (and a save across the call)
+                   before the printvalue setup; the plain
+                   binary form lets VC load count after
+                   the call returns, as orig count-slot
+                   reload/store at printvalue suggests.
+                   Prior axes were decl order, count/state
+                   homes, switch and loop-tail shape;
+                   assignment form at this site untried.
+                   count address never escapes, so the
+                   unspecified RHS read order is safe. */
+                count = count + Func00403AA0(params[count], ch, sign, amx, width); // check, putchar last)
                 state = 0;
                 break;
             case 0:
@@ -889,7 +903,6 @@ static int Func00405F6037B(int *dst, int *src,
             return 0;
         }
         { // B20R10F: branch-scoped cell/mask/nmask/keep
-            int v; // B20R11F: packed-branch v shadows function-scope v (now dead; B20R11 split only unpacked v, packed v still claimed ebx pushed at entry, obj 403 vs orig 401 prefix push ebx vs push ebp/mov ebp,length; orig packed v reuses ebp, ebx=~mask pushed late)
             int *cell = dst + (offset >> 2); // B18R10: orig cell walk
             shift = rem * 8;
             int mask = (int)(0xffffffffu >> shift);
@@ -898,6 +911,20 @@ static int Func00405F6037B(int *dst, int *src,
             keep = *cell & nmask;
             shift2 = 32 - shift; // B18R12: shrink +4
             if (length > 0) {
+                /* B20R17: packed v born inside the length>0
+                   guard (obj 403 vs orig 401, prefix +0x3
+                   push ebx vs orig push ebp/mov ebp,length).
+                   R11F split v into the packed branch but it
+                   was still declared at the branch head ahead
+                   of cell/mask/nmask, an early allocator
+                   claimant seated ebx pushed at entry; v is
+                   only used in this loop, so deferring its
+                   birth here should let length claim ebp
+                   first and nmask claim ebx late in the
+                   branch, dropping the extra push/pop pair.
+                   Prior axes were register hints on
+                   length/nmask and scoping cell/mask/keep. */
+                int v;
                 rem = (int)(((unsigned int)(length - 1) >> 2) + 1); // B20R13: orig dec/shr/inc count form
                 do {
                     v = *src >> shift;
@@ -1108,7 +1135,17 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
         // same-size esi/edi swap only, done reused dead
         // params esi). Zeroing while params live should seat
         // done in edi and the packedptr temp in esi.
-        int start; // B20R5: start declared before done,
+        register int start; /* B20R17: register hint on
+           branch-local start (obj 387 vs orig 386,
+           prefix +0x3 push ebx vs orig push ebp;
+           register amx B20R14 claimed ebx at entry,
+           register params B20R16 inert, decl-order
+           swaps B20R5/B19R9 inert).  Orig ebx=start
+           pushed late in the packed branch with
+           amx=ebp/params=esi; hinting the branch-born
+           start reserves ebx for it, so params/amx
+           seat esi/ebp and the ebx push defers to
+           the branch, shedding the extra byte. */
         int done = 0; // assigned after (orig ebx=start
         start = params->m_c; // pushed late, edi=done zeroed
         // after start load; done-before-start decl B19R9
@@ -2918,9 +2955,20 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
        loads, or the self reloads. */
     struct { CUnk004519C0 *self; } slot; // B18R11: orig this slot reloads
     volatile int tick; // B18R6: orig tick slot loads
+    /* B20R17: tick assigned before the self slot store
+       (R16 decl-order swap slot-before-tick was inert:
+       +0xc orig 1c vs obj 18 and +0x19 orig 18 vs obj
+       1c, self/tick frame slots still swapped).  Slot
+       assignment follows first-assignment order, so
+       storing tick first should seat tick at the lower
+       slot [esp+18] and self above it at [esp+1c] as
+       orig; this rides in ebp across the tick call and
+       is stored after, which may also let mutex reuse
+       ebp via add ebp,394 (orig 81 c5 at +0x58) instead
+       of lea esi,[ebp+394] (obj 8d b5). */
+    tick = Helper0044E910_37E();
     slot.self = this;
 #define self slot.self
-    tick = Helper0044E910_37E();
     // B20R2: name loaded after the tick call (R14 plain
     // memcmp sizeof: obj 390 vs orig 386, prefix +0x1a
     // mov ecx,10 vs orig mov edi,global; orig ebx=name

@@ -1649,12 +1649,26 @@ __declspec(noinline) static void *Func004A974D(
             idx = 0;
             while ((unsigned int)idx <
                    (unsigned int)((CFuncInfo974D *)b)->m_c) {
-                if (state > tryMap[idx].m_4) {
-                  if (state <= tryMap[idx].m_8) {
+                /* B20R17: flat && condition instead of
+                   nested ifs (prior handler axis only
+                   B20R14 typed tryMap indexing / B21
+                   entry-pointer; obj 454 vs orig 452,
+                   first bad reloc Func004A961B call at
+                   +0x12c, ~2 excess bytes before it).
+                   Nested ifs re-materialise tryMap[idx]
+                   scaling for the m_8 compare in a
+                   separate basic block; a single flat &&
+                   tree lets VC7.1 CSE the scaled entry
+                   address across both compares and emit
+                   one shared index computation, dropping
+                   the excess before the 961B call.
+                   Loop bounds, state update, break and
+                   EH shape unchanged. */
+                if (state > tryMap[idx].m_4 &&
+                    state <= tryMap[idx].m_8) {
                     state = tryMap[idx].m_4 + 1;
                     state = ((int *)unwind)[state * 2];
                     break;
-                  }
                 }
                 idx++;
             }

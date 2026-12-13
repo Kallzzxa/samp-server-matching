@@ -3113,12 +3113,25 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
        declaration point, untried in this frame,
        which should seat vz in EDX second and
        vy in ECX third; outer temps go unused). */
+    /* B20R17: load/store pairs interleaved per axis
+       (orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc],
+       obj 325 vs 324 with mov ecx second at +0xb).
+       Every prior dose grouped all three loads before
+       all three stores, so the independent loads were
+       freely rescheduled vy-second. Storing each axis
+       to vec immediately after its load puts a memory
+       store through the address-taken local between
+       successive loads through s: the scheduler cannot
+       hoist the vz/vy loads above the preceding vec
+       store (possible aliasing), pinning vx,vz,vy
+       issue order while keeping the same temps,
+       types and final vec contents. */
     {
         register int vx40d = ((int *)&s->vec)[0];
-        register int vz40d = ((int *)&s->vec)[2];
-        int vy40d = ((int *)&s->vec)[1];
         ((int *)&vec)[0] = vx40d;
+        register int vz40d = ((int *)&s->vec)[2];
         ((int *)&vec)[2] = vz40d;
+        int vy40d = ((int *)&s->vec)[1];
         ((int *)&vec)[1] = vy40d;
     }
     // B18R13: int id (orig edi=eax full, movzx eax,di
@@ -3306,20 +3319,25 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
        relative to each other, so making vx AND vy
        (and vz) volatile sequences the loads while
        the mov encodings stay identical). */
-    vx40c = ((volatile int *)&s->vec)[0];
-    vy40c = ((volatile int *)&s->vec)[1];
-    vz40c = ((volatile int *)&s->vec)[2];
-    // B20R11F: natural vec store order m_0/m_4/m_8
-    // with register temps + comma loads kept (orig
-    // ecx=[esi+8]/edx=[esi+0xc], vy store first in
-    // codegen; m_4-first source stores B20R11 gave
-    // vy the ECX seat and vx EDX, swapped at
-    // +0x26/+0x29, same size; natural order was
-    // only tried with direct manual stores B19R1,
-    // never with register temps).
-    *(int *)&vec.m_0 = vx40c;
-    *(int *)&vec.m_4 = vy40c;
-    *(int *)&vec.m_8 = vz40c;
+    /* B20R17: init-at-declaration inner temps vx/vy/vz in
+       orig load order, plain subscript loads, natural
+       store order kept (obj 395 vs orig 396; separate
+       decl/assign register temps with volatile loads
+       B20R15 and every decl/register/store-order
+       permutation before it left the load seats or store
+       interleave off by the last byte). Temps born
+       initialized at their declaration start their live
+       ranges in load order at the declaration point, as
+       in the 0x470070 twin B20R16, seating vx in ECX
+       first and vy in EDX second; outer temps unused. */
+    {
+        register int vx40d = ((int *)&s->vec)[0];
+        register int vy40d = ((int *)&s->vec)[1];
+        register int vz40d = ((int *)&s->vec)[2];
+        *(int *)&vec.m_0 = vx40d;
+        *(int *)&vec.m_4 = vy40d;
+        *(int *)&vec.m_8 = vz40d;
+    }
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
     // B18R14: unsigned-short id tests (orig test
@@ -5005,16 +5023,24 @@ int Func004784B0_40d(register void *amx, int *params)
                register str2 -- is untried; pinning it
                to a callee-saved seat adds the missing
                push/word byte). */
-            register char *str2;
+            /* B20R17: str2 pre-stored with the empty
+               fallback, alloca result via a plain tmp
+               (obj 302 vs orig 303; register hints on
+               amx/id40d/str1/str2 and second-get shapes
+               all stayed -1, the nested if/else with
+               the fallback assigned in both arms was
+               never reshaped).  Pre-storing the fallback
+               and testing the tmp instead removes the
+               duplicated fallback arm merge, which may
+               restore the orig branch/store layout and
+               the missing byte; semantics identical. */
+            register char *str2 = g_004FC400_40d;
             if (len > 0) {
-                str2 = (char *)_alloca(len + 1);
-                if (str2) {
+                char *tmp40d = (char *)_alloca(len + 1);
+                if (tmp40d) {
+                    str2 = tmp40d;
                     Helper40d_00403350(str2, cell, 0, len + 1);
-                } else {
-                    str2 = g_004FC400_40d;
                 }
-            } else {
-                str2 = g_004FC400_40d;
             }
             // B21: direct != 0 return, bool local
             // dropped (orig neg/sbb/neg tail; bool
@@ -5165,7 +5191,7 @@ int Func004793F0_40d(void *amx, int *params)
     // B20R10 hoisted push ebx, obj +2; volatile
     // guard was only tried with register str2/
     // str3 before the guard B20R3/B20R4).
-    if (g_004FC438_40d) { /* B20R16: positive plain guard nesting the body, frame struct still declared after the guard and register str2/str3 still at their fetch points (obj 385 vs orig 383, push ebx at +0xb vs orig test eax,eax before push ebx/esi/edi, jz to return-0 tail). Positive nesting was only tried with the frame struct ahead of the guard (B19R9 plain / B20R3 volatile, both hoisted push ebx, +1) and inverted volatile goto only with frame-after (B20R11F/B20R14, +2); positive+frame-after+fetch-point register pair is the untried combination. The fallthrough body block should let the scheduler interleave the guard load/test into the prologue before the callee-saved pushes as orig, instead of hoisting push ebx ahead of the inverted volatile test; ret040d label below stays as the shared return-0 tail. */
+    if (!g_004FC438_40d) goto ret040d; /* B20R17: inverted plain goto guard, frame struct still after the guard and register str2/str3 still at fetch points (orig mov eax,[g]/test eax,eax at +0xb before push ebx/esi/edi, jz to return-0 tail, obj +1 with push ebx at +0xb). Positive plain nesting frame-after B20R16 and inverted volatile goto frame-after B20R11F/B20R14 both hoisted push ebx; inverted PLAIN goto frame-after is untried -- dropping the nested body scope and the volatile load lets the guard test fall through at function top level exactly as orig jz-to-tail, so callee-saved pushes may sink below test eax,eax and the +1 scope/branch byte may drop. */
     struct Frame40d {
         int p1;
         int p2;
@@ -5264,7 +5290,6 @@ int Func004793F0_40d(void *amx, int *params)
         (!str3 || (len = strlen(str3)) == 0) ? 1 : 0;
     return g_004FC438_40d->m_38->Method004816D0_40d(
         p1, p2, str1, str2, 0, flag, amx, str3);
-    }
 ret040d: // B20R11F: shared return-0 tail
     return 0;
 }

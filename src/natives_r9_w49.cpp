@@ -135,20 +135,19 @@ int Func00479F10(void *amx, int *params)
         return 0;
     }
     if (CElemW49 *elem = custom->Method00496EE0(params[1])) {
-        int *cell[1];
+        /* B20R17: volatile cell slot (obj 93 vs orig 95;
+           prior axes guard layout, register amx/custom/
+           addr/len R11-R16, never the GetAddr out-cell
+           itself in this twin).  Plain int* cell[1] lets
+           VC keep the written pointer in a register
+           across both calls; a volatile cell forces the
+           store/reload through its frame slot, the +2
+           class orig implies.  Semantics identical. */
+        volatile int cell;
         register int addr = params[2];
-        /* B20R16: named register len taken before the
-         * GetAddr call (register amx/custom/addr axes
-         * R11-R15 leave obj 91 vs orig 95; params[3] was
-         * always reloaded as push dword[edi+0xc] after
-         * both calls). A register len live across
-         * Helper00403100 needs a callee-saved seat or a
-         * home+reload, restoring the missing ~4 bytes
-         * (push/pop + mov) without touching the guard
-         * layout or GetAddr temp colouring. */
         register int len = params[3];
-        Helper00403100(a, addr, (int *)cell);
-        Helper00403250(cell[0], elem->m_d, 0, 0, len);
+        Helper00403100(a, addr, (int *)&cell);
+        Helper00403250((int *)cell, elem->m_d, 0, 0, len);
         return 1;
     }
     return 0;
@@ -186,8 +185,19 @@ int Func00479F70(void *amx, int *params)
            cell forces the store/reload through its
            frame slot orig implies, +4 class. */
         volatile int cell;
+        /* B20R17: register len=params[3] taken before
+           the GetAddr call. Prior axes here: guard
+           layout, register amx/addr, volatile cell
+           (B20R16, still obj 94 vs orig 98); params[3]
+           was always reloaded as push dword[edi+0xc]
+           after both calls. A register len live across
+           Helper00403100 needs a callee-saved seat or
+           home+reload, restoring the missing ~4 bytes
+           (push/pop + mov) without touching guard
+           layout or GetAddr temp colouring. */
+        register int len = params[3];
         Helper00403100(a, addr, (int *)&cell);
-        Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
+        Helper00403250((int *)cell, elem->m_112, 0, 0, len);
         return 1;
     }
     return 0;
@@ -233,8 +243,21 @@ int Func0047A120(void *amx, int *params)
     CVehiclePoolW49 *pool = g_004FC438->m_c;
     CVehicleW49 *veh = pool->GetVehicleW49(params[1]);
     if (veh) {
-        veh->m_a2 = params[2];
+        /* B20R17: bs declared/constructed before the
+           veh->m_a2 store -- every prior axis (register/
+           assignment/int-width/volatile/zero-init vid,
+           helper-return vid) only reshaped the Write
+           value itself and it stayed in edx (lea eax
+           temp) vs orig eax (lea ecx) at +0x5e..+0x6b.
+           Constructing bs while veh is still live across
+           the ctor call changes the liveness/coloring
+           seed for the whole block (veh and the params[2]
+           store value die after the ctor, not before),
+           aiming to seat the vid reload in eax and free
+           ecx for the temp lea; same statements, same
+           size class, semantics unchanged. */
         CBitW49 bs;
+        veh->m_a2 = params[2];
         // B20R11F: size-exact, first Write temp still
         // edx (xor edx/mov dx, lea eax) vs orig eax
         // (xor eax/mov ax, lea ecx) at +0x5e..+0x6b;
@@ -329,7 +352,17 @@ int Func0047A380(void *amx, int *params)
         }
         CBitW49 bs;
         bs.Method0044DF40(2);
-        g_004FC438->Send00493C10(g_sz004BE888, &bs,
+        /* B20R17: named register rpc temp after the
+           Write call -- prior axes were net/idx
+           register+width+decl-order, comma idx and
+           volatile GetPlayer reload, obj 257 vs orig
+           258.  A register rpc materialises as
+           mov eax,imm32 / push eax (+1) instead of
+           the single push imm32 for g_sz004BE888,
+           exactly the missing byte, without touching
+           the guard, idx seat or bound re-check. */
+        register const char *rpc = g_sz004BE888;
+        g_004FC438->Send00493C10(rpc, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
     }

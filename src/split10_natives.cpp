@@ -257,7 +257,7 @@ int Func00471C40(void *amx, int *params)
     // [ebp-4] slot: push ecx, lea eax,[ebp-4],
     // frame -0x10, +3 to 130. Twin untouched.
     struct SLen00471C40 {
-        int v;
+        volatile int v; /* B20R17: volatile member (see below) */
         // Dose: empty ctor again (B20R5 direct params
         // finally claimed len's own [ebp-4] slot --
         // push ecx, lea eax,[ebp-4], frame -0x10 --
@@ -301,9 +301,26 @@ int Func00471C40(void *amx, int *params)
        plain int len. */
     SLen00471C40 len;
     Helper00403100(a, addr, (int *)&params);
-    Helper004031D0((int)params, &len.v);
-    if (len.v > 0) {
-        int n = len.v + 1;
+    Helper004031D0((int)params, (int *)&len.v);
+    /* B20R17: volatile SLen member + single-read n
+       split (obj 129 vs orig 130; plain aggregate
+       B20R12, decl placement B20R15, comma-a B20R16
+       all inert -- len still shares dead amx slot
+       [ebp+8], dropping orig push ecx len slot;
+       volatile plain len B19R11 regressed in the
+       old direct shape, volatile aggregate member
+       never tried).  A volatile member read must
+       materialise from len's own storage, and the
+       single read into n (test n, ++n) avoids the
+       second load orig lacks: mov eax,[ebp-4] /
+       test eax / lea edi,[eax+1] with push ecx
+       claiming the slot, exactly +1 -> 130.  The
+       (int*) cast keeps Helper004031D0's int* arg
+       exact; n split is the statement-split axis
+       not tried under temps+SLen. */
+    int n = len.v;
+    if (n > 0) {
+        ++n;
         str = (char *)_alloca(n);
         if (str != 0) {
             Helper00403350(str, (int)params, 0, n);

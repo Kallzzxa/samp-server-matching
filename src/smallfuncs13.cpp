@@ -1875,7 +1875,21 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    the first operand j=eax should seat as SIB base with
                    d=esi/ecx as index, as orig, at identical size (mov
                    encoding unchanged). Terminator store below same. */
-                j->*u.mp = c; // B20R15: member-pointer store, see above
+                /* B20R17: integral-subscript-of-pointer store
+                   ((unsigned int)j)[(char *)d] (every prior node
+                   had a pointer/array/struct/member object being
+                   subscripted or dereferenced, or int+int addition:
+                   subscript both orders, struct/array element,
+                   __based, volatile lvalue, pointer-to-member
+                   B20R15, register j B20R16 -- all inert, SIB
+                   [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]).
+                   Here the subscript VALUE is the integral j and
+                   the subscripted operand is the pointer (char*)d:
+                   VC7.1 seats the subscript value as SIB base
+                   (matched load s[i] is [edx+ebx]), so j=eax should
+                   become base with d=esi/ecx index, as orig, same
+                   size/homes. Terminator store below same form. */
+                ((unsigned int)j)[(char *)d] = c; // B20R17: see above
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1896,7 +1910,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             d = (int)dst; // B20R10F: empty-arm d load
             u.i = d; // B20R15: member offset, see above
         }
-        j->*u.mp = 0; // B20R15: member-pointer store, see above
+        ((unsigned int)j)[(char *)d] = 0; // B20R17: see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -2166,6 +2180,20 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // With na/ia/ic all helper returns, nc is the sole
     // inline counter and should take the volatile edx
     // home orig seats it in, ia the callee esi.
+    /* B20R17: bb and ia born before the na trim
+       (obj 117 vs orig 119, missing ebp push/pop:
+       only 3 callee homes claimed). bb=b and ia=0
+       here make both live across the na trim loop,
+       which clobbers eax/ecx/edx, so bb must claim
+       ebx and ia esi alongside aa=ebp/na=edi --
+       four callee homes as orig. Prior doses moved
+       bb only on the twin, and ia pre-zero B20R16
+       sat after the na trim (live across nc trim
+       only); extending both live ranges across the
+       first trim is untried here. Loads/zero sink
+       to entry, values unchanged. */
+    bb = b;
+    ia = 0;
     na = Trim0049B8F0(aa, 4);
     // B18R9: plain bb alias born after the a-trim,
     // mirroring twin 0x0049b970's R8 shape exactly
@@ -2177,7 +2205,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // then mov ebx,[esp+0x18] (b), nc=edx, trims b:
     // nothing names b before the a-trim, so its
     // load sinks past it.
-    bb = b; // B19R9: declared up front, see above
+    /* B20R17: bb already born above. */
     // B19R3: nc block-scoped from bb's birth to
     // the call (R2 scan-helper ic dose inert: diff
     // unchanged, nc in ecx vs orig edx -- mov
@@ -2479,6 +2507,16 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // claim that callee-saved home at aa's
     // birth instead of treating aa as a stack
     // local whose home is reserved at entry.
+    /* B20R17: self alias born at entry, before aa (B20R16 seated
+       self just before the call; decl order, register hints,
+       signed counters, bb timing, o type/comma birth, helper-
+       born counters and __fastcall Trim all inert: nc=ecx/ia=edx
+       vs orig nc=edx/ia=esi at +0x21/+0x35/+0x3a/+0x3e). A self
+       claimant live across the whole body (used in the ia comma
+       at the call) forces the allocator to preserve entry ecx
+       from the prologue on, blocking nc from ecx so nc takes
+       edx and ia the callee esi, ecx untouched as orig. */
+    register CUnk0049B970 *self = this;
     register unsigned int *aa = a;
     // B18R10: ia/ic declared (uninitialised) up
     // front, before the trims (twin A/B vs
@@ -2786,8 +2824,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        ecx is blocked for nc, which must take edx, ia the
        callee esi, and o the eax freed by the ic push.
        self dies in the ia comma, after o is born. */
-    register CUnk0049B970 *self = this;
-    return Helper0049B7C0(aa, bb, (unsigned int *)o,
+    return Helper0049B7C0(aa, bb, (unsigned int *)o, /* B20R17: self declared at entry, see above */
                           (o = (unsigned int)out, (void)self, ia),
                           na, ic, nc); // B20R16
     }

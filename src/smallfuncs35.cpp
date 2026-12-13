@@ -873,8 +873,23 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        state is short-lived (eax/ecx) so the claimant
        order bs/gm/player is untouched. Prior axes only
        moved bs/gm/player/pool claimants, never state. */
-    int state = m_5e;
+    /* B20R17: state loaded AFTER the bs ctor but
+       BEFORE the gm/player references (obj 282 vs
+       orig 274: state-before-bs B20R15 keeps state
+       live across the bs ctor call, forcing a
+       callee-saved home/spill = the excess 8, and
+       literal-1 ReadBits B20R16 did not shrink it
+       because state still crosses the ctor to reach
+       the cmp). Matched 494f00/4953a0 both load
+       state after bs; here bs-before-references
+       (B20R14, fixed player/gm pair) is kept and
+       only state moves to the twin slot, so state
+       is born and dies at the cmp in eax/ecx with
+       no ctor crossing. State-after-bs was only
+       tried pre-R14 with player/gm claimants ahead
+       of it. Predict 282 -> 274. */
     CBit35 bs(packet->m_10, packet->m_8, 0);
+    int state = m_5e;
     CGameMode35 &gm = *m_0; // B20R12
     CPlayer35 &player = *pool->Get(packet->m_0);
     if (state == 1) {
@@ -1300,8 +1315,21 @@ void Func00497890(CArg00497890 *arg)
        leaving edi/bx to pidLo/pidHi.  Same single
        read of the same field, semantics identical. */
     pool = *(CPlayerPool35 *volatile *)&g_004FC438_35->m_8;
-    pidc = arg->m_8; // B20R11
-    pidLo = pidc.m_0; // B20R11
+    /* B20R17: pid copy as an assignment expression
+       feeding pidLo directly. Prior axes varied
+       declaration/register claimant order, pool
+       assignment point and volatile pool read
+       (B20R15/B20R16, obj 272 vs orig 273, pidLo=esi/
+       pool=ebx/pidHi=di vs orig edi/bx/esi), but the
+       struct copy was always a standalone statement
+       followed by separate field loads, letting VC
+       schedule pidLo's load first into esi. Chaining
+       (pidc = arg->m_8).m_0 makes the copy result the
+       pidLo source in one expression, so the copy's
+       address materialisation (add eax,8) and the
+       edi/bx loads bind together before pool's claim
+       resolves. Same values, same order of reads. */
+    pidLo = (pidc = arg->m_8).m_0;
     pidHi = pidc.m_4; // B20R11
     CBit35 bs;
     // R8: id assigned inside the condition (orig cmp
@@ -2262,15 +2290,24 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        loop arg below still reads the param, which VC
        should coalesce with div once div claims ebx. */
     register unsigned int div = divisor;
+    /* B20R17: remp claimed at entry and used by both early
+       tests (obj 241 vs orig 243 = one missing push/pop pair;
+       B20R16 declared register remp only before the divide loop,
+       where VC rematerialized it from the rem param slot and it
+       never claimed a callee-saved register). Live from entry
+       across the early returns and the loop, remp should take
+       the third callee-saved home (ebx beside esi/edi) orig
+       pushes; the loop tail below reads remp as before. */
+    register unsigned int *remp = rem;
     if (div == 0) {
-        if (rem) {
-            *rem = div;
+        if (remp) {
+            *remp = div;
         }
         return 1;
     }
     if (div == 1) {
-        if (rem) {
-            *rem = 0;
+        if (remp) {
+            *remp = 0;
         }
         return 0;
     }
@@ -3391,7 +3428,17 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
         e.m_ce = t7;
         e.m_d2 = t8;
     }
-    self->m_c1++; // B19R14: plain self
+    /* B20R17: count stored as idx+1, extending idx's
+       live range across the strcpy/strncpy calls to
+       the tail (every prior axis was claimant decl
+       order/register/type or the volatile count load
+       B20R16; idx still died at the m_e35[idx] store,
+       leaving this=ebx/idx=ebp/e=esi vs orig idx=ebx/
+       this=esi/e=ebp). A value live across calls to
+       the very end earns first callee-saved priority
+       (ebx); m_c1 still holds idx here (no helper
+       touches it), so the stored value is identical. */
+    self->m_c1 = idx + 1;
 }
 
 // ---- outlined __finally funclets ----

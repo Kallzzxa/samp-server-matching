@@ -1639,7 +1639,22 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
                 SAVE_SLEEP();
                 return operand;
             }
-            RETURN_ERROR(amx->error);
+            /* B20R17: single-site volatile re-read of
+               amx->error in the SYSREQ_D error tail
+               (obj 5172 vs orig 5176, -4; register
+               index/cip, cod/dat temps, volatile
+               stk/hea/paramcount reads, CONT re-stores,
+               hdr reloads, publics/SWITCH/SDIV shapes
+               all inert/exhausted).  error is read three
+               times here with no intervening store, so
+               obj CSEs one load for both cmps and the
+               return value; a volatile read at the last
+               mention breaks that CSE and forces one
+               extra field load in this cold tail (away
+               from the entry allocator cascade zone),
+               +3 code with the table pad absorbing to
+               +4 as in the B20R10F accounting. */
+            RETURN_ERROR(*(volatile int *)&amx->error);
             break;
         case OP_SYMBOL:
             cip = (cell *)((unsigned char *)cip + *cip +

@@ -205,41 +205,34 @@ int Func00476430(void *amx, int *params)
     // Orig: sub 0xc, a1, pool->ecx, test ecx, copies
     // x/y/z/zoom to frame (x reusing params arg slot),
     // then je to fail at end.
-    volatile int x;
-    volatile int y;
-    volatile int z;
-    volatile int zoom;
-    // B20R12: volatile read of g_004FC438 as a sequencing
-    // barrier, plain unconditional copies after the pool
-    // load (comma condition B20R11F obj +9, prefix +0x3
-    // 8b vs orig a1: the volatile copies hoisted ahead of
-    // the non-volatile g load, same hoist that sank plain
-    // post-pool copies in B20R10F).  A volatile g read is
-    // sequenced before the volatile frame copies, so orig
-    // order sub 0xc / a1 / pool->ecx / test ecx / copies /
-    // je should emit with no extra instruction (a1 is the
-    // same encoding); copies stay unconditional as orig.
+    /* B20R17: struct-wrapped int locals replace the
+       volatile int locals (prior: float locals +14, plain
+       int locals aliased away -27, volatile locals at top
+       / initialized before pool / comma condition /
+       volatile g read / B20R16 dropping the p alias -- all
+       obj 134 vs orig 125 with prefix +0x3 8b vs orig a1,
+       i.e. the volatile frame copies still hoist ahead of
+       the g load and drag params into a register).  Struct
+       members force the four frame slots to materialise
+       (as struct tov/idv do elsewhere) without volatile
+       side-effect scheduling, so the copies should sink
+       back between test ecx,ecx and its je after the a1
+       g load, x reusing the params arg slot, sub 0xc --
+       targeting both the prefix byte and the +9. */
+    struct { int i; } x;
+    struct { int i; } y;
+    struct { int i; } z;
+    struct { int i; } zoom;
     CPoolW35W *pool =
         (CPoolW35W *)(*(CNetW35 * volatile *)&g_004FC438)->m_1c;
-    /* B20R16: drop the p=params alias, read params
-       directly (obj 134 vs orig 125, prefix +0x3 8b vs
-       orig a1; prior axes volatile locals placement,
-       comma condition, volatile g read -- all kept the
-       p alias).  The alias forces params into a register
-       before the pool load (8b form, copies addressed
-       through it, x cannot reuse the params arg slot);
-       direct params reads keep params in its arg slot,
-       freeing eax for the a1 g load and letting the
-       frame copies encode as orig [esp+..] stores,
-       targeting the +9.  Semantics unchanged. */
-    x = params[2];
-    y = params[3];
-    z = params[4];
-    zoom = params[5];
+    x.i = params[2];
+    y.i = params[3];
+    z.i = params[4];
+    zoom.i = params[5];
     if (pool) {
         if (pool->GetSlotState((unsigned short)params[1])) {
-            pool->SetPreviewRot((unsigned short)params[1], x,
-                                y, z, zoom);
+            pool->SetPreviewRot((unsigned short)params[1], x.i,
+                                y.i, z.i, zoom.i);
             return 1;
         }
     }
@@ -249,12 +242,24 @@ int Func00476430(void *amx, int *params)
 // 0x004764b0 TextDrawSetPreviewVehCol
 int Func004764B0(void *amx, int *params)
 {
-    register int *p = params;
     CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
     // B20R10F: nested positive-if layout; obj +3 with
     // jne at +0xa where orig has push esi then je to
     // fail at end (fail block sat mid-function).
     if (pool) {
+        /* B20R17: register p declared inside the pool
+           branch (obj 78 vs orig 77, prefix +0x5 obj 56
+           push esi vs orig 8b mov ecx,pool; prior axes
+           id width/register, guard shape and setter
+           conversion all kept p declared first, so esi
+           is claimed before the pool load/test/je and
+           the fail tail must pop it).  Orig loads/tests
+           pool and je's to fail before push esi; moving
+           p's declaration inside the branch shrink-wraps
+           the esi push/pop onto the success path only,
+           deleting the fail-path pop (-1) and seating
+           push esi after the je as in orig. */ 
+        register int *p = params;
         // B20R11F: manual id/m_pp guard split (orig params
         // esi, slot index edx; GetSlotState inline seated
         // params edx / index esi, 4 byte diffs same size)

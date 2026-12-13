@@ -576,7 +576,19 @@ bool CRakPeer::RunUpdateCycle()
      * both-top and 4750 both-scoped shapes and
      * should restore roughly half the cascade,
      * toward 4780.  EH scopes unchanged. */
-    unsigned int ping;
+    /* B20R17: opposite split of the ping/lastPing
+       pair (obj 4750 vs orig 4780, -30; both-scoped
+       B20R10F was 4750, both-top was 4785, and R12
+       ping-top/lastPing-scoped stayed 4750, proving
+       ping's seat is inert and lastPing's scoping
+       drives the whole -30 cascade).  Hoisting
+       lastPing alone into ping's top-block seat while
+       ping becomes pong-scoped (second hunk below,
+       same dose) is the untried fourth combination:
+       it should restore most of the +35 both-top
+       cascade minus ping's small scoped saving,
+       landing near 4780.  EH scopes unchanged. */
+    unsigned int lastPing;
     unsigned int numberOfBitsUsed;
     int bits, bytes;
     char *data;

@@ -1277,8 +1277,23 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        tried; it may coalesce the temp into node's
        ESI home and let push 0x11b interleave before
        the m_c store) */
-    node = (CNode00482F40 *)operator new(
-        (self->m_c += 1, 0x11b));
+    /* B20R17: forceinline local-struct helper doing
+       increment+alloc (orig mov esi,[edi+0xc]/inc esi/
+       push 0x11b/mov [edi+0xc],esi, esi then node;
+       every in-body form -- bare/nid/node-reuse/comma/
+       += -- took EAX temp and stored before the push,
+       diffs +0x8..+0xc at exact size.  A separate
+       inlined function boundary re-colors the increment
+       temp against node's return-value home; helper
+       shape never tried here). */
+    struct MakeNode00482F40 {
+        static __forceinline CNode00482F40 *Go(CUnk00482F40 *s)
+        {
+            ++s->m_c;
+            return (CNode00482F40 *)operator new(0x11b);
+        }
+    };
+    node = MakeNode00482F40::Go(self);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1944,8 +1959,18 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
                so a named obj born in EAX then moved to ECX
                for this should restore the missing byte and
                keep w pushed from DX). */
+            /* B20R17: bit-test form for the b4 sign check
+               (obj 97 vs orig 98, -1; every prior dose kept
+               b4 >= 0x80 and steered w/g/sub/obj claims,
+               branch shape and Helper type -- VC7.1 folds
+               the unsigned >= 0x80 test on the register
+               byte to the 2-byte test cl,cl/js, while
+               orig keeps the 3-byte test cl,0x80 form.
+               (b4 & 0x80) forces the imm8 test, +1,
+               b4 stays in CL for movzx ecx,cl at the
+               index load and w still pushes from DX). */
             CObj00475D30 *obj =
-                (b4 >= 0x80 ? (CObj00475D30 *)0 : sub->m_pp[b4]);
+                (b4 & 0x80 ? (CObj00475D30 *)0 : sub->m_pp[b4]);
             obj->Helper(w);
             return 1;
         }
@@ -2193,7 +2218,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        (movzx/cmp dx forms) should add back the
        missing bytes while item-first keeps
        esi=best/edi=i. */
-    register unsigned short best; /* B20R16: uninitialized best/i decls, assignments split below in orig xor ebx/mov esi,0xffff/xor edi order (prior axes moved declaration order/register hints/best type, always with initialized decls that let the scheduler fold the inits into the item/result claim sequence, obj 100 vs orig 103; split assignments tie best=0xffff and i=0 to their own statements after result, restoring the separate init sequence and loop-head pad) */
+    register int best; /* B20R17: best int again in the current claim set (ushort best R15 + split assignments R16 shrank obj to 100 vs orig 103; int best was only tried before the item-first declaration and register ctor a, where it seated edi=best/esi=i.  Orig is mov esi,0xffff=best with movzx edx,dx / cmp edx,esi signed compare -- an int best in the item-first set should restore the movzx/signed-compare byte count and esi=best/edi=i seats, growing back toward 103; split best/i assignments kept) */
     register int i;
     best = 0xffff;
     i = 0;
@@ -3279,9 +3304,18 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
        arg-slot reloads at both tails are unchanged,
        and the restored prologue layout should trim
        the extra align-pad byte. */
-    register CNode0040C470 *node =
-        *(CNode0040C470 *volatile *)&arg.m_0;
-    if (!node) return;
+    /* B20R17: node declared uninitialised, assigned
+       inside the guard test (obj 119 vs orig 109,
+       prefix push ecx vs orig 56 push esi; the B20R16
+       volatile arg-slot load regressed from obj 110
+       and homed self first, while plain init-declared
+       node forms were 110-116).  Splitting declaration
+       from assignment and folding the load into the
+       null test pins esi=arg.m_0 as the first action
+       after push esi, with ecx=self kept and no
+       volatile home; tails still reload arg.m_0. */
+    register CNode0040C470 *node;
+    if (!(node = arg.m_0)) return;
     if (!node->m_b9) return;
     {
         // Round 7: no n local, field-form m_0 throughout

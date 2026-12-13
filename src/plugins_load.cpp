@@ -115,9 +115,23 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     // that frame and register allocation; volatile
     // NULL stores / flag tests / hModule reloads
     // and the duplicated FreeLibrary entry kept.
-    pPluginData->Load = (Load_t)GetProcAddress(pPluginData->hModule, "Load");
-    pPluginData->Unload = (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
-    pPluginData->Supports = (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
+    /* B20R17: register alias pEarly born BEFORE the
+       GetProcAddress trio and used as the base for all
+       three member stores (obj 345 vs orig 360; ppData
+       claimant in the else arm R11F, pData alias born
+       inside the else arm R15, void* NULL stores R16,
+       plain/volatile stores all inert with ebx xor-zero
+       kept).  An alias live across the three
+       GetProcAddress calls claims a callee-saved register
+       during the phase where the ctor zero is seated, so
+       the zero should lose its ebx home, die in ecx as
+       orig, and the three NULL stores go imm
+       mov [esi+0x18],0 (+4 each).  pEarly == pPluginData,
+       semantics identical. */
+    register PluginData_s *pEarly = pPluginData;
+    pEarly->Load = (Load_t)GetProcAddress(pEarly->hModule, "Load");
+    pEarly->Unload = (Unload_t)GetProcAddress(pEarly->hModule, "Unload");
+    pEarly->Supports = (Supports_t)GetProcAddress(pEarly->hModule, "Supports");
 
     // B20R10F: positive nesting restored (negative
     // guard B20R10 regressed 345 -> 340) plus the

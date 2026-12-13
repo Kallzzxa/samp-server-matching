@@ -122,7 +122,21 @@ int Func004710A0(void *amx, int *params)
        0x307f].  pid reloads params[1] so the bound
        re-check (cmp ax,1000 / jb load / xor / jmp)
        is not proven away by the id guard above. */
-    unsigned short pid = (unsigned short)params[1];
+    /* B20R17: register hint on the index pid, not on
+       player (register player B20R16, union B20R15,
+       if/else-into-pool B20R14, ternary-into-pool,
+       manual-inline named player, named pool, this-
+       chain, ternary/named-p in GetPlayer all left
+       player in eax at +0x3e/+0x45/+0x4c vs orig ecx;
+       size exact).  Orig index lives in eax through
+       the load (mov ecx,[ecx+eax*4+0x25d84]); claiming
+       eax for pid first in colouring order bars the
+       player phi from coalescing with the dying index
+       eax, so it takes the dead pool=ecx home: xor ecx
+       / mov ecx,[ecx+eax*4+0x25d84] / lea esi,[ecx+
+       0x307f].  Bound re-check reload semantics and
+       branch layout unchanged. */
+    register unsigned short pid = (unsigned short)params[1];
     /* B20R13: player value assigned back into the pool
        variable itself (obj size exact, player temp in
        eax at +0x3e/+0x45/+0x4c vs orig ecx in all
@@ -318,8 +332,22 @@ int Func00471370(void *amx, int *params)
        live range to load+test between jae and je, so
        push/pop esi should shrink-wrap there with a single
        pop as in orig. */
-    register void *slot = pool->m_24de4[id];
-    if (!slot) {
+    /* B20R17: volatile deref of the slot, no named
+       slot local (prior: dropped e plain test B20R10,
+       pool-in-block B20R10F, goto-fail B20R11F, block
+       scope B20R14, register slot B20R15, register
+       slot initialised at declaration B20R16 -- all
+       hoisted push esi to +0xc vs orig jae, obj 76
+       vs 75, duplicated pop).  A volatile load is an
+       observable access that cannot be speculated or
+       hoisted above the jae bound branch, so the
+       load+test temp's esi save/restore must shrink-
+       wrap between jae and je (push esi / mov esi,
+       [ecx+eax*4+0x24de4] / test / pop esi / je fail,
+       single pop) as in orig.  No named local means
+       no frame home/live range spanning the block.
+       Same value tested, semantics unchanged. */
+    if (!*(void *volatile *)&pool->m_24de4[id]) {
         goto fail;
     }
     return Helper0046FCB0(amx, params[2],

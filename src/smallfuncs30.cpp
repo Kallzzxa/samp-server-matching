@@ -1658,7 +1658,21 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                    targeting the missing byte. */
                 if (entry->m_0) {
                     if (entry->m_cb0 == 8) {
-                        if (found < *cnt) {
+                        /* B20R17: explicit ushort cast on the
+                           volatile found in the bound test
+                           (obj 212 vs orig 213; nested tests
+                           R15/R16, cached ushort R12, guard+
+                           do-while R10/R14, countdown else
+                           R10F all tried, found's type/cast in
+                           this compare never touched).  found
+                           counts at most m_8 (ushort) entries
+                           so it always fits ushort: semantics
+                           identical.  The cast forces a
+                           truncation/movzx step on the volatile
+                           slot load before cmp with *cnt,
+                           targeting the missing byte without
+                           disturbing ebp/esi/edi seating. */
+                        if ((unsigned short)found < *cnt) {
                             *out = entry->m_id;
                         }
                         cached = ++found;
@@ -2587,9 +2601,24 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            f0 reads inline at its arg slot, and one fewer
            named claimant should drop the ebp shuttle seat
            (-2) restoring push esi. */
-        int f3;
+        /* B20R17: f3 claimant dropped too, m_c read
+           inline at its arg slot (obj 176 vs orig
+           174, prefix +0x7 orig 56 push esi vs obj
+           55 push ebp).  R16 dropped f0 and kept f3,
+           still 176: one named field claimant is
+           still enough to seat the ebp shuttle.
+           Both-inline was last tried at B19R12,
+           before the typed arg copy (B20R10F), the
+           idd removal (B20R12/R14) and plain a6/a7
+           (B20R15); in that older context it gave
+           172 via push-from-memory for the fields.
+           Now arg already seats eax=a2 and no idd
+           competes, so inlining m_c should drop
+           exactly the ebp push/pop pair (-2 -> 174)
+           while the volatile field read keeps the
+           mov+push interleave with edi shuttle. */
         return V21(*(volatile int *)&a1,
-                   (f3 = arg->m_c),
+                   arg->m_c,
                    arg->m_0,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,

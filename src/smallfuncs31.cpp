@@ -1091,7 +1091,20 @@ void CUnk0045D840::Wrap()
     // freeing the register self was merged into so
     // head/pp seat ebx (push/pop ebx +2 -> 251).
     // EH scope unchanged (q only; self is POD).
-    register CUnk0045D840 *self = this;
+    /* B20R17: plain self born after q (obj 249 vs
+       orig 251, need push/pop ebx +2).  Combinations
+       tried: plain self before q (249), volatile self
+       before q (262), register self before q (249),
+       register self after q (current, 249) -- plain
+       self after q is the untried cell.  Orig stack-
+       homes this (mov esi,ecx / mov [esp+0x10],esi
+       before ctor, Release ecx reloaded from slot)
+       with ebx=head then pp; the register hint lets
+       self merge into e's esi succession and head/pp
+       merge into edi, while a plain post-q self should
+       take the orig stack slot, freeing the callee-
+       saved succession so head/pp seat ebx. */
+    CUnk0045D840 *self = this;
     q.Method0044E2A0(self->m_10);
     cap = q.m_c;
     head = q.m_4;
@@ -2196,6 +2209,21 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // excess); a named register alias mirroring the
     // d=dst alias above should seat ebp=out once and
     // shorten the copy-arm reloads (-1 -> 254).
+    /* B20R17: register o declared in function
+       scope and used in both copy arms (obj 251
+       vs orig 254; B20R14 comma store, B20R15
+       block-scope o, B20R16 d extension all inert
+       -- o died at the comma store before the ctx
+       call, so VC7.1 stored through a scratch
+       reload of the out slot and dropped orig
+       mov ebp,[esp+0x2c] ebp=out succession).
+       o live across the ctx call and h check to
+       the arms forces the callee-saved ebp home
+       between the leas and length reloads through
+       [ebp] in both arms as orig, +3 -> 254.
+       d extension was the analogous lever for
+       ebx=dst; o-to-arms was never tried. */
+    register int *o;
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /
@@ -2251,7 +2279,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
          * across the ctx call should claim ebp as the
          * out home between the leas (+3 -> 254).
          * Semantics identical: same store, same call. */
-        register int *o = out;
+        o = out;
         ctx.Method0044E170(src + 1,
                            (*o = outLen, outLen + pad + 1));
     }
@@ -2279,10 +2307,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        its materialisation (+3 -> 254).  d==dst, so
        semantics identical. */
     if (src == d) {
-        Helper004A0850(d, src + pad + 2, *out); /* B20R10 */
+        Helper004A0850(d, src + pad + 2, *o); /* B20R10 */
         return (unsigned char)1;
     }
-    memcpy(d, src + pad + 2, *out);
+    memcpy(d, src + pad + 2, *o);
     return (unsigned char)1;
 }
 

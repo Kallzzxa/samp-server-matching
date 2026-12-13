@@ -1512,7 +1512,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // regalloc-only diff: obj data=ebx vs orig edi=data,
     // esi=this, bl=idx; an early ebx claimant for idx
     // should push dataR to edi).
-    register unsigned char idx = 0; /* B20R12: byte locals initialized at entry (register-only claimants B20R6/B20R10/B20R11 inert, obj mov ebx,[data] before push esi vs orig push esi/push edi then mov edi,[data]; an early xor ebx,ebx for idx/onStack should claim bl first and seat data in edi) */ // B20R11: both byte locals register (each alone inert; two ebx claimants may push data from ebx to orig edi)
+    register unsigned int idx = 0; /* B20R17: idx widened to unsigned int (every prior dose B20R2-B20R16 kept a byte idx/onStack and only shuffled register claimants, store order, or the ctor-arg read; obj still seats data=ebx vs orig edi=data/bl=idx, first diff +0x21 in the prologue push grouping). A byte local can be homed in a partial register or stack byte and loses the ebx claim to the full-width data pointer; a dword idx live from entry (read as the bs ctor copy arg, B20R16) must own all of ebx, pushing data to edi behind the grouped push esi/edi. Semantics identical: Method00460AC0 returns a byte, the data-slot store stays a byte store, cmp 0xff and onStack 0/1 unchanged. */ /* B20R12: byte locals initialized at entry (register-only claimants B20R6/B20R10/B20R11 inert, obj mov ebx,[data] before push esi vs orig push esi/push edi then mov edi,[data]; an early xor ebx,ebx for idx/onStack should claim bl first and seat data in edi) */ // B20R11: both byte locals register (each alone inert; two ebx claimants may push data from ebx to orig edi)
     // B20R10: register onStack claimed at entry, idx
     // plain (register idx B20R6 inert same-size, obj
     // data=ebx vs orig edi=data/bl=idx+onStack; the
@@ -2138,7 +2138,22 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // B18R13: assign then test flag separately.
     remoteR->m_8ac = flag;
     if (flag) {
-        *(CBig4 *)remoteR->m_89c = *key;
+        /* B20R17: key copy split into four explicit
+           dword stores via a named dst pointer
+           (obj 566 vs orig 570; register-pair/id
+           placement/union-zero/sysIdx/idx/len-split
+           doses recorded, the tail struct assignment
+           was never reshaped).  The whole-struct copy
+           lets VC7.1 use its optimized block-copy
+           scheduling; explicit indexed dword stores
+           mirror a fieldwise upstream copy and may
+           restore the key reload/store traffic behind
+           the -4.  Same 16 bytes copied. */
+        unsigned int *dst38 = (unsigned int *)remoteR->m_89c;
+        dst38[0] = key->m[0];
+        dst38[1] = key->m[1];
+        dst38[2] = key->m[2];
+        dst38[3] = key->m[3];
         remoteR->m_cb0 = 7;
     }
 }
@@ -2461,8 +2476,17 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         if (eq) {
             register int bsbits = bs.m_0;
             register char *bsdata = bs.m_c;
-            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
-                           (unsigned int)Helper0044E910());
+            /* B20R17: named now local in the eq arm only (eq type,
+               load sequencing/register claimants, volatile Write2
+               reload, bs-field/idCopy arm asymmetry and broadcast-
+               arm return all inert at obj 358 vs orig 367, -9; the
+               GetTime result was an inline argument in every prior
+               dose). A named now born in this arm breaks the two
+               arms' suffix identity at the time push, so VC should
+               stop cross-jumping into the shared arg tail and
+               duplicate orig's per-arm GetTime sequence (+~9). */
+            unsigned int now = Helper0044E910();
+            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0, now);
         } else {
             register int bsbits = bs.m_0;
             register char *bsdata = bs.m_c;
@@ -2842,10 +2866,20 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        untried and shifts frame-slot assignment, which
        may restore the missing pad byte) */
     unsigned int random[5];
+    /* B20R17: id declared with the top locals, assigned
+       after the in copy (obj 1023 vs orig 1024, lea-esp
+       pad short; declaration placement of j, random and
+       buf and j register/signedness/bound/operand doses
+       all inert -- id is the remaining scalar whose
+       frame slot is assigned mid-function). Hoisting its
+       declaration shifts frame-slot assignment for
+       id/pay locals without changing load order, which
+       may restore the missing pad byte. */
+    int id;
     if (remote->m_cb0 != 4)
         return;
     in = *(CBig8E *)(packet + 0x19);
-    int id = *(int *)(packet + 0x15);
+    id = *(int *)(packet + 0x15);
     // B20R6: nested m_d95 guard (obj hoisted the m_d95/
     // m_d94 tests ahead of the in copy, orig copies in
     // and loads id first, obj -1; nesting should keep

@@ -930,23 +930,27 @@ void Func00498340(CRpc44A *arg)
        sender's dead esi (orig mov esi,eax); dropping the
        sender.m_0 park store/reload should also remove the
        +4. Evaluation order kept: V57, then game load. */
+    /* B20R17: pid declared (uninitialized) BEFORE the
+       union claimant, assigned after it (prior axes:
+       decl order of game/pid/player locals, hints,
+       identity, volatile read, split pid16, pool-reuse,
+       sender.m_0 parking, union claimant B20R15 with
+       register pid, plain pid B20R16; exact size, only
+       game/pid swapped obj esi/edi vs orig edi/esi).
+       Declaration order and birth order were always
+       the same in prior doses; decoupling them lets
+       pid claim a callee-saved seat first in decl
+       order while u.net is still born after the V57
+       call, so pid may take sender's dead esi and
+       u.net pool's dead edi (orig mov edi,[g] /
+       mov ecx,[edi+8] / mov esi,eax).  Evaluation
+       order V57 then game load unchanged. */
+    int pid;
     union {
         CPlayerPool44A *pp;
         CNet44A *net;
     } u;
-    /* B20R16: plain pid, register hint dropped (exact
-       size, only game/pid regs swapped: obj game=esi/
-       pid=edi, orig game=edi/pid=esi).  B20R15's union
-       claimant was combined with a register-hinted pid;
-       the hint may claim the first callee-saved seat
-       (pool's dead edi) for pid ahead of u.net.  A plain
-       pid born in eax should take sender's dead esi as
-       second pick, freeing edi for u.net (orig mov
-       edi,[g] / mov ecx,[edi+8] / mov esi,eax).  Prior
-       hint doses were on game/pid locals without the
-       union claimant; decl/identity/volatile/split/
-       pool-reuse/parking axes differ. */
-    int pid = g_0051C18C44A->V57(sender);
+    pid = g_0051C18C44A->V57(sender);
     u.net = (CNet44A *)g_004FC43844A;
     player = // B20R5: predeclared at entry, see above
         u.net->m_8->Method00463D80((unsigned short)pid);
@@ -1457,7 +1461,23 @@ void Func00499090(CRpc44A *arg)
     // id=ebp/tick=ebx through decl/hint/identity/split
     // doses). Dead claimant overwritten by V57 below;
     // coalescing may seat id in ebx. No size change.
-    int id = sender.m_4;
+    /* B20R17: id as a union alias int/unsigned short
+       (obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp at
+       exact size, diffs only reg bytes +0x77/+0x85/+0x89/
+       +0x92; decl/hint/identity/ushort-typed/split-id16/
+       claimant/comma/guard-helper value B20R12 and ref
+       B20R15/merged-return B20R16 all inert, and struct-
+       member id cost frame +4). A union local keeps the
+       frame size but gives the 16-bit uses (cmp bx,
+       movzx edi,bx, m_4274 index) a distinct alias access
+       path from the full-width id, which may seat the
+       union in sender's dead ebx and leave ebp for
+       tick/i; values and short-circuit order unchanged. */
+    union {
+        int id;
+        unsigned short id16;
+    } u44;
+    u44.id = sender.m_4;
     // B20R13: id truncated at birth on the int local
     // (orig mov ebx,eax / cmp bx,1000 / movzx edi,bx,
     // tick-i ebp; ushort-typed id and split id16 were
@@ -1473,7 +1493,7 @@ void Func00499090(CRpc44A *arg)
        branch condition gives id a distinct live-range start
        at the je, which may seat it in sender's dead ebx and
        leave ebp for tick/i. */
-    if ((id = g_0051C18C44A->V57(sender)), !g_004FC43844A) {
+    if ((u44.id = g_0051C18C44A->V57(sender)), !g_004FC43844A) {
         return;
     }
     // B19R9: R8 ushort id inert (same 4 diff bytes,
@@ -1547,11 +1567,11 @@ void Func00499090(CRpc44A *arg)
        call, guard, then tick test unchanged, and m_4274 is
        still read only when the guard passes. */
     if ((highest = g_004FC43844A->Method004933A0(),
-         CIdGuard44A::Bad(pool, id)) ||
-        highest - pool->m_4274[(unsigned short)id] < 2000) {
+         CIdGuard44A::Bad(pool, u44.id)) ||
+        highest - pool->m_4274[u44.id16] < 2000) {
         return;
     }
-    pool->m_4274[(unsigned short)id] = highest; // B19R14: tick in highest
+    pool->m_4274[u44.id16] = highest; // B19R14: tick in highest
     highest = pool->m_30d50;
     // Batch 17 R8: R7 for-init i grew 524->534 and regs
     // rotated (sender esi/pool edi/id ebp/tick ebx vs
@@ -2870,9 +2890,29 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    there for cmp eax,edi (+2 = whole
                    delta); count dead after the guard, so
                    no slot store. Bottom test unchanged. */
-                register int count =
-                    *(volatile int *)&self->m_c1;
-                if (i < count) {
+                /* B20R17: guard through a forceinline
+                   comparator taking count by REFERENCE
+                   (obj 728 vs orig 730, guard cmp-mem vs
+                   orig mov eax,[esi+0xc1]/cmp eax,edi/jle;
+                   by-value comparator B20R11F, reference
+                   alias B20R3, register-volatile count
+                   B20R16 and all flip/volatile/getter/
+                   subtraction axes folded to cmp-mem).
+                   Passing &m_c1 as a reference argument
+                   materialises the address, and the
+                   dereference inside the inlined comparator
+                   must load the value into eax to compare
+                   against edi -- it cannot fold back into
+                   a cmp memory operand through the
+                   reference parameter (+2 = whole delta). */
+                struct CGt44C {
+                    static __forceinline bool Gt(const int &c,
+                                                 int v)
+                    {
+                        return v < c;
+                    }
+                };
+                if (CGt44C::Gt(self->m_c1, i)) {
                     do {
                         self->Wrap0049DD70(i, &bs);
                         i++;
@@ -5486,7 +5526,20 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
         }
     }
 finish:
-    *endptr = (char *)p;
+    /* B20R17: named ep temp for the endptr store
+       (statement-split axis). Prior axes were all
+       digits-buffer/GS shapes, decl/slot order, register
+       hints and the R16 indexed terminator store, which
+       closed 1021->1027 vs orig 1028. Splitting the
+       finish store through a named local born at the
+       label changes the store's register/slot shape at
+       the one head-of-finish spot no dose has touched,
+       plausibly materializing the extra byte orig has;
+       semantics identical. */
+    {
+        char *ep = (char *)p;
+        *endptr = ep;
+    }
     if (!valid) {
         retval = 4;
         ld.m_0 = 0;

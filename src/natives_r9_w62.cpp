@@ -114,11 +114,21 @@ int Func00481A20(void *amx, int *params)
          * callee-saved, restoring the push/pop pair orig
          * has and obj lacks (-2), instead of params[3]/[4]
          * reloads folded into each push sequence. */
-        int dst = params[3];
-        int len = params[4];
+        /* B20R17: revert B20R16 dst/len preload (it
+           regressed obj 147->141 vs orig 149, same as
+           sibling db_get_field where params reloads in
+           each push sequence are orig bytes) and add
+           the untried provenance axis on the BOUNDS
+           return: prior provenance doses (id&0, r^r)
+           only touched the log branch.  return idx^idx
+           folds to xor eax,eax but is IR-distinct from
+           the plain return 0 tails, denying the tail
+           merger the cross-jump that costs the missing
+           2 bytes (orig duplicates its epilogue). */
         if (idx < 0 || idx >= e->m_4) {
-            Helper0046FCB0(amx, dst, g_sz004B6404, len);
-            return 0;
+            Helper0046FCB0(amx, params[3], g_sz004B6404,
+                           params[4]);
+            return idx ^ idx;
         }
         {
             char *name = e->m_8[idx];
@@ -133,7 +143,7 @@ int Func00481A20(void *amx, int *params)
              * +2-byte shape than the ternary folded
              * into the push sequence. */
             name = name ? name : g_sz004B6404;
-            Helper0046FCB0(amx, dst, name, len);
+            Helper0046FCB0(amx, params[3], name, params[4]);
             return 1;
         }
     }
@@ -168,27 +178,26 @@ int Func00481AC0(void *amx, int *params)
         return 0;
     }
     int idx = params[2];
-    /* B20R16: dst/len preload (B20R14) reverted --
-       it regressed obj -2 -> -5 (157 vs orig 162),
-       params[3]/params[4] reloads in each call push
-       sequence are orig bytes -- and the fresh axis
-       is statement-form null coalesce for v, as
-       dosed on sibling db_field_name B20R12 but
-       never here: v = v ? v : empty materialises
-       the coalesced pointer in a register before
-       the call setup instead of folding the ternary
-       into the push sequence. Prior axes here were
-       log return provenance, negative bounds and
-       register row; argument coalesce form was
-       untouched. */
-    if (idx < 0 || idx >= e->m_4) {
+    /* B20R17: field-count preload into named local nf
+       used by both the bounds test and the row index
+       (obj 160 vs orig 162; prior axes were log return
+       provenance, dst/len preload which regressed to
+       -5, and statement coalesce of v -- e->m_4
+       provenance was never dosed). nf lives across
+       the bounds branch into the imul, a single
+       callee-saved claimant whose push/pop is the
+       missing +2, unlike the two-local dst/len
+       preload that folded the params reloads orig
+       keeps; params[3]/params[4] reloads unchanged. */
+    int nf = e->m_4;
+    if (idx < 0 || idx >= nf) {
         Helper0046FCB0(amx, params[3], g_sz004B6404,
                        params[4]);
         return 0;
     }
     {
         register int row = e->m_10 + 1;
-        char *v = e->m_8[row * e->m_4 + idx];
+        char *v = e->m_8[row * nf + idx];
         v = v ? v : g_sz004B6404;
         Helper0046FCB0(amx, params[3], v, params[4]);
         return 1;

@@ -1528,7 +1528,6 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        reloads at avail/memcpy-src and the rem=0 store
        should restore ~+5 toward 228 without touching
        node/remaining seats. */
-    volatile int rem = (int)(offset % 0x3fc);
     // B19R12: rem modulo hoisted back above the node
     // selection (R11 join modulo tail-duplicated the
     // __allrem call into both selection branches again,
@@ -1633,6 +1632,22 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        condition polarity untried. The remaining<0
        break stays before node advance, preserving
        the stored-node semantics. */
+    /* B20R17: plain rem born at the JOIN, after
+       the for(;;) break-block selection (obj 253
+       vs orig 228, +25; __allrem reloc already at
+       +0x29 vs orig join call 0x40e1ed). Volatile
+       hoisted rem B20R16 overshot hugely in this
+       flattened-selection/do-while combo; plain
+       join rem only ever duplicated in the old
+       if/else and goto layouts (B19R3/R11), and
+       join rem in the volatile-remaining combo
+       (B20R6). The break-block exit is a loop-exit
+       join that should keep ONE __allrem site at
+       the orig position, rem not live through the
+       walk (esi free for offset-hi, then rem=esi),
+       and plain type drops the volatile reload
+       traffic in avail/memcpy-src/rem=0. */
+    int rem = (int)(offset % 0x3fc);
     do {
         // Round 11: register avail/n in the copy loop
         // (orig edx=avail, eax=n via cmp edi,edx / mov

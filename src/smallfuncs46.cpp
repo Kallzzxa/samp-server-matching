@@ -1188,8 +1188,21 @@ void Func0049CEA0(CPacket46 *packet)
         // + inline WriteBits + goto past the shared
         // WriteBits is that block layout; the single
         // shared tail merges ~16 bytes orig keeps.
-        unsigned char reason2 = 2; // B20R10F
-        bsOut.WriteBits46((char *)&reason2, 8, 1); // B20R10F
+        /* B20R17: volatile reason2 (obj 1630 vs orig
+           1646, -16). The duplicated name-arm tail
+           B20R10F used a plain byte, which VC can
+           coalesce with small.reason's slot or a
+           register and partially merge into the shared
+           reject tail; orig writes reason 2 to its own
+           slot (mov byte [esp+0x18],2) and leas that
+           slot for its own WriteBits setup. Volatile
+           was tried on small.reason and the length
+           bytes, never on this block-local reason2;
+           it forces the separate slot store/reload
+           traffic orig keeps. Cast strips volatile
+           for the char* convention. */
+        volatile unsigned char reason2 = 2;
+        bsOut.WriteBits46((char *)&reason2, 8, 1);
         goto rejectSend; // B20R10F
     }
 
@@ -1959,25 +1972,19 @@ int Func0049E480(unsigned int ip,
        copies and the separate volatile assignment,
        never an initialized register copy here.
        Semantics identical; mangling unchanged. */
-    register int lenCopy = *(volatile int *)&len;
-    /* B20R14: volatile read of the len parameter.
-       Every declaration-order/register-copy dose
-       (B19R7/R11/R12/R14, B20R2-R5/R10F/R11F/R12)
-       left lenCopy sharing esi with ipCopy and edi
-       unclaimed (first diff +0x6 orig push edi /
-       mov edi,len vs obj mov esi,len) because the
-       plain copy is rematerialisable from the len
-       parameter slot, so the allocator need not
-       keep it live across the htons call / ipCopy
-       esi load and reloads it for the 'p'-case use.
-       A volatile read cannot be rematerialised or
-       reloaded, so lenCopy must stay live in a
-       callee-saved register across those points;
-       with dataCopy=ebx, ptr=ebp, ipCopy=esi
-       already seated, the remaining home is edi
-       (orig push ebx,ebp,esi,edi / mov edi,len).
+    /* B20R17: comma-bound copy order -- dataCopy is
+       assigned inside lenCopy's initializer, before the
+       volatile len read (obj first diff +0x6 orig push
+       edi/mov edi,len vs obj mov esi,len, edi never
+       claimed).  Prior axes permuted declaration order
+       and split/merged separate assignment statements
+       (B19R7-B20R16), which the scheduler could sink
+       past the ipCopy esi claim; a comma expression in
+       the initializer fixes dataCopy=ebx birth strictly
+       before lenCopy's live range starts, making lenCopy
+       the last-born callee-saved claimant for edi.
        Semantics identical; mangling unchanged. */
-    dataCopy = data; /* B20R16: lenCopy init above */
+    register int lenCopy = (dataCopy = data, *(volatile int *)&len);
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared
     // lenCopy inert: same size, first diff +0x6 orig

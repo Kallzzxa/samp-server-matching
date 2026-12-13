@@ -510,10 +510,21 @@ int Func0047B810(void *amx, int *params)
        mov ebx,[ebp+0xc], and the explicit cell (dead after
        Helper004031D0) should coalesce into the dead params
        home slot ebp+0xc as in orig. Same values/order. */
+    /* B20R17: time as a plain stack local, not a
+       register temp stored into a frame-struct member
+       (prior axes: amxr/par register models R12-R16,
+       explicit cell R16; CI frame imm 0x20 vs orig 0x1c
+       at +0x1a and par load hoisted at +0x1f). The
+       struct member cannot coalesce and the register
+       timev is an extra claimant forcing the extra
+       frame word and prologue push order; a plain
+       time local is the orig [ebp-0x10] slot itself,
+       stored once from par[2] and reloaded at its
+       Write, shrinking the frame by 4. */
     struct Frame41c {
         int len;
-        int time;
     } fr41;
+    int time;
     int cell;
     register int *par = params;
     Helper00403100(amx, par[1], &cell);
@@ -526,9 +537,8 @@ int Func0047B810(void *amx, int *params)
         str = 0;
     }
     register int style;
-    register int timev = par[2];
+    time = par[2];
     style = par[3];
-    fr41.time = timev; // B19R10: store timev after style load
     str = str ? str : g_004FC400_A41; // B18R14: ternary fallback (orig test/jnz skip)
     register unsigned int slen = strlen(str); // B18R13: unsigned slen
     if (!slen) // B20R10: flat early return (orig jnz body on strlen flags, xor eax/jmp epilogue; R5 nested guard obj +1)
@@ -537,7 +547,7 @@ int Func0047B810(void *amx, int *params)
     CBitA41 bs;
     params = (int *)style;
     bs.Write((char *)&params, 32, 1);
-    params = (int *)fr41.time; // B19R9: frame time reload (orig edx=[ebp-0x10])
+    params = (int *)time; // B20R17: plain time reload (orig edx=[ebp-0x10])
     bs.Write((char *)&params, 32, 1);
     params = (int *)slen;
     bs.Write((char *)&params, 32, 1);
@@ -570,10 +580,23 @@ int Func0047B970(void *amx, int *params)
     // stays live for later members; R11 reference aliases
     // inert, temps took params slot +0xc vs orig ec/f0);
     // plain dead locals do coalesce (cf. x slot in 0x47d495).
-    int time;
-    int style;
+    /* B20R17: volatile plain time/style locals, fr41
+       gap dropped (obj frame 0x128 vs orig 0x124; cell/
+       len lea ebp-0x14/-0x18 vs orig -0x18/-0x1c, i.e.
+       fr41 overlaps the plain style slot, dead until
+       after the extraction, and the B20R15/R16 gap words
+       only grew the frame below the overlap).  Volatile
+       time/style slots cannot be coalesced under fr41,
+       so len/cell seat at -0x1c/-0x18 below style-0x14/
+       time-0x10 with no pad, frame back to 0x124, and
+       the volatile reads at the Writes give orig's
+       reload/restore of those slots.  Prior volatile
+       time/style were frame-struct members (B19R8) and
+       B20R12 made them plain locals -- plain volatile
+       locals outside the struct were never tried. */
+    volatile int time;
+    volatile int style;
     struct Frame41b {
-        volatile int gap[2]; /* B20R16: two-word pad below len (R15 one-word gap was absorbed by frame/bs alignment: CI still esp lea ec/e8 vs orig e8/e4 at +0x5c/+0x67/+0x6a/+0x74, exactly +4; a second word grows fr41 downward another 4, preserving len-0x1c/cell-0x18/style-0x14/time-0x10 ebp slots while shifting every esp-relative lea -4 onto orig, no extra instruction) */ /* B20R15: pad as first frame-struct member below len (standalone volatile gap41 R14 was dead-code eliminated: obj frame still 0x120 vs orig 0x124 at +0x1a, esp lea ec vs orig e8 at +0x5c/+0x67; a struct member is allocated with fr41 whose cell/len addresses are taken, growing the frame by 4 and shifting esp-relative lea -4 without moving len-0x1c/cell-0x18/style-0x14/time-0x10 ebp slots and without any extra store instruction) */
         int len;
         volatile int cell;
     } fr41;
@@ -1201,7 +1224,15 @@ int Func004802D5(void *amx, int *params)
     // mov byte [ebp+0x60],bl interleaved with the pushes).
     c = (unsigned char)slen;
     bs.Write((char *)&c, 8, 1);
-    bs.Write2(str, (unsigned char)slen);
+    /* B20R17: Write2 length read back from the c byte slot
+       (obj 505 vs orig 506, -1; prior axes were by-value id
+       temp B20R11F, volatile v-slot self-assigns B20R10 and
+       int-id send B20R11, never the Write2 length source).
+       Re-truncating the slen register emits movzx eax,bl
+       (3 bytes); loading the just-stored c slot emits
+       movzx eax,byte [ebp+0x60] (4 bytes), exactly +1,
+       with the identical truncated length value. */
+    bs.Write2(str, c);
     g_004FC438_B41->SendC00493A40(g_004BE990_B41, &bs,
                        U16_A41((unsigned short)par[1]), 2); // B20R11: int id via U16 (orig mov ecx,g first, xor edx/mov dx,[esi+4]; ushort param obj +1)
     return 1;
@@ -1913,7 +1944,17 @@ int Func00482190(void *amx, int *params)
     char buf[260]; // B20R3: str claimant decl delayed below (same-size +0xc orig mov edx,[ecx+4]/push ebx vs obj push ebx/esi/edi first)
     int p1 = params[1]; /* B20R16: plain named p1 temp initialized as its own statement before db=0/call (orig mov ecx,params/mov edx,[ecx+4] at +0xc BEFORE push ebx/esi/edi; inline params[1] B20R11F lets scheduler sink the load below the shrink-wrapped pushes, register arg41 claimant took eax; a standalone plain load statement gives the scheduler a hoistable edx load with no callee-saved claimant) */
     db = 0; // B20R10F: db zero stmt before call, store interleaved in pushes
-    Helper00403100(amx, p1, (int *)&params); // B20R16: p1 temp arg
+    /* B20R17: amx read through a volatile alias at the call
+       (prior axes: plain p1 temp B20R16, register arg claimant,
+       db-zero placement, str decl delay). CI +0xa/+0xd/+0xf:
+       orig mov ecx,[ebp+0xc]/mov edx,[ecx+4]/push ebx/push esi,
+       obj mov eax,[ebp+0xc]/mov eax,[eax+4]/mov edx,[ebp+8] --
+       VC preloads amx into edx before the shrink-wrapped pushes,
+       pushing p1 into eax. A volatile read of the amx slot cannot
+       be hoisted above the pushes, so p1 takes edx as in orig and
+       amx is pushed straight from its slot interleaved with the
+       callee-saved pushes. */
+    Helper00403100(*(void *volatile *)&amx, p1, (int *)&params); // B20R17: volatile amx arg
     Helper004031D0((int)params, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;

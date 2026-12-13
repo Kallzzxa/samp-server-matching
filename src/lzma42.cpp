@@ -269,7 +269,17 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
         // (orig eax=numProbs/inc/hashSizeSum, edi=
         // dict, ebp=a4; separate numProbs local took
         // ecx with dict/a4 swapped, -1 byte).
-        unsigned int hashSizeSum;
+        /* B20R17: register hashSizeSum (obj 372 vs orig
+           374, -2; register pool/cyclic/total/hashBytes/
+           historySize/numHashBytes and every dict/a4
+           seating permutation B19-B20R16 inert or -2, but
+           hashSizeSum -- the long-lived plain local mutated
+           by ++ and += hashBytes and consumed by the total
+           lea -- was never hinted).  Hinting it raises its
+           allocator priority as a4 dies at the m_20 store,
+           competing for ebp and freeing dictSize toward
+           orig edi seat, toward the missing push/pop +2. */
+        register unsigned int hashSizeSum;
         if (numHashBytes == 2) {
             hashSizeSum = 0xffff;
         } else {
@@ -767,7 +777,16 @@ __declspec(noinline) void Func0048B030(
     // judged in the volatile-param frame B18; on the
     // plain frame + cyclicPos inline it is the new
     // combination.  ptr1 assigned after ptr0 below).
-    unsigned int *ptr1;
+    /* B20R17: register ptr1 (obj 304 vs orig 301,
+       frame sub 0x10 vs orig 0xc at +0x2: one local
+       too many claims a fourth frame slot.  Register
+       delta/pair/pb/len/ptr0 and decl-order permutations
+       are already present/tried; ptr1 is the remaining
+       plain loop-carried local never hinted -- raising
+       its enregistration priority should let the
+       allocator fit ptr1/len0/len1+ptr0-reuse into
+       orig's three frame slots). */
+    register unsigned int *ptr1;
     unsigned int len0 = 0;
     unsigned int len1 = 0;
     /* B20R16: register ptr0 (obj 304 vs orig 301,
@@ -1502,7 +1521,18 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
            one-byte-class scheduling change left,
            without touching the ICE-prone head
            declarations). */
-        register unsigned int *result = Func0048AEB0(
+        register unsigned int *result; /* B20R17: result
+           declared uninitialized, seeded as its own
+           statement (obj 445 vs orig 446, -1; named result
+           block B20R14 and register result B20R15 both kept
+           declaration+seed fused, pp split B20R16 was the
+           loop pointer not the tail result).  Splitting
+           result's declaration from the Spec call seed
+           reorders its allocator birth against distances/
+           count at the tail, a one-byte-class scheduling
+           change in the call-minus-distances sequence,
+           without touching the ICE-prone head decls. */
+        result = Func0048AEB0(
             lenLimit, matchPos, p->m_4, cur, p->m_28,
             p->m_14, p->m_18, p->m_30,
             distances + count, len);
@@ -1564,7 +1594,18 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        slot, the reference keeps every use spelled
        lenLimit, and cur is freed to reuse the p slot
        as orig mov [esp+0x24],ecx does. */
-    struct { unsigned int v; } lenLimitBox;
+    /* B20R17: aggregate box initialized at declaration
+       (obj 434 vs orig 425, prefix +0x11 lenLimit in p
+       slot [esp+0x18] vs orig frame slot [esp+0x8]).
+       B20R16 box was uninitialized with assignment in
+       the condition (B20R15), so the value still
+       copy-propagated into the dead p slot; initializing
+       the aggregate member at declaration forces the
+       store to the box's own frame slot before cur is
+       declared, freeing the p slot for cur as orig
+       mov [esp+0x24],ecx.  Prior initialized forms were
+       plain scalars, never the aggregate. */
+    struct { unsigned int v; } lenLimitBox = { p->m_10 };
     unsigned int &lenLimit = lenLimitBox.v;
     unsigned int hash2Value;
     // B20R11F: cur declared after lenLimit (B20R11
@@ -1610,7 +1651,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        homed only on the fallthrough -- assignment
        in the condition asks for exactly that birth
        and late homing, freeing the p slot for cur. */
-    if ((lenLimit = p->m_10) < 4) {
+    if (lenLimit < 4) {
         Helper0048B160_424(p);
         return 0;
     }

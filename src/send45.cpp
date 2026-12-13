@@ -595,7 +595,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // i is 0 at every test.
     while (m_58.Size() > i) {
         packet = m_58.Peek(); // B19R9: upstream Peek()
-        if (packet->m_28 == 0) {
+        /* B20R17: 64-bit m_28 zero test spelled
+           against i (obj 1586 vs orig 1595, need +9,
+           no ebx zero). B20R10 spelled the Size and
+           m_34 tests against i but left this __int64
+           test as == 0, which the compiler proves
+           with immediate compares; == i forces both
+           halves compared against the live zero
+           register (orig cmp eax,ebx class through
+           the resend loop), making the ebx zero
+           profitable at the loop head/backedge.
+           i is 0 here, semantics identical. */
+        if (packet->m_28 == i) {
             m_58.Pop();
             if (packet->m_34 != (void *)i) // cast for host check; cmp ecx,ebx form kept
                 Helper004A1368_45(packet->m_34);

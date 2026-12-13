@@ -719,6 +719,21 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        address-taken w temp should emit xor eax/mov ax +
        dword store at exact size, temp stack-packing into
        the dead fr.w slot, yr/fr.y layout unchanged. */
+    /* B20R17: byte assignment moved before the two
+       Write16s (member-temp/fr{y} B20R16: size exact,
+       only w-temp lea/store disp -4 at +0x39/+0x4d/
+       +0x60/+0x69 -- temp stack-packs into fr.y's slot
+       because y is dead until after the writes; orig
+       temp sits one slot above y). Assign-before was
+       only tried in the standalone-w form (B19R5: slot
+       fixed, byte load early, where &w Write calls
+       pinned it). Here &yr escapes only at the byte
+       Write below, so the load/store can sink past
+       both Write16 calls to the orig position after
+       the 2nd write, while y's live range across the
+       writes keeps its home distinct and seats the
+       temp in the slot above it as orig. */
+    yr.m_0 = params->m_c;
     bs.Write16(params->m_4);
     // B18R12: second write via member Write16, first
     // stays free reversed (par ref R11 same size,
@@ -768,7 +783,6 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // is an extra claimant/slot candidate, a
     // reference binds fr.y directly so the lea
     // should materialise in edx with no home).
-    yr.m_0 = params->m_c;  // B20R10: yr bound above
     bs.Write0047B650_0044DF40((char *)&yr, 8, 1);
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
@@ -959,12 +973,18 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // assign in B19R8 was mov ax + word store,
     // -1/write) since &w escapes to Write and the
     // full dword home is aliased by x.
+    /* B20R17: frame holds only y, dead union w/x slot
+       dropped too (B20R16 dropped only the w reference:
+       frame 0x120 vs orig 0x11c at +0x17, bs disp +4 at
+       +0x1f/+0x28, Write16 temp lea -4 at +0x39 -- the
+       unused 4-byte union member still inflates the frame
+       and pushes bs up while the member temp packs below
+       fr). Twin 47b650 B20R16 fr={y}-only form never
+       applied here; prior fr{y} form B19R14 used standalone
+       w + direct writes, never member Write16. Frame
+       shrinks 4 to orig, temp takes orig w slot above y. */
     struct CFrame0047B730 {
         CByte0047B730 y;
-        union {
-            unsigned short w;
-            int x;
-        };
     };
     CFrame0047B730 fr;
     /* B20R16: drop the now-unused w reference (member
@@ -1334,15 +1354,20 @@ struct CParams0047D7A0 {
    an inlined argument whose esi save may be claimed in the
    prologue (orig push ebx/push esi/lea ecx,[esp+c]) while
    its stack-home load still sinks past the pool test. */
-static __forceinline int Impl0047D7A0(
-    void *amx, register const CParams0047D7A0 *params);
+/* B20R17: wrapper collapsed back to a direct body, params
+   register but NON-const (obj 12 vs orig 250: the B20R15
+   __forceinline Impl was only declared at the wrapper call
+   site, its body defined afterwards, so VC7.1 emitted just
+   a call stub and never inlined it; also const pointee
+   mangles PBU, not the orig PAU). Register-non-const direct
+   params is the untried combination -- plain B19R11, const
+   B19R12 and register-const B19R14 all shrink-wrapped push
+   esi, but dropping const changes the pointee aliasing
+   assumptions while the register hint still claims esi in
+   the prologue and the stack-home load sinks past the pool
+   test. */
 int Func0047D7A0(void *amx,
-                 register const CParams0047D7A0 *params)
-{
-    return Impl0047D7A0(amx, params);
-}
-static __forceinline int Impl0047D7A0(
-    void *amx, register const CParams0047D7A0 *params)
+                 register CParams0047D7A0 *params)
 {
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
@@ -1985,8 +2010,23 @@ void CUnk00485DB0::Wrap(char *p)
         // B19R7: write via &w (see above).
         // B19R12: direct w assign + dword copy into
         // fr.w + direct member Write (see decl note).
-        w = m_2d53;                 // B19R14
-        bs.Write((char *)&w, 16, 1);  // B19R14: &w direct
+        /* B20R17: write through the union int alias
+           fr.x with an explicit ushort cast, and
+           pass &fr.x (obj 241 vs orig 242, -1).
+           The union alias was introduced in the
+           B20R11F frame but never written through;
+           the ushort w assignment (B19R14, kept
+           through B20R16 direct-yr) can fold to a
+           word store. Orig xor edx,edx / mov dx,
+           [esi+2d53] / dword store to the slot:
+           an int-typed home with a ushort cast
+           forces exactly that zero-extend + dword
+           store, +1. Prior fr.x int assignment was
+           in the old non-union frame without the
+           cast (movzx, -2); helper-temp/volatile/
+           wp/decl-order axes all tried. */
+        fr.x = (unsigned short)m_2d53;
+        bs.Write((char *)&fr.x, 16, 1);
         bs.Write2(p, 0x28);  // B20R10: direct p
         g_p00485DB0_004FC438->Send00493D40(
             &bs, m_2d53, 0);  // B19R10: field direct

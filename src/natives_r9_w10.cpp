@@ -156,11 +156,24 @@ int Func00471E30(void *amx, int *params)
     if (id < 1000) {
         CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
         if (player) {
+            /* B20R17: else-if chain with explicit else
+               return -1. Prior axes: combined ||/&& test,
+               else arm on the combined test, switch, goto,
+               ternary, flat negated guard, and sequential
+               independent ifs (B20R16, still seat fallthrough
+               with -1 last: jae/je disps +8, state je 0x05
+               vs orig 0x09, state-3 jne vs je). An else-if
+               ladder makes the final else the natural
+               fallthrough after both cmps and both seat
+               returns tail-merge into one out-of-line block:
+               cmp cl,2/je seat(+9)/cmp cl,3/je seat(+4)/
+               or eax,-1/ret/movzx seat/ret, orig order. */
             if (player->m_2f95 == 2) {
                 return player->m_3021;
-            }
-            if (player->m_2f95 == 3) {
+            } else if (player->m_2f95 == 3) {
                 return player->m_3021;
+            } else {
+                return -1;
             }
         }
     }

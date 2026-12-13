@@ -1038,11 +1038,25 @@ void __stdcall ProcessNetworkPacket(
         out.Write(buffer, 8, 1);
         unsigned int pingCopy = pingTime;
         out.Write((char *)&pingCopy, 32, 1);
-        CMutexB5 *mutex = &rakPeer->m_34c;
-        mutex->Lock();
+        /* B20R17: ping-block mutex local removed,
+           Lock/Unlock called directly on
+           rakPeer->m_34c (obj 2986 vs orig 2989, -3).
+           Prior axes: ba decl/statement placement
+           (B20R10F-B20R15), found-site struct copy
+           and its removal (B20R3/B20R16), field vs
+           parameter args, lengthBits shapes -- the
+           named mutex pointer local was never
+           varied.  It buys one lea+disp8 store at
+           entry and disp8 reloads at both call
+           sites; member-direct form needs a disp32
+           lea of rakPeer+0x34c at Lock and again at
+           Unlock (rakPeer already survives Write2),
+           netting ~+3 toward orig.  EH scopes
+           untouched, funclets stay credited. */
+        rakPeer->m_34c.Lock();
         out.Write2(rakPeer->m_120.GetData(),
                    rakPeer->m_120.GetNumberOfBytesUsed());
-        mutex->Unlock();
+        rakPeer->m_34c.Unlock();
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(out.GetData(),
                                        out.GetNumberOfBytesUsed(),

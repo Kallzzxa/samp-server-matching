@@ -854,9 +854,23 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            volatile slot, size back to 2341) whose member-
            access tree may schedule amid the staging stores
            with the value held in edi, as orig. */
-        union { unsigned int u; int i; } queueAlias;
-        queueAlias.u = s->messagesInInternalOutputQueue;
-        register const int messagesInQueue = queueAlias.i;
+        /* B20R17: long-typed queue local (prior: plain/
+           const/volatile/register/signed-int/pointer-
+           index/comma/helper-sequencing and B20R16
+           union-alias read all exact size with sole
+           cluster +0x380, orig mov edi,[esi+0x108] amid
+           staging vs obj mov [esp+0x78],ecx first and
+           load sunk to its push).  int vs unsigned int
+           signedness (B20R10) was tried, but long is a
+           distinct IL type node never used for this
+           local; same 32-bit load/push/vararg slot, so
+           size stays 2341, while the type flag is a
+           fresh scheduler tie-break input at that
+           latency slot (qualifier-flag precedent
+           B18R14 proved such flags move this cluster).
+           Union alias dropped, plain direct load. */
+        register const long messagesInQueue =
+            (long)s->messagesInInternalOutputQueue;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

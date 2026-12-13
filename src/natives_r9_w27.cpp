@@ -203,8 +203,19 @@ int Func00474B40(void *amx, int *params)
            register net in eax leaves esi as the only
            seat for pool2, forcing its load to
            materialise ahead of the indexed load. */
-        register CNetW27 *net = g_004FC438;
-        CObjPoolW27 *pool2 = net->m_14;
+        /* B20R17: register pool2/pool seats, net plain
+           (obj 215 vs orig 221, need +6 = folded
+           mov esi,[eax+0x14] + mov edi,[eax+8]).  Prior
+           axes seated net (R14), obj (R15), or pool2 alone
+           in-arm (R11/R12), and R16 hoisted plain pool,
+           which folded both pool loads into indexed
+           displacements (-3 more).  Register hints on
+           pool2 and pool in declaration order, alongside
+           register obj and plain net in eax, should claim
+           esi/edi/ebp as orig and force both pool loads
+           to materialise ahead of the indexed obj load. */
+        CNetW27 *net = g_004FC438;
+        register CObjPoolW27 *pool2 = net->m_14;
         /* B20R16: player-pool load hoisted above the
            obj ternary (obj 218 vs orig 221, need +3 =
            folded mov esi,[eax+0x14]).  Prior axes
@@ -219,7 +230,7 @@ int Func00474B40(void *amx, int *params)
            claiming edi early and forcing pool2 to
            materialise in esi ahead of the load.
            Loads are side-effect free, order exact. */
-        CPlayerPoolW27 *pool = net->m_8;
+        register CPlayerPoolW27 *pool = net->m_8;
         register CObjW27 *obj = (unsigned short)id >= 2000
                            ? 0
                            : pool2->m_f46280[(unsigned short)id];

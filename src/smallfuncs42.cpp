@@ -2915,8 +2915,8 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     register int z4c;
     int zb7;
     z58 = 0; // B20R11F: z58 zeroed standalone first, z4c/zb7 zeroed inside their memset args (orig xor edx,edx before xor eax,eax at +0xac, xor ecx,ecx only at m_b7 head, ecx reused for m_ce; three upfront assignments zeroed eax first and rematerialized a zero, +4)
+    memset(&m_58, z58, 12); /* B20R17: m_58 memset before m_4c, register z58/z4c kept (orig xor edx,edx before xor eax,eax at +0xac, lea ecx,[m_4c] stores from eax, lea eax,[m_58] stores from edx; obj xors eax first, +4). Memset order was only swapped with plain literal memsets B19R4/R5 and zero-local decl/assignment placement B20R1-R16 kept m_4c memset first, so z4c's in-argument zeroing always emitted xor eax ahead of z58's xor edx by use order; putting the m_58 memset first under register zeros makes z58 the first use, emitting xor edx first, while the scheduler can still order the disjoint lea/store blocks m_4c-then-m_58 as orig. Same fields/values. */
     memset(&m_4c, z4c = 0, 12);
-    memset(&m_58, z58, 12);
     memset(m_b7, zb7 = 0, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
@@ -3178,7 +3178,7 @@ void CUnk00489790::Wrap()
     // pair still flipped to ebx=zero/edi=neg with
     // byte zeros from bl and mov al,0xff, -3 --
     // pointer type is the untried allocator lever).
-    struct { int i; } neg; // B20R10F: struct int neg full-width (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores; struct char neg flipped pair, -3) // B20R10: zero declared after neg assignment below (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores; zero declared before vec loads flipped pair, -3)
+    union { int i; unsigned char c; } neg; /* B20R17: union-typed neg with byte view (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; struct-int neg B20R10F + union zero B20R16 still flipped ebx=zero/edi=neg, obj 378 vs 381 -- every decl/register/assignment/pointer/frame permutation inert).  Neg is the value read as a byte for the sixteen ef stores, so a byte-view union type makes neg the byte-addressable claimant that must take ebx/bl, pushing zero (union, .i-only reads) to edi; mirror image of the B20R16 zero dose, applied to neg instead. */
     // B19R10: register neg, literal compares at
     // the tail (orig or ebx,-1; xor edi,edi, imm0
     // byte zeros, bl ef stores, cmp ecx,edi; R9
@@ -3518,8 +3518,22 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        widening plus dword slot store sequence (+2)
        that the separate assignment let VC fold into a
        word load/store.  Same value/semantics. */
-    register struct { unsigned short s; } w = { m_64 };
-    fr.i = w.s;
+    /* B20R17: register union w, zero-initialized then
+       filled through its word member (obj 380 vs orig
+       382; prior standalone/register/alias/fr.w-union/
+       struct-wrapped/aggregate-initialized ushort w all
+       shrank the sequence by 2, emitting a movzx widening
+       load).  A zeroed int view plus a word-member store
+       forces orig xor ecx,ecx / mov cx,[m_64] / dword
+       store to the fr.i slot (+2 over movzx), while the
+       register hint keeps w in ecx so no extra frame slot
+       shifts the fr/bs lea offsets.  Distinct from the
+       fr.w union member (word store, -1) and from the
+       aggregate ushort init B20R16 (inert): the explicit
+       zeroed dword view is the untried lever. */
+    register union { int i; unsigned short s; } w = { 0 };
+    w.s = m_64;
+    fr.i = w.i;
     bs.Write423((char *)&fr.i, 16, 1);
     fr.i = m_ae;
     bs.Write423((char *)&fr.i, 32, 1);
@@ -3683,10 +3697,22 @@ bool CUnk00489FC0::Wrap(int to, int model)
         // pushed from ebp; per-call (ushort)model
         // casts rematerialized movzx each time and
         // left modelv dead, +8).
-        if (!(p0->Method423_0046E8B0((unsigned short)tov, m_64,
-                                     modelv) &&
-              p4->Method423_0046BC00((unsigned short)tov, m_64,
-                                     modelv))) {
+        /* B20R17: De Morgan flat || of negated callback
+           results instead of !(A && B) (obj 617 vs orig
+           618, -1 after R16 tail-Send id reuse overshot
+           by one; prior axes want/bl/cl/fr shapes, modelv
+           reload forms, Send id source -- the callback
+           condition polarity was never touched).  Short-
+           circuit order and semantics are identical, but
+           VC7.1 must branch on each negated result
+           separately toward the fail block instead of
+           sharing the && fallthrough test, worth the
+           missing byte (extra conditional jump / pad
+           flip) without disturbing any register seat. */
+        if (!p0->Method423_0046E8B0((unsigned short)tov, m_64,
+                                    modelv) ||
+            !p4->Method423_0046BC00((unsigned short)tov, m_64,
+                                    modelv)) {
             CBit423 bs;
             // Round 4: unsigned short write local (xor ecx,ecx;
             // mov cx,[m_64]), model stored over the full slot.

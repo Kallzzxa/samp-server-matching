@@ -1538,7 +1538,15 @@ int Func0046FA70(void *out, char *name)
 // at +0x8 orig PUSH EDI vs obj MOV, 266 vs 264 --
 // a register parameter claimant should seat EDI
 // at entry; register is unmangled, no row change).
-int Func00470990(void *amx, register int *params)
+/* B20R17: register amx parameter too (register params/name/sz/str
+   combos, frame structs, ip comma/cast axes all inert at 266 vs
+   orig 264, prefix +0x6 orig PUSH EBX vs obj MOV). amx is the one
+   value born at entry and dead after the StrParam calls; as a
+   register claimant it should claim EBX first (grouping PUSH
+   EBX/ESI/EDI at entry as orig), then die so name reuses EBX in
+   the tail, dropping the extra entry MOV (-2). register is
+   unmangled, so no row change. */
+int Func00470990(register void *amx, register int *params)
 {
     // Round 9: amx_StrParam macro-block extraction
     // (block-scoped cell/len, str assigned directly
@@ -2107,9 +2115,21 @@ int Func004717E0(CDef004717E0 *s)
         if (!s->m_24) {
             goto done4717e0;
         }
-        obj = ((CPool004717E0 *)g_004FC438->m_c)
-                  ->Get00467470(gid);
-        obj->Method00489A60();
+        /* B20R17: obj temp eliminated, getter result
+           chained straight into the method call (obj
+           198 vs orig 195, prefix +0x4 orig 55 push ebp
+           vs obj 56 push esi). Plain obj B20R15 and
+           plain gid B20R16 were both inert, so the
+           surviving extra callee-saved claimant is the
+           obj local itself merely existing as a named
+           live range across the getter call; orig has
+           only the transient mov ecx,eax. Chaining
+           leaves no named range to seat, dropping the
+           extra save/restore and restoring push ebp
+           second. Prior axes only changed obj/gid
+           type or register hint, never removed obj. */
+        ((CPool004717E0 *)g_004FC438->m_c)
+            ->Get00467470(gid)->Method00489A60();
         return gid;
     }
 done4717e0:
@@ -2483,11 +2503,21 @@ int Func00473C80(void *amx, int *params)
        -1, and sequence the EBX=len+1 claim with the
        entry pushes. */
     if (len > 0 && (str = (char *)_alloca(sz = len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, sz);
+        /* B20R17: cell read for Helper00403350 also through
+           the params slot deref *(int *)&params, not the
+           (int)params value cast (B20R16 decoupled only the
+           Helper004031D0 read; this second cast still ties
+           the cell value to the params register live range
+           across the slot overwrite, forcing the extra entry
+           MOV at +0x4 vs orig PUSH EBX, obj 196 vs 195).
+           Both cell reads now explicit slot loads, so
+           sz/str/params should seat EBX/ESI/EDI with grouped
+           PUSH ECX/EBX/ESI/EDI, -1.  Semantics identical:
+           the slot holds the cell written by Helper00403100. */
+        Helper00403350(str, *(int *)&params, 0, sz);
     } else {
         str = 0;
     }
-    /* B20R15: m_3c receiver in a named register temp
        sequenced before the return (direct chain in
        every prior dose; register/decl-order/n/combined-
        && axes inert at 196 vs orig 195, prefix +4 PUSH
@@ -3050,7 +3080,14 @@ int Func00475830(void *amx, register int *params)
        in a register (ECX); a named slot live range
        should force the load-then-test form instead of
        a folded cmp against memory, +1. */
-    void *slot = pool->m_24de4[id];
+    /* B20R17: volatile slot read (obj 196 vs orig 197;
+       named plain slot B20R14 inert -- slot dead after
+       the test, so the load still folds into a memory
+       compare.  A volatile read cannot fold: it must
+       materialise in a register (orig tests slot in
+       ECX) then test, +1.  Volatile was tried on pool
+       view/id/oid loads, never on the slot element). */
+    void *slot = *(void *volatile *)&pool->m_24de4[id];
     if (slot) { // B19R12: positive guard, see id note
     // B18R3: id local passed to Get (orig AX reused for
     // the second CMP AX,1000 after CMP CX,2000; fresh

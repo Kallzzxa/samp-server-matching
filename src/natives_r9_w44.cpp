@@ -133,13 +133,33 @@ int Func00478390(void *amx, int *params)
        xor/ret into the body -- the orig layout.  Distinct
        from nested-positive (separate inner if) and from the
        else-if chain (fail arm bound to the pool test). */
-    if (pool && (player = pool->GetPlayer(
-                     (unsigned short)params[1]))) {
+    /* B20R17: nested then-block with duplicate fail arms
+       (prior: sequential early returns = separate fail
+       blocks +3, nested-positive, negated compound guard,
+       goto labels, else-if chain, B20R16 flat && -- all
+       left the single fail block after the body, je/jae
+       displacements inflated by 0x16 and player je +0x16
+       at +0x26 vs orig jne +3).  Here the player fail
+       return sits physically inside the then-block right
+       after the player test, and the pool else-arm is a
+       second identical return 0: VC cross-jump merging
+       should fold the else arm into the inline fail block,
+       so pool je +0x1c and id jae +0xe land on the inline
+       xor/ret and the player test inverts to jne +3 over
+       it into the body, as in orig.  Duplicate-arm merging
+       is untried; every prior form had exactly one fail
+       block for the layout pass to sink past the body. */
+    if (pool) {
+        player = pool->GetPlayer((unsigned short)params[1]);
+        if (!player) {
+            return 0;
+        }
         player->Method00486010(params[2],
                                (unsigned short)params[3]);
         return 1;
+    } else {
+        return 0;
     }
-    return 0;
 }
 
 // 0x00478aa0 (GetPVarNameAtIndex): guard on m_24de4, then the

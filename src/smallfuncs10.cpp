@@ -839,6 +839,24 @@ void CUnk00465EA0::Wrap(int id)
             if (!m_pp[i]) {
                 continue;
             }
+            /* B20R17: uid born BEFORE the e load (obj 95
+               vs orig 93, excess mov ecx,eax, e=EAX and
+               movzx uid in ECX; orig ecx=m_pp2[i] test,
+               cmp si,0x3e8, movzx eax,si,
+               dl=[eax+ecx+0x155], push esi, call, no
+               mov).  Every prior dose declared uid (or
+               cast id inline) after e, so e claimed the
+               dead i-index EAX first and uid took ECX.
+               Declaration placement was never the lever
+               (axes were dummy/getter/guards/nested/
+               reuse/register-e/register-uid-after-e):
+               a register uid live across the e load
+               reserves EAX for the movzx index, denying
+               it to e, which must seat in ECX as flag
+               base + Helper this, deleting mov ecx,eax
+               (-2).  uid is a pure cast, so computing
+               it before the e null test is inert. */
+            register unsigned short uid = (unsigned short)id;
             register CElem00465EA0 *e = m_pp2[i];
             if (!e) {
                 continue;
@@ -868,7 +886,6 @@ void CUnk00465EA0::Wrap(int id)
                ecx,eax is deleted (-2).  Register was tried on
                e (B20R14), never on the uid temp; all other
                axes were dummy/getter/guard/nested/reuse forms. */
-            register unsigned short uid = (unsigned short)id;
             if (uid >= 1000) {
                 continue;
             }
@@ -1478,7 +1495,21 @@ void __stdcall Func00463F80(int id)
                  * materialising mov ecx,eax (+2).
                  * Bound cmp stays on id (cmp bx,0x400),
                  * flag temp unchanged.  Expect 95->97. */
-                unsigned short idx =
+                /* B20R17: register INT idx born before
+                   the m_pp2 load (obj 95 vs orig 97,
+                   e=ECX, movzx edx,bx, al flag, no mov;
+                   orig movzx ecx,bx, dl flag, push ebx,
+                   mov ecx,eax).  B20R14 placed a ushort
+                   idx before the load and B20R12 typed
+                   it ushort after; a ushort can stay in
+                   a 16-bit home and be re-widened late
+                   into EDX.  A register int idx must be
+                   materialised by movzx at its birth,
+                   before e is defined, claiming ECX
+                   first and forcing the e load into EAX
+                   (index-overwrite home), so the
+                   thiscall emits mov ecx,eax (+2). */
+                register int idx =
                     (unsigned short)id;
                 e = (CElem00463F80 *)
                         pool->m_pp2[(unsigned short)i];

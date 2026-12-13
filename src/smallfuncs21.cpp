@@ -1344,9 +1344,22 @@ __forceinline int CUnk00465320::Clear00465320(int zero, int i,
        homes while a/c/zero/i/b survive the call is the
        untried nested-boundary pressure that should
        claim ebx/ebp/esi/edi + aligned pads. */
-    Inner00465320(zero, p, q, j);
+    /* B20R17: a/c outer stores moved before the Inner
+       call, matching orig store order (outer m_a/m_b/m_c
+       stores, then inner loop; obj 76 vs orig 92).
+       Prior axes added live claimants across the inner
+       boundary (a/c after the call B20R11-R16, q walk,
+       volatile stores) and stayed flattened/shrunk;
+       a/c live across Inner is exactly what lets IV
+       interchange merge outer+inner into one walk.
+       Storing a/c first removes that cross-boundary
+       live range while b/zero/i still survive Inner,
+       aiming to restore the two-level dec/jnz layout
+       with callee-saved seats and aligned pads. Same
+       addresses/values stored. */
     a[0] = zero;
     c[0] = zero;
+    Inner00465320(zero, p, q, j);
     return i - 1;
 }
 

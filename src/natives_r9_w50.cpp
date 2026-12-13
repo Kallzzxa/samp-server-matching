@@ -251,8 +251,18 @@ int Func0047A6B0(void *amx, int *params)
            CSE with either neighbour, forcing the
            full reload pair to materialise while the
            volatile params read keeps the re-check. */
+        /* B20R17: volatile read of the m_8 pool field
+           instead of the g global (obj 497 vs orig 495;
+           plain fresh-g B20R15 was 488, volatile g
+           B20R16 overshot +9).  Volatile on the field
+           still blocks CSE of the pool value against
+           the guard pool, forcing the g/m_8 reload
+           pair, but the plain g load itself can fold
+           with neighbouring g loads, shedding the
+           2-byte overshoot.  Distinct from volatile
+           params[1] (B20R14, kept) and volatile g. */
         register CPlayerW50 *player =
-            (*(CNetW50 *volatile *)&g_004FC438)->m_8->GetPlayer(*(int volatile *)&params[1]);
+            (*(CPlayerPoolW50 *volatile *)&g_004FC438->m_8)->GetPlayer(*(int volatile *)&params[1]);
         // B20R10F: register skin scoped to the custom
         // block, loaded after GetPlayer (orig mov
         // ecx,ds:custom / test / push ebx / mov
@@ -310,9 +320,28 @@ int Func0047A8A0(void *amx, int *params)
        the orig movzx reload from the id slot (+1:
        obj 259 vs orig 260). */
     register int idx;
-    if ((unsigned short)params[1] < 1000 &&
-        (idx = (unsigned short)params[1],
-         net->m_8->m_24de4[idx])) {
+    /* B20R17: early-return guard polarity instead of
+       the R12 comma-expression flat && guard (obj 263
+       vs orig 260; prior axes net/pool locals, idx
+       comma guard, volatile params[1] int/ushort,
+       register player -- all on the nested-positive
+       comma shape, which needs a test of the entry
+       temp plus a jump over the return-0 tail).  The
+       SetPlayerTeam sibling in this file uses exactly
+       this jae/je fail-jump early-return shape with
+       idx assigned only after the bound check; combined
+       with the R14 volatile getter read (untried in
+       this polarity) it should drop the comma guard's
+       extra test/jump pair (-3) while the volatile
+       read keeps the GetPlayer re-check. */
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
+    }
+    idx = (unsigned short)params[1];
+    if (!net->m_8->m_24de4[idx]) {
+        return 0;
+    }
+    {
         /* B20R14: volatile params[1] read for GetPlayer
            only (prior axes: net/pool locals, scoping,
            R12 int idx comma guard which dropped to
@@ -381,8 +410,21 @@ int Func0047A9B0(void *amx, int *params)
        volatile load cannot sink past the SEH setup, so
        it should seat in edx ahead of the pushes while
        replacing the existing load byte-for-byte. */
-    CPlayerPoolW50 *pool =
-        (*(CNetW50 *volatile *)&g_004FC438)->m_8;
+    /* B20R17: register pool local, plain g read
+       (obj 420 vs orig 414).  The R16 volatile g
+       read cannot CSE with the later fresh-g loads
+       at Get/Send, so it materialised as a duplicate
+       6-byte mov reg,ds:g on top of the orig early
+       load -- exactly the +6.  A register pool is a
+       named claimant the allocator must seat at
+       entry, which should pull the single plain
+       mov edx,ds:g / mov ecx,[edx+8] ahead of the
+       SEH pushes as orig, with no second load.
+       Prior axes: plain pool local (load sank past
+       SEH setup), volatile g (duplicate load),
+       inline e guard, register mode/veh -- a
+       register hint on pool itself is untried. */
+    register CPlayerPoolW50 *pool = g_004FC438->m_8;
     if (pool->GetSlotState((unsigned short)params[1])) {
         CVehiclePoolW50 *vpool = g_004FC438->m_c;
         /* B20R14: inline vehicle slot guard with a single
@@ -560,8 +602,18 @@ int Func0047AD00(void *amx, int *params)
        (+4), but without volatile load's extra frame/
        reload cost (+12).  GetPlayer truncates to
        ushort as before; guard shape untouched. */
-    register unsigned int id = (unsigned short)params[1];
-    CPlayerW50 *player = pool->GetPlayer(id);
+    /* B20R17: volatile ushort read fed directly to
+       GetPlayer, id local dropped (prior: register ushort
+       id B20R14 obj 285, volatile read via id local B20R15
+       obj 297, register unsigned int id B20R16 obj 298 vs
+       orig 289).  The id local's callee-saved seating and
+       widening cost ~+9..13; a direct volatile getter read
+       (the SetPlayerSkin/TogglePlayerSpectating sibling
+       shape in this file) keeps the unprovable value that
+       preserves orig GetPlayer cmp/jb/xor/jmp re-check and
+       the params reload, without the id seat/push-pop. */
+    CPlayerW50 *player =
+        pool->GetPlayer(*(unsigned short volatile *)&params[1]);
     player->m_2fe9 = (unsigned char)params[2];
     CBitW50 bs;
     int x;

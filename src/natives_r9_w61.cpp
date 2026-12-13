@@ -119,22 +119,6 @@ int Func00480D70(void *amx, int *params)
         // the model load past the ctor and reshuffle
         // the EH-state/temp-slot scheduling (-4).
         register int model = params[2];
-        /* B20R16: union send id declared+zeroed BEFORE
-           bs, outside its EH scope -- R14/R15 declared
-           it at the send point inside the bs scope and
-           overshot obj 360 vs orig 345 with the SEH-tail
-           dtor reloc broken (+0x14b), i.e. the aggregate
-           init there added EH-state/temp materialisation.
-           Declaring and zeroing it with the other locals
-           ahead of the bs ctor seats the zeroing in the
-           prologue local setup; the low-word store at
-           the send point still blocks the movzx fold and
-           forces orig xor eax,eax / mov ax,[esi+4] (+2
-           over the plain cast form, which was -2). */
-        union {
-            int i;
-            unsigned short s;
-        } sendId = {0};
         CBitW61 bs;
         float radius = *(float *)&params[6];
         float x = *(float *)&params[3];
@@ -151,35 +135,18 @@ int Func00480D70(void *amx, int *params)
         // orig zero-extends into eax first (xor eax,
         // eax / mov ax,[esi+4] / push eax), which the
         // ushort->int conversion forces.
-        /* B20R14: union-aliased zeroed send id
-           (fresh axis; getter guard, nested-positive
-           guard, model-before-bs and plain ushort
-           cast into int Send all tried, still -2).
-           The cast form lets VC7.1 emit a single
-           movzx eax,word ptr [esi+4] (4 bytes) for
-           the ushort->int conversion; orig keeps
-           xor eax,eax / mov ax,[esi+4] (6 bytes),
-           exactly the missing 2.  Zeroing an int
-           local and storing only its low word
-           through a union alias blocks the movzx
-           fold and forces the xor + 16-bit load
-           pair, declared at the send point so the
-           reload stays where orig has it. */
-        /* B20R15: aggregate-initialized union send id
-           (fresh axis; uninitialized union + separate
-           sendId.i=0 store R14 overshot obj 360 vs
-           orig 345 and broke the SEH tail dtor reloc,
-           plain ushort cast was -2). Initializing the
-           union in its declaration ({0}) makes the
-           zeroing part of the declaration the scheduler
-           seats with the other locals instead of a
-           separate store inside the bs EH scope, while
-           the low-word store still blocks the movzx
-           fold and forces orig xor eax,eax /
-           mov ax,[esi+4]. Semantics identical. */
-        sendId.s = (unsigned short)params[1];
+        /* B20R17: named unsigned short send-id local
+           (union forms R14/R15/R16 all overshot obj 360
+           vs orig 345 and broke the SEH-tail dtor reloc;
+           plain cast into int Send was 343, -2). A named
+           ushort local loaded at the send point emits
+           orig xor eax,eax / mov ax,[esi+4] / push eax
+           instead of the cast form's single movzx (+2),
+           with no aggregate/EH-scope materialisation, so
+           the bs dtor tail stays intact. */
+        unsigned short sendId = (unsigned short)params[1];
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
-                                 sendId.i, 2);
+                                 sendId, 2);
     }
     }
     }
@@ -288,13 +255,26 @@ int Func00480FF0(void *amx, int *params)
         if (!playerPool) {
             return 0;
         }
+        /* B20R17: pp/highest declared and loaded BEFORE
+           the bs ctor and WriteT calls (obj 484 vs orig
+           486; register-par placement R16, flat guard
+           R15, struct-copy vec and playerPool loop tests
+           all tried, pp/highest placement never moved --
+           they always sat after the writes as in the
+           matched twin).  Keeping pp/highest live across
+           the bs EH scope and four WriteT calls adds a
+           claimant the allocator must spill/reload around
+           the calls, targeting the missing 2 bytes and
+           reseating params/playerPool toward orig ebx/edi.
+           m_30d50 is not written between here and the loop,
+           so semantics identical. */
+        CPlayerPoolW61 *pp = g_004FC438->m_8;
+        int highest = pp->m_30d50;
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
         bs.WriteT(vec.m_0);
         bs.WriteT(vec.m_4);
         bs.WriteT(vec.m_8);
-        CPlayerPoolW61 *pp = g_004FC438->m_8;
-        int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R12: loop tests via playerPool, pp
                only for highest -- exact shape of the

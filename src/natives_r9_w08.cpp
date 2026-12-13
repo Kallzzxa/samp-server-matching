@@ -44,11 +44,23 @@ struct CPlayerW8 {
         volatile float dz = m_2d05 - z;
         float dy = m_2d01 - y;
         float dx = m_2cfd - x;
-        float dxSq = dx * dx; /* B20R16: named per-axis square temps as separate statements (R15 named only distSq/rangeSq, squares still folded into one expression tree with fsub/fmul memory operands, obj 102 vs orig 144; separate dxSq/dySq/dzSq identities force each square to materialise as its own x87 value/temp before summation, mirroring orig resident squares summed dx+dy+dz then fcompp, instead of the folded tree) */
-        float dySq = dy * dy;
-        float dzSq = dz * dz;
-        float distSq = dxSq + dySq + dzSq;
-        float rangeSq = range * range;
+        /* B20R17: volatile square/sum/range temps
+           (obj 102 vs orig 144; plain named squares
+           B20R16 still folded into fsub/fmul memory
+           operands, volatile dz B20R15 and volatile
+           arguments B20R14 only materialised the
+           inputs). Volatile dxSq/dySq/dzSq/distSq/
+           rangeSq each force an fstp store and fld
+           reload, so every square and both sides of
+           the comparison materialise as separate
+           x87 values with leftover pops, mirroring
+           orig resident squares + fcompp instead of
+           the folded tree. Same arithmetic/order. */
+        volatile float dxSq = dx * dx;
+        volatile float dySq = dy * dy;
+        volatile float dzSq = dz * dz;
+        volatile float distSq = dxSq + dySq + dzSq;
+        volatile float rangeSq = range * range;
         return distSq <= rangeSq;
     }
     unsigned char Method00465BB0(unsigned short id);
@@ -234,12 +246,6 @@ int Func00471550(void *amx, int *params)
                volatile frame/args, flat-&&, getters, id
                local, xyz locals, direct *(int*)& return).
                Same values, one read of each cell. */
-            struct CtofW8Local {
-                static float Convert(int c)
-                {
-                    return *(float *)&c;
-                }
-            };
             /* B20R16: volatile float x/y/z locals born in
                x,y,z order inside the player guard, call
                takes the volatile locals. Prior axes:
@@ -255,12 +261,22 @@ int Func00471550(void *amx, int *params)
                (orig y/x reload pushes), growing obj 88
                toward orig 121. Same values, one read of
                each cell. */
-            volatile float x =
-                CtofW8Local::Convert(params[2]);
-            volatile float y =
-                CtofW8Local::Convert(params[3]);
-            volatile float z =
-                CtofW8Local::Convert(params[4]);
+            /* B20R17: volatile x/y/z initialised by
+               direct bit-cast reads, dropping the
+               by-value CtofW8Local wrapper layer
+               (B20R16 volatile locals overshot obj
+               88->142 vs orig 121, prefix a1 vs orig
+               83 sub esp). Each Convert(int) homes
+               its int argument in a temp slot before
+               the fld/fstp into the volatile local;
+               direct fld [params+8/0xc/0x10] / fstp
+               local removes that temp store+reload
+               per axis (~-21 total) while keeping the
+               volatile homes/reload pushes orig
+               shows. Same values, one read each. */
+            volatile float x = *(float *)&params[2];
+            volatile float y = *(float *)&params[3];
+            volatile float z = *(float *)&params[4];
             fDistance = player->Method004840F0(x, y, z);
         }
     }
@@ -335,7 +351,23 @@ int Func004716C0(void *amx, int *params)
            the getter may restore the missing xor/test
            byte while keeping vehicle-then-player slot
            order and the Method00463D80 GetPlayer call) */
-        if (net->m_c->GetSlotState(vehicleid) &&
+        /* B20R17: vehicle slot bound to a named temp
+           local tested on its own, player slot test
+           second (obj 111 vs orig 112).  Prior axes:
+           nested pool guard (B20R15), inline getter
+           slot tests in one && (B20R16), flat chain,
+           pool locals -- the slot value was always an
+           anonymous && operand, so the compiler homes
+           the dying vehicle slot in a caller-saved reg
+           and drops orig's push/pop ebx dying-temp
+           pair.  A named vehicleSlot identity live
+           across the player slot test is the untried
+           lever and should restore that callee-saved
+           temp (+1..2) while keeping getter bounds
+           and vehicle-then-player order. */
+        void *vehicleSlot =
+            net->m_c->GetSlotState(vehicleid);
+        if (vehicleSlot &&
             net->m_8->GetSlotState(playerid)) {
             CPlayerW8 *player =
                 net->m_8->Method00463D80(playerid);
@@ -388,10 +420,21 @@ int Func00471730(void *amx, int *params)
            after the GetPlayer call) instead of the
            folded assignment-in-condition branch.
            Same short-circuit order and semantics. */
-        if (actorid < 1000 &&
-            net->m_28->m_fa0[actorid] &&
-            playerid < 1000 &&
-            net->m_8->m_24de4[playerid]) {
+        /* B20R17: slot tests via inline GetSlotState
+           getters on both pools, exactly the
+           IsVehicleStreamedIn twin shape above (obj
+           111 vs orig 112; R15 nested pool guard and
+           R16 player-local split kept direct
+           bounds+array tests here, while the twin's
+           R16 getter dose was never mirrored to the
+           actor pool, whose GetSlotState already
+           exists unused).  The getter-internal
+           bounds test plus null return should
+           restore the missing byte (xor/test shape
+           on the slot temp) while keeping actor-
+           then-player order.  Same semantics. */
+        if (net->m_28->GetSlotState(actorid) &&
+            net->m_8->GetSlotState(playerid)) {
             CPlayerW8 *player =
                 net->m_8->Method00463D80(playerid);
             if (player &&

@@ -173,7 +173,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         i = 0; // B19R7: top-declared unsigned i (orig
                // i=EBX inc/cmp vs movzx m_8)
         if (i < m_8) {
-            register unsigned int off = 0;
+            unsigned int off = 0; /* B20R17: drop register claimant on off (orig off=EDI in new[] loop, zero=EDI push edi at +0x1e4; obj re-xors edi 33 vs 57, early jump displacements +2). Prior claimant doses dropped flags/self (R15) and split plugin counter pi (R16), but off kept its register hint: a function-scope register claimant colored EDI for the early loop can evict the later zero from EDI in allocator order even though ranges are disjoint. Plain off should still take EDI inside its loop while leaving zero=EDI through the thread pushes. */
             do {
                 ((char *)m_33c + off)[0] = 0;
                 ((CRemote00459B40 *)((char *)m_33c + off))
@@ -1522,20 +1522,22 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
     // before xor EAX, m_8 store before m_c/push/mov ecx;
     // separate m_28/m_2c zero stores swapped both).
     int prio = priority;
-    packet->m_30 = bits;
-    /* B20R16: register zero materialized after
-       the m_30 store (orig mov [ebp+0x30],esi
-       then xor eax,eax at +0xba, m_28/m_2c/m_1c
-       zero stores from EAX; plain named zero,
-       comma-sequence, subtraction-derived,
-       volatile store and the B20R15 forceinline
-       helper all let the scheduler hoist the
-       independent xor ahead of the store --
-       a register-hinted zero is untried here and
-       its declaration-point materialization in
-       EAX after the store should anchor the xor
-       behind mov [packet+0x30],esi). */
-    register int zero = 0;
+    /* B20R17: zero derived from the m_30 assignment
+       expression itself (CI +0xba: orig 89 75 30
+       33 c0 = mov [packet+0x30],esi / xor eax,eax;
+       obj 33 c0 89 75 30 = xor hoisted above the
+       store).  Plain/comma/subtraction/volatile/
+       forceinline/register zero (B20R16) all let
+       the independent xor hoist.  Here the zero is
+       (packet->m_30 = bits) - bits: the subtraction
+       operand is the assignment node, sequenced
+       after the store, so xor eax,eax is data-
+       dependent on mov [packet+0x30],esi and cannot
+       schedule above it; m_28/m_1c still store the
+       same zero from EAX.  Assignment-expression
+       derivation differs from standalone bits-bits
+       subtraction tried before. */
+    register int zero = (packet->m_30 = bits) - bits;
     packet->m_28 = zero;
     // B18R11: chained zero stores (orig xor EAX, both
     // stores from EAX interleaved with m_0/m_8 loads;
@@ -3205,9 +3207,18 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        i and EBP to self, matching orig prefix and
        the m_0 index base; loop form/type/init axes
        (while/for/ushort/int) all kept self-first. */
-    register int i;
+    /* B20R17: init-order axis. R16 swapped declaration
+       order (i before self) but self was still defined
+       first (self=this before i=0), so allocator still
+       seated self=EBX/i=EBP (prefix d9/ed/c5/3c vs orig
+       e9/db/c3/7c: mov ebp,ecx/xor ebx/movzx eax,bx/cmp
+       [ebp+eax*4]). Defining i first (i=0 in its
+       declaration, before self copy) makes i the first
+       defined claimant for EBX and self second for EBP;
+       loop form/type/casts unchanged, unlike all prior
+       loop/register/decl-order doses. */
+    register int i = 0;
     register CUnk00463E20 *self = this;
-    i = 0;
     do {
         if (!self->m_0[(unsigned short)i])
             break;
@@ -4149,7 +4160,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     // cmp AX,0x3e8/jae, movzx ESI,AX, zero=EBX, frame
     // 0x120; idx-init-first movzx before jae, zero
     // =EBP, frame 0x11c, -17).
-    unsigned int idx;
+    register unsigned int idx; /* B20R17: register idx (obj 477 vs orig 478, -1). Prior axes moved zero/r/idCopy/rVal coloring and idx assignment point, but idx itself was always plain; orig idx=ESI movzx held across every call. A register claimant declared first should seat idx in ESI ahead of zero=EBX, restoring the one folded byte in the entry push/copy grouping without touching the proven r/idCopy combo. */
     // B19R9: combined check, idx assigned inside
     // (orig cmp AX/jae long to return-0 tail,
     // movzx ESI,AX, zero=EBX, frame 0x120; separate

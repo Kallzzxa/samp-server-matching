@@ -270,7 +270,18 @@ double GetElapsedTime()
     // logprintf/flogprintf/LoadLogFile matched, no
     // shared locals, low risk.
     struct SPrevTime {
-        double t;
+        /* B20R17: volatile member t (volatile scalar
+           prev_time B19R3 predates the ctor-static +
+           forceinline getter/setter form; const/register/
+           split/compound result axes all obj 270 vs orig
+           272, -2 = one fxch pair on a duplicated tail).
+           Volatile t makes the Get load and Set store
+           observable accesses that cannot coalesce with
+           cur_sec/result across the guard, so cur_sec
+           stays live under result and orig fxch/fstp
+           prev_time emits on both init and steady tails
+           (+2). Same values/order. */
+        volatile double t;
         // B20R5: multiply inside the ctor (comma
         // store B20R4 inert, obj 274 vs orig 272;
         // orig mov cl,[guard] BEFORE fmul -- the
