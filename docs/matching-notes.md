@@ -2427,3 +2427,20 @@ unchanged: samp-server **3545/3740 (94.79%, bytes
 bytes 65.30%)**. Remaining: 195. Fourth consecutive
 zero-gain round; plateau, satuan/round at best; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 56 (2026-12-14)
+
+Orig-asm-guided reconstruction (round 31 method), pool =
+all reachable remaining natives + non-native tier rotated
+past the 20 closest, 43 workers over 80 samp-server
+mismatches (30 Pawn natives; sqlite3.c excluded), feedback
+CI 49156273512; 123 dose patches proposed, 112 applied over
+42 files (11 skipped: cap). CI 49157533182 failed compile
+(natives_r9_w51, smallfuncs16/21/39/41); those doses dropped.
+CI 49157705819 success: **+0 matched, zero losses**
+([MATCH] 3808 -> 3808 unique addr+symbol; announce 47 /
+samp-npc 392 unchanged). matched.txt unchanged:
+samp-server **3545/3740 (94.79%, bytes 532512/652768 =
+81.58%)**, total **3984/5243 (75.99%, bytes 65.30%)**.
+Remaining: 195. Fifth consecutive zero-gain round; plateau,
+satuan/round at best; 100% all-C++ not near, link step not done.
