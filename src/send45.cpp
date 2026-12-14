@@ -809,7 +809,27 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                before the call was B20R12 in the old 1586
                allocation, never literal-before-call in the
                current near-exact allocation. Same value. */
-            m_368 += m_1c.Serialize(bitStream,
+            /* B20R89: explicit load-add-store for the
+               m_368 ACK-bits add (obj ~1593 vs orig
+               1595; explicit form was only tried at
+               the m_318 site R84, never here, and
+               const Size/Peek R88 plus volatile
+               isBuffered R87 left obj short). Orig
+               0x45e699-0x45e6b6 loads m_368 lo/hi
+               AFTER the Serialize call returns, add
+               ebx,eax, stores lo, then mov ebx,0
+               sunk before adc edx,ebx and the hi
+               store -- the i=0 zero materialising
+               inside the 64-bit add (7 bytes) rather
+               than adc edx,0 plus xor ebx,ebx (5),
+               exactly the -2. The fused += lets VC7.1
+               bind the m_368 address before the call
+               and keep the add in imm-adc form;
+               spelling m_368 = m_368 + Serialize(...)
+               forces the post-call lo/hi reload
+               sequence orig shows and may sink the
+               zero into the adc. Same value stored. */
+            m_368 = m_368 + m_1c.Serialize(bitStream,
                                     (mtuSize - 0x1c) * 8 - 1, 1);
             // B19R14: i = ackBits in the Serialize arm
             // only (R12 i=0-at-decl inert, obj 1586 vs

@@ -1700,7 +1700,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         if (matchByte == curByte) {
           if (p->optimum[cur + 1].PosPrev >= cur ||
               p->optimum[cur + 1].BackPrev != 0) {
-            unsigned int price2 =
+            const unsigned int price2 = /* B20R89: const price2 (R88 nested-if guard obj 4552 vs orig 4548 +4; price2 plain single-assignment local untried as const claimant; orig price2 compared then stored with no rematerialization. Const may drop a copy/remat in short-rep block, -4 toward 4548. Confirm 4548; refute inert) */
                 repMatchPrice + GetShortRepPrice(state, p, posState);
             if (price2 <= p->optimum[cur + 1].Price) {
                 p->optimum[cur + 1].Price = price2;

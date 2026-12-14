@@ -1777,7 +1777,8 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
        test eax,eax with the je taken on zero, no zero
        register live across the guard, edx zeroed in
        the out branch as orig.  Semantics identical. */
-    /* R75W33: signed equality guard (int)m_33c==0 (negated >0u R74, <1u R73, equality/bool/helper/switch all hoist xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 test eax,eax/je, size 213). Signed int equality is the untried canonicalisation: VC7.1 tests a signed dword against zero in place (test eax,eax/je) and the signed zero is not CSE-shared with the unsigned off/index zero materialised in edx, so edx is zeroed inside the out branch as orig. */ register unsigned short *cnt; /* R86: cnt declared (uninitialised) before guard, assigned below (obj 213 still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, cmp m_4,1/je through guard/zero/count/index/off doses R18-R85; register cnt copy born after guard since B19R9 in every set). Claiming the ebp seat across the guard with no value live changes the claimant set behind the shared-zero materialisation; assignment stays after guard so ebp=count load position matches orig push ebx/ebp. Mangling unchanged. */ if ((int)m_33c != 0 && m_4 != 1) { /* R80 positive-wrap */
+    /* R75W33: signed equality guard (int)m_33c==0 (negated >0u R74, <1u R73, equality/bool/helper/switch all hoist xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 test eax,eax/je, size 213). Signed int equality is the untried canonicalisation: VC7.1 tests a signed dword against zero in place (test eax,eax/je) and the signed zero is not CSE-shared with the unsigned off/index zero materialised in edx, so edx is zeroed inside the out branch as orig. */     register CEntry0044FF40 *entry;  /* B20R89: register entry declared uninitialised before guard, assigned in both branches below (entry branch-local in every prior dose; register out R87 + optimize-s R88 still hoist xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je tail, cmp byte [ecx+4],1/je, xor edx only inside out branch, size 213). Orig eax is the entry claimant in both loops (guard load carried into else walk, m_33c+edx reload in out loop); claiming entry across the guard changes the claimant set/live ranges behind the shared-zero materialisation, which may test eax in place and zero edx in-branch. Confirm +0x6=85 c0, size 213; refute xor edx persists. */
+     register unsigned short *cnt; /* R86: cnt declared (uninitialised) before guard, assigned below (obj 213 still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, cmp m_4,1/je through guard/zero/count/index/off doses R18-R85; register cnt copy born after guard since B19R9 in every set). Claiming the ebp seat across the guard with no value live changes the claimant set behind the shared-zero materialisation; assignment stays after guard so ebp=count load position matches orig push ebx/ebp. Mangling unchanged. */ if ((int)m_33c != 0 && m_4 != 1) { /* R80 positive-wrap */
     {
     // B19R9: register copy of count taken after the guard,
     // used for the loop bound and the final store (R8
@@ -2008,8 +2009,8 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                edx stay in-branch, size kept. Semantics
                identical (off >= 0, m_33c already unsigned). */
             do {
-                CEntry0044FF40 *entry =
-                    (CEntry0044FF40 *)m_33c + index;
+                entry =
+                    (CEntry0044FF40 *)m_33c + index;  /* B20R89: top-declared entry, see above */
                 /* B20R16: nested-positive entry tests
                    in the out branch (obj 212 vs orig
                    213; R15 nested only the else branch,
@@ -2068,7 +2069,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
         /* B20R32: else entry from the guard list copy
            (orig else loop walks eax, the guard load,
            by 0xcb8 with no [ecx+0x33c] reload). */
-        CEntry0044FF40 *entry = (CEntry0044FF40 *)m_33c; /* B20R44: guard eax reused as base */
+        entry = (CEntry0044FF40 *)m_33c; /* B20R89: top-declared entry; B20R44 guard eax reused as base */
         /* B20R14: else guard + do-while countdown (guard+
            do-while was applied only to the out branch in
            R10; else kept the R10F for-countdown, obj 212
@@ -3358,6 +3359,19 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         /* R83W34: f3 declared before f0, assigned in orig order (R81 plain f0/f3 locals declared f0-first still obj 175 vs orig 174, push ebp vs orig push esi). Orig seats edx=[a2] (f0) loaded first and eax=[a2+0xc] (f3) second, both live across id build, with only ebx=a6/bx, esi=vtable, edi=shuttle callee-saved. Allocator claimant order follows declaration: f0-first gives f0 priority for eax and f3 the next seat, rotating the pair and forcing ebp shuttle; declaring f3 first seats f3=eax/f0=edx as orig while assignment order (f0 then f3) keeps orig load order and kills a2 early. */
         /* R84W34: f0/f3 assigned at their argument slots (R81 pre-call plain locals + R83 f3-first declaration still obj 175 vs orig 174, push ebp vs orig push esi). Orig loads edx=[a2] then eax=[a2+0xc] mid-push-sequence, f0/f3 live only from there across the id build, seats ebx=a6/bx, esi=vtable, edi=shuttle. Pre-call assignment makes both locals live across the whole a12..a8 tail-push sequence as excess callee-saved claimants forcing ebp; assigning in the RTL argument sequence (f0 slot evaluated before f3, matching orig load order) births them at their slots so they can seat edx/eax with no ebp seat. */
         /* B20R88: f0 declared before f3 (comma-birth R87 kept R83 f3-first decl from pre-call context; orig edx=[a2] born before eax=[a2+0xc], seats ebx/esi/edi only, obj 175 vs orig 174 push ebp) */
+        /* B20R89: f0+f3 both comma-born at the a8 slot,
+           a9 plain (R87 f0 at a9/f3 at a8 + R88 decl swap
+           still obj 175 vs orig 174, +0x7 push ebp vs orig
+           push esi = one excess callee-saved seat). Orig
+           interleaves edx=[a2] before push a9 and
+           eax=[a2+0xc] before push a8, f0/f3 then live
+           across id build to late pushes, seats only
+           ebx=a6/bx, esi=vtable, edi=shuttle. Birthing
+           both at a8 (f0 assigned first, orig load order)
+           shortens f0 live range by the a9 push and lets
+           scheduler hoist its load before that push if
+           seats allow, aiming drop ebp push/pop -> 174.
+           Confirm push esi at +0x7 size 174; refute 175. */
         int f0;
         int f3;
         return this->V21(*(volatile int *)&a1, /* B20R73: direct this dispatch */
@@ -3370,8 +3384,10 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    CId30(a6, /* R75W33: idd/idw claimants dropped both branches, ctor reads a6/a7 direct (plain idd/idw R72/R74 inert obj 175 vs orig 174, push ebp vs orig push esi; t11 claimant kept). Orig seats only ebx=a6/bx word, esi=vtable/else a6, edi=shuttle; idd/idw are excess callee-saved claimants forcing ebp, direct ctor reads keep ebx/bx late load with t11 holding the third seat. */ /* R85: plain a7 word cast in if branch only (volatile ushort read since B19R6 both branches; f0/f3 slot-assign R84 still obj 175 vs orig 174, push ebp vs orig push esi = one excess callee-saved seat). Orig mov bx,word a7 late at in-place id build reusing ebx=a6 low half, seats only ebx/esi/edi; volatile word read is a claimant in f0/f3 body seating ebp shuttle, plain cast at same RTL ctor slot keeps late 16-bit load while dropping that weight, aiming push esi and 174. Else keeps volatile. */
                          (unsigned short)a7),
                    /* B20R87: f0/f3 born at the a9/a8 tail slots via comma (pre-call R81 and slot-assign R84 both obj 175 vs orig 174, push ebp vs orig push esi; plain a7 R85/R86 inert). Orig interleaves the field loads mid-tail: push a10 / mov edx,[eax] (f0) / push a9 / mov eax,[eax+0xc] (f3, a2 dead) / push a8 / mov esi,[ecx], with f0/f3 pushed late as edx/eax after a3 and only ebx=a6/bx, esi=vtable, edi=shuttle callee-saved. Pre-call birth makes f0/f3 span the whole sequence; slot birth keeps a2 live to the f0 slot -- either way one excess claimant seats ebp. Comma-birth at a9/a8 matches orig live ranges exactly (a2 dies at a8, f0/f3 born mid-tail), aiming push ebx/esi/edi and size 174. */
-                   ((f3 = *(volatile int *)((char *)a2 + 0xc)), *(volatile int *)&a8),
-                   ((f0 = *(volatile int *)a2), *(volatile int *)&a9),
+                   ((f0 = *(volatile int *)a2),
+                    (f3 = *(volatile int *)((char *)a2 + 0xc)),
+                    *(volatile int *)&a8),
+                   *(volatile int *)&a9,
                    *(volatile int *)&a10,
                    *(volatile int *)&a11, /* B20R56: t11 assigned at its own slot */
                    *(volatile int *)&a12);

@@ -1865,7 +1865,7 @@ struct CParams0047D7A0 {
    after the pool je. That is a pure instruction-scheduling difference;
    optimize("x") flipped 0x40fda0 per-unit in this project and was never
    scoped here. Confirm: +0x1c becomes 56 8d 4c 24; refute: inert/reshuffle. */
-int Func0047D7A0(void *amx,
+__declspec(noinline) int Func0047D7A0(void *amx, /* B20R89: noinline on the native entry (optimize ax R88 inert, size exact 250, only +0x1c..1f push esi shrink-wrapped past lea ecx,bs vs orig push ebx/push esi/lea ecx,[esp+0xc]/call ctor, mov esi,[esp+0x134] only after pool jz; every claimant/decl-order/scope/assume/optimize dose B19R3-B20R88 left it). Orig is a standalone PAWN native dispatched via table, never inlined; formalising that may change the prologue shrink-wrap context so the esi save is claimed before the bs lea while its load still sinks past the pool test. Confirm +0x1c = 56 8d 4c 24 size 250; refute diff stays +0x1c..1f. */
                  /* B20R43: register params restored in plain+goto
                     body (R42 goto + p-reference inert: push esi
                     shrink-wrapped past lea ecx,bs at +0x1c; orig
@@ -3002,8 +3002,8 @@ struct CUnk0048966F {
    all loop/register/const/switch/guard doses inert at 95). Mirroring
    the entry alignment may restore the 2-byte pad (+1 -> 96). */
 #pragma optimize("xa", on) /* B20R88: add assume-no-aliasing "a" to R87 optimize("x") (x alone inert 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10; every loop/register/const/switch/guard/goto/align/noinline/prefix-++/const-pointee dose inert). Orig loop loads present/e/id/state through pool/e/self pointers with no aliasing reloads; "a" is not in /O2 and was never scoped here, and the changed aliasing/scheduling model may shift loop-head pad selection onto the 2-byte form (+1 -> 96). Confirm size 96 head +0x11; refute still 95 or body bytes move. */ /* B20R87: Pentium Pro scheduling scoped to this function only (restored after it). Obj 95 vs orig 96, only delta loop-head pad: orig mov edi,edi at 0x48967e, head cmp si,0x3e8 at +0x11/0x489680; obj nop head +0x10. Every loop form, register/const claimant, switch/guard/goto, align(1) R82 (C2024), noinline R83, prefix-++ R85 and const-pointee present R86 stayed 95; the scheduling-model axis was never scoped here, and mov edi,edi is the PPro alignment pad, so optimize("x") may shift loop-head pad selection onto the 2-byte form (+1 -> 96). Confirm size 96 head +0x11; refute still 95. */
-__declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs orig 96, only delta loop-head pad orig mov edi,edi head +0x11 vs obj nop +0x10; align(1) R82 rejected C2024, all loop/register/const/guard/switch doses inert). Orig is a mid-function entry never inlined into its twin; noinline formalises that and may change function-entry/loop-head alignment allocation onto the 2-byte pad (+1 -> 96). */(register CUnk0048966F *self,
-                            register CPool0048966F *pool)
+__declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs orig 96, only delta loop-head pad orig mov edi,edi head +0x11 vs obj nop +0x10; align(1) R82 rejected C2024, all loop/register/const/guard/switch doses inert). Orig is a mid-function entry never inlined into its twin; noinline formalises that and may change function-entry/loop-head alignment allocation onto the 2-byte pad (+1 -> 96). */(register CUnk0048966F * const self, /* B20R89: const-pointer fastcall params (optimize xa R88 inert obj 95 vs orig 96, only delta loop-head pad orig mov edi,edi head +0x11 vs obj nop head +0x10; register params R75, register-const highest/idx/present/e/id/state, noinline, align, switch/guard/goto all 95, const-pointer on the ecx/edx params themselves untried). Orig ecx=self/edx=pool are loaded once and never reassigned through the loop; fully invariant param claimants may raise allocator priority and shift loop-head alignment onto the 2-byte pad (+1 to 96). Top-level const, mangling unchanged. Confirm size 96 head +0x11; refute still 95. */
+                            register CPool0048966F * const pool)
 {
     // B18R4: guarded do-while (for form R3 obj 95 vs
     // orig 96). Orig edi=highest / xor esi / test edi
@@ -3505,6 +3505,7 @@ void CUnk0048A230::Wrap(register int a1, register int model)  /* B20R40: see bel
        independent return blocks change CFG/live-range
        weighting of this vs slot and may recolor
        this=edi, slot=esi. Semantics identical. */
+    register unsigned char *slot;  /* B20R89: register slot pointer declared before both guards, assigned at lea below (register reference slot bound at lea R82 + plain self between guards R88: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc, push esi/lea esi,[ecx+edi+0xb7]; slot-at-top R45/R78 was pointer form but never with plain-self-between-guards plus register a1/c base). Slot claimant born before self raises slot allocation priority above self, which may seat slot=esi, self=edi, push esi shrink-wrapped to assignment. Confirm +0x28=57, +0x4a=56, size 261; refute swap persists. */
     if ((unsigned short)model < 0x3e8)
         return;
     CUnk0048A230 *self = this;  /* B20R88: plain (non-register, non-const) self pointer bound between guards (register ptr R81, register-const ptr R83/R84, register a1 R86, register-const c R87 all size exact 261 with self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc, push esi/lea esi,[ecx+edi+0xb7]). Every prior dose raised self priority, yet orig slot is the esi claimant and self takes edi second; plain self on the current register-ref-slot base lowers self below slot in allocation priority, which may seat slot=esi, self=edi. Confirm +0x28=57, +0x4a=56, size 261; refute swap persists. */  /* R83: register const-pointer self (register pointer self R81 + register reference slot R82: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Orig self is never reseated and outlives slot to the m_64 reads; const+register invariant claimant combination on self itself untried (const self only as reference in zoo shape), may raise self priority to edi ahead of slot=esi. */  /* R84: self bound between the two range guards (R81/R83 bound it after both guards; size exact 261, only self=esi/slot=edi swapped vs orig cmp bx,3e8/push edi/mov edi,ecx/jc/cmp bx,4a9, push esi/lea esi,[ecx+edi+0xb7]). Orig this claimant is saved strictly between the compares; binding self at that exact point mirrors birth/save order and may seat self=edi ahead of slot=esi. */
@@ -3620,7 +3621,7 @@ void CUnk0048A230::Wrap(register int a1, register int model)  /* B20R40: see bel
            slot=esi ahead of implicit this=edi. CI confirms
            if +0x28 becomes 57 and +0x4a 56, refutes if the
            swap persists. */
-        register unsigned char &slot = self->m_b7[g_table0048A230[idx]];  /* R82: register reference slot bound at lea (pointer slot declared at top R78 + early register self R81: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Reference slot only tried pre-R37 zoo / plain R39 body; register reference born at the lea on the current guard-clause base is an invariant claimant dereferenced at every use, may take esi priority ahead of self=edi. */
+        slot = &self->m_b7[g_table0048A230[idx]];  /* B20R89: assignment to top-declared register slot, see above */  /* R82: register reference slot bound at lea (pointer slot declared at top R78 + early register self R81: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Reference slot only tried pre-R37 zoo / plain R39 body; register reference born at the lea on the current guard-clause base is an invariant claimant dereferenced at every use, may take esi priority ahead of self=edi. */
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx
@@ -3647,7 +3648,7 @@ void CUnk0048A230::Wrap(register int a1, register int model)  /* B20R40: see bel
            it as a register-const claimant born after slot may
            recolor self=edi, slot=esi, size kept. Confirm +0x28=57,
            +0x4a=56; refute swap persists. */
-        register const unsigned char c = slot;
+        register const unsigned char c = *slot;  /* B20R89: pointer slot deref */
         if (!c)
             return;
         if (c - 1 != idx)  /* B20R75: guard clause, see above */
@@ -3660,7 +3661,7 @@ void CUnk0048A230::Wrap(register int a1, register int model)  /* B20R40: see bel
             /* B20R52: a local dropped, a1 direct at Send (with t revert above restoring 261; orig mov eax,[esp+0x134] a1 loaded late, push 2/push eax/lea edx,bs/push ecx id -- a1 is a late transient, the named a claimant born after the writes was never dropped in plain body and may affect this=edi/slot=esi coloring). */
             g_pNetGame0048A230->Send00493B20(
                 g_sz0048A230, &bs, this->m_64, a1, 2);  /* R85: Send id read via implicit this, not self alias (R83 register-const self + R84 bind-between-guards: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7], m_64 read via edi at both sites). All this-uses via self since B20R53 lets implicit this die at the alias binding; reviving the this claimant at the late Send m_64 read extends its live range to match orig edi (used for slot lea, both m_64 reads) and may raise its allocation priority to edi ahead of slot=esi. Same value/address; mangling unchanged. */
-            slot = 0;  /* R82: reference slot, see above */
+            *slot = 0;  /* B20R89: pointer slot deref */
 }
 
 // ---- 0x0048a7c0 (orig: eax=alloc, esi=s; static register-arg) ----

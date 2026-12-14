@@ -245,9 +245,25 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                only at lea edi,[ecx+eax] reusing edi;
                total mutated in place across the stores
                claims the fifth callee-saved seat, +2). */
-            unsigned int sum = hashSizeSum + hashBytes;
+            /* B20R89: hashSizeSum mutated in place, no
+               sum local (obj 376 vs orig 374, prefix push
+               ebp vs orig push edi=dictSize; asm eax is
+               hashSizeSum from the m_2c store/inc through
+               add eax,ebp hashBytes at 0x48abd7, the m_58
+               store and lea edi,[ecx+eax] total -- one
+               eax home mutated, never a second sum value
+               born after the flag load.  R82 sum local
+               replaced total-mutated-in-place, but
+               hashSizeSum itself mutated was never
+               judged; the separate sum name is one more
+               allocator candidate competing for the
+               fifth callee-saved seat behind the +2.
+               Confirm: add eax,ebp with no extra home,
+               push edi first; refute: still 376/push ebp,
+               VC coalesced sum into eax already). */
+            hashSizeSum += hashBytes;
             EU424(p, 0x50) = dictSize;
-            EU424(p, 0x58) = sum;
+            EU424(p, 0x58) = hashSizeSum;
             EU424(p, 0x18) = historySize;
             /* B20R35: cyclic born after the stores
                (obj 370 vs orig 374; asm ebp=[esi+0x54],
@@ -286,7 +302,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                 unsigned int cyclic = historySize;
                 if (flag)
                     cyclic = historySize + historySize;
-                total = cyclic + sum;
+                total = cyclic + hashSizeSum; /* B20R89: see above */
             }
         }
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
@@ -795,13 +811,28 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                refute: size/prefix unchanged, VC already
                coalesced the store/reload pair). */
         unsigned int newMatchPos;
+        /* B20R89: old matchPos hoisted to one local
+           before the decide branch (orig 373; asm
+           dl=pb[len] / esi=cur reload / cmp dl,cur[len]
+           / edx=[matchPos slot] once at 0x48afd1, jnc,
+           then mov [esi],edx in either branch -- a
+           single volatile slot reload ahead of the
+           branch.  R88 named the new matchPos, but the
+           old value is still read from the volatile
+           parameter inside both branches, forcing a
+           duplicate slot reload orig does not have.
+           Confirm: one matchPos slot load before the
+           branch, edx stored via ptr0/ptr1; refute:
+           size/prefix unchanged, VC already hoisted
+           the volatile reload). */
+        unsigned int oldMatchPos = matchPos;
         if (pb[len] < cur[len]) {
-            *ptr0 = matchPos;
+            *ptr0 = oldMatchPos;
             ptr0 = &pp->hi;
             newMatchPos = pp->hi;
             len1 = len;
         } else {
-            *ptr1 = matchPos;
+            *ptr1 = oldMatchPos;
             ptr1 = &pp->lo;
             newMatchPos = pp->lo;
             len0 = len;
@@ -874,7 +905,7 @@ __declspec(noinline) void Func0048B030(
        judged B19R5 pre-register-homes and
        pre-volatile cur/son. Scalar volatile is
        unmangled, row unchanged) */
-    volatile unsigned int lenLimit, unsigned int matchPos,
+    volatile unsigned int lenLimit, volatile unsigned int matchPos, /* B20R89: volatile matchPos param (R88 volatile lenLimit, R87 volatile son, R86 volatile cur; matchPos remaining plain param read in delta computations, orig slot-resident params with reloads; top-level volatile unmangled, may restore slot reload traffic toward orig 301. Confirm size toward 301; refute inert/overshoot) */
     /* R86: volatile cur param (asm cur never register-resident: reloads 0x48b092/b0b3/b0f7; plain cur competes for callee-saved seat; volatile here only lenLimit/pos/cutValue/B18 set; twin aeb0 got volatile cur R85. Mangling PBE->RBE) */
     unsigned int pos, const unsigned char * volatile cur,
     /* B20R87: volatile son parameter (asm son never
@@ -1229,7 +1260,7 @@ __declspec(noinline) void Func0048B030(
 }
 
 // ---- 0x0048b210 Bt2_GetMatches-like ----
-unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
+unsigned int Func0048B210(CMf424 *p, register unsigned int *distances) /* B20R89: register distances param (dist local copy plain, register dist twin forms R85/R87 in b3a0/b560; hint on distances param itself untried here, orig ebp distances home for dist stores. Confirm ebp home, size toward orig; refute inert) */
 {
     unsigned int &lenLimit = *(unsigned int *)&p;
     lenLimit = p->m_10;
@@ -1874,7 +1905,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     hashValue &= mask; /* B20R51: and ecx,edx mask reg */
     register unsigned int *dist; /* R85: asm mov ebp,[esp+0x28] distances between hash stores at 0x48b42f, ebp kept for both dist stores, lea [ebp+edi*4] and sub edi,ebp; dist copy load position R44 dosed, register hint on dist itself untried here */
     {
-        unsigned int *hash = p->m_24;
+        register unsigned int *hash = p->m_24; /* B20R89: register hash local (plain hash in all prior forms, R88 cur2 xor ordering; orig hash base held across delta2/delta3/matchPos loads and hash stores; register claimant may seat hash base callee-saved and restore store scheduling toward orig 446. Confirm size toward 446; refute inert) */
         /* B20R49: R48 hash2 self-assign spill removed (regressed obj444->458 vs orig446); slot store moved to hash2Value birth below instead. */
         delta2 = pos - hash[hash2Value];
         delta3 = pos - hash[0x400 + hash3Value];
@@ -2199,7 +2230,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     hashValue &= mask;
     register unsigned int *dist; /* B20R87: register dist local, twin 0x48b3a0 R85 form (orig mov ebp,[esp+0x28] distances between hash stores at 0x48b5ef, ebp kept for both dist stores, lea ecx,[ebp+edi*4] at 0x48b6ab and sub edi,ebp at 0x48b6d4; register distances parameter R40 inert and copy load position R44 dosed, register hint on the dist local itself untried here) */
     {
-        unsigned int *hash = p->m_24;
+        unsigned int *const hash = p->m_24; /* B20R89: const-pointer hash local (plain hash prior, R88 volatile cur read, R87 register dist; orig hash base invariant across delta loads/stores; write-once claimant may reseat hash base and restore reload order toward orig 425. Confirm size toward 425; refute inert) */
         delta2 = pos - hash[hash2Value];
         delta3 = pos - hash[0x400 + hash3Value];
         *(volatile unsigned int *)&delta3 = delta3; /* R80 delta3 spill */

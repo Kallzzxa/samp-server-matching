@@ -421,7 +421,27 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
        after pool je, size stays 345. Refute: push
        still sinks below je or mov esi lands before
        pool test. */
-    register int *par = params;
+    /* B20R89: params direct everywhere, par alias
+       dropped (asm: g test/je no-pop 0x480d90-92,
+       pool load/test, push esi BETWEEN test and je
+       0x480d98-9e to pop-esi tail, mov esi,params
+       only after je 0x480da4; obj 345 exact, sole
+       diff push esi sunk below pool je through
+       R88). Params-direct was tried only with flat
+       getter R40 / outer-nest flat inner R41, never
+       with the pool-level inline guard R82-R88,
+       where the argument was always the register
+       par alias born between the g and pool tests.
+       Matched EditAttachedObject reads params direct
+       and VC7.1 hoists its callee-saved pushes into
+       the pool test/je gap; the parameter-home
+       claimant (live from entry, first read as the
+       guard argument dominated by the pool test)
+       should likewise force the esi save to dominate
+       the pool branch while mov esi,params stays
+       after the je. Confirm: push esi at +0x2d, mov
+       esi after pool je, size 345. Refute: push still
+       sinks or mov esi hoists above pool test. */
     /* B20R75: register par declared (uninitialized)
        AFTER the g early return, assigned only in the
        ternary taken arm below (asm: g test/je no-pop
@@ -494,7 +514,7 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
        Confirm: push esi at +0x2d, size stays 345.
        Refute: mov esi hoists above pool je or push
        still sinks. */
-    if (g_004FC438->m_8->IsConnectedPoolW61(par)) { /* B20R82 pool-level bool IsConnected, this-test first */
+    if (g_004FC438->m_8->IsConnectedPoolW61(params)) { /* B20R89: params direct, see above */ /* B20R82 pool-level bool IsConnected, this-test first */
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -509,12 +529,12 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
                    sole diff +0x2d..0x30 unchanged). One claimant
                    live from before the pool test through the send
                    forces the esi save to dominate the pool branch. */
-                register int model = par[2];
+                register int model = params[2];
                 CBitW61 bs;
-                float y = *(float *)&par[4];
-                float z = *(float *)&par[5];
-                float x = *(float *)&par[3];
-                float radius = *(float *)&par[6];
+                float y = *(float *)&params[4];
+                float z = *(float *)&params[5];
+                float x = *(float *)&params[3];
+                float radius = *(float *)&params[6];
                 /* B20R29: xyz as one CVecW61 struct copy
                    from &par[3] (layout/access-path
                    axis, untried here; four separate float
@@ -559,7 +579,7 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
                    Same target function, semantics
                    identical. */
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
-                                          (unsigned short)par[1], 2);
+                                          (unsigned short)params[1], 2);
     }
     }
     return 0;
@@ -699,8 +719,28 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
        so highest/pp can take the ebp save before
        the bs ctor. Confirm: obj 486, push ebp at
        +0xb8. Refute: obj stays 484 or drops. */
-    if ((unsigned short)par[1] < 1000 &&
-        (actor = pool->m_1f40[(unsigned short)par[1]]) != 0) {
+    /* B20R89: register ushort id local for the guard
+       (asm: mov ax,[ebx+4]/cmp ax,0x3e8/jae tail/
+       movzx edx,ax/mov ecx,slot/cmp ecx,esi/je tail
+       0x48103a-54, four callee-saved saves esi=i/
+       ebx=par/edi=playerPool/ebp=highest; obj 484
+       vs orig 486 = one missing push/pop pair
+       through register pool R88). Every prior dose
+       used inline ushort casts of par[1] in the
+       guard (twin form); a named id claimant was
+       never tried here -- matched EditAttachedObject
+       guards on a ushort id local and keeps all its
+       callee-saved saves. The register id claimant,
+       born at the guard and dead at the slot load,
+       reseeds allocation priority ahead of the vec/
+       playerPool/highest regions so the missing
+       pair returns without displacing esi/ebx.
+       Confirm: obj 486, saves at +0x23/+0x42/+0x7b/
+       +0xb8, id still ax. Refute: stays 484, drops,
+       or id claims a callee-saved seat. */
+    register unsigned short id = (unsigned short)par[1];
+    if (id < 1000 &&
+        (actor = pool->m_1f40[id]) != 0) {
         /* B20R29: vec built field-by-field into an
            uninitialized CVecW61 instead of one struct
            copy (layout/access-path axis; plain copy in

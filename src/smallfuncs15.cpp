@@ -863,7 +863,7 @@ void Func0046D2A0(char **out, int *rem,
        [ebx],ecx final store, so restore single p for
        copy+pad+store; new axis is plain s above. */
     if (n != 0) {
-        register int i = n;
+        int i = n; /* B20R89: copy counter i plain, register hint dropped (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx]/mov [ecx],al/inc ecx, prec/pad=edx; R86/R87/R88 store/inc splits and clamp ternary inert, register i inherited from matched twin 0x46d320 where p=edx). Orig counter is ebp (push ebp/mov ebp,eax/dec ebp/jnz) seated by live range across the copy loop alone; the register hint is an extra claimant in the numbering that may promote p to first caller-saved edx ahead of prec. Plain i should keep ebp, leaving ecx for p and edx for prec/pad. Same values/order. */
         do {
             /* R86: p store/increment split both loops
                (exact 126, p=edx/prec=ecx swapped vs orig
@@ -1371,8 +1371,8 @@ int Func004715D0(void *amx, int *volatile params)
        e spelled as its own statement should claim esi
        exactly as orig.  Same checks/order/values. */
     if (pool) { /* B20R52: nested pool/slot checks instead of && (R51 register obj+volatile z inert obj116 vs orig121). Orig pool test jz fail is separate early branch (test eax,eax/mov edx,params/mov cx,[edx+4]/mov [esp],0/jz) before cmp cx,2000 and slot load push esi/mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi/jz, with pool=eax/params=edx/id=ecx live forcing dying slot temp into esi; && lets compiler merge checks and die slot in caller-saved seat folding push/pop+spill bytes. Nesting spells separate orig branches. */
-      if (pool->GetSlotState(id)) { /* B20R56: slot temp now helper-local register e (see GetSlotState); caller e R53 inert */
-        if ((obj = pool->GetObject(id)) != 0) { /* R85: assignment-in-condition call form (R84 was slot-temp int type; obj assign-then-test since B20R57). Orig mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx/jz fail, ecx retained as Wrap this across coord loads while slot temp dies push/pop esi. Fusing assignment+explicit null test into the branch condition makes the obj load itself the tested value in one expression, strengthening the id->obj ecx chain and forcing dying slot temp to esi. Same value/checks/order. */
+      if (id < (unsigned short)2000 && pool->m_2014[id]) { /* B20R89: direct bound+slot array access in caller, GetSlotState/GetObject inlinees dropped at this call site (R88 int m_2014 array still mismatched vs orig 121; helper shape since B20R10, every register/volatile/coord-order dose inside it inert). Orig is one flat sequence: test eax,eax pool / mov cx,[edx+4] / cmp cx,0x7d0 / jnc fail / push esi / mov esi,[eax+ecx*4+0x2014] / test esi,esi / pop esi / jz fail / mov ecx,[eax+ecx*4+0x3f54] / test ecx,ecx, with pool=eax/params=edx/id=ecx live forcing the dying slot value into esi. Spelling bound, slot load and obj load directly in the caller (no inlinee frame/numbering for e/o) matches that flat claimant set. Same values/checks/order: bound once, slot then obj. */
+        if ((obj = pool->m_3f54[id]) != 0) {
             /* B20R28: float coord locals x/y/z born
                INSIDE the obj branch (B20R27 int x/y
                before the test only reached obj 105

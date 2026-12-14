@@ -759,7 +759,7 @@ void __stdcall ProcessNetworkPacket(
         /* B20R88: register hint 0x19-branch pending (obj 2991 vs orig 2989 +2; R84-R86 comparison/type inert, R44 hinted first/node here left pending plain, R43 member-direct +48). Orig seats pending in esi both tail sites 0x456916/0x456947 lea esi,[ebp+0x3c4] mov ecx,esi; only unhinted pointer local left (0x1d sibling hinted R42). Targets 2B pad excess; semantics/EH unchanged. */
         register CPendingListB5 *pending = &rakPeer->m_3c4;
         register CNodeB5 *first = pending->PopNode();
-        register CNodeB5 *node = first;
+        CNodeB5 *node = first; /* B20R89: plain node in 0x19 branch (obj 2991 vs orig 2989 +2; pending hinted R88, first/node hinted since R44. Orig first ebx with spill, node edi; dropping node hint on the pending-hinted frame rebalances claimant priority toward pending esi and may drop the 2B pad. Same value/order/EH) */
         while (node) {
             if (node->m_0.Equal(&systemAddress)) {
                 remote =

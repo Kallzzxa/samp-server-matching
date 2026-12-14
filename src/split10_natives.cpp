@@ -461,8 +461,33 @@ int Func00471C40(const SAmx00471C40 amx, int *params)
        dead amx; here cptr local let len pack into [ebp+8]).
        Orig lea eax,[ebp+0xc], mov ecx/edx,[ebp+0xc]; p copy
        keeps tail [ebx+4].  cptr decl above now unreferenced. */
-    Helper00403100(amx.p, p[2], (int *)&params);
-    Helper004031D0((int)params, &len);
+    /* B20R89: both helper calls via a forceinline wrapper
+       taking amx by value and len by reference (orig 130B:
+       push ecx len slot at +0x3, lea eax,[ebp-4] for &len,
+       mov eax,[ebp-4] reload, lea esp,[ebp-0x10] plus
+       mov esp,ebp epilogue; const aggregate amx B20R88
+       still zero-gain, len coalesces into the dead amx
+       home [ebp+8] for obj 127).  Every prior dose changed
+       only the len home kind or the amx home kind in this
+       frame.  In the wrapper frame amx and the len
+       reference are both parameters whose ranges overlap
+       across the GetAddr call, so after inlining len
+       should keep its own [ebp-4] slot instead of reusing
+       [ebp+8], restoring push ecx and the -0x10 frame.
+       params by reference keeps lea eax,[ebp+0xc] and the
+       mov ecx,[ebp+0xc] reload; p by value keeps ebx and
+       ecx=[ebx+8].  StrLen-only functor forms B20R24-26
+       never carried amx into the same inline frame. */
+    struct SGet00471C40 {
+        static __forceinline void Run(const SAmx00471C40 amx,
+                                      int *p, int *&params,
+                                      int &len)
+        {
+            Helper00403100(amx.p, p[2], (int *)&params);
+            Helper004031D0((int)params, &len);
+        }
+    };
+    SGet00471C40::Run(amx, p, params, len);
     /* B20R87: explicit goto fail/done shape under the
        current aggregate-amx + align-len + register-p
        shape (nested if/else cross-jump in all recent

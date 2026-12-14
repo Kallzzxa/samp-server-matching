@@ -1405,7 +1405,7 @@ void CUnk0045D840::Wrap()
            (non-volatile, cf. pre-R39 volatile cnt) cnt
            mirrors edx->edi->ebx birth succession. Same
            checks/values/order. */
-        if (!e->m_0) { int cnt = e->m_4; i = 0; if (cnt + 1 > 0) {
+        if (!e->m_0) { register int cnt = e->m_4; /* B20R89: register cnt, coordinator fill-in (orig 251; R87 plain cnt born before i, orig mov edx,[esi+4], xor edi,edi, inc edx, test edx -- cnt is edx claimant born ahead of i edi and pp ebx. Register hint on cnt untried in flattened else-if R88 context and may pin edx birth order. Confirm: edx cnt load before xor edi, size toward 251; refute: cnt slot or order unchanged) */ i = 0; if (cnt + 1 > 0) {
             /* B20R56: plain for rotation, explicit guard
                dropped (obj 245 vs orig 251; R54 guard+for
                and R55 pointer-arith inert). Orig inner is
@@ -2362,7 +2362,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        (self/l/i/s) hoisted loads between the entry
        pushes, a late-born out alias was never tried.
        Semantics identical. */
-    int n = len - 2; /* B20R88: named outLen born before o alias (orig lea eax,[ebp-2] at 0x463ce0 precedes mov ebp,out at 0x463ce3, eax kept for lea ecx,[eax+esi+1] and mov [ebp],eax after pushes; named outLen only tried with pre-call store, folded store R85 only unnamed) */
+    register int n = len - 2; /* B20R89: register n claimant, coordinator fill-in (orig 254; R88 named plain n born before o alias, orig lea eax,[ebp-2] kept in eax for lea ecx,[eax+esi+1] and the delayed store. Register hint on n untried and may pin eax residence across o birth. Confirm: lea eax kept, no n slot, size toward 254; refute: n spills or size unchanged) */ /* B20R88: named outLen born before o alias (orig lea eax,[ebp-2] at 0x463ce0 precedes mov ebp,out at 0x463ce3, eax kept for lea ecx,[eax+esi+1] and mov [ebp],eax after pushes; named outLen only tried with pre-call store, folded store R85 only unnamed) */
     register int *o = out;
     /* R85W35: *out store folded into the call argument (outLen local + pre-call store in all prior doses; orig lea eax,[ebp-2] / lea ecx,[eax+esi+1] push / lea edx,[edi+1] push / lea ecx,ctx / mov [ebp],eax store only after the arg pushes, eax kept as outLen). Assignment-as-argument keeps the value in eax for the lea and lets the store schedule after the pushes as orig; tail *out reload unchanged. */
     ctx.Method0044E170(src + 1, (*o = n) + pad + 1);

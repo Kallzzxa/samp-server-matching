@@ -170,7 +170,26 @@ struct RakNetStatistics {
     unsigned int sequencedMessagesOutOfOrder;       // 0xc8
     unsigned int sequencedMessagesInOrder;          // 0xcc
     unsigned int orderedMessagesOutOfOrder;         // 0xd0
-    unsigned int orderedMessagesInOrder;            // 0xd4
+    /* B20R89: const on orderedMessagesInOrder. Asm:
+       sole cluster +0x380 orig mov edi,[esi+0x108]
+       (queue load, 0x44f490) BEFORE mov [esp+0x78],ecx
+       (reliableMessageDataBitsResent low spill) and
+       received-kbits fmul 0.001 at 0x44f49a; obj emits
+       spill first, queue load one slot late (R88 explicit
+       unsigned competitor, R87 const split field, R86
+       const staging arrays all inert). Const was dosed
+       on fields 0x30/0x50/0x90/0x98/0xc0/0xe0/0xe8/0x104/
+       0x108/0x110/0x118, s parameter and every FP local,
+       but never on this field -- next argument after
+       queue and split in reverse push order, its load
+       mov edi,[esi+0xd4] at 0x44f4eb immediately follows
+       push edi (split) at 0x44f4ea, nearest untried load
+       node to the swap after R87. Qualifier flags are
+       proven scheduler tie-break input here (B18R14).
+       Read-only in TU; load/push/vararg slot bit-
+       identical, size should stay 2341 = orig. Risk:
+       flag canonicalizes (cluster unchanged). */
+    const unsigned int orderedMessagesInOrder;      // 0xd4
     unsigned int packetsReceivedGood;               // 0xd8
     unsigned int packetsReceivedBad;                // 0xdc
     /* B20R49: const on actualBitsReceived field. Asm: sole cluster

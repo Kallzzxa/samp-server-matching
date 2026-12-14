@@ -285,7 +285,7 @@ int Func00479F10(void *amx, int *params)
        than a prior declaration statement; dest
        back to plain int* (union/fastcall wrapper
        claimants R57/R59 removed). Semantics same. */
-    if (CElemW49 *elem =
+    if (CElemW49 * const elem = /* B20R89: const elem pointer in condition (orig mov esi,eax elem/test esi, GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest push eax/ecx/edx, add esi,0xd name, size 95; obj rotated edx/eax/ecx R21-R88 incl. register elem R22 era, const params twin-only). Write-once esi claimant untried; reseeds colouring priority vs addr/amx/&dest aiming ecx/edx/eax. Confirm: rotation flips, size 95; refute: same rotation. Semantics identical. */
             g_004FC444->Method00496EE0(params[1])) {
         /* B20R50: asm evidence: orig has exactly one
            frame slot (push ecx at entry) and GetAddr
@@ -564,7 +564,7 @@ int Func00479F70(void * const amx, int * const params) /* B20R86: top-level cons
        seats eax, addr ecx, amx edx as orig. Confirm: 4 rotated
        bytes flip to ecx/edx/eax, size 98; refute: same rotation.
        Semantics identical. */
-    if (CElemW49 *elem =
+    if (CElemW49 * const elem = /* B20R89: const elem in condition (plain elem in every dose; const params R86/operator holder R87/helper-return dest R88 kept, obj rotated edx/eax/ecx vs orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, size 98). Write-once esi claimant reseeds colouring vs addr/amx/dest aiming ecx/edx/eax, twin 479f10 same axis this round. Confirm flip size 98; refute same rotation. Coordinator dose, worker 429. */
             g_004FC444->Method00496F20(params[1])) {
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
@@ -899,7 +899,7 @@ int Func0047A120(void *amx, int *params)
        so g seats eax (a1) and pool ecx as orig, slot
        eax tested in place. Confirm: obj 263 a1 at +0xe;
        refute: still 264/8b0d. Semantics identical. */
-    unsigned short id = (unsigned short)params[1];
+    const unsigned short id = (unsigned short)params[1]; /* B20R89: const id local (plain id since named-id dose; const pool R87/helper-return g R88 kept, obj 264 8b0d vs orig 263 a1 mov eax,ds:g/mov ecx,[eax+0xc] pool, ax id cmp ax,2000). Write-once id claimant reseeds entry colouring so g seats eax and pool ecx. Confirm 263 a1; refute 264. Coordinator dose, worker 429. */
     /* B20R87: const pool local (asm 0x47a12e mov eax,ds:g a1/0x47a13a mov ecx,[eax+0xc] pool, ax id, cmp ax,2000, slot [ecx+edx*4+0x3f54]; obj 264=8b0d mov ecx,ds:g coalesced through direct/pool/reference/getter/register/volatile/template/chain R74-R86, pool never const). Write-once const pool distinct claimant seating g eax pool ecx. Confirm 263 a1 +0xe; refute 264. No signature change. */
     struct CNetGetW49 {
         static __forceinline CNetVehW49 *Get()

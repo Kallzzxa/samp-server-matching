@@ -1299,7 +1299,9 @@ bool CRakPeer::RunUpdateCycle()
             continue;
         }
 
-        if (remote->m_10.Method0045B270()) {
+        /* B20R89: narrow rel local, B270 test + entry Receive only (obj 4777 vs orig 4780, -3; R88 whole-loop rel removal overshot 4802 to 4777 and funclet 0x4b0ff7 lea ecx,[ebp-0x890] still uncredited). Partial reversal in a different shape: orig caches rel in ebx for exactly this span -- lea ebx,[edi+0x10] 0x458d1f, mov ecx,ebx for B270, ebx untouched across the timeout/logon/ping blocks, mov ecx,ebx at entry Receive 0x458e7d, then ebx is clobbered in dispatch and the tail Receive re-leas ecx,[edi+0x10]. The removed R88 rel served eleven sites through dispatch and evicted bytes; this two-site rel dies at the entry Receive, so it should restore only the ebx cache plus its frame-slot claim (targeting the missing +3 and the orig frame layout that seats the R88 sha aggregate at ebp-0x890, EH state 5) without dispatch register pressure. All other sites stay member form. */
+        CReliability *rel = &remote->m_10;
+        if (rel->Method0045B270()) {
             packet = Alloc0044FD50(1);
             packet->m_c = 8;
             packet->m_10[0] = 0x26;
@@ -1370,7 +1372,7 @@ bool CRakPeer::RunUpdateCycle()
          * the identical two sites, or label/goto
          * reshuffles alignment pads.  No units.csv
          * change. */
-        bits = remote->m_10.Method0045BE10(&data);
+        bits = rel->Method0045BE10(&data); /* B20R89: entry Receive via narrow rel, orig mov ecx,ebx 0x458e7d; tail Receive stays member form */
         while (bits > 0) {
             /* B20R40: plain bitSize snapshot serving
                only the three packet->m_c fills (obj

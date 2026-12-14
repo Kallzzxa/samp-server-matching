@@ -1497,7 +1497,8 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
 }
 
 /* R84: Pentium Pro scheduling for this Wrap only (orig loads z/x/y into ECX/EDX/EAX in that order, z pair, push 0/mov ecx,esi, x/y dest-grouped, m_3022/m_2cf9, call 484290; obj exact 166 but load/push scheduling still rotated through decl-order/volatile/comma/barrier/call-resequence R83 forms). Optimize x is the untried scheduling-model axis; restored after Wrap below. */
-#pragma optimize("x", on)
+/* B20R89: size-favour scheduling replaces optimize-x for this Wrap only (orig loads z/x/y into ECX/EDX/EAX in that order at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, x/y dest-grouped; obj exact 166 but load/push scheduling still rotated through barrier-free R87 and dest-grouped R88 on the optimize-x R84 base). Optimize s is the untried cost-model axis here (/O2 default is t; x was inert); restored after Wrap below. Confirm: 166 with orig load order/colors and push between pairs; refute: rotation persists. */
+#pragma optimize("s", on)
 void CUnk00487730::Wrap()
 {
     if (m_301b) {
@@ -2097,7 +2098,9 @@ struct CUnk00483AA0 {
    Mangling unchanged (?Wrap@@QAEXHE). */
 /* R84: Pentium Pro scheduling for this Wrap only (orig push pid/mov ecx,this/push id at both notify sites +0x94/+0xd1; obj pushes id/uid ahead of mov ecx, exact 224, through every pid/helper/comma/assignment/register/barrier-arg form and R83 local callee). Optimize x is the untried scheduling-model axis; restored after Wrap below so TU-mates unchanged. */
 /* R86: size-favor scheduling for this Wrap only (orig push pid/mov ecx,this/push id at both notify sites +0x94/+0xd1; obj pushes id/uid ahead of mov ecx, exact 224, optimize-x R84 inert and barrier-arg drop R85 did not reseat). Optimize s is the untried cost-model axis (/O2 default is t); restored after Wrap below so TU-mates unchanged. */
+/* B20R89: assume-no-aliasing added for this Wrap only (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94 and movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1; obj pushes id/uid ahead of mov ecx, exact 224, on optimize-s/register-id/fastcall-this+dummy/field-pid base, optimize-x R84 and optimize-s R86 inert). Aliasing model never changed for this unit: no-alias frees the pid field load and this-object copy from the intervening stack pushes, so push pid should seat ahead of mov ecx,this with push id/uid after. Restored by existing optimize("",on) after Wrap. */
 #pragma optimize("s", on)
+#pragma optimize("a", on)
 void CUnk00483AA0::Wrap(register int id, unsigned char flag)
 {
     // Round 9: pool/subA as references (orig mov ecx,ebp /
@@ -4775,6 +4778,8 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     case 1024:
         return 0xffff;
     default:
+        /* B20R89: assume scan bound in body branch (orig push ebx/esi only, push ebp/edi at +0x36 past scan/1024-return, movzx ebp,si after calloc; obj 209 vs orig 208, ebp at +0x1, on switch/s-last-but-one/idx-call-arg/optimize-s+no-alias base, optimize-x R86, optimize-s R87 and no-alias B20R88 inert). Switch only proves id!=1024 to the inliner, not id<1024 from the scan exit; the assume gives the tail helper that range fact with no code, which may reseat id=esi and shrink-wrap ebp/edi past the -1 return. */
+        __assume(id < 1024);
         AddAt00487E90(a, b, c, d, e, f, g, h, s, id); /* R85: s last-but-one */
         return id;
     }

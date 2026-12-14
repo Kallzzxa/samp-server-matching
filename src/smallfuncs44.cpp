@@ -537,7 +537,7 @@ void Func00497EF0(register CRpc44A *arg) /* B20R72: register hint on the arg par
        single-member aggregate live across bsIn/bsOut
        EH objects is a claimant class plain clone local
        never was. Semantics identical. */
-    CPoolLocal00497EF0 *pool =
+    CPoolLocal00497EF0 *const pool = /* B20R89: const-pointer pool (obj 1095 vs orig 1089, +6; plain clone pool R80, id enum R88, id16 plain R87 inert, pool constness never varied). Orig pool slot stored once, reloaded edi for reject-chain calls; a const-pointer claimant cannot coalesce with remote/id ranges and reseats frame/EH ordering ahead of reject chain, which may let suffixes cross-jump and drop +6. Semantics identical. */
         (CPoolLocal00497EF0 *)g_004FC43844A->m_8;
     struct SLocal00497EF0 { /* B20R82: named local struct type for the local pair (obj 1095 vs orig 1089, +6; R81 nameLen/b27 decl swap, R80 pw-elim, R79 remote register, R78 v38 enum, R77 member swap, R76 bare bytes all inert, and this pair was an anonymous struct untouched since Batch 10). Orig local pair sits at esp+0x28/0x2c ahead of max esp+0x34/v38 esp+0x38/pool esp+0x3c/bsOut esp+0x40 and the reject chain whose bytes cross-jump from dead slots esp+0x10/0x18/0x20 into one Write push tail; a named struct type is a distinct frame claimant class from the anonymous aggregate, which may reseat frame/EH ordering so the reject suffixes share as orig and remove the +6. Layout/semantics identical. CI confirms if size drops to 1089; refuted if still 1095. */
         int m_0;
@@ -861,7 +861,7 @@ void Func00498340(CRpc44A *arg) /* B20R73: drop register hint on arg (parent mis
     }
     bs.Read(f.buf, (unsigned char)f.len);
     f.buf[(unsigned char)f.len] = 0;
-    int id = g_0051C18C44A->V57(sender); /* B20R54: drop register hint on first V57 id (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax; id hint added R38 and kept through every later dose incl. pool hint-drop R52 inert, plain id on current clone/wrapper baseline never tried). Orig id is eax-only (cmp ax,1000/movzx eax,ax index), never a callee-saved claimant; removing its hint reseats allocator priority ahead of game/pid, may leave pool dead edi for game/filter and sender dead esi for pid. Semantics unchanged. */ /* B20R38: register hint on the first V57 id itself (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/push esi; hints were tried on game/pid/pool/filter/player/sender, id was always plain). Orig id is a short eax-only range feeding cmp ax,1000 and the pool index; hinting that claimant reseats allocator priority ahead of the game/pid pair, which may leave pool's dead edi for game/filter and sender's dead esi for pid. Semantics unchanged. */
+    enum EId00498340 { EId00498340_ }; EId00498340 id = (EId00498340)g_0051C18C44A->V57(sender); /* B20R89: id as local enum type (exact size, game/pid swap +0x19a; named f R88, filter clone-cast R87, gamemode clone R86 inert, id plain since hint-drop R54, id type class never varied). Orig sender esi dies into pid esi, pool edi into game edi; distinct enum claimant for early id range reseats head priority, may leave those seats orig-ordered. Ushort casts below unchanged, semantics identical, bs seat unchanged. */ /* B20R54: drop register hint on first V57 id (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax; id hint added R38 and kept through every later dose incl. pool hint-drop R52 inert, plain id on current clone/wrapper baseline never tried). Orig id is eax-only (cmp ax,1000/movzx eax,ax index), never a callee-saved claimant; removing its hint reseats allocator priority ahead of game/pid, may leave pool dead edi for game/filter and sender dead esi for pid. Semantics unchanged. */ /* B20R38: register hint on the first V57 id itself (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/push esi; hints were tried on game/pid/pool/filter/player/sender, id was always plain). Orig id is a short eax-only range feeding cmp ax,1000 and the pool index; hinting that claimant reseats allocator priority ahead of the game/pid pair, which may leave pool's dead edi for game/filter and sender's dead esi for pid. Semantics unchanged. */
     if ((unsigned short)id >= 1000 || !pool->m_24de4[(unsigned short)id]) {
         return;
     }
@@ -1913,7 +1913,7 @@ void Func00499090(CRpc44A *arg) /* B20R80: drop register hint on arg (exact size
        dead ebx and tick/i in ebp; short-circuit order tick
        call, guard, then tick test unchanged, and m_4274 is
        still read only when the guard passes. */
-    if ((highest = (EHighest00499090)g_004FC43844A->Method004933A0(), /* B20R75: tick passed to Bad, see decl */ /* B20R48: enum highest cast, see decl */
+    if ((highest.v = (EHighest00499090)g_004FC43844A->Method004933A0(), /* B20R89: tick birth via direct highest.v assignment, bypassing SHighest operator= at the tick call (exact size, id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax id/cmp bx,1000/mov ebp,eax tick, loop xor ebp/inc ebp; R88 bypassed operator= only at the m_30d50 reload and was inert, tick birth itself always went through the inlined assignment operator). Orig tick is a plain mov ebp,eax claimant born between the id cmp and the guard tests; dropping the operator claimant at that birth reseats allocator priority there, which may seat tick/i in ebp leaving sender dead ebx for id. Stored value and comma/guard order identical. CI confirms if the four reg bytes flip at exact size; refuted if diffs unchanged. */ /* B20R75: tick passed to Bad, see decl */ /* B20R48: enum highest cast, see decl */
          guard44.Bad(pool, (CIdGuard44A::EId00499090&)u44.id, highest))) { /* B20R29: m_4274 tick array accessed via raw long* base+index arithmetic (0x4274/4=0x109d) instead of struct member array (exact size, id/tick-i reg bytes swapped; guard-helper/union/type/hint axes inert, pool access path always member form). Scaled-index addressing through a differently-typed view changes load/store scheduling around the guard, which may seat id in sender's dead ebx and tick/i in ebp; same address/width, semantics identical. */
         return;
     }
@@ -4254,8 +4254,7 @@ void *Func004A103544C(void *p, unsigned int size)
            identical. */
         struct SResult2004A1035 { void *v; __forceinline operator void *() const { return v; } __forceinline SResult2004A1035 &operator=(void *x) { v = x; return *this; } }; SResult2004A1035 result2; /* B20R88: else-loop result2 as single-member struct-wrapper claimant (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, else region 2 short; register/int/init-at-decl/enum/plain-void* claimants R76-R84, do-while R81, conditional-assign R83, compound-while R86 and goto-label R87 all inert). Orig else head xor eax,eax 0x4a11a6 before cmp esi,-0x20/ja, tail cmp eax,ebx 0x4a11c3: scalar result2 lets VC7.1 prove result2==0 on the ja path and fold that xor; a struct-wrapper live range with inlined assignment/conversion operators is a distinct claimant class that may force the explicit xor eax,eax at the head (+2, jz disp 0x58, main body exact, remaining delta the in-body __finally tail). Zeroing, HeapReAlloc store, null test and return value identical via the operators. Refuted if prefix breaks before +0x14e or size/disp unchanged. */
     elseLoop44C: /* B20R87: else loop as explicit goto-label loop, compound condition moved to a goto at the tail (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, else region 2 short; result2 claimant/decl doses R76-R85, conditional else-assign R83, do-while R81 and compound do-while R86 all inert). Orig else head xor eax,eax 0x4a11a6 before cmp esi,-0x20/ja, tail cmp eax,ebx/jnz epilogue, cmp [newmode],ebx/jz, call _callnewh/test/jnz 0x4a11a6: result2=0 is materialised at the loop head on both entry and back edge. Structured loop forms let VC7.1 prove result2==0 on the ja path and fold that xor; an unstructured label back-edge may force the explicit xor eax,eax at the head (+2, jz disp 0x58, main body exact, remaining delta the in-body __finally tail). Short-circuit order, size=1 fixup and return value identical. */
-            result2 = 0;
-            if (size <= 0xffffffe0) {
+            if ((result2 = 0, size <= 0xffffffe0)) { /* B20R89: else-loop result2 zeroing moved inside the size-test condition as comma operand (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, else region 2 short; wrapper claimant R88, goto-label loop R87, compound-while R86 and all result2 claimant/decl doses R76-R85 inert with zeroing as a standalone statement). Orig else head is xor eax,eax at 0x4a11a6 before cmp esi,-0x20/ja, tail cmp eax,ebx; a standalone result2=0 lets VC7.1 prove result2==0 on the ja path and fold that xor, but zeroing as part of the condition evaluation is a distinct scheduling claimant at the head that may force the explicit xor eax,eax before the cmp (+2, jz disp 0x58, main body exact, remaining delta the in-body __finally tail). Zeroing still happens every iteration before the test, HeapReAlloc store, null test and return identical. Refuted if prefix breaks before +0x14e or size/disp unchanged. */
                 if (!size) {
                     size = 1;
                 }
@@ -4337,8 +4336,9 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     // once the funclet shrank).
     volatile int wlenHome; /* R85: volatile wlen home slot -0x38 (R84 chained stores kept; orig !single edge reloads mov esi,[ebp-0x38] at 0x4af6f0 before the second single test, but in source that load is dead -- wlen is immediately overwritten by the MB2WC size query -- so plain wlenHome lets VC7.1 eliminate the reload; volatile forces the load in place, chained home stores and handler mov esi,[ebp-0x38] restore unchanged, pwHome B20R81 precedent) */
     register int wlen;
-    char *result;
-    result = 0;
+    char *volatile resultHome; /* B20R89: result split register + volatile home slot -0x34 (obj 457 = orig span incl. 23B handler, seh-tail crosses +0x1b0; pwHome/wlenHome/single/allocFlag volatile homes R81/R85/R87/R88 kept, result was last plain slot local besides savedLen). Orig result=eax plus home: mov [ebp-0x34],edi entry, mov eax,[dst] / mov [ebp-0x34],eax, alloc mov [ebp-0x34],eax / cmp eax,edi / push eax to WC2MB, converted-fail push [ebp-0x34] to free / mov [ebp-0x34],edi, return mov eax,[ebp-0x34]. Plain result may cache or drop home stores beside handler; split forces chained home stores, register alloc cmp and WC2MB push, memory free push and return reload. Declaration position keeps slot -0x34, frame unchanged, semantics identical. Refuted if obj unchanged or grows past 457. */
+    register char *result;
+    resultHome = result = 0;
     allocFlag = 0;
     int srcLen = *len;
     savedLen = srcLen;
@@ -4438,7 +4438,7 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     if (dst) {
         if (!Import004B205844D(cpDst, 0, pw, wlen, dst, dstlen, 0, 0))
             goto cleanup;
-        result = dst;
+        resultHome = result = dst; /* B20R89: orig mov eax,[dst] / mov [ebp-0x34],eax */
         goto cleanup;
     }
     if (!single) {
@@ -4446,7 +4446,7 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
         if (!wlen)
             goto cleanup;
     }
-    result = (char *)Helper004A1F7C44D(1, wlen);
+    resultHome = result = (char *)Helper004A1F7C44D(1, wlen); /* B20R89: orig mov [ebp-0x34],eax / cmp eax,edi, push eax below */
     if (!result)
         goto cleanup;
     {
@@ -4455,8 +4455,8 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
         int converted;
         if (!(converted = Import004B205844D(cpDst, 0, pw, wlen,
                                             result, wlen, 0, 0))) {
-            Helper0049F66644D(result);
-            result = 0;
+            Helper0049F66644D(resultHome); /* B20R89: orig push [ebp-0x34] to free */
+            resultHome = result = 0; /* B20R89: orig mov [ebp-0x34],edi */
             goto cleanup;
         }
         if (savedLen != -1)
@@ -4491,7 +4491,7 @@ cpEqual44D:
 cleanup:
     if (allocFlag)
         Helper0049F66644D(pw);
-    return result;
+    return resultHome; /* B20R89: orig mov eax,[ebp-0x34] return reload */
 }
 #pragma strict_gs_check(pop)
 #pragma optimize("s", on)
@@ -4838,7 +4838,7 @@ handlerTest:
                 if (i >= g_004EC83C44D + g_004EC83844D)
                     break;
                 ptd->m_54[i * 3 + 2] = 0; // B20R11F: orig mov [esi+edx*4+8],ecx
-                i++;
+                iHome = ++i; /* B20R89: per-iteration i home store (obj 377 vs orig 356, +21 funclet wall; guard/noinline/noreturn/handler/ptdHome/iHome/saved-volatile doses R82-R88 kept). Orig loop tail inc eax / jmp 0x4afe0c re-enters at mov [ebp-0x28],eax, so home store repeats every iteration, not only chained init R87; source i++ was register-only after init. Volatile iHome assignment forces mov [ebp-0x28],eax at loop tail before bound retest, i stays eax, slot/frame unchanged, semantics identical since iHome write-only. Refuted if obj unchanged or grows past 377. */
             }
         } else {
             *slot = (CSigHandler44D)0; // B20R11F: orig mov [esi],ecx
@@ -4961,7 +4961,7 @@ int Func004AC85344D(int type, const char *src, int len,
            forced, allowance class, stop dosing here. */
         unsigned short *volatile pwHome; /* R85 w92: pointer-typed volatile pwHome (obj +29 in-body __except funclet, frame 0x20 vs orig 0x1c; R84 volatile-int pwHome kept the store but not the type). Orig home store mov [ebp-0x2c],esi stores the pw pointer itself; convertcp twin in this file uses exactly unsigned short *volatile pwHome. An int home forces a pointer-to-int conversion claimant beside the funclet; pointer type mirrors orig/twin. Semantics identical. */
         volatile int wlenHome; /* B20R87: volatile wlen home + handler restore below (obj 450 vs orig 421, +29 funclet wall, frame 0x20 vs orig 0x1c; pw/wlen splits R76/R77, pwHome volatile R85, probeState register R86 kept, wlenHome plain write-only since R77). Orig handler gap ends mov edi,[ebp-0x28] at 0x4ac93d after xor esi,esi/or state -- wlen restored from its home slot; source handler had no counterpart and write-only plain wlenHome lets VC7.1 drop the home store / invent a separate EH home for edi, plausibly the extra frame slot. Volatile home (convertcp twin R85) + explicit restore (twin R86, never applied here) forces store+load at orig positions. Semantics identical. */
-        int result;
+        volatile int result; /* B20R89: volatile result slot (obj 450 vs orig 421, +29 funclet wall, frame 0x20 vs orig 0x1c; pwHome/wlenHome/allocFlag volatile R85/R87/R88 kept, result last plain slot local in wide block). Orig result is pure memory slot stored/tested/returned, never register-cached across the except funclet; plain result may cache or force EH home-sync beside funclet. Volatile forces slot form, order/frame unchanged, semantics identical. Refuted if unchanged or grows. */
         volatile int allocFlag; /* B20R88: volatile allocFlag slot (obj 450 vs orig 421, +29 funclet wall, frame 0x20 vs orig 0x1c; plain since B20R80, never volatile; pwHome R85/wlenHome B20R87 kept). Orig allocFlag is pure memory [ebp-0x20]: mov [ebp-0x20],esi at 0x4ac8c0, mov [ebp-0x20],1 at 0x4ac955, cmp [ebp-0x20],0 at 0x4ac984, never register-cached though live across the __try; plain int may cache it or force an EH home-sync beside the funclet. Volatile forces the slot form; slot order/frame unchanged, semantics identical. Refuted if obj unchanged or grows past 450. */
         register unsigned short *pw; /* B20R76: see above */
         /* B20R77: wlen split out of fr into a register
@@ -5230,7 +5230,7 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         // result=edi plus slot [ebp-0x2c] stored at
         // both assignments; plain result stayed in a
         // register beside the three funclets, +55).
-        int resultHome;
+        volatile int resultHome; /* B20R89: volatile resultHome (obj ~954 vs orig 902, funclet wall; volatile wlenHome R88, volatile buf R87, volatile pw1/pw2 R86, result split R79 kept, resultHome plain since R80). Orig resultHome is a write-only home slot [ebp-0x2c]: xor edi/mov [ebp-0x2c],edi at init, mov edi,eax/mov [ebp-0x2c],edi after LCMapStringW, never read in the body -- only an __except handler reloads edi from it. A plain write-only local can be eliminated or denied its own slot beside the three __except(1) funclets; volatile forces both orig home stores. Slot order unchanged, semantics identical. Refuted if size unchanged or grows. */
         register int result; /* R79: result split into register local + rv.result home slot (obj ~954 vs orig 902, funclet wall; wlen split R78, mlen register R76 kept, result was always slot-only via rv). Orig result=edi + home [ebp-0x2c]: xor edi/mov [-0x2c],edi, mov edi,eax/mov [-0x2c],edi/cmp edi,ebx, cmp edi,[dstlen], lea eax,[edi+edi] alloca, push edi both calls, final mov edi,eax no home store, mov eax,edi at cleanup. Home stores only at init/first assignment below; reads, final assignment and return use the register. Semantics unchanged. */
         unsigned short *volatile pw2; /* R86: volatile pw2/pw1 (obj ~954 vs orig 902, funclet wall; plain locals since R80 aggregate elimination, volatile buf2Home R83 ansi-only). Orig pw1/pw2 are pure slot locals [ebp-0x1c]/[ebp-0x20]: cmp [slot],ebx and push [slot] at every call, never a register copy beside the three __except(1) handlers. Volatile pointer forces that slot form and drops any register claimant/home-sync. Slot order unchanged. */
         unsigned short *volatile pw1;
@@ -5733,7 +5733,7 @@ manual:
        the reload. Semantics identical. */
     /* B20R87: tmManual born inside the loop, see below */
     while (*fv.format) {
-        CTm44D *tmManual = tm; /* B20R87: tm alias born at loop head (orig mov ebx,[ebp+0x10] at manual entry 0x4a2e79 and loop head 0x4a2e8d every iteration, before cmp [edi],0 at 0x4a2e90; case-'t' cmp dword [ebx+8],0xb at 0x4a3056 with no param reload). R83 alias born before the loop dropped that per-iteration reload; volatile tm param read inside the loop cannot be hoisted, mirroring orig ebx reload traffic in the manual-loop excess. Semantics identical: tm value never changes, only case-'t' reads tmManual->m_8. */
+        register CTm44D *tmManual = tm; /* B20R89: register tmManual alias (manual-loop excess, prefix exact to +0x158; register count/out R88, plain tmManual born in loop R87 kept, hint on alias never tried). Orig ebx reloads tm at loop head 0x4a2e8d and case-t reads [ebx+8] with no param reload; hinting the per-iteration alias should seat ebx as orig instead of a caller-saved temp plus reload traffic. Semantics identical. */ /* B20R87: tm alias born at loop head (orig mov ebx,[ebp+0x10] at manual entry 0x4a2e79 and loop head 0x4a2e8d every iteration, before cmp [edi],0 at 0x4a2e90; case-'t' cmp dword [ebx+8],0xb at 0x4a3056 with no param reload). R83 alias born before the loop dropped that per-iteration reload; volatile tm param read inside the loop cannot be hoisted, mirroring orig ebx reload traffic in the manual-loop excess. Semantics identical: tm value never changes, only case-'t' reads tmManual->m_8. */
         if (!*count)
             return 1;
         // Batch 17 R3: orig code is a byte slot at [ebp-0x19]
@@ -6433,14 +6433,25 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
             pd = savedPd;
             p--;
             goto finish;
-        case 10:
-            p--;
-            savedPd = pd;
-            goto finish;
         case 11:             // bare exponent sign
             if (!a20) {
-                state = 10;
+                /* B20R89: state-10 eliminated, direct finish
+                   (obj 1029 vs orig 1028, +1; volatile retval
+                   R88, register lim24 R87, no-c-init R85 kept,
+                   case-10 form never dosed). Orig never
+                   dispatches state 10 through the table: the
+                   case-11 no-a20 arm is push 0xa/pop eax/dec
+                   edi falling into cmp eax,0xa at 0x4addfc,
+                   then jmp 0x4add76 (mov [savedPd],esi, finish
+                   with edi back on the sign char) -- no extra
+                   c load. Source case 10 consumed one more
+                   char (c=*p++ then p--) and kept a dead
+                   dispatch arm; direct p--/savedPd/goto finish
+                   mirrors orig endptr and drops that arm.
+                   Switch still spans 0..11, table size same. */
                 p--;
+                savedPd = pd;
+                goto finish;
             } else {
                 // R75 w88: case-11 tail as switch(c) (obj 1029
                 // vs orig 1028, +1; orig movsx eax,bl/sub 0x2b/

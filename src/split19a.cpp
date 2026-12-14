@@ -589,7 +589,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                    Semantics identical: b[diff]==s[b-sub]. */
                 /* B20R88: register diff edi claimant (orig push edi delayed 0x468c8b, edi=esi-ebp 0x468cdb after peel, inner mov al,[edi+ecx] 0x468cea; ca/c/b/cb/s/sub all named/hinted, R87 named diff plain, hint never on offset). Seats edi=diff final claimant. */
                 register int diff = s - sub;
-                unsigned char cb; /* R85: unsigned char cb (orig mov dl,[ecx+1]/test dl/je found, push edx raw for helper(cb) at 468cf3, byte compares only; signed char cb through R80-R84 scope/condition doses may force sign-extension claimant vs ca unsigned char -- type axis after R84 scope dose, semantics identical) */
+                register unsigned char cb; /* B20R89: register cb (obj 154 vs orig 152, push esi vs orig ebx; register diff R88, named diff R87, goto ret0 R76 kept, cb scope/condition/type doses R80-R85, hint never tried). Orig dl=cb preload/test/push edx in inner loop while ebx=ca pushes first; hinting cb as a byte claimant beside register ca reseats inner-loop priority, which may seat ebx=ca first and drop excess shuffle. Semantics identical. */ /* R85: unsigned char cb (orig mov dl,[ecx+1]/test dl/je found, push edx raw for helper(cb) at 468cf3, byte compares only; signed char cb through R80-R84 scope/condition doses may force sign-extension claimant vs ca unsigned char -- type axis after R84 scope dose, semantics identical) */
                 for (;;) {
                     /* R81: cb = *++b (orig 468ce0: mov
                        dl,[ecx+1] / inc ecx / test dl /

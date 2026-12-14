@@ -439,7 +439,22 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                reload, mirrors orig. Confirm 4 diff bytes
                +0xcf/+0xd5/+0xdc/+0xe2 clear size 360. */
             /* B20R88: volatile reference alias hModule (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx plain alias R86+direct assigns R87; captures/temps/register/chain R72-R84 inert). Orig reloads [esi] fresh before each Amx GetProcAddress, stores from eax. Volatile pointee makes each reload observable, own live range, reseating edx/eax. Volatile reads only arg casts old 345B R39, never volatile alias here. */
-            HMODULE volatile &hAmxModule = pPluginData->hModule;
+            /* B20R89: two separate volatile hModule
+               aliases, one born before each Amx
+               resolution (exact 360; Amx reload seats
+               orig edx/eax 0x46a69e/0x46a6ab vs obj
+               eax/ecx through R88 single reused volatile
+               alias; captures/temps/register/chain/plain
+               alias R72-R87 inert). Orig reloads [esi]
+               fresh before each push name/push reg/call
+               edi, stores from eax, no identity shared
+               across the pair. A reused alias gives both
+               reloads one allocator identity; distinct
+               per-call aliases mirror the fresh reloads
+               and should reseat edx then eax. Confirm
+               4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear,
+               size stays 360. Refute seats unchanged. */
+            HMODULE volatile &hAmxLoadModule = pPluginData->hModule;
             /* B20R72: capture AmxLoad result in a local
                (first diff +0xcf, reg byte of the hModule
                reload). Orig 0x46a69e: mov edx,[esi] /
@@ -600,9 +615,10 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                +0xdc/+0xe2 clear, size stays 360. Refute:
                seats unchanged or size moves. */
             pPluginData->AmxLoad =
-                (AmxLoad_t)GetProcAddress(hAmxModule, "AmxLoad");
+                (AmxLoad_t)GetProcAddress(hAmxLoadModule, "AmxLoad");
+            HMODULE volatile &hAmxUnloadModule = pPluginData->hModule;
             pPluginData->AmxUnload =
-                (AmxUnload_t)GetProcAddress(hAmxModule, "AmxUnload");
+                (AmxUnload_t)GetProcAddress(hAmxUnloadModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig
                0x46a6ba/0x46a6c1/0x46a6e0: imm mov dword

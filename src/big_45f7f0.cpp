@@ -594,6 +594,25 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     m_3c0++;
     m_3c8 += (__int64)(length * 8);
 
+    /* B20R89: time declared before bs, assigned after
+       its ctor (obj 2614 vs orig 2613, +1, frame
+       0x15c vs orig 0x154 with bs and ackRanges +8).
+       Orig frame map has time at [esp+0x18] and
+       ackRanges at [esp+0x20], both below bs at
+       [esp+0x50], with EH states 0 for bs then 1 for
+       ackRanges and the GetTimeUS call between the
+       two ctors. Declaring bs first lets its 0x114
+       slot claim drive the +8 shift of everything
+       declared after it; claiming the 8-byte time
+       slot first, while keeping construction and
+       call order exactly bs ctor, GetTimeUS,
+       ackRanges ctor, targets the orig slot order
+       and frame 0x154 without changing EH state
+       order or cleanup sequence. Untried placement:
+       prior doses moved top scalars and scoped
+       locals, never the time declaration relative
+       to the destructible locals. */
+    __int64 time;
     CBit0045F7F0 bs((char *)data, (unsigned int)length, 0);
     // R7: R6 volatile time overshot (2611 -> 2643) and orig
     // does keep time.hi in ebx (0x45f923 mov ebx,edx; pushed as
@@ -601,7 +620,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // only after ebx is clobbered (plugin addr copy 0x45fc36,
     // hole head/diff 0x45fd4c/0x45fd6f, reload 0x45fe00). Plain
     // __int64 restored.
-    __int64 time = Func0044E970();
+    time = Func0044E970();
     CRangeList0045F7F0 ackRanges;
 
     bs.ReadBit(&hasAcks);

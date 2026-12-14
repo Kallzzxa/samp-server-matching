@@ -615,7 +615,23 @@ int Func004732A0(void *amx, int *params)
            plain local for the fst/fcomp/fld adjust.
            Decl order ang-then-cell keeps ang in the
            lower slot, cell above, as orig. */
-        float ang; /* R85: ang declared before frame (R84 plain-local-below-cell hybrid; decl order frame,ang never swapped in plain-local form); orig homes ang [esp+4] below cell [esp+8] with fst/fcomp/fld reload adjust and per-arm volatile cell reloads -- ang-first birth changes frame-slot claimant order so ang takes the lower home while cell stays memory-resident above it. Same values/order. */
+        /* B20R89: ang declared inside the angle branch
+           below, not beside cell, with the final store
+           and return 1 also inside that branch (orig
+           237 bytes; R84-R88 plain ang beside volatile
+           cell, decl order swapped both ways, still
+           mismatched). Orig touches the angle slot
+           [esp+4] only in the angle arm and gives that
+           arm its own store+return epilogue at
+           0x473372, separate from the zero arm at
+           0x473314; there is no shared-tail store after
+           an if/else. Branch-local ang ends its
+           claimant liveness at the branch instead of
+           spanning the zero checks and zero arm, so
+           VC7.1 can seat it in the lower slot under
+           volatile cell [esp+8] with the per-arm cell
+           reloads intact. Semantics identical. */
+        /* R85: ang declared before frame (R84 plain-local-below-cell hybrid; decl order frame,ang never swapped in plain-local form); orig homes ang [esp+4] below cell [esp+8] with fst/fcomp/fld reload adjust and per-arm volatile cell reloads -- ang-first birth changes frame-slot claimant order so ang takes the lower home while cell stays memory-resident above it. Same values/order. */
         /* B20R49: explicit addr temp for the amx_GetAddr
            second argument (obj 241 vs orig 237, jae disp
            be vs c2: guard byte-exact, +4 excess in body;
@@ -1045,13 +1061,17 @@ int Func004732A0(void *amx, int *params)
                zero checks or the zero arm; final store
                reads frame.angle directly. */
             /* R84: ang plain local declared with frame */
-            ang = atan2(-veh->m_1c, veh->m_20) *
+            float ang = atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C; /* B20R80 cast-free */
             if (ang < g_004B2700) {
                 ang += g_004BB338;
             } else if (ang >= g_004BB338) {
                 ang -= g_004BB338;
             }
+            register int *out = cell;
+            register int bits = *(int *)&ang;
+            *out = bits;
+            return 1;
         } else {
             register int bits = *(int *)&veh->m_92; /* R81: m_92 bits in register temp before volatile cell reload; orig mov ecx,[esi+0x92] / mov edx,[esp+8] / mov [edx],ecx load order, direct store lets volatile cell load first */
             /* B20R87: named register out temp for the
@@ -1073,24 +1093,6 @@ int Func004732A0(void *amx, int *params)
             *out = bits;
             return 1;
         }
-        /* B20R82: register cell-pointer temp for the
-           angle-arm final store, loaded before the
-           angle bits (orig mov eax,[esp+8] / mov
-           ecx,[esp+4] / mov [eax],ecx, opposite order
-           to the zero arm's bits-first R81 form; the
-           bare fused assignment evaluates the RHS
-           bits load before the volatile cell reload). */
-        register int *out = cell;
-        /* R83: angle bits in own register temp after
-           the cell temp (orig mov eax,[esp+8] / mov
-           ecx,[esp+4] / mov [eax],ecx as three separate
-           moves; fused *out = *(int *)&frame.angle may
-           fold the bits load into the store operand).
-           Mirrors zero arm R81 bits temp, opposite
-           load order. Semantics identical. */
-        register int bits = *(int *)&ang;
-        *out = bits;
-        return 1;
     }
 }
 

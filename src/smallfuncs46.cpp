@@ -1223,8 +1223,8 @@ void Func0049CEA0(CPacket46 *packet)
        home forcing second slot. Confirm: s2 dtor lea esp+0x28c, sub esp,0x748, funclet
        leas on target; refute: name lands esp+0x288 or arrays reorder) */
     char name[0x108];
+    char auth[0x108]; /* B20R89: auth declared before gpci (orig 1646, frame slots name esp+0x2a8, gpci esp+0x3b0, auth esp+0x4b8; separate arrays R88 kept name/gpci/auth declaration order. VC7.1 frame allocation may be reverse-declaration for large arrays, so auth-before-gpci may seat slots in orig order. Same buffers/uses) */
     char gpci[0x108];
-    char auth[0x108];
     CBig46 big;
     // Round 7: no function-scope CStr46 locals.  Orig
     // copy-initializes s1/s2/s from the by-value return
@@ -2688,7 +2688,7 @@ int Func0049E480(unsigned int ip,
            drop that slot store/reload pair. */
         char *volatile bufI = (char *)Helper0049F654_46(frame.total);
         memcpy(bufI, dataCopy, 11);
-        char *ptrI = bufI + 11;
+        char *volatile ptrI = bufI + 11; /* B20R89: volatile ptrI in i-case (orig 1957, ptr homed in frame slot with reloads across memcpy calls; bufI made volatile R88, ptrI plain case local can ride a dead register across the memcpy sequence. Volatile ptrI forces orig slot homing/reload pattern. Same writes/order) */
         *ptrI++ = password; // B20R10
         *(unsigned short *)ptrI = (unsigned short)playersI;
         ptrI += 2;

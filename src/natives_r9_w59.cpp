@@ -387,9 +387,6 @@ int Func0047EDF0(void *amx, register int * const params) /* B20R87: const-qualif
            and R59 register playerid. Same value. */
         register unsigned short objectid =
             *(unsigned short *)&params[2];
-        if (objectid >= 2000) { /* B20R88: explicit objectid bound check before objPool load. Orig mov di,[edx+8]/cmp di,0x7d0/mov eax,[ecx+0x14] objPool/jae fail/re-cmp si,0x3e8 -- one di cmp with objPool load interleaved between cmp and jae; bound cmp currently only inside inlined GetPlayer after objPool decl. Explicit check at objectid birth mirrors orig check order, getter oid re-check CSEs away (objectid proven <2000), playerid re-cmp kept via fresh cast below. Same checks/values, return 0 merges to shared fail epilogue (no bs yet). Confirm: cmp di,0x7d0 then mov eax,[ecx+0x14] then jae, size 292; refute: duplicate cmp di, objPool load still after jae, or size moves */
-            return 0;
-        }
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
            against GetSlotState via named playerid;
@@ -415,6 +412,23 @@ int Func0047EDF0(void *amx, register int * const params) /* B20R87: const-qualif
            explicit eax claimant at its orig load point
            heads the getter index chain. Same pool/checks. */
         register CObjPoolW59 *objPool = net->m_14;
+        /* B20R89: R88 explicit objectid check moved
+           after objPool decl (orig 292B: mov di,[edx+8]/
+           cmp di,0x7d0/mov eax,[ecx+0x14] objPool/jae
+           fail/re-cmp si,0x3e8 -- objPool load sits
+           BETWEEN cmp and jae). R88 check-before-decl
+           bars hoisting the load above the return
+           branch; decl-then-explicit-check (getter oid
+           re-check still CSEd, fresh-cast si re-cmp
+           kept) frees VC7.1 scheduler to interleave
+           cmp/load/jae as orig. Net already derefed
+           for pool, load side-effect free, same checks
+           and return. Confirm: 66 81 ff d0 07 8b 41 14
+           0f 83 in that order, size 292; refute: load
+           before cmp or jae before load. */
+        if (objectid >= 2000) { /* B20R88: explicit objectid bound check before objPool load. Orig mov di,[edx+8]/cmp di,0x7d0/mov eax,[ecx+0x14] objPool/jae fail/re-cmp si,0x3e8 -- one di cmp with objPool load interleaved between cmp and jae; bound cmp currently only inside inlined GetPlayer after objPool decl. Explicit check at objectid birth mirrors orig check order, getter oid re-check CSEs away (objectid proven <2000), playerid re-cmp kept via fresh cast below. Same checks/values, return 0 merges to shared fail epilogue (no bs yet). Confirm: cmp di,0x7d0 then mov eax,[ecx+0x14] then jae, size 292; refute: duplicate cmp di, objPool load still after jae, or size moves */
+            return 0;
+        }
         /* B20R76: fresh cast (ushort)params[1] restored
            (R75 identity helper on live playerid proved
            the value equal and CSE'd away orig re-cmp
@@ -595,7 +609,7 @@ static __forceinline CObjW59 *GetObjectW59(CObjPoolW59 *pool,
 // locals before the float writes, orig hoists params[4..8]
 // into stack slots), sends to streamed-in players then to
 // the player; returns 0 on every path.
-int Func0047F7E0(void *amx, register int *params)
+int Func0047F7E0(void *amx, register int * const params) /* B20R89: const-qualified register params (twin EDF0 R87/F9D0 R86, never here: register params R43 only). Orig 481B: mov edx,[g] net before SEH pushes, mov ecx,[edx+0x14] objPool, mov esi,[esp+0x148] params retained unmodified whole function -- ax=[esi+4]/[esi+8] guards, xor+mov16 Write16 reloads, [esi+0xc..0x20] float hoists, xor edx/mov dx,[esi+8] and xor ecx/mov cx,[esi+8] Send reloads. Write-once esi claimant heads claim order ahead of register-const net/objPool/pool R84-R87, pinning edx net seating in SEH gap. Top-level const/register unmangled, same values/checks. Confirm: 8b1538c44f00 before 6aff, esi=params single load; refute: params spill/reload from frame or net seat swap persists */
     /* B20R43: register hint on params. Asm: esi=params
        sole callee-saved claimant, [esi+4]/[esi+8] guard
        and Write16 reloads, [esi+0xc..0x20] float hoists,
@@ -1377,7 +1391,7 @@ int Func0047F9D0(void *amx, register int * const params)
          seat a movzx claimant ahead of pool/player
          and shift Write8 al/ecx claim order; cast
          form mirrors matched twin. Same id/checks. */
-      if (register CPlayerW59 * const player =
+      if (register CPlayerW59 *player = /* B20R89: plain register condition player under const register params, coordinator fill-in (orig 230; R85 register player predates R86 const params, R87 added const player and R88 explicit cast, dl and eax Write8 seating persists. Dropping player const is the untried cell in this context and may reorder claimants so value seats al and temp ecx. Confirm: mov al byte reload, lea ecx temp; refute: seating unchanged) */
               g_004FC438->m_8->GetPlayer(
                   (unsigned short)params[1])) {
         /* B20R78: store via genuine byte lvalue,
@@ -1697,7 +1711,7 @@ int Func0047FAC0(void *amx, register int * const params)
        333); register hints tried on params (R44), net
        (R49), style/playerid (R56), never on pool, the
        retained eax claimant. Same value/checks. */
-    register CPlayerPoolW59 * const pool = net->m_8;
+    register CPlayerPoolW59 *pool = net->m_8; /* B20R89: plain register pool, const dropped, coordinator fill-in (orig 333, obj 335 class through R88 style-first setter; pool is eax claimant reloaded via net, const register pool since R81 beside const params R87 and const net. Dropping pool const alone is untried and may let bs and write temp homes seat as orig, store before ctor. Confirm: lea ecx bs, byte store before ctor, size 333; refute: size or order unchanged) */
     /* B20R36: style/playerid loaded before any check and
        one shared fail block via goto valid (see below).
        Asm: edx=[g] net, eax=[edx+8] pool, test eax, bl=

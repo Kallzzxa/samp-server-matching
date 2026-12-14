@@ -193,8 +193,27 @@ int Func00476E90(void *amx, int *params)
    params[3] interleave at 0x476f5b; b-d after sub
    load, je delayed past stores at 0x476f7f. */
 static __forceinline int __fastcall TrySetPreviewRotW39(
-    CPlayerW39 *player, int *params)
+    CSubW39 *sub, int *params)
 {
+    /* B20R89: helper takes sub directly, not player
+       (orig 176; R82-R88 helper took player and
+       loaded sub inside, after the float decls).
+       Orig ecx chain ends at sub: ecx=player load
+       0x476f54, eax=params[3], ecx=[ecx+0x2d4b] sub
+       at 0x476f5e, test ecx, a-d frame stores,
+       sub-null je delayed to 0x476f7f, ecx=sub
+       thiscall at 0x476faa; player is dead the
+       instant sub loads and params stays edx.
+       __fastcall sub=ecx / params=edx makes sub
+       the helper's first claimant, seated before
+       the float frame locals exist, exactly the
+       orig coloring; caller evaluates
+       player->m_2d4b as the argument so the sub
+       load still precedes every frame store.
+       Confirm: mov ecx,[ecx+0x2d4b] + test before
+       stores, je past stores, size 176; refute:
+       same diff (arg identity inert inlined) or
+       stores sink ahead of the sub load. */
     /* R86: sub load first, then all four float
        locals, then if(sub) -- the matched twin
        0x00476430 (w35) scope shape (pool load,
@@ -226,7 +245,6 @@ static __forceinline int __fastcall TrySetPreviewRotW39(
     float b;
     float c;
     float d;
-    CSubW39 *sub = player->m_2d4b;
     a = *(float *)&params[3];
     b = *(float *)&params[4];
     c = *(float *)&params[5];
@@ -629,7 +647,8 @@ int Func00476F10(void *amx, int *params)
                    loads. a-before-sub-load interleave
                    and R51 single-load id/td kept. Same
                    values/order/semantics, bit-exact. */
-                if (TrySetPreviewRotW39(player, params)) {
+                if (TrySetPreviewRotW39(player->m_2d4b,
+                                        params)) {
                     return 1;
                 }
                 /* B20R75: clone/forwarder removal in the

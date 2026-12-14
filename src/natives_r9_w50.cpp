@@ -941,7 +941,7 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
             /* B20R87: const tpool claimant (asm 0x47abe4 mov ax,[ebx+8]/cmp ax,1000/mov edx,ds:g 8b15/mov ecx,[edx+8] tpool; obj 425 vs orig 426 one a1 seat after register/volatile/decl-order/Send-via-net R84/bare scope R86, tpool never const). Const tpool claims ecx forcing volatile g temp edx 8b15. Confirm 426; refute 425. No signature change. */
             register CPlayerPoolW50 * const tpool =
                 (*(CNetW50 *volatile *)&g_004FC438)->m_8;
-            register CPlayerW50 *target =
+            register CPlayerW50 * const target = /* B20R89: const target claimant (asm target esi overwriting net temp at 0x47abfe, pos [esi+0x2cfd/2d01/2d05] reloaded for both teleports, write-once; obj 425 vs orig 426 = one a1 seat after const tpool R87 + const player R88 -- const tried on net/tpool/player, never on the esi target seat). Explicit const claim on the long-lived esi value reseeds allocator claim order so one g load takes its orig non-eax seat (8b35/8b15/8b0d) instead of a1. Confirm: obj 426; refute: still 425. Mangling unchanged. */
                 ((CPlayerPoolW50Neg *)tpool)->GetPlayer(tid);
             player->Method00486620(target->m_2cfd,
                                    target->m_2d01,
@@ -1015,7 +1015,7 @@ struct CPlayerPoolW50Team {
     }
 };
 
-int Func0047AD00(void *amx, int *params) /* B20R41: register params claimant, continuing R40 direction (asm mov edx,ds:g 8b15 / mov ecx,[edx+8] pool-null test / push esi / mov esi,params / ax guard / push ebx / push edi dying clone idx/e / pop edi / test ebx / pop ebx / getter via retained ecx; R40 single register net moved obj -5 to -4, remaining -4 = missing push/pop ebx+edi pair, params esi was the unhinted claimant whose pressure forces clone temps to ebx/edi) */
+int Func0047AD00(void *amx, int * const params) /* B20R89: top-level const params home (orig push esi/mov esi,[esp+0x134] params, ax=[esi+4] retained, team cl=[esi+8], Write16 dx=[esi+4], size 289; obj ~290 R81-R88 const net/register player/guard-lvalue/register team/bare-scope inert). Const claimant on params itself untried here (register params R41 era only); write-once esi home reseeds colouring of net edx/pool ecx/clone ebx-edi, aiming drop the +1. Mangling unchanged. Confirm: obj 289 dtor +0xe9; refute: still 290. */ /* B20R41: register params claimant, continuing R40 direction (asm mov edx,ds:g 8b15 / mov ecx,[edx+8] pool-null test / push esi / mov esi,params / ax guard / push ebx / push edi dying clone idx/e / pop edi / test ebx / pop ebx / getter via retained ecx; R40 single register net moved obj -5 to -4, remaining -4 = missing push/pop ebx+edi pair, params esi was the unhinted claimant whose pressure forces clone temps to ebx/edi) */
 {
     /* B20R32: orig-asm reconstruction, clean nested form.
        Orig: edx=ds:g before SEH pushes, pool ecx=[edx+8]

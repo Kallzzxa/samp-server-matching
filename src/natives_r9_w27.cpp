@@ -352,7 +352,25 @@ int Func00474B40(void *amx, int *params)
            loop bounds, signedness and body unchanged.
            Semantics identical. */
         for (i = 0; i <= highest; i++) {
-            if (ppool->GetSlotState((unsigned short)i)) {
+            /* B20R89: direct bound + volatile slot test
+               in the loop, matched-twin 0x474c20 form
+               (orig 221; loop head 0x474be3 cmp si,0x3e8
+               jae inc / movzx eax,si / mov edx,
+               [edi+eax*4+0x24de4] / test edx,edx /
+               je inc / push esi). Every prior dose
+               routed this test through the GetSlotState
+               accessor (R79 pointer return, R80 volatile
+               slot inside it), whose early-return-0
+               shape VC7.1 must booleanise back into the
+               caller branch; the twin only matched with
+               the bound and volatile deref written
+               inline under a short-circuit AND, letting
+               the cmp/jae fall straight to the inc and
+               the slot load materialise in edx for the
+               test. Bound, slot, values identical. */
+            if ((unsigned short)i < 1000 &&
+                *(void * volatile *)
+                     &ppool->m_24de4[(unsigned short)i]) {
                 obj->Method0049DFC0(i);
             }
         }
