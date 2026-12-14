@@ -889,10 +889,21 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        volatile/register are not mangled, so the
        symbol and matched caller Func0048C430 call
        shape are unchanged. */
-    unsigned int *prices = &pricesRef;
     unsigned int a;
     unsigned int b;
+    /* R81: p0 load before the prices alias is born (orig
+       sub esp,8 / mov edx,[esp+0xc] probs load BEFORE push
+       ebx,ebp,esi, then mov esi,eax prices, movzx eax,[edx];
+       obj pushes ebx first at +0x3 in every dose through R80
+       register-probs). Making the probs dereference the
+       first statement of the body, ahead of the prices
+       claimant, may schedule the edx probs load ahead of
+       the callee-save pushes as orig; statement order
+       p0-before-prices was never tried (all prior doses
+       kept prices alias first). a/b decl order and frame
+       slots unchanged, values identical. */
     unsigned int p0 = probs[0];
+    unsigned int *prices = &pricesRef;
     a = prices[p0 >> 4];
     unsigned int p1 = probs[1];
     /* R75: explicit shared t in orig load order (orig
@@ -1291,13 +1302,26 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        before pushes); with tail-direct/savedBack now
        present this is the new combination, expected
        +3 to 209 push-first. Same loads/order/values. */
+    /* R81: initial loads as array-member subscript
+       ea->opts[index].m_10/m_14 (orig lea eax,[esi+
+       esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,
+       [eax+ecx+0x550]/add eax,ecx base materialisation/
+       push edi/mov [ecx+0x18],esi/nop align; obj 206
+       vs orig 209, opt pointer/register/reference
+       struct-view forms all drop the dead add eax,ecx
+       + nop). The real optimum array sits at enc+0x53c
+       with 0x30 elements, m_10/m_14 at +0x10/+0x14 =
+       orig 0x54c/0x550 displacements; subscript form
+       (never tried here) makes VC7.1 form the indexed
+       loads and materialise the element base as orig,
+       expected +3 to 209. Same loads/order/values,
+       interleaved optimumEndIndex store kept. */
     struct COptInit34 {
-        char _pad[0x54c];
-        unsigned int m_54c;
-        unsigned int m_550;
+        char _pad[0x53c];
+        COpt34 opts[1];
     };
-    COptInit34 &opt = *(COptInit34 *)EP(e, index * 0x30); /* R80 opt ref */ /* R79: register opt in tail-direct/m4off/interleaved-store layout (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx base materialisation/push edi/mov [ecx+0x18],esi/nop align; obj 206 vs orig 209 at R76 base, m4off R77 and interleaved optimumEndIndex store R78 stacked since). Plain opt lets VC7.1 drop the dead add eax,ecx (2) + nop align (1); register opt was only judged pre-tail-direct (B20R38). Claiming the base home in the current layout should force the add eax,ecx materialisation and loop-head nop, +3 to 209. Same loads/order/values, mangling/anchor unchanged. */
-    unsigned int next = opt.m_54c;
+    COptInit34 *ea = (COptInit34 *)e; /* R81 array view */ /* R79: register opt in tail-direct/m4off/interleaved-store layout (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx base materialisation/push edi/mov [ecx+0x18],esi/nop align; obj 206 vs orig 209 at R76 base, m4off R77 and interleaved optimumEndIndex store R78 stacked since). Plain opt lets VC7.1 drop the dead add eax,ecx (2) + nop align (1); register opt was only judged pre-tail-direct (B20R38). Claiming the base home in the current layout should force the add eax,ecx materialisation and loop-head nop, +3 to 209. Same loads/order/values, mangling/anchor unchanged. */
+    unsigned int next = ea->opts[index].m_10;
     /* R78: optimumEndIndex store interleaved between
        the two initial loads (orig lea eax,[esi+esi*2]/
        shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+
@@ -1314,7 +1338,7 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        expected +2/+3 toward 209. Same values; store
        still before the loop as orig. */
     EI(e, 0x18) = (int)index;
-    register unsigned int nextBack = opt.m_550;
+    register unsigned int nextBack = ea->opts[index].m_14;
     /* B20R41: do-while(index) loop form (orig nop
        align at loop head 0x48c6c0, tail mov edi,edx
        oldNext/test edi,edi early, indexed nn/nnBack
@@ -2021,8 +2045,22 @@ static __forceinline void Tail0048F000(float y, float z,
        volatile slot loads late at +0xb8 as orig.
        Same values/order/stores, signature unchanged. */
     const float s12 = (yz - wx) + (yz - wx); /* R79: named const s12 inside tail helper before pointer loads (orig fstp st0 at +0xa0, yz/wx products, fld st0 wx dup/fadd st2/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx], fxch/fsub/double/fstp [edx]; obj same size 205 hoists m21 load into +0xa0 fstp slot, helper/ref/products-inside/register-p21-p12/const-s21 R73-R78 inert). Named s12 was only tried in the function body pre-helper (B19R12/B20R2); inline s12 in the second store leaves an x87 slot schedulable for the volatile m21 read. Both const sums live across the volatile reads raise x87 pressure through +0xa0, expected paired loads late at +0xb8. Same values/order/stores, signature unchanged. */
-    register float *p21 = m21;
-    register float *p12 = m12;
+    /* R81: plain p21/p12 inside tail helper, register
+       hints dropped (orig fstp st0 at +0xa0, yz/wx
+       products, fld st0 wx dup/fadd st2/fadd st0,st0
+       doubling at +0xb2, only then paired mov ecx,
+       [esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8,
+       fstp [ecx]; obj same size 205 hoists the m21 load
+       into the +0xa0 fstp slot, register p21/p12 R77
+       and const s12 R79 stacked since). Register claims
+       inside the helper give the scheduler a home to
+       materialise early in the free fstp slot; plain
+       locals sequenced after both const sums (plain was
+       only tried in the function body, pre-helper) may
+       load at their store points and pair late as orig.
+       Same values/order/stores, signature unchanged. */
+    float *p21 = m21;
+    float *p12 = m12;
     *p21 = s21;
     *p12 = s12;
 }
@@ -2794,7 +2832,18 @@ void CUnk0048F600::Method()
            unchanged, x trivial, Write16 reads same
            16 bits. */
         x.w.z = 0; x.w.s = m_d5; /* R78: halves fill, see decl note. */
-        bs.Method0044DF40((char *)&x.i, 0x10, 1);
+        /* R81: Write16 takes &x.w.s (orig xor ecx,ecx/mov
+           cx,[ebp+0xd5]/push 1/push 0x10/lea edx,[x slot]/
+           push edx/EH-state store/mov [x],ecx dword store;
+           &x.i dword-address form in R78-R80 lets VC widen
+           via movzx and/or schedule the x store ahead of
+           the EH-state store). Address of the ushort half
+           is the matched-natives address-taken-ushort form:
+           forces slot materialisation xor+mov cx with the
+           full-dword store interleaved after the pushes as
+           orig, expected +2 toward 268. Same address/value,
+           EH scope of bs unchanged. */
+        bs.Method0044DF40((char *)&x.w.s, 0x10, 1);
         {
             // B18R11: count declared at its load point
             // inside the EH scope (orig push ebx only
