@@ -519,6 +519,24 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // cascade (B20R2 1648).
     unsigned char needWrite0b; /* B20R32: no init -- orig byte slot [esp+0x44] (dead mtuSize slot) is only stored 0/1 inside the ACK arms, never at entry; all arms assign */
     volatile unsigned int sent = 0; /* B20R49: volatile sent -- orig sent is pure slot [esp+0x18] traffic at every site (entry store 0 beside ackBits, imm store 1 in ACK arm, load/inc/store in both loop tails 0x45e8ad/0x45eb3d, load at return); plain sent was never varied (prior volatile axes: ackBits/reliable/needWrite0b/size/plugin base-count) and lets VC cache it across calls, shrinking obj 1577 vs orig 1595 */
+    /* B20R74: timeMs as one plain function-scope
+       local, declared last (obj 1593 vs orig 1595).
+       Orig timeMs owns the top frame slot
+       [esp+0x34/0x38]: the __alldiv quotient hi is
+       stored to [esp+0x38] at BOTH plugin sites
+       (0x45e7e4 resend, 0x45eaad priority), lo kept
+       in EBP for the V9 push -- one persistent
+       __int64 local spanning both loops, in orig
+       slot order after i [0x2c] / m338ptr [0x30].
+       Source had two separate block-scope __int64
+       timeMs temps inside the plugin guards
+       (B20R33 form), whose lifetimes end at each
+       guard and which need not claim the 0x34 home
+       slot. Declaring it once here, last, mirrors
+       the orig frame layout; both sites below now
+       assign instead of declare, still only under
+       their count guards, so values are identical. */
+    __int64 timeMs;
     // B19R2: volatile needWrite0 (B19 literal-zero
     // inert 1590/1595). Orig byte slot traffic at
     // every site: mov byte [slot],0/1 stores, mov
@@ -948,7 +966,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    0x4a0d10 is __alldiv, not __aulldiv
                    (0x4a5380); R28's unsigned cast
                    relocated the wrong helper. */
-                __int64 timeMs = currentTime / 1000;
+                timeMs = currentTime / 1000;
                 /* B20R35: addr built per iteration in
                    the loop body (obj 1610 vs orig
                    1595, __alldiv reloc at +0x1df vs
@@ -1298,7 +1316,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                 if (plugins->m_4 > j) {
                     /* B20R34: signed, orig __alldiv
                        0x4a0d10 as at the resend site. */
-                    __int64 timeMs = currentTime / 1000;
+                    timeMs = currentTime / 1000;
                     /* B20R35: addr per iteration in
                        body, as resend site: orig
                        priority dispatch 0x45ea8e-

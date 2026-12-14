@@ -374,7 +374,18 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        mutated as parameters, ca should claim ebx
        first (orig push ebx,ebp,esi, edi delayed past
        the entry test). Semantics identical. */
-    char ca;
+    /* B20R74: register ca on the current base (goto
+       ret0 entry + volatile peel RHS + index inner,
+       R58/R59). Orig pushes ebx,ebp,esi,edi: bl=inner
+       helper result (mov bl,al 0x468cf4, cmp bl,al
+       0x468cfe) is the first callee-saved claimant,
+       ahead of ebp=sub / esi=s. Register ca was only
+       tried on pre-do-while / a-b bases (R39/R40/R52,
+       inert) and plain top-declared ca (R53+) still
+       seats esi first; hinting the sole top local on
+       this base should claim ebx first, restoring
+       orig push order. Mangling unaffected. */
+    register char ca;
     if (!*s)
         goto ret0;
     /* B20R43: do-while outer + && scan (see below). */

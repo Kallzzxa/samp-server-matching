@@ -736,7 +736,19 @@ void __stdcall ProcessNetworkPacket(
                     remote =
                         rakPeer->Method00455C60(systemAddress, 6);
                 if (remote) {
-                    __int64 time = Func0044E970();
+                    /* B20R74: register hint on time (obj 2991
+                       vs orig 2989, +2; R73 found hint inert,
+                       parameter/local register axis otherwise
+                       exhausted). Orig seats time low in
+                       callee-saved ebx with high spilled:
+                       0x45685d mov ebx,eax / 0x45685f mov
+                       [esp+0x2c],edx, live across bs ctor/
+                       Write/Method00453AC0. This __int64 local
+                       is the last claimant never hinted;
+                       hinting mirrors orig ebx seating and
+                       targets the 2B pad excess.
+                       Semantics/EH unchanged. */
+                    register __int64 time = Func0044E970();
                     remote->m_cb0 = 4;
                     remote->m_748 = 1;
                     CBitB5 bs;

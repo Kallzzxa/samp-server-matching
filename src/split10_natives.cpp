@@ -368,16 +368,30 @@ int Func00471C40(void * const amx, int *params)
        eax,[ebp+0xc], mov ecx/edx,[ebp+0xc]
        reloads).  Nested if/else str shape, temps
        and tail unchanged; twin untouched. */
+    /* B20R74: cptr homed in the params parameter slot
+       inside the R33 do-block (drop the separate cptr
+       local). Orig: lea eax,[ebp+0xc] for the GetAddr
+       out-pointer, then mov ecx,[ebp+0xc] reload for
+       StrLen and mov edx,[ebp+0xc] for GetString --
+       the phys pointer lives in the dead params slot,
+       while ebx=p copy preserves params[1] for the
+       tail [ebx+4] and len claims [ebp-4] via push ecx.
+       &params forms predate the do-block macro shape
+       (R14 same-size byte mismatch, direct params);
+       a separate block-scope cptr local can claim its
+       own slot / share the amx slot instead. Passing
+       &params here mirrors the authentic amx_StrParam
+       macro (cell *amx_cstr_ written over params)
+       under the current a/p/addr temps. Same values. */
     do {
-        int *cptr;
         int len;
-        Helper00403100(a, addr, (int *)&cptr);
-        Helper004031D0((int)cptr, &len);
+        Helper00403100(a, addr, (int *)&params);
+        Helper004031D0(params[0], &len);
         if (len > 0) {
             int n = len + 1;
             str = (char *)_alloca(n);
             if (str) {
-                Helper00403350(str, (int)cptr, 0, n);
+                Helper00403350(str, params[0], 0, n);
             } else {
                 str = g_buf00471C40;
             }

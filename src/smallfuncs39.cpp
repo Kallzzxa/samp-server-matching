@@ -651,8 +651,6 @@ CPacket0045BFB0 *CUnk0045BFB0::Wrap(CBit0045BFB0 *bs, __int64 time)
     // except reliability where AL survives the <6 cmp;
     unsigned short len; // B20R11F: len declared first, sole frame slot (orig push ECX len slot at +0x0, obj 380 vs 358 push EBX first)
     bool ok; // B20R11F: plain bool ok, AL tested direct (orig test AL,AL twice; register bool inflated +22)
-    register CQueue0045BFB0 *queue; // B20R5: queue declared before packet, both register (orig queue=EBP, packet=ESI, bs=EDI, this=EBX; packet-first both-register R4)
-    register CPacket0045BFB0 *packet; // B20R3: register packet (orig packet=ESI held, queue=EBP; plain packet obj +14)
     // B19R9: plain reliability/bit locals, aliases
     // dropped (orig bs=EDI/this=EBX, reliability byte
     // in bs slot, bit in time slot via slot reuse;
@@ -663,6 +661,18 @@ CPacket0045BFB0 *CUnk0045BFB0::Wrap(CBit0045BFB0 *bs, __int64 time)
     // lea ecx,[slot]; plain bool frame byte + lea/push).
     if (bs->m_0 - bs->m_8 < 16)
         return 0;
+    /* B20R74: queue/packet declared after the unread
+       early-return check, in orig birth order (asm
+       evidence: orig push ECX len frame/push EBX this/
+       push EDI bs, cmp EAX,0x10/jge over the short
+       return epilogue, only then push EBP queue lea
+       [EBX+0x728] and push ESI packet; top-declared
+       register queue/packet R3/R5 obj 380 vs 358 with
+       push EBX first, so their callee-saved pushes and
+       the early epilogue pops sit before the check
+       instead of shrink-wrapped after it) */
+    register CQueue0045BFB0 *queue;
+    register CPacket0045BFB0 *packet;
     queue = &m_728;
     packet = queue->Method0045BD60();
     packet->m_20 = time;

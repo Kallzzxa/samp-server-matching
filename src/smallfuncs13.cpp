@@ -2039,7 +2039,7 @@ int CUnk00496C30::Wrap(char &dst, int unused, char *src)
             ((char *)d)[j] = 0; /* B20R54: direct subscript terminator (R53 memset form obj 94 vs orig 93); orig c6 04 30 00 mov [eax+esi],0 */
             return (int)j;
         } else {
-            d = (int)dst; /* B20R45: direct dst load, orig mov ecx,[esp+0xc] empty path */
+            d = (int)&dst; /* B20R74: address of char& dst in empty arm too (R54 made dst char& and fixed only the non-empty arm; (int)dst here loads the first byte, orig empty path mov ecx,[esp+0xc] / mov [eax+ecx],0 loads the dst pointer itself). Same memset terminator below. */
             memset((char *)(j + d), 0, 1); /* B20R48: memset intrinsic empty terminator, orig mov [eax+ecx],0 with j=eax base, dst=ecx index */
             return (int)j;
         }

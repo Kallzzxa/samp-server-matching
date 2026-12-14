@@ -1294,7 +1294,19 @@ void CUnk0045D840::Wrap()
     cap = q.m_c;
     head = q.m_4;
     for (;;) {
-        unsigned int tail = q.m_8;
+        /* B20R74: register tail in fused context
+           (register pp R59 + register head R57 still
+           obj 245 vs orig 251; register tail was only
+           tried pre-fusion R2, overshoot 262 in the
+           upstream body).  Orig loop top seats ecx=tail
+           (mov ecx,[q.m_8] / cmp ebx,ecx / ja cap-arm)
+           against ebx=head, ebp=cap, esi=e, edi=i, with
+           size in eax.  A register tail born at the loop
+           top is the distinct claimant that should hold
+           the ecx seat and push the rotation to
+           ebx=head/pp, restoring the missing bytes.
+           Semantics identical. */
+        register unsigned int tail = q.m_8;
         unsigned int size;
         /* B20R49: orig branch polarity/arm order in
            size and pop (obj 245 vs orig 251; claimant
@@ -2153,7 +2165,18 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        (2-byte moves vs orig 4-byte store/cmp). Volatile
        forces the orig store+memory-compare shape.
        Semantics identical. */
-    volatile unsigned char hdr;
+    /* B20R74: plain hdr again in nested-guard context
+       (volatile hdr R56 + nested success-if R57 left
+       obj 246-248 vs orig 254, below the 250 plateau
+       of plain-body R54; plain hdr was only tried
+       pre-nesting).  Orig hdr is a plain byte homed in
+       the reused src param slot across the ctx call
+       (mov [esp+0x20],al / cmp cl,byte ptr [esp+0x20])
+       because all four callee-saved regs are taken
+       (ebx=dst, ebp=out, esi=pad, edi=src); a plain
+       local live across that call spills the same way
+       without volatile reloads.  Semantics identical. */
+    unsigned char hdr;
     ctx.m_8 = i;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;

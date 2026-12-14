@@ -343,8 +343,26 @@ int Func00476F10(void *amx, int *params)
             register void *e =
                 g_004FC438->m_8->m_24de4[id];
             if (e) {
+                /* B20R74: single-load id/td in the R59
+                   no-top-copies layout (R51 single-load
+                   was only tried while the R57 top a-d
+                   copies still seated params first;
+                   R59 restored multi-load with them
+                   removed, so this combination is
+                   untried). Orig loads ax=params[1]
+                   once (cmp ax,1000 twice, movzx
+                   esi,ax + movzx eax,ax) and dx=
+                   params[2] once (cmp dx,256, movzx
+                   eax,dx, push edx); params itself is
+                   touched exactly 6 times (id, a-d,
+                   td). Multi-load source touches it
+                   9 times, the pressure that has kept
+                   params in ecx / g in edx (+1) through
+                   every claimant dose. GetPlayer(id)
+                   and one td local below match orig
+                   load count; same values/order. */
                 CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(params[1]);
+                    g_004FC438->m_8->GetPlayer(id);
                 float a = *(float *)&params[3];
                 float b = *(float *)&params[4];
                 float c = *(float *)&params[5];
@@ -545,11 +563,12 @@ int Func00476F10(void *amx, int *params)
                             s->Method0046FD60(id, a, b, c, d);
                         }
                     };
-                    if ((unsigned short)params[2] < 256 &&
-                        ((CSubGuardW39 *)sub)->HasSlot(
-                            (unsigned short)params[2])) {
+                    unsigned short td =
+                        (unsigned short)params[2];
+                    if (td < 256 &&
+                        ((CSubGuardW39 *)sub)->HasSlot(td)) {
                         CCallRotW39::Call(
-                            sub, (unsigned short)params[2],
+                            sub, td,
                                           *(int *)&a,
                                           *(int *)&b,
                                           *(int *)&c,

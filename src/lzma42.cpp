@@ -239,15 +239,21 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
             }
         }
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
-            void *buf;
+            /* B20R74: buf assigned/tested through the
+               field, no buf local (obj 376 vs orig 374,
+               extra push/pop; asm eax=alloc result
+               stored [esi+0x24], test eax, lea edx,
+               [eax+ecx*4] -- the value lives in eax/the
+               field, a named buf local is one more home
+               competing for the fifth callee-saved seat;
+               upstream assigns p->buf directly). */
             Helper0048AA70_424(alloc, p);
             EU424(p, 0x460) = total;
-            buf = Helper0048AAB0_424(alloc, total, alloc);
-            EU424(p, 0x24) = (unsigned int)(unsigned long)buf;
-            if (!buf)
+            EU424(p, 0x24) = (unsigned int)(unsigned long)
+                Helper0048AAB0_424(alloc, total, alloc);
+            if (!EU424(p, 0x24))
                 goto fail;
-            EU424(p, 0x28) =
-                (unsigned int)(unsigned long)buf + EU424(p, 0x58) * 4;
+            EU424(p, 0x28) = EU424(p, 0x24) + EU424(p, 0x58) * 4;
         }
     }
     return 1;
@@ -562,6 +568,17 @@ __declspec(noinline) unsigned int *Func0048AEB0(
             matchPos = pp->lo;
             len0 = len;
         }
+        /* B20R74: delta recomputed at the loop tail
+           (obj 346 vs orig 373; asm 0x48b00a mov edx,
+           [pos] / sub edx,eax new matchPos / mov
+           [matchPos slot],edx before the cutValue tail
+           test -- without the recompute delta is
+           loop-invariant in source, so the slot store
+           and per-iteration delta/pb traffic fold away,
+           most of the -27.  Tail recompute was present
+           on the pre-pair-struct while shape (370);
+           restoring it on the current shape is untried). */
+        delta = pos - matchPos;
     }
     *ptr0 = 0;
     *ptr1 = 0;
@@ -687,6 +704,7 @@ __declspec(noinline) void Func0048B030(
        loads matchPos into eax before the ptr0 lea, giving
        the 44 prefix; pair-struct index R44 inert). */
     unsigned int matchPosReg;
+    register unsigned int delta; /* B20R74: born in entry block below */
     unsigned int *&ptr0 = *(unsigned int **)&matchPos;
     /* B20R38: cyclicBufferPos evaluated first (obj
        308 vs orig 301, prefix +0x4 orig 4c obj 44;
@@ -747,9 +765,20 @@ __declspec(noinline) void Func0048B030(
            so lea+store emit before push ebp as orig.
            matchPos still read before ptr0 overwrites
            its slot). */
+        /* B20R74: matchPos read + delta sub before the
+           len zeroing and ptr0 slot store (size 301 =
+           orig, prefix +0x13; asm lea ptr1, push ebp/
+           mov ebp,matchPos, push esi, ptr1 slot store,
+           edx=ptr0 copy, eax=pos, push edi/cutValue,
+           xor esi/ebx len0/len1, sub eax,ebp delta,
+           test cutValue, only then ptr0/len slot
+           stores -- delta born after the zeroing lets
+           the scheduler sink the sub behind the stores
+           and rotate the entry pushes). */
+        matchPosReg = matchPos;
         len0 = 0;
         len1 = 0;
-        matchPosReg = matchPos;
+        delta = pos - matchPosReg;
         ptr0 = ptr0tmp;
     }
     /* B20R32: delta born before the loop and
@@ -768,7 +797,6 @@ __declspec(noinline) void Func0048B030(
        Plain delta on this shape keeps a fourth home;
        register hint on delta itself untried since
        the R31/R32 loop-shape rewrite). */
-    register unsigned int delta = pos - matchPosReg;
     /* B20R38: entry test + do-while tail test (asm
        test edi,edi/jz exit at entry, dec cutValue
        slot at loop head 0x48b071, tail mov ecx,
@@ -1233,129 +1261,25 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
        tail, so the tails still merged; len's home is
        already edi from len=2). */
     len = (unsigned int)(result - dist);
+    /* B20R74: second advance tail in plain upstream
+       MovePos field-increment form, same as tail1
+       (obj 387-392 vs orig 396; asm tail2 ebp=m_14/
+       edx=m_4/ecx=m_8 loads, edi=result-dist, ebx=m_0,
+       inc ebp/ebx/edx, mov eax,edx cmp eax,ecx, stores
+       m_14/m_0/m_4 -- identical statement shape to
+       tail1, homes split only by count=ebp live at
+       tail1 vs len/result=edi live here.  The spelled
+       clim/cpos/ccur/cbp + reference + volatile-store
+       + diff-compare differentiation stack (R20-R29,
+       dosed when tails cross-jumped at 376) is now
+       invented traffic on a near-size shape; plain
+       field form on the current register count/len +
+       field-arg-copy shape is untried). */
     {
-        /* B20R23: volatile clim load in the second
-           advance tail only (obj 376 vs orig 396,
-           -20 = one advance tail cross-jumped).
-           Decl/store order reversal, cmp-operand
-           swap, MovePos form, len/result reuse and
-           register len B20R3-B20R22 all left the two
-           suffixes canonicalised identical, so they
-           merge.  A volatile read of m_8 is a
-           scheduling barrier the cross-jumper cannot
-           canonicalise away: this tail's load must
-           emit in place, differentiating the suffix
-           so both advance tails emit, +20 toward
-           396.  The load itself is the same mov
-           orig has; first tail keeps the plain load. */
-        unsigned int clim = *(volatile unsigned int *)&p->m_8;
-        unsigned int cpos = p->m_4;
-        /* B20R27: register ccur/cbp in this second tail
-           only (obj 376 vs orig 396, -20 = one advance
-           tail cross-jumped). Decl/store order reversal,
-           volatile clim, fused stores, cmp swap and
-           diff-zero compare B20R20-R25 all differentiated
-           statement shape, yet the scheduler canonicalised
-           the locals' homes identical to tail1 and merged
-           the bodies. Register hints on the tail locals
-           themselves were never tried: orig tail2 homes
-           ebp=m_14/ebx=m_0 vs tail1 ebx=m_14/edi=m_0, so
-           raising ccur/cbp priority here seats this tail's
-           body in different registers than tail1, making
-           the two advance bodies non-identical so both
-           emit, +20 toward 396. First tail stays plain. */
-        register unsigned char *ccur = p->m_0;
-        register unsigned int cbp = p->m_14;
-        /* B20R25: fused pre-increment stores in this
-           second tail only (obj 376 vs orig 396, -20 =
-           one advance tail cross-jumped).  Decl/store
-           order reversal, volatile clim load, cmp-operand
-           swap, difference-zero compare and MovePos form
-           all kept separate increment statements followed
-           by plain stores, so the suffix canonicalised
-           identical to tail1 and merged.  Fusing each
-           increment into its store (p->m_4 = ++cpos etc.,
-           reverse field order kept) changes the statement
-           shape the allocator/scheduler sees for this
-           suffix -- increments birth at the stores instead
-           of ahead of them -- differentiating it so both
-           advance tails emit, +20 toward 396.  First tail
-           keeps separate increments and field-order
-           stores; cpos still incremented once for the
-           compare below. */
-        /* B20R20: second tail stores in reverse field
-           order m_4/m_0/m_14 (obj 376 vs orig 396, -20 =
-           one advance tail cross-jumped; decl-order
-           reversal B20R11, len/result reuse B20R10F-
-           B20R13 and MovePos form B20R3 all left the
-           tails merging, but the store order itself was
-           never varied -- both tails have always stored
-           m_14/m_0/m_4 in field order, making their
-           suffixes byte-identical candidates for the
-           cross-jump.  Reversing this tail's store
-           sequence differentiates the suffix so both
-           tails emit, +20 toward 396). */
-        /* B20R28: volatile m_4 store in this second tail
-           only (obj 376 vs orig 396, -20 = one advance
-           tail cross-jumped).  Decl/store order reversal,
-           volatile clim load, fused stores, cmp swap,
-           diff-zero compare and register ccur/cbp
-           B20R20-R27 all differentiated statement shape or
-           load, yet the suffix canonicalised identical to
-           tail1 and merged.  A volatile store is a barrier
-           the cross-jumper cannot canonicalise away: this
-           tail's store sequence must emit in place and is
-           not byte-identical to tail1's plain stores, so
-           both advance tails emit, +20 toward 396.  The
-           store itself is the same mov orig has; first
-           tail keeps plain stores. */
-        /* B20R29: second advance tail stores through
-           a reference local (obj 376 vs orig 396,
-           -20 = one advance tail cross-jumped).
-           Decl/store order reversal, volatile clim
-           load, volatile m_4 store, fused stores,
-           cmp swap, diff-zero compare and register
-           ccur/cbp all left the suffix canonicalised
-           identical to tail1.  Accessing this tail's
-           fields through CMf424 &r = *p, born at the
-           stores and live across them, is the
-           access-path shape never tried here: the
-           reference alias gives this suffix a
-           distinct pointer value for the allocator
-           to home (orig tail2 ebp=m_14/ebx=m_0 vs
-           tail1 ebx=m_14/edi=m_0), differentiating
-           the bodies so both tails emit, +20.
-           First tail keeps direct p-> stores. */
-        CMf424 &r = *p;
-        *(volatile unsigned int *)&r.m_4 = ++cpos;
-        r.m_0 = ++ccur;
-        r.m_14 = ++cbp;
-        /* B20R21: clim == cpos compare-operand swap in
-           this second tail only (obj 376 vs orig 396,
-           -20 = one advance tail cross-jumped; decl-
-           order reversal, store-order reversal B20R20,
-           len/result reuse and MovePos form all left
-           the suffixes byte-identical so they merge,
-           because the scheduler canonicalises store/
-           decl order).  Swapping the equality operands
-           flips the cmp register order in this tail's
-           suffix at identical size, so the two tails
-           are no longer identical candidates and both
-           emit, +20 toward 396.  First tail keeps
-           cpos == clim. */
-        /* B20R24: difference-zero compare in this second
-           tail only (obj 376 vs orig 396, -20 = one advance
-           tail cross-jumped).  Volatile clim load B20R23,
-           cmp-operand swap B20R21 and store/decl reversal
-           all differentiated the tail head, but the
-           cross-jumper can still merge the identical
-           suffix from the stores onward.  cpos-clim==0
-           emits sub/test instead of cmp at the very end
-           of the suffix (cpos is dead after the stores),
-           so no identical suffix remains to merge and
-           both advance tails emit, +20 toward 396.
-           First tail keeps cpos == clim. */
-        if (cpos - clim == 0)
+        p->m_14++;
+        p->m_0++;
+        p->m_4++;
+        if (p->m_4 == p->m_8)
             Helper0048AD70_424(p);
     }
     return len;
@@ -1398,6 +1322,17 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     /* B20R49: hash2Value born through volatile slot store (asm ebp=hash2, mov [esp+0x1c],ebp before delta2, reload at hash store; plain birth + volatile read R43/R47 inert at 444, R48 late self-assign 458 -- birth placement untried). */
     /* B20R51: plain hash2Value birth (R49 volatile birth overshot obj444->448 vs orig446, R50 plain read inert at 448) + mask local born here (asm mov edx,[esi+0x2c] mask loaded before shl ecx,5 crc3 / xor ecx,eax / and ecx,edx -- direct &= p->m_2c folds to and-mem, -2; R42 mask temps at finalisation point inert, early mask home untried). */
     hash2Value = hashValue & 0x3ff;
+    /* B20R74: separate volatile spill store right
+       after the plain hash2 birth, twin 0x48b560 R52
+       form (asm ebp=hash2, mov [esp+0x1c],ebp slot
+       store at 0x48b401, reload ebp,[esp+0x1c] at
+       0x48b428 for the hash store -- plain birth
+       here keeps hash2 register-only and the slot
+       pair vanishes; fused volatile birth R49
+       overshot 448 and late self-assign R48 hit
+       458, separate spill at birth untried here;
+       hash2 already address-taken via negDelta). */
+    *(volatile unsigned int *)&hash2Value = hash2Value;
     pos = p->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
     /* B20R42: explicit mask/crc3 temps in asm birth
@@ -1693,8 +1628,15 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        and ebx,0xffff after delta2 sub is hash3Value
        itself, extra copy home inflates frame). */
     hash3Value = hashValue & 0xffff;
+    /* B20R74: mask local born after hash3Value, twin
+       0x48b3a0 R54 form (asm mov edx,[esi+0x2c] mask
+       before shl ecx,5 / xor ecx,eax / and ecx,edx --
+       direct &= p->m_2c folds to and-mem and loses
+       the edx mask home; early mask here was the
+       419 shape, mask at this birth point untried). */
+    unsigned int mask = p->m_2c;
     hashValue ^= p->m_60[cur[3]] << 5;
-    hashValue &= p->m_2c;
+    hashValue &= mask;
     unsigned int *dist;
     {
         unsigned int *hash = p->m_24;

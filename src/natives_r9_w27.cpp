@@ -188,13 +188,27 @@ int Func00474B40(void *amx, int *params)
         id = pool->Method00465380(params[1], (void *)L.pos,
                                   (void *)L.rot, L.dist);
         if ((unsigned short)id != 0xffff) {
-            CNetW27 *net = g_004FC438;
+            /* B20R74: net local dropped, direct g chain
+               (R58/R59 kept the named net claimant;
+               every R57-R59 dose varied guard/model/
+               zeroing, never this reload). Orig holds
+               the reload in eax across both uses:
+               mov eax,[g] / cmp cx,2000 / jb slot /
+               mov esi,[eax+0x14] / mov ebp,slot /
+               test ebp / mov edi,[eax+0x8] / je fail
+               -- no net home, obj born in ebp, ppool
+               in edi straight off eax. A named net
+               local is an extra claimant between id
+               (ecx) and obj/ppool; direct expressions
+               CSE onto the single eax reload as orig.
+               Same loads/order/values. */
             if ((unsigned short)id < 2000) {
-                obj = net->m_14->m_f46280[(unsigned short)id];
+                obj = g_004FC438->m_14->m_f46280[
+                    (unsigned short)id];
             } else {
                 obj = 0;
             }
-            ppool = net->m_8;
+            ppool = g_004FC438->m_8;
             if (!obj || !ppool) {
                 return 0;
             }

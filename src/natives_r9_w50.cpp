@@ -855,8 +855,15 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
             CBitW50 bs;
             bs.Write((unsigned short)params[2]);
             bs.Write((unsigned char)params[3]);
-            g_004FC438->Send00493C10(g_sz004BE8C8, &bs,
-                                     (unsigned short)params[1], 2);
+            /* B20R74: Send this from volatile g read
+               (asm mov ecx,ds:g 8b0d at 0x47ac91; obj
+               425 vs orig 426 = one a1 seat, eax free
+               at Send so plain g can seat a1 + mov
+               ecx,eax). Volatile read pins load at
+               call with ecx destination, cf. AD00 R49. */
+            (*(CNetW50 *volatile *)&g_004FC438)
+                ->Send00493C10(g_sz004BE8C8, &bs,
+                               (unsigned short)params[1], 2);
             return 1;
         }
     }
@@ -883,7 +890,15 @@ struct CPlayerPoolW50Team {
         }
         /* B20R53: idx retyped int (asm movzx edi,ax full-width index / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx dying callee-saved pair; obj -3 = ushort idx seating caller-saved edx freed by dead net plus a1 seat, int idx materialises movzx edi,ax claiming edi and forcing e ebx). */
         register int idx = id;
-        register void *e = m_24de4[idx];
+        /* B20R74: e plain, register hint dropped
+           (asm push ebx/push edi/movzx edi,ax/mov
+           ebx,[ecx+edi*4+0x24de4]/pop edi/test ebx/
+           pop ebx dying pair; obj 290 vs orig 289
+           +1 with register idx+e both hinted).
+           Register idx claims edi, e's ebx seat is
+           forced by pool ecx/net edx/params esi
+           liveness; hint is redundant claimant. */
+        void *e = m_24de4[idx];
         if (!e) {
             return 0;
         }

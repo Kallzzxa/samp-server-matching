@@ -401,9 +401,19 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                reused (R45/R46) temps in the old 341-345B
                shape, never a single-site temp in the
                current exact-size shape. R72 capture kept. */
+            /* B20R74: direct member assign through the
+               hAmxModule temp, R72 capture dropped. Orig
+               0x46a69e-0x46a6a8: mov edx,[esi] / push
+               "AmxLoad" / push edx / call edi / mov
+               [esi+0x18],eax -- result stored straight
+               from eax, no captured local. R72 capture
+               alone was inert (ecx reload) and R73 kept
+               it under the temp; the temp (distinct
+               reload live range, edx seat) plus direct
+               assign (orig eax->[esi+0x18] store) is the
+               untried combination. Semantics identical. */
             HMODULE hAmxModule = pPluginData->hModule;
-            AmxLoad_t pfnAmxLoad = (AmxLoad_t)pfnGetProcAddress(hAmxModule, "AmxLoad");
-            pPluginData->AmxLoad = pfnAmxLoad;
+            pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(hAmxModule, "AmxLoad");
             pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig

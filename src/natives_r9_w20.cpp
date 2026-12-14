@@ -536,10 +536,23 @@ int Func004732A0(void *amx, int *params)
            orig load order (addr, amx copy, out pointer)
            as separate statements mirrors the edx/eax/
            ecx seating exactly. Semantics identical. */
-        int addr = p[2];
-        void *amxCopy = amx;
-        int *out = (int *)&cell;
-        Helper00403100(amxCopy, addr, out);
+        /* B20R74: arg temps dropped, direct call args
+           (R49/R50 addr/amx/out temps were inert at
+           obj 241 in the pre-R59 nested layout and
+           never revisited after R59 separate guards
+           reached exact-size territory). Orig frame
+           is exactly two slots (angle [esp+4], cell
+           [esp+8] after push esi) and the arg loads
+           come straight off the live registers:
+           mov edx,[edx+8] (p[2], params EDX homed
+           since the id load), mov eax,[esp+0x10]
+           (amx), lea ecx,[esp+8] (&cell), pushes
+           ecx/edx/eax. Three named temps are three
+           extra claimants competing for those homes
+           and for frame slots orig does not have;
+           direct args leave p/amx/&cell as the only
+           call-setup values. Same values/order. */
+        Helper00403100(amx, p[2], (int *)&cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps

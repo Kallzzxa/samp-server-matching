@@ -1947,7 +1947,6 @@ int Func0047D7A0(void *amx,
        in the prologue while the params load still sinks past
        the pool test as orig. Pool claimant stays after bs. */
     register const CParams0047D7A0 *p = params;
-    register int flag = p->m_8;
     CBit0047D7A0 bs;
     register CPool0047D7A0 *pool;
     pool = g_p0047D7A0_004FC438->m_8;
@@ -1965,6 +1964,16 @@ int Func0047D7A0(void *amx,
            sinks past the pool test. Semantics identical. */
         if ((unsigned short)p->m_4 < 1000 &&
             pool->m_24de4[(unsigned short)p->m_4]) {
+            /* B20R74: flag born inside the guard, just
+               before the Write16 (orig push edi/mov
+               edi,[esi+8] only after the pool/id/present
+               tests, test edi/pop edi after the write;
+               register flag born before bs since B20R52
+               is a claimant live across the ctor and the
+               guard tests, on the int-cell/param-home
+               base B20R72/B20R73). Late birth mirrors
+               orig edi shrink-wrap. */
+            register int flag = p->m_8;
             bs.Write16((unsigned short)p->m_4);
             if (flag || pool->m_2de6c[(unsigned short)p->m_4]) {
                 g_p0047D7A0_004FC438->SendC00493A40(
@@ -3417,7 +3426,14 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            may recolor this=edi, slot=esi. Address-of-
            subscript was only tried in pre-R37 claimant-zoo
            shape (B20R20), never plain body. Semantics same. */
-        unsigned char *const slot = &m_b7[g_table0048A230[idx]];  /* B20R73: direct this */
+        /* B20R74: register slot on the direct-this
+           base (orig push esi/lea esi,[ecx+edi+0xb7],
+           this=edi; const slot + direct this B20R73
+           still this/slot swapped, register slot was
+           only tried with a named self claimant
+           present). Register claim on slot itself may
+           seat slot=esi ahead of implicit this=edi. */
+        register unsigned char *slot = &m_b7[g_table0048A230[idx]];
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx

@@ -488,7 +488,22 @@ double GetElapsedTime()
         }
         __forceinline SPrevTime& operator=(double v)
         {
-            t = v;
+            /* B20R74: volatile store in operator=, mirroring
+               the ctor store above. Orig fallback fstp
+               prev_time under the live result on BOTH guard
+               tails (init fxch/fstp at 0x49224e, steady at
+               0x492264); on the init path prev_time was just
+               initialised to cur_sec, so a plain store is
+               value-redundant there and VC can coalesce
+               that tail (merged/short obj in every R57-R59
+               ctor-static form). Volatile store was tried
+               in scalar split forms (R40/R46/R51) but never
+               inside operator= on this ctor-static +
+               prescaled-cur base; an observable store
+               cannot be elided on the init path, forcing
+               cur to stay under result for fxch/fstp on
+               both tails. Same value/order. */
+            const_cast<volatile double&>(t) = v;
             return *this;
         }
         /* R33: whole tail as one forceinline member

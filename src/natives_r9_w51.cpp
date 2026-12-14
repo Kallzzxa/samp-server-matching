@@ -583,6 +583,25 @@ int Func0047B180(void *amx, int *params)
        tests, order, values, epilogues and bs scope. */
     if (CPlayerPoolW51 *playerPool = net->m_8)
     if (CVehiclePoolW51 *vehiclePool = net->m_c) {
+    /* B20R74: register params copy born after the
+       pool tests (R73 Write16/Write8 parameter homes
+       zero gain; pool regalloc obj playerPool=edx/
+       vehiclePool=eax vs orig ecx/edx through every
+       pool/net/guard dose R20-R73, and params itself
+       was never given a named register home in this
+       function). Orig loads esi=params only after
+       both pool tests (push esi / mov esi,[esp+
+       0x134]) and every later access is [esi+off]:
+       ax=[esi+4], ax=[esi+8], dx=[esi+8], cl=[esi+
+       0xc], bp=[esi+8], word cmp [esi+0xc]. A
+       register p declared at exactly that point,
+       used for every access below, claims the
+       callee-saved esi home in declaration order
+       after the two pool condition locals, leaving
+       ecx/edx to playerPool/vehiclePool instead of
+       the bare parameter competing in the same
+       coloring pass. Same loads/order/values. */
+    register int *p = params;
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16
     // reload) after the net-local dose.  The direct
     // guard casts each id twice (bound cmp + slot
@@ -695,7 +714,7 @@ int Func0047B180(void *amx, int *params)
        and R59 void* helper kept, so this combination
        is untried. Same values, guard order, epilogues. */
     if (!playerPool->GetSlotState(
-            (unsigned short)params[1])) {
+            (unsigned short)p[1])) {
         return 0;
     }
     /* B20R12: direct sequential vehicle guard instead of
@@ -729,8 +748,8 @@ int Func0047B180(void *amx, int *params)
        shape; regalloc lever is the register net
        local above, not this guard. */
     /* B20R72: direct cast, see player guard above. */
-    if ((unsigned short)params[2] >= 2000 ||
-        !vehiclePool->m_2014[(unsigned short)params[2]]) {
+    if ((unsigned short)p[2] >= 2000 ||
+        !vehiclePool->m_2014[(unsigned short)p[2]]) {
         return 0;
     }
     {
@@ -810,15 +829,15 @@ int Func0047B180(void *amx, int *params)
            store/byte-extract, targeting the remaining
            +4.  params is unchanged, values identical. */
         CBitW51 bs;
-        bs.Write16((unsigned short)params[2]);  /* B20R73 */
-        bs.Write8((unsigned char)params[3]);    /* B20R73 */
+        bs.Write16((unsigned short)p[2]);  /* B20R73 */
+        bs.Write8((unsigned char)p[3]);    /* B20R73 */
         register int vehicleid =
-            (unsigned short)params[2];
+            (unsigned short)p[2];
         CNetW51 *net = g_004FC438;
         CVehicleW51 *vehicle =
             net->m_c->Method00467470(vehicleid);
         CPlayerW51 *player = net->m_8->Method00463D80(
-            (unsigned short)params[1]);
+            (unsigned short)p[1]);
         /* B20R21: invert the success guard to an early
            return (obj 485 vs orig 486, -1).  Every prior
            axis steered the entry load (R20), slot guards
@@ -878,10 +897,10 @@ int Func0047B180(void *amx, int *params)
            loaded direct from [edi+0x44/0x40/0x3c] and
            pushed for BOTH calls - reloaded, not staged
            through a stack copy). */
-        if ((unsigned short)params[3] == 0) {
-            vehicle->m_6a = (unsigned short)params[1];
+        if ((unsigned short)p[3] == 0) {
+            vehicle->m_6a = (unsigned short)p[1];
         }
-        player->m_3022 = (unsigned short)params[2];
+        player->m_3022 = (unsigned short)p[2];
         player->Method00486620(vehicle->m_3c, vehicle->m_40,
                                vehicle->m_44, 1);
         player->Method00483EE0(vehicle->m_3c, vehicle->m_40,
@@ -899,7 +918,7 @@ int Func0047B180(void *amx, int *params)
            for a register move (2B), aiming at exactly
            the +4. Same receiver value, same arguments. */
         g_004FC438->Send00493C10(g_sz004BE8DC, &bs,
-                          (unsigned short)params[1], 2);
+                          (unsigned short)p[1], 2);
         return 1;
     }
     }

@@ -1532,7 +1532,21 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
                size should stay 2341. Risk: c1xx folds the
                identity add before c2 sees it (cluster
                unchanged). */
-            (unsigned int)s->messagesInInternalOutputQueue + 0u,
+            /* B20R74: cast outside the identity add.
+               Asm: sole cluster +0x380 orig mov
+               edi,[esi+0x108] (queue load) BEFORE mov
+               [esp+0x78],ecx (reliableMessageDataBitsResent
+               low spill), then received-kbits fmul 0.001;
+               obj emits spill first, queue load one slot
+               late (B20R73 cast-then-add inert). R73 put
+               the unsigned conversion node below the add;
+               here the load feeds a signed add and the
+               conversion sits on top, swapping which node
+               type is adjacent to the load in the tree --
+               the remaining permutation of cast/add depth
+               at this swap. Value/load/push/slot identical,
+               size should stay 2341. Risk: c1xx folds both. */
+            (unsigned int)(s->messagesInInternalOutputQueue + 0),
             instKbits,
             elapsedSeconds,
             kbitsPerSecondSent, /* B20R58: paired revert, see local */

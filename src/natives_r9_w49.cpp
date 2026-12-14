@@ -13,6 +13,11 @@ static __forceinline void GetAddrW49(int **out, int addr, void *amx)
     Helper00403100(amx, addr, out);
 }
 extern int Helper00403250(int *cell, char *buf, int pack, int a, int size);
+/* B20R74: reverse-order SetString wrapper (see twins). */
+static __forceinline void SetStrW49(int len, char *name, int *dest)
+{
+    Helper00403250(dest, name, 0, 0, len);
+}
 
 struct CBitW49 {
     char _pad[0x114];
@@ -316,7 +321,7 @@ int Func00479F10(void *amx, int *params)
            reverse of the call, untried (R56 was
            load order). Semantics identical. */
         GetAddrW49(&dest, params[2], amx);
-        Helper00403250(dest, elem->m_d, 0, 0, params[3]);
+        SetStrW49(params[3], elem->m_d, dest); /* B20R74: orig SetString loads eax=params[3] first, ecx=dest slot reload, name add esi at push; direct call seats len/dest rotated. Reverse-order wrapper (len,name,dest) mirrors R73 GetAddr claimant creation so len seats eax, dest ecx. Semantics identical. */
         return 1;
     }
     return 0;
@@ -506,7 +511,7 @@ int Func00479F70(void *amx, int *params)
            creation seats &dest eax, addr ecx, amx
            edx as orig. Semantics identical. */
         GetAddrW49(&dest, params[2], amx);
-        Helper00403250(dest, elem->m_112, 0, 0, params[3]);
+        SetStrW49(params[3], elem->m_112, dest); /* B20R74: orig SetString loads eax=params[3] first, ecx=dest slot reload, name add esi at push; direct call seats len/dest rotated. Reverse-order wrapper (len,name,dest) mirrors R73 GetAddr claimant creation so len seats eax, dest ecx. Semantics identical. */
         return 1;
     }
     return 0;
@@ -609,10 +614,16 @@ int Func0047A120(void *amx, int *params)
         int interior;
     };
     PVW49 *pv = (PVW49 *)params;
-    CVehiclePoolW49 *pool = g_004FC438->m_c;
+    /* B20R74: no pool local, direct g->m_c slot access
+       with R73 Write homes (pool local dates R48
+       skeleton). Orig mov eax,ds:g / mov ecx,[eax+0xc]
+       pool once, slot [ecx+edx*4+0x3f54]; a named pool
+       claimant can coalesce/rotate eax/ecx, direct
+       global deref seats g in eax (moffs) and pool
+       ecx as orig. Semantics identical. */
     CVehicleW49 *veh;
     if (pv->id < 2000 &&
-        (veh = pool->m_3f54[pv->id])) {
+        (veh = g_004FC438->m_c->m_3f54[pv->id])) {
         veh->m_a2 = pv->interior;
         CBitW49 bs;
         /* B20R56: asm evidence: orig xor eax,eax /

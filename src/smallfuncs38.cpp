@@ -1551,7 +1551,14 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        -- fn as the register pointer claims edi for the
        data/fn coalesced range while idx+onStack claim
        ebx, buf plain still coalesces into esi). */
-    char *buf;
+    /* B20R74: register buf with coalesced plain fn
+       (orig push ebx/esi/edi, mov edi,[data], idx/onStack
+       bl, buf esi, fn edi; plain buf + plain coalesced fn
+       B20R73 still seated data ebx at +0x24 -- register buf
+       was only tried with separate fn B20R46-R51, claiming
+       the esi chain up front may leave ebx to idx/onStack
+       and edi to data/fn). */
+    register char *buf;
     /* B20R50: idx and onStack are two separate register
        byte variables, p plain (orig push ebx/esi/edi,
        mov edi,[data], idx in bl from Method00460AC0 al,
@@ -1924,8 +1931,16 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                missing byte; a register claimant should
                restore the load+push pair). */
             register int pr = prio;
+            /* B20R74: rel also claimed in a register
+               local (obj 771 vs orig 772, ch/pr claimants
+               inert; orig mov edx,[channel] / mov eax,[rel]
+               around test bl,bl/setz cl/push ecx/push edx/
+               push eax -- rel is the remaining arg loaded
+               into eax there, a claimant may restore its
+               load+push pair). */
+            register int rl = rel;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
-                data, bits, pr, rel, ch,
+                data, bits, pr, rl, ch,
                 !((unsigned char)a && !f.flag &&
                   i + 1 == f.count), m_c0c, time);
             if ((unsigned char)a && !f.flag &&
@@ -2130,7 +2145,15 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             // scalar loads into the arg struct; the const
             // copy local may merge that addressing, obj
             // -37 in the all-volatile frame shape).
-            V12(&bs, prio, rel, channel,
+            /* B20R74: prio claimed in a register local
+               in the V12 arm only (obj -33; orig V12 arm
+               mov eax,[channel]/mov ecx,[rel]/push eax/
+               mov eax,[prio]/push ecx/push eax, while the
+               plugin arm loads all three into eax -- an
+               arm-local claimant breaks the shared arg-load
+               pattern VC merges across arms). */
+            register int pr = prio;
+            V12(&bs, pr, rel, channel,
                 m_33c[f.indices[f.i]].m_1, 0);
         }
     }
@@ -2281,7 +2304,12 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        makes only the low byte observable so the +1
        may narrow to inc al, and the (unsigned char)
        cast at Write2 keeps movzx edx,bl not movsx). */
-    signed char len = (signed char)(strlen(f.name) + 1);
+    /* B20R74: register signed char len (obj 569 vs
+       orig 570; orig sub eax,ecx/inc al/push 1/mov bl,al
+       -- register len was tried with unsigned char and
+       signed char only plain B20R73, the register+signed
+       combo may keep inc al and seat bl). */
+    register signed char len = (signed char)(strlen(f.name) + 1);
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
@@ -2688,7 +2716,16 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
             // (symmetric volatile copies merged both
             // V12 calls; orig duplicates the whole
             // call per arm loading id from its slot).
-            V12(&bs, 0, 8, 0, id, 1);
+            /* B20R74: register bsp claimant in the eq
+               arm, plain &bs in the else arm (orig eq arm
+               lea ecx,[bs]/push ecx, vtable eax; else arm
+               lea eax,[bs]/push eax, vtable edx; else-arm
+               claimant B20R72 still mismatched -- claiming
+               bs in the eq arm seats ecx there and leaves
+               the else arm's direct lea to eax, breaking
+               the suffix merge). */
+            register CBit38 *bsp = &bs;
+            V12(bsp, 0, 8, 0, id, 1);
             return;
         } else {
             // B20R4: volatile id copy in the else arm too,
@@ -2721,8 +2758,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                ecx, vtable in edx vs eax -- a register bs
                pointer here should seat that rotation and
                break the suffix merge without the load). */
-            register CBit38 *bsp = &bs;
-            V12(bsp, 0, 8, 0, id, 0);
+            V12(&bs, 0, 8, 0, id, 0);
             // B19R14: explicit return in the else arm
             // too, symmetric with the eq arm (orig
             // duplicates the whole V12 call per arm,
@@ -3065,12 +3101,18 @@ drain:
            matched Shutdown drain void** packet/while;
            void* node do-while/while/goto shapes
            B20R39-B56 all merged to one Head site obj -12) */
-        void **drainNode = (void **)list->Head();
+        /* B20R74: drain addressed as members, like the
+           matched Shutdown drain (orig lea ebp,[esi+0xde8]/
+           lea ebx,[esi+0xdd0] then two Head sites with
+           mov ecx,ebx; list/queue pointer drain B20R57
+           still merged to one Head site obj -12 -- member
+           addressing is the Shutdown shape that rotates). */
+        void **drainNode = (void **)m_dd0.Head();
         while (drainNode) {
             p = *drainNode;
-            list->Next();
-            drainNode = (void **)list->Head();
-            queue->Push((void **)&p);
+            m_dd0.Next();
+            drainNode = (void **)m_dd0.Head();
+            m_de8.Push((void **)&p);
         }
     }
     /* B20R33: named size local (obj -2; orig Size()
@@ -3353,17 +3395,19 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     packet++;
     // B18R15: named payload dwords loaded in orig order
     // (eax,ecx,edx,[ebx+0xc],[ebx+0x10]), stores 1,5,17,0,9,13.
-    int pay0 = *(int *)packet;
-    int pay4 = *(int *)(packet + 4);
-    int pay8 = *(int *)(packet + 8);
-    *(int *)(buf + 1) = pay0;
-    int pay12 = *(int *)(packet + 12);
-    *(int *)(buf + 5) = pay4;
-    int pay16 = *(int *)(packet + 16);
-    *(int *)(buf + 17) = pay16;
+    /* B20R74: payload dwords stored direct to buf in
+       orig store order, no pay locals (orig loads
+       [ebx]/[ebx+4]/[ebx+8]/[ebx+0xc]/[ebx+0x10] into
+       eax/ecx/edx/eax/ecx, stores buf+1/+5/+0x11,
+       buf[0]=0x10, then buf+9/+0xd; named pay locals
+       let VC schedule its own load/store order, part
+       of obj -1). */
+    *(int *)(buf + 1) = *(int *)packet;
+    *(int *)(buf + 5) = *(int *)(packet + 4);
+    *(int *)(buf + 17) = *(int *)(packet + 16);
     buf[0] = 0x10;
-    *(int *)(buf + 9) = pay8;
-    *(int *)(buf + 13) = pay12;
+    *(int *)(buf + 9) = *(int *)(packet + 8);
+    *(int *)(buf + 13) = *(int *)(packet + 12);
     /* B20R22: res payload copy as struct assignment (obj 1020 vs orig 1024, -4; guard layouts, declaration placement, j bound/operand/register and dtor-shape doses recorded, payload copy shape never reshaped -- a 32-byte struct assignment at the unaligned buf+0x15 may expand to a different load/store schedule than memcpy intrinsic and restore the missing bytes; same 32 bytes copied) */
     /* B20R26: res payload copy split into two 16-byte
        half-struct copies (obj 1022 vs orig 1024, -2;

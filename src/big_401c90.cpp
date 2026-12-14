@@ -354,7 +354,8 @@ typedef int (__cdecl *AMX_CALLBACK)(AMX *amx, cell index,
 typedef int (__cdecl *AMX_DEBUG)(AMX *amx);
 typedef cell (__cdecl *AMX_NATIVE)(AMX *amx, cell *params);
 
-struct AMX_HEADER {
+typedef struct AMX_HEADER { /* B20R74: typedef so the bare
+    name also parses as C (see amx_Exec note below) */
     int size;               // +0x00
     unsigned short magic;   // +0x04
     char file_version;      // +0x06
@@ -372,7 +373,7 @@ struct AMX_HEADER {
     cell pubvars;           // +0x2c
     cell tags;              // +0x30
     cell nametable;         // +0x34
-};
+} AMX_HEADER;
 
 struct tagAMX {
     unsigned char *base;    // +0x00
@@ -581,7 +582,40 @@ enum OPCODE {
  * cascade past 5176 via the publics/CONT index
  * reloads, then revert. */
 /* B20R49: register hint on the amx parameter (obj 5160 vs orig 5176, -16; R47/R48 volatile hdr reloads inert, MAIN/code volatile axis dead). First diff is the amx/data callee-saved swap: orig 0x401c94 push edi / 0x401c95 mov edi,[esp+0x3c] amx=EDI, data=ESI claimed later at 0x401cd4 push esi / 0x401cd5 mov esi,[eax+0x10] dat, while obj pushes esi for amx (+0x4 orig 57 obj 56) and seats data in EDI. register data (B18R1), register index/cip/pri and the R38 seeded-data entry all left the swap in place; a register hint on amx itself was only ever tried in the round-5 all-register experiment, before &pri forced pri home-slot syncs and before the current hint set existed, never isolated in this configuration. Adding it changes the allocator priority/order input for the parameter claimant pair without touching any statement: if VC seats register parameters ahead of register locals in reverse order, amx/data rotate to orig EDI/ESI (size-neutral, encodings equal length) and the entry schedule resyncs; risk inert (hint ignored, swap persists at 5160) or amx claims ESI harder / pri displaced from EBX (cascade, then revert and the swap is a pure allocator coin-flip). Semantics identical. */
-extern "C" int amx_Exec(register AMX *amx, cell *retval, register int index)
+/* B20R74: language axis, never actually tested.  First
+ * divergence is still the amx/data callee-saved swap at
+ * +0x4 (orig 0x401c94 push edi / amx=EDI, data=ESI claimed
+ * at 0x401cd4; obj amx=ESI, data=EDI), and every in-source
+ * lever against it is measured inert or cascading:
+ * register amx (R49), drop register data (R50), register
+ * data (B18R1), seeded data (R38), volatile data home
+ * store (R51), amx self-reload (+16, R57, reverted).
+ * Orig amx_Exec lived in Pawn's amx.c, i.e. compiled as C;
+ * every sibling amx.c unit in units.csv is a .c file with
+ * /O2 /Ob1 /DNDEBUG /DWIN32 /DPAWN_CELL_SIZE=32, while
+ * this unit alone is a .cpp on default C++ flags (blank
+ * flags column).  Batch 17 round 3 already hypothesised
+ * "as C with its allocator" but only proxied it with
+ * #pragma optimize("g",off), which exploded the obj and
+ * says nothing about the C front end's variable ordering
+ * (the likely source of the reversed ESI/EDI coloring:
+ * orig colours the later-defined data into ESI and the
+ * parameter amx into EDI, obj the reverse).  This dose
+ * only makes the file compile as C as well as C++ (the
+ * linkage spec is guarded; block declarations are all
+ * block-initial, C89-clean) and is byte-inert under the
+ * current C++ flags.  Coordinator lever, single variable:
+ * set this unit's flags to /TC (keep the rest of the
+ * default set) for one CI round; if the swap rotates to
+ * orig, follow with the sibling amx.c flag set
+ * (/Ob1 /DNDEBUG /DWIN32 /DPAWN_CELL_SIZE=32) as a second
+ * step.  Risk: /TC inert (swap is a pure coloring
+ * coin-flip, then this function is done at ~5172-5176)
+ * or C front end cascades allocation elsewhere. */
+#ifdef __cplusplus
+extern "C"
+#endif
+int amx_Exec(register AMX *amx, cell *retval, register int index)
 {
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates

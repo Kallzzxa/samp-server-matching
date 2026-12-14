@@ -1707,8 +1707,15 @@ void CUnk00487730::Wrap()
            edx/eax; volatile was only tried on old
            decl-order bases (B19R2-B19R4), never as a
            single cast inside the comma chain. */
+        /* B20R74: x load volatile too (orig loads
+           2ffb/2ff3/2ff7 into ECX/EDX/EAX in that
+           order; volatile z alone B20R73 still left
+           the fb/f3 order to the scheduler). Two
+           volatile accesses cannot cross each other,
+           so z then x materialise in ecx/edx and the
+           plain y load follows in eax. */
         (z = *(volatile int *)&m_2ff3.m_8,
-         x = m_2ff3.m_0, y = m_2ff3.m_4);
+         x = *(volatile int *)&m_2ff3.m_0, y = m_2ff3.m_4);
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -2373,7 +2380,14 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     /* B20R54: pid pre-assignment dropped, getter arg below */
     /* B20R48: void-cast call expression, arithmetic node dropped (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94, movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1; obj pushes ebx/edi ahead of mov ecx, exact size; arithmetic +0 B20R47 inert, as were helper/assignment/comma/identity/member-pointer/reference forms). A cast node wrapping the whole call is a fresh evaluation node for the call sequence, which should seat mov ecx,this between the pid and id pushes. Same callee/args. */
     /* B20R49: comma callee expression at both notify sites (orig push pid/mov ecx,this/push id at +0x94/+0xd1; void-cast whole-call B20R48 inert, comma was only tried inside arguments B20R14/B20R39, never in the callee expression itself). Sequencing the this-object as the left comma operand makes the callee node evaluate after the right-to-left pid push and before the id push, seating mov ecx,pool/subA between them; comma emits no code. */
-    (pool, pool).Method00467860U(id, PidRef00483AA0()); /* B20R72: pid via reference-returning getter, see PidRef00483AA0 above */
+    /* B20R74: comma callee dropped at site 1, plain
+       pool.Method on the volatile-ref getter base
+       (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/
+       push ebx at +0x94; comma callee B20R49 was
+       inert pre-getter and may now block the getter
+       deref from pinning push ecx ahead of mov
+       ecx,pool). Site 2 comma unchanged. */
+    pool.Method00467860U(id, PidRef00483AA0());
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -4108,7 +4122,17 @@ struct CUnk00487E90 {
 /* B20R50: __forceinline restored (plain __inline B20R49 stopped inlining: obj 98 vs orig 208, Wrap is scan+call only; orig has the whole tail body inline with ebp/edi pushed after the scan). */
 __forceinline void
 CUnk00487E90::AddAt00487E90(
-    register char *s, /* B20R58: register s in helper def */
+    /* B20R74: plain s parameter (orig push ebx/esi
+       only, ebp/edi shrink-wrapped past scan/early
+       return, s=edi loaded after scan from its param
+       slot; obj 209 vs orig 208, ebp at +0x1, register
+       buf/idx B20R72/B20R73 inert on register-s base).
+       Register s B20R58 is an entry claimant competing
+       for a callee-saved home though first used at
+       strlen after the scan; plain s on the current
+       register-buf/idx base should reload there and
+       sink ebp/edi past the -1 return. */
+    char *s,
     int a, int b, int c, int d, int e,
     unsigned short f, unsigned short g, unsigned char h,
     unsigned short id) /* B20R59: id by value (orig push ebx/esi only, ebp/edi pushed after scan, movzx ebp,si after calloc, push esi/mov ax,si keep id register-resident; obj 211 vs 208 ebp at +0x1, const-ref B20R52 inert/grew -- by-value id removes the addressable-reference claimant so idx=ebp/buf=edi should shrink-wrap past the -1 return) */

@@ -759,7 +759,7 @@ void Func0046D2A0(char **out, int *rem,
        load, no new instruction), claiming edx ahead
        of p so p falls to ecx; pad is overwritten by
        width-n before any use.  Same values/tests. */
-    char *p = *out; /* B20R73: plain p birth, SeatP fastcall scaffolding dropped (R72 register-prec-mutated chain still exact126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] / prec=edx mov edx,[esp+0x1c], pad coalescing edx). SeatP was added R47/R54 in the old pad-local shape and inert there; in the mutated-parameter shape its inlinee claimant is now the only extra seat claim on p and may be what keeps p in the first caller-saved seat edx ahead of the prec chain. Plain deref birth (orig mov ecx,[ebx] direct) should let prec/pad claim edx and p fall to ecx. Same value/order. */
+    /* B20R74: p born after the s null check below (exact 126, p=edx/prec=ecx swapped vs orig p=ecx/prec=edx through R73 plain-p; late p only tried in old pad-local shapes, not mutated-prec -- prec numbered before p claims EDX, p falls to ECX, load may still schedule early). Same value/order. */
     /* B20R72: prec parameter itself mutated as the pad
        chain, pad local + SeatPrec dropped (exact 126, only
        p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] /
@@ -808,6 +808,7 @@ void Func0046D2A0(char **out, int *rem,
     int n = 0; /* B20R46: n plain, register hint dropped (R45 pad two-step inert, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx).  Orig n is the eax accumulator (xor eax,eax, scan inc eax/cmp eax,edx, clamp cmp eax,edx) with no callee-saved claim; register n is an untried claimant in the caller-saved queue that may be promoting p to edx ahead of prec.  Plain n should still take eax on its accumulator live range, leaving ecx for p (mov ecx,[ebx]) and edx for prec/pad. */
     if (!s)
         return;
+    char *p = *out; /* B20R74: see above */
     if (prec >= 0) { /* B20R72: prec param, orig test edx,edx/jl + cmp eax,edx */
         n = Scan0046D2A0(s, prec);
     } else {
@@ -1362,9 +1363,11 @@ int Func004715D0(void *amx, int *volatile params)
             x = p[2];
             y = p[3];
             z = p[4];
-            return Ftoc004715D0(
+            /* B20R74: result written to the params parameter home (orig fstp float [esp+0x10] = dead params slot, mov eax,[esp+0x10] reload, separate fail tail mov eax,[esp]; direct Ftoc return folds fstp/reload into x87/eax). Volatile home forces the store+reload. Same value. */
+            *(volatile float *)&params =
                 obj->Wrap(*(float *)&x, *(float *)&y,
-                          *(float *)&z));
+                          *(float *)&z);
+            return *(volatile int *)&params;
             /* B20R54: success result in its own temp r with an
                early return (R53 explicit e inert, obj116 vs
                orig121). Orig has TWO tails and two homes: fail

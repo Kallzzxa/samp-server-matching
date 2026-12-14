@@ -1506,6 +1506,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        named default+field-assign untried in the current
        volatile aa/bb/cc+m_ff/m_103/m_107 set. */
     CPair00482F40 value;
+    CPair00482F40 result; /* B20R74: result default-declared beside value (orig frame sub esp,0x10 reserves both pair slots up front, lea/push &value then lea/push &result sret; copy-init result born at the call in R73 shape may swap slot order/scheduling -- both slots frame-resident from here, assignment at call elides into sret). Same values/order. */
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
@@ -1557,7 +1558,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // value + explicit out rotated the lea/store order).
     /* B20R32: pair id reloaded from m_c as orig mov eax,[edi+0xc] / mov [esp+0x10],eax. */
     /* B20R42: named value local ctor-init, then Helper(value). Orig lea ecx,[esp+8]/push ecx (&value low slot), zero stores, mov eax,[edi+0xc], lea edx,[esp+0x14]/push edx (&result sret), mov ecx,edi, mov [esp+0x10],eax (value.m_0), mov [esp+0x14],esi (value.m_4), call. Temp-in-call through R37-R41 (init-list/body/mixed/forceinline/reversed) hoists m_4=esi store ahead of push edx (CI +0x71 orig 52 vs obj 89). A named value constructed as its own statement before the call is a distinct construction boundary; its slot is the low frame slot as orig and both stores should schedule after the sret push. */
-    CPair00482F40 result = Helper(value); /* B20R45: value constructed above */
+    result = Helper(value); /* B20R74: assign into pre-declared result, see decl */
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
@@ -2366,7 +2367,7 @@ void *CUnk00453A50::Wrap(int a, unsigned short b) /* B20R4: see decl */
     result = 0;
     best = 0xffff;
     i = 0;
-    CItem00453A50 *item = obj->m_items;
+    register CItem00453A50 *item = obj->m_items; /* B20R74: register item (orig lea ecx,[eax+0x74c] item in ECX through loop, w in DX cmp dx,0xffff 5-byte; plain item + R73 b-reuse still short/mismatched -- register claim on the ECX induction pointer recolors w off AX). Same value/order. */
     /* B20R32: explicit do-while. Orig has no loop-entry
        test: body runs, then inc edi (i) BEFORE add
        ecx,8 (item), cmp edi,5/jl at the bottom. The

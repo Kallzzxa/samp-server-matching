@@ -130,7 +130,7 @@ extern char g_sz004BE9A8[];
 extern char g_sz004BEAFC[];
 
 // 0x00480d70 (PAWN native: RemoveBuildingForPlayer)
-int Func00480D70(void *amx, int *par) /* B20R56: plain parameter, register hint dropped, ternary+else-if(par) guard kept (asm: pool test/push esi/je pop-esi tail/mov esi,par after je 0x480d9b-a4; register-par R51 kept through ternary R54 still sank push esi below je, sole diff +0x2d..0x30, while matched EditAttachedObject with plain params hoists push esi/push edi between test and je 0x480ef3-f7). Plain-param + ternary/else-if combination untried; register hint may pin claimant allocation late enough to sink its save. */ /* B20R51: register on parameter itself (asm: pool test / push esi / je pop-esi tail / mov esi,params after je 0x480d9b-a4; goto R50 and split decl/assign R49 sank push esi below je, par alias born before guard R46 hoisted mov esi above je). Parameter claimant region starts at entry so the esi save can hoist between pool test and je, while par[1] is first read in the third flat-&& operand after the je, keeping the load dominated. Same axis as FF0 R45. */
+int Func00480D70(void *amx, register int *par) /* B20R74: register par + ternary guard + split sendId combo (register par R51 was flat-&&, plain par R54-R59 ternary sank push esi below pool je, sole diff +0x2d..0x30; asm pool test/push esi/je pop-esi tail/mov esi,par after je). Parameter claimant region from entry should hoist esi save between test and je while ternary keeps par[1] dominated. */ /* B20R56: plain parameter, register hint dropped, ternary+else-if(par) guard kept (asm: pool test/push esi/je pop-esi tail/mov esi,par after je 0x480d9b-a4; register-par R51 kept through ternary R54 still sank push esi below je, sole diff +0x2d..0x30, while matched EditAttachedObject with plain params hoists push esi/push edi between test and je 0x480ef3-f7). Plain-param + ternary/else-if combination untried; register hint may pin claimant allocation late enough to sink its save. */ /* B20R51: register on parameter itself (asm: pool test / push esi / je pop-esi tail / mov esi,params after je 0x480d9b-a4; goto R50 and split decl/assign R49 sank push esi below je, par alias born before guard R46 hoisted mov esi above je). Parameter claimant region starts at entry so the esi save can hoist between pool test and je, while par[1] is first read in the third flat-&& operand after the je, keeping the load dominated. Same axis as FF0 R45. */
 {
     // B20R10F: guard via __forceinline GetSlotState
     // (proven axis).  Flat inline-cast guard (fix3)
@@ -714,7 +714,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            R45 keeps the deficit. Early register claimant
            region mirrors the ebp save placement ahead of
            the ctor while assignment stays after writes. */
-        register int highest;
+        int highest; /* B20R74: plain highest split-decl, register hint dropped (asm push ebp before bs ctor, ebp=highest assigned after writes; obj 484 vs orig 486 missing push/pop pair with register par/actor/playerPool/pp/highest all hinted saturating priority). Plain highest split-decl + register pp combo untried; ebp seat forced by loop liveness across Send. */
         /* B20R53: register pp declared before bs,
            assigned after writes (asm push ebp
            0x4810a8 before bs ctor, pool reload in

@@ -329,7 +329,17 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     // orig slot traffic (zero store, push dword [i] to
     // distance call, bottom reload/inc/store) while i16
     // word compares/indexing stay register-carried.
-    union { volatile unsigned short i16; int i32; } iu[1];
+    /* R74: asm evidence: orig i dword slot homed
+       (xor edx/mov [i],edx, push dword [i] to distance
+       call, bottom mov edx,[i]/inc/movzx edi,dx/cmp/
+       mov [i],edx) with word compares cmp dx,1000/
+       cmp dx,bx and edi=movzx i indexing. Volatile
+       int i pins exactly that slot traffic (zero store,
+       distance push, bottom inc) while a per-iteration
+       cached ushort ii carries the word compares/index/
+       V58 arg in edi; volatile-at-every-use and union
+       forms reloaded or claimed ebp. */
+    volatile int i;
     // B20R4: idd declared before aa (aa-first claim order
     // in every round left i claiming ebp, obj -29; first
     // claimant may take ebx=idd, leaving ebp to aa and
@@ -374,7 +384,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     // zero/bottom/distance traffic, i16 for the compares
     // and indexing, and the dual-view slot should stay
     // homed instead of claiming ebp.
-    iu[0].i32 = 0; // B20R3: union declared above, see there
+    i = 0; // R74: volatile slot zero store, see decl
     // R11: i as a plain int (orig dword i slot: edx=i,
     // cmp dx,1000, push dword i slot to the distance
     // call, inc edx / movzx edi,dx / cmp edi,highest);
@@ -423,6 +433,8 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
             // top, inc/cmp/jle at bottom); do-while form
             // lost the pad and lea arms (-13).
             for (;;) {
+                register unsigned short ii =
+                    (unsigned short)i; // R74: edi cache
                 // B18R14: pool reloaded into a loop-local
                 // (orig mov ecx,[esi+8] once per iteration,
                 // both arrays indexed off ecx, cf. 493e50
@@ -440,12 +452,9 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 // index; every pointer[ int ] form gave
                 // SIB 11 and the compound && loaded the
                 // player after the bound branch (+3).
-                if ((unsigned short)iu[0].i32 < 1000 &&
-                    p->m_24de4[(unsigned short)iu[0].i32] &&
-                    (unsigned short)iu[0].i32 !=
-                        (unsigned short)idd) { // B20R11F
-                  CPlayer35 *pl =
-                      p->m_25d84[(unsigned short)iu[0].i32]; // B20R11F
+                if (ii < 1000 && p->m_24de4[ii] &&
+                    ii != (unsigned short)idd) { // R74
+                  CPlayer35 *pl = p->m_25d84[ii]; // R74
                   // B19R9: idu widened in its own statement
                   // after the pl load (orig cmp bx,1000 /
                   // mov eax,player speculative / jae /
@@ -531,7 +540,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                     CId35 *pp;
                     if (check) {
                         if (Method00493CF0(p->Method00465D60(
-                                idd, iu[0].i32))) {
+                                idd, i))) { // R74: push [i slot]
                             goto next493d40;
                         }
                         pp = &pids[0];
@@ -539,11 +548,11 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                         pp = &pids[1];
                     }
                     m_40->V7(aa, 1, 7, 1,
-                             *m_40->V58(pp, (unsigned short)iu[0].i32), 0); // B20R11F
+                             *m_40->V58(pp, ii), 0); // R74
                   }
                 }
             next493d40:
-                if (++iu[0].i32 > highest) {
+                if (++i > highest) { // R74: bottom slot inc
                     break;
                 }
             }
@@ -873,6 +882,10 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                save shrink-wraps ahead of buf lea, load
                stays inside if(m_4) after the call. */
             CGameMode35 *gm;
+            gm = gm; // R74: liveness at block entry so the
+            // ebp save shrink-wraps ahead of the buf lea
+            // (orig push ebp first insn of player block);
+            // plain decl R73 still sunk save past lea.
             player->Method004876A0(buf);
             if (m_4) {
                 gm = m_0;
@@ -1201,7 +1214,15 @@ void Func00497890(CArg00497890 *arg)
        esi ahead of lo=edi/hi=bx). */
     CPlayerPool35 &pool = *g_004FC438_35->m_8;
     arg = (CArg00497890 *)((char *)arg + 8);
-    CId35 pid = *(CId35 *)arg;
+    /* R74: asm evidence: orig add eax,8 then edi=[eax]
+       lo/bx=[eax+4] hi; mutated arg + pool ref (R73)
+       still folded +8 into [eax+8] (obj 272/273).
+       Volatile source copy cannot fold the base
+       adjustment into a displacement, forcing add
+       eax,8 with lo/hi loads through eax. */
+    CId35 pid;
+    pid.m_0 = *(volatile unsigned int *)arg;
+    pid.m_4 = *(volatile unsigned short *)((char *)arg + 4);
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2258,8 +2279,18 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                decremented per iter against indexed tmp
                load gives IV optimization the invariant
                q-tmp difference to hoist into edi. */
+            /* R74: asm evidence: orig edi=this-&tmp diff
+               at loop entry, quot lea eax,[esp+edx+0x14]
+               anchored at tmp base. Inline diff with
+               &tmp[i] base folded (R43); quot anchored
+               at the walking tp49 pointer plus the
+               invariant byte diff is the untried base:
+               LICM hoists diff to edi, quot=tp49+diff. */
             Helper0049B1E0(carry, *tp49, divisor,
-                           &m_0[i], &carry); // B20R59: *tp49 load, see decl
+                           (unsigned int *)((char *)tp49 +
+                               ((char *)m_0 -
+                                (char *)tmp.m_0)),
+                           &carry);
             tp49--;
         }
     }
@@ -2456,7 +2487,12 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        shape (while(1) R8, do-while(!IsZero) R5, for(;;)
        R3 all predate it); loop-entry pad generation
        differs by loop form, body/breaks unchanged. */
-    do {
+    /* R74: asm evidence: orig lea ecx,[ecx] pad before
+       loop top, obj 201/202 one pad byte short with
+       do-while(1) (R73). for(;;) in the current
+       it-slot shape untried (for R3 predates it);
+       pad generation differs by loop form. */
+    for (;;) {
         tmp->Method0049B4C0(base, &rem);
         int ch = rem < 10 ? rem + '0' : rem + 0x37;
         // Orig evaluates data() twice (eax and ecx, cap CSE'd)
@@ -2585,7 +2621,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
             break;
         next49b5c0:;
         }
-    } while (1);
+    }
 }
 // part35c: samp-server 0x0049b860, 0x0049d770, 0x0049dbb0 and the
 // outlined __finally funclets at 0x0049f2ff..0x0049fc91.
@@ -2841,8 +2877,16 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
        orig 140, mov at +0x18 vs push ebx. Full member
        re-init cap/size/buf in orig store order makes z
        the single zero for s init and pos across fill. */
-    register unsigned int z = 0;
     CStr0049B860 s; // B20R10
+    /* R74: asm evidence: orig xor ebx,ebx once, ebx
+       stored to EH state/s size/buf, push ebx as
+       Assign pos, ebx to return-slot size/buf; obj
+       144/140 mov imm instead of push ebx because
+       literal/register z=0 const-folds. z loaded
+       from s.m_size (0 from default ctor, but a stack
+       load the scheduler cannot const-fold as freely)
+       live across the fill call claims ebx. */
+    register unsigned int z = s.m_size;
     s.m_cap = 15;
     s.m_size = z;
     s.m_buf[0] = (char)z;
@@ -3052,9 +3096,13 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        as orig; all member accesses via self below.
        Plain self pointer (R35) / no-self (R37) tried,
        reference form untried in this shape. */
-    int idx;
+    /* R74: asm evidence: orig push ebx/push esi/mov
+       esi,ecx/mov ebx,[esi+0xc1]; idx-first + self
+       ref (R73) obj second push still not esi. Self
+       reference declared first (longest live range,
+       esi claimant), idx initialized through it. */
     CUnk0049D770 &self = *this;
-    idx = self.m_c1;
+    int idx = self.m_c1;
     if (idx >= 0x10) {
         return;
     }

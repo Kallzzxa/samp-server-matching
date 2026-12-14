@@ -1829,8 +1829,8 @@ static void *Func004A974D(
        initializers sequenced after result=est they
        cannot hoist above the ebx claim. Param types
        unchanged, mangling/EH/values unchanged. */
+    void *pCatch = pCatchIn; /* B20R74: shadow order swapped, pCatch born first (R73 introduced shadows pExcept-first; orig homing order is mov edi,[ebp+0xc] pCatch then mov esi,[ebp+8] pExcept, after mov ebx,ecx). Declaration order seats claimants in this file's history, so birthing pCatch first mirrors orig edi-before-esi and may reseat the pair behind the ebx claim. Slots/values/mangling/EH unchanged. */
     CExcept36 *pExcept = pExceptIn;
-    void *pCatch = pCatchIn;
     /* B20R44: split R43's two changes. R43 made both
        flag and the savedCatch load plain and obj went
        455 -> 449 (-6, orig 452): each plain form cost

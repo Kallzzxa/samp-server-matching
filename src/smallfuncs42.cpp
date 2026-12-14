@@ -842,9 +842,8 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // frame (orig movzx edx,[m_2d53] per callback,
     // eax=[g] apart; R11 plain int id took eax and
     // merged the global reload into ecx, same size).
-    int id; /* B20R55: plain int id on current fr.c/register-id2 frame (orig movzx edx,[m_2d53] per callback, eax=[g] apart, no id slot traffic; obj 283 vs orig 282 +1, fr.c byte-view B20R54 inert -- struct id B20R23 predated bb-first decl-init/dword-reload/register-id2/fr.c frame and its slot claimant is the extra-byte candidate; plain int seats id in edx beside eax=[g], same value). */
-    id = m_2d53;
-    g421_004FC438->m_4->Method0046B480(id, aa, bb);
+    /* B20R74: first callback id through U16_421 parameter-home, no id local (orig movzx edx,word [esi+0x2d53] beside mov eax,[g]/mov ecx,[eax+4], push edi/ebp/edx; obj 283 vs orig 282 +1 after wtmp-union B20R72 restored xor/mov-ax at first write -- plain/register/struct id locals B20R55 and direct m_2d53 at second callback all keep a named/bare widening claimant at the first call; routing m_2d53 through the inline ushort parameter homes the widening in edx with no local claimant, dropping the extra byte; same value/order). */
+    g421_004FC438->m_4->Method0046B480(U16_421(m_2d53), aa, bb);
     // B19R3: p0 local declared after the first call
     // (orig mov eax,[g]; mov ecx,[eax]; test ecx;
     // call with ecx; direct member test+call
@@ -2400,8 +2399,9 @@ void CUnk00487A50::Wrap422(volatile float a)
                forces gp ecx bit copy, which must issue before
                ftol call and hoists ahead of fld/push edi) */
             /* B20R53: no bits local, int-view global store before register t conversion (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol, edi=t; obj 378 vs orig 370 +8, float-struct bits B20R45 added a slot claimant with fld/fstp traffic -- direct int-view store is the orig ecx bit copy with no named local, and register t declared in the conversion seats edi with push edi in the ftol setup; same bits/value). */
-            unsigned int bits = *(unsigned int *)&m_30a8; /* B20R54: unsigned bits loaded first, stored after register t conversion (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol -- obj hoists mov [g],ecx before fld at +0xc7, same size; signed/float/struct/volatile bits and direct int-view store B20R53 all inert/hoisted, unsigned bits is the untried type class for the ecx claimant whose store must sink past fld/push-edi yet land before ftol; same bits/value). */
-            register int t = (int)m_30a8;
+            unsigned int bits; /* B20R74: bits load pinned in comma ahead of t conversion, store after it (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol, edi=t; size matched after zero-reuse B20R73, remaining diff mov [g],ecx hoisted before fld at +0xc7 -- unsigned bits decl-init B20R54 and every store-before/after form let the scheduler issue the store first; loading bits in the comma sequence point ahead of the fld pins the ecx bit copy first, while the post-conversion store statement can sink past fld/push-edi into the ftol setup; same bits/value/order). */
+            register int t = (bits = *(unsigned int *)&m_30a8,
+                              (int)m_30a8);
             *(unsigned int *)&g422_004FC414 = bits;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
@@ -3026,12 +3026,13 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        R44 inert/overshot; a named register zero for m_58
        alone materializes edx-first while m_4c/m_b7 memsets
        keep eax/ecx zero claimants) */
-    memset(&m_4c, 0, 12);
-    int *p58 = (int *)&m_58; /* B20R73: m_58 stores through pointer p58 declared before z58, after the m_4c memset (orig xor edx,edx; xor eax,eax; lea ecx,[m_4c] eax stores; xor ecx,ecx; lea eax,[m_58] edx stores; lea edx,[m_b7] ecx stores; size matched, eax/edx zero claimants still swapped at +0xac after z58-after-memset B20R72 -- z58 alone outranks the memset zero for eax; a named p58 claimant born before z58 takes the lea eax seat as orig, demoting z58 to edx and leaving the m_4c memset zero in eax ahead of it; same zero stores/order). */
-    register int z58 = 0; /* B20R72: z58 declared between the m_4c memset and the m_58 stores (orig xor edx,edx BEFORE xor eax,eax at +0xab/+0xac, lea ecx,[m_4c] eax stores, xor ecx,ecx, lea eax,[m_58] edx stores, lea edx,[m_b7] ecx stores; size matched but eax/edx zero claimants swapped at +0xac, z58-before-memset B20R59 seated z58 in eax as first-born zero claimant and pushed the memset zero to edx -- declaring z58 after the memset makes the m_4c memset zero first-born (eax) and z58 second-born (edx), rotating lea ecx/eax/edx to orig; same zero stores/order). */
-    p58[0] = z58;
-    p58[1] = z58;
-    p58[2] = z58;
+    /* B20R74: manual m_4c zero stores, m_58 back to memset (orig xor edx,edx; xor eax,eax; lea ecx,[m_4c] eax stores; xor ecx,ecx; lea eax,[m_58] edx stores; lea edx,[m_b7] ecx stores; size matched, eax/edx zero claimants swapped at +0xac through z58-after-memset B20R72 and p58 B20R73 -- manual-m_58 forms always seat its named zero in eax, while a memset intrinsic seats its pointer first (lea eax,[m_58]) and zero second (edx) as orig; manual p4c/z4c conversely seats lea ecx,[m_4c] with eax zero, and the scheduler can hoist the m_58 memset xor edx ahead of xor eax; same zero stores/order). */
+    register int z4c = 0;
+    int *p4c = (int *)&m_4c;
+    p4c[0] = z4c;
+    p4c[1] = z4c;
+    p4c[2] = z4c;
+    memset(&m_58, 0, 12);
     memset(m_b7, 0, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).

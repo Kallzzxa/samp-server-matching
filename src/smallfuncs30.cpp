@@ -1755,7 +1755,16 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        at all -- VC7.1 canonicalises it to test eax,eax/je on
        the loaded dword -- so no zero is live across the guard
        and edx is zeroed inside the out branch as orig.
-       Semantics identical for unsigned m_33c. */ if (m_33c < 1u) goto tail0044FF40;
+       Semantics identical for unsigned m_33c. */ /* B20R74: negated positive relational guard
+       (relational m_33c<1u R73 still mismatched;
+       equality/negation/helper/switch spellings all
+       hoisted xor edx,edx/cmp eax,edx at +0x6 vs orig
+       test eax,eax/je tail).  !(m_33c>0u) is the
+       untried canonicalisation: unsigned >0 lowers to
+       test eax,eax with the je taken on zero, no zero
+       register live across the guard, edx zeroed in
+       the out branch as orig.  Semantics identical. */
+    if (!(m_33c > 0u)) goto tail0044FF40;
     if (m_4 == 1) goto tail0044FF40;
     {
     // B19R9: register copy of count taken after the guard,
@@ -3396,7 +3405,18 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            held across remaining pushes to mov [eax],esi
            id store, si reused for a7 word; obj one
            callee-saved seat short at 172 vs orig 174). */
-        register unsigned int idd;
+        /* B20R74: plain idd/idw in else branch, register
+           hints dropped (direct-this R73 + plain arg/self
+           still obj 175 vs orig 174, +0x7 push ebp vs orig
+           push esi; else register idd/idw were added in the
+           172 one-seat-short context R39/R41 and never
+           dropped since).  Orig else seats only esi=a6/si
+           word, edx=vtable, eax shuttle, ebx/edi pushes
+           unused; two register hints in else are excess
+           claimants in the function-wide union forcing the
+           ebp seat.  Plain idd/idw keep the a6/a7 loads at
+           their ctor slots in esi/si as orig. */
+        unsigned int idd;
         /* B20R41: register idw in else too, assigned
            at ctor slot (obj 172 vs orig 174, one
            callee-saved seat short; idw claimant was
@@ -3412,7 +3432,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            and should claim the spare callee-saved
            seat (+2 push/pop -> 174) symmetric to
            the if branch. */
-        register unsigned short idw;
+        unsigned short idw;
         return self->V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,

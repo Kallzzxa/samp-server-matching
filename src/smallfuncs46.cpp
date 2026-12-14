@@ -1301,9 +1301,28 @@ void Func0049CEA0(CPacket46 *packet)
     }
     bsIn.ReadCompressed46(auth, small.authLen);
     auth[small.authLen] = 0;
+    /* B20R74: single gpciLen read into a plain copy.
+       Orig loads the byte once (mov al,[esp+0x1d] at
+       0x49d0be) and reuses al for cmp al,0x18, the
+       test al,al zero check (0x49d0d4) and the
+       ReadCompressed argument (movzx eax,al /
+       push eax at 0x49d0f4); the only slot reload
+       is movzx edx,[esp+0x1d] for the NUL store
+       after the call.  The volatile member
+       (B20R56, inert) forces a slot load at all
+       four source reads (>0x18, ==0, argument,
+       NUL index).  One volatile read into a plain
+       copy used for the first three, keeping the
+       volatile reload only at the NUL store, is
+       the orig load shape.  The else arm keeps
+       the imm8 zero store (0x49d0cd) and the copy
+       stays 0, so the unknown fill is reached as
+       orig's jmp past the test. */
+    unsigned char gpciLenCopy = 0;
     if (bsIn.m_0 - *(int *)((char *)&bsIn + 8) > 0) {
         bsIn.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
-        if (small.gpciLen > 0x18) {
+        gpciLenCopy = small.gpciLen;
+        if (gpciLenCopy > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
                               Helper004B2258_46(small.addr.m_0));
             g_0051C18C_46->CloseConnection46(addr2); // B20R11: orig addr2 slot
@@ -1312,7 +1331,7 @@ void Func0049CEA0(CPacket46 *packet)
     } else {
         small.gpciLen = 0;
     }
-    if (small.gpciLen == 0) {
+    if (gpciLenCopy == 0) {
         /* B20R57: two-dword struct assignment for the
            "unknown" fill (obj 1637 vs orig 1646, -9;
            volatile gpciLen B20R56 inert).  Orig
@@ -1330,8 +1349,8 @@ void Func0049CEA0(CPacket46 *packet)
         *(CUnknown46 *)gpci =
             *(const CUnknown46 *)"unknown";
     } else {
-        bsIn.ReadCompressed46(gpci, small.gpciLen);
-        gpci[small.gpciLen] = 0;
+        bsIn.ReadCompressed46(gpci, gpciLenCopy); // B20R74: orig movzx eax,al
+        gpci[small.gpciLen] = 0; // B20R74: orig slot reload for NUL
     }
 
     if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&addr2)) { // B20R10: &addr2 (above)

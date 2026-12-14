@@ -803,7 +803,17 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
                   unsigned short *probs,
                   unsigned int posState,
                   unsigned int num,
-                  unsigned int *out)
+                  /* R74: volatile out restored (orig
+                     reloads out from its stack slot at
+                     every store [esp+0x28]; plain out in
+                     the B20R31 reconstruction mangles PAI
+                     vs units.csv RAI, so the symbol was
+                     missing, not merely mismatched).
+                     Mangling back to
+                     ?Func0048C320@@YAXAAIPAGIIRAI@Z;
+                     matched caller Func0048C430 call
+                     shape unchanged. */
+                  unsigned int *volatile out)
 {
     /* B20R31: plain reconstruction from asm (orig
        sub esp,8 / mov edx,[probs] before push ebx,
@@ -1804,9 +1814,17 @@ static __forceinline float Sq0048F000(register float v)
    inside it, is the untried lever, expected to keep
    the paired loads late at +0xb8 as orig. Same
    values/order/stores, signature/mangling unchanged. */
+/* R74: tail pointer params by reference (orig paired
+   mov ecx,[esp+0x30] m21 / mov edx,[esp+0x28] m12 at
+   +0xb8 after the wx+yz doubling; by-value volatile
+   helper params R73 are copies, so the slot reads can
+   still hoist into the +0xa0 fstp slot).  References
+   tie each volatile slot read to its use inside the
+   helper, expected to keep the paired loads late.
+   Same values/order/stores, signature unchanged. */
 static __forceinline void Tail0048F000(float yz, float wx,
-                                       float *volatile m21,
-                                       float *volatile m12)
+                                       float *volatile &m21,
+                                       float *volatile &m12)
 {
     float *p21 = m21;
     float *p12 = m12;
@@ -2993,7 +3011,12 @@ extern "C" int anchor34c(char *enc, unsigned int idx)
        (+1 push edi to 64). Anchor not a matched unit;
        signature/mangling unchanged. */
     unsigned int symbol = (unsigned char)enc[0x80];
-    if (idx <= 7) {
+    /* R74: idx < 7 (orig caller cmp ebx,7 / jc to the
+       0x48c070 call at 0x48c9dd; <=7 in the anchor since
+       B20R49 is the wrong branch shape for the static
+       convention inference).  Anchor not a matched unit;
+       signature/mangling unchanged. */
+    if (idx < 7) {
         return (int)Func0048C070(
             probs, symbol,
             (unsigned int *)(enc + 0x30d34));

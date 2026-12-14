@@ -1783,7 +1783,27 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                 if (price2 < p->optimum[cur + len].Price) {
                     p->optimum[cur + len].Price = price2;
                     p->optimum[cur + len].PosPrev = cur;
-                    p->optimum[cur + len].BackPrev = i;
+                    /* B20R74: single volatile read of i at
+                       the BackPrev store (obj 4545 vs orig
+                       4548, -3, /Ob1; R59 slot read last
+                       dose). Asm: i is slot-resident at
+                       [esp+0x80] (position arg slot) in the
+                       main rep loop -- stored 0 at
+                       0x48d1ef, reloaded for GetRepPrice
+                       (0x48d293), reloaded inside the len
+                       loop for BackPrev (0x48d2f3 mov
+                       edx,[esp+0x80] / mov [ecx],edx) and
+                       again for the i==0 test (0x48d30f),
+                       never held in a callee-saved register
+                       across the loop. i/pairIndex was never
+                       volatile-dosed (R45/R47/R49 alias/decl
+                       only). One volatile read here forces
+                       the slot home + per-len-iteration
+                       reload, expected +3..+5 bracketing
+                       4548; other i mentions plain.
+                       Semantics identical. */
+                    p->optimum[cur + len].BackPrev =
+                        *(volatile unsigned int *)&i;
                     p->optimum[cur + len].Prev1IsChar = 0;
                 }
             }

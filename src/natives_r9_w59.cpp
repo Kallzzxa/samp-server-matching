@@ -330,7 +330,17 @@ int Func0047EDF0(void *amx, register int *params)
            playerid note above): mov di,[edx+8]/cmp
            di,0x7d0/movzx edx,di index/Write16 mov
            [temp],edi. */
-        register unsigned int objectid =
+        /* B20R74: objectid ushort register local.
+           Asm: mov di,[edx+8]/cmp di,0x7d0/movzx
+           edx,di index/Write16 mov [temp],edi dword
+           store (edi upper zero from movzx edi,si).
+           Uint objectid (R54/R59) + R73 member
+           param-home cast can keep a word home
+           store (66 89, +1); ushort di claimant
+           with member overload was last tried R50,
+           before R56 direct m_96, R57 late objPool
+           and R59 register playerid. Same value. */
+        register unsigned short objectid =
             (unsigned short)params[2];
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
@@ -446,7 +456,7 @@ int Func0047EDF0(void *amx, register int *params)
                    R59 register playerid/objectid claimants.
                    Param home should seat lea eax + dword
                    edi store with no t claimant. Same bits. */
-                bs.Method0044DF40((unsigned short)objectid);
+                bs.Method0044DF40(objectid);
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                          playerid, 2);
                 return 1;
@@ -770,6 +780,30 @@ int Func0047F7E0(void *amx, register int *params)
             static __forceinline char *Write(char *dst,
                                              unsigned short v)
             {
+                /* B20R74: pair-struct store. Asm: xor
+                   eax/mov ax,[esi+4]/mov [temp],eax,
+                   xor edx/mov dx,[esi+8]/mov [temp],edx
+                   -- zero-extended WORD template value.
+                   Obj -4 (477 vs 481): *(uint*)dst=v
+                   widening compiles to movzx reg,word
+                   (2B shorter per write). A {ushort v;
+                   ushort z=0} pair copied as one dword
+                   forces xor+mov16 value formation into
+                   the same fs.f3 temp slot/frame. Same
+                   16 bits/order. */
+                struct Pair74 {
+                    unsigned short v;
+                    unsigned short z;
+                };
+                Pair74 pair;
+                pair.v = v;
+                pair.z = 0;
+                *(Pair74 *)dst = pair;
+                return dst;
+            }
+            static __forceinline char *WriteOld53(char *dst,
+                                             unsigned short v)
+            {
                 /* B20R53: dword store to dst slot. Asm:
                    xor eax/mov ax,[esi+4]/mov [temp],eax
                    then xor edx/mov dx,[esi+8]/mov
@@ -993,10 +1027,24 @@ int Func0047F9D0(void *amx, register int *params)
        Direct m_25d84 index (CSE'd test+store, no call
        between) makes player the transient eax of orig,
        freeing al/ecx seating. Same checks/store/order. */
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_25d84[(unsigned short)params[1]]) {
-        pool->m_25d84[(unsigned short)params[1]]->m_301f =
-            (unsigned char)params[2];
+    /* B20R74: named player local, nested guard.
+       Asm: ax=params[1] cmp 0x3e8 jae fail, movzx
+       edx,ax, eax=[ecx+edx*4+0x25d84] player, test
+       eax je fail, cl=byte[esi+8], mov
+       [eax+0x301f],cl -- player is the retained
+       eax claimant, index computed once. Obj +4
+       (234 vs 230) under R59 direct double index
+       + R73 member Write8: the second index
+       expression can reload params[1] past the
+       test. Named player (plain/condition/register
+       R51/R52/R56) predates the R73 param-home
+       write; nested ifs keep jae/je fail layout.
+       Same checks/store/order. */
+    if ((unsigned short)params[1] < 1000) {
+      CPlayerW59 *player =
+          pool->m_25d84[(unsigned short)params[1]];
+      if (player) {
+        player->m_301f = (unsigned char)params[2];
         /* B20R36: byte temp v declared BEFORE bs (assigned
            after ctor below).  Asm: bs lea ecx,[esp+8], temp
            at esp+4 (lea ecx,[esp+0xc] after two pushes),
@@ -1154,6 +1202,7 @@ int Func0047F9D0(void *amx, register int *params)
                                  (unsigned short)params[1],
                                  2);
         return 1;
+      }
     }
     return 0;
 }
@@ -1285,7 +1334,18 @@ int Func0047FAC0(void *amx, register int *params)
        second after style. Asm: di=word[esi+4], cmp
        di,0x3e8, movzx ecx,di index retained for slot
        and player loads, Write16 mov [temp],edi. */
-    register unsigned int playerid = (unsigned short)params[1];
+    /* B20R74: playerid ushort register local.
+       Asm: mov di,[esi+4]/cmp di,0x3e8/movzx
+       ecx,di slot+player index/Write16 mov
+       [temp],edi dword store of the di local.
+       Uint playerid (R54/R56) + R73 member
+       param-home cast can keep a word home
+       store (66 89, +1); ushort di claimant
+       was last tried R51, before R52 player
+       split, R56 register style and R59
+       register pool. Same value/checks/bits. */
+    register unsigned short playerid =
+        (unsigned short)params[1];
     if (pool && (style == 4 || style == 5 || style == 6 ||
                  style == 7 || style == 15 ||
                  style == 16)) {
@@ -1418,7 +1478,7 @@ valid:
            register pool. Param homes should seat
            lea eax/lea ecx + dword edi/byte bl stores
            in distinct slots. Same bits/order. */
-        bs.Method0044DF40((unsigned short)playerid);
+        bs.Method0044DF40(playerid);
         bs.Method0044DF40(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],
