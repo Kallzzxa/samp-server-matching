@@ -2882,3 +2882,35 @@ samp-server **3555/3740 (95.05%, bytes 554447/652768 =
 Remaining: 185 (179 units + 6 funclets). samp-npc/
 announce regression check: no losses. Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 78 (2026-12-14)
+
+96 workers over the whole 179-unit mismatch pool (15b3e83;
+175 dose groups received, 171 groups / 302 patch pairs
+applied across 46 files by the coordinator, 4 groups held;
+sole workers on smallfuncs41.cpp and big_4587f0.cpp).
+CI success run 49209882565: **+2 net, zero losses**.
+Unit 0x467860 (smallfuncs40) matched via byte-len home
+correction (x3->pad40a). Funclet 0x4b0e30 recovered:
+parent proven 0x4551a0 SendList (smallfuncs38, bs at
+ebp-0xec) via EH-table parse, round-77 explicit
+`if (!m_8) return 0;` guard reverted; the 0x4551a0 unit
+worker's 3 doses held to isolate the recovery (apply
+next round). RunUpdateCycle A1+A2 plain i/isState5
+backfired on size (obj 4806->4836 vs orig 4780) but all
+credited funclets retained; B rename CSha1->CUnk00462950
+did not credit 0x4b0ff7 (no exact window; not only a
+symbol-resolution failure). Held: plain `bits` dose C.
+Funclets 0x4b1cc0/1ccb/1cd6/1cf8 parent proven
+0x49cea0 Packet_ClientJoin (smallfuncs46); align(8)
+CBit46s dose overshot parent (obj 1633 vs orig 1646,
+was +7) and funclets stay uncredited; held CBig46 pad
+dose B now looks wrong-signed. amx_Exec flags
+/TC /Ob1 /DNDEBUG /DWIN32 /DPAWN_CELL_SIZE=32: still
+byte mismatch at entry seat swap (+0x4). Funclets
+178/183. matched.txt rebuilt from CI: samp-server
+**3557/3740 (95.11%, bytes 555225/652768 = 85.06%)**,
+total **3996/5243 (76.22%, bytes 67.95%)**. Remaining:
+183 (178 units + 5 funclets). samp-npc/announce
+regression check: no losses. Plateau, satuan/round;
+100% all-C++ not near, link step not done.
