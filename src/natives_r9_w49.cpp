@@ -134,8 +134,7 @@ struct CVehiclePoolW49 {
     // w09 Get form (id >= 2000 return 0) so the
     // inlined jae folds straight to the fail
     // epilogue as orig 0x47a153, no xor/test pair.
-    /* B20R82: template getter homes (see 47a120). */
-    template <class T> CVehicleW49 *GetVehicleW49(T id)
+    CVehicleW49 *GetVehicleW49(unsigned short id)
     {
         if (id >= 2000) {
             return 0;
@@ -225,7 +224,7 @@ int Func00479F10(void *amx, int *params)
        volatile-qualified dest pointer never). Volatile dest makes
        &dest/reload volatile claimants, reseeding allocator order
        aiming &dest eax, addr ecx, amx edx; reload already orig. */
-    int *dest;
+    int * volatile dest;
     /* B20R22: register elem claimant, plain len
        (obj 97 vs orig 95, orig push edi at +0x10
        where obj has a mov).  Prior register hints
@@ -359,8 +358,7 @@ int Func00479F10(void *amx, int *params)
            reverse of the call, untried (R56 was
            load order). Semantics identical. */
         int addr = params[2];
-        int **out = &dest;
-        Helper00403100(amx, addr, out); /* B20R78: orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx; obj rotated edx/eax/ecx. R77 intended this exact matched-w19 shape (Func00473140: Helper00403100(amx, params[1], (int *)&cell), int* cell) but the function-local extern int** decl shadowed the file-scope overload set, host compile failed, and f7fc7c8 "fixed" it to (int **)&dest -- so the int*-overload claimant was never CI-judged on this skeleton. Removing the local extern decl + (int *) cast routes to the file-scope int* overload (line 8), reseeding &dest claimant type. Confirm: rotated bytes flip to ecx/edx/eax, size 95; refute: same rotation (overload type inert). Semantics identical. */
+        Helper00403100(amx, addr, (int *)&dest); /* B20R78: orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx; obj rotated edx/eax/ecx. R77 intended this exact matched-w19 shape (Func00473140: Helper00403100(amx, params[1], (int *)&cell), int* cell) but the function-local extern int** decl shadowed the file-scope overload set, host compile failed, and f7fc7c8 "fixed" it to (int **)&dest -- so the int*-overload claimant was never CI-judged on this skeleton. Removing the local extern decl + (int *) cast routes to the file-scope int* overload (line 8), reseeding &dest claimant type. Confirm: rotated bytes flip to ecx/edx/eax, size 95; refute: same rotation (overload type inert). Semantics identical. */
         Helper00403250(dest, elem->m_d, 0, 0, params[3]); /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, SetString eax=params[3] first, ecx=dest reload, add esi,0xd at push; obj GetAddr rotated edx/eax/ecx through R21-R78 incl. direct (int *)&dest. Drop SetStrW49 reverse wrapper: its len/name/dest parameter homes are claimants in the same colouring; direct+direct original-source shape on current skeleton unjudged. Confirm: flip to ecx/edx/eax, size 95; refute: same rotation. Semantics identical. */
         return 1;
     }
@@ -497,8 +495,8 @@ int Func00479F70(void *amx, int *params)
        inert). Same untried axis: elem declared
        in the if-condition, dest plain int*
        (union/fastcall wrapper removed). */
-    if (char *elem =
-            (char *)g_004FC444->Method00496F20(params[1])) {
+    if (CElemW49 *elem =
+            g_004FC444->Method00496F20(params[1])) {
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
         /* B20R50: exact twin of Func00479F10: orig
@@ -585,7 +583,7 @@ int Func00479F70(void *amx, int *params)
         {
         GetAddrW49(&dest, params[2], amx); /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx, name add esi,0x112 at push; obj rotated edx/eax/ecx through R21-R78. Template wrapper judged R76 only with SetStrW49 wrapper homes in the colouring, direct SetString R78 only with destRef reference claimant; template GetAddrW49 + direct SetString + plain &dest is unjudged. Confirm: flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
         int *phys = dest;
-        Helper00403250(phys, elem + 0x112, 0, 0, params[3]);
+        Helper00403250(phys, elem->m_112, 0, 0, params[3]);
         }
         return 1;
     }

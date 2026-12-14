@@ -831,21 +831,7 @@ int Func0047B180(void *amx, int *params)
        vehiclePool takes edx. __assume emits no code and the
        fact is already proven by the condition declaration. */
     __assume(playerPool != 0);
-    /* B20R82: actual redundant playerPool use in the
-       vehicle guard (R78 __assume inert, same 4 pool
-       regalloc bytes obj playerPool=edx/vehiclePool=eax
-       vs orig ecx/edx; __assume is dropped before
-       coloring, a real use is not). playerPool is
-       provably non-null here (condition declaration
-       above), so !playerPool folds to no code, but the
-       use extends playerPool's live range across the
-       vehicle slot guard, matching vehiclePool's span;
-       first-claimed playerPool then seats in ecx (its
-       GetSlotState this/slot base [ecx+eax*4+0x24de4])
-       and vehiclePool in edx ([edx+ecx*4+0x2014])
-       instead of vehiclePool coalescing into the dying
-       eax net. Same tests/order/values/epilogues. */
-    if (!playerPool || (unsigned short)p[2] >= 2000 ||
+    if ((unsigned short)p[2] >= 2000 ||
         !vehiclePool->m_2014[(unsigned short)p[2]]) {
         return 0;
     }

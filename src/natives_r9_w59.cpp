@@ -434,16 +434,7 @@ int Func0047EDF0(void *amx, register int *params)
                unsigned char claimant holding the byte
                across test/clear was never tried here.
                Same flag/bits/order. */
-            /* B20R82: register mf (al claimant). Asm:
-               mov al,[ecx+0x96]/test al,1/je fail/
-               and al,0xfe/mov [ecx+0x96],al -- one
-               partial-register byte claimant, ecx=obj
-               retained. R81 named plain mf; register
-               hints here were tried on params/net/pool/
-               playerid/objectid/obj, never mf. Explicit
-               register mf heads the byte claim before
-               bs/Write16 temp claimants. Same flag. */
-            register unsigned char mf = obj->m_96;
+            unsigned char mf = obj->m_96;
             if (mf & 1) {
                 obj->m_96 = mf & 0xfe;
                 CBitW59 bs;
@@ -1067,22 +1058,12 @@ int Func0047F7E0(void *amx, register int *params)
            unsigned short lvalue at [esi+8] should
            force xor+mov16 formation at both Sends.
            Same value/order; Id54 left in place. */
-        /* B20R82: Send ids via Id54 helper fed from
-           the genuine ushort lvalue. Asm: xor edx/
-           mov dx,[esi+8] first Send, xor ecx/
-           mov cx,[esi+8] second -- xor+mov16 reload
-           per Send, no id local live across. R54
-           helper on int cell widened via movzx
-           (-2/Send); R78 lvalue alone replaced it.
-           Helper by-value WORD param + typed lvalue
-           arg is the untried combination forcing
-           xor+mov16 formation. Same value/order. */
         g_004FC438->Send00493A40(
             g_sz004BE974, &bs,
-            Id54::Id(*(unsigned short *)&params[2]), 2);
+            *(unsigned short *)&params[2], 2);
         g_004FC438->Send00493C10(
             g_sz004BE974, &bs,
-            Id54::Id(*(unsigned short *)&params[2]), 2);
+            *(unsigned short *)&params[2], 2);
     }
     return 0;
 }
@@ -1151,17 +1132,7 @@ int Func0047F9D0(void *amx, register int *params)
        claimants; explicit register pool (ecx) + player
        (eax) heads claim order as orig, freeing al/ecx
        for the member Write8 temp below. Same checks. */
-    /* B20R82: pool local eliminated, chain inlined
-       into the getter call below. Asm: a1 eax=[g],
-       ecx=[eax+8] pool transient, ax=params[1] cmp
-       0x3e8, eax=[ecx+edx*4+0x25d84] player; Write8
-       mov al,[esi+8]/lea ecx,temp/push ecx/lea
-       ecx,bs/mov [temp],al. Named pool (R52, manual-
-       index era) is a claimant ahead of the Write8
-       temp/value under the R79/R80 getter +
-       condition-player form; inlining the chain
-       makes pool the transient ecx of orig and
-       frees al/ecx seating. Same checks/order. */
+    CPlayerPoolW59 *pool = g_004FC438->m_8;
     /* B20R59: player local eliminated, direct array
        index for test and store. Asm: ecx=[eax+8] pool,
        ax=params[1] cmp 0x3e8 jae, movzx edx,ax,
@@ -1220,7 +1191,7 @@ int Func0047F9D0(void *amx, register int *params)
          direct-g Send and R77/R78 typed byte
          lvalues. Same checks/store/bits/order. */
       if (CPlayerW59 *player =
-              g_004FC438->m_8->GetPlayer(params[1])) {
+              pool->GetPlayer(params[1])) {
         /* B20R78: store via genuine byte lvalue,
            twin of the R77 Write8 dose below. Asm:
            mov cl,[esi+8] / mov [eax+0x301f],cl,
@@ -1516,7 +1487,7 @@ int Func0047FAC0(void *amx, register int *params)
        333); register hints tried on params (R44), net
        (R49), style/playerid (R56), never on pool, the
        retained eax claimant. Same value/checks. */
-    register CPlayerPoolW59 * const pool = net->m_8;
+    register CPlayerPoolW59 *pool = net->m_8;
     /* B20R36: style/playerid loaded before any check and
        one shared fail block via goto valid (see below).
        Asm: edx=[g] net, eax=[edx+8] pool, test eax, bl=
@@ -1548,9 +1519,9 @@ int Func0047FAC0(void *amx, register int *params)
        claimants (+1 at the bl load vs orig 3-byte
        mov bl,[esi+8]); typed lvalues mirror the
        orig partial loads exactly. Same values. */
-    register const unsigned char style =
+    register unsigned char style =
         *(unsigned char *)&params[2];
-    register const unsigned short playerid =
+    register unsigned short playerid =
         *(unsigned short *)&params[1];
     /* B20R37: playerid widened to unsigned int (value
        still truncated via the ushort cast).  Asm: mov

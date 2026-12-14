@@ -402,24 +402,8 @@ int Func004714C0(void *amx, int *params)
         /* B20R56: plain pool/p/id/player + dead register range/x/y/z locals dropped (R55 direct cell args left them unused) + explicit caller register e, mirroring twin 0x004715d0 R53-R55 allocator shape; this fn still had 8 register claimants saturating priority ahead of e. Orig pool=eax/params=edx/id=ecx live at slot test so dying slot value needs push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi (obj 138 vs orig 144, deficit 6); e sole register claimant claims esi, coords single-copy fld [edx+8..0x14] kept. Same values/order. */
         { /* B20R76: slot test inside GetPlayerW8 (see getter) */
         /* B20R52: register player (forceinline helper R51 inert, obj 138 vs orig 144). Orig player load mov eax,[eax+ecx*4+0x25d84] / test eax,eax, then eax stays live as member base across fld range/x/y/z [edx+8..0x14] and fld [eax+0x2d05]/fsubr [eax+0x2d01]/fld [eax+0x2cfd], while pool dies and params=edx. Player is the only plain live claimant (pool/id/range/x/y/z all register); register player claims that eax seat so the slot temp (pool eax/params edx/id ecx live at its test) needs push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi. Same value/checks. */
-        /* B20R82: slot test before player load again,
-           orig source order (player-first R80/R81 left
-           obj 138 vs orig 144: loading the player first
-           kills pool/id, freeing a caller-saved seat for
-           the dying slot temp and folding push/pop esi).
-           Orig push esi/mov esi,[eax+ecx*4+0x24de4]/test
-           esi,esi/pop esi/je, then player load
-           [eax+ecx*4+0x25d84]: pool=eax/params=edx/id=ecx
-           live across the slot test because the player
-           load still needs pool+id after it, so the slot
-           value needs callee-saved esi. Slot-first was
-           last tried at R79, before register p was
-           restored R81 claiming edx id-through-coords;
-           with R79 exact-template getter + top register
-           player + register p this pairing is untried.
-           Same values/checks/order. */
+        player = pool->GetPlayerW8(id); /* B20R80 player load before slot test */
         if (pool->GetSlotState(id)) {
-        player = pool->GetPlayerW8(id);
         if (player) {
             /* B20R14: volatile float reads as the four
                arguments instead of CtofW8 ref calls.
@@ -604,7 +588,7 @@ int Func00471550(void *amx, int *params)
        Same values/order. */
     /* B20R53: register hints dropped from pool/p/id/player (each proven inert singly R42-R44/R49, obj 116 vs orig 121; volatile z restored R51 + forceinline helper also 116). Orig dying slot temp needs callee-saved esi (push esi/mov esi,[eax+ecx*4+0x24de4]/test esi,esi/pop esi) because pool=eax, params=edx, id=ecx are live; helper register e is the value that must claim esi, but four caller register hints saturate VC7.1 register priority ahead of it. Plain pool/p/id/player (matched-template w04 caller shape) leave e sole register claimant. Same values/order. */
     register CPlayerW8 *player; /* B20R78: top-declared register player, twin 0x4715d0 register-obj-at-top shape (branch-born register player R49/R56 inert obj 116 vs orig 121). Orig player=mov ecx,[eax+ecx*4+0x25d84]/test ecx,ecx, ecx retained as this across coord loads/pushes while slot temp dies push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi with pool=eax/params=edx/id=ecx live. Early-born claimant reserves the ecx chain from entry so the dying slot temp needs esi. Same value/checks/order. */
-    register CPlayerPoolW8 *pool = g_004FC438->m_8; /* R82: register pool on the R78-R81 skeleton (register pool R44 was old-skeleton, demoted R53; twin 0x4715d0 R81 axis). Orig pool=eax live through slot load push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi and player load [eax+ecx*4+0x25d84], params=edx, id/player=ecx; register pool + top-declared register player claim eax/ecx from entry so the dying slot temp needs esi. Confirm: push/pop esi appears, size 116 toward 121; refute: stays 116. Same values/order. */
+    CPlayerPoolW8 *pool = g_004FC438->m_8;
     /* B20R37: plain p copy fed by a single volatile
        read of the params variable itself.  Orig is
        byte-identical in shape to the matched twin

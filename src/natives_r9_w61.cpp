@@ -56,26 +56,6 @@ struct CPlayerPoolW61 {
         }
         return m_24de4[id];
     }
-    /* B20R82: pool-level bool connected test, used
-       only by Func00480D70 (asm: pool load/test,
-       push esi BETWEEN test and je 0x480d98-9e to
-       pop-esi tail, mov esi,params after je
-       0x480da4; CNet-level void* IsConnectedW61
-       R46/R79-R81 and every guard/par-birth shape
-       R37-R81 sank push esi below the pool je or
-       hoisted the mov, sole diff +0x2d..0x30, size
-       exact 345). Pool as the inline's this (tested
-       first, scratch register as in matched
-       EditAttachedObject 0x480ee3-ef7) plus bool
-       return is the untried combination; par read
-       stays dominated by the pool je. */
-    __forceinline bool IsConnectedPoolW61(int *par)
-    {
-        if (!this) {
-            return false;
-        }
-        return GetSlotStateW61(par[1]) != 0;
-    }
 };
 
 struct CActorW61 {
@@ -459,7 +439,7 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
        Confirm: push esi at +0x2d, size stays 345.
        Refute: mov esi hoists above pool je or push
        still sinks. */
-    if (g_004FC438->m_8->IsConnectedPoolW61(par)) { /* B20R82 pool-level bool IsConnected, this-test first */
+    if (g_004FC438->IsConnectedW61(par)) { /* B20R80 par arg */
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -765,7 +745,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            stores in x/y/z order, materialising the
            slot store/reload pattern and push/pop
            pairs orig keeps. */
-        volatile int vec[3] = {par[2], par[3], par[4]}; /* B20R82: volatile vec (see reasoning above) */
+        int vec[3] = {par[2], par[3], par[4]};
         actor->Method0048F280(vec[0], vec[1], vec[2]);
         /* B20R33: playerPool/pp via __forceinline
            GetPlayerPoolW61 getter (asm: ebx=params,

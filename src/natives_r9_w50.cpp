@@ -705,21 +705,7 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
        Register-pid untried -- prior pid axes were decl
        order only, cf. R76 register tid. Confirm: obj
        426; refute: still 425 or push/pop +2). */
-    /* B20R82: volatile pid read (asm mov ax,[ebx+4] /
-       cmp ax,1000 / push esi / mov esi,ds:g 8b35 /
-       mov ecx,[esi+8] pool retained, ax live for
-       movzx edx,ax slot; obj 425 vs orig 426 = one
-       a1 seat after R74-R81 hints/volatile net all
-       inert. Net dies at pool=net->m_8 so VC seats
-       the g load eax a1 5B ahead of the plain pid
-       load; volatile pid read is sequenced before
-       the volatile net read below, claiming ax
-       first and forcing net esi 8b35 6B. Volatile
-       pid untried -- prior pid axes decl order /
-       register only, cf. volatile tid below.
-       Confirm: obj 426; refute: still 425). */
-    register unsigned short pid =
-        *(volatile unsigned short *)&params[1];
+    register unsigned short pid = (unsigned short)params[1];
     /* B20R57: register net local, dead after pool load,
        guard/getter stay via pool (asm mov ax,[ebx+4] /
        cmp ax,1000 / push esi / mov esi,ds:g 8b35 /
@@ -998,7 +984,7 @@ struct CPlayerPoolW50Team {
     }
 };
 
-int Func0047AD00(void *amx, int *params) /* B20R41: register params claimant, continuing R40 direction (asm mov edx,ds:g 8b15 / mov ecx,[edx+8] pool-null test / push esi / mov esi,params / ax guard / push ebx / push edi dying clone idx/e / pop edi / test ebx / pop ebx / getter via retained ecx; R40 single register net moved obj -5 to -4, remaining -4 = missing push/pop ebx+edi pair, params esi was the unhinted claimant whose pressure forces clone temps to ebx/edi) */
+int Func0047AD00(void *amx, register int *params) /* B20R41: register params claimant, continuing R40 direction (asm mov edx,ds:g 8b15 / mov ecx,[edx+8] pool-null test / push esi / mov esi,params / ax guard / push ebx / push edi dying clone idx/e / pop edi / test ebx / pop ebx / getter via retained ecx; R40 single register net moved obj -5 to -4, remaining -4 = missing push/pop ebx+edi pair, params esi was the unhinted claimant whose pressure forces clone temps to ebx/edi) */
 {
     /* B20R32: orig-asm reconstruction, clean nested form.
        Orig: edx=ds:g before SEH pushes, pool ecx=[edx+8]

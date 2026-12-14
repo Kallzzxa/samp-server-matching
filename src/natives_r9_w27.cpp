@@ -66,7 +66,7 @@ struct CObjPoolW27 {
     // CMP CX,0xffff/2000, dword home store/reload of id,
     // MOVZX EAX,CX at the return; a ushort return would
     // force MOVZX ECX,AX, cf. Create00467530 shape).
-    int Method00465380(int model, void *pos, void *rot, float dist);
+    int Method00465380(int model, void *pos, void *rot, int dist);
 };
 
 // m_62/m_66 unaligned, hence pack(1).
@@ -186,9 +186,9 @@ int Func00474B40(void *amx, int *params)
        Semantics identical. */
     union {
         struct {
-            float dist;
-            float rot[3];
-            float pos[3];
+            int dist;
+            int rot[3];
+            int pos[3];
         } L;
         int id;
     };
@@ -238,13 +238,13 @@ int Func00474B40(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    L.pos[0] = *(float *)&params[2];
-    L.pos[1] = *(float *)&params[3];
-    L.pos[2] = *(float *)&params[4];
-    L.rot[0] = *(float *)&params[5];
-    L.rot[1] = *(float *)&params[6];
-    L.rot[2] = *(float *)&params[7];
-    L.dist = *(float *)&params[8];
+    L.pos[0] = params[2];
+    L.pos[1] = params[3];
+    L.pos[2] = params[4];
+    L.rot[0] = params[5];
+    L.rot[1] = params[6];
+    L.rot[2] = params[7];
+    L.dist = params[8];
     id = pool->Method00465380(params[1], (void *)L.pos,
                               (void *)L.rot, L.dist);
     if ((unsigned short)id != 0xffff) {
