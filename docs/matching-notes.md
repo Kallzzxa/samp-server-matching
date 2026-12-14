@@ -3335,3 +3335,42 @@ matched.txt updated from CI: samp-server **3561/3740
 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 92 (2026-12-15)
+
+96 workers (8 file-partitioned coordinators x 12) over the
+174-unit mismatch pool (a54b0d4; 171 units dosed across 42
+files, 3 skipped after worker 429 rate-limits:
+0x0044f110 StatisticsToString, 0x0045f7f0 Wrap, 0x0045e610
+Send). First CI run 49421688340 failed compile:
+smallfuncs31 lim declared inside do-while used in condition
+(C2065), smallfuncs42 const zero later assigned remainder
+(C3892); both fixed in 88b217e (lim hoisted, remainder split
+to rem92). Final CI success run 49422002131: byte-match
+summary 3823/4152 (same as round 91), funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin
+0x4b1cc0/1ccb/1cd6/1cf8; MATCH address set identical to
+round 91 CI log -- zero gains, zero losses. matched.txt
+unchanged: samp-server **3561/3740 (95.21%, bytes
+557176/652768 = 85.36%)**, total **4000/5243 (76.29%,
+bytes 68.18%)**. units.csv: 16 symbols corrected to actual
+VC7.1 mangling -- top-level const pointer parameters ARE
+Q-encoded (proven by round-91 CI log: 9 pool units were
+MISSING SYM unjudged, incl. 0x470990/0x4717e0/0x47ad00/
+0x479f10/0x480d70/0x480ff0/0x48966f/0x4a974d; 0x47f7e0
+const removed back to PAH); pool MISSING SYM now zero.
+Tried and rejected by CI byte-compare: RunUpdateCycle
+CShaBlockL member order decrypted/keystream/sha/cipher
+without align(8) (obj 4802->4879 vs orig 4780, 0x4b0ff7
+still uncredited); amx_Exec register retval K&R param
+(obj 5208 vs orig 5176, seat swap persists); GetOptimum
+plain matchPrice += (obj 4552 vs orig 4548 unchanged);
+GetElapsedTime scalar prev_time static; LoadPlugin
+(HMODULE)(DWORD) cast reload; ProcessNetworkPacket
+fallthrough return drop; volatile-reload sweep
+smallfuncs41; register/const claimant sweeps natives +
+smallfuncs32/39/40/42/43/44; lzma volatile/register twins.
+Remaining: 179 (174 units + 5 funclets). samp-npc/announce
+regression check: no losses (392/1373, 47/130 unchanged).
+Plateau, satuan/round; 100% all-C++ not near, link step
+not done.
