@@ -3150,3 +3150,39 @@ wlenHome; 0x471c40 top-level const params. Remaining: 180
 (175 units + 5 funclets). samp-npc/announce regression
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 86 (2026-12-14, recovery)
+
+Round 86 doses (96 workers) were left uncommitted on
+f7601e1 after coordinator timeouts; recovered this run:
+45 files committed fe4bcfe with units.csv mangling fixed
+for 0x471c40 (aggregate by-value amx, USAmx00471C40@@),
+0x47d7a0 (plain int* params, PAH), 0x48b030 (volatile cur,
+PBE->RBE); 0x485670 callee-decl dose needs no symbol
+change. First CI 49279804017 failed compile: paren
+misplacement in smallfuncs35 int-player dose, fixed
+3cbf50c. CI success 49280117247: byte-match summary
+3822/4152 (same as round 85), funclets 177/183 --
+funclet 0x4b1690 lost to smallfuncs41.cpp TU coupling
+(same failure mode as round 83). smallfuncs41.cpp alone
+reverted to round-85 state (e16c101); final CI success
+49280550246: 3822/4152, funclets 178/183, uncredited
+still 0x4b0ff7 + Packet_ClientJoin
+0x4b1cc0/1ccb/1cd6/1cf8, zero gains, zero losses.
+Two R86 top-level-const-param doses (0x479f70, 0x47f9d0)
+were never CI-judged: VC7.1 encodes them QAX/QAH in
+mangling despite the dose comments; units.csv corrected
+so the next CI judges them. matched.txt unchanged:
+samp-server **3560/3740 (95.19%, bytes 556028/652768 =
+85.18%)**, total **3999/5243 (76.27%, bytes 68.05%)**.
+Tried and rejected by CI byte-compare (165 R86 dose
+comments across 44 kept files): 0x471c40 aggregate amx
+home (obj 129 vs orig 130); 0x47d7a0 plain int* params;
+0x48b030 volatile cur; 0x485670 typed callback params;
+0x493d40 int-typed player local; 0x495280 bare-block
+removal; lzma register/volatile/split-mask doses;
+smallfuncs41 volatile-reload doses reverted unjudged
+(funclet coupling). Remaining: 180 (175 units + 5
+funclets). samp-npc/announce regression check: no
+losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
