@@ -1576,7 +1576,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // value + explicit out rotated the lea/store order).
     /* B20R32: pair id reloaded from m_c as orig mov eax,[edi+0xc] / mov [esp+0x10],eax. */
     /* B20R42: named value local ctor-init, then Helper(value). Orig lea ecx,[esp+8]/push ecx (&value low slot), zero stores, mov eax,[edi+0xc], lea edx,[esp+0x14]/push edx (&result sret), mov ecx,edi, mov [esp+0x10],eax (value.m_0), mov [esp+0x14],esi (value.m_4), call. Temp-in-call through R37-R41 (init-list/body/mixed/forceinline/reversed) hoists m_4=esi store ahead of push edx (CI +0x71 orig 52 vs obj 89). A named value constructed as its own statement before the call is a distinct construction boundary; its slot is the low frame slot as orig and both stores should schedule after the sret push. */
-    value.m_0 = *(int *volatile *)&m_c; /* B20R82: volatile-deref m_c load at pair-id assign (orig mov eax,[edi+0xc] after zero stores, before lea/push &result; plain load can CSE/hoist vs increment or sink past lea/push) */
+    value.m_0 = *(volatile int *)&m_c; /* B20R82: volatile-deref m_c load at pair-id assign (orig mov eax,[edi+0xc] after zero stores, before lea/push &result; plain load can CSE/hoist vs increment or sink past lea/push) */
     result = Helper(value); /* B20R74: assign into pre-declared result, see decl */
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain

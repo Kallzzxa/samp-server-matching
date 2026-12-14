@@ -2972,7 +2972,7 @@ struct CUnk0048966F {
    0x48966f is misaligned mid-function, head 16-aligned at 0x489680;
    all loop/register/const/switch/guard doses inert at 95). Mirroring
    the entry alignment may restore the 2-byte pad (+1 -> 96). */
-__declspec(align(1)) int __fastcall Func0048966F(register CUnk0048966F *self,
+int __fastcall Func0048966F /* R82 fix: align(1) on function rejected by host compiler C2024, dose dropped */(register CUnk0048966F *self,
                             register CPool0048966F *pool)
 {
     // B18R4: guarded do-while (for form R3 obj 95 vs
