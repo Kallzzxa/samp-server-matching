@@ -1464,10 +1464,11 @@ void CUnk0045D840::Wrap()
             /* B20R86: byte-pointer pp walk (void** R59/R77, indexing R54/R55 mismatch; orig lea ebx,[esi+0xd0]/add ebx,4) */
             register unsigned char *pp =
                 (unsigned char *)e + 0xd0;
+            int lim;
             do {
                 q.Method0044E2A0(pp);
                 /* B20R92: bottom limit loaded into named lim before i/pp increments (orig 251: mov eax,[esi+4] at 0x45d8ee BEFORE inc edi/add ebx,4, then inc eax/cmp edi,eax/jl; guard cnt doses R87-R91 cover entry count only, bottom test kept field expression i<e->m_4+1 evaluated after increments in every form). Birthing lim here mirrors orig load-before-increment succession and gives eax limit claimant distinct from edx guard cnt. Confirm: mov eax,[esi+4] ahead of inc edi/add ebx,4, size toward 251; refute: load sinks after increments or inert. Semantics identical, m_4 unchanged by increments. */
-                int lim = e->m_4;
+                lim = e->m_4; /* B20R92 fix: lim declared before do-while (while-condition scope), load order unchanged */
                 i++;
                 pp += 4;
             } while (i < lim + 1);

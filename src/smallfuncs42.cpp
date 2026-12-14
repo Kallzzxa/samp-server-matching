@@ -2780,9 +2780,9 @@ void CUnk00487A50::Wrap422(volatile float a)
             // register rem plus plain zero over-pinned
             // the pair, +2 bytes).
             y[0] = (unsigned char)(t / 60); /* R84: quotient byte store before remainder assignment (orig one idiv, al=quotient stored to y after the Write pushes, mov ebx,edx remainder across first Write, edi=t, pushes ebx/esi/edi only; obj 372 vs orig 370 +2 extra push/pop through R82 y-move/R83 register-zero -- remainder-first statement order on the zero-reuse frame may claim ebp for the remainder while quotient is formed; quotient-first lets edx seat straight into ebx) */
-            zero = t % 60;
+            int rem92 = t % 60; /* B20R92 fix: remainder split from const zero (C3892), const-zero claimant kept */
             bs.Write422((char *)y, 8, 1);
-            y[0] = (unsigned char)zero;
+            y[0] = (unsigned char)rem92;
             bs.Write422((char *)y, 8, 1);
             g422_004FC438->Send422(g422_004BEF64, &bs, m_2d53, 2);
 }
