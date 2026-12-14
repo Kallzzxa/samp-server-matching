@@ -2728,3 +2728,27 @@ Remaining: 198. sqlite3VdbeExec still mismatched (same
 size, 4 byte diffs: jle rel32 + ebp/edi seat at +0x21fe).
 Plateau, satuan/round; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 72 (2026-12-14)
+
+Lost-funclet parents identified from original EH tables
+(FuncInfo/UnwindMap -> ehhandler -> parent push): the
+0x4b0fc0..0x4b100d series is ONE parent, 0x4587f0
+RunUpdateCycle (8 BitStream locals, maxState 8);
+0x4b1610 = 0x47a490 SetPlayerName (bs ebp-0x14c);
+0x4b1650 = 0x47b810 GameTextForAll (bs ebp-0x128);
+0x4b1670 = 0x47b970 GameTextForPlayer (bs ebp-0x130);
+0x4b1c20 = 0x498340/0x498ea0 (bs ebp-0x128).
+sqlite3_blob_open 0x445210 confirmed MATCH in CI.
+24 workers, orig-asm-guided doses on funclet parents +
+closest mismatches (cd1a96f; smallfuncs46 volatile-pool
+cast fix 819ef41). CI success run 49189873402:
++3 (native 0x485db0 via Write<T> parameter-home twin of
+47b650/47b730; funclets 0x4b1650 + 0x4b1670 restored by
+orig slot-order plain locals in smallfuncs41), zero
+losses. Funclets 169/183. matched.txt rebuilt from CI:
+samp-server **3545/3740 (94.79%, bytes 534062/652768
+= 81.81%)**, total **3984/5243 (75.99%, bytes 65.48%)**.
+Remaining: 195. Still lost: 8x RunUpdateCycle funclets,
+0x4b1610, 0x4b1c20. Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
