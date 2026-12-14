@@ -6803,7 +6803,7 @@ int Func004793F0_40d(void *amx, register int *params)
            1 byte short). Born-at-call temp B20R36
            still memory-pushes; a temp live from
            the check forces load-then-push edx. */
-        register char *str1v40d = *(volatile char **)&str1; /* B20R88: volatile str1 slot load. Asm: orig mov edx,[ebp-8]/test edx,edx at the str1-null check, push edx after push ebx at the tail call -- str1 reloads from its frame slot, load-then-push. Flag/amx/p1/p2 tail temps already volatile (R39/R81/R82) and params[3]/[4]/[5] volatile (R83/R86/R87), obj still 382 vs 383; str1v40d is the last plain slot-sourced tail arg and can fold into push dword ptr [ebp-8] one byte short. Volatile load cannot fold. Confirm: 383 with mov edx,[ebp-8]/push edx; refute: inert or grows. */
+        register char *str1v40d = (char *)*(volatile char **)&str1; /* B20R88: volatile str1 slot load. Asm: orig mov edx,[ebp-8]/test edx,edx at the str1-null check, push edx after push ebx at the tail call -- str1 reloads from its frame slot, load-then-push. Flag/amx/p1/p2 tail temps already volatile (R39/R81/R82) and params[3]/[4]/[5] volatile (R83/R86/R87), obj still 382 vs 383; str1v40d is the last plain slot-sourced tail arg and can fold into push dword ptr [ebp-8] one byte short. Volatile load cannot fold. Confirm: 383 with mov edx,[ebp-8]/push edx; refute: inert or grows. */
         if (!str1v40d) {
             return 0;
         }

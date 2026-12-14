@@ -701,7 +701,7 @@ static __forceinline void __fastcall CallIf00465EA0(
     // The raw address form may keep e in ECX as
     // the flag base with EAX as the movzx index,
     // where the member subscript rotated them.
-    CElem00465EA0 &r = *(CElem00465EA0 *)e; /* B20R88: reference alias r inside int-e fastcall dummy (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi/call no mov). Typed/void*/int e, member this, volatile/const/register e and fastcall seats all inert; a reference alias is a distinct claimant identity whose sole uses are flag base + Helper this, both ECX, so the m_pp2 load may overwrite dead ECX, freeing EAX for movzx eax,si and deleting mov ecx,eax (-2). Caller guarantees e non-null. */
+    CElem00465EA0 &r = *(CElem00465EA0 *)e; /* B20R88: reference alias r inside int-e fastcall dummy (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi/call no mov). Typed/void-ptr/int e, member this, volatile/const/register e and fastcall seats all inert; a reference alias is a distinct claimant identity whose sole uses are flag base + Helper this, both ECX, so the m_pp2 load may overwrite dead ECX, freeing EAX for movzx eax,si and deleting mov ecx,eax (-2). Caller guarantees e non-null. */
     if ((unsigned short)id < 1000 &&
         r.m_flag[(unsigned short)id]) {
         r.Helper(id);
@@ -1906,7 +1906,7 @@ void __stdcall Func00463F80(int id)
                    ushort copy coalescing with pid's low
                    word; Helper still receives full pid.
                    Refuted if obj stays 95 or cmp widens. */
-                const unsigned int fidx = (unsigned short)pid; /* B20R88: const fidx (obj 95 vs orig 97, e=ECX, no mov; orig eax=m_pp2[i] overwriting dead index, cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax, call). Register/uint/ushort fidx and const/void*/typed e all inert; a const fidx born before the e load is a distinct enregister-priority claimant for the ECX movzx seat (also Flag dummy arg1), leaving e in its EAX load home so the direct Helper thiscall materialises mov ecx,eax (+2). */
+                const unsigned int fidx = (unsigned short)pid; /* B20R88: const fidx (obj 95 vs orig 97, e=ECX, no mov; orig eax=m_pp2[i] overwriting dead index, cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax, call). Register/uint/ushort fidx and const/void-ptr/typed e all inert; a const fidx born before the e load is a distinct enregister-priority claimant for the ECX movzx seat (also Flag dummy arg1), leaving e in its EAX load home so the direct Helper thiscall materialises mov ecx,eax (+2). */
                 void *e = pool->m_pp2[(unsigned short)i]; /* R86: subscript m_pp2 load (raw-offset R80) under register-pid/for/fidx/split-Flag shape; orig eax=[edi+eax*4+0x25d84] overwriting dead index, movzx ecx,bx, dl flag, push ebx, mov ecx,eax -- subscript is the twin 0x463ff0 load form, raw arithmetic seats e=ECX */
                 /* R75W25: bound+flag+call via existing
                    Call00463F80(int e,int id,int id2)
