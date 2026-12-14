@@ -453,8 +453,27 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                branch-local in the exact-size shape.
                CI confirm: all four diff bytes clear;
                refute: any seat unchanged/moved size. */
-            HMODULE hAmxModule;
-            hAmxModule = pPluginData->hModule;
+            /* B20R77: hAmxModule initialized at
+               declaration, still reused for AmxUnload
+               (exact-size shape; diffs only the
+               AmxLoad/AmxUnload hModule reload seats,
+               orig edx/eax at 0x46a69e/0x46a6ab vs obj
+               eax/ecx through R76). R73's initialized
+               temp was single-use and folded to a
+               direct member-arg reload (ecx seat);
+               R76's reused temp was declared
+               uninitialized and assigned per call.
+               Initialized-at-decl plus reuse is the
+               untried combination: the temp is born
+               as a real initialized variable (cf.
+               pfnSupports, whose reload seats edx at
+               0x46a649) yet stays live across both
+               resolutions, so the first reload should
+               seat edx and the second fall to eax.
+               CI confirm: all four diff bytes clear,
+               size stays 360. Refute: any seat
+               unchanged or size moves. */
+            HMODULE hAmxModule = pPluginData->hModule;
             pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(hAmxModule, "AmxLoad");
             hAmxModule = pPluginData->hModule;
             pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hAmxModule, "AmxUnload");

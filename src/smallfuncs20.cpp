@@ -2148,7 +2148,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
         }
     };
     short dummy;
-    CCall004056E0::Go(dummy, amxOld, bOld = bParam, (int *)&bParam); /* B20R74: born-in-argument bOld, see above */
+    Helper00403100(amxOld, (bOld = bParam)->m_8, (int *)&bParam); /* R77W24: direct cdecl call, fastcall wrapper bypassed (orig is a plain cdecl site: mov edx,[ebp+8] amx / push esi / push edi / mov edi,[ebp+0xc] bOld / mov ecx,[edi+8] m_8 / lea eax,[ebp+0xc] / push eax,ecx,edx / xor esi,esi result; the R72 short-dummy __fastcall wrapper was added to force edx=amx but every wrapper round R72-R76 still loads bParam first with bOld=esi/result=edi swapped, so the dummy/wrapper value node is pure cost in the current combo). Direct call was last tried at B20R42 (obj 145), before init-at-declaration result (R47), bOld register-hint drop (R75) and amxOld alias-read (R76); direct + those three seat/load levers is untried. Wrapper struct/dummy left declared but dead. Mangling unchanged. */
     Helper004031D0(bParam, &len.m_0);
     if (len.m_0) { /* B20R56: nested if(len) CFG, early return dropped (R55 m8-before-amxArg inert obj145/143 prefix+0x5 obj45 mov eax,[ebp+0xc] vs orig55 mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]). Orig xor esi,esi before first call + len==0 xor eax,eax early epilogue + final mov eax,esi: result zeroed once and returned at single tail, len==0 folded to xor eax -- nested-if shape, not early-return-result; CFG change reseats result=esi/bOld=edi claimants. */
     /* B20R43: cell pointer as a named temp born after

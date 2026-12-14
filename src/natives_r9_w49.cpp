@@ -349,7 +349,7 @@ int Func00479F10(void *amx, int *params)
            wrapper parameters are (out, addr, amx):
            reverse of the call, untried (R56 was
            load order). Semantics identical. */
-        GetAddrW49(&dest, params[2], amx); /* B20R76: template wrapper instantiation (see GetAddrW49). */
+        Helper00403100(amx, params[2], (int *)&dest); /* B20R77: direct GetAddr call, template/reverse wrapper removed at this call site only (obj still rotated edx/eax/ecx vs orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx at 0x479f34-42, through R73 reverse wrapper + R75 dest-after-guard + R76 template wrapper, all inert). Direct call was last tried pre-R72/R75 skeleton (elem-in-condition + dest declared after g guard); direct + current skeleton is untried, and matched twin w19 Func00473140 uses exactly Helper00403100(amx, params[1], (int *)&cell) direct with int* cell cast. SetStrW49 reverse wrapper kept (SetString side not in the 4 rotated bytes). Confirm: 4 bytes at +0x25/+0x28/+0x2c/+0x2f flip to ecx/edx/eax, size 95; refute: same rotation. Semantics identical. */
         SetStrW49(params[3], elem->m_d, dest); /* B20R74: orig SetString loads eax=params[3] first, ecx=dest slot reload, name add esi at push; direct call seats len/dest rotated. Reverse-order wrapper (len,name,dest) mirrors R73 GetAddr claimant creation so len seats eax, dest ecx. Semantics identical. */
         return 1;
     }
@@ -550,7 +550,24 @@ int Func00479F70(void *amx, int *params)
            wrapper (out, addr, amx) so claimant
            creation seats &dest eax, addr ecx, amx
            edx as orig. Semantics identical. */
-        GetAddrW49(&dest, params[2], amx); /* B20R76: exact twin of Func00479F10, template wrapper instantiation. */
+        /* B20R77: asm evidence: orig GetAddr loads
+           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
+           push eax/ecx/edx, name add esi,0x112 at
+           push; obj rotated edx/eax/ecx through
+           locals/hints/volatile/comma/dest-type/
+           array/struct/union and cdecl/fastcall/
+           reverse/template wrappers (R21-R76 inert,
+           same 4 bytes). Untried claimant shape: a
+           reference alias for dest -- &destRef is a
+           reference-address claimant distinct from
+           &dest and from every wrapper parameter
+           home, reseeding allocator order so &dest
+           lea seats eax, addr ecx, amx edx as orig.
+           Direct Helper call restored; semantics
+           identical. Confirm: 4 rotated bytes flip,
+           size 98; refute: same rotation persists. */
+        int *&destRef = dest;
+        Helper00403100(amx, params[2], &destRef);
         SetStrW49(params[3], elem->m_112, dest); /* B20R74: orig SetString loads eax=params[3] first, ecx=dest slot reload, name add esi at push; direct call seats len/dest rotated. Reverse-order wrapper (len,name,dest) mirrors R73 GetAddr claimant creation so len seats eax, dest ecx. Semantics identical. */
         return 1;
     }
@@ -679,10 +696,26 @@ int Func0047A120(void *amx, int *params)
        + veh assignment + R73 Write homes + plain
        casts is untried. Confirm: obj 263 with a1
        moffs at +0xe; refute: still 264 / 8b 0d. */
-    CVehiclePoolW49 *pool = g_004FC438->m_c;
+    /* B20R77: asm evidence: orig mov eax,ds:g (a1
+       moffs) / mov ecx,[eax+0xc] pool before sub
+       esp, cmp ax,2000 jae, movzx edx,ax, slot
+       eax=[ecx+edx*4+0x3f54]; pool local (R76,
+       matched 47d9d0 shape) still does not flip
+       the unit -- pool is used exactly once here
+       (no pool-null test as in the twin), so the
+       g load can coalesce into ecx (8b 0d, +1).
+       Untried claimant shape: pool as a reference
+       binding -- the reference must materialise
+       the pool address as its own claimant,
+       seating g in eax (a1 moffs) and pool in
+       ecx as orig, with no extra test/store.
+       Semantics identical (address binding only).
+       Confirm: obj 263 with a1 at +0xe; refute:
+       still 264 / 8b 0d. */
+    CVehiclePoolW49 &pool = *g_004FC438->m_c;
     CVehicleW49 *veh;
     if ((unsigned short)params[1] < 2000 &&
-        (veh = pool->m_3f54[(unsigned short)params[1]])) {
+        (veh = pool.m_3f54[(unsigned short)params[1]])) {
         veh->m_a2 = params[2];
         CBitW49 bs;
         /* B20R56: asm evidence: orig xor eax,eax /

@@ -61567,15 +61567,15 @@ case OP_OpenWrite: {
     pIn2 = &aMem[u.aw.p2];
     sqlite3VdbeMemIntegerify(pIn2);
     u.aw.p2 = (int)pIn2->u.i;
-    /* The u.aw.p2 value always comes from a prior OP_CreateTable opcode and
-    ** that opcode will always set the u.aw.p2 value to 2 or more or else fail.
-    ** If there were a failure, the prepared statement would have halted
-    ** before reaching this instruction. */
+#ifdef SQ_DOSE_VDBEEXEC /* B20R77: orig BKPT push 0xf088=61576 vs obj 0xf087=61575 (physical line); shift __LINE__ +1 for this stmt only, restore below. Only this unit defines SQ_DOSE_VDBEEXEC, blob_open unaffected */
+#line 61573 /* next physical 61572 counts as 61573, so BKPT at physical 61575 counts as 61576 */
+#endif
+    /* The u.aw.p2 value comes from a prior OP_CreateTable opcode and is >=2 or else corrupt. */
     if( NEVER(u.aw.p2<2) ) {
       rc = SQLITE_CORRUPT_BKPT;
       goto abort_due_to_error;
-    }
-  }
+    } }
+#line 61579 /* restore __LINE__: next physical 61579 counts as 61579 (identity without the dose) */
 #ifdef SQ_DOSE_VDBEEXEC /* B20R76: p alias declared before p4type test so first-use order reloads EAX=p before ESI=pOp (orig +0x2292; obj swapped); confirm if diff moves past +0x2295, refute if unchanged. Isolated: only this unit defines SQ_DOSE_VDBEEXEC, blob_open unaffected */
   { Vdbe *pp = p; if( pOp->p4type==P4_KEYINFO ){ u.aw.pKeyInfo = pOp->p4.pKeyInfo; u.aw.pKeyInfo->enc = ENC(pp->db);
     u.aw.nField = u.aw.pKeyInfo->nField+1; }else if( pOp->p4type==P4_INT32 ) u.aw.nField = pOp->p4.i; }

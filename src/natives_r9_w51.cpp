@@ -626,8 +626,8 @@ int Func0047B180(void *amx, int *params)
        scope unchanged. CI confirms if the four bytes
        flip to 48/c9/50/d2 at exact size 486; refuted
        if the same 4 bytes persist or size moves. */
-    if (CPlayerPoolW51 * const playerPool = net->m_8)
-    if (CVehiclePoolW51 * const vehiclePool = net->m_c) {
+    if (register CPlayerPoolW51 * const playerPool = net->m_8)
+    if (register CVehiclePoolW51 * const vehiclePool = net->m_c) {
     /* B20R74: register params copy born after the
        pool tests (R73 Write16/Write8 parameter homes
        zero gain; pool regalloc obj playerPool=edx/

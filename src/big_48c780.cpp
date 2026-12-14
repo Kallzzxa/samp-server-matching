@@ -1655,7 +1655,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
            shrank 4545->4481). Index form restores
            the disp32 traffic; literal cluster above
            keeps optCur[1] as in the 4545 form. */
-        if (matchByte == curByte &&
+        if (*(volatile unsigned char *)&matchByte == curByte &&
             !(p->optimum[cur + 1].PosPrev < cur &&
               p->optimum[cur + 1].BackPrev == 0)) {
             unsigned int price2 =

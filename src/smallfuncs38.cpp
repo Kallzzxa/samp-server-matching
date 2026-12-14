@@ -1550,8 +1550,6 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        register pre-colors the esi chain without fn's
        declaration competing for edi, leaving data/fn
        to coalesce in edi). */
-    register unsigned char idx;
-    register unsigned char onStack;
     /* B20R52: buf plain, fn register below (orig push
        ebx/esi/edi, mov edi,[data], idx/onStack bl, buf
        reusing esi after this dies, fn mov edi,eax
@@ -1567,7 +1565,6 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        was only tried with separate fn B20R46-R51, claiming
        the esi chain up front may leave ebx to idx/onStack
        and edi to data/fn). */
-    register char *buf;
     /* B20R50: idx and onStack are two separate register
        byte variables, p plain (orig push ebx/esi/edi,
        mov edi,[data], idx in bl from Method00460AC0 al,
@@ -1623,6 +1620,9 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        data subrange into ebx before idx is born, a
        same-type char* variable should coalesce whole). */
     char *fn = data;
+    register unsigned char idx;
+    register unsigned char onStack;
+    register char *buf;
     CBit38 bs(fn, lenCopy, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
@@ -1995,8 +1995,22 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                if it becomes 772 with the load ahead of
                the setz this confirms it). */
             register int b = m_c0c;
+            /* B20R77: data and bits claimed in register
+               locals in the else arm (obj 771 vs orig 772;
+               orig mov edx,[bits] / mov eax,[data] late in
+               the push sequence, then push edx / push eax
+               -- 4 bytes each where a direct param arg can
+               collapse to push dword [slot], 3 bytes, the
+               missing byte. ch/pr/rl/b claimants B20R72-R76
+               and Huffman bsdata B20R75 were inert, data/
+               bits are the remaining else-arm args loaded
+               into eax/edx around the setz cl; if obj stays
+               771 the collapse is in the Huffman arm or
+               time halves) */
+            register char *dt = data;
+            register int bt = bits;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
-                data, bits, pr, rl, ch,
+                dt, bt, pr, rl, ch,
                 !((unsigned char)a && !f.flag &&
                   i + 1 == f.count), b, time);
             if ((unsigned char)a && !f.flag &&
@@ -2138,6 +2152,26 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
            731 with movzx tail reload; refute: obj
            shrinks or imul 0xcb8 appears in scan). */
         f.indices = (int *)_alloca(m_8 * 4);
+        /* R77W43: explicit !m_8 return before the scan
+           (obj 705 vs orig 731; orig movzx ebx,[m_8] /
+           lea eax,[ebx*4] alloca / xor edi / test ebx /
+           mov [indices],esp / jbe return-0, then a
+           rotated do-while scan: ebx byte-offset walk
+           +=0xcb8, tail movzx eax,[m_8] / inc edi /
+           cmp edi,eax / jc, count test only after the
+           loop -- the m_8==0 and count==0 exits are
+           separate in orig. Plain for B20R76 still lets
+           VC pre-test j<m_8 and merge both exits; the
+           explicit guard proves m_8>0 so VC can rotate
+           the scan into the orig do-while with its
+           alignment pad and tail bound reload. Same
+           semantics: m_8==0 left count 0 and returned
+           0 before bs construction either way.
+           Confirm: obj grows toward 731, test/jbe after
+           alloca, scan tail movzx [m_8]; refute: obj
+           unchanged/shrinks or scan keeps a top test). */
+        if (!m_8)
+            return 0;
         for (unsigned int j = 0; j < m_8; j++) {
             if (m_33c[j].m_0 &&
                 m_33c[j].m_1.NotEqual(&id)) {
@@ -2392,8 +2426,21 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        while len still sits in al. Confirm: obj 570
        with inc al; refute: obj stays 569/inc eax or
        grows with a slot round-trip). */
-    register unsigned char len =
-        (unsigned char)strlen(f.name);
+    /* R77W43: plain unsigned char len, two-step
+       (obj 569 vs orig 570; orig strlen loop sub
+       eax,ecx / inc al / push 1 / mov bl,al -- the +1
+       is byte-width in al before bl caching across
+       both Writes, movzx edx,bl for Write2. Two-step
+       truncate-then-+=1 was only tried register
+       B20R76, plain len only in single-expression /
+       cast-before-inc forms B20R50-R52, all keeping
+       inc eax; the register claim may force the
+       full-width increment, while a plain byte local
+       born in al can inc al and still be cached in
+       bl by the allocator. Confirm: obj 570 with
+       inc al; refute: obj stays 569/inc eax or grows
+       with a slot round-trip). */
+    unsigned char len = (unsigned char)strlen(f.name);
     len += 1;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
@@ -2863,7 +2910,28 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                ecx, vtable in edx vs eax -- a register bs
                pointer here should seat that rotation and
                break the suffix merge without the load). */
-            V12(&bs, 0, 8, 0, id, 0);
+            /* R77: volatile broadcast byte as the else-arm
+               V12 flag, eq flag kept in the eq arm (orig
+               duplicates the whole V12 call per eq arm:
+               456323 push 1/sub esp,8/id copy/lea ecx,[bs]/
+               call [eax+0x30] jmp dtor, 456353 push 0/.../
+               lea eax,[bs]/call [edx+0x30] fallthrough.
+               Plain 1/0 and eq/0 flags let VC cross-jump
+               to one V12 site with a normalized flag, obj
+               323 vs orig 367, -44 = one V12 sequence;
+               volatile broadcast alone (B20R59) duplicated
+               the arms at obj 368, +1, but that was before
+               register bsp in the eq arm (B20R74) and plain
+               unsigned char v (R75) changed the frame/reg
+               context. A volatile load only in the else arm
+               cannot be hoisted into a shared flag, so both
+               V12 sites stay, and the eq-arm push eax for
+               eq is 1 byte shorter than orig push 1, which
+               may absorb the volatile load's +1. Confirm:
+               obj 367 with two V12 sites; refute: 368+
+               (load not absorbed) or still ~323 merged). */
+            V12(&bs, 0, 8, 0, id,
+                *(volatile unsigned char *)&broadcast);
             // B19R14: explicit return in the else arm
             // too, symmetric with the eq arm (orig
             // duplicates the whole V12 call per arm,
@@ -3220,13 +3288,31 @@ drain:
            to one Head site obj -12 -- a goto target
            after the initial test cannot be merged
            into a single-site loop test. */
-        void **drainNode = (void **)m_dd0.Head();
+        /* R77: drain through the list/queue register
+           pointers under the goto shape (orig lea
+           ebp,[esi+0xde8]/lea ebx,[esi+0xdd0] once, then
+           mov ecx,ebx/call Head/test edi,jz skip, body
+           p=*node store [esp+0x10], mov ecx,ebx/call
+           Next, mov ecx,ebx/call Head, lea/push &p,
+           mov ecx,ebp/call Push, test edi,jnz body --
+           two Head sites with list in ebx and queue in
+           ebp throughout. Member addressing (B20R74)
+           plus goto body (R75) still leaves the list
+           assignment dead and lets VC re-derive &m_dd0
+           per call and merge the Head sites, obj -12;
+           pointer drain shapes B20R39-B54 all predated
+           volatile p (B20R47) and the goto body, so
+           list->/queue-> addressing in this exact
+           combination is untried and should seat ebx/
+           ebp as in orig. Confirm: obj 362 with two
+           Head sites; refute: still -12 merged). */
+        void **drainNode = (void **)list->Head();
         if (drainNode) {
         drainBody:
             p = *drainNode;
-            m_dd0.Next();
-            drainNode = (void **)m_dd0.Head();
-            m_de8.Push((void **)&p);
+            list->Next();
+            drainNode = (void **)list->Head();
+            queue->Push((void **)&p);
             if (drainNode)
                 goto drainBody;
         }
@@ -3553,11 +3639,19 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        B20R22 -- half-width granularity at the unaligned
        buf+0x15 is the untried middle and may restore
        the missing load/store bytes; same 32 bytes) */
-    {
-        struct CHalf8 { unsigned int m[4]; };
-        ((CHalf8 *)(buf + 0x15))[0] = ((CHalf8 *)&res)[0];
-        ((CHalf8 *)(buf + 0x15))[1] = ((CHalf8 *)&res)[1];
-    }
+    /* B20R77: res payload copy back to whole memcpy
+       (orig mov ecx,8 / lea esi,[esp+0x1d8] res /
+       lea edi,[esp+0x195] buf+0x15 / rep movsd;
+       half-struct copy B20R26 and whole-struct B20R22
+       were both dosed in the pay-locals context, and
+       memcpy res only before that -- memcpy res plus
+       the R74 direct payload stores and R76 buf[0x48]
+       restoration is the untried combination, and
+       rep movsd is the orig shape. Confirm: obj
+       reaches 1024 with the lea-esp pad; refute: obj
+       drops below the R76 size, then half-struct was
+       load-bearing and the missing byte is elsewhere) */
+    memcpy(buf + 0x15, &res, sizeof(res));
     Method00453AC0(buf, 0x1a8, 0, 6, 0, remote->m_1, 0, 0,
                    (unsigned int)Helper0044E910());
 }

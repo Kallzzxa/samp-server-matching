@@ -1284,7 +1284,18 @@ void Func0049CEA0(CPacket46 *packet)
     bsIn.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
     bsIn.ReadBits46((unsigned char *)&small.authLen, 8, 1);
 
-    if (!small.authLen) {
+    /* B20R77: authLen zero test via a plain byte copy
+       (orig mov al,[esp+0x1f] / test al,al at 0x49d025,
+       separate from the movzx slot reloads for the
+       ReadCompressed arg and NUL store below, which
+       stay on the volatile member).  Testing the
+       volatile member directly promotes the read to
+       int (movzx + test eax); one volatile read into
+       a plain copy is the orig byte-test shape, same
+       lever as gpciLenCopy (B20R74) / nameLenByte
+       (R75), untried at this site. */
+    unsigned char authLenByte = small.authLen;
+    if (!authLenByte) {
         Helper00491FA0_46("(0) Invalid client connecting from %s",
                           Helper004B2258_46(small.addr.m_0));
         g_0051C18C_46->CloseConnection46(addr2); // B20R11: orig addr2 slot
@@ -2524,14 +2535,22 @@ int Func0049E480(unsigned int ip,
         frame.langLen = (int)strlen(frame.language);
         if ((unsigned int)frame.langLen > 30)
             frame.langLen = 30;
-        pool = g_004FC438_46c->m_8;
-        if (!pool)
+        /* B20R77: 'i'-case pool is a register local, not
+           the len-slot alias: orig mov esi,[ecx+8] with
+           no slot store in 'i' (Count/NpcCount through
+           esi), while 'c'/'d' store pool to the len
+           slot and reload it in the loops -- the alias
+           forces that store in 'i' too, where orig
+           only byte-writes the len slot (password
+           setnz) after pool's last use. */
+        register CPool46b *poolI = g_004FC438_46c->m_8;
+        if (!poolI)
             return 1;
-        playersI = pool->Count46();
+        playersI = poolI->Count46();
         /* B20R31: split maxPlayers: orig GetInt first
            (mov edi,eax), then NpcCount, sub edi,eax. */
         maxPlayers = g_004FC43C_46->GetInt46("maxplayers");
-        maxPlayers -= pool->NpcCount46();
+        maxPlayers -= poolI->NpcCount46();
         password = // B20R10: plain local (above)
             g_004FC43C_46->GetString46("password")[0] != 0;
         /* B20R31: orig total = langLen+gameLen+hostLen+0x1c

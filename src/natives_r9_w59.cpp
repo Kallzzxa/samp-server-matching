@@ -283,7 +283,7 @@ int Func0047EDF0(void *amx, register int *params)
        pushes (CI +0xa). Register net alone predates
        register params; both explicit claimants mirror
        orig edx/ecx claim order in prologue gap. */
-    CNetW59 *net = g_004FC438;
+    CNetW59 * const net = g_004FC438;
     /* B20R43: pool local restored alongside R41 direct
        slot test. Asm: ecx=[g] net retained, eax=[ecx+8]
        pool, si=params[1] cmp 0x3e8, movzx edi,si,
@@ -829,8 +829,21 @@ int Func0047F7E0(void *amx, register int *params)
                    A named WORD value local (RakNet
                    Write<WORD> value) forces xor+mov16
                    formation into the fs.f3 temp slot. */
+                /* B20R77: address-taken w, dword copy
+                   from &w (twin of matched 486270 /
+                   47b650 B19R11: standalone ushort w
+                   whose address is taken materialises
+                   xor reg/mov reg16,[esi+n] + dword
+                   store; plain w value R76 can still
+                   fold to movzx reg,word, -2/write).
+                   Asm F7E0: xor eax/mov ax,[esi+4]/
+                   mov [temp],eax, xor edx/mov
+                   dx,[esi+8] same fs.f3 temp slot.
+                   *(int *)&w forces w's home + dword
+                   copy into dst; same 16 bits/order. */
                 unsigned short w = (unsigned short)v;
-                *(unsigned int *)dst = w;
+                *(unsigned int *)dst =
+                    *(unsigned int *)&w;
                 return dst;
             }
             static __forceinline char *WriteOld53(char *dst,
@@ -1240,7 +1253,24 @@ int Func0047F9D0(void *amx, register int *params)
            R51-R75 guard/claimant changes. Helper
            evaluation order may seat the value in al
            and the temp lea in ecx as orig. Same byte. */
-        Write8W59(&bs, (unsigned char)params[2]);
+        /* B20R77: member Write8, genuine byte
+           lvalue argument. Asm: mov al,[esi+8]
+           first claimant, push 1/push 8/lea
+           ecx,temp/push ecx/lea ecx,bs/mov
+           [temp],al -- member Write<BYTE>
+           param-home shape (matched 47b650/
+           47b730/485db0), byte field load.
+           Obj seats dl/eax through R76 static
+           helper and R73 member with (uchar)
+           cast of the int cell params[2]:
+           cast-of-int-cell was the constant in
+           every Write8 form R33-R76. A genuine
+           unsigned char lvalue at [esi+8]
+           (typed-field load, cf. twin params
+           uchar field mov cl,[esi+c]) should
+           seat al + lea ecx,temp. Same byte. */
+        bs.Method0044DF40(
+            *(unsigned char *)&params[2]);
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
            FC10/EDF0 siblings all direct). Asm: mov
@@ -1411,7 +1441,24 @@ int Func0047FAC0(void *amx, register int *params)
        the +2 gap. Uint+member last tried R50, before
        R52 player split/R56 register style/R59 register
        pool; uint+helper R54/R57 was +1. Same value. */
-    register unsigned int playerid =
+    /* B20R77: playerid back to unsigned short, paired
+       with the (unsigned int) cast at the Write16 call
+       below (one dose, two sites). Asm: mov di,[esi+4]
+       word load (upper edi untouched), cmp di,0x3e8,
+       movzx ecx,di index retained for slot+player
+       loads, Write16 mov [temp],edi FULL dword store.
+       Ushort playerid + ushort member home (R51/R74)
+       kept a word home store (66 89, +1); uint
+       playerid (R54-R76, incl. R76 uint overload)
+       loads movzx edi,word and indexes mov ecx,edi,
+       a different claimant than orig's di. Ushort di
+       claimant + explicit uint cast into the R76 uint
+       overload is untried: decl/cmp/index mirror orig
+       exactly, and the uint by-value home can store
+       edi as a dword (only 16 bits are read from the
+       home, so no zero-extend of di is needed).
+       Same value/checks/bits. */
+    register unsigned short playerid =
         (unsigned short)params[1];
     if (pool && (style == 4 || style == 5 || style == 6 ||
                  style == 7 || style == 15 ||
@@ -1557,7 +1604,7 @@ valid:
            stored mov [temp],edi exactly as orig;
            Write8 style home below unchanged. Same
            16 bits/order. */
-        bs.Method0044DF40(playerid);
+        bs.Method0044DF40((unsigned int)playerid);
         bs.Method0044DF40(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],

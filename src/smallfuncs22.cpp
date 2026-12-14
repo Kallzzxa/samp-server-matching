@@ -1744,9 +1744,7 @@ void CUnk00487730::Wrap()
            Confirm: fb/f3/f7 loads in orig order at
            +0x49..+0x5a; refute: store stays second. */
         z = m_2ff3.m_8;
-        m_84.m_8 = z;
-        x = m_2ff3.m_0;
-        y = m_2ff3.m_4;
+        m_84.m_8 = (x = m_2ff3.m_0, y = m_2ff3.m_4, z);
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -2445,7 +2443,21 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
        ecx,pool). Site 2 comma unchanged. */
     {
         unsigned short pid = PidRef00483AA0();
-        pool.Method00467860U(id, pid);
+        /* R77W25: callee this re-dereferenced through the
+           global (orig xor ecx/mov cx,pid/push ecx/
+           mov ecx,ebp/push ebx at +0x8b; obj pushes ebx
+           ahead of mov ecx,pool, exact 224, through every
+           pid/helper/comma/assignment/register form and
+           the R75 register-id + B20R76 short-lived pid
+           base). Comma-this-ref B20R14 referenced the
+           local pool object and was inert; an actual
+           g->m_c field-load node in the callee expression
+           is sequenced after the pid argument and before
+           the id argument in right-to-left evaluation,
+           and CSE should fold the load to the ebp pool
+           home, seating mov ecx,ebp between the pushes
+           with no extra code. Same callee/args. */
+        g_pNet00483AA0->m_c->Method00467860U(id, pid);
     }
     m_53d[uid]++;
     m_2cc9++;
@@ -2551,8 +2563,18 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            lets pid die at site 1 and drops the frame. */
         {
             unsigned short pid = m_2d53; /* B20R76: as site 1 */
-            (*subA, *subA).Method0046ECA0U((unsigned short)uid,
-                                  pid); /* B20R49: comma callee */
+            /* R77W25: as site 1, this re-dereferenced
+               through the global (orig movzx eax,pid/
+               push eax/mov ecx,ebx/push edi at +0xd1;
+               obj pushes edi ahead of mov ecx, exact
+               224; comma callee B20R49 inert). The
+               g->m_0 load node sequences between the
+               pid and uid arguments and CSEs to the
+               ebx subA home, seating mov ecx,ebx
+               between the pushes. Same callee/args;
+               subA local still guards the branch. */
+            ((CSub00483AA0A *)g_pNet00483AA0->m_0)
+                ->Method0046ECA0U((unsigned short)uid, pid);
         }
     }
 }
@@ -4386,11 +4408,11 @@ CUnk00487E90::AddAt00487E90(
     // with no reload; store-then-strcpy(buf,s) in R7
     // regressed to 221, copy-then-store in R6 was 214,
     // assignment-expression dest in R5 was 221).
-    strcpy(m_elem[id].m_0, s);
-    m_elem[id].m_4 = a;
-    m_elem[id].m_8 = b;
-    m_elem[id].m_c = c;
-    m_elem[id].m_10 = d;
+    strcpy(m_elem[idx].m_0, s);
+    m_elem[idx].m_4 = a;
+    m_elem[idx].m_8 = b;
+    m_elem[idx].m_c = c;
+    m_elem[idx].m_10 = d;
     // Batch 18 R13: h loaded into a named local before
     // the e store (orig load h into AL, store e, load f
     // into DX, store h; R12 f/g locals alone stayed

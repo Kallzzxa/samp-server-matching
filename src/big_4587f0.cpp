@@ -309,7 +309,44 @@ struct CBitStream {
 // the base ctors, field/method access unchanged. Volatile
 // i/bits/isState5 and scalar layout untouched (R74
 // de-volatile broke frame and lost 0x4b0fe1).
-struct CBitStreamL : CBitStream {
+/* B20R77: __declspec(align(8)) on the local BitStream
+   wrapper (obj same size 4780, first diff +0: orig prolog
+   55 8b ec 83 e4 f8 = push ebp/mov ebp,esp/and esp,-8,
+   then bare SEH push -1/handler/fs, sub esp,0x914, push
+   ebx/ebp/esi/edi, mov ebp,ecx; epilog mov esp,ebp/pop
+   ebp/ret. Obj starts 6a ff 64 a1 = bare SEH, no ebp
+   anchor, no alignment). Refuted routes to that anchor:
+   de-volatile scalars (R74: 4780->4758, lost credited
+   0x4b0fe1) and CSha1 __int64 member (R76: inert, prolog
+   still bare SEH) -- VC7.1 waives natural __int64/double
+   alignment for stack locals, and time was already
+   __int64. An explicit align(8) type is the one untried
+   lever (no declspec(align anywhere in src/): a local of
+   8-aligned type cannot be honoured from the incoming
+   4-aligned esp, so VC7.1 must dynamically align the
+   frame exactly as orig. Orig evidence fits all seven
+   bs locals being the aligned objects: esp+0x178 Huffman,
+   0x290 0x22-out, 0x3a8 0x06-out, 0x4c0 0x22-bs, 0x5d8
+   0x1e, 0x6f0 pong, 0x808 0x06-bs -- every slot 8-aligned,
+   stride 0x118 for the 0x114 object, funclets ebp-0x128..
+   -0x7b8 stride 0x118, sha ebp-0x890/esp+0xa0 also
+   8-aligned. EH state order already matches orig and is
+   untouched (0 Huffman, 1 0x1e, 2 pong, 3 0x06-bs,
+   4 0x06-out, 5 sha, 6 0x22-bs, 7 0x22-out; state slot
+   [esp+0x92c], byte-reverts to 3/6 after the out dtors),
+   as are decl order/count and CSha1 placement. sizeof
+   stays 0x118 (0x114 base + 4 tail pad, already a
+   multiple of 8), so no slot-size change is expected --
+   only the frame anchor. Predicted: prolog/epilog gain
+   push ebp/mov ebp,esp/and esp,-8 and mov esp,ebp/pop
+   ebp, bs/sha funclet ebp offsets land on orig stride,
+   crediting some/all of the 7 uncredited funclets
+   0x4b0fc0..0x4b100d excl. 0x4b0fe1 even if parent size
+   grows a few bytes (obj currently spends the missing
+   prolog bytes elsewhere). Risk: allocation order shifts
+   and credited 0x4b0fe1 (0x06-bs, ebp-0x128) moves;
+   C4324 padding warning possible, not an error. */
+__declspec(align(8)) struct CBitStreamL : CBitStream {
     char _padL[4];
     CBitStreamL() {}
     CBitStreamL(int size) : CBitStream(size) {}

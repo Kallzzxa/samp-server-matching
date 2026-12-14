@@ -1946,8 +1946,8 @@ int Func0047D7A0(void *amx,
        live across the bs ctor, which should claim the esi save
        in the prologue while the params load still sinks past
        the pool test as orig. Pool claimant stays after bs. */
+    CBit0047D7A0 bs; /* B20R77: bs declared before the p claimant (register const p before bs since B20R56, through register-const pool B20R75 + flat guard B20R76: push esi still shrink-wrapped past lea ecx,bs at +0x1c, size exact; bs-first was only tried B20R47 in the claimant-zoo p-reference shape). Orig emission is push ebx/push esi/lea ecx,[esp+0xc]/call bs ctor, pool=ebx after the ctor, mov esi,[esp+0x134] only after the pool je. Declaring bs first mirrors that emission order, with the register p claimant born after bs, which may claim the esi save in the prologue while the params load still sinks past the pool test. Semantics identical. Confirm: +0x1c becomes 56 8d 4c 24; refute: diff stays at +0x1c..1f. */
     register const CParams0047D7A0 *p = params;
-    CBit0047D7A0 bs;
     /* B20R75: pool as register const-pointer initialized
        in its declaration after bs (uninit-decl + assign
        since B20R46/R47: push esi shrink-wrapped past
@@ -3115,7 +3115,7 @@ int __fastcall Func0048966F(register CUnk0048966F *self,
                the si value at the head cmp si,3e8/movzx eax,si
                -- untried). Formalising idx may shift head
                allocation/alignment onto the 2-byte pad (+1). */
-            register unsigned short idx = (unsigned short)i;
+            register const unsigned short idx = (unsigned short)i;  /* R77: register const idx (register idx B20R73, register const highest R76, register present/e/state, ushort i, switch, guard, goto all obj 95 vs orig 96, only delta loop-head pad orig mov edi,edi head +0x11 vs obj nop head +0x10). Orig cmp si,3e8/movzx eax,si: idx is the invariant head claimant itself, never const-qualified; register+const may raise its allocator priority and shift head alignment onto the 2-byte pad (+1 -> 96). CI confirms at size 96 head +0x11, refutes if still 95. */
             if (idx >= 1000) {
                 continue;
             }
@@ -3427,7 +3427,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            mov al,bl/add al,0x18/movzx eax,al, table index eax,
            cmp edx,eax -- an int idx claimant (vs uchar) changes
            allocation priority and may recolor this=edi/slot=esi. */
-        int idx = (unsigned char)(model + 0x18);  /* B20R72 */
+        register const int idx = (unsigned char)(model + 0x18);  /* R77: register const idx (plain int idx since B20R46, register idx only in pre-R37 claimant-zoo shape, register const slot R76 + guard-clause flattening R75: size exact 261, only this=esi/slot=edi swapped +0x28/+0x2a/+0x4a/+0x4c vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Orig idx is invariant full-width eax (mov al,bl/add al,18/movzx eax,al, table index, cmp edx,eax) born before slot and never reseated; register+const on this claimant in the current minimal shape may reorder allocation priority and recolor this=edi, slot=esi. CI confirms if +0x28 becomes 57 and +0x4a 56, refutes if swap persists. */
         /* B20R39: slot as a plain reference (named pointer R37/
            R38: this=esi/slot=edi swapped at +0x28/+0x2a/+0x4a/
            +0x4c; orig push edi/mov edi,ecx between the bx

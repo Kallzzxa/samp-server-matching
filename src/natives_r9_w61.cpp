@@ -344,10 +344,31 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
        the orig placement. Confirm: push esi at
        +0x2d, size stays 345. Refute: mov esi hoists
        above the g/pool je or push still sinks. */
-    register int *par = params;
     if (!g_004FC438) {
         return 0;
     }
+    /* B20R77: register par born+initialized BETWEEN
+       the g check and the pool test (asm: g test/je
+       no-pop epilogue 0x480d90-92, pool load/test,
+       push esi BETWEEN test and je 0x480d98-9e to
+       pop-esi tail, mov esi,params only after the je
+       0x480da4; par init before g check R76, split-
+       decl after g assigned in ternary arm R75,
+       split-decl before guard R49, par inside pool
+       level R48, register-param R51/R74 all left the
+       sole diff +0x2d..0x30, size exact 345). The
+       claimant region now starts exactly where orig
+       places the esi save: after the g-null je (so
+       g-null still skips push/pop) and before the
+       pool branch (so the save must dominate the
+       shared pop-esi fail tail), while par's first
+       read stays in the ternary taken arm, dominated
+       by the pool je, so mov esi,params can sink
+       below it. Confirm: push esi at +0x2d, mov esi
+       after pool je, size stays 345. Refute: push
+       still sinks below je or mov esi lands before
+       pool test. */
+    register int *par = params;
     /* B20R75: register par declared (uninitialized)
        AFTER the g early return, assigned only in the
        ternary taken arm below (asm: g test/je no-pop
@@ -568,7 +589,25 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
        every prior dose, obj 484 vs orig 486). Implicit
        ushort truncation of par[1] keeps mov ax,[ebx+4]
        /cmp ax,1000; body/loop unchanged. */
-    if ((actor = pool->GetActorW61(par[1])) != 0) {
+    /* B20R77: direct twin guard, getter dropped (asm
+       0x48103a-54: mov ax,[ebx+4]/cmp ax,1000/jae/
+       movzx edx,ax/mov ecx,[ecx+edx*4+0x1f40]/cmp
+       ecx,esi/je -- byte-for-byte the matched
+       SetActorFacingAngle guard shape; obj 484 vs
+       orig 486 = one missing callee-saved push/pop
+       pair through R76). The GetActorW61 getter
+       (R54) carries a register temp e inside the
+       inlined body, an artificial claimant orig
+       does not have (actor dies in scratch ecx);
+       it was never removed in the current shape
+       (register par/actor/playerPool, plain i/
+       highest/pp, array vec). Direct m_1f40 access
+       as in the matched twin removes that claimant
+       so highest/pp can take the ebp save before
+       the bs ctor. Confirm: obj 486, push ebp at
+       +0xb8. Refute: obj stays 484 or drops. */
+    if ((unsigned short)par[1] < 1000 &&
+        (actor = pool->m_1f40[(unsigned short)par[1]]) != 0) {
         /* B20R29: vec built field-by-field into an
            uninitialized CVecW61 instead of one struct
            copy (layout/access-path axis; plain copy in

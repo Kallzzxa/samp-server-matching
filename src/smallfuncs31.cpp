@@ -1416,12 +1416,23 @@ void CUnk0045D840::Wrap()
                register pp born inside the !m_0 arm is the
                distinct ebx claimant orig shows.
                Semantics identical. */
-            register void **pp = e->m_d0;
+            /* B20R77: i born/incremented before pp (obj
+               246 vs orig 251 pre-R76 embedded root, still
+               mismatch; pp born before i=0 and pp++
+               before i++ in the R59-R76 form). Orig inner:
+               xor edi,edi before lea ebx,[esi+0xd0], and
+               bottom inc edi before add ebx,4 -- i is the
+               edi claimant born ahead of the ebx pp walk
+               at both ends. Mirroring that birth/increment
+               order should seat the edi=i / ebx=pp
+               succession instead of folding pp into i's
+               rotation. Semantics identical. */
             i = 0;
+            register void **pp = e->m_d0;
             do {
                 q.Method0044E2A0(pp);
-                pp++;
                 i++;
+                pp++;
             } while (i < e->m_4 + 1);
             cap = q.m_c;
             head = q.m_4;
@@ -2203,7 +2214,18 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        and the pushes should seat first (-1 hoist).
        Semantics identical. */
     CLocal00463B50 ctx;
-    register int i = 0;
+    /* B20R77: plain i (obj 255 vs orig 254 pre-R76
+       implicit-this, still mismatch; register i was
+       added R58 alongside register self, R76 dropped
+       only self). Orig pushes ebx/ebp/esi/edi first,
+       then mov edi,src / xor esi,esi -- i is born
+       after the entry pushes as the esi succession
+       into pad, not an entry claimant. A register i
+       known at entry lets a load hoist between the
+       pushes (prefix +0x5); plain i, live across the
+       loop calls, should still seat esi while letting
+       all four pushes seat first. Semantics identical. */
+    int i = 0;
     /* B20R56: volatile hdr, memory-homed (obj 248 vs
        orig 254). Orig hdr lives in the reused src param
        slot across the ctx call: mov al,[ebx+1]... hdr

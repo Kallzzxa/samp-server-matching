@@ -591,14 +591,28 @@ static void Func0048C020(unsigned int *prices)
            expected push edi+align, prices unsaved edx, 64.
            Same math/order of values. */
         /* B20R57: split prob declaration, bit computed first (orig loop head mov ebx,ecx/shr ebx,7/and ebx,1 THEN mov edi,ecx/shr edi,8/movzx edi,word[esi+edi*2], neg ebx after prob load; obj 63 vs orig 64, prob-first decl+init B20R56 moved 65->63 but prob load statement still precedes bit calc, opposite orig computation order). Declaring prob first keeps the B20R56 seating order while bit-first assignment mirrors orig ebx-before-edi computation, expected push edi+lea align to 64, prices unsaved edx. Same math/order of values. */
-        register unsigned int prob;
-        register int bit = (symbol >> 7) & 1;
-        prob = pr[symbol >> 8];
-        bit = (-bit >> 4) & 0x7f;
-        prob = (prob >> 4) ^ bit;
-        bit = (int)prices[prob];
+        /* R77: upstream single-expression loop body, bit/prob
+           locals dropped (orig push ebx/xor eax,eax/or ecx,0x100/
+           push edi/lea ebx,[ebx] align, esi=probs unsaved,
+           ecx=symbol, edx=prices unsaved, ebx=bit-term-addend
+           chain, edi=idx-prob chain, shl ecx,1 before add
+           eax,ebx; obj 63 vs orig 64 only push ebx, prices=edi
+           callee-saved/bit=ecx/prob-idx=ebx, anchor probs-live-
+           across R76 and every register/plain/const claimant
+           shuffle on bit/prob/pr/price inert). Two named register
+           locals are long-lived claimants the upstream form never
+           has; expression temporaries mirror the orig ebx/edi
+           chains with short live ranges, so nothing competes
+           with prices for a callee-saved home and prices should
+           stay unsaved in edx, freeing edi for idx/prob
+           (+1 push edi + align lea to 64). Same math/values;
+           symbol shift after the add is independent and
+           schedulable before it as orig. Signature/mangling/
+           anchor unchanged. */
+        price += prices[(pr[symbol >> 8] >> 4) ^
+                        (unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) &
+                                       0x7f)];
         symbol <<= 1;
-        price += bit;
     } while (symbol < 0x10000);
     return price;
 }
@@ -802,7 +816,23 @@ static void Func0048C270(unsigned short *probs, CRange34 *rc,
 __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
                   unsigned short *probs,
                   unsigned int posState,
-                  unsigned int num,
+                  /* R77: volatile num restored in the plain
+                     reconstruction (orig cmp ebx,[esp+0x24]
+                     reloads num from its stack slot at both
+                     loop-1 and loop-2 tests, ebp=num only
+                     loaded for loop 3; obj 263 vs orig 261,
+                     first diff +0x56 jnc displacement +2,
+                     split c load R76/explicit t R75 inert).
+                     Volatile num was direction-confirmed
+                     pre-reconstruction (B19R3: 263->262) but
+                     dropped with all volatile tricks in the
+                     B20R31 plain reconstruction and never
+                     retried on top of it; forcing the slot
+                     reloads drops the cached num copy behind
+                     the +2. Top-level volatile scalar is not
+                     mangled, symbol and matched caller
+                     Func0048C430 unchanged. */
+                  volatile unsigned int num,
                   /* R74: volatile out restored (orig
                      reloads out from its stack slot at
                      every store [esp+0x28]; plain out in
@@ -1333,9 +1363,25 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
             COptNext34 *nxt =
                 (COptNext34 *)EP(e, next * 0x30);
             nxt->m_54c = next - 1;
+            /* R77: m4 offset computed between the nxt
+               stores (orig lea ebx,[esi+esi*2+0x54]/shl
+               ebx,4 interleaved after mov [eax+0x54c],
+               ebx next-1 and before the imm -1/0 stores
+               [eax+0x550]/[eax+0x53c], cmp [ebx+ecx],0
+               only after them; obj 206 vs orig 209 at
+               R76 base, tail-base-first R76/opt R73/
+               dead-nn-drop R75 left the -3). The inline
+               EU expression in the if lets VC7.1 fold/
+               reschedule the lea/shl ebx computation
+               out of the orig interleave; a named m4off
+               local sequenced at the orig point keeps
+               the ebx live range across the imm stores
+               as orig, expected +3 (lea/shl + nop align)
+               to 209. Same test value/stores/order. */
+            unsigned int m4off = (index * 3 + 0x54) << 4;
             nxt->m_550 = 0xffffffff;
             nxt->m_53c = 0;
-            if (EU(e, (index * 3 + 0x54) << 4) != 0) {
+            if (EU(e, m4off) != 0) {
                 nxt->m_50c = 0;
                 nxt->m_51c = cur->m_544;
                 nxt->m_520 = cur->m_548;
@@ -1892,8 +1938,22 @@ static __forceinline void Tail0048F000(float y, float z,
        ties both volatile reads after the doubling
        as orig.  Same values/order/stores. */
     float s21 = (wx + yz) + (wx + yz);
-    float *p21 = m21;
-    float *p12 = m12;
+    /* R77: register p21/p12 inside the tail helper
+       (orig fstp st0 at +0xa0, yz/wx products, fld
+       st0 wx dup/fadd st2/fadd st0,st0 doubling,
+       only then paired mov ecx,[esp+0x30] m21/mov
+       edx,[esp+0x28] m12 at +0xb8, fstp [ecx];
+       obj same size hoists the m21 load into the
+       +0xa0 fstp slot, helper+ref+s21-first+
+       products-inside R73-R76 inert). Register tail
+       locals were only claimed in the function body
+       (B19R11/B20R44, pre-helper); claiming both
+       pointer homes inside the helper, sequenced
+       after the s21 doubling, should keep the paired
+       volatile slot loads late at +0xb8 as orig.
+       Same values/order/stores, signature unchanged. */
+    register float *p21 = m21;
+    register float *p12 = m12;
     *p21 = s21;
     *p12 = (yz - wx) + (yz - wx);
 }
@@ -2926,7 +2986,24 @@ void CUnk0048F600::Method()
                 /* B20R38: plain flag, register hint dropped in the struct-view form (orig mov dl,byte [ecx+eax+0x28dd]/test dl,dl, flag in caller-saved dl only, ebx=count/esi=i/edi=pool/ebp=this, frame 0x118; obj 273 vs orig 268, dtor reloc late). Register flag arrived with the separate-guard form B20R31 and was never dropped with the CPlayer34 m_flag[id] access; the claim competes with count=ebx/id claimants behind the +5, dl needs no claim. EH scope unchanged. */
                 /* B20R53: flag read directly through the typed player, second CPlayer34 cast dropped (orig mov eax,[edi+eax*4+0x25d84] player in eax, test eax, movzx ecx,cx id, mov dl,[ecx+eax+0x28dd] single SIB, ebx=count/esi=i/edi=pool/ebp=this, frame 0x118, dtor 0x44d9b0 after rep stosd/stosw; obj 271 vs orig 268, typed player B20R52/signed x B20R51 inert after dword x gained). Player became CPlayer34b with m_flag at 0x28dd in B20R52 but the flag still re-casts through the duplicate CPlayer34 view, a second claimant on the eax player live range competing with count=ebx; reading player->m_flag[id] mirrors orig single-base SIB, expected -3 toward 268. Local types only, EH scope unchanged. */
                 /* B20R57: flag inlined into its separate guard, named flag local dropped (orig mov dl,byte[ecx+eax+0x28dd]/test dl,dl/jz inc: flag is a caller-saved dl transient with no claimant home, ebx=count/esi=i/edi=pool/ebp=this, frame 0x118; obj 271 vs orig 268 dtor reloc late, register i B20R54/flag-through-player B20R53/typed player B20R52 inert). Flag was a named local in every separate-guard form (only inlined in flat && B20R24); dropping the claimant frees allocator seating behind +3, cmp byte ptr form is also 1 byte shorter. Same load/test/order, EH scope unchanged. */
-                if (!player->m_flag[id]) { /* B20R59: flag inlined into guard restored (orig mov dl,byte[ecx+eax+0x28dd]/test dl,dl/jz inc, dl transient no claimant; named flag local restored in round 58 hurt 271->273 vs orig 268, inline form B20R57 was the 271 state). Same load/test/order, EH scope unchanged. */
+                /* B20R77: plain unsigned-char flag local
+                   in the volatile-m_d5/ushort-x layout
+                   (orig mov dl,byte[ecx+eax+0x28dd]/test
+                   dl,dl/jz inc, ebx=count/esi=i/edi=pool/
+                   ebp=this, frame 0x118; obj 266 vs orig
+                   268 before R76 ushort x, inline flag
+                   folds to cmp byte ptr, 1 byte shorter
+                   than orig mov dl/test dl). Named flag
+                   was judged at the 271/273 plateaus
+                   (round 58 hurt, B20R38 plain inert),
+                   never with ushort x at the 266 base;
+                   a plain uchar local materialises the
+                   dl load/test exactly as orig without a
+                   register claim, expected +1 toward 268
+                   with count seating kept. Same load/
+                   test/order, EH scope of bs unchanged. */
+                unsigned char flag = player->m_flag[id];
+                if (!flag) {
                     continue;
                 }
                 g_004FC438->Send00493C10(g_sz004BF210, &bs, i, 2);

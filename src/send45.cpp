@@ -510,7 +510,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // may free EBX for the hoisted zero.  Decl order
     // unchanged (i then j, both function scope; j
     // consumed by both plugin for-loops below).
-    register unsigned int j;
+    unsigned int j;
     // B19R10: volatile reliable (R9 plain bool
     // seated in BL with a slot store, cmp chain
     // xor bl,bl/mov bl,1; orig byte-slot traffic

@@ -275,10 +275,32 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                orig reuses ebx.  Orig alloc is plain
                slot-homed: ebx copies at 0x48ab39/abfd/
                ac31, history reuses ebx between). */
-            EU424(p, 0x460) = total;
-            EU424(p, 0x24) = (unsigned int)(unsigned long)
-                Helper0048AAB0_424(Helper0048AA70_424(alloc, p),
-                                   total, alloc);
+            {
+                /* R77: m_460 store sequenced between the
+                   two calls via a named alloc-return local
+                   (obj 376 vs orig 374, prefix push ebp vs
+                   orig push edi=dictSize; R76 late total
+                   declaration, R75 nested-call eax flow,
+                   R74 buf-local removal all kept the store
+                   ahead of the nested call).  Asm 0x48abfd
+                   ebx=[alloc slot], eax=ebx, call 0x48aa70,
+                   edx=ebx, ecx=edi total, store [esi+0x460],
+                   call 0x48aab0, test eax, store [esi+0x24]
+                   -- the m_460 store sits BETWEEN the calls.
+                   The current store-before-nested-call form
+                   cannot sink across 0x48aa70 (unknown callee
+                   may read m_460), a guaranteed order diff.
+                   alloc2 is born in eax as the aa70 return,
+                   the store follows, and aab0's first static
+                   arg is already in eax with edx=alloc from
+                   ebx, so no reload is needed; the shorter
+                   live ranges may also drop the fifth
+                   callee-saved seat behind the +2. */
+                CAlloc424 *alloc2 = Helper0048AA70_424(alloc, p);
+                EU424(p, 0x460) = total;
+                EU424(p, 0x24) = (unsigned int)(unsigned long)
+                    Helper0048AAB0_424(alloc2, total, alloc);
+            }
             if (!EU424(p, 0x24))
                 goto fail;
             EU424(p, 0x28) = EU424(p, 0x24) + EU424(p, 0x58) * 4;
@@ -395,7 +417,23 @@ __declspec(noinline) unsigned int *Func0048AEB0(
        the +1.  Top-level register is unmangled; if CI
        stays 374/+0xc 8b, entry order is not matchPos
        priority). */
-    register unsigned int matchPos,
+    /* R77: volatile matchPos replacing the R76 register
+       hint (obj 374 vs orig 373, prefix +0xc orig 55 push
+       ebp vs obj 8b mov).  Asm matchPos is slot-homed, not
+       register-only: entry push ebx/push ebp/mov ebp,
+       [matchPos slot] for the delta sub, branch reload
+       mov edx,[matchPos slot] at 0x48afd1 for the *ptr
+       store, and tail store mov [matchPos slot],eax at
+       0x48b010 with the new matchPos.  A register hint
+       fights that slot home and lets the entry load be
+       scheduled as a bare mov; volatile forces the slot
+       home, the ebp entry load in orig push order, and
+       the branch/tail slot traffic.  Volatile matchPos
+       was last judged pre-pair-struct/pre-tail-recompute/
+       pre-volatile-cutValue (dropped B19R12 on that old
+       skeleton); scalar volatile is unmangled, row
+       unchanged. */
+    volatile unsigned int matchPos,
     unsigned int pos, const unsigned char *cur,
     // B18R13: volatile son pointer parameter (orig
     // son reloaded from its slot for the pair lea;
@@ -820,9 +858,33 @@ __declspec(noinline) void Func0048B030(
            the copy seated ecx first, if still 44 the
            scheduler hoists the son load over it). */
         unsigned int cyclicReg = cyclicBufferPos;
+        /* B20R77: plain son copy born as its own
+           statement after cyclicReg, entry-only
+           (pre-R76 obj 305 vs orig 301, prefix +0x4
+           orig 4c mov ecx,[cyclicBufferPos] obj 44
+           mov eax,[son]; asm mov ecx,[esp+0x24]
+           cyclic first, mov eax,[esp+0x20] son,
+           push ebx, lea eax,[eax+ecx*8] ptr0, and
+           son reloaded mov ecx,[esp+0x30] at every
+           loop iteration -- son is never live from
+           entry into the loop.  R76 cyclicReg copy
+           alone still leaves the son parameter as
+           the entry lea's direct operand, so the
+           allocator seats son in eax first and
+           cyclic second.  Naming both entry loads
+           as sequential copies in asm load order,
+           sonReg used only for the ptr0 lea (loop
+           keeps reading the son parameter slot),
+           is untried: R41 register copies of both
+           were loop-live and byte-offset form.
+           If CI prefix moves past +0x4 the copy
+           pair seated ecx/eax in orig order; if
+           still 44, entry load order is pure
+           scheduler choice on this shape). */
+        unsigned int *sonReg = son;
         unsigned int *ptr0tmp;
         ptr1 = (ptr0tmp =
-            &((Pair424 *)son)[cyclicReg].a) + 1;
+            &((Pair424 *)sonReg)[cyclicReg].a) + 1;
         /* B20R55: matchPosReg read + ptr0 alias store
            delayed past the len0/len1 zeroing below
            (obj309 vs orig301, prefix+0xf orig8d lea
@@ -1342,10 +1404,31 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     unsigned int aCycSize = p->m_18;
     unsigned int aCyc = p->m_14;
     unsigned int *aSon = p->m_28;
+    /* B20R77: aCur field copy at the second call
+       too, born between aSon and aPos in asm load
+       order (pre-R76 obj 390 vs orig 396; asm
+       0x48b33e-0x48b35e every field arg is mov
+       reg,[esi+X] then push reg, cur included:
+       mov edx,[esi] at 0x48b352 before push edx.
+       R59 dosed copies for m_30/m_18/m_14/m_28/
+       m_4 here but left cur as the register-
+       resident local, and R76 added the full
+       copy set including bCur=p->m_0 at the
+       first call only -- this call is now the
+       one asymmetry vs orig and vs twins
+       0x48b3a0/0x48b560, which copy aCur at
+       both calls.  R52 both-call cur reloads
+       overshot 390->398 on the pre-copy shape;
+       aCur as a named copy in load order on the
+       current copy-set shape is untried.  If CI
+       size reaches 396 the missing mov+push
+       account was right; overshoot means aCur
+       took a slot home instead). */
+    unsigned char *aCur = p->m_0;
     unsigned int aPos = p->m_4;
     register unsigned int *result = Func0048AEB0(
         lenLimitReg, matchPos, aPos,
-                                        cur, aSon, aCyc,
+                                        aCur, aSon, aCyc,
                                         aCycSize, aCut,
                                         dist + count, len);
     // B20R3: second advance in upstream MovePos
@@ -1504,8 +1587,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
         matchPos = hash[0x10400 + hashValue];
         /* B20R43: volatile hash2 read at hash store only (R42 mask temps inert obj444 vs orig446; full volatile hash2 R39 overshot 448. Asm store ebp,[esp+0x1c] hash2 slot, delta2 sub uses ebp directly, reload ebp,[esp+0x1c] before hash[hash2]=pos store -- half dose: slot reload at store, plain at delta2). */
-        /* B20R50: plain hash2 read at store, volatile birth kept (R49 volatile birth moved obj444->448 vs orig446, overshoot +2 with volatile read also present; asm single slot store [esp+0x1c] at birth and single reload ebp,[esp+0x1c] at store -- double volatile forces extra traffic, birth alone should give store+reload pair). */
-        hash[hash2Value] = pos;
+        /* R77W11: volatile hash2 read at hash store, twin 0x48b560 form (orig reload ebp,[esp+0x1c] at 0x48b428 before hash[hash2]=pos; separate spill R74 + plain cur R76 context untried -- fused volatile birth+read R49 overshot on the pre-R76 base. If size unchanged, the reload was already emitted and this lever is inert). */
+        hash[*(volatile unsigned int *)&hash2Value] = pos;
         /* B20R44: dist copy loaded between the hash
            stores (R43 volatile hash2 read inert obj444
            vs orig446; asm mov ebp,[esp+0x28] distances
@@ -1893,6 +1976,9 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
             p->m_28[p->m_14] = matchPos;
             goto advance;
         }
+    } else {
+        /* R77W11: lenLimit slot reload on the count==0 path (orig mov edx,[esp+0x14] at 0x48b69d, twin reload inside count!=0 at 0x48b660, edx pushed last at adc0 call; single pre-test lenLimitReg birth can hoist/keep edx across the test and miss the second reload site. The else reload also makes the pre-test value dead on this path, letting it sink into the count block as orig). */
+        lenLimitReg = *(volatile unsigned int *)&lenLimit;
     }
     if (len < 3)
         len = 3;

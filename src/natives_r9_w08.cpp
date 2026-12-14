@@ -354,7 +354,7 @@ int Func004714C0(void *amx, int *params)
        with pool=eax/params=edx/id=ecx live. Early-born player
        claimant (twin 0x4715d0 obj-at-top R57 shape) reserves
        its seat from entry so dying slot temp needs esi. */
-    CPlayerW8 *player;
+    register CPlayerW8 *player; /* B20R77: register hint on top-declared player (plain top-declared R75 + combined getter R76 inert, obj 138 vs orig 144; register player R52 was inside-branch birth). Orig player=mov eax,[eax+ecx*4+0x25d84]/test eax,eax, eax retained as member base across fld range/x/y/z and member fsubs, while slot temp dies push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi with pool=eax/params=edx/id=ecx live. Register hint on the early-born player (twin 0x4715d0 register-obj-at-top R75 shape) strengthens its eax-chain claim from entry, forcing dying slot temp into esi. Same value/checks/order. Confirm: push/pop esi appears, size toward 144; refute: obj stays 138. */
     CPlayerPoolW8 *pool = g_004FC438->m_8;
     /* B20R53: register params copy p between pool and id (register player R52 inert, obj 138 vs orig 144). Orig params pointer lives in edx across the whole guard: mov edx,[esp+8] / mov cx,[edx+4] id / cmp cx,1000 / push esi slot temp (pool eax + id ecx + params edx live, slot needs esi) / player eax / fld range/x/y/z [edx+8..0x14]. This fn alone of the trio reads params directly with no p identity, so compiler can reload params from its arg slot after the player test, freeing edx at the slot test and folding push/pop esi. Register p (twin 0x471550 shape) claims edx live id-through-coords. Same values/order. */
     /* B20R54: register p fed by a volatile read of params itself (plain register p R53 inert, obj 138 vs orig 144). Orig mov edx,[esp+8] once at entry, edx live through mov cx,[edx+4] id, cmp cx,1000, push esi slot temp (pool eax + id ecx + params edx live, slot needs esi), player eax, then fld range/x/y/z [edx+8..0x14]. Plain p=params is substitutable, so compiler can reload params from its arg slot after the player test, freeing edx at the slot test and folding push/pop esi; a volatile read gives p the fresh non-substitutable identity twin 0x471550's volatile-fed p has, claiming edx id-through-coords. Same values/order. */
@@ -692,11 +692,13 @@ int Func00471550(void *amx, int *params)
             z = p[4]; /* B20R59: plain z into volatile home restored (R58 branch-local z2 + fDistance merge regressed obj 116->104 vs orig 121; orig z mov edx,[edx+10]/mov eax,edx/push eax/mov [esp+14],edx spill, volatile-home store shape) */
             /* B20R55: success result in branch-local r with early return (plain id demotion R54 inert, obj 116 vs orig 121). Orig has TWO tails/homes: success fstp [esp+0x10] dead params slot / mov eax,[esp+0x10] / add esp,8 / ret, fail mov eax,[esp] fDistance zero home / add esp,8 / ret. Assigning into fDistance with one merged return lets compiler coalesce tails/homes (~5 short: push/pop esi + z spill mov [esp+0x14],edx); branch-local r address-taken by bit-cast spells separate fstp home + duplicate tail, fDistance fail-only zero. Same value. */
             /* B20R59: branch-local r + early return restored (R58 fDistance merge regressed 116->104). Orig two tails: success fstp [esp+10] params slot/mov eax,[esp+10]/add esp,8/ret, fail mov eax,[esp] zero home/add esp,8/ret. */
-            float r = player->Method004840F0(
+            /* B20R77: result written to the params parameter home (branch-local r R55/R59 + combined getter R76 inert, obj 116 vs orig 121). Orig success tail is fstp float [esp+0x10] (dead params slot, same home as z spill mov [esp+0x14],edx before pushes) / mov eax,[esp+0x10] / add esp,8 / ret, fail tail mov eax,[esp] zero home; a branch-local r home lets compiler coalesce r with fDistance/y homes and fold the params-slot store. Volatile params-home write+reload (twin 0x4715d0 R74 shape, untried here) forces fstp+mov eax reload on the params slot exactly as orig. Same value/order. Confirm: fstp [esp+0x10]/mov eax,[esp+0x10] tail, size toward 121; refute: obj stays 116. */
+            *(volatile float *)&params =
+                player->Method004840F0(
                     *(float *)(int *)&x,
                     *(float *)(int *)&y,
                     *(float *)(int *)&z);
-            return *(int *)&r;
+            return *(volatile int *)&params;
         }
         }
     }

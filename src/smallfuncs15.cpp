@@ -822,7 +822,8 @@ void Func0046D2A0(char **out, int *rem,
        push ebx/mov ecx,[ebx]; refute: exact 126 with the
        old p=edx/prec=ecx swap. Same values/tests/order. */
     char *p = SeatP0046D2A0(*out);
-    if (prec >= 0) { /* B20R72: prec param, orig test edx,edx/jl + cmp eax,edx */
+    prec = SeatPrec0046D2A0(0, prec); /* R77: prec also routed through the __fastcall second-arg identity (edx seat), combined with R76 SeatP first-arg identity (ecx seat) + late p + mutated-prec pad chain; SeatP/SeatPrec were only tried separately in the old separate-pad shape (R47/R49), never both seats bound at once. Orig p=ecx mov ecx,[ebx] through copy/pad/final mov [ebx],ecx, prec/pad=edx test edx,edx/jl, scan cmp eax,edx, pad mov edx,width/sub edx,eax. Binding both inlinee seats simultaneously should seat p=ecx and prec/pad=edx instead of the persistent exact-126 swap. Confirm: size stays 126, entry mov ecx,[ebx], prec test/scan/pad in edx; refute: swap persists or size moves. Same value/tests/order. */
+    if (prec >= 0) {
         n = Scan0046D2A0(s, prec);
     } else {
         while (s[n++]) {
@@ -1242,7 +1243,7 @@ int Func004715D0(void *amx, int *volatile params)
        sub esp,8 and size toward 121; refute: frame
        stays 0xc or the zero store duplicates. Same
        values/order (y is 0 on every fail path). */
-    volatile int y = 0;
+    int y = 0; /* R77: y home plain, x/z stay volatile (R76 y=0 shared zero/fail home still mismatched). Orig coord schedule interleaves: mov eax,[edx+8]/mov [esp+4],eax (x), mov eax,[edx+0xc] (y load), mov edx,[edx+0x10] (z load), mov [esp],eax (y store AFTER z load), mov eax,edx/push eax/mov [esp+0x14],edx z spill, x/y reload pushes. Volatile y forces its store sequenced before the z assignment, blocking that interleave; plain y (home still forced by =0 init, fail-path return y, and *(float*)&y at the call) lets the scheduler sink the y store past the z load exactly as orig, while volatile x/z keep their forced homes/spill. Confirm: frame stays sub esp,8, y store after z load, size toward 121; refute: y folds to a register/direct push or frame grows. Same values/order of observable accesses. */
     /* B20R76: fDistance local dropped, y home is the zero/fail home (see y decl). */
     /* B20R35: coord locals x/y/z DECLARED at top
        (uninitialised, assigned inside the obj branch;

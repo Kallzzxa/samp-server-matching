@@ -1943,7 +1943,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            remaining<avail ternary polarity (orig cmp
            edi,edx / mov eax,edi / jl / mov eax,edx). */
         /* B20R52: cached remaining read for ternary (orig cmp edi,edx / mov eax,edi single edi value) */
-        int curRem = remaining;
+        int &curRem = remaining; /* R77W24: curRem a reference alias of remaining, not a copy (orig has ONE remaining value: edi=len homed in the push-ecx slot [esp+0x10], cmp edi,edx / mov eax,edi for the n ternary, reloaded edi after rep movs, sub edi,edx stored back to [esp+0x10], js/test on that same edi; the curRem copy dates from B20R52 under volatile remaining, since dropped, and R75 eliminated its sibling newRem for exactly this second-claimant/home cost while keeping curRem). Alias keeps the ternary and remaining=curRem-avail reading the one homed remaining slot, no second value node. Mangling unchanged (local alias only). */
         register int n = curRem < avail ? curRem : avail;
         /* B20R23: named register src local for the
            memcpy source (obj 225 vs orig 228, need

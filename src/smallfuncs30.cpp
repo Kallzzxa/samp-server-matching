@@ -1977,7 +1977,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                (xor+cmp -> test), size kept at 213.
                Semantics identical (found==0 here). */
             /* B20R48: explicit byte-offset walk seeded from volatile found (R47 else found=i-i inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; indexed entry R42 made the edx zero a compiler induction init hoistable above the guard for compare reuse; off=found was only tried R35 under the volatile merged tail whose zero also fed edx, tail is plain immediate since R39). Orig is an explicit edx offset: xor edx inside out branch, eax=[ecx+0x33c]+edx per iteration, add edx,0xcb8 at tail. found is volatile and 0 here, so off=found is a slot read the compiler cannot const-propagate/hoist: no zero live across guard, test eax,eax/je as orig; mov edx,[found] +2 vs xor edx offsets -2 prefix. */
-            register int off = count;
+            /* R77W27: plain off, register hint dropped (plain count R76 + signed guard R75 still hoist xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 test eax,eax/je, size 213; register off added B20R25/R41 in the volatile-found context and never dropped since). Orig zeroes edx only inside the out branch after the m_8 pre-check (xor edx,edx at +0x3a, then eax=[ecx+0x33c]+edx walk, add edx,0xcb8 tail) with no zero live across the m_33c guard. The register hint makes off a named claimant for the edx seat whose provably-zero seed (count==0) the allocator materialises in edx ahead of the guard for cmp reuse; plain off keeps the same edx induction walk at lower claimant weight, so its xor should stay in-branch and the guard become test eax,eax/je, size kept. Semantics identical. */
+            int off = count;
             do {
                 CEntry0044FF40 *entry = (CEntry0044FF40 *)(m_33c + off);
                 /* B20R16: nested-positive entry tests
@@ -3447,7 +3448,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            and should claim the spare callee-saved
            seat (+2 push/pop -> 174) symmetric to
            the if branch. */
-        return self->V21(*(volatile int *)&a1, 0, 0,
+        /* R77W27: direct this dispatch in else branch, self copy left unused (t11 dropped R76 + idd/idw dropped R75 still obj 175 vs orig 174, +0x7 push ebp vs orig push esi; if branch went direct-this B20R73, else kept the plain self copy from B20R53, added as register claimant B34 in the 172 one-seat-short context). Orig else keeps ecx=this untouched through the eax shuttle pushes until mov edx,[ecx] vtable load, seats only esi=a6/si word with ebx/edi pushes unused. A named self live to the dispatch is an excess claimant in the function-wide callee-saved union forcing the ebp seat; dispatching through this directly drops it, aiming push ebx/esi/edi and size 174. Semantics identical. */
+        return this->V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    /* B20R51: else id dword also a6 (esi=[esp+0x28] after push ebx/esi/edi+a12 only, esp=-0x10, slot=entry+0x18=a6; si=a7 word late) */

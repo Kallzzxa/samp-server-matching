@@ -549,7 +549,22 @@ struct CElem00465EA0 {
     // the call (orig ecx=e, cmp si,0x3e8, eax=movzx id,
     // dl=[eax+ecx+0x155], call no mov; caller-side flag
     // check landed e in EAX + mov ecx,eax, obj 95/93).
-    void CallIfFlag(int id)
+    /* R77W22: __fastcall member (obj 95 vs orig 93,
+       excess mov ecx,eax, e=EAX; orig ecx=m_pp[i] test,
+       ecx=m_pp2[i] test overwriting same ECX, cmp
+       si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push
+       esi, call, no mov).  Member thiscall, static
+       dummies both orders, volatile/const/register/
+       void* e, getter, guards, nested, for-rotation
+       and register pid all inert.  __fastcall was
+       never tried here: at the inline-expansion
+       boundary this=e is the ECX claimant AND id the
+       EDX claimant, a second register constraint the
+       plain thiscall member lacks, aiming to seat
+       the m_pp2 load directly in ECX (flag base +
+       Helper this) with movzx eax,si index, deleting
+       mov ecx,eax (-2).  Call site unchanged. */
+    void __fastcall CallIfFlag(int id)
     {
         /* B20R44: ushort idx temp born inside
            CallIfFlag, bound+flag both via idx
@@ -1435,7 +1450,7 @@ static __forceinline unsigned char Flag00463F80(
 // cast thiscall materialise push ebx / mov ecx,eax
 // (+2).  Int-e was never combined with the dummy
 // boundary.  Expect 95 -> 97.
-static __forceinline void Call00463F80(int e, int id,
+static __forceinline void Call00463F80(int e, unsigned short id,
                                        int id2)
 {
     if ((unsigned short)id < 1024 &&

@@ -745,7 +745,24 @@ int amx_Exec(AMX *amx, cell *retval, int index) /* B20R74: register index droppe
     // Reverted to plain pri, zeroed with alt/frm below
     // in upstream order; fresh lever is the upstream
     // entry statement order at hdr setup below.
-    cell pri; /* B20R74: register pri dropped for /TC (&pri passed to callback; C forbids &register, orig C source likewise) */
+    /* B20R77: declaration-order dose -- cip declared
+     * before pri. /TC (R74) + plain amx (R75) + plain cip
+     * (R76) all inert on the amx/data seat swap at +0x4
+     * (orig push edi/amx=EDI, data=ESI at 0x401cd4; obj
+     * amx=ESI, data=EDI); declaration order is the last
+     * named axis (R50) and was never dosed. cip is the
+     * only slotless local (EBP, &cip never taken; orig
+     * 12 frame slots are pri..codesize incl. operand),
+     * so swapping its declaration ahead of pri flips the
+     * reverse-declaration claimant order pri<->cip while
+     * every slotted local keeps its orig slot (pri still
+     * lowest slotted). Orig claims cip last (push ebp
+     * 0x401cfd, after esi); obj declares cip last, i.e.
+     * claims it first in reverse order. Size-neutral if
+     * seats rotate (esi/edi equal length). Risk: inert
+     * (swap persists; /Ob1 sibling flag set is then the
+     * remaining coordinator lever) or pri/cip seats flip
+     * EBX/EBP (cascade, revert). Semantics identical. */
     /* B20R76: register dropped from cip. The hint dates
      * from B20R11F under the C++ front end (inert there)
      * and was carried through the R74 /TC switch and R75
@@ -768,6 +785,7 @@ int amx_Exec(AMX *amx, cell *retval, int index) /* B20R74: register index droppe
      * coordinator lever) or cip loses EBP (cascade,
      * revert). Semantics identical: &cip never taken. */
     cell *cip; /* B20R11F: cip register hint (obj 5172 vs orig 5176; register index inert, volatile stk read inert, reset_stk expanded-assign inert). Orig cip lives in callee-saved EBP (index coalesces into it at 0x401cfe) while obj allocation swaps cod/index; cip is the last unhinted long-lived local, so its storage-class flag is a fresh allocator-priority input that may seat cip in EBP and cascade entry schedule +4. Risk inert if VC7.1 ignores hint. */
+    cell pri; /* B20R74: register pri dropped for /TC (&pri passed to callback; C forbids &register, orig C source likewise) */
 
     if (amx->callback == 0)
         return AMX_ERR_CALLBACK;

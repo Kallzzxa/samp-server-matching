@@ -1417,7 +1417,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             // below 2610 while bytes move to orig --
             // judge by diff, not size alone); frame
             // must not grow (pointer is register-only).
-            unsigned short *expected = &m_254[channelByte]; /* B20R46: bl-home index, see above */
+            register unsigned short *expected = &m_254[channelByte]; /* B20R46: bl-home index, see above */
             {
                 /* B20R15: single-volatile isolation. The R11/R11F
                  * volatile pair (channel dword reload here +

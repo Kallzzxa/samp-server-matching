@@ -540,8 +540,28 @@ int Func004732A0(void *amx, int *params)
            half, staying 233 refutes it (alias inert) and
            241 would mean the ang alias was inert instead.
            Semantics identical. */
+        /* B20R77: swap which slot carries the reference
+           alias -- angle alias restored, cell accessed as
+           the direct frame.cell member (R74 both aliases
+           obj 241 vs orig 237, R75 neither 233, R76
+           cell-alias-only still mismatched; the
+           angle-alias-only intermediate was never tried).
+           The matched twin 0x467860 reaches its identical
+           fst/fcomp/fld-reload adjust through a reference
+           alias to the angle slot (ang40a =
+           frame40a.pkt.m_12, separate cast-before-multiply
+           assignment, compound adjust), while orig here
+           reloads the cell pointer from [esp+8] at both
+           stores (zero arm mov edx,[esp+8], angle arm mov
+           eax,[esp+8]) -- direct member access keeps cell
+           memory-resident in the frame for those reloads
+           without an alias claimant. Confirm: 237 with
+           the twin adjust bytes. Refute: 233 (angle alias
+           inert, cell alias was the +4) or 241 (cell
+           direct member cost the reload pair back).
+           Semantics identical. */
         Frame004732A0 frame;
-        int *&cell = frame.cell;
+        float &ang = frame.angle;
         /* B20R49: explicit addr temp for the amx_GetAddr
            second argument (obj 241 vs orig 237, jae disp
            be vs c2: guard byte-exact, +4 excess in body;
@@ -596,7 +616,7 @@ int Func004732A0(void *amx, int *params)
            and for frame slots orig does not have;
            direct args leave p/amx/&cell as the only
            call-setup values. Same values/order. */
-        Helper00403100(amx, p[2], (int *)&cell);
+        Helper00403100(amx, p[2], (int *)&frame.cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps
@@ -965,18 +985,18 @@ int Func004732A0(void *amx, int *params)
                separate+compound through the volatile
                pack(1) alias is the twin's exact form,
                untried in this frame context. */
-            frame.angle = (float)atan2(-veh->m_1c, veh->m_20) *
+            ang = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
-            if (frame.angle < g_004B2700) {
-                frame.angle += g_004BB338;
-            } else if (frame.angle >= g_004BB338) {
-                frame.angle -= g_004BB338;
+            if (ang < g_004B2700) {
+                ang += g_004BB338;
+            } else if (ang >= g_004BB338) {
+                ang -= g_004BB338;
             }
         } else {
-            *cell = *(int *)&veh->m_92;
+            *frame.cell = *(int *)&veh->m_92;
             return 1;
         }
-        *cell = *(int *)&frame.angle;
+        *frame.cell = *(int *)&ang;
         return 1;
     }
 }

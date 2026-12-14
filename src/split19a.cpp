@@ -571,7 +571,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                         (volatile const char *)sub)) {
                 for (;;) {
                     if (!*++b)
-                        return (char *)s;
+                        goto found;
                     ca = (unsigned char)Helper00468C60_19(
                         (unsigned char)s[b - sub]);
                     if (ca !=
@@ -583,6 +583,8 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
     } while (*++s);
 ret0:
     return 0;
+found: /* B20R77: found exit via end label after ret0, orig tail order ret0 468d0a then found 468d11; sole plain return left after R76 goto-ret0 */
+    return (char *)s;
 }
 
 // 0x004910c0 (factory: new object with 5 args; map _Buynode)

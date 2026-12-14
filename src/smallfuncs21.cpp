@@ -1529,9 +1529,23 @@ __forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B
        into b displacements and aiming to claim ebp
        (push/pop net +1 after pad shrink = 92). Same
        addresses/values: col=2000-i. */
-    *(volatile int *)a = zero;
-    *(volatile int *)&d[-2000] = zero;
-    *(volatile int *)c = zero;
+    /* R77W25: outer stores via b displacements, a/c/d
+       claimants dead (orig [esi-0x1f40]/[esi]/[esi-0x7a5080]
+       off the single esi cursor, zero=ebx, i=ebp, j=edi,
+       eax=this; obj 102 vs orig 92 newly judged r76 after
+       the ctor conversion, up from 91 as void Wrap). The
+       a/c/d cursors were added B19R12-B20R32 solely to
+       force ebp claimed in the void form; the real ctor
+       reserves eax for the this-return and claims ebp
+       itself, so the three extra claimant homes are now
+       pure over-pressure (pad/spill inflation, +10).
+       Storing through b-2000/b/b-2004000 in orig order
+       leaves a/c/d unused and eliminated while the
+       volatile stores + q walk that block IV flattening
+       (R32/R41) stay. Same addresses/values. */
+    *(volatile int *)(b - 2000) = zero;
+    *(volatile int *)b = zero;
+    *(volatile int *)(b - 2004000) = zero;
     /* B20R47: restore i-indexed p/q (R45 b-derived
        p/q collapsed obj 91->74; R43 volatile outer
        stores + i-indexed p/q held 91) -- orig outer

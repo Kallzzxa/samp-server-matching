@@ -385,12 +385,30 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
                    of paying a separate tail store, shedding the
                    extra byte. */
                 { int addr = params[count];
-                  count = count + Func00403AA0(addr, ch, sign, amx, width); }
+                  count = count + Func00403AA0(addr, ch, sign,
+                      *(void *volatile *)&amx, width); /* B20R77: volatile-cast read of the amx arg slot at
+                   both call sites (obj 328 vs orig 333, -5 at
+                   R76 register-p dose; plain amx/cells restored
+                   R75 because void*volatile/int*volatile params
+                   mangle RAX/RAH and break the row symbol
+                   YAHPAXPAHRAHH). Orig never seats amx
+                   callee-saved: case 1 mov eax,[esp+0x90] amid
+                   width/params/count/sign/ch setup, case 0
+                   mov eax,[esp+0x90] before push 10/push eax
+                   (asm func_00403e00.s). A volatile read through
+                   &amx forces the arg-slot reload with orig
+                   disp32 encoding at each site without touching
+                   the param type/mangling; address-taken also
+                   homes amx in its arg slot. Same value.
+                   Confirm: size grows 328 toward 333 with
+                   [esp+0x90] loads in both cases; refute: inert,
+                   amx copied to a local home slot (disp8), or
+                   overshoot past 333. */ }
                 state = 0; /* R33: orig imm zero store after call */
                 break;
             case 0:
                 if (count >= max)
-                    Helper004030F0_37A(amx, 10);
+                    Helper004030F0_37A(*(void *volatile *)&amx, 10); /* B20R77: see case 1 */
                 break;
             case -1:
                 Helper0049F565_37A((signed char)ch); /* R33: putchar reloads ch byte slot (orig movsx ecx,byte [ch]; obj -9, B20R30 chInt reuse shed bytes in older +1 shape) */ /* B20R30: putchar takes the live sign-extended chInt instead of reloading the ch byte slot (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i/chInt scoping and hint, switch/loop-tail/test forms, addr temp, flush-store form and state-reset placement; the case -1 argument source was never changed. Orig movsx eax,byte[cells] feeds formatstate from eax, so the putchar arm reusing that eax value drops the byte-slot reload/sign-extend. Semantics identical: ch == (char)chInt and putchar takes the int. */
@@ -1122,7 +1140,7 @@ struct CUnk004066C0 {
 };
 
 int Func004066C037B(register void *amx /* B20R74: register amx in current plain-params/register-start+done shape (R59; register amx R14 predates volatile ptrs/start+done hints and claimed ebx then). Orig push ebp/mov ebp,amx first, esi=params second, ebx=start late; with start/done hints reserving ebx/edi, hinted amx should claim ebp ahead of plain params=esi. Mangling unchanged */, /* B20R16: register hint moved from amx to params (R14 register amx claimed ebx, first callee-saved home, pushed at entry +0x3 obj 53 vs orig 55 push ebp, obj 387 vs orig 386; volatile amx B19R5 overshot, plain amx let an early local claim ebx).  Orig amx=ebp means amx was allocated after params=esi/start=ebx/done=edi, so hinting params instead seats params first and leaves plain amx to be allocated last into ebp, deferring the ebx push to the packed-branch start and shedding the extra byte.  Mangling unchanged) */
-                    CUnk004066C0 *params) /* B20R59: plain params, register start+done kept (R53 triple-register grew 386 exact->396, pack reloc +0x14a vs orig +0x144; R52 register-start alone was size-exact with amx/params seats rotated). Orig params=esi loaded second at entry after amx=ebp, start=ebx pushed late in packed branch, done=edi; a register hint on params claims the first callee-saved seat ebx at entry and rotates/extra-saves, while start+done hints reserve ebx/edi leaving plain amx/params to seat ebp/esi in first-use order. Mangling unchanged. */ /* B20R53: register params+done with register start (R52 register start alone inert, prefix still obj push ebx=amx vs orig push ebp=amx/push esi=params). Orig allocation order start=ebx late, params=esi, done=edi, amx=ebp last; hinting params (esi) and done (edi) beside start (ebx) reserves all three seats ahead of plain amx, leaving ebp for amx and deferring ebx push to packed branch 004067ae. Register params alone B20R16 / start+done B20R18 predate volatile ptrs shape; triple combination untried. Mangling unchanged. */ /* B20R39: plain params in current shape (obj 387 vs orig 386, prefix +0x3 obj 53 push ebx vs orig 55 push ebp). Orig entry: push ebp/mov ebp,amx, push esi/mov esi,params, push edi, ebx=start pushed late inside packed branch only. A register hint claims ebx, the first callee-saved seat, pushed at entry -- exactly the symptom; register params B20R16 predates endAddr restore B20R32, maxlen hoist R33, plain d R34 and plain start/done R35. Plain params now should seat esi naturally after amx=ebp and defer ebx to start. Mangling unchanged. */
+                    register CUnk004066C0 *params) /* B20R77: register params with register amx+start, plain done, align sp split kept (obj 396 vs orig 386 pre-R76, prefix push ebx vs orig push ebp; register params only in R53 triple with register done/plain amx which grew exact->396, and R16 alone pre-volatile-ptrs). Orig allocation amx=ebp loaded first, params=esi second, edi temp/done, ebx=start pushed late in packed branch. Hinting params beside amx/start reserves esi for params so amx seats ebp, start ebx, plain done edi, restoring push ebp/push esi entry and deferring ebx. Mangling unchanged; confirm=size toward 386, entry ebp=amx/esi=params; refute=inert/growth. */ /* B20R59: plain params, register start+done kept (R53 triple-register grew 386 exact->396, pack reloc +0x14a vs orig +0x144; R52 register-start alone was size-exact with amx/params seats rotated). Orig params=esi loaded second at entry after amx=ebp, start=ebx pushed late in packed branch, done=edi; a register hint on params claims the first callee-saved seat ebx at entry and rotates/extra-saves, while start+done hints reserve ebx/edi leaving plain amx/params to seat ebp/esi in first-use order. Mangling unchanged. */ /* B20R53: register params+done with register start (R52 register start alone inert, prefix still obj push ebx=amx vs orig push ebp=amx/push esi=params). Orig allocation order start=ebx late, params=esi, done=edi, amx=ebp last; hinting params (esi) and done (edi) beside start (ebx) reserves all three seats ahead of plain amx, leaving ebp for amx and deferring ebx push to packed branch 004067ae. Register params alone B20R16 / start+done B20R18 predate volatile ptrs shape; triple combination untried. Mangling unchanged. */ /* B20R39: plain params in current shape (obj 387 vs orig 386, prefix +0x3 obj 53 push ebx vs orig 55 push ebp). Orig entry: push ebp/mov ebp,amx, push esi/mov esi,params, push edi, ebx=start pushed late inside packed branch only. A register hint claims ebx, the first callee-saved seat, pushed at entry -- exactly the symptom; register params B20R16 predates endAddr restore B20R32, maxlen hoist R33, plain d R34 and plain start/done R35. Plain params now should seat esi naturally after amx=ebp and defer ebx to start. Mangling unchanged. */
     // B19R6: plain amx (orig ebp=amx arg-slot load at entry;
     // R5 volatile amx preload edx + push ebx, +1 -> +5).
     // Row reported to coordinator.
@@ -3168,7 +3186,7 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
     }
     }
     mutex->Unlock();
-    CElem37E *elem = (CElem37E *)operator new(8); /* B20R29: plain
+    register CElem37E *elem = (CElem37E *)operator new(8); /* B20R77: register elem (obj 402 vs orig 386 pre-R76 register-cur/plain-mutex, prefix push ebp vs orig push ebx; elem plain R29, volatile elem R28 overshot 374->394, register elem never tried). Orig esi=elem at tail (mov esi,eax 00451a9d, [esi]/[esi+4] stores, push esi to Push) with ebx=name, ebp=mutex/cur, edi=i pushed in that order; esi earlier is memcmp/strcmp temp. Hinting tail-born elem reserves esi for it, so name/cur/i seat ebx/ebp/edi without an extra claimant rotating push order, shedding excess. Semantics identical; confirm=push ebx first, size toward 386; refute=inert/growth. */ /* B20R29: plain
        elem with a volatile copy pointer instead (obj 394 vs orig
        386, prefix +0xc orig 1c vs obj 14; volatile elem B20R28
        overshot 374 -> 394, +20 for one slot home). Prior axes

@@ -362,12 +362,32 @@ int Func00476F10(void *amx, int *params)
            stores land before the id word load (then
            placement after the id guard is next).
            Same loads/values/semantics, bit-exact. */
-        float a = *(float *)&params[3];
-        float b = *(float *)&params[4];
-        float c = *(float *)&params[5];
-        float d = *(float *)&params[6];
         unsigned short id = (unsigned short)params[1];
         if (id < 1000) {
+            /* B20R77: float a-d moved below the id
+               guard (R76 inside-if(g)-before-id still
+               unmatched; its own refutation branch
+               named placement after the id guard next).
+               Orig 0x476f22-2e loads ax=params[1] word
+               and cmp ax,1000/jae before any params[3..6]
+               touch, frame stores only at 0x476f5b-7b
+               after pool/e/sub chain; R76 initialised
+               a-d ahead of the id load. Here id load/cmp
+               come first as orig, while a-d still sit
+               three branch levels (e, sub, td) above
+               their only use -- the depth R76 used to
+               stop VC7.1 sinking the copies into the
+               call branch (obj 157 vs orig 176 when
+               sunk inside if(e)). Confirm: size ~176,
+               sub esp,0x10, stores to [esp+0x10..0x4]
+               after the id jae, reload-pushes d,c,b,a;
+               refute: back to ~157 (sunk) or stores
+               still ahead of the ax load. Same values/
+               semantics, bit-exact. */
+            float a = *(float *)&params[3];
+            float b = *(float *)&params[4];
+            float c = *(float *)&params[5];
+            float d = *(float *)&params[6];
             register void *e =
                 g_004FC438->m_8->m_24de4[id];
             if (e) {

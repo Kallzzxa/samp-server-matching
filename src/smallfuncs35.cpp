@@ -573,7 +573,26 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                     }
                   }
                 }
-                if (++i > highest) { // R74: bottom slot inc
+                /* B20R77: bottom compare on the ushort
+                   truncation of ++i (orig mov edx,[i]/
+                   mov eax,[highest]/inc edx/movzx edi,dx/
+                   cmp edi,eax/mov [i],edx/jle loop top,
+                   edi=movzx i carried into cmp dx,1000/
+                   cmp dx,bx and the m_24de4/m_25d84 SIB
+                   index; obj 254 vs orig 262 before R76
+                   duplicated-V7 dose, full-int ++i>
+                   highest compare in every R74-R76 form).
+                   Orig i is a dword slot whose loop
+                   value is the 16-bit truncation (edx
+                   word compares, edi movzx); casting
+                   ++i to unsigned short for the bottom
+                   test mirrors movzx edi,dx/cmp edi,eax
+                   exactly and lets edi carry into the
+                   next iteration's ii, instead of a
+                   full-int cmp edx,eax plus ii reload.
+                   Same slot inc/store, loop bounds for
+                   highest<=1000 unchanged. */
+                if ((unsigned short)++i > highest) {
                     break;
                 }
             }
@@ -927,7 +946,18 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                save shrink-wraps ahead of buf lea, load
                stays inside if(m_4) after the call. */
             // R75: gm declared before state guard, see above.
-            player->Method004876A0(buf);
+            /* B20R77: asm evidence: orig push ebp at +0x91
+               before lea edx,[esp+0x14] buf arg; obj same
+               size, lea scheduled ahead of the ebp save
+               (register gm before guard R76 inert, as were
+               plain/register gm at block entry and gm=gm
+               statement R74). Gm self-assign inside the
+               call argument, sequenced before buf by the
+               comma, makes gm's first use precede the buf
+               lea in the same expression, so the shrink-
+               wrapped ebp save cannot sink past the lea;
+               gm load ebp=[esi] stays inside if(m_4). */
+            player->Method004876A0((gm = gm, buf));
             if (m_4) {
                 gm = m_0;
                 if (gm) {
@@ -1292,8 +1322,21 @@ void Func00497890(CArg00497890 *arg)
        Confirm: obj 273 with add eax,8 before the pair
        loads. Refute: src claims a callee-saved register
        or the add folds again (270). */
-    CId00497890 *src = (CId00497890 *)&arg->m_8;
-    CId00497890 pid = *src;
+    /* B20R77: asm evidence: orig mov eax,arg/push ebx/
+       push esi/add eax,8/push edi/mov edi,[eax] lo/mov
+       bx,[eax+4] hi before bs ctor, esi=pool after ctor;
+       obj 270 vs orig 273 = exactly the folded add
+       eax,8 (named src + user copy ctor R76 kept
+       lo=edi/hi=bx/pool=esi). Slicing/base-at-+8 copy
+       (R55) predated the user copy ctor and pool-ref-
+       before-pid seating; combine: pid copy-initialized
+       from a local MI type whose CId00497890 base sits
+       at +8, so derived-to-base reference binding for
+       the copy ctor materializes add eax,8 while
+       member-wise copy keeps lo=edi/hi=bx, pool=esi. */
+    struct CArgPad00497890 { int m_0; int m_4; };
+    struct CArgMI00497890 : CArgPad00497890, CId00497890 {};
+    CId00497890 pid = *(CArgMI00497890 *)arg;
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2376,8 +2419,23 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                invariant limb diff (m_0-tmp.m_0) is the
                untried spelling: LICM hoists the scaled
                diff to edi, quot anchored at tmp base. */
-            Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &m_0[i], &carry); // B20R76
+            /* R77: asm evidence: orig per iter push &carry,
+               mov ecx,[esp+esi*4+0x14] tmp limb load FIRST,
+               then lea edx,[edi+esi*4]/lea eax,[esp+edx+0x14]
+               quot anchored at tmp base via edi=this-&tmp
+               byte-diff computed at loop entry; obj short
+               of orig 243 by the folded diff. Named quot/
+               dst/src/self/p and inline-diff quot spellings
+               (R35-R76) all folded. Named limb local forces
+               the tmp load to materialize before the quot
+               address computation, the scheduling under
+               which IV optimization anchors quot at the
+               tmp base and hoists the diff into edi.
+               Confirm: obj 243, diff at loop entry, quot
+               lea via edi. Refute: still folded (<243). */
+            unsigned int limb = tmp.m_0[i]; // R77
+            Helper0049B1E0(carry, limb, divisor,
+                           &m_0[i], &carry); // R77
         }
     }
     if (rem) {
@@ -2715,8 +2773,28 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         // for-loop (R4-R11) stayed -19 in every
         // erase/pos route pairing. Explicit scan may
         // restore both align pads and the scan shape.
-        if (tmp->IsZero()) { // B20R76: bottom break, see above
+        /* R77: asm evidence: orig lea ecx,[ecx] pad before
+           loop top 0x620, bottom scan xor eax,eax/lea
+           ebx,[ebx] pad/mov ecx,[esp+eax*4+0x10]/test/jnz
+           straight back to loop top/inc/cmp 0x64/jc scan;
+           obj 201 vs orig 202, one pad byte short in
+           while(1)+IsZero-break (R76), for(;;) (R74) and
+           do-while(1) (R73) shapes. Explicit index scan
+           with goto to a bottom label (manual scan was
+           only tried in the -19 erase/pos era, B19R12)
+           gives VC the orig scan branch shape directly;
+           pad generation may restore the missing byte.
+           Confirm: obj 202 with both pads, jnz to top.
+           Refute: still 201 or scan reshaped. */
+        {
+            unsigned int j = 0; // R77
+            do {
+                if (tmp->m_0[j] != 0) {
+                    goto next49b5c0;
+                }
+            } while (++j < 100);
             break;
+        next49b5c0:;
         }
     }
 }
@@ -2777,11 +2855,23 @@ struct CStr0049B860 {
        callee-saved ebx; duplicated store blocks let VC
        rematerialise it. Confirm: push ebx/xor ebx,ebx
        and obj 140; refute: inert 144. */
-    __forceinline void Tidy() throw() { // B20R76
+    /* B20R77: asm evidence: orig xor ebx,ebx once, ebx
+       stored to EH state, s size/buf, pushed as Assign
+       pos 0 (push ebx at 0x49b8a9), stored to return-
+       slot size/buf; obj 144 vs orig 140, mov imm at
+       +0x18 instead of push ebx even with shared Tidy
+       (R76). The literal pos 0 is disconnected from the
+       Tidy zero value, so VC rematerialises it. Tidy
+       returns its zero and the copy ctor feeds that
+       same value as Assign pos: one zero SSA value for
+       size/buf stores + pos push claims ebx. Confirm:
+       push ebx/xor ebx,ebx, obj 140; refute: inert 144. */
+    __forceinline unsigned int Tidy() throw() { // B20R77
         unsigned int z = 0;
         m_cap = 15;
         m_size = z;
         m_buf[0] = (char)z;
+        return z;
     }
     __forceinline CStr0049B860() throw() { // B20R2: throw() restored, see below
         Tidy(); // B20R76: shared _Tidy init, see above
@@ -2797,8 +2887,8 @@ struct CStr0049B860 {
            instead of push ebx. Default/pointer ctors use
            z temp for the ebx zero, copy ctor (which builds
            return slot) still uses literals; mirror z form. */
-        Tidy(); // B20R76: shared _Tidy init, see above
-        Assign(other, 0, (unsigned int)-1);
+        unsigned int z = Tidy(); // B20R77: zero value, see above
+        Assign(other, z, (unsigned int)-1);
     }
     // R8: assign-ctor form for the return temporary (orig
     // return slot default-init inline, then Assign(s,0,-1)
@@ -3232,14 +3322,25 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        never with the reference form + e-pointer tail).
        Confirm: prefix 53 56 8b f1 8b 9e; refute: idx
        still ebp / prologue unchanged. */
-    register int idx = m_c1; // B20R76
-    CUnk0049D770 &self = *this;
+    /* B20R77: asm evidence: orig push ebx/push esi/
+       mov esi,ecx/mov ebx,[esi+0xc1] (ebx=idx, esi=this,
+       ebp=element, edi=name); obj still this=ebx/idx=ebp
+       with register idx + self reference declared up
+       front (R76): the early self reference is a
+       claimant ahead of implicit this. Delay the self
+       reference until after the bound/free checks,
+       done via plain member access, so claimant order
+       is idx/this and self just aliases this. Confirm:
+       prefix 53 56 8b f1 8b 9e; refute: prologue
+       unchanged. */
+    register int idx = m_c1; // B20R77
     if (idx >= 0x10) {
         return;
     }
-    if (self.m_e35[idx]) {
-        Helper0049F666(self.m_e35[idx]);
+    if (m_e35[idx]) {
+        Helper0049F666(m_e35[idx]);
     }
+    CUnk0049D770 &self = *this;
     /* B20R36: asm evidence: orig push ebx/push esi/
        mov esi,ecx/mov ebx,[esi+0xc1], ebp=element base
        pushed after imul. Obj mov ebx,ecx/push ebp/

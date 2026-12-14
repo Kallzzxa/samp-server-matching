@@ -1591,8 +1591,27 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
                refute: identical diff (qualifier
                canonicalized) or +8 slot (volatile pins
                value live across staging anyway). */
-            (unsigned int)(((volatile const RakNetStatistics *)s)->
-                               messagesInInternalOutputQueue +
+            /* B20R77: array-overlay access path for the
+               inline queue load, volatile/cast/add kept.
+               Asm: sole cluster +0x380 orig mov
+               edi,[esi+0x108] (queue load, held to push
+               edi +0x3d3) BEFORE mov [esp+0x78],ecx
+               (reliableMessageDataBitsResent low spill,
+               ecx loaded [esi+0x90] +0x33c), then received-
+               kbits fmul 0.001; obj spill first, load one
+               slot late (R76 volatile inline load inert,
+               same cluster). Array overlay was only dosed
+               on a pre-call local (B20R29, load sank to
+               push); inline argument access paths tried
+               are member/cast/identity-add/volatile only.
+               Index-scaled tree ((volatile const int*)s)
+               [0x42] folds to the same [esi+0x108] load
+               but is a distinct IL node at exactly the
+               swap. Value/load/push/vararg slot identical,
+               size should stay 2341. Risk: canonicalizes
+               to member load (cluster unchanged) or lea
+               materialises (size grows, revert). */
+            (unsigned int)(((volatile const int *)s)[0x42] +
                            0),
             instKbits,
             elapsedSeconds,

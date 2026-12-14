@@ -187,8 +187,28 @@ int Func00474B40(void *amx, int *params)
         int id;
     };
     register int highest;
-    CObjW27 *obj;
-    CPlayerPoolW27 *ppool;
+    /* B20R77: register hints on obj and ppool (orig
+       221; R76 entry declarations + early-return guard
+       still mismatched). Orig seats obj in EBP and
+       ppool in EDI with their pushes interleaved amid
+       the pos/rot frame copies (push ebp after the
+       rot[0] store, push esi/edi amid rot[1]/rot[2]),
+       i.e. both callee-saved seats are decided at
+       entry even though obj is born only after the
+       Method00465380 call (mov ebp,[esi+edx*4+
+       0xf46280], xor ebp on the id>=2000 path) and
+       ppool straight off the g reload (mov edi,
+       [eax+8]). highest already carries the register
+       hint for its EBX seat; obj/ppool were plain in
+       every dose (guard/model/zeroing/net/highest
+       axes R57-R76), so VC7.1 may shrink-wrap their
+       pushes to first use past the guard/copies
+       instead of interleaving them as orig. The hints
+       speak only to that entry seating; guard, union
+       id/dist overlay, copies, loop unchanged.
+       Semantics identical. */
+    register CObjW27 *obj;
+    register CPlayerPoolW27 *ppool;
     /* B20R76: early-return guard combined with the
        R75 entry declarations. R57/R58 early returns
        had the union declared after the guard (or a

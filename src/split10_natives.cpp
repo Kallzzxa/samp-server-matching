@@ -417,13 +417,19 @@ int Func00471C40(void * const amx, int *params)
        matched twin (orig lea eax,[ebp+0xc], mov
        ecx/edx,[ebp+0xc] reloads, ebx=p for tail
        [ebx+4]).  Twin below untouched. */
-    Helper00403100(a, addr, (int *)&cptr);
-    Helper004031D0((int)cptr, &len);
+    /* B20R77: &params direct instead of the cptr local
+       (matched 0x00477550/0x00473090 shape: address-taken
+       parameter, len claims [ebp-4] via push ecx despite
+       dead amx; here cptr local let len pack into [ebp+8]).
+       Orig lea eax,[ebp+0xc], mov ecx/edx,[ebp+0xc]; p copy
+       keeps tail [ebx+4].  cptr decl above now unreferenced. */
+    Helper00403100(a, addr, (int *)&params);
+    Helper004031D0((int)params, &len);
     if (len > 0) {
         int n = len + 1;
         str = (char *)_alloca(n);
         if (str) {
-            Helper00403350(str, (int)cptr, 0, n);
+            Helper00403350(str, (int)params, 0, n);
         } else {
             str = g_buf00471C40;
         }

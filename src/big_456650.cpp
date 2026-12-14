@@ -984,7 +984,7 @@ void __stdcall ProcessNetworkPacket(
            mirrors that range shape and targets the 2B
            pad excess; semantics/EH unchanged (rss dead
            at the Handle re-fetch). */
-        CRemoteB5 *rss =
+        register CRemoteB5 *rss =
             rakPeer->Method00453950(systemAddress, 1, 1);
         if (rss && rss->m_748 != 1) {
             /* B20R49: drop the mode local, compare the member

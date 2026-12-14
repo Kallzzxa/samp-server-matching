@@ -1839,8 +1839,25 @@ static void *Func004A974D(
        declaration point, before any pCatch/pExcept
        use, so the ebx claim must schedule first.
        Same slot/values/mangling/EH shape. */
-    int flag = (int)result & 0;
-    CFrameInfo974D frameBuf;
+    /* B20R77: shadow locals born BEFORE the flag
+       initializer (R73/R74 plain shadows and R76 register
+       shadows all born after result/flag initializers,
+       inert at the +0xd rotation: obj mov edi,[ebp+0xc] /
+       mov esi,[ebp+8] ahead of orig mov ebx,ecx / mov
+       edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx
+       / and dword [ebp-0x48],0, asm func_004a974d.s 452B).
+       Orig claimant birth order is result(ebx), pCatch
+       (edi), pExcept(esi), then the flag zero store; the
+       current decl order births flag before the shadows,
+       so the scheduler hoists the edi/esi homing loads
+       above the ebx claim to fill ahead of the flag
+       store. Moving only the two shadow declarations
+       above flag/frameBuf mirrors orig birth order;
+       slotted decl order (saved80, flag, frameBuf) and
+       slots/values/mangling/EH unchanged. Confirm: 452B
+       with mov ebx,ecx first (match or diff past +0xd);
+       refute: 452B same +0xd rotation or any size/slot
+       change. */
     /* B20R73: plain shadow locals for pExcept/pCatch,
        copy-initialized here -- after the result/flag
        declaration initializers, before first use.
@@ -1884,6 +1901,8 @@ static void *Func004A974D(
        or any size change (hint forced slot traffic). */
     register void *pCatch = pCatchIn; /* B20R74: shadow order swapped, pCatch born first (R73 introduced shadows pExcept-first; orig homing order is mov edi,[ebp+0xc] pCatch then mov esi,[ebp+8] pExcept, after mov ebx,ecx). Declaration order seats claimants in this file's history, so birthing pCatch first mirrors orig edi-before-esi and may reseat the pair behind the ebx claim. Slots/values/mangling/EH unchanged. */
     register CExcept36 *pExcept = pExceptIn;
+    int flag = (int)result & 0;
+    CFrameInfo974D frameBuf;
     /* B20R44: split R43's two changes. R43 made both
        flag and the savedCatch load plain and obj went
        455 -> 449 (-6, orig 452): each plain form cost

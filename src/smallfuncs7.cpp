@@ -1054,7 +1054,7 @@ struct CNode00482F40 {
     volatile int m_103;
     volatile int m_107;
     int m_10b;
-    volatile int m_10f; /* B20R44: single volatile field, see Wrap store order */
+    int m_10f; /* B20R77: plain m_10f (orig xor eax/add esp,0x10 cleanup before mov [esi+0x10f],edx, then lea/push &value; volatile m_10f is the next volatile access after m_103 so it emits ahead of the cleanup at +0x4a through R76 plain-pair/assigns-before-zeros. Plain store unsequences from m_103 and can sink past xor/cleanup like the plain zero stores, landing after cleanup before lea &value; plain m_10f last tried pre-R44 in a different set. Confirm first diff past +0x4d/match size 140; refute sinks past lea/push) */
     int m_113;
     int m_117;
 };
@@ -2406,13 +2406,13 @@ void *CUnk00453A50::Wrap(register int a, register unsigned short b) /* B20R76: r
        volatile w forms all kept a separate w local).
        Semantics identical: b is dead after the id store. */
     do {
-        b = item->m_w0;
-        if (b == 0xffff) {
+        a = item->m_w0;
+        if (a == 0xffff) {
             break;
         }
-        if (b < best) {
+        if (a < best) {
             result = item->m_4;
-            best = b;
+            best = a;
         }
         i++;
         item++;
