@@ -1663,9 +1663,10 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
              * is scoped, not operand: orig has no operand-
              * slot store in this block. */
             cell _alt = alt;
+            ucell _rem; /* B20R74: decl hoisted for VC7.1 C89 (/TC) */
             if (_alt == 0)
                 RETURN_ERROR(AMX_ERR_DIVIDE);
-            ucell _rem = (ucell)pri % (ucell)_alt;
+            _rem = (ucell)pri % (ucell)_alt;
             pri = (ucell)pri / (ucell)_alt;
             alt = (cell)_rem;
             break;
@@ -1677,6 +1678,7 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
              * emitted two divs plus operand spill/reload
              * (block 47 B vs orig 31 B). */
             cell _alt = alt;
+            ucell _rem; /* B20R74: decl hoisted for VC7.1 C89 (/TC) */
             if (pri == 0) {
                 /* Batch 18: stk-first tail, as orig 0x402d9c
                  * (shared with SDIV); see header. */
@@ -1684,7 +1686,7 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                 amx->hea = reset_hea;
                 return AMX_ERR_DIVIDE;
             }
-            ucell _rem = (ucell)_alt % (ucell)pri;
+            _rem = (ucell)_alt % (ucell)pri;
             pri = (ucell)_alt / (ucell)pri;
             alt = (cell)_rem;
             break;
