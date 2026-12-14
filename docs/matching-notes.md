@@ -3062,3 +3062,32 @@ align(4) len reorder (obj 128 vs orig 130 unchanged);
 (176 units + 5 funclets). samp-npc/announce regression
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 83 (2026-12-14)
+
+96 workers over the whole 176-unit mismatch pool (9e84310;
+all 96 reports received, 218 patch hunks applied across 45
+files, 0 skipped). CI success run 49222976308: byte-match
+summary 3821/4152, **+0 unit gains, -1 funclet** 0x4b1690
+lost to smallfuncs41.cpp TU coupling. That file alone
+reverted to round-82 state; final CI success run
+49223492308 (e31a42c): byte-match summary 3821/4152,
+funclets 178/183, uncredited still 0x4b0ff7 +
+Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8, zero gains,
+zero losses. matched.txt unchanged: samp-server
+**3559/3740 (95.16%, bytes 555711/652768 = 85.13%)**, total
+**3998/5243 (76.25%, bytes 68.01%)**. Tried and rejected by
+CI byte-compare: RunUpdateCycle keystream/decrypted hoist
+into sha scope (0x4b0ff7 still uncredited);
+Packet_ClientJoin s1/s2 temporaries in if/else condition
+(none of 4 funclets credited); amx_Exec const retval
+(entry seat swap persists); 0x47d7a0 scoped
+#pragma optimize("x") (still 4-byte diff class); 0x48c070
+prob-first idx local (still mismatched); 0x471c40
+same-arm ternary len slot (obj still short); 0x48adc0/
+0x48aeb0 volatile-reload removals (still mismatched);
+smallfuncs38 minimal non-EH doses kept, no funclet loss
+this round. Remaining: 181 (176 units + 5 funclets).
+samp-npc/announce regression check: no losses (392/1373,
+47/130 unchanged). Plateau, satuan/round; 100% all-C++
+not near, link step not done.
