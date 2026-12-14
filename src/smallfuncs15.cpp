@@ -636,7 +636,7 @@ static __inline int Scan0046D2A0(const int *s, int prec)
    prec/pad. Mangling unchanged, same values/tests. */
 void Func0046D2A0(char **out, int *rem,
                   const int *s,
-                  int width, int prec)
+                  int width, register int prec) /* B20R72: see pad-chain note at p */
 {
     /* B33: register prec (obj exact 126, only
        p=edx/prec=ecx swapped vs orig p=ecx/prec=edx;
@@ -760,7 +760,19 @@ void Func0046D2A0(char **out, int *rem,
        of p so p falls to ecx; pad is overwritten by
        width-n before any use.  Same values/tests. */
     char *p = SeatP0046D2A0(*out); /* B20R54: BOTH seats at once - p via fastcall SeatP (ecx) AND pad via SeatPrec (edx) below; SeatP alone R47 and SeatPrec alone R49/R52/R53 were each inert (exact126, p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] / prec=edx mov edx,[esp+0x1c]). Orig claims both caller-saved seats simultaneously, p holding ecx through copy mov [ecx],al, pad mov [ecx],0x20 and final mov [ebx],ecx while prec/pad share edx; seating only one claimant left the other free to take the first seat. Same value/order. */
-    register int pad = SeatPrec0046D2A0(0, prec); /* B20R53: p born BEFORE pad, orig birth order (R52 merged seated pad-before-p inert, exact126 p=edx/prec=ecx vs orig p=ecx/prec=edx). Orig mov ecx,[ebx] births p first, prec mov edx,[esp+0x1c] only after s test; every dose since R38 kept pad/pr claimant before p, inverting orig birth order. Spelling orig order should seat p in ecx at its first load, prec/pad chain then taking edx. R52 merged chain kept. /* was B20R52: pr/pad merged into one seated claimant (R51 prec-only seat inert, exact126 p=edx/prec=ecx vs orig p=ecx/prec=edx). Orig prec and pad are a single edx chain: mov edx,[esp+0x1c]/test/jl/scan cmp eax,edx then mov edx,width/sub edx,eax, never two values; separate pr+pad copies split that chain into two claimants p outranks. One pad value carrying prec through scan then overwritten width-n spells the single chain, claiming edx, p falls ecx. */
+    /* B20R72: prec parameter itself mutated as the pad
+       chain, pad local + SeatPrec dropped (exact 126, only
+       p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] /
+       prec=edx mov edx,[esp+0x1c], pad coalescing edx mov
+       edx,width/sub edx,eax/dec edx). Every prior dose kept
+       a pad/pr LOCAL copy of prec (merged R52, seated R49/
+       R53/R54, register prec B33 with separate pad) -- a
+       local claimant numbered after p, so p wins edx. The
+       parameter is numbered before all locals: register
+       prec mutated through scan then prec=width/prec-=n/
+       prec-- spells orig's single edx chain as the
+       earliest claimant, so it should claim edx and p
+       fall to ecx. Same values/tests/order. */
     /* B20R35: p plain, register hint dropped (exact
        size 126, only p=edx/prec=ecx swapped vs orig
        p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c;
@@ -796,8 +808,8 @@ void Func0046D2A0(char **out, int *rem,
     int n = 0; /* B20R46: n plain, register hint dropped (R45 pad two-step inert, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx).  Orig n is the eax accumulator (xor eax,eax, scan inc eax/cmp eax,edx, clamp cmp eax,edx) with no callee-saved claim; register n is an untried claimant in the caller-saved queue that may be promoting p to edx ahead of prec.  Plain n should still take eax on its accumulator live range, leaving ecx for p (mov ecx,[ebx]) and edx for prec/pad. */
     if (!s)
         return;
-    if (pad >= 0) { /* B20R52: pad carries prec, orig test edx,edx/jl + cmp eax,edx */
-        n = Scan0046D2A0(s, pad);
+    if (prec >= 0) { /* B20R72: prec param, orig test edx,edx/jl + cmp eax,edx */
+        n = Scan0046D2A0(s, prec);
     } else {
         while (s[n++]) {
         }
@@ -817,8 +829,8 @@ void Func0046D2A0(char **out, int *rem,
        pad a load-then-subtract edx-chain value rather
        than a width-n expression temp, so prec/pad
        should claim edx and p fall to ecx.  Same value. */
-    pad = width;
-    pad -= n;
+    prec = width; /* B20R72: pad chain continues in prec */
+    prec -= n;
     /* B20R42: split-p/q reverted (R41 obj 136 vs orig
        126, prefix mismatch +0x0 orig=53 obj=8b; single
        p was exact 126).  Orig p is one ecx value through
@@ -831,14 +843,14 @@ void Func0046D2A0(char **out, int *rem,
             *p++ = (char)*s++; /* B20R45: s direct, ss reverted */
         while (--i);
     }
-    if (pad > 0) {
+    if (prec > 0) {
         do {
             if (!*r)
                 break;
             (*r)--;
-            pad--;
+            prec--;
             *p++ = ' ';
-        } while (pad > 0);
+        } while (prec > 0);
     }
     *out = p;
 }
@@ -1184,6 +1196,25 @@ int Func004715D0(void *amx, int *volatile params)
        must materialise the dword zero store, the
        fstp store and the eax reload exactly as orig.
        Same bit values. */
+    /* B20R72: coord homes declared z,x,y BEFORE fDistance
+       (R59 plain-float by-reference homes folded obj
+       116->88 vs orig 121; volatile-int homes R39-R57
+       were 116 with home map rotated vs orig: obj
+       fDistance/y=params slot, x=[esp+4], z=[esp] with
+       z reload push, vs orig z spill=params slot
+       mov [esp+0x14],edx after mov eax,edx/push eax,
+       x=[esp+4], y/fDistance=[esp] zero then y store,
+       fail mov eax,[esp]). Decl order maps descending
+       home slots (params,[esp+4],[esp]), so z,x,y decl
+       order should rotate homes to orig's map; x/y
+       volatile int (orig dword store + reload pushes
+       mov eax,[esp+8]/mov edx,[esp+4]), z plain int
+       address-taken at call (orig register push + dead
+       home spill, never reloaded; z-plain R48 was inert
+       only in the old decl order). Same values/order. */
+    int z;
+    volatile int x;
+    volatile int y;
     float fDistance = 0.0f; /* B20R41: float home restored, int home B20R40 regressed 116->114; orig fstp result to dead params slot + mov eax reload is the *(int*)&fDistance return conversion, fail tail mov eax,[esp] the zero home */
     /* B20R35: coord locals x/y/z DECLARED at top
        (uninitialised, assigned inside the obj branch;
@@ -1253,8 +1284,6 @@ int Func004715D0(void *amx, int *volatile params)
        volatile int homes must materialise the dword
        stores and reloads exactly as z's did, without
        fld/fstp.  Same bit values/order. */
-    float x; /* B20R59: plain float coord homes (see call site) */
-    float y;
     /* B20R48: z plain int, x/y stay volatile homes (R47 direct-int
        slot return inert, obj 116 vs orig 121). Orig coord traffic
        is asymmetric: x mov eax,[edx+8]/mov [esp+4],eax and y mov
@@ -1267,7 +1296,6 @@ int Func004715D0(void *amx, int *volatile params)
        register push+spill sequence; plain z should materialise
        mov eax,edx/push/spill (+~5 bytes) while volatile x/y keep
        their store/reload homes. Same values/order. */
-    float z; /* B20R59: plain float z home, address taken at call (orig dead spill mov [esp+0x14],edx) */
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
        vs orig edx at +0xe).  Orig: mov edx,params /
@@ -1329,19 +1357,14 @@ int Func004715D0(void *amx, int *volatile params)
                pushes; volatile int homes (R39-R57, 116)
                cannot interleave y/z loads.  Reference
                passing is the untried axis.  Same values. */
-            struct WrapRef004715D0 {
-                static __forceinline float Call(
-                    CPool004715D0::CObj004715D0 *o,
-                    float &rx, float &ry, float &rz)
-                {
-                    return o->Wrap(rx, ry, rz);
-                }
-            };
-            x = Ctof004715D0(p[2]);
-            y = Ctof004715D0(p[3]);
-            z = Ctof004715D0(p[4]);
+            /* B20R72: dword coord homes, bit-cast at call
+               (see decl note; R59 reference helper folded) */
+            x = p[2];
+            y = p[3];
+            z = p[4];
             return Ftoc004715D0(
-                WrapRef004715D0::Call(obj, x, y, z));
+                obj->Wrap(*(float *)&x, *(float *)&y,
+                          *(float *)&z));
             /* B20R54: success result in its own temp r with an
                early return (R53 explicit e inert, obj116 vs
                orig121). Orig has TWO tails and two homes: fail

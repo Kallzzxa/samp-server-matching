@@ -363,7 +363,27 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            temp mirrors orig's single-slot reload shape. */
         if (pPluginData->dwSupportFlags &
             SUPPORTS_AMX_NATIVES) {
-            pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(pPluginData->hModule, "AmxLoad");
+            /* B20R72: capture AmxLoad result in a local
+               (first diff +0xcf, reg byte of the hModule
+               reload). Orig 0x46a69e: mov edx,[esi] /
+               push "AmxLoad" / push edx / call edi /
+               mov [esi+0x18],eax. Within this same
+               function the hModule reload reg tracks
+               the result shape: Supports, whose result
+               is captured in pfnSupports, reloads into
+               edx (0x46a649 mov edx,[esi]); direct
+               member assigns reload into ecx (Unload
+               0x46a63c, ProcessTick 0x46a6d1) or eax
+               (AmxUnload 0x46a6ab). AmxLoad orig edx
+               matches the captured-result shape, not
+               the direct member assign used here.
+               Capturing into an AmxLoad_t local (then
+               storing to the member, same store) is
+               the untried lever; hModule temps at
+               every GPA (R41/R45/R46) and volatile
+               hModule reads (R39) were old-shape. */
+            AmxLoad_t pfnAmxLoad = (AmxLoad_t)pfnGetProcAddress(pPluginData->hModule, "AmxLoad");
+            pPluginData->AmxLoad = pfnAmxLoad;
             pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig

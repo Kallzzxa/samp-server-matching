@@ -872,7 +872,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // R11 fr.w union member gave mov dx/word store
     // -- alias may restore standalone materialization
     // while fr keeps v below w below bs).
-    unsigned short wtmp = m_2d53; *(int *)&w = wtmp; /* B20R57: first write through int view of w (orig xor eax,eax; mov ax,word [esi+0x2d53]; mov dword [w slot],eax -- a zero-extended dword store to the slot, exactly like the second write's *(int *)&w dword store; obj 283 vs orig 282 +1, plain ushort w=m_2d53 B20R25 and fr.c/plain-id/direct-id2 B20R54-56 inert -- the word-typed plain assignment is the remaining asymmetric store form, int-view store forces xor/mov-ax/dword-store materialization dropping the extra byte; same 16 bits written, upper slot bytes zeroed as orig). */
+    union { int i; unsigned short s; } wtmp; wtmp.i = 0; wtmp.s = m_2d53; *(int *)&w = wtmp.i; /* B20R72: first write through zeroed int/ushort union wtmp (orig xor eax,eax; mov ax,word [esi+0x2d53]; mov dword [w slot],eax; obj 281 vs orig 282 -1, plain ushort wtmp B20R57 dropped 283->281, i.e. movzx eax,word [m_2d53] 2 bytes short of orig xor/mov-ax -- zeroing the int view then assigning the ushort view is exactly the xor+mov16 materialization, restoring orig bytes at the first write and revealing any remaining +1 elsewhere; same 16 bits, upper slot bytes zeroed). */ /* B20R57: first write through int view of w (orig xor eax,eax; mov ax,word [esi+0x2d53]; mov dword [w slot],eax -- a zero-extended dword store to the slot, exactly like the second write's *(int *)&w dword store; obj 283 vs orig 282 +1, plain ushort w=m_2d53 B20R25 and fr.c/plain-id/direct-id2 B20R54-56 inert -- the word-typed plain assignment is the remaining asymmetric store form, int-view store forces xor/mov-ax/dword-store materialization dropping the extra byte; same 16 bits written, upper slot bytes zeroed as orig). */
     bs.Write((char *)&w, 16, 1);
     *(int *)&w = *(int *)&a; /* B20R46: second write reloads the parameter slot as a dword (orig mov edx,dword ptr [a slot]; mov [w slot],edx after the first Write -- ebp aa is only the callback home, never the write source; obj 276 vs orig 282 on the volatile-ushort-read aa frame, and the pre-B20R20 reload form sat +7 over the w=aa form, so restoring the orig dword reload on this frame should close most of the -6; same 16 bits written). */
     bs.Write((char *)&w, 16, 1);
@@ -2267,7 +2267,7 @@ void CUnk00487A50::Wrap422(volatile float a)
             // (orig frame slots rem/y below bs, edi=t,
             // ebx=zero/rem; rem/y declared after t
             // rotated the slots, +2 inert R5/R6).
-            int rem;
+            int &rem = zero; /* B20R72: rem as reference alias of zero (orig xor ebx,ebx zero for cmp/EH-state store, then mov ebx,edx remainder across first Write, edi=t, no ebp push/pop; obj 372 vs orig 370 +2 extra push/pop pair, plain/register rem and plain/register zero combos all kept zero and rem as separate callee-saved claimants -- aliasing rem onto zero forces one ebx claimant reused zero->remainder as orig, dropping the extra pair; zero has no source use after rem assignment, EH state store must issue from ebx before the remainder overwrite). */
             CByte422 y;
             // B19R9: volatile global store straight
             // from the member, before t (orig mov ecx,
@@ -3026,8 +3026,8 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        R44 inert/overshot; a named register zero for m_58
        alone materializes edx-first while m_4c/m_b7 memsets
        keep eax/ecx zero claimants) */
-    register int z58 = 0;
     memset(&m_4c, 0, 12);
+    register int z58 = 0; /* B20R72: z58 declared between the m_4c memset and the m_58 stores (orig xor edx,edx BEFORE xor eax,eax at +0xab/+0xac, lea ecx,[m_4c] eax stores, xor ecx,ecx, lea eax,[m_58] edx stores, lea edx,[m_b7] ecx stores; size matched but eax/edx zero claimants swapped at +0xac, z58-before-memset B20R59 seated z58 in eax as first-born zero claimant and pushed the memset zero to edx -- declaring z58 after the memset makes the m_4c memset zero first-born (eax) and z58 second-born (edx), rotating lea ecx/eax/edx to orig; same zero stores/order). */
     *(int *)&m_58.x = z58;
     *(int *)&m_58.y = z58;
     *(int *)&m_58.z = z58;

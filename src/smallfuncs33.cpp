@@ -1680,8 +1680,17 @@ struct CParams0047D7A0 {
        id claimant form in current pool-clone/member-
        Write16/nested shape; casts below become no-ops,
        semantics and offsets identical. */
-    unsigned short m_4;
-    char _pad4[2];
+    /* B20R72: m_4 back to an int cell, ushort casts at every
+       use site below (R59 dropped the Send casts on the
+       ushort field: obj 248 vs orig 250, one id load folded
+       to movzx -2 vs orig xor ecx/mov cx,[esi+4] at SendC
+       and xor eax/mov ax,[esi+4] at Send). PAWN params are
+       int cells; (ushort) cast of an int cell materialises
+       xor/mov at both sends (485db0 Send evidence) and
+       mov ax/cmp ax,3e8 + movzx index in the guard, in the
+       current p/flag/direct-subscript shape -- int cell was
+       only tried pre-R36 claimant-zoo. Offsets unchanged. */
+    int m_4;
     int m_8;
 };
 
@@ -1945,17 +1954,17 @@ int Func0047D7A0(void *amx,
            the helper layer changes the esi claimant context so
            its save may claim the prologue while the load still
            sinks past the pool test. Semantics identical. */
-        if (p->m_4 < 1000 && pool->m_24de4[p->m_4]) {
-            bs.Write16(p->m_4);
-            if (flag || pool->m_2de6c[p->m_4]) {
-                /* B20R59: no cast, xor/mov cx id load. */
+        if ((unsigned short)p->m_4 < 1000 &&
+            pool->m_24de4[(unsigned short)p->m_4]) {
+            bs.Write16((unsigned short)p->m_4);
+            if (flag || pool->m_2de6c[(unsigned short)p->m_4]) {
                 g_p0047D7A0_004FC438->SendC00493A40(
                     g_sz0047D7A0_004BE944, &bs,
-                    p->m_4, 2);
+                    (unsigned short)p->m_4, 2);
             }
             g_p0047D7A0_004FC438->Send00493C10(
                 g_sz0047D7A0_004BE944, &bs,
-                p->m_4, 2);
+                (unsigned short)p->m_4, 2);
         }
     }
     return 1;
@@ -2088,10 +2097,15 @@ struct CBit00485DB0 {
     // lea ecx,bs / mov [esp+18],edx: ecx=this is set
     // up after the temp-address push, as a member
     // helper's this evaluation may be.
+    /* B20R72: Write<T> parameter home, no w local (twin of
+       matched 47b650/47b730 R59/R71; fr-union direct writes
+       obj 241 vs orig 242). Orig xor edx/mov dx,[esi+2d53]/
+       push 1/16/lea eax,slot/push eax/lea ecx,bs/mov
+       [slot],edx: the by-value ushort parameter home is
+       the bs-4 slot, dword-stored after the pushes. */
     __forceinline void Write16(unsigned short v)
     {
-        unsigned short w = v;
-        Write((char *)&w, 16, 1);
+        Write((char *)&v, 16, 1);
     }
     // B18R13: member Write8 by-value byte helper
     // (pp alias before first call R12 same size,
@@ -2102,21 +2116,14 @@ struct CBit00485DB0 {
     // the by-value byte temp store sinks past the
     // arg pushes and this setup, as a helper temp
     // evaluated after the pushes may schedule it.
+    /* B20R72: Write8 parameter home too, CByte temp dropped
+       (orig push 1/8/lea ecx,[esp+10]/push ecx/lea ecx,bs/
+       SEH=0/mov byte [esp+14],0xce: byte param home at
+       bs-8, distinct from the Write16 home at bs-4, as in
+       the matched twins; fr/yr claimants dropped below). */
     __forceinline void Write8(unsigned char v)
     {
-        // B19R1: CByte struct temp (plain uchar temp
-        // R13/R14 same size, CI diff only +0x61/+0x63/
-        // +0x64/+0x77: orig lea ecx,[esp+0x10] / mov
-        // byte [esp+0x14],0xce vs obj lea eax,[esp+0x13]
-        // / slot+3 store). Struct temp puts the byte at
-        // the slot base (matched form at 486480) and may
-        // restore the lea ecx choice.
-        struct CByte {
-            unsigned char m_0;
-            char _pad[3];
-        } w;
-        w.m_0 = v;
-        Write((char *)&w, 8, 1);
+        Write((char *)&v, 8, 1);
     }
 };
 
@@ -2374,16 +2381,9 @@ void CUnk00485DB0::Wrap(register char *p)  /* B20R52: register p (R50 w-home mov
         // dword home is aliased by x. Non-volatile
         // fr lets the 0xce byte store sink past the
         // arg pushes as in orig.
-        struct CFrame00485DB0 {
-            CByte00485DB0 y;
-            union {
-                unsigned short w;
-                int x;
-            };
-        };
-        CFrame00485DB0 fr;
-        unsigned short &w = fr.w;
-        CByte00485DB0 &yr = fr.y;
+        /* B20R72: fr/w/yr claimants dropped, member
+           Write8/Write16 parameter homes claim bs-8/bs-4
+           (see Write16/Write8 above). */
         /* B20R16: byte written directly through the
          * frame yr reference (member Write8 helper temp
          * in the B20R11F frame shape leaves obj 241 vs
@@ -2396,8 +2396,7 @@ void CUnk00485DB0::Wrap(register char *p)  /* B20R52: register p (R50 w-home mov
          * mov byte [slot],0xce) instead of a helper
          * by-value temp the allocator can pack a byte
          * shorter, aiming +1 -> 242. */
-        yr.m_0 = 0xce;
-        bs.Write((char *)&yr, 8, 1);
+        bs.Write8(0xce);  /* B20R72: param home, see above */
         // B19R9: fr.w assignment moved into the
         // slot-store helper call below.
         // B18R14: named ushort id for the Write16
@@ -2441,8 +2440,7 @@ void CUnk00485DB0::Wrap(register char *p)  /* B20R52: register p (R50 w-home mov
            slot store as in matched twins, while int cell
            keeps Send xor ecx/mov cx. w-assign was only tried
            with ushort field (R16, 241), never int cell. */
-        w = (unsigned short)m_2d53;
-        bs.Write((char *)&w, 16, 1);
+        bs.Write16((unsigned short)m_2d53);  /* B20R72 */
         bs.Write2(p, 0x28);  // B20R10: direct p
         g_p00485DB0_004FC438->Send00493D40(
             &bs, m_2d53, 0);  // B19R10: field direct
@@ -3261,7 +3259,17 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        this-use may take esi allocation priority, seating
        this in edi; slot-at-top was only tried in claimant-
        zoo shape (B19R6), never plain R37+ body. */
-    register unsigned short m = (unsigned short)model;  /* B20R47: register m in current shape (R46 int idx inert: this=esi/slot=edi swapped +0x28/+0x4a, orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+b7]). Orig ebx=m/model is the first callee-saved claimant (push ebx, mov ebx,[esp+130] before edi/esi saves); register m was only tried B19R1 in the old 260-byte shape, never with register slot-at-top + int idx + register model. Formalising m's priority may recolor this=edi, slot=esi. */
+    /* B20R72: m local dropped, guard/idx cast model directly
+       (register m R47 + plain self R53: this=esi/slot=edi
+       swapped +0x28/+0x4a, orig push ebx/mov ebx,[esp+130]/
+       cmp bx,3e8/push edi/mov edi,ecx/cmp bx,4a9, push esi/
+       lea esi,[ecx+edi+b7]). Orig ebx is the model parameter
+       itself, full-width (second write stores ebx); the
+       extra m claimant born first may be stealing allocation
+       priority from self. (ushort)model compares keep cmp
+       bx,3e8/4a9, idx cast keeps mov al,bl/add al,18/movzx
+       eax,al; self is now the second claimant, slot third,
+       mirroring orig save order ebx,edi,esi. */
     // B20R11F: guard polarity flipped to early
     // return, body in a plain block (same size
     // 261, diffs only esi/edi swap +0x28/+0x2a/
@@ -3291,7 +3299,8 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        (after m=ebx) mirrors orig save order ebx,edi,esi and may
        seat self=edi ahead of slot=esi; all this-uses via self. */
     CUnk0048A230 &self = *this;
-    if (m >= 0x3e8 && m <= 0x4a9) {
+    if ((unsigned short)model >= 0x3e8 &&
+        (unsigned short)model <= 0x4a9) {
         /* B20R37: self/slot/idx claimant zoo dropped, plain
            slot pointer + direct this (register self ref +
            register volatile slot ref + register uchar idx +
@@ -3323,7 +3332,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            mov al,bl/add al,0x18/movzx eax,al, table index eax,
            cmp edx,eax -- an int idx claimant (vs uchar) changes
            allocation priority and may recolor this=edi/slot=esi. */
-        int idx = (unsigned char)(m + 0x18);
+        int idx = (unsigned char)(model + 0x18);  /* B20R72 */
         /* B20R39: slot as a plain reference (named pointer R37/
            R38: this=esi/slot=edi swapped at +0x28/+0x2a/+0x4a/
            +0x4c; orig push edi/mov edi,ecx between the bx

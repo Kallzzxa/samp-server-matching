@@ -1725,7 +1725,23 @@ static void *Func004A974D(
        Hint claims ebx for result at its declaration
        point, before the edi/esi param homing loads.
        Same slot/values/mangling/EH shape. */
-    register void *result = est;
+    /* B20R72: drop register hint on result initializer.
+       R47 added it (inert, +0xd rotation: obj mov
+       edi,[ebp+0xc] / mov esi,[ebp+8] ahead of orig
+       mov ebx,ecx / mov edi,[ebp+0xc] / mov
+       esi,[ebp+8] / mov [ebp-0x20],ebx / and dword
+       [ebp-0x48],0, asm func_004a974d.s 452B) when est
+       carried no hint (dropped R46); est hint returned
+       R55/R56 and dummyEdx dead-ref dropped R59, so
+       register-est + register-result is the current
+       stack and plain-result in this environment was
+       never compiled. Authentic CRT result is a plain
+       EH-homed local: its initializer is a memory
+       store to [ebp-0x20], not a register claim the
+       scheduler can defer behind the edi/esi param
+       homing loads, so mov ebx,ecx should schedule
+       first. Same slot/values/mangling/EH shape. */
+    void *result = est;
     CExcept36 *excTmp;
     int excFlag;
     /* B20R39: handler locals declared at top level

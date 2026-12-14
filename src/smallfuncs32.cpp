@@ -1438,7 +1438,7 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
        frame homes. et2 alone (must be read before
        the e slot is overwritten) should stay EAX
        transient, frame back to 0xc, -8. */
-    L.e0 = e[0]; /* B20R51: no et2 temp; e[2] stored direct to dead f arg slot in comma below (R50 et2-only moved 223->219, frame still 0x10 vs orig 0xc). Orig EAX=e[2] transient then store to f slot, f0/f1/f2+this exactly fill EBX/EBP/EDI/ESI across lookup call; et2 live across call is 5th value forcing a frame home. Direct f-slot store (f loads already done, e ptr intact until last store) should restore sub 0xc, -4. */
+    int et0 = e[0]; /* B20R72: et0 temp beside et1 below, L.e0 store from et0 (et1-only R52 size-match, diff +0x2d slot/load swap; et0+et1 pair never tried -- et2-only R50 frame 0x10, three temps homed). Orig ECX=e[0]/EDX=e[1]/EAX=e[2] loads grouped before e0 store [ESP+0x14], lea idx, pushes, ret, e1/e2 slot stores; direct L.e0=e[0] store interleaves into the load group swapping slot order at +0x2d. et0/et1 in ECX/EDX let e[2] load hoist as EAX third, then stores in orig order, frame stays 0xc. */ /* B20R51: no et2 temp; e[2] stored direct to dead f arg slot in comma below (R50 et2-only moved 223->219, frame still 0x10 vs orig 0xc). Orig EAX=e[2] transient then store to f slot, f0/f1/f2+this exactly fill EBX/EBP/EDI/ESI across lookup call; et2 live across call is 5th value forcing a frame home. Direct f-slot store (f loads already done, e ptr intact until last store) should restore sub 0xc, -4. */
     // B19R10: volatile ret store (R9 same size, only
     // diff = ret=1 store sank after the e1/e2 arg-slot
     // stores; orig lea/push idx, push name, push this,
@@ -1469,6 +1469,7 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // f/et decl rotations; rotating source by one
     // should land orig ret/e1/e2 after the pushes).
     int et1 = e[1]; /* B20R52: et1 temp + plain L.ret store (R51 no-et moved to size-match, diff +0x2d/+0x30 e[1]/e[2] load order swapped, +0x3a ret store before PUSH imm). Orig ECX=e[0]/EDX=e[1]/EAX=e[2] loads in index order, e0 store, lookup pushes, then ret=1 and slot stores; comma f=e[2] before e=e[1] loads e[2] first, volatile ret forces store ahead of pushes. et1 captures e[1] in EDX before e[2] load, plain ret can sink after pushes. */
+    L.e0 = et0; /* B20R72: see et0 note */
     L.ret = 1;
     (*(volatile int *)&f = e[2], *(volatile int *)&e = et1);
     // B18R2: decls idx/e0/ret/e1/e2 (orig idx highest
@@ -1785,7 +1786,7 @@ int Func00470990(void *amx, register int *params) /* B20R54: register claimant s
            LEA/PUSH and the amx load, i.e. during arg
            setup; comma sequencing should reproduce
            that schedule and drop the extra entry MOV. */
-        int *&cell = params; /* B20R59: cell as reference alias of params slot (separate cell R58 moved 266->262 vs orig 264, overshoot -2; direct (int*)&params slot form was 266). Orig LEA ECX,[EBP+0xc] cell addr = params arg slot, MOV EDX,[EBP+0xc] cell readback, params ptr preserved in EDI for tail [EDI+4] reloads. Named reference restores orig slot home with a distinct cell live range, intermediate between slot-direct and separate local, +2. */
+        int &cell = *(int *)&params; /* B20R72: cell as int reference to params slot, not int*& (int*& R59 inert 266 vs orig 264; separate cell R58 262, direct slot 266). Orig LEA ECX,[EBP+0xc] cell addr, MOV EDX,[EBP+0xc] readback, EDI=params preserved for tail; cell is a dword value never dereferenced as pointer. Int-typed reference changes alias/addressing shape vs pointer reference, intermediate between separate and slot-direct, -2. */ /* B20R59: cell as reference alias of params slot (separate cell R58 moved 266->262 vs orig 264, overshoot -2; direct (int*)&params slot form was 266). Orig LEA ECX,[EBP+0xc] cell addr = params arg slot, MOV EDX,[EBP+0xc] cell readback, params ptr preserved in EDI for tail [EDI+4] reloads. Named reference restores orig slot home with a distinct cell live range, intermediate between slot-direct and separate local, +2. */
         Helper00403100(amx, params[2],
                        (*(CInAddr32 *)&ip =
                             *(CInAddr32 *)&pid.pid.m_0,
@@ -2568,7 +2569,7 @@ int Func00473C80(void *amx, register int *params) /* B20R56: params-only registe
     // B18R2: cell in params arg slot via (int *)&params
     // (orig LEA EAX,[EBP+0xc], params live in EDI for
     // the tail fields; R1 int cell local missed).
-    int cell; /* B20R59: cell plain int, not int* (separate int* cell R58 moved 196->193 vs orig 195, overshoot -2; slot form was 196). Orig cell is a dword value: MOV ECX,[EBP+0xc]/PUSH ECX to GetLen, MOV EDX,[EBP+0xc]/PUSH EDX to GetString -- never dereferenced as pointer. Int-typed home changes alias/addressing shape vs pointer-typed local, +2 toward orig. Casts at uses remain valid. */
+    int &cell = *(int *)&params; /* B20R72: cell as int reference alias of params slot (separate int/int* cell R58/R59 obj 193 vs orig 195, overshoot -2; direct slot form was 196). Orig LEA EAX,[EBP+0xc] cell addr = params arg slot, MOV ECX/EDX,[EBP+0xc] readbacks, EDI=params preserved for tail fields; named int reference restores orig slot home with distinct cell live range, intermediate between separate local and slot-direct, +2. */ /* B20R59: cell plain int, not int* (separate int* cell R58 moved 196->193 vs orig 195, overshoot -2; slot form was 196). Orig cell is a dword value: MOV ECX,[EBP+0xc]/PUSH ECX to GetLen, MOV EDX,[EBP+0xc]/PUSH EDX to GetString -- never dereferenced as pointer. Int-typed home changes alias/addressing shape vs pointer-typed local, +2 toward orig. Casts at uses remain valid. */
     Helper00403100(amx, params[1], (int *)&cell);
     /* B20R16: cell read back through the params slot
        deref *(int *)&params instead of the (int)params

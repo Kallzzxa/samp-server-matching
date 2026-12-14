@@ -2002,8 +2002,23 @@ void Func0048F000(float w, float x, float y, float z,
        claims, expected dup/fadd/fadd contiguous with
        paired loads late, same size/values/order. */
     /* B20R53: plain yz/wx products, volatile operand reads dropped (orig fld y/fmul z mem, fld w/fmul x mem at +0xa2/+0xaa, then fld st0 wx dup/fadd st2/fadd st0,st0 at +0xb2, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8; obj 207 vs orig 205 hoists mov eax,[esp+0x30] into +0xb2 fld slot, double-cast s21 B20R52/register s21 B20R51 inert). Volatile reads have been present since B20R41 through every tail shape; a volatile operand cannot fold into fmul dword [mem] the way orig does and its sequence points leave the dup slot schedulable for the m21 load. Plain products mirror orig fld/fmul-mem exactly (as xy/wz/xz/wy already do), expected -2 to 205 with dup/fadd contiguous. Same values/order. */
-    float yz = y * z;
-    float wx = w * x;
+    /* B20R72: const tail temps yz/wx/s21/s12 (orig
+       fstp st0 at +0xa0, fld y/fmul z, fld w/fmul x,
+       fld st0 wx dup/fadd st2 yz/fadd st0,st0 at
+       +0xb2, only then paired mov ecx,[esp+0x30] m21/
+       mov edx,[esp+0x28] m12 at +0xb8; obj same size
+       hoists the m21 load into the +0xa0 fstp slot,
+       plain/register/volatile-operand yz/wx and
+       plain/register/double-cast s21/s12 all inert).
+       Const was never tried on the tail temps: orig
+       products/sums are immutable x87-stack values,
+       and const live ranges may keep the dup/fadd
+       sequence contiguous with no schedulable slot
+       for the independent m21 load, pairing it late
+       with m12 as orig. Same values/order/stores,
+       signature/mangling unchanged. */
+    const float yz = y * z;
+    const float wx = w * x;
     // B19R8: named s21 sum local computed before
     // the p21/p12 pointer locals are declared
     // (double-cast squares B19R7 fixed the square
@@ -2077,7 +2092,7 @@ void Func0048F000(float w, float x, float y, float z,
        used for s12) is one expression tree whose dup/fadd/
        fadd-doubling sequence should stay contiguous with
        paired loads late. Same value/order. */
-    float s21 = wx + yz; /* B20R56: plain s21, register+double-cast dropped (orig fstp st0 at +0xa0, fld y/fmul z, fld w/fmul x, fld st0 wx dup/fadd st2 yz/fadd st0,st0, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8; obj 207 vs orig 205 hoisted mov eax,[esp+0x30] at +0xa0, plain s12 B20R55/s12 self-add B20R54/plain yz-wx B20R53 inert). Register s21 B20R51+double-cast B20R52 are the remaining non-orig claimants on the sum temp, leaving the fstp/dup slot schedulable for the m21 hoist and +2 bytes; plain float sum in the split sum/store layout (plain yz/wx+s12 self-add now present) mirrors orig transient x87 temp, expected -2 to 205 paired loads late. Same value/order. */
+    const float s21 = wx + yz; /* B20R72: const, see yz/wx note above. */ /* B20R56: plain s21, register+double-cast dropped (orig fstp st0 at +0xa0, fld y/fmul z, fld w/fmul x, fld st0 wx dup/fadd st2 yz/fadd st0,st0, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8; obj 207 vs orig 205 hoisted mov eax,[esp+0x30] at +0xa0, plain s12 B20R55/s12 self-add B20R54/plain yz-wx B20R53 inert). Register s21 B20R51+double-cast B20R52 are the remaining non-orig claimants on the sum temp, leaving the fstp/dup slot schedulable for the m21 hoist and +2 bytes; plain float sum in the split sum/store layout (plain yz/wx+s12 self-add now present) mirrors orig transient x87 temp, expected -2 to 205 paired loads late. Same value/order. */
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to
@@ -2226,7 +2241,7 @@ void Func0048F000(float w, float x, float y, float z,
        form differs from s21's (t)+(t) so no CSE
        merge; true orig formulas restore the
        fld-dup/fadd and fxch/fsub shapes, +2 to 205. */
-    float s12 /* B20R55: plain s12, register hint dropped (orig fstp st0 at +0xa0, yz/wx, fld st0/fadd st2/fadd st0,st0, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8, fstp [ecx], fxch/fsub/fadd st0,st0/fstp [edx]; obj 207 vs orig 205 hoisted mov eax,[esp+0x30] at +0xa0, s12 self-add B20R54/plain yz-wx B20R53 inert). Register s12 claim (retained through self-add change) gives scheduler an x87 live range to materialise around, freeing eax slot for m21 hoist; plain s12 mirrors orig transient fxch/fsub temp after m21 store, expected -2 to 205 paired loads late. Same value/order. */ = (yz - wx) + (yz - wx); /* B20R54: s12 self-add doubling (orig fxch/fsub st0,st1 yz-wx/fadd st0,st0/fstp [edx] at +0xc2, no constant multiply anywhere in tail; obj 207 vs orig 205, hoisted mov eax,[esp+0x30] at +0xa0 vs orig fstp st0, plain yz/wx B20R53/double-cast s21 B20R52 inert). The *2.0f tree (since B20R37, when s21 was one-expression) is the only non-orig doubling form left; self-add mirrors orig fadd st0,st0 exactly and s21 is now split sum/store so no CSE merge, expected -2 to 205. Same value/order. */
+    const float s12 /* B20R72: const, see yz/wx note above. */ /* B20R55: plain s12, register hint dropped (orig fstp st0 at +0xa0, yz/wx, fld st0/fadd st2/fadd st0,st0, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8, fstp [ecx], fxch/fsub/fadd st0,st0/fstp [edx]; obj 207 vs orig 205 hoisted mov eax,[esp+0x30] at +0xa0, s12 self-add B20R54/plain yz-wx B20R53 inert). Register s12 claim (retained through self-add change) gives scheduler an x87 live range to materialise around, freeing eax slot for m21 hoist; plain s12 mirrors orig transient fxch/fsub temp after m21 store, expected -2 to 205 paired loads late. Same value/order. */ = (yz - wx) + (yz - wx); /* B20R54: s12 self-add doubling (orig fxch/fsub st0,st1 yz-wx/fadd st0,st0/fstp [edx] at +0xc2, no constant multiply anywhere in tail; obj 207 vs orig 205, hoisted mov eax,[esp+0x30] at +0xa0 vs orig fstp st0, plain yz/wx B20R53/double-cast s21 B20R52 inert). The *2.0f tree (since B20R37, when s21 was one-expression) is the only non-orig doubling form left; self-add mirrors orig fadd st0,st0 exactly and s21 is now split sum/store so no CSE merge, expected -2 to 205. Same value/order. */
     *p12 = s12; /* B20R44: store through register p12 declared with p21 above, orig edx=m12 paired load at +0xb8 held across fxch/fsub/doubling to fstp [edx] */
 }
 
@@ -2462,7 +2477,25 @@ void CUnk0048F600::Method()
         // store (+2 to 268); in the current
         // pool/i/count seating it may keep the
         // 266-form frame.  EH scope unchanged.
-        x = m_d5;  // B19R14, B20R49 split decl above
+        /* B20R72: x zeroed as dword, then m_d5 stored
+           through an unsigned-short pointer cast into
+           the same slot (orig xor ecx,ecx/mov cx,
+           [ebp+0xd5]/push 1/push 0x10/lea edx x/push
+           edx/EH-state store/mov [esp+0x1c],ecx full-
+           dword x store; obj 266 vs orig 268, plain
+           x=m_d5 folds to the 2-byte-shorter movzx
+           ecx,word [m_d5] form). Aggregate/bitfield/
+           union/plain-field x forms all either folded
+           to movzx or overshot to 282 in old layouts;
+           the pointer-cast ushort store into the
+           split-declared dword x was never tried and
+           should merge with the zeroing into orig
+           xor+mov cx+dword store, +2 to 268, keeping
+           current frame/count seating. EH scope of bs
+           unchanged, x trivial, Write16 reads same
+           16 bits. */
+        x = 0;
+        *(unsigned short *)&x = m_d5;
         bs.Method0044DF40((char *)&x, 0x10, 1);
         {
             // B18R11: count declared at its load point
@@ -2907,7 +2940,22 @@ extern "C" int anchor34c(char *enc, unsigned int idx)
             probs, symbol,
             (unsigned int *)(enc + 0x30d34));
     }
-    return (int)symbol;
+    /* B20R72: anchor else-branch returns idx, symbol
+       no longer live across the call (orig push ebx/
+       xor eax,eax/or ecx,0x100/push edi/lea ebx,[ebx]
+       align, esi=probs/ecx=symbol/edx=prices/ebx=bit-
+       term/edi=idx-prob; obj 63 vs orig 64 only push
+       ebx, prices=edi/bit=ecx/prob-idx=ebx, plain
+       probs B20R53/prob-first B20R56/split-decl
+       B20R57 inert). Returning symbol on the else
+       path (since conditional anchor B20R49) keeps
+       symbol live across the call in the anchor,
+       skewing the static convention inference toward
+       a callee-saved prices seat; orig caller needs
+       nothing symbol-derived after the call (cf.
+       anchor34d B20R36). Anchor not a matched unit;
+       signature/mangling unchanged. */
+    return (int)idx;
 #if 0
     /* R34: second call site, as orig caller
        0x48c780 calls 0x48c070 twice (both times

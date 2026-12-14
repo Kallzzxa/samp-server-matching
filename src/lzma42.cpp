@@ -640,7 +640,19 @@ __declspec(noinline) void Func0048B030(
        from slot at decide/return/exit -- plain ptr1tmp
        lea sinks behind push ebp; volatile ptr1 forces
        lea+slot store at assignment, before matchPos). */
-    unsigned int * volatile ptr1;
+    /* B20R72: plain ptr1 again (size now 301 = orig,
+       first mismatch +0x13 prologue; asm lea eax ptr0,
+       lea edx,[eax+4] ptr1, push ebp, mov ebp,matchPos,
+       push esi, only then mov [esp+0xc],edx ptr1 slot
+       store -- volatile ptr1 R47 forces the slot store
+       immediately after the lea, at the +0x13 push ebp
+       point.  Volatile was added pre-R55/R56/R57 to pull
+       the lea ahead of push ebp; the fused lea pair R56
+       now keeps both leas together and plain len0/len1
+       R57 shrank obj to orig size, so plain ptr1 on this
+       shape is untried and should let the slot store
+       sink behind push esi as orig, upstream form). */
+    unsigned int *ptr1;
     /* B20R50: register len0 (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm xor esi,esi len0 / xor ebx,ebx len1 pair, len0 slot store [esp+0x14], reload mov esi,[esp+0x14] in decide -- len1 register R48/R49 inert, len0 itself never hinted; seating esi home may reorder push/lea scheduling). */
     /* B20R57: plain len0/len1, volatile spill
        stores only at decide assignments below
@@ -938,7 +950,20 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         // with ebx=pos early; register mask R6 and
         // plain mask R8 both -4, load position is
         // the untried lever).
-        hashValue = p->m_60[cur[0]] ^ cur[1]; /* B20R4 direct hashMask */
+        /* B20R72: mask local born before the crc load
+           (obj387 vs orig396; asm movzx cur[0]/cur[1],
+           push ebx, mov ebx,[esi+0x2c] mask, push ebp/
+           edi, mov edi,crc, xor ecx,edi, and edi,0x3ff,
+           xor edx,ecx, mov ecx,hash, and edx,ebx -- mask
+           is a ebx register load before the crc xor, then
+           ebx=pos late.  Direct &= p->m_2c folds to a
+           single and-mem and pos seats ebx early, -2 of
+           the -9.  Mask locals R6/R8/R12 were judged only
+           on pre-spill/pre-alias shapes at -4; untried
+           with hashValue spill R51 + negDelta alias +
+           lenLimitReg/field-copy tail). */
+        unsigned int mask = p->m_2c;
+        hashValue = p->m_60[cur[0]] ^ cur[1];
         hash2Value = hashValue & 0x3ff;
         // B19R7: hash2Value spill restored on top of
         // the register mask + hashValue spill (orig
@@ -969,7 +994,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         // stayed in a register, -2 bytes).
         // B18R12: no hash2Value spill, hashValue spill kept.
         hashValue ^= (unsigned int)cur[2] << 8;
-        hashValue &= p->m_2c;
+        hashValue &= mask; /* B20R72: and edx,ebx */
         /* B20R51: hashValue volatile spill store (obj378 vs orig396; asm ebp=hashValue mov [esp+0x14],ebp 0x48b260 before matchPos load, reload mov edi,[esp+0x14] 0x48b273 for hash store, negDelta reuses same slot 0x48b2aa -- plain hashValue + negDelta alias R46 keeps value register-only, slot store/reload pair missing; spill doses on pre-alias shapes inert, untried with alias+field tail+both-register R50 inert). */
         *(volatile unsigned int *)&hashValue = hashValue;
         // B19R9: hashValue spill restored, plain

@@ -1003,7 +1003,20 @@ void Func0049CEA0(CPacket46 *packet)
         char _pad3[11];
         volatile unsigned char modByte;
         union {
-            CPool46 *pool;
+            /* B20R72: volatile pool member (obj 1637 vs
+               orig 1646, -9; volatile nameLen/authLen
+               B20R52/R54 each +4, gpciLen/challenge
+               inert).  Pool is the last plain small
+               member with explicit orig slot traffic:
+               zero store mov [esp+0x2c],esi before the
+               bs ctors, mov [esp+0x2c],eax pool store
+               after, mov edi,[esp+0x2c] reload at the
+               Get46 site.  Plain member lets VC fold
+               the zero store / cache the value across
+               the ctor calls; volatile forces each
+               slot store/reload.  Union layout and
+               out overlap unchanged. */
+            volatile CPool46 *pool;
             unsigned int out; // B19R12: orig slot overlap
         };
         char _pad4[4];
@@ -2624,14 +2637,25 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
             return 1;
         if (Helper0049E360_46(ipCopy))
             return 1;
-        // Orig walks a data pointer: p = data, p += 11,
-        // passLen = *(ushort *)p, p += 2, memcpy from p,
-        // p += passLen, cmdLen = *(ushort *)p, p += 2.
-        char *p = dataCopy;
-        g_0051C1A4_46 = p;
+        /* B20R72: walk data itself, no p local (byte
+           mismatch at +0x4: obj frame 0x24 / push ebx
+           match, push ebp missing).  Orig x case
+           mutates the ebx data home directly: mov
+           [g_0051C1A4],ebx / add ebx,11 / movzx
+           ebp,word [ebx] passLen / add ebx,2 / add
+           ebx,ebp / movzx ebp,word [ebx] cmdLen --
+           ebp is claimed by passLen/cmdLen (and ptr/
+           gameLen in c/d/i) precisely because no
+           separate p local competes for a slot/home.
+           The p copy gives the allocator a fifth
+           pointer local to seat instead of ebp.
+           data is dead outside x after the switch
+           dispatch, so mutating the parameter is
+           semantics-identical. */
+        g_0051C1A4_46 = dataCopy;
         g_004EBDF4_46 = sock;
         g_0051C1A8_46 = 11;
-        p += 11;
+        dataCopy += 11;
         if (lenCopy >= 13) {
             // B18R5: ushort length locals.  Orig mov
             // ax,[ebx] / movzx ebp,ax for passLen (and
@@ -2640,8 +2664,8 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
             // locals (obj 1974 vs orig 1986) load movzx
             // straight to the int home and skip the
             // ax staging.
-            unsigned short passLen = *(unsigned short *)p;
-            p += 2;
+            unsigned short passLen = *(unsigned short *)dataCopy;
+            dataCopy += 2;
             // B18R4: named passEnd.  Orig stores
             // passLen+13 to a frame slot (mov [esp+0x28],
             // eax) at this check and reloads it for the
@@ -2653,20 +2677,20 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
             if (lenCopy >= passEnd) {
                 char *pass =
                     (char *)Helper0049F654_46(passLen + 1);
-                memcpy(pass, p, passLen);
+                memcpy(pass, dataCopy, passLen);
                 pass[passLen] = 0;
-                p += passLen;
+                dataCopy += passLen;
                 if (strcmp(pass, g_004FC43C_46->GetString46(
                                      "rcon_password")) == 0) {
                     int cmdOff = passEnd + 2;
                     if (lenCopy >= cmdOff) {
                         unsigned short cmdLen =
-                            *(unsigned short *)p;
-                        p += 2;
+                            *(unsigned short *)dataCopy;
+                        dataCopy += 2;
                         if (lenCopy >= cmdOff + cmdLen) {
                             char *cmd = (char *)
                                 Helper0049F654_46(cmdLen + 1);
-                            memcpy(cmd, p, cmdLen);
+                            memcpy(cmd, dataCopy, cmdLen);
                             cmd[cmdLen] = 0;
                             if (g_004FC43C_46) {
                                 g_0051C1A0_46 = 1;

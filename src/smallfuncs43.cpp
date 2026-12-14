@@ -182,7 +182,18 @@ void Func0048E760(CEnc43a *enc) /* B20R51: plain enc in probInit/i-reuse/mask58 
        below the zero stores since i is unused until
        the fill loop. Signed i R17 kept. */
     /* B20R28: dead outer zero decl dropped (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before push edi vs obj push edi/lea hoisted). Prior axes worked on i/zero43/spec claimants, but the scoped zero43 (R21) left this outer zero as a dead declaration still sitting in decl order ahead of zero43; removing the dead claimant entirely may reseat i=ebx/zero43=ebp and sink push edi below the 0x44 store. zero was unused, semantics identical. */
-    i = 12; /* B20R37: i born before the literal-zero stores in register-enc/register-i context (asm push ebx/push ebp/xor ebp,ebp, enc=esi, [esi+0x44]=ebp before push edi, mov ebx,12 after prob leas; obj xor ebx,ebx zero CSE wins ebx, i=ebp, push edi hoisted). i-before-zero was tried R18 with a named zero43 claimant and dropped R33 for for-init; with literal-0 CSE (R31) plus register i (R35) and register enc (R36), birthing i first may claim ebx and leave ebp to the zero CSE, mov ebx,12 sinking to the fill loop since i is unused until then; for-init reassigns 12, semantics identical. */
+    /* B20R72: top i=12 dropped, single i birth at the
+       fill loop after the prob leas (asm xor ebp,ebp
+       zero at +0x3, [esi+0x44]=ebp before push edi,
+       lea ecx/lea eax then mov ebx,12; obj xor ebx,ebx
+       zero CSE wins ebx, i=ebp, push edi hoisted, byte
+       mismatch +0x3). The early i=12 (R37, register-enc
+       context) predates plain enc R51, mask54-in-i R52
+       and no-probInit R55; i now also lives to the final
+       [0x54] store, so a single late birth mirroring
+       orig mov order may finally seat i=ebx/zero=ebp
+       without the dead early materialisation competing
+       in colouring. Same values. */
     { /* B20R21: scoped short-lived zero43 for the five stores
        (orig xor ebp,ebp +0x3, mov ebx,12, mov [esi+0x44],ebp
        +0x9 before push edi/lea rc; obj xor ebx,ebx, i seated
@@ -551,7 +562,7 @@ static __declspec(noinline) unsigned int Func0048D950(
     // (orig enc=ebx, bestBack homed; obj -26) and plain
     // mainDist (orig mainDist=esi, homed only at entry).
     register CEnc43a *enc = &encRef;
-    unsigned int *backRes = &backResRef;
+    unsigned int *volatile backRes = &backResRef; /* B20R72: volatile backRes pointer local (asm backRes arg slot reloaded at every store: mov edx,[esp+0x24] for -1, mov ecx/edx/eax,[esp+0x28] at the four return stores; obj 750 vs orig 762, plain local keeps the pointer in a register and merges the reloads). Volatile params R3 pinned enc too and overshot in that old context; volatile on this pointer alone forces the per-site slot reloads orig pays, ~+12. Not mangled, same values. */
     // Batch 17 R5: locals in orig slot order (bestBack/p/len
     // homed, mainLen/best registers; orig enc=ebx, obj
     // enc=eax->esi with R4 order).
@@ -1940,7 +1951,7 @@ void Func0048F9E0(register char *data, register int len, CId43b id) // B20R4: re
         // [ebx+0xcb4]/movzx eax,al index; int vi
         // movzx direct, obj -2 -- byte local then
         // widening at the index adds the pair)
-        register unsigned char vi = player->m_cb4; // B20R11: register uchar vi local restored (inline m_cb4 index regressed obj -2 to -11, strcmp inline loop lost; orig mov al,[ebx+0xcb4]/movzx eax,al, register+uchar combo untried for the pair)
+        unsigned char vi = player->m_cb4; /* B20R72: plain uchar vi, idx43 widening kept (asm mov al,[ebx+0xcb4]/movzx eax,al then inline strcmp loop; obj 465 vs orig 475). Plain uchar vi was obj -2 at B19R12, inline index dropped to -11, register vi B20R11 + idx43 B20R11F only recovered to -10 -- the register hint is the remaining suspect breaking the al/movzx seating; plain vi + named widening temp is the untried combo, may restore the pair and strcmp loop, +8ish. */
         int idx43 = vi; // B20R11F: named int widening temp (orig mov al,[ebx+0xcb4]/movzx eax,al pair, obj -2; int vi alone and uchar vi alone both folded to direct movzx mem, two-step temp may materialise al+movzx +2)
         if (strcmp(g_004E4858_43b[idx43].m_0, pVersion) == 0) {
             player->m_cb5 = 1;

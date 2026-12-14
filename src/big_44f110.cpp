@@ -1454,7 +1454,29 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
                7ULL makes it a pure u64 add -- a tree-
                shape change never dosed here. Same add/
                shift/spill/slot, size 2341 expected. */
-            (7ULL + s->reliableMessageDataBitsResent) >> 3,
+            /* B20R72: un-commute competitor add, keep ULL.
+               Asm: sole cluster +0x380 orig mov
+               edi,[esi+0x108] (queue load) BEFORE mov
+               [esp+0x78],ecx (spill of this field's low,
+               loaded [esi+0x90] at +0x33c), then fmul
+               0.001; obj emits spill first, queue load
+               one slot late. Commuted 7+x (B20R39) and
+               7ULL+x (B20R47) were both inert, but the
+               natural x+7 order has not been measured
+               in the current forest (const fields
+               B20R49/B20R53, declaration merges
+               B20R50/B20R51, implicit sentBits conversion
+               B20R54, B20R58 scaling revert all postdate
+               it), and x+7ULL specifically -- natural
+               order with the pure-u64 add node B20R47
+               introduced, matching every other (x+7)>>3
+               argument's shape -- is untried. Operand
+               order of the tree whose spill store
+               competes at the swap is the tie-break
+               input; add/shift/spill/slot bit-identical,
+               size should stay 2341. Risk: c2
+               canonicalizes add order (cluster stays). */
+            (s->reliableMessageDataBitsResent + 7ULL) >> 3,
             ((s->reliableMessageTotalBitsResent -
               s->reliableMessageDataBitsResent) + 7) >> 3,
             (s->reliableMessageTotalBitsResent + 7) >> 3,

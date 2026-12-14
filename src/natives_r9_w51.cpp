@@ -647,9 +647,28 @@ int Func0047B180(void *amx, int *params)
        for the vehicle pool temp. Same pointer value
        (playerPool == net->m_8, already null-tested),
        same guard order/values. */
-    register unsigned short playerid =
-        (unsigned short)params[1];
-    if (!playerPool->GetSlotState(playerid)) {
+    /* B20R72: id locals removed, direct casts restored
+       in both slot guards (obj frame slots +8 vs orig,
+       first diff +0x1b; R58 added register ushort
+       playerid/vehid locals and R59 changed
+       GetSlotState to void* on top, stacked without
+       individual CI verification of the frame).
+       Orig frame is exactly 0x11c: sub esp,0x11c, bs
+       0x114 at [esp+0x18] after the four pushes, the
+       two Write copy temps at bs-4/bs-8, no other
+       local slots -- ids live only in ax (mov ax,
+       [esi+4] / cmp ax,1000 / movzx eax,ax; mov ax,
+       [esi+8] / cmp ax,2000 / movzx ecx,ax). The two
+       named ushort locals each take a dword stack
+       home below bs in VC7.1 despite the register
+       hint, shifting every bs/temp displacement +8.
+       Direct casts keep the single ax load per id
+       (helper argument / CSE'd bound+index) with no
+       named local to home; R57 nested pool conditions
+       and R59 void* helper kept, so this combination
+       is untried. Same values, guard order, epilogues. */
+    if (!playerPool->GetSlotState(
+            (unsigned short)params[1])) {
         return 0;
     }
     /* B20R12: direct sequential vehicle guard instead of
@@ -682,9 +701,9 @@ int Func0047B180(void *amx, int *params)
        in edx. The merged || direct form is that
        shape; regalloc lever is the register net
        local above, not this guard. */
-    register unsigned short vehid =
-        (unsigned short)params[2];
-    if (vehid >= 2000 || !vehiclePool->m_2014[vehid]) {
+    /* B20R72: direct cast, see player guard above. */
+    if ((unsigned short)params[2] >= 2000 ||
+        !vehiclePool->m_2014[(unsigned short)params[2]]) {
         return 0;
     }
     {

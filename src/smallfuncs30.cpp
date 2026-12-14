@@ -1874,8 +1874,9 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         register unsigned short cached;
         volatile int found;
         /* B20R52: cached zero derived from out (literal cached=0 R51 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx inside out branch after esi=out load, no zero live across guard). Sole literal zero in function is cached; deriving it from the already-loaded out pointer ties materialisation to in-branch esi, so guard should test eax in place. */
-        /* B20R53: volatile found seeded first, cached/index derived from volatile read (cached=out-out R52 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx/mov [esp+0x18],ebx slot store, edi zero separate). A compiler-provable zero in cached is CSE-shared into edx above guard; volatile slot is orig's found home, seeding it first ties zero to ebx/slot store and cached/index loads cannot const-propagate across guard. */ cached = 0;
-        /* B20R54: single volatile found read seeding both cached and index (two separate volatile reads R53 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig has one ebx zero stored to found slot and edi zeroed separately in-branch, no second slot read). One chained read removes the extra claimant/zero value the allocator materialises in edx above guard. */ index = cached; found = cached;
+        /* B20R53: volatile found seeded first, cached/index derived from volatile read (cached=out-out R52 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx/mov [esp+0x18],ebx slot store, edi zero separate). A compiler-provable zero in cached is CSE-shared into edx above guard; volatile slot is orig's found home, seeding it first ties zero to ebx/slot store and cached/index loads cannot const-propagate across guard. */
+        /* B20R54: single volatile found read seeding both cached and index (two separate volatile reads R53 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig has one ebx zero stored to found slot and edi zeroed separately in-branch, no second slot read). One chained read removes the extra claimant/zero value the allocator materialises in edx above guard. */
+        /* B20R72: three independent literal zeros, chain broken (chained cached->index/found R51-R54 and every guard/off/tail spelling still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, size 213; the explicit same-value chain invites one CSE zero in edx hoisted above guard, reused for compare+off). Orig zeroes each seat separately in-branch: xor ebx (cached), xor edi (index), cmp di,m_8, mov slot,ebx (found), xor edx (off) -- upstream count=0/index=0/induction-0 shape with no shared zero value. Independent literals in orig order should emit separate xors in-branch, test eax,eax/je at guard, size kept. */ cached = 0; index = 0; found = 0;
         // B20R10: guard + do-while instead of for (volatile
         // found + cached mirror R6 obj 212 vs orig 213).
         // Orig pre-check is cmp word [ecx+8],di / mov
@@ -3164,7 +3165,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            a7 word.  A register idd assigned inside the
            ctor argument loads at exactly that RTL point
            and claims the ebx seat (+2 push/pop). */
-        register unsigned int idd;
+        /* B20R72: plain idd in if branch only, register hint dropped (late idw R52, plain else-self R53, plain arg R54, plain if-idw R55, late t11 R56 all inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi; register idd added R39 in 172 context before t11 claimant). Orig seats exactly ebx=a6/bx word, esi=vtable, edi=shuttle; register idd + t11 + shuttle + vtable is four claimants forcing ebp. Plain idd assigned at ctor slot still loads ebx=a6 across a10..a8 pushes at lower priority, aiming drop ebp push/pop -> 174. Else register idd kept (esi seat there). */ unsigned int idd;
         /* B20R40: register idw for the a7 word, if
            branch (obj 172 vs orig 174, one callee-saved
            seat short; register arg/self/idd R35-R39

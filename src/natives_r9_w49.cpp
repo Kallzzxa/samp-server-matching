@@ -208,8 +208,18 @@ int Func00479F10(void *amx, int *params)
        view (R39/R45/R47 inert). Drop both register hints
        and the pv claimant: plain p/elem, direct p[2]/p[3]
        indexed loads as orig [edi+8]/[edi+0xc]. */
-    CElemW49 *elem = g_004FC444->Method00496EE0(params[1]);
-    if (elem) {
+    /* B20R72: asm evidence: orig GetAddr loads
+       ecx=[edi+8] addr, edx=amx, lea eax=&dest,
+       push eax/ecx/edx; obj rotated edx/eax/ecx
+       through every in-body claimant axis
+       (R21-R59). Untried axis: elem declared in
+       the if-condition itself, so its claimant is
+       seeded by the condition evaluation rather
+       than a prior declaration statement; dest
+       back to plain int* (union/fastcall wrapper
+       claimants R57/R59 removed). Semantics same. */
+    if (CElemW49 *elem =
+            g_004FC444->Method00496EE0(params[1])) {
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
         /* B20R50: asm evidence: orig has exactly one
@@ -270,11 +280,7 @@ int Func00479F10(void *amx, int *params)
            the reload claimant, reseeding allocator
            order; lea/reload bytes unchanged, direct
            Helper call restored. Semantics identical. */
-        union DestModelW49 {
-            int *p;
-            int i;
-        };
-        DestModelW49 dest;
+        int *dest;
         /* B20R59: asm evidence: orig GetAddr loads
            ecx=[edi+8] addr, edx=amx, lea eax=&dest,
            push eax/ecx/edx; obj rotated edx/eax/ecx
@@ -286,18 +292,8 @@ int Func00479F10(void *amx, int *params)
            wrapper (addr, amx, out) so the inlined
            parameter claimants keep ecx/edx preference
            and &dest lea takes eax. Semantics same. */
-        struct GetAddrModelW49 {
-            static __forceinline void __fastcall Call(
-                int addr, void *a, int **out)
-            {
-                extern int Helper00403100(void *amx,
-                                          int addr,
-                                          int **out);
-                Helper00403100(a, addr, out);
-            }
-        };
-        GetAddrModelW49::Call(params[2], amx, &dest.p);
-        Helper00403250(dest.p, elem->m_d, 0, 0, params[3]);
+        Helper00403100(amx, params[2], &dest);
+        Helper00403250(dest, elem->m_d, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -414,8 +410,15 @@ int Func00479F70(void *amx, int *params)
        ecx=[edi+8], edx=amx, lea eax=&dest; register
        hints + pv view inert (edx/eax/ecx rotation).
        Plain p/elem, direct p[2]/p[3]. */
-    CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
-    if (elem) {
+    /* B20R72: exact twin of Func00479F10: orig
+       GetAddr ecx=[edi+8]/edx=amx/lea eax=&dest,
+       push eax/ecx/edx, name add esi,0x112 at
+       push; obj rotated edx/eax/ecx (R21-R59
+       inert). Same untried axis: elem declared
+       in the if-condition, dest plain int*
+       (union/fastcall wrapper removed). */
+    if (CElemW49 *elem =
+            g_004FC444->Method00496F20(params[1])) {
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
         /* B20R50: exact twin of Func00479F10: orig
@@ -461,11 +464,7 @@ int Func00479F70(void *amx, int *params)
            member, &dest.p member-address claimant,
            dest.p reload claimant, direct Helper
            call. Semantics identical. */
-        union DestTexW49 {
-            int *p;
-            int i;
-        };
-        DestTexW49 dest;
+        int *dest;
         /* B20R59: exact twin of Func00479F10: orig
            GetAddr loads ecx=[edi+8] addr, edx=amx,
            lea eax=&dest, push eax/ecx/edx, name add
@@ -475,18 +474,8 @@ int Func00479F70(void *amx, int *params)
            forceinline __fastcall wrapper (addr, amx,
            out) so inlined parameters keep ecx/edx
            preference, &dest lea eax. Semantics same. */
-        struct GetAddrTexW49 {
-            static __forceinline void __fastcall Call(
-                int addr, void *a, int **out)
-            {
-                extern int Helper00403100(void *amx,
-                                          int addr,
-                                          int **out);
-                Helper00403100(a, addr, out);
-            }
-        };
-        GetAddrTexW49::Call(params[2], amx, &dest.p);
-        Helper00403250(dest.p, elem->m_112, 0, 0, params[3]);
+        Helper00403100(amx, params[2], &dest);
+        Helper00403250(dest, elem->m_112, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -632,13 +621,20 @@ int Func0047A120(void *amx, int *params)
            while &w is an explicit local-address
            claimant reseeding temp lea to ecx and the
            value load to eax. Semantics identical. */
-        union WriteIdTempW49 {
-            unsigned short u;
-            int i;
-        };
-        WriteIdTempW49 w;
-        w.i = 0;
-        w.u = pv->id;
+        /* B20R72: asm evidence: orig xor eax,eax /
+           mov ax,[esi+4], push 1/16, lea ecx temp,
+           push ecx, lea ecx bs, dword store mov
+           [temp],eax (obj 270 vs orig 263, value
+           edx/lea eax). R59 union w.i=0 + w.u=id is
+           two stores (literal dword zero store is
+           the +7); ushort temp (R52) dropped the
+           temp copy, template casts seated edx.
+           Untried axis: single int temp initialised
+           from pv->id -- one zero-extended claimant
+           (xor/mov ax) whose dword store and &w lea
+           are the orig temp store/lea, value in eax
+           freeing ecx for the lea. Semantics same. */
+        int w = pv->id;
         bs.Method0044DF40((char *)&w, 16, 1);
         bs.Method0044DF40<unsigned char>(
             (unsigned char)pv->interior),

@@ -1572,7 +1572,6 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        p range born before bs claims ebx ahead of idx,
        the param range itself should color to edi once
        idx+onStack claim ebx). */
-    register CRpcFn38 *fn; /* B20R52: register fn, see above */
     /* B20R54: named len copy loaded before bs ctor
        (orig mov eax,[len] before push ebx/esi/edi,
        then mov edi,[data], push 0/push eax/mov esi,ecx/
@@ -1581,11 +1580,21 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        eax load slot and leaves data to edi; register
        decl shuffles B20R43-R52 all inert at +0x24) */
     int lenCopy = len;
-    CBit38 bs(data, lenCopy, 0);
+    /* B20R72: fn is the same variable as data, declared
+       after lenCopy (orig mov edi,[data] after the
+       pushes, cmp byte [edi],0x28, later mov edi,eax
+       for fn; every prior dose kept data and fn as
+       separate ranges, so data colored ebx -- dead
+       before idx claims bl -- while fn took edi. One
+       variable live entry-to-exit overlaps idx/onStack
+       (bl=ebx) and this/buf (esi), leaving only edi
+       for both the data and fn values). */
+    register CRpcFn38 *fn = (CRpcFn38 *)data;
+    CBit38 bs((char *)fn, lenCopy, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
-    if (data[0] == '(')
+    if (((char *)fn)[0] == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     idx = m_80c.Method00460AC0(len);
@@ -1886,8 +1895,18 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                783 vs orig 772, while inline-only R51/R52
                was obj -1 -- restore that and take the
                signed-bytes axis above for the last byte) */
+            /* B20R72: channel dword claimed in a register
+               local before the Send (obj 771 vs orig 772;
+               orig mov edx,[channel] ahead of test bl,bl /
+               setz cl / push ecx, then push edx -- ecx is
+               taken by the setz byte so channel rides edx.
+               Passing the slot directly lets VC push
+               [channel] in one 3-byte push, the missing
+               byte; a register claimant restores the
+               load+push pair). */
+            register int ch = *(int *)&channel;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
-                data, bits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */,
+                data, bits, prio, rel, ch,
                 !((unsigned char)a && !f.flag &&
                   i + 1 == f.count), m_c0c, time);
             if ((unsigned char)a && !f.flag &&
@@ -2673,8 +2692,17 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                VC merge into one V12(...,eq) call, obj
                323 vs orig 367 -44 = one V12 sequence;
                volatile load breaks suffix identity) */
-            V12(&bs, 0, 8, 0, id,
-                *(volatile unsigned char *)&broadcast);
+            /* B20R72: register bsp claimant in the else
+               arm only, flag plain 0 (volatile broadcast
+               B20R59 duplicated the V12 arms but obj 368
+               vs orig 367, +1 = volatile byte load where
+               orig has push 0; orig else arm lea eax,[bs]
+               / push eax vs eq arm lea ecx,[bs] / push
+               ecx, vtable in edx vs eax -- a register bs
+               pointer here should seat that rotation and
+               break the suffix merge without the load). */
+            register CBit38 *bsp = &bs;
+            V12(bsp, 0, 8, 0, id, 0);
             // B19R14: explicit return in the else arm
             // too, symmetric with the eq arm (orig
             // duplicates the whole V12 call per arm,

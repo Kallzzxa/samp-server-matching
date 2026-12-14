@@ -1683,9 +1683,18 @@ void CUnk00487730::Wrap()
         int z;
         int x;
         /* B20R54: decl y/z/x kept for coloring (now z=ecx/x=edx/y=eax correct), assignments sequenced z/x/y -- decl-init y/z/x B20R53 loaded z/y/x, x/y load order swapped at +0x50/+0x56; orig loads z=ecx,x=edx,y=eax in that order, split decl/assign pins load sequence without changing claimant order. */
-        z = m_2ff3.m_8;
-        x = m_2ff3.m_0;
-        y = m_2ff3.m_4;
+        /* B20R72: z/x/y assignments as one comma-expression
+           statement (orig loads 2ffb/2ff3/2ff7 into ECX/EDX/EAX
+           in that order, z pair, push 0/mov ecx,esi, x/y
+           dest-grouped; split decl y/z/x + separate z/x/y
+           assignments B20R54 kept exact size and coloring but
+           still swapped two load instructions at +0x4b -- the
+           scheduler reorders the independent assignment
+           statements by claimant order). A comma chain is a
+           single sequenced expression, so the three loads must
+           materialise in z/x/y source order while decl order
+           y/z/x keeps y=eax/z=ecx/x=edx coloring. */
+        (z = m_2ff3.m_8, x = m_2ff3.m_0, y = m_2ff3.m_4);
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -1942,6 +1951,22 @@ struct CUnk00483AA0 {
     // load+push ahead of the this setup; sole caller
     // Wrap below, the subB site keeps the field form).
     __forceinline unsigned short Pid00483AA0()
+    {
+        return m_2d53;
+    }
+    /* B20R72: reference-returning pid getter for notify
+       site 1 below (orig xor ecx/mov cx,pid/push ecx/
+       mov ecx,ebp/push ebx at +0x94; by-value getter
+       B20R54 on the comma-callee base still pushed ebx
+       ahead of mov ecx, exact size, as did reference/
+       volatile/register pid locals and every helper/
+       arg form). A reference return defers the pid load
+       to a deref node inside the inlined getter call,
+       evaluated first right-to-left, which should pin
+       the xor/mov16 load and push ecx ahead of
+       mov ecx,pool with push ebx after. Same field,
+       same dummy signature; site 2 unchanged. */
+    __forceinline unsigned short &PidRef00483AA0()
     {
         return m_2d53;
     }
@@ -2324,7 +2349,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     /* B20R54: pid pre-assignment dropped, getter arg below */
     /* B20R48: void-cast call expression, arithmetic node dropped (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94, movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1; obj pushes ebx/edi ahead of mov ecx, exact size; arithmetic +0 B20R47 inert, as were helper/assignment/comma/identity/member-pointer/reference forms). A cast node wrapping the whole call is a fresh evaluation node for the call sequence, which should seat mov ecx,this between the pid and id pushes. Same callee/args. */
     /* B20R49: comma callee expression at both notify sites (orig push pid/mov ecx,this/push id at +0x94/+0xd1; void-cast whole-call B20R48 inert, comma was only tried inside arguments B20R14/B20R39, never in the callee expression itself). Sequencing the this-object as the left comma operand makes the callee node evaluate after the right-to-left pid push and before the id push, seating mov ecx,pool/subA between them; comma emits no code. */
-    (pool, pool).Method00467860U(id, Pid00483AA0()); /* B20R54: pid via forceinline getter call node (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx; getter only tried on pre-comma-callee bases, this combo untried) */
+    (pool, pool).Method00467860U(id, PidRef00483AA0()); /* B20R72: pid via reference-returning getter, see PidRef00483AA0 above */
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -4118,7 +4143,19 @@ CUnk00487E90::AddAt00487E90(
        a callee-saved home across the scan, while
        decl-init binds buf's birth to the calloc
        result after the early return. */
-    char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
+    /* B20R72: register buf (orig push ebx/esi only,
+       ebp/edi shrink-wrapped past scan/early return,
+       s=edi loaded after scan, calloc result edi,
+       movzx ebp,si after calloc; obj 209 vs orig 208
+       on the by-value-id/early-return/register-s base
+       B20R59). Register hints were tried on id/s/idx/
+       str/self in many permutations but never on buf
+       itself, the edi claimant born at the calloc; a
+       register buf born at that point should seat
+       buf=edi there and cascade idx=ebp, sinking both
+       pushes past the -1 return and dropping the
+       extra prologue push/pop byte. */
+    register char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
     /* B20R53: plain idx declared at its assignment after the calloc, predeclared register idx dropped (orig push ebx/esi only, ebp/edi pushed after scan/early-return, movzx ebp,si only after calloc; obj 211 vs 208 pushes ebp at +0x1, const-ref id B20R52 inert). The register claimant declared at helper entry is born before the scan in the inlined body and pulls push ebp into the prologue; a plain local born at the movzx point should shrink-wrap ebp/edi past the -1 return. */
     int idx = id;
     // Batch 18 R9: explicit byte-offset element address

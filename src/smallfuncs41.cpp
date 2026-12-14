@@ -303,8 +303,9 @@ int Func0047A230(void *amx, int *params)
     if (!pool41->Entry25A41((unsigned short)par[1])) // B20R10F: pool41 guard // B20R4: plain early return (obj +17, goto tail duplicated dtor; orig inline dtor return-0, body fallthrough)
         return 0;
     register int yv41 = *(volatile int *)&par[3]; /* B20R59: volatile-source arg loads in orig order y,x,z,w (asm 47a2b3 mov eax,[esi+0xc] y first, 47a2b6 fld dword [esi+8] x, 47a2b9 mov ecx,[esi+0x10] z, 47a2bc fstp [esp+4] x slot, 47a2c0 mov edx,[esi+0x14] w; CI obj mov ecx,[esi+8] int-copy of x first then [esi+0xc] -- plain yv read reorders after the volatile x copy and volatile-to-volatile float assignment folds to int copy. Volatile int reads pin y before x before z before w, and plain float destination cast makes the volatile float x read materialise as fld/fstp) */
-    *(float *)&fr41.x = *(volatile float *)&par[2]; // B20R59: fld/fstp x slot
-    register int zv41 = *(volatile int *)&par[4]; // B20R59: ecx=z after fld
+    float xv41 = *(volatile float *)&par[2]; /* B20R72: x load/store split around z load (asm 47a2b3 eax=y, 47a2b6 fld [esi+8] x, 47a2b9 ecx=z, 47a2bc fstp x slot, 47a2c0 edx=w -- fstp is AFTER the z load, so x87 value stays live across it; R59 single volatile-copy statement fld/fstps atomically and CI still diffs at +0x86 float load order. Plain float xv41 live across the zv41 volatile load forces fld before ecx=z and the fr41.x store after it, w load last as orig) */
+    register int zv41 = *(volatile int *)&par[4]; // B20R72: ecx=z between fld and fstp
+    *(float *)&fr41.x = xv41; // B20R72: fstp x slot after z load
     register int wv41 = *(volatile int *)&par[5]; // B20R59: edx=w after fstp
     *(volatile int *)&fr41.y = yv41;
     *(volatile int *)&fr41.z = zv41;
@@ -325,27 +326,28 @@ int Func0047A490(void *amx, int *params)
     // Round 7: success declared first (params+3 byte slot), volatile
     // len (eax load + lea edi,[len+1]), register str (no str slot,
     // cell/len shift to -0x14/-0x18), Write16U by-value temp -0x1c.
-    int len; // B19R10: volatile len gave mov edi,[len]/inc edi not orig lea edi,[eax+1]; plain len + len1 below (new combo, R8 plain had no len1)
-    int cell;
-    char oldname[25];
+    unsigned char slentmp41h; /* B20R72: orig slot-order decls + de-register (asm slots slen byte [ebp-0x10], cell lea ebp-0x14, len lea ebp-0x18, id tmp lea ebp-0x1c, oldname lea ebp-0x38, bs lea ebp-0x14c, frame sub 0x140; obj 546 vs orig 530 with bs displaced/funclet 0x4b1610 lost. Decl order here is exactly orig slot order slentmp/cell/len/tmp/oldname, tmp/slentmp hoisted out of the bs block where they were declared after bs, and every register local below (par/str/len1/id/slen/retval) becomes plain -- register locals take EH home slots in this frame (proven twin 0x47b970 B20R37), plain live-across-call locals still enregister ebx/esi/edi as orig) */
+    int cell; // B20R72: cell slot -0x14
+    int len; // B20R72: len slot -0x18 (plain, len1 below)
+    int tmp41h; // B20R72: id tmp slot -0x1c, decl before oldname/bs
+    char oldname[25]; // B20R72: oldname -0x38..-0x20, bs top adjacent
     // B19R7: register str up front pushed esi before the guard
     // cmp; str declared at extraction below (orig push ebx,
     // ebx=params, cmp ax, then push esi/edi).
-    CPlayerPoolA41 *pool = g_004FC438_A41->m_8; // B19R8: register pool+par cached &par[1] in ebx (lea ebx,[edx+4], par edx); plain pool slot (ecx across guard), par sole ebx claimant
-    register int *par = params; // B19R1: par in ebx after pool ecx (orig), obj -1
+    int *par = params; // B20R72: plain par ebx claimant, pool inlined at guard (orig ecx=[g+8] only, no pool slot; plain pool local was a slot claimant above bs)
     // B19R6: separate guard cached &par[1] in ebx (lea) and
     // branched jne/xor-jmp; compound guard gives orig
     // jae/je to shared tail, par stays in ebx.
     // B19R10: R9 volatile word reads gave cmp word ptr [ecx+4]
     // + lea ebx,&par[1] (par lost); scoped plain id0 single read
     // (orig mov ax,[ebx+4] cmp ax, movzx edx,ax, par ebx, pool ecx).
-    if (pool->EntryA41((unsigned short)par[1])) { // B20R10: nested positive guard (orig jae/je far to xor tail; R6 goto tail emitted bs dtor on guard path, obj +12)
+    if (g_004FC438_A41->m_8->EntryA41((unsigned short)par[1])) { // B20R72: inline pool ecx // B20R10: nested positive guard (orig jae/je far to xor tail; R6 goto tail emitted bs dtor on guard path, obj +12)
     Helper00403100(amx, par[2], &cell); // B19R11: restored extraction call
     Helper004031D0(cell, &len); // B19R10: plain len addr
-    register char *str; // B19R7: late str decl (esi)
+    char *str; // B20R72: plain str esi claimant, no home slot
     // Round 5: && extraction, register ushort id (di), uchar
     // slen (bl cmp/test), direct success-byte write.
-    register int len1; // B19R8: len in edi + inc edi; register len1 assigned in the && (orig test eax, lea edi,[eax+1])
+    int len1; // B20R72: plain len1 edi claimant (orig lea edi,[eax+1])
     if (len > 0 && (str = (char *)_alloca(len1 = len + 1)) != 0) {
         Helper00403350(str, cell, 0, len1);
     } else {
@@ -362,11 +364,11 @@ retm141h:
 ok141h:;
     // B18R13: int id, word store only (orig mov di,word;
     // dword temp store of edi at the Write).
-    register int id; // B19R10: int id word-store (orig mov di,[ebx+4], dword temp store edi at Write, push edi at Method; R9 ushort id gave movzx edx,di temp)
+    int id; // B20R72: plain int id edi claimant, word store (orig mov di,[ebx+4])
     *(unsigned short *)&id = (unsigned short)par[1]; // B19R10: word store into edi
     // Round 7 (b18): int slen (orig ebx full strlen, cmp bl,0x18,
     // movzx bl for Write2).
-    register unsigned char slen = (unsigned char)strlen(str); // B19R6: int slen test ebx vs orig test bl; uchar slen in bl
+    unsigned char slen = (unsigned char)strlen(str); // B20R72: plain uchar slen bl claimant (orig ebx=strlen, cmp bl,0x18)
     if (slen > 0x18)
         goto retm141h; // B19R9: ja back to shared -1 block
     Helper004A1970(oldname, g_004FC438_A41->m_8->GetName((unsigned short)id), 0x18);
@@ -387,9 +389,7 @@ ok141h:;
     *(volatile unsigned char *)((unsigned char *)&params + 3) = 0;
 succ41h:;
     { // B20R10: inner bs block, early -1 return outside bs scope
-    CBitA41 bs;
-    unsigned char slentmp41h; // B20R10F: slentmp decl inside bs block after bs (scope: only used in bs block; orig slen byte slot -0x10 above cell, tmp -0x1c; decl outside bs shifted slots, obj +16)
-    int tmp41h; // B19R11: explicit id temp slot (orig lea ecx,[ebp-0x1c] store edi; R10 by-value temp reused id slot ebp-0x14 + extra id reload)
+    CBitA41 bs; // B20R72: bs below oldname at ebp-0x14c (slentmp/tmp decls hoisted to orig slot order at top)
     tmp41h = id; // B19R11: id into temp
     bs.Write((char *)&tmp41h, 16, 1); // B19R11: id via temp
     slentmp41h = slen; // B20R5: bl byte store to temp slot
@@ -413,7 +413,7 @@ succ41h:;
     // B19R3: retval computed after the success block (orig
     // movzx esi,bl at the bs dtor, not before the test; R2
     // early retval was +1).
-    register int retval = success;
+    int retval = success; // B20R72: plain retval esi claimant (orig movzx esi,bl at dtor)
     return retval;
     } // B20R10: inner bs block close
     } // B20R10: nested guard close
@@ -544,10 +544,9 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
        can, shrinking the frame by the extra word and
        tying the par load to the Helper00403100 pushes
        as in orig. Same values/order. */
-    int len;
-    volatile int time; /* B20R59: plain par copy + params home slot as cell, explicit cell dropped (asm 47b82e mov edx,[ebp+8] amx, push ebx, 47b832 mov ebx,[ebp+0xc] params, 47b835 mov ecx,[ebx+4], lea eax,[ebp+0xc] cell in params home slot, 47b845 mov ecx,[ebp+0xc] cell reload, 47b872 mov edx,[ebp+0xc] cell at Helper00403350, len [ebp-0x14], time [ebp-0x10], frame sub 0x11c; CI R57 explicit cell took its own slot [ebp-0x14] pushing len to -0x18/bs to -0x12c, frame 0x120 -- explicit cell did NOT coalesce. Plain par copy live across the Helper calls enregisters ebx like plain str/style, freeing the params home slot to be the cell via &params exactly as addressed in orig, no cell slot; plain str from R57 kept) */
-    int *par = params; // B20R59: par ebx claimant across extraction
-    Helper00403100(amx, par[1], (int *)&params); // B20R59: lea eax,[ebp+0xc] cell
+    volatile int time; /* B20R72: par copy dropped, params direct + time/len decl order (asm time [ebp-0x10], len lea ebp-0x14, bs lea ebp-0x128, frame sub 0x11c, ebx=params, cell lea ebp+0xc in params home slot; CI frame 0x120/bs displaced, funclet 0x4b1650 lost -- plain par copy R59 is the extra home slot below len pushing bs down 4, and len-before-time decl swapped their slots. With &params taken as cell the compiler must keep params itself in ebx across the Helper writes to its home slot to preserve params[2]/params[3] reads after, exactly orig; decl order time then len seats -0x10/-0x14. R57 params-direct was with explicit cell slot, never &params without a par copy) */ /* B20R59: plain par copy + params home slot as cell, explicit cell dropped (asm 47b82e mov edx,[ebp+8] amx, push ebx, 47b832 mov ebx,[ebp+0xc] params, 47b835 mov ecx,[ebx+4], lea eax,[ebp+0xc] cell in params home slot, 47b845 mov ecx,[ebp+0xc] cell reload, 47b872 mov edx,[ebp+0xc] cell at Helper00403350, len [ebp-0x14], time [ebp-0x10], frame sub 0x11c; CI R57 explicit cell took its own slot [ebp-0x14] pushing len to -0x18/bs to -0x12c, frame 0x120 -- explicit cell did NOT coalesce. Plain par copy live across the Helper calls enregisters ebx like plain str/style, freeing the params home slot to be the cell via &params exactly as addressed in orig, no cell slot; plain str from R57 kept) */
+    int len; // B20R72: len slot -0x14 below time
+    Helper00403100(amx, params[1], (int *)&params); // B20R72: ebx=params, ecx=[ebx+4], lea eax,[ebp+0xc] cell
     Helper004031D0((int)params, &len); // B20R59: ecx=cell reload [ebp+0xc]
     char *str; /* B20R57: plain str, esi claimant no home slot */
     /* B20R45: len1 local eliminated, ++len in the alloca
@@ -565,8 +564,8 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
     } else {
         str = 0;
     }
-    time = par[2]; // B20R59: eax=[ebx+8] time via par /* B20R42: style as register claimant, no style slot (asm 47b888 eax=[ebx+8] time, 47b88b ebx=[ebx+0xc] style overwriting params, 47b88e mov [ebp-0x10],eax time slot only, len -0x14) */
-    int style = par[3]; // B20R59: ebx=[ebx+0xc] style overwrites par
+    time = params[2]; // B20R72: eax=[ebx+8] time via ebx params /* B20R42: style as register claimant, no style slot (asm 47b888 eax=[ebx+8] time, 47b88b ebx=[ebx+0xc] style overwriting params, 47b88e mov [ebp-0x10],eax time slot only, len -0x14) */
+    int style = params[3]; // B20R72: ebx=[ebx+0xc] style overwrites params
     str = str ? str : g_004FC400_A41; // B18R14: ternary fallback (orig test/jnz skip)
     unsigned int slen = strlen(str); // B18R13: unsigned slen
     if (!slen) // B20R10: flat early return (orig jnz body on strlen flags, xor eax/jmp epilogue; R5 nested guard obj +1)
@@ -653,10 +652,11 @@ int Func0047B970(void *amx, int *params)
        params stays live in ebx to the send, so temps must
        coalesce into the dead style/time member slots, and
        volatile members give orig reload/restore at Writes. */
-    struct Frame41b { int len; volatile int cell; } fr41;
-    int style41;
-    int time41;
-    int (&tw41)[2] = *(int (*)[2])&style41; /* B20R44: plain tw41 array, direct element access, no volatile/ref aliases (asm frame sub 0x124, time [ebp-0x10]/style [ebp-0x14]/cell lea ebp-0x18/len ebp-0x1c, Write temps lea ebp-0x14/-0x10 coalesced into style/time slots with late restore stores 47ba64/47ba76; CI frame 0x128 cell/len lea -0x1c/-0x20 = one extra slot. R43 volatile array + volatile ref aliases inert: volatile element cannot coalesce with by-value Write32 temp and refs may take a slot, temp takes extra word above fr41. Plain array elements seat deterministically style-0x14/time-0x10 and plain dead slots coalesce with Write temps as orig; values live across bs ctor so still slot-stored) */
+    int time41; /* B20R72: plain locals in orig slot decl order, frame struct + tw41 reference dropped (asm time [ebp-0x10], style [ebp-0x14], cell lea ebp-0x18, len lea ebp-0x1c, bs lea ebp-0x130, frame sub 0x124; obj 401 vs orig 394, bs displaced, funclet 0x4b1670 lost -- tw41 reference/fr41 struct are extra slot claimants above bs and struct members cannot coalesce with by-value Write temps. Plain time/style/cell/len declared in slot order seat -0x10/-0x14/-0x18/-0x1c; time/style live across bs ctor with ebx=params/esi=str/edi=slen so they must slot, dead plain slots coalesce with Write temps late-store as orig 47ba64/47ba76. Prior plain swaps R32/R33 were beside fr41+separate slen, never this full layout with strlen into len) */
+    int style41; // B20R72: style slot -0x14
+    int cell41; // B20R72: cell slot -0x18
+    int len41; // B20R72: len slot -0x1c, strlen reuses it below
+    /* B20R44: plain tw41 array, direct element access, no volatile/ref aliases (asm frame sub 0x124, time [ebp-0x10]/style [ebp-0x14]/cell lea ebp-0x18/len ebp-0x1c, Write temps lea ebp-0x14/-0x10 coalesced into style/time slots with late restore stores 47ba64/47ba76; CI frame 0x128 cell/len lea -0x1c/-0x20 = one extra slot. R43 volatile array + volatile ref aliases inert: volatile element cannot coalesce with by-value Write32 temp and refs may take a slot, temp takes extra word above fr41. Plain array elements seat deterministically style-0x14/time-0x10 and plain dead slots coalesce with Write temps as orig; values live across bs ctor so still slot-stored) */
     /* fr41 declared above style41/time41 */
     /* B20R31: no par copy; params used directly so it stays
        live in ebx until the send mov cx,[ebx+4] (orig), and
@@ -673,8 +673,8 @@ int Func0047B970(void *amx, int *params)
        Inline CSE shape as in 0x4802d5 B20R10F.) */
     if (g_004FC438_A41->m_8 &&
         g_004FC438_A41->m_8->EntryA41((unsigned short)params[1])) {
-    Helper00403100(amx, params[2], (int *)&fr41.cell);
-    Helper004031D0(fr41.cell, (int *)&fr41.len);
+    Helper00403100(amx, params[2], &cell41); // B20R72: lea ebp-0x18
+    Helper004031D0(cell41, &len41); // B20R72: ecx=cell reload, lea ebp-0x1c
     char *str; /* B20R37: plain str/len1, register keyword dropped (CI frame 0x128 vs orig 0x124, cell/len lea ebp-0x1c/-0x20 vs orig -0x18/-0x1c, all other bytes equal: one extra slot above fr41. Asm has no slot for str/len1 -- esi=str, edi=len+1/strlen only, [ebp-0x10] is time. Register locals get a home slot in this EH frame pushing fr41 down 4; plain locals live across calls still enregister esi/edi) */
     /* B20R45: extraction len1 eliminated via ++fr41.len,
        len1 declared at the strlen below (asm frame 0x124,
@@ -687,16 +687,16 @@ int Func0047B970(void *amx, int *params)
        store dead, and the strlen len1 declared late can
        coalesce into the dead cell/len slots) */
     /* B20R48: fr41.len+1 expression, no ++fr41.len (asm 47b9e2 eax=[ebp-0x1c] len, 47b9ec lea edi,[eax+1], alloca rounding from edi, 47ba05 push edi at Helper00403350, len member slot never stored after Helper004031D0; ++fr41.len R45/R46 obj 395 vs orig 394 risks a dead member-slot store since fr41 stays live. R47 dose dropped untested. Plain len+1 CSEs into edi with no store, as orig) */
-    if (fr41.len > 0 && (str = (char *)_alloca(fr41.len + 1)) != 0) {
-        Helper00403350(str, fr41.cell, 0, fr41.len + 1); // B20R48: push edi len+1
+    if (len41 > 0 && (str = (char *)_alloca(len41 + 1)) != 0) { // B20R72: plain len
+        Helper00403350(str, cell41, 0, len41 + 1); // B20R72: edx=cell reload // B20R48: push edi len+1
     } else {
         str = 0;
     }
     // Round 12 (b18): time/style loaded/stored in the
     // fallback shadow (orig test esi, eax=time, ecx=style,
     // stores, jnz skip fallback).
-    tw41[1] = params[3]; // B20R44: time tw41[1] /* B20R42: time assigned first again (asm 47ba18 eax=[ebx+0xc] before 47ba1b ecx=[ebx+0x10]; R40 style-first flipped obj loads 10/0c at +0xaa/+0xad vs orig 0c/10 and did not move slots, so seating is decl-driven, handled by decl swap above) */
-    tw41[0] = params[4]; // B20R44: style tw41[0] // B20R42: style assigned second
+    time41 = params[3]; // B20R72: eax=[ebx+0xc] time slot -0x10 // B20R44: time tw41[1] /* B20R42: time assigned first again (asm 47ba18 eax=[ebx+0xc] before 47ba1b ecx=[ebx+0x10]; R40 style-first flipped obj loads 10/0c at +0xaa/+0xad vs orig 0c/10 and did not move slots, so seating is decl-driven, handled by decl swap above) */
+    style41 = params[4]; // B20R72: ecx=[ebx+0x10] style slot -0x14 // B20R44: style tw41[0] // B20R42: style assigned second
     if (!str) // B19R2: ternary inert (-1); register unsigned slen route
         str = g_004FC400_A41;
     /* B20R36: reuse len1 for strlen (asm: edi=len+1 at
@@ -708,7 +708,7 @@ int Func0047B970(void *amx, int *params)
        local orig has no slot/register distinction for). */
     /* B20R49: strlen reuses dead fr41.len slot, len1 local dropped (asm frame 0x124, cell lea ebp-0x18/len ebp-0x1c, edi=strlen, mov [ebp-0x10],edi, push edi Write2 -- no strlen-local slot; CI frame 0x128 cell/len -0x1c/-0x20 one extra claimant above fr41 through R44-R48) */
     /* B20R46: strlen assigned in the test condition (asm 47ba37 sub eax,edx / 47ba39 mov edi,eax / 47ba3b jz far -- branch reuses strlen sub flags, no test edi,edi; separate decl-init + if(len1) R45 lets obj emit test edi,edi +2, obj +1 net. Assignment-in-condition ties test to the intrinsic result as cnt41 bounds form R39) */
-    if ((fr41.len = strlen(str)) != 0) /* B20R49: strlen into dead len slot */ { // B20R46: jz on sub flags
+    if ((len41 = strlen(str)) != 0) { // B20R72: strlen edi into dead len slot /* B20R49: strlen into dead len slot */ // B20R46: jz on sub flags
     CBitA41 bs;
     // B18R14: revert R13 direct slot Writes (393->381)
     // to by-value temps.
@@ -724,11 +724,11 @@ int Func0047B970(void *amx, int *params)
        takes the extra word above fr41. Self-assign gives the
        volatile reload+late restore, direct &member Write
        needs no temp slot, frame back to 0x124) */
-    Write32A41(&bs, tw41[0]); // B20R44: plain style element /* B20R39: by-value style temp into style slot (asm load edx,[ebp-0x14], push 1/0x20, lea eax,[ebp-0x14] push, lea ecx,bs, state store, late mov [ebp-0x14],edx, call) */
-    Write32A41(&bs, tw41[1]); // B20R44: plain time element // B20R39: by-value time temp into time slot (asm ecx=[ebp-0x10], pushes, lea edx,[ebp-0x10], late store ecx)
-    tw41[1] = fr41.len; // B20R49: edi into time slot // B20R44: len1 into time element // B20R39: len1 into dead time slot (orig mov [ebp-0x10],edi after lea ecx,bs)
-    bs.Write((char *)&tw41[1], 32, 1); // B20R44: direct time element Write // B20R39: direct time slot Write
-    bs.Write2(str, fr41.len); // B20R49: push edi // B20R36: push edi
+    Write32A41(&bs, style41); // B20R72: by-value temp coalesces style slot // B20R44: plain style element /* B20R39: by-value style temp into style slot (asm load edx,[ebp-0x14], push 1/0x20, lea eax,[ebp-0x14] push, lea ecx,bs, state store, late mov [ebp-0x14],edx, call) */
+    Write32A41(&bs, time41); // B20R72: by-value temp coalesces time slot // B20R44: plain time element // B20R39: by-value time temp into time slot (asm ecx=[ebp-0x10], pushes, lea edx,[ebp-0x10], late store ecx)
+    time41 = len41; // B20R72: edi into time slot // B20R49: edi into time slot // B20R44: len1 into time element // B20R39: len1 into dead time slot (orig mov [ebp-0x10],edi after lea ecx,bs)
+    bs.Write((char *)&time41, 32, 1); // B20R72: direct time slot Write // B20R44: direct time element Write // B20R39: direct time slot Write
+    bs.Write2(str, len41); // B20R72: push edi // B20R49: push edi // B20R36: push edi
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE8E8_A41, &bs,
                        (unsigned short)params[1], 3); /* B20R31: orig xor ecx,mov cx,[ebx+4] at send; params live to here */

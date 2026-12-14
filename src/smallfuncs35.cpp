@@ -847,7 +847,19 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                Gm declared uninitialized at player-block
                entry, assigned inside if(m_4), so its
                ebp save shrink-wraps to block entry. */
-            CGameMode35 *gm;
+            /* B20R72: asm evidence: orig push ebp at
+               +0x91 before lea edx,[esp+0x14]/push edx/
+               mov ecx,ebx/call 4876a0, ebp=[esi] loaded
+               after call between test ecx (m_4) and jz;
+               obj first diff +0x91 (plain gm decl at
+               block entry R55, save still sunk past lea).
+               Register gm in this state-first/early-return
+               context untried (register gm dates to R35
+               claimant context): register claimant born
+               at block entry may pin the ebp save ahead
+               of the buf lea while assignment/load stay
+               inside if(m_4) after the call. */
+            register CGameMode35 *gm;
             player->Method004876A0(buf);
             if (m_4) {
                 gm = m_0;
@@ -1153,10 +1165,21 @@ void Func00497890(CArg00497890 *arg)
        lo=edi/hi=bx/pool=esi but folded +8. Combine
        src-pointer struct copy (materializes add eax,8)
        with pool reference bound after bs ctor. */
-    CId35 *src = &arg->m_8;
-    CId35 pid = *src;
-    CBit35 bs;
+    /* B20R72: asm evidence: orig mov eax,arg/push ebx/
+       push esi/add eax,8 (+0x24)/push edi/mov edi,[eax]
+       lo/mov bx,[eax+4] hi before bs ctor, esi=pool
+       loaded after ctor, pair reused V57/V32; obj first
+       diff +0x24 (src-pointer copy + pool ref bound
+       after bs R57, lo first claimant). Pool reference
+       bound BEFORE pid (claimant born first, may seat
+       esi ahead of lo=edi/hi=bx; reference load still
+       materializes at first use after ctor) paired with
+       char*+8 struct copy (materialized add eax,8 in
+       R51 but lo took esi with pool ref bound after bs)
+       is the untried combination. */
     CPlayerPool35 &pool = *g_004FC438_35->m_8;
+    CId35 pid = *(CId35 *)((char *)arg + 8);
+    CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
@@ -2480,7 +2503,17 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
            whose address was taken for erase out-param: store
            through a stack slot blocks the pval==q proof and
            keeps both evals, no new frame slot. */
-        it = str->data(); // B20R59
+        /* B20R72: asm evidence: orig both _Myptr() evals
+           anchored at edi=&buf (cmp ecx,0x10/jc mov eax,
+           edi vs mov ecx,edi, cap CSE'd in ecx, _Ptr
+           reloaded per eval), test eax/jz/sub eax,ecx;
+           obj 201 vs orig 202 with it=data() route +
+           q=dataFrom(bufp) (R59, evals restored +13).
+           Unify first eval to dataFrom(bufp) too: it
+           store through the address-taken it slot still
+           blocks the it==q proof, and identical bufp
+           anchoring may restore the missing byte. */
+        it = str->dataFrom(bufp); // B20R72
         char *q = str->dataFrom(bufp); // B20R58
         unsigned int pos;
         if (it) {

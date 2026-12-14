@@ -1275,7 +1275,8 @@ void CUnk00468540::Process()
                     // the strlen result/add, register e seats
                     // EDI as orig).
                     /* B20R52: plain end pointer, index-form e40b[-1] test/store. Asm: orig lea edi,szTmp/xor ecx,ecx/mov eax,edi/mov cl,[eax-1]/dec eax/cmp cl,0xd/mov [eax],0 peeled strlen; obj 867 vs 863, register e B20R11F regressed +3->+4. Plain e was +3 in deref form; index form on plain end pointer untried and mirrors [eax-1] addressing. */
-                    char *e40b = szTmp + strlen(szTmp);
+                    /* B20R72: end pointer as &szTmp[strlen(szTmp)] address-of-index form, plain e + index test/store kept. Asm: orig lea edi,szTmp/xor ecx,ecx/mov eax,edi/mov cl,[eax-1]/dec eax/cmp cl,0xd/mov [eax],0 peeled strlen, then lea edx,szTmp for atoi; obj 866 vs 863, pointer-add e40b R52 kept +3. &szTmp[len] is the intrinsic's native end-pointer node (only &szTmp[len-1] alias forms tried, +1/+18), may seat EDI=szTmp/EAX=end and drop the extra 3 bytes. */
+                    char *e40b = &szTmp[strlen(szTmp)];
                     if (e40b[-1] == '\r') {
                         e40b[-1] = 0;
                     } else {
@@ -1482,7 +1483,9 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
     /* B20R50: pointer-induction w-expansion loop, plain x15/x2 loads in orig order, single s0+s1+w[i-16]+w[i-7] expression. Asm: orig lea edx,[esp+ecx*4+0x1c] p=&w[i-2], mov eax,[edx-0x34] w[i-15], mov ecx,[edx] w[i-2], s0 into EDI first (mov edi,eax +0xae), s1 into EAX, add edi,eax, add [edx-0x38], add [edx-0x14], store [edx+8], edx+=4, esi countdown dec/jnz. Obj computes s1 first (mov edi,ecx) through every volatile/register/helper dose in i-indexed form; explicit p=&w[14] induction mirrors orig addressing/scheduling. */
     /* B20R51: p derived from i, &w[i-2], not constant &w[14]. Asm: orig lea edx,[esp+ecx*4+0x1c] with ecx=i=16 (p=&w[i-2]), then mov eax,[edx-0x34] x15 first; obj rebased p to w base (lea disp 0x24) and loads x2 first mov ecx,[edx+0x38] at +0xa9, R50 pointer-induction otherwise same size. i-derived p mirrors orig lea/load order. */
     /* B20R52: p back to constant &w[14] with volatile-ordered x15/x2 loads. Asm: orig cmp ecx,0x40/jnc guard, mov esi,0x40, lea edx,[esp+ecx*4+0x1c], mov eax,[edx-0x34] x15 first, mov ecx,[edx] x2; R51 i-derived p dropped the guard/mov esi (mismatch moved to +0x9b lea vs orig jnc), R50 constant p kept guard but loaded x2 first [edx+0x38]. Volatile loads sequence x15 before x2 with identical dword mov encodings. */
-    for (unsigned int *p40b = &w[14]; i < 64; ++i, ++p40b) {
+    /* B20R72: p40b derived from i inside the loop body, i-indexed for kept. Asm: orig cmp ecx,0x40/jnc guard, mov esi,0x40, lea edx,[esp+ecx*4+0x1c] p=&w[i-2], sub esi,ecx countdown, mov eax,[edx-0x34] x15 first; obj mismatch +0xa4 in that lea (constant &w[14] R52 rebases p to w base). R51 derived p in the for-init and lost guard/countdown; body-local &w[i-2] keeps the i guard while strength reduction should form the orig lea/countdown. */
+    for (; i < 64; ++i) {
+        unsigned int *p40b = &w[i - 2];
         register unsigned int x15 = *(volatile unsigned int *)&p40b[-13];
         register unsigned int x2 = *(volatile unsigned int *)&p40b[0];
         p40b[2] = (ROTR40B(x15, 18) ^ ROTR40B(x15, 7) ^
@@ -2218,8 +2221,8 @@ extern double g_d004B2708_40c;   // 10.0
 // to the out slot, fisub that slot; register size
 // R8-R10 and digit-to-size-slot R10 took obj
 // +15 -> +26).
-void Func0046D3A0(char *out, int size, double val, register int width,
-                  int prec, int zeropad) /* B20R53: register width param (mangling unchanged). Asm: orig mov eax,[width] once at pad head, cmp esi,eax, dec eax at pad tail, width=EAX; plain width param decremented in place since B18R10 may reload/store its slot each pad iteration. */
+void Func0046D3A0(char *out, int size, double val, int width,
+                  int prec, int zeropad) /* B20R72: plain width param restored, register w40c copy born at pad head below. Asm: orig mov eax,[esp+0x68] width once, cmp esi,eax, dec eax pad tail, no width slot store; register width param R53 obj 309 vs 317 (-8, load/store pair folded away). A pad-born register copy mirrors the single load + EAX decrement; w copy B18R8 (+15) predates digit-to-out/register p/i/n shape. */
 {
     // Orig keeps val/frac on the x87 stack (fld st0 before
     // each __ftol), digit in the dead out slot, sign/i/p/size
@@ -2305,6 +2308,7 @@ void Func0046D3A0(char *out, int size, double val, register int width,
     // or plain i, obj +15/+26).
     register char *p;
     register int i;
+    register int w40c; /* B20R72: declared here (goto done40c must not cross its init), assigned at pad head */
     // B19R3: p=out before the prec fix, combined
     // with the digit reference (orig eax=prec before
     // sub esp, edi=out loaded before the prec=6
@@ -2362,14 +2366,15 @@ void Func0046D3A0(char *out, int size, double val, register int width,
     // test inside, dec width/size tail; reverse:
     // dec i before the size test, test i tail;
     // merged while conditions R6 kept obj +15).
-    if (i < width) {
+    w40c = width;
+    if (i < w40c) {
         do {
             if (!size)
                 break;
             *p++ = zeropad ? '0' : ' ';
-            width--;
+            w40c--;
             size--;
-        } while (i < width);
+        } while (i < w40c);
     }
     if (i) {
         do {

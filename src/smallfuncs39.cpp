@@ -173,9 +173,23 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         m_8 = maxConnections;
         m_33c = new CRemote00459B40[m_8];
         for (i = 0; i < m_8; i++) {
-            ((char *)m_33c + i * 0xcb8)[0] = 0;
-            ((CRemote00459B40 *)((char *)m_33c + i * 0xcb8))
-                ->m_10.Method0045B180(*(double *)m_c30, m_c38, m_c3a);
+            /* B20R72: upstream array indexing m_33c[i] for both
+               accesses (asm evidence: orig i=EBX, byte offset
+               EDI xor/add 0xcb8, base m_33c reloaded mov
+               EAX,[ESI+0x33c] before byte store [EDI+EAX]=0 and
+               again before lea ECX,[EAX+EDI+0x10] for the
+               Method0045B180 call, fld m_c30/movzx m_c3a/m_c38
+               between; twin (char*)m_33c+i*0xcb8 cast
+               computations are two separate claimant expressions
+               the allocator must strength-reduce independently,
+               competing with zero=EDI born after rep stosd and
+               obj re-xors at thread pushes +0x1e4, first diff
+               jump disp +0x2f. Plain m_33c[i] member access is
+               the upstream remoteSystemList[i] form and gives
+               one indexing induction for offset EDI) */
+            m_33c[i].m_0 = 0;
+            m_33c[i].m_10.Method0045B180(*(double *)m_c30, m_c38,
+                                         m_c3a);
         }
         m_340.Method00462EF0();
     }
@@ -849,8 +863,8 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        push ESI at +0x7 = header-first decl R43/R45
        colored header=EBX/pkt=ESI. Pkt-first was only
        tried without slot locals declared first) */
+    register int header; /* B20R72: header claimant declared before pkt reference (asm evidence: orig push EBX/mov EBX,packet at +0x6, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX with pkt-reference declared first + register header second R50-R54. Header-first decl was tried only with pointer pkt R43/R45, never in reference-pkt context; declaring the longer-lived header claimant first should color header=ESI and pkt=EBX, assignments still in orig order) */
     register CPacket0045C120 &pkt = *packet; /* B20R50: pkt as reference (asm evidence: orig push EBX/mov EBX,packet at +0x6/+0x7, header=ESI mov ESI,EAX; obj push ESI/mov ESI,packet at +0x7 in every pointer decl-order/register/temp dose R33-R49. Reference claimant is a different allocator entity than pointer copy) */
-    register int header; /* B20R54: register header with reference pkt (asm evidence: orig push EBX/mov EBX,packet +0x6, push ESI/push EDI, header=ESI mov ESI,EAX after call; obj push ESI/mov ESI,packet at +0x7 = pkt ESI/header EBX with reference pkt + plain header R50-R52. Both-register was tried only with pointer pkt R37/R43/R45/R46; register header in reference-pkt context is a different claimant pair) */ /* B20R47: header plain, pkt sole register claimant (asm evidence: orig push EBX/mov EBX,packet at +0x6/+0x7, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX in both decl orders with both register R37/R43/R45/R46. Dropping the register hint on the longer-lived header lets register pkt claim EBX first, header takes next callee-saved ESI; pkt-only register was tried R9 only without slot-locals-first decls) */
     pkt.m_1c = 1;
     /* B20R49: header result in a temp, header computed
        after dataBytes (asm evidence: orig push EBX/mov
@@ -2206,8 +2220,8 @@ void CUnk0045DD40::Wrap()
            high stays EDX) */
         __int64 hist = /* B20R53: ping product inline, see above */ (__int64)(*(volatile unsigned int *)&m_2d8 * 2000) +
                        (unsigned int)*(int *)&m_438 +
-                       (t438 >> 32 << 32);
-        hist += 500000; /* B20R59: late high-half store removed with whole assign above; orig high EDX stored mov [ESI+0x43c],EDX after adc, whole assign lets scheduler place it */
+                       (t438 >> 32 << 32) +
+                       500000; /* B20R72: +500000 merged into hist initializer, separate hist+= dropped (asm evidence: orig imul EAX,ping,0x7d0, mov EDI,[ESI+0x438], xor ECX,ECX, add EAX,EDI/adc ECX,EDX, then immediately add EAX,0x7a120/adc ECX,EBX, high store mov [ESI+0x43c],EDX after; obj 406 vs 405 with hist born in initializer then hist+=500000 as separate statement R53-R59, which gives hist a claimant birth between the two adds and can cost a 1B reg copy/reload. Single left-assoc expression keeps both adds in one allocator pass, ping EAX/low EDI/high EDX; combined ping+500000 was tried only as hist+=500000+pingProd R43, not as initializer tail) */
         m_448 = hist;
         /* B20R55: m_440 assigned immediately after m_448, before m_28 copy and zero stores (asm evidence: orig mov [ESI+0x448],EAX/mov [ESI+0x44c],ECX/mov EAX,ECX/mov ECX,[ESI+0x400]/add EDX,0x3d090/adc EAX,EBX/mov [ESI+0x28],ECX -- histEnd computed in EDX:EAX right after hist stores, its stores delayed past zero stores by scheduler; computing hist+250000 only at the late store point after zero stores keeps hist live across them and costs the extra byte at obj 406. Direct assign here, no named histEnd claimant as in R33/R52) */
         m_440 = hist + 250000;

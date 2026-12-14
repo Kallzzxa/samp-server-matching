@@ -2112,13 +2112,28 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        bParam load ahead of the volatile amxArg read.
        Wrapper is local to this function; semantics and
        mangling unchanged. */
+    /* B20R72: wrapper Go as __fastcall with a short dummy
+       in ecx so amx binds edx mechanically (byte mismatch
+       +0x5 frame/prologue: orig mov edx,[ebp+8] / push esi
+       / push edi / mov edi,[ebp+0xc] / mov ecx,[edi+8] /
+       lea eax,[ebp+0xc] / push eax,ecx,edx, obj b-load
+       first into eax/esi; plain static wrapper R59 and
+       volatile-load ordering R52-R55 all inert). Orig seats
+       are exactly a fastcall dummy+amx binding (ecx free
+       for m_8, eax for &bParam, edi=bOld, esi=result), so
+       forcing edx=amx at the wrapper boundary should seat
+       the amx load first and shed the bOld eax detour.
+       Mangling unchanged (local wrapper only). */
     struct CCall004056E0 {
-        static __forceinline void Go(void *a, CUnk004056E0 *b, int *out)
+        static __forceinline void __fastcall Go(short dummy, void *a,
+                                                CUnk004056E0 *b,
+                                                int *out)
         {
             Helper00403100(a, b->m_8, out);
         }
     };
-    CCall004056E0::Go(amxArg, bOld, (int *)&bParam);
+    short dummy;
+    CCall004056E0::Go(dummy, amxArg, bOld, (int *)&bParam);
     Helper004031D0(bParam, &len.m_0);
     if (len.m_0) { /* B20R56: nested if(len) CFG, early return dropped (R55 m8-before-amxArg inert obj145/143 prefix+0x5 obj45 mov eax,[ebp+0xc] vs orig55 mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]). Orig xor esi,esi before first call + len==0 xor eax,eax early epilogue + final mov eax,esi: result zeroed once and returned at single tail, len==0 folded to xor eax -- nested-if shape, not early-return-result; CFG change reseats result=esi/bOld=edi claimants. */
     /* B20R43: cell pointer as a named temp born after
