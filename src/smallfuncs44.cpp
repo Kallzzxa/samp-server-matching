@@ -1232,6 +1232,7 @@ void Func00498340(CRpc44A *arg) /* B20R73: drop register hint on arg (parent mis
         } else {
             f.gamemode->Method0046DE60(pid, f.buf); // B20R10F
         }
+    } /* R85 fix: outer filter-if close dropped by dose */
 }
 
 // ---- 0x00498780 (RPC: request class / spawn flag) ----

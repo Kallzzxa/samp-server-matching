@@ -334,6 +334,7 @@ int Func0047A6B0(void *amx, int *params)
             bs.Write2((char *)&player->m_2fe9, 0x32);
             g_004FC438->Send00493C10(g_sz004BE4EC, &bs,
                                      (unsigned short)params[1], 2);
+            } /* R85 fix: bare-scope close (was misplaced in Func0047A9B0) */
         }
         return 1;
     }
@@ -660,7 +661,6 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
             g_004FC438->Send00493C10(g_sz004BE8C4, &bs,
                                      (unsigned short)params[1], 2);
             return 1;
-            }
         }
     }
     return 0;
