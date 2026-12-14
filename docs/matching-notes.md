@@ -2847,3 +2847,38 @@ Funclets 170/183. matched.txt rebuilt from CI: samp-server
 total **3986/5243 (76.03%, bytes 65.57%)**. Remaining:
 193 (180 units + 13 funclets). Plateau, satuan/round;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 77 (2026-12-14)
+
+96 workers over the whole 180-unit mismatch pool (91ba824;
+167 patch-spec blocks across 46 files applied by the
+coordinator to avoid same-file edit races; sole workers on
+sqlite3.c, smallfuncs41.cpp, big_4587f0.cpp; compile fixes
+f7fc7c8: volatile-double cast in logprintf.cpp, GetAddr
+int** cast in natives_r9_w49.cpp; first CI run 49205361533
+failed host compile on those two). CI success run
+49205752091: **+8 net** (+9/-1). sqlite3VdbeExec 0x43b030
+MATCHED: the last differing byte at +0x4be0 was byte 2 of
+PUSH 0xf088 (SQLITE_CORRUPT_BKPT __LINE__ 61576 vs obj
+61575); isolated SQ_DOSE_VDBEEXEC #line dose shifts __LINE__
++1 for that statement only, sqlite3.c line count unchanged,
+sqlite3_blob_open stays MATCH. Funclet 0x4b1650
+(GameTextForAll) recovered via plain time + plain slen in
+Func0047B810 (twin 0x47b970 form), funclets 0x4b1610/
+0x4b1690 gained round 76 retained. RunUpdateCycle
+0x4587f0: __declspec(align(8)) on the local CBitStreamL
+wrapper forced the orig ebp-anchored 8-aligned frame
+(and esp,-8), crediting 6 of its 7 uncredited funclets
+(0x4b0fc0/0x4b0fcb/0x4b0fd6/0x4b0fec/0x4b1002/0x4b100d;
+0x4b0ff7 still uncredited, 0x4b0fe1 retained) plus
+0x4b1c20 via a RunUpdateCycle window; parent itself still
+mismatched (obj 4806 vs orig 4780). One loss: funclet
+0x4b0e30 (lea ecx,[ebp-0xec] BitStream dtor) lost to TU
+coupling/multiplicity shift, kept given the net gain
+rather than reverting blind among 46 dosed files.
+Funclets 177/183. matched.txt rebuilt from CI:
+samp-server **3555/3740 (95.05%, bytes 554447/652768 =
+84.94%)**, total **3994/5243 (76.18%, bytes 67.86%)**.
+Remaining: 185 (179 units + 6 funclets). samp-npc/
+announce regression check: no losses. Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
