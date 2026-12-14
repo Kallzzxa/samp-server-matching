@@ -2989,3 +2989,35 @@ seh-tail boundary) -- doseable next round. Remaining: 177
 (172 units + 5 funclets). samp-npc/announce regression
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 81 (2026-12-14)
+
+96 workers over the 172-unit mismatch pool (535966e; all 96
+reports received, 229 patch hunks applied across 44 files,
+0 held; compile fixes 0508cd6 broken comment + volatile-load
+casts). CI success run 49215296894 (dffb2ca): byte-match
+summary 3821/4152, funclets 178/183, uncredited still
+0x4b0ff7 + Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8.
+**Correction:** round 80's matched.txt contained 5 phantom
+matches (0x471c40, 0x47d7a0, 0x48adc0, 0x48aeb0, 0x48c070)
+that CI run 49213219290 actually reported MISSING SYM --
+their definitions carry top-level const/ref parameters whose
+VC7.1 mangling (QAX/QBU/RAI/QAI) differs from the units.csv
+rows, so they were never byte-compared. Round 80's true CI
+total was 3558, not 3563. units.csv rows now carry the
+actual mangled symbols so the checker byte-compares them
+(current: 0x471c40 obj 128 vs orig 130; 0x47d7a0 4-byte
+diff at +0x1c; 0x48adc0 obj 240 vs orig 227; 0x48aeb0 obj
+379 vs orig 373; 0x48c070 2-byte diff). Round 81 real gain:
++1 unit 0x47b970 (smallfuncs41, 394B), zero real losses.
+matched.txt rebuilt from CI output: samp-server
+**3559/3740 (95.16%, bytes 555711/652768 = 85.13%)**, total
+**3998/5243 (76.25%, bytes 68.01%)**. Tried and rejected by
+CI byte-compare: RunUpdateCycle drop align(8) on SHA struct
+(obj unchanged 4802 vs orig 4780, 0x4b0ff7 still
+uncredited); amx_Exec top-level const amx param (entry seat
+swap +0x4 persists); Packet_ClientJoin const-reference s2
+scope dose (none of 4 funclets credited). Remaining: 181
+(176 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
