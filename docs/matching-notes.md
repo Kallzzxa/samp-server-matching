@@ -2771,3 +2771,32 @@ matched.txt unchanged: samp-server **3545/3740 (94.79%,
 bytes 534062/652768 = 81.81%)**, total **3984/5243
 (75.99%, bytes 65.48%)**. Remaining: 195. Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 74 (2026-12-14)
+
+28 workers, orig-asm-guided doses over the whole 181-unit
+mismatch pool (1c6a991; amx_Exec /TC fix 65d5cfc + C89
+_rem hoist b9f353e). CI success run 49194362543: zero unit
+gains, -2 funclet credits (167/183): 0x4b0fe1 lost to the
+RunUpdateCycle de-volatile dose (obj 4780->4758, frame
+hypothesis wrong; orig is 7 BitStream + 1 CSha1 EH objects,
+and 0x4b0fe1 was in fact the one credited funclet of the
+series — uncredited RunUpdateCycle funclets are 7, not 8),
+0x4b1650 lost to smallfuncs41 TU coupling (SetPlayerName
+claimant elimination grew obj 530->549, 0x4b1610 still
+uncredited). 0x498340 restored to exact round-51 state did
+not credit 0x4b1c20. All three funclet-parent files reverted
+to round-73 state (6505d1e), CI success run 49194820509
+restores 169/183, zero gains/losses vs matched.txt (unchanged).
+sqlite3VdbeExec dose this time isolated via SQ_DOSE_VDBEEXEC
+define (decl/statement order in OP_OpenRead KEYINFO branch,
+line count unchanged): sqlite3_blob_open stays MATCH, so the
+isolation pattern works; VdbeExec still mismatched, diff moved
+to +0x1417/+0x2219. amx_Exec compiled as C (/TC, register
+pri/index dropped, C89 decl hoists): entry amx/data seat swap
+unchanged (+0x4), C front-end hypothesis inert. matched.txt
+unchanged: samp-server **3545/3740 (94.79%, bytes
+534062/652768 = 81.81%)**, total **3984/5243 (75.99%, bytes
+65.48%)**. Remaining: 195 (181 units + 14 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link step
+not done.
