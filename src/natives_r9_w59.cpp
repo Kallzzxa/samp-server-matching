@@ -151,7 +151,7 @@ extern CNetW59 *g_004FC438;
 // object Get (oid<2000 re-check, id<1000 re-check, index
 // (id+1001)*2000+oid); only a moving object clears bit 0
 // of m_96, writes the objectid and sends the RPC.
-int Func0047EDF0(void *amx, register int * const params) /* B20R87: const-qualified register params. Orig mov edx,[esp+8] params at 0x47edf6, mov ecx,[g] net at 0x47edfa, both before push -1/push handler/push eax SEH sequence at 0x47ee00, then mov eax,[ecx+8] pool; edx=params retained unmodified for mov si,[edx+4] (0x47ee19) and mov di,[edx+8] (0x47ee3b). Obj sinks ecx=[g] past the SEH pushes (+0xa) under register params R37, register-const net R86, const pool R84 and Send-through-net R85; const params never tried here. Write-once edx claimant heading the chain should keep mov ecx,[g] in the prologue gap as in orig. Same values/checks. Confirm: 8b542408 8b0d38c44f00 before 6aff at +0x6; refute: ecx load still after SEH pushes or params spills to a frame slot */
+int Func0047EDF0(void * const amx, register int * const params) /* B20R92: const amx added to register-const params R87 (orig mov edx,[esp+8] params 0x47edf6, mov ecx,[g] net 0x47edfa, both before SEH pushes 0x47ee00, mov eax,[ecx+8] pool, si=[edx+4] cmp 0x3e8, di=[edx+8] cmp 0x7d0, size 292; amx never used in body, plain in every prior form, register-const net R86, explicit check R88/R89, register-const pool R90, register-const objPool R91). Write-once amx formal claimant reseeds entry colouring aiming edx=params and ecx=[g] in the prologue gap as orig. Mangling QAXQAH, units.csv update needed. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx load still sunk. Coordinator dose, worker 429. */ /* B20R87: const-qualified register params. Orig mov edx,[esp+8] params at 0x47edf6, mov ecx,[g] net at 0x47edfa, both before push -1/push handler/push eax SEH sequence at 0x47ee00, then mov eax,[ecx+8] pool; edx=params retained unmodified for mov si,[edx+4] (0x47ee19) and mov di,[edx+8] (0x47ee3b). Obj sinks ecx=[g] past the SEH pushes (+0xa) under register params R37, register-const net R86, const pool R84 and Send-through-net R85; const params never tried here. Write-once edx claimant heading the chain should keep mov ecx,[g] in the prologue gap as in orig. Same values/checks. Confirm: 8b542408 8b0d38c44f00 before 6aff at +0x6; refute: ecx load still after SEH pushes or params spills to a frame slot */
 {
     /* B20R37: register hint on params.  Asm prologue:
        mov eax,fs:0 / mov edx,[esp+8] params / mov
@@ -625,7 +625,7 @@ static __forceinline CObjW59 *GetObjectW59(CObjPoolW59 *pool,
 // locals before the float writes, orig hoists params[4..8]
 // into stack slots), sends to streamed-in players then to
 // the player; returns 0 on every path.
-int Func0047F7E0(void *amx, register int * const params) /* B20R89: const-qualified register params (twin EDF0 R87/F9D0 R86, never here: register params R43 only). Orig 481B: mov edx,[g] net before SEH pushes, mov ecx,[edx+0x14] objPool, mov esi,[esp+0x148] params retained unmodified whole function -- ax=[esi+4]/[esi+8] guards, xor+mov16 Write16 reloads, [esi+0xc..0x20] float hoists, xor edx/mov dx,[esi+8] and xor ecx/mov cx,[esi+8] Send reloads. Write-once esi claimant heads claim order ahead of register-const net/objPool/pool R84-R87, pinning edx net seating in SEH gap. Top-level const/register unmangled, same values/checks. Confirm: 8b1538c44f00 before 6aff, esi=params single load; refute: params spill/reload from frame or net seat swap persists */
+int Func0047F7E0(void *amx, register int *params) /* B20R92: drop const from params, restore PAH mangling. units.csv expects ?Func0047F7E0@@YAHPAXPAH@Z but R89 int-pointer-const mangles QAH, so the unit cannot match at any size; EDF0/F9D0/FAC0 are QAH in units.csv, F7E0 is PAH. Orig esi=params retained unmodified, mov edx,[g] net 0x47f7e6 before SEH pushes, ecx=[edx+0x14] objPool, ax guards and xor+mov16 reloads off esi. Register hint kept (R43 form) under R90 explicit check and R91 Send-through-net layering, never combined with those. Confirm: symbol ?Func0047F7E0@@YAHPAXPAH@Z emitted, 8b1538c44f00 before 6aff, size 481; refute: QAH symbol persists or net/objPool seat swap returns. */ /* B20R89: const-qualified register params (twin EDF0 R87/F9D0 R86, never here: register params R43 only). Orig 481B: mov edx,[g] net before SEH pushes, mov ecx,[edx+0x14] objPool, mov esi,[esp+0x148] params retained unmodified whole function -- ax=[esi+4]/[esi+8] guards, xor+mov16 Write16 reloads, [esi+0xc..0x20] float hoists, xor edx/mov dx,[esi+8] and xor ecx/mov cx,[esi+8] Send reloads. Write-once esi claimant heads claim order ahead of register-const net/objPool/pool R84-R87, pinning edx net seating in SEH gap. Top-level const/register unmangled, same values/checks. Confirm: 8b1538c44f00 before 6aff, esi=params single load; refute: params spill/reload from frame or net seat swap persists */
     /* B20R43: register hint on params. Asm: esi=params
        sole callee-saved claimant, [esi+4]/[esi+8] guard
        and Write16 reloads, [esi+0xc..0x20] float hoists,
@@ -1450,9 +1450,33 @@ int Func0047F9D0(void *amx, register int * const params)
          after success ret, mov al,[esi+8] then lea
          ecx,temp, size 230; refute: dl/eax seating
          or layout unchanged. */
+      /* B20R92: explicit playerid bound check with pool
+         local split from the getter chain (twin EDF0
+         R88/F7E0 R90, never F9D0). Orig a1 eax,[g]
+         0x47f9de, mov ecx,[eax+8] pool 0x47f9ea, mov
+         ax,[esi+4]/cmp ax,0x3e8/jae fail 0x47f9fb,
+         movzx edx,ax, mov eax,[ecx+edx*4+0x25d84]
+         player, test eax/je fail, cl store, ctor, mov
+         al,[esi+8] Write8 lea ecx,temp. Bound cmp has
+         lived only inside inlined GetPlayer behind the
+         fused g-to-m_8 chain through R91 early-return
+         and R90 const-ref Write8; pool local alone was
+         R52/R56 in pre-getter forms. Splitting pool as
+         ecx claimant plus explicit jae check mirrors
+         orig claim order and can reseat Write8 al/ecx
+         (dl/eax through R90); getter re-check CSEs away
+         id proven below 1000, same checks/store/bits,
+         no dtor on fail. Confirm: a1 load, 8b4808,
+         668b4604 663de803 jae before player load, size
+         230, mov al,[esi+8] then lea ecx,temp; refute:
+         duplicate cmp ax, pool spills, or dl/eax
+         seating persists. */
+      register CPlayerPoolW59 *pool = g_004FC438->m_8;
+      if ((unsigned short)params[1] >= 1000) {
+          return 0;
+      }
       register CPlayerW59 *player =
-          g_004FC438->m_8->GetPlayer(
-              (unsigned short)params[1]);
+          pool->GetPlayer((unsigned short)params[1]);
       if (!player) {
           return 0;
       }
@@ -2170,7 +2194,32 @@ valid:
             }
         };
         W16Ref91::Write(&bs, (unsigned int)playerid);
-        bs.Method0044DF40(style);
+        /* B20R92: Write8 via const-reference byte
+           temporary binding (twin F9D0 R90; FAC0 R91
+           dosed only Write16 const-ref, Write8 stayed
+           member by-value uchar overload R38-R91, obj
+           335 vs orig 333). Orig push 1, push 8, lea
+           ecx,[esp+0x14] temp, push ecx, lea ecx,bs,
+           mov [temp],bl at 0x47fb8a-0x47fb97: byte
+           temporary materialised from bl style local
+           into its slot below bs, address claimed in
+           ecx, mirroring Write16 lea eax temp plus
+           dword edi store above. Cast rvalue forces
+           the temporary (style lvalue would bind its
+           home); local struct keeps dose in-function,
+           no TU-shared overload, no mangling change,
+           same byte/order/bits, Sends untouched.
+           Confirm: 6a01 6a08 lea ecx,temp push ecx lea
+           ecx,bs mov [temp],bl, size 333; refute: size
+           stays 335 or temp lea seats in eax. */
+        struct W8Ref92 {
+            static __forceinline void Write(
+                CBitW59 *bs, const unsigned char &v)
+            {
+                bs->Method0044DF40((char *)&v, 8, 1);
+            }
+        };
+        W8Ref92::Write(&bs, (unsigned char)style);
         /* B20R84: second Send id via cast-of-int-cell,
            first keeps typed lvalue. Asm asymmetry:
            SendA40 loads ecx=[g] first then xor edx/

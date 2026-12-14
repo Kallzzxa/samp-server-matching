@@ -892,7 +892,33 @@ fallback: /* B20R47: QPF-failure entry, see above */
        shared store-then-reload tail, so the post-guard
        continuation should duplicate as in orig (+8).
        Same 8-byte BSS object, value and order. */
-    static volatile SPrevTime prev_time[1] = { cur_sec }; /* B20R87: implicit converting-ctor element init (explicit-temp copy-init R76/R83, direct-init R57, aggregate R56, volatile static R86 all merged init/steady tails obj 264 vs orig 272). Orig duplicates fld st0/fld st1/fsubrp/fxch/fstp prev_time on the guard-init path (0x492240) and fld prev_time/fld st1/fsubrp/fxch/fstp prev_time on the steady path (0x49225a). Braced copy-initialisation from the bare double routes through the converting ctor without the explicit SPrevTime(cur_sec) temporary node every array form carried, changing the init-block sequence the cross-jumper keys on, so the post-guard Finish tail should emit in full on both paths (+8). Same value/order; perf branch and TU mates untouched. */ /* R86: volatile static object itself (volatile member/accesses/Finish-qualifier R17/R32/R74/R75/R82, array R83, arrow R85 all merged tails obj 264 vs orig 272); observable static init + volatile this at post-guard Finish blocks init/steady tail cross-jump, duplicating fld/fld st1/fsubrp/fxch/fstp prev_time on both guard paths (+8) */
+    /* B20R92: scalar ctor-static again, array wrapper
+       dropped (R91 dedented the fallback out of the
+       R34 else block, restoring function-scope layout,
+       but prev_time is still the 1-element array added
+       R83 inside that block; every array form R83-R90
+       merged the init/steady x87 tails, obj 264 vs
+       orig 272). Orig prev_time is a plain scalar
+       double at 0x51c058, guard bit1 shared with
+       prev_counter bit0, init tail fld st0/fld st1/
+       fsubrp/fxch/fstp prev_time at 0x492240 and
+       steady fld prev_time/fld st1/fsubrp/fxch/fstp
+       prev_time at 0x49225a duplicated in full. The
+       scalar ctor-static in the pre-else layout is
+       the form that duplicated the tails (B19R12);
+       scalar + dedented fallback + current volatile
+       fastcall functor tail was never combined. An
+       array element-init sequence is a distinct init
+       block VC can sink into the shared store-then-
+       reload tail; a scalar ctor call node sequenced
+       at the declaration should make the post-guard
+       continuation emit in full on both paths (+8 to
+       272). Confirm: obj 272 with both duplicated
+       tails; refute: inert 264 (array wrapper was
+       scope-neutral) or overshoot past 272. Same
+       8-byte BSS object, value and order; perf branch
+       and TU mates untouched. */
+    static volatile SPrevTime prev_time = cur_sec; /* B20R87: implicit converting-ctor element init (explicit-temp copy-init R76/R83, direct-init R57, aggregate R56, volatile static R86 all merged init/steady tails obj 264 vs orig 272). Orig duplicates fld st0/fld st1/fsubrp/fxch/fstp prev_time on the guard-init path (0x492240) and fld prev_time/fld st1/fsubrp/fxch/fstp prev_time on the steady path (0x49225a). Braced copy-initialisation from the bare double routes through the converting ctor without the explicit SPrevTime(cur_sec) temporary node every array form carried, changing the init-block sequence the cross-jumper keys on, so the post-guard Finish tail should emit in full on both paths (+8). Same value/order; perf branch and TU mates untouched. */ /* R86: volatile static object itself (volatile member/accesses/Finish-qualifier R17/R32/R74/R75/R82, array R83, arrow R85 all merged tails obj 264 vs orig 272); observable static init + volatile this at post-guard Finish blocks init/steady tail cross-jump, duplicating fld/fld st1/fsubrp/fxch/fstp prev_time on both guard paths (+8) */
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec
@@ -1153,7 +1179,7 @@ fallback: /* B20R47: QPF-failure entry, see above */
        the init continuation should emit in full
        instead of cross-jumping to the steady tail.
        Same object/value/order. */
-    return (*prev_time)(cur_sec);
+    return prev_time(cur_sec);
 #if 0
     double result = cur_sec - prev_time.Get();
     // B20R4: prev_time store comma-sequenced in the

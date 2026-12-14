@@ -527,7 +527,8 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                esi=p, edi=a-b. Peel copy still lands in
                DL, rotated copy in BL (dl=q[1] preload).
                Semantics identical incl. empty sub. */
-            const char *b = sub;
+            /* B20R92: register hint on inner pointer b (obj 154 vs orig 152, push esi first vs orig push ebx, then ebp/esi/edi delayed past entry test). Orig seats b ecx whole inner loop, preserved across helper calls. Hint series covered ca/c/cb/diff and pre-twin p/sub/q, b itself never hinted, sole unhinted local beside s/sub params. Hinting b completes claimant set in orig seating order, may seat ebx=ca first dropping 2 excess shuffle bytes. Confirm: 152, first push ebx, ecx=b inner loop; refute: inert 154 push esi first, or b claims callee-saved extra push/pop. */
+            register const char *b = sub;
             /* B20R56: index inner, no a pointer (obj 154
                vs orig 152, push esi vs orig ebx; R55 t
                copy inert). Orig inner has ONE advancing

@@ -467,7 +467,8 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                cmp dx,bx at top, edi indexing unchanged.
                Refute: i16 claims a callee-saved reg or
                bottom gains a movzx/copy (+bytes). */
-            unsigned short ii = 0;
+            /* B20R92: register ii in current claimant set (register ii+i16 R80/R81 predates register p/pl/idu + volatile check; orig edi=movzx i index, edx word compares). May pin edi vs p/pl/idu claims. Confirm edi indexing toward 262; refute inert/other callee-saved. Coordinator dose, worker 429. */
+            register unsigned short ii = 0;
             for (;;) {
                 // B18R14: pool reloaded into a loop-local
                 // (orig mov ecx,[esi+8] once per iteration,
@@ -1014,7 +1015,8 @@ void CUnk00495280::Wrap(CPacket35 *packet)
            Confirm: push ebp at +0x91, size stays 274;
            refute: identical first diff. */
         if (player) {
-            register int gm = (int)m_0; /* B20R91: int-typed gm (pointer-typed register/const/for-init/self-assign/condition/scope/return/bufp axes R72-R90 all left lea edx buf ahead of push ebp at +0x91; orig ebp is a raw dword, mov ebp,[esi] sunk past the call, test ebp, mov ecx,ebp for Method0046EB60). Raw-int claimant, cast back only at the call, may change shrink-wrapped ebp save scheduling ahead of the buf lea; value/load point unchanged. Confirm: push ebp at +0x91, size stays 274; refute: identical first diff. */ /* B20R89: plain register gm, const dropped (R88 register-const gm entry-init inert, obj same size lea edx buf ahead of push ebp at +0x91 vs orig push ebp first; const gm R84/R87/R88 all left save sunk, plain register entry-init untried pairing. Mutable claimant live across call may raise shrink-wrapped save priority ahead of lea. Confirm push ebp +0x91 size 274; refute identical diff) */
+            /* B20R92: plain int gm, register dropped (int gm R91 was register; orig push ebp first in player block, lea edx buf after, ebp load sunk past call, obj lea ahead of save, size 274). Plain raw-int may let shrink-wrapped ebp save schedule ahead of buf lea. Confirm push ebp +0x91 size 274; refute identical diff. Coordinator dose, worker 429. */
+            int gm = (int)m_0; /* B20R91: int-typed gm (pointer-typed register/const/for-init/self-assign/condition/scope/return/bufp axes R72-R90 all left lea edx buf ahead of push ebp at +0x91; orig ebp is a raw dword, mov ebp,[esi] sunk past the call, test ebp, mov ecx,ebp for Method0046EB60). Raw-int claimant, cast back only at the call, may change shrink-wrapped ebp save scheduling ahead of the buf lea; value/load point unchanged. Confirm: push ebp at +0x91, size stays 274; refute: identical first diff. */ /* B20R89: plain register gm, const dropped (R88 register-const gm entry-init inert, obj same size lea edx buf ahead of push ebp at +0x91 vs orig push ebp first; const gm R84/R87/R88 all left save sunk, plain register entry-init untried pairing. Mutable claimant live across call may raise shrink-wrapped save priority ahead of lea. Confirm push ebp +0x91 size 274; refute identical diff) */
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
                between test ecx (m_4) and its jz, test ebp,
@@ -1573,18 +1575,8 @@ void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add 
        orig add eax,8 before edi/bx loads (all copy/
        assign/address forms R35-R87 folded +8, 270/273) */
     register char *src89 = (char *)arg; /* B20R90: orig mov eax,arg, push ebx, push esi, add eax,8, push edi, mov edi,[eax] lo, mov bx,[eax+4] hi before bs ctor, esi pool after ctor; obj 270 vs orig 273 add folded into displacements. Copy-init src R76/R82, inline memcpy arg R88, register src plus-8 init R89 folded. Cursor mutation plus-equals 8 forced add in R44 struct-copy context, never paired with intrinsic memcpy under pool-ref-before-pid seating. Two-step cursor born at arg then mutated may materialize add eax,8 ahead of edi/bx loads seating unchanged. Confirm obj 273 add before pair loads; refute folds 270 or lo reseats */
-    src89 += 8;
-    /* B20R91: orig add eax,8 then edi=[eax] lo, bx=[eax+4]
-       hi; single 6-byte memcpy (R88/R90) folded +8 into
-       load displacements (270/273). Split into the two
-       orig loads: 4-byte lo memcpy plus 2-byte hi memcpy
-       at src89+4, so src89 is a value consumed by both
-       intrinsic expansions and the +8 cursor mutation may
-       materialize as add eax,8 ahead of edi/bx loads,
-       pool/pid seating unchanged. Confirm: obj 273, add
-       eax,8 before pair loads. Refute: still folded (270)
-       or pid gains stack stores/reloads at V57/V32. */
-    memcpy(&pid, src89, 4);
+    /* B20R92: orig add eax,8 before edi lo/bx hi loads, obj 270 vs 273, add folded every form R35-R91 incl standalone src89+=8 + split memcpy. Mutation inside lo memcpy arg: mutated src89 is intrinsic source and live for hi memcpy src89+4, may materialize add eax,8 ahead of loads. Confirm 273 add before loads; refute folded 270/lo reseats. */
+    memcpy(&pid, src89 += 8, 4);
     memcpy((char *)&pid + 4, src89 + 4, 2);
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
@@ -2790,8 +2782,9 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                into edi at loop entry. Confirm: obj 243, diff
                at entry, quot lea via edi. Refute: still
                folded (235). */
-            Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &i[m_0], &carry);
+            /* B20R92: orig edi=this-tmp byte-diff at loop entry, quot lea anchored tmp base via edi; obj 235 vs 243, diff folded every quot spelling R35-R91 incl commutative quot R91. Commutative subscript on load side i[tmp.m_0], natural quot restored: index-first load may anchor quot at tmp base, hoist diff. Confirm 243 diff at entry; refute folded 235. */
+            Helper0049B1E0(carry, i[tmp.m_0], divisor,
+                           &m_0[i], &carry);
         }
     } while (--i >= 0); // R85 close guarded do-while
     if (rem) {
@@ -3211,7 +3204,8 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
            align pad. Confirm: obj 202, both pads.
            Refute: still 201 or bound test appears. */
         {
-            for (unsigned int j = 0; j < 100; j++) {
+            /* B20R92: register scan index j (claimants s/bufp/b/ch R86-R91, scan IV never; orig xor eax, 6-byte lea pad scan head 49b670, obj 201 vs 202 pad short). Register IV may restore align pad, pin eax. Confirm 202 both pads; refute inert 201/callee-saved. */
+            for (register unsigned int j = 0; j < 100; j++) {
                 if (tmpObj.m_0[j] != 0) { // R82
                     goto next49b5c0;
                 }
@@ -3255,7 +3249,8 @@ struct CAlloc0049B860 {
        seat that store on the shared ebx zero. Confirm:
        push ebx/xor ebx,ebx, mov [esp+8],ebx, obj 140;
        refute: inert 144. */
-    CAlloc0049B860() throw() { m_0 = 0; } // B20R89: plain inline, body store
+    /* B20R92: allocator ctor zero via init list (body store R89, Tidy R90, default-arg temp R91 leave 144 vs 140, imm-zero rematerialised; init-list untried). Orig xor ebx,ebx, [esp+8]=ebx temp zero first, ebx reused EH state/pos/size. Constructed zero feeding Tidy may seat ebx. Confirm ebx zero first, 140; refute inert 144. */
+    CAlloc0049B860() throw() : m_0(0) {} // B20R92: init-list zero
 };
 
 struct CStr0049B860 {
@@ -3823,7 +3818,7 @@ struct CElemView {
 };
 #pragma pack(pop)
 
-void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
+void CUnk0049D770::Method0049DBB0(unsigned char a1, register const char *name, /* B20R92: register name param (orig edi=name, idx=ebx/this=esi/ebp=element; claimants tried idx/this/e/self/dst/tail R73-R91, name never claimed). Definition-only, unmangled; may seat edi in orig order, perturb prologue. Confirm prefix 53 56 8b f1 8b 9e c1 00 00 00 edi=name; refute unchanged. Coordinator dose, worker 429. */
                                   unsigned char a3, const char *a4,
                                   unsigned char a5, unsigned char a6,
                                   int a7, int a8, unsigned char a9)

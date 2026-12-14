@@ -427,10 +427,14 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
                    overshoot past 333. */ }
                 state = 0; /* R33: orig imm zero store after call */
                 break;
-            case 0:
-                if (count >= max)
-                    Helper004030F0_37A(*(void *volatile *)&amx, 10); /* B20R77: see case 1 */
+            case 0: {
+                int maxVal = max; /* B20R92: case-0 max/amx named temps (orig edx=max slot first, cmp count,edx, eax=amx slot in arm; case-1 loads pinned widthVal/amxVal/paramsVal/fillVal/chVal R87-R91, case-0 temps untried). Pin max load before cmp, amx after branch, toward 333. Confirm that order; refute inert/sunk/growth. */
+                if (count >= maxVal) {
+                    void *amxVal0 = *(void *volatile *)&amx;
+                    Helper004030F0_37A(amxVal0, 10);
+                }
                 break;
+            }
             case -1:
                 Helper0049F565_37A((signed char)ch); /* R33: putchar reloads ch byte slot (orig movsx ecx,byte [ch]; obj -9, B20R30 chInt reuse shed bytes in older +1 shape) */ /* B20R30: putchar takes the live sign-extended chInt instead of reloading the ch byte slot (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i/chInt scoping and hint, switch/loop-tail/test forms, addr temp, flush-store form and state-reset placement; the case -1 argument source was never changed. Orig movsx eax,byte[cells] feeds formatstate from eax, so the putchar arm reusing that eax value drops the byte-slot reload/sign-extend. Semantics identical: ch == (char)chInt and putchar takes the int. */
                 break;
@@ -1335,8 +1339,9 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
         // since: its slot reload should now seat lea
         // eax,[edx+ebx*4] after push count as orig)
         /* B20R42: dst passed directly, d temp dropped (obj 388 vs orig 386, pack reloc +0x146 vs orig +0x145). Orig pack setup: mov eax,count / mov ecx,[dst slot] / push eax / shr ebx,2 / lea eax,[src+ebx*4] / mov edx,done / call -- dst loaded straight from its frame slot into ecx register arg; dst is now a volatile ptrs-struct member (R40) so direct use forces that slot load, and the plain d temp (R34) is an extra claimant costing the byte ahead of the call. Direct dst last tried B20R10 in pre-ptrs shape. Semantics identical. */
+        int countPack = count; /* B20R92: pack count materialised first (orig eax=count slot first setup load, ecx=dst, push eax, shr/lea, edx=done; count inline arg sinks to push; single temp with dst direct untried in current shape). Confirm eax count load first, toward 386; refute inert/growth. */
         int r = Func00405F6037B(&src[(unsigned int)start >> 2], dst,
-                                 done, count); /* B20R48: src,dst,offset,length order */ /* B20R44: branch-local r, eax-only lifetime as orig 00406804 call/test eax; cross-jump should merge the two ternary tails after pop ebx as orig jmp 00406822 */
+                                 done, countPack); /* B20R48: src,dst,offset,length order */ /* B20R44: branch-local r, eax-only lifetime as orig 00406804 call/test eax; cross-jump should merge the two ternary tails after pop ebx as orig jmp 00406822 */
         return r ? Helper004030F037B(amx, r) : count;
     } else {
         int *srcStart = src + params->m_c; /* B20R82: src+start materialised first (orig 0040680f ecx=m_c, edi=count, lea eax,[src+ecx*4], dst slot load last 00406819); fused call args left order unspecified so volatile dst/count could materialise before the lea. Semantics identical. */
@@ -3247,7 +3252,7 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
        374 and volatile-elem 394 shapes, toward orig 386.
        Semantics identical: neither pointer value changes. */
     char *copy = (char *)operator new(0x10); /* R85: plain copy local restored in current register-elem/mutex shape (copy eliminated B20R35 pre-register seats; orig eax=copy held across timeout test, mov [esi],eax 00451aad, then edx=eax strcpy dst 00451b09 with no [esi] reload). Naming copy seats eax through the branch and feeds strcpy directly; semantics identical. */
-    int to = timeout; /* B20R88: named tail timeout local born before elem->m_0 store (orig mov ecx,[esp+0x30] 00451aa4 right after second operator new, test ecx, mov [esi],eax 00451aad, jnz tick arm; zero arm stores ecx itself 00451ab1, tick arm add edx,ecx 00451b02 -- one timeout load feeds test/zero/add and precedes the m_0 store; volatile B20R14/plain B20R49 timeout tried, named short-lived copy at this birth point untried). Pinning the load here should schedule it ahead of the m_0 store and CSE test+add onto ECX. Semantics identical; mangling unchanged. Confirm: single timeout load before [esi] store, size toward 386; refute: inert/extra slot/second reload. */
+    register int to = timeout; /* B20R92: register tail to (plain since R88, test/zero/add via to R90, hitTo R91; orig mov ecx,[timeout]/test/jnz/add edx,ecx one load). May pin ecx seating. Confirm one ecx load toward 386; refute inert/callee-saved. Coordinator dose, worker 429. */ /* B20R88: named tail timeout local born before elem->m_0 store (orig mov ecx,[esp+0x30] 00451aa4 right after second operator new, test ecx, mov [esi],eax 00451aad, jnz tick arm; zero arm stores ecx itself 00451ab1, tick arm add edx,ecx 00451b02 -- one timeout load feeds test/zero/add and precedes the m_0 store; volatile B20R14/plain B20R49 timeout tried, named short-lived copy at this birth point untried). Pinning the load here should schedule it ahead of the m_0 store and CSE test+add onto ECX. Semantics identical; mangling unchanged. Confirm: single timeout load before [esi] store, size toward 386; refute: inert/extra slot/second reload. */
     elem->m_0 = copy;
     if (!to) /* B20R90: tail test and zero store routed through R88 to temp (orig mov ecx,[esp+0x30] 00451aa4, test ecx, mov [esi],eax, jnz tick, zero arm mov [esi+4],ecx, tick add edx,ecx, one load feeds test/zero/add; R88 to fed tick only, test read timeout and zero stored literal 0, volatile/plain timeout and ternary/if-else forms tried). Testing/storing to lets single ecx load serve all three. Confirm single load before m_0 store toward 386; refute inert/second reload. to equals timeout, zero in that arm. */ /* B20R30: tail expiry as if/else mirroring the loop site's shape instead of the B20R12 ternary (obj 381 vs orig 386, -5). Prior axes were register name/i/cur/count, decl order, self/tick slot structs, volatile timeout/mutex/copy and vec elimination/restoration; since B20R12 the two expiry sites have had asymmetric shapes (loop if/else, tail ternary). Orig has code ours lacks at this size delta: the branchy form restores the separate test/store/add sequence at the tail site, growing toward orig. Semantics identical. */
         elem->m_4 = to;

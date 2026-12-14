@@ -134,6 +134,7 @@ int Func00474B30(void *amx, int *params)
 }
 
 // 0x00474b40 (PAWN native: CreateObject)
+#pragma optimize("x", on) /* B20R92: Pentium-Pro scheduling scoped to this unit (mismatched thru R91 register pool; register/enum/int-copy/guard/decl-order forms tried, no optimize pragma ever scoped to this unit or TU). Orig dense interleaved scheduling: sub esp sunk between pool loads, push ebp amid rot stores, push esi/edi amid rot stores, push edx dist before frame store, pool ECX across copies to become this. x scheduling model speaks to push/store interleave. Last function in TU, no following unit affected, no restore needed. Confirm: 221 pushes interleaved amid pos/rot/dist stores; refute: inert, reshuffle, or size moves. */
 int Func00474B40(void *amx, int *params)
 {
     /* B20R57: early-return guard, union declared

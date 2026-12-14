@@ -522,9 +522,10 @@ int Func00471C40(const SAmx00471C40 amx, int *params)
        homes and mangling unchanged; twin untouched.
        Confirm: push ecx at +0x3, size 130. Refute:
        inert at 127, parameter order canonicalised. */
+    /* B20R92: wrapper takes amx by const reference (obj 127 vs orig 130, len coalesces into dead amx home, dropping orig push ecx len slot, lea eax len slot, reload and frame epilogue). Wrapper doses R89-R91 all passed amx by value, outer aggregate home never address-taken, interval ended at GetAddr load freeing slot for len. Const reference makes amx home address-taken at wrapper call, overlapping len reference interval across both helper calls, len should claim own slot via push ecx restoring frame; amx.p still loads after inlining. Confirm: push ecx early, size 130; refute: inert 127 or materialised lea grows function. */
     struct SGet00471C40 {
         static __forceinline int Run(int &len,
-                                      const SAmx00471C40 amx,
+                                      const SAmx00471C40 &amx,
                                       int *p, int *&params)
         {
             Helper00403100(amx.p, p[2], (int *)&params);

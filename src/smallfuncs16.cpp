@@ -2072,7 +2072,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
             break;
         node = node->m_0;
     } while (node && remaining > 0);
-    __int64 endPos = len + offset; /* R84: named tail-sum temp born before stores (orig computes len+offset into ecx/edx first, then reloads p into eax and stores m_20, m_18, m_1c interleaved with pops; R83 only flipped operand order, statement order still stored m_20 before the sum) */
+    register __int64 endPos = len + offset; /* B20R92: register hint on tail-sum temp (obj 233 vs orig 228 through R91 node-decl-first; R83 flipped sum operand order, R84 named plain endPos, register hints tried on remaining/node/rem/off/pos/src/cachedLo/pp/len but never endPos). Orig tail sum into retained pair ecx/edx, then p reloaded eax, stores m_20/m_18/m_1c interleaved pops, xor eax last. Plain endPos may coalesce with dying off pair or slot-home; register claimant born at tail asks seat sum in ecx/edx across p reload/stores without extending off/remaining. Confirm: sum ecx/edx, p eax after, stores interleaved pops, toward 228; refute: inert, new slot, or claims ebp/esi. */ /* R84: named tail-sum temp born before stores (orig computes len+offset into ecx/edx first, then reloads p into eax and stores m_20, m_18, m_1c interleaved with pops; R83 only flipped operand order, statement order still stored m_20 before the sum) */
     p->m_20 = node;
     *(__int64 *)&p->m_18 = endPos;
     return 0;

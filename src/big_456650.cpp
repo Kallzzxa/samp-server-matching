@@ -1470,7 +1470,22 @@ void __stdcall ProcessNetworkPacket(
             rakPeer->Method004538A0(systemAddress, 1);
     queue_raw_packet:
         rakPeer->QueuePacket(packet);
-        return;
+        /* B20R92: drop the explicit return after the shared
+           raw-packet QueuePacket tail (obj 2991 vs orig 2989,
+           +2 pad excess; register/decl/found axes exhausted
+           through R91, raw-tail sharing last varied B18R3).
+           Orig falls through from the QueuePacket call at
+           0x4571dd directly into the epilogue at 0x4571e2
+           with no jmp, the 0x27 branch joining at 0x4571d0;
+           source ends this final branch with return, which
+           may cost a jmp-to-epilogue or alignment pad worth
+           the 2B excess. Removing it mirrors the orig
+           fallthrough; semantics identical as nothing
+           follows but the undefs. Confirm: obj 2989 or
+           byte-match gain at the tail; refute: obj stays
+           2991 (compiler already fell through, epilogue
+           axis inert) or grows (revert). EH scopes and
+           funclets 4b0ea6/4b18db/4b1d10 untouched. */
     }
 #undef buffer
 #undef flag

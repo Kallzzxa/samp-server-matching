@@ -861,7 +861,7 @@ struct CAddrMethod46 {
 // once, xor esi,esi, mov pool slot,esi, eax=[ecx+4],
 // edi=[ecx], cmp edi,esi / cmp eax,esi, add ecx,8
 // addr copy.  Mangling RAU -> PAU (back).
-void Func0049CEA0(CPacket46 *packet)
+void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (orig mov ecx,[ebp+8] once, eax=[ecx+4], edi=[ecx], cmp both vs esi zero, add ecx,8 addr copy, sub esp,0x748, bsIn/bsOut/name/gpci/auth/big at esp+0x58/0x170/0x2a8/0x3b0/0x4b8/0x5c0; volatile packet B18R10 harmful and reverted B19R3, plain ever since, register on data/dataLen/playerId/playerIdInt/pool, separate arrays R88, auth-before-gpci R89, ternary fail R91). Write-once packet claimant reseeds prolog colouring against register dataLen and data, aiming single ecx load with eax length and edi data as orig. Confirm: prolog/frame leas move toward orig at size 1646; refute: inert or extra packet home-slot reload. Mangling QAU, units.csv update needed; packet is never assigned in the body. */
 {
     // Orig zeroes esi and the pool slot before the packet
     // check (xor esi,esi / mov [esp+0x2c],esi / cmp edi,esi),
@@ -2803,7 +2803,8 @@ int Func0049E480(unsigned int ip,
                and no name slot; refute: inert or name
                spills. Same value/order, not mangled. */
             register char *name = pool->GetName46(i);
-            unsigned char nameLen = (unsigned char)strlen(name);
+            register unsigned char nameLen = /* B20R92: register nameLen in the c/d loops (orig 1957; nameLen was always plain while register went to buf/ptr/players/i/poolI/passLen/cmdLen and name R91). Orig homes nameLen in edx/cl in both loops with no slot: movzx edx,cl at 0x49e829 c and 0x49e94e d, mov byte [ebp],cl, rep-movs memcpy count from edx, add ebp,edx. A plain nameLen competes for a frame slot beside pool. Confirm: movzx edx,cl home retained, no nameLen slot, size toward 1957; refute: inert or nameLen spills. Same value/order, not mangled. */
+                (unsigned char)strlen(name);
             *ptr++ = nameLen;
             memcpy(ptr, name, nameLen);
             ptr += nameLen;
@@ -2864,7 +2865,8 @@ int Func0049E480(unsigned int ip,
                 continue;
             *ptr++ = (char)i;
             register char *name = pool->GetName46(i); /* B20R91: see c loop, orig mov esi,eax at 0x49e93e */
-            unsigned char nameLen = (unsigned char)strlen(name);
+            register unsigned char nameLen = /* B20R92: see c loop, orig movzx edx,cl at 0x49e94e */
+                (unsigned char)strlen(name);
             *ptr++ = nameLen;
             memcpy(ptr, name, nameLen);
             ptr += nameLen;

@@ -1466,9 +1466,11 @@ void CUnk0045D840::Wrap()
                 (unsigned char *)e + 0xd0;
             do {
                 q.Method0044E2A0(pp);
+                /* B20R92: bottom limit loaded into named lim before i/pp increments (orig 251: mov eax,[esi+4] at 0x45d8ee BEFORE inc edi/add ebx,4, then inc eax/cmp edi,eax/jl; guard cnt doses R87-R91 cover entry count only, bottom test kept field expression i<e->m_4+1 evaluated after increments in every form). Birthing lim here mirrors orig load-before-increment succession and gives eax limit claimant distinct from edx guard cnt. Confirm: mov eax,[esi+4] ahead of inc edi/add ebx,4, size toward 251; refute: load sinks after increments or inert. Semantics identical, m_4 unchanged by increments. */
+                int lim = e->m_4;
                 i++;
                 pp += 4;
-            } while (i < e->m_4 + 1);
+            } while (i < lim + 1);
             cap = q.m_c;
             head = q.m_4;
         } }
@@ -2383,7 +2385,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     ctx.Method0044E170(src + 1, (*o = n) + pad + 1);
     {
         unsigned char h = (unsigned char)ctx.m_8;
-        h = (unsigned char)(h ^ (h << 4)); /* R82 w54: twin single-h form */
+        h ^= (unsigned char)(h << 4); /* B20R92: compound xor-assign h form (orig 254: mov al,[ctx.m_8]/mov cl,al/shl cl,4/xor cl,al/cmp cl,hdr slot; R82 single-h cast-assign form kept through R83-R91 tail/claimant doses, compound form never tried). Orig shifted copy lives in cl and xors back into cl against retained al, as compound assignment on byte claimant suggests; cast-assign presents full promoted expression value that may seat differently. Confirm: mov cl,al/shl cl,4/xor cl,al/cmp cl,slot, size toward 254; refute: inert or h reseats. Semantics identical byte xor. */
         if (h != hdr) {
             return 0;
         }

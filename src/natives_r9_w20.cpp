@@ -88,7 +88,7 @@ int Func00473280(void *amx, int *params)
    the sunk sub/push/add-esp scheduling. Refute:
    inert or reshuffle; following units restored
    to defaults either way. */
-#pragma optimize("x", on)
+#pragma optimize("xa", on) /* B20R92: add assume-no-aliasing a to R91 optimize x (x alone mismatched; source axes and x scheduling alone tried, aliasing model never varied). Orig keeps veh ESI across GetAddr call, loads veh fields after, reloads volatile cell per arm, interleaves sub esp/push esi/add esp amid pool loads/tests/float compare. a frees pool/veh/params loads from assumed aliasing with cell out-store and GetAddr call, scheduling freedom interleaves need; volatile reloads unaffected. Restore unchanged. Confirm: 237 sunk scheduling per-arm reloads; refute: inert, reshuffle, or size moves. */
 int Func004732A0(void *amx, int *params)
 {
     // R9 fix2: early-return pool guard + nested-positive

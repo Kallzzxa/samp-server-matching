@@ -351,7 +351,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                 /* R78: upstream SzFree/SzAlloc form --
                    aa70 void, aab0 two-arg (orig ecx=total,
                    edx=alloc, eax ignored), no alloc2 home. */
-                register CAlloc424 *alloc2 = alloc; /* R86 register late alloc copy: orig ebx=[alloc slot] 0x48abfd held across aa70 only to feed edx for aab0, alloc slot-reloaded 0x48ac31 for fail; plain R80 copy lets VC seat fifth callee-saved home (376, push ebp first) */
+                CAlloc424 *alloc2 = alloc; /* B20R92: plain alloc2, register hint dropped (last register hint in the function after R90 plain total and R91 plain historySize; register alloc2 R86 predates the R87 split aab0-fail exit where alloc2 now also feeds the aa90 fail tail, R88 asm-order pool accumulation and R89 in-place hashSizeSum; plain alloc2 last judged R80 pre-split-exit). Orig alloc2 is ebx=[alloc slot] at 0x48abfd, eax=ebx for aa70, edx=ebx for aab0, push ebx at the 0x48ac35 fail tail -- the same ebx seat alloc/m_44/history used, one of only four callee-saved regs (edi dictSize/total, ebp a4/hashBytes, esi p, ebx alloc/history/alloc2), obj 376 vs orig 374 push ebp first vs orig push edi=dictSize. The hint may claim alloc2 a distinct callee-saved seat in allocator order instead of coalescing into ebx, behind the extra push/pop +2. Confirm: 374 push edi first, ebx alloc copy held across both calls and the fail tail; refute: still 376/push ebp (extra seat elsewhere, register hints now exhausted) or alloc2 slots/reloads per call. */
                 Helper0048AA70_424(alloc2, p);
                 EU424(p, 0x460) = total;
                 EU424(p, 0x24) = (unsigned int)(unsigned long)
@@ -738,9 +738,10 @@ __declspec(noinline) unsigned int *Func0048AEB0(
            cyclic-delta+mask in opposite order, which
            can seat the mask/difference in the wrong
            register and reschedule the son reload). */
-        cyclicPos = (cyclicBufferPos < delta ?
+        unsigned int cyclic = *(volatile unsigned int *)&cyclicBufferPos; /* B20R92: one volatile slot reload of cyclicBufferPos per iteration into a plain local (orig mov edi,[cyclicBufferPos slot] at loop head 0x48af0b, edi reused for cmp edi,edx at 0x48af20 and add esi,edi at 0x48af2c, edi then overwritten by cur/distances traffic; entry load mov edi,[slot] 0x48aec3 for the ptr0 lea stays the plain param read). cyclicBufferPos and cyclicBufferSize are the only plain params left after R87-R91 volatile matchMinLen/newMatchPos/oldMatchPos/len-spills/pos; plain cyclicBufferPos read every iteration can claim a callee-saved seat across the loop and delete the head reload. Volatile on the parameter itself would force two slot loads per iteration since the expression reads it for both the compare and the add, where orig loads once -- the local copy is the orig shape. Volatile cyclicBufferPos last judged Batch 18 R8 on the old skeleton; twin 0x48b030 dosed it at its R91. Confirm: single mov edi,[cyclicBufferPos slot] at the loop head feeding cmp/add, size toward orig 373; refute: inert (already slot-reloaded once under pressure) or address-taken param grows the frame/pins a home and overshoots. */
+        cyclicPos = (cyclic < delta ?
                      cyclicBufferSize : 0) - delta +
-                    cyclicBufferPos;
+                    cyclic;
         pair = son + (cyclicPos << 1);
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
@@ -950,7 +951,7 @@ __declspec(noinline) void Func0048B030(
        unmangled, row unchanged) */
     volatile unsigned int lenLimit, volatile unsigned int matchPos, /* B20R89: volatile matchPos param (R88 volatile lenLimit, R87 volatile son, R86 volatile cur; matchPos remaining plain param read in delta computations, orig slot-resident params with reloads; top-level volatile unmangled, may restore slot reload traffic toward orig 301. Confirm size toward 301; refute inert/overshoot) */
     /* R86: volatile cur param (asm cur never register-resident: reloads 0x48b092/b0b3/b0f7; plain cur competes for callee-saved seat; volatile here only lenLimit/pos/cutValue/B18 set; twin aeb0 got volatile cur R85. Mangling PBE->RBE) */
-    unsigned int pos, const unsigned char * volatile cur,
+    volatile unsigned int pos, const unsigned char * volatile cur, /* B20R92: volatile pos parameter, last plain parameter (R86-R91 volatile cur/son/lenLimit/matchPos/cyclicBufferSize/cyclicBufferPos; twin 0x48aeb0 volatile pos R91. Orig pos never callee-saved resident: mov eax,[pos slot] 0x48b04e for entry delta sub eax,ebp, mov eax,[pos slot] 0x48b12e for tail delta recompute, eax clobbered by len traffic between. Plain pos read at entry and every tail can claim a callee-saved seat across the loop and delete the tail slot reload. Volatile pos last judged Batch 18 R9 on the old skeleton, untried on the current all-volatile shape. Confirm: entry and tail slot loads into eax, size toward orig 301; refute: inert, already slot-reloaded under pressure, or overshoot from a duplicate reload) */
     /* B20R91: volatile cyclicBufferPos parameter
        (asm cyclicBufferPos is never callee-saved
        resident: mov ecx,[cyclicBufferPos slot] at
@@ -1435,7 +1436,7 @@ unsigned int Func0048B210(CMf424 *p, register unsigned int *distances) /* B20R89
     // B18R13: register dist (orig ebx=distances kept
     // for both stores and the lea at the GetMatches
     // call; plain dist spilled/reloaded, -2 bytes).
-    unsigned int *dist; /* B20R4 plain */
+    register unsigned int *dist; /* B20R92: register dist local (plain since B20R4; R89 hinted the distances parameter, but it dies at the dist copy, so the hint never reaches the long-lived value. Orig mov ebx,[distances slot] 0x48b281, ebx=dist held across matchPos spill, count zeroing and the pp loop, used for both dist stores 0x48b2d9, lea eax,[ebx+ebp*4] 0x48b342 and sub edi,ebx 0x48b370. Twins 0x48b3a0 R85 and 0x48b560 R87 carry register dist; here last present B18R13 on the old shape, untried with R88 lenLimitReg, R90 c2shift, R91 const end. Confirm: ebx=dist from 0x48b281-equivalent through the result sub, size toward orig 396; refute: inert, ebx already seated by live range, or frame grows) */
     unsigned int *hash; /* R81: declared here, loaded in hash block below */
     // Batch 17 R7: hashMask local loaded after cur, pos
     // after the hash (orig ebx=m_2c before the crc load,
@@ -1947,7 +1948,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     unsigned int hash3Value;
     volatile unsigned int matchPos;
     unsigned int delta2;
-    unsigned int pos;
+    register unsigned int pos; /* B20R92: register pos, twin 0x48b560 R91 form (orig mov edi,[esi+4] at 0x48b3e5, edi=pos held across hash2 mask/spill, final hash xor/and, delta2/delta3 subs and all three hash stores, then edi reused as count xor edi,edi at 0x48b44a; plain pos in every prior form of this unit, register hints went to count R91/hash R89/dist R85. With count already register, pos and count are sequential claimants for the same edi home, pos dying at the hash stores exactly where count is born. Confirm: edi=pos from the m_4 load through the hash stores with no extra frame slot, size toward orig 446; refute: inert (edi already seated by live range) or frame grows past 0x10. Same values/order, mangling unchanged) */
     unsigned int delta3;
     /* B20R91: register count (orig xor edi,edi
        count at 0x48b44a, mov edi,eax count=len at
@@ -2495,8 +2496,14 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
            the fifth frame slot behind the +1). */
         {
             unsigned char *end = cur + lenLimitReg; /* B20R59: lea ecx,[ebx+edx] */
-            while (pp != end && pp[negDelta] == *pp)
-                ++pp;
+            /* B20R92: guarded do-while pp loop, twin 0x48b3a0 R90 form (orig cmp eax,ecx / jz 0x48b684 entry guard at 0x48b669, loop head mov ebx,[esp+0x1c] negDelta reload / mov bl,[eax+ebx] / cmp bl,[eax] / jnz exit at 0x48b670-0x48b679, then inc eax / cmp eax,ecx / jnz loop at 0x48b67b -- end test only at entry and after inc, never at the loop head; the while form here since R38 puts the end test in the head condition. Register pos R91, register p R90 and const hash R89 all kept; loop-condition shape itself never dosed in this unit. Confirm: entry-guard jz plus head without end cmp, size toward orig 425; refute: inert or frame grows past 0x10. Same values/order, mangling unchanged) */
+            if (pp != end) {
+                do {
+                    if (pp[negDelta] != *pp)
+                        break;
+                    pp++;
+                } while (pp != end);
+            }
         }
         len = (unsigned int)(pp - cur);
         dist[count - 2] = len;

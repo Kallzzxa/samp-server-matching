@@ -1730,7 +1730,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
         ((CRpcFn38 *)data)->m_4(&rpc);
         return 1;
     }
-    int diff = bs.m_0 - bs.m_8;
+    /* B20R92: register diff (plain every dose; claimants idx/onStack/self/buf/lenCopy/data R43-R91, diff never; orig diff test, (diff+7)>>3 feeds alloca/heap). May seat caller-saved across branch, no frame/EH change. Confirm diff reg-held through shift/alloca; refute inert/callee-saved/slot. Coordinator dose, worker 429. */
+    register int diff = bs.m_0 - bs.m_8;
     if (!diff)
         return 0;
     diff = (diff + 7) >> 3;
@@ -1962,7 +1963,9 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                 f.count++;
             }
         } while (++f.idx < m_8);
-        if (!f.count)
+        /* B20R92: scan-end count register local (771 vs 772; orig mov eax,[ebp-0x14]/test eax 5B, plain folds cmp dword 4B; scan count test never claimed). POD local dies at test, no frame/EH change. Confirm 772 mov/test; refute 771 folded/ecx. */
+        register unsigned int cnt = f.count;
+        if (!cnt)
             return 0;
     }
     for (i = 0; i < f.count; i++) {
@@ -2366,7 +2369,8 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
            stayed mismatched either way. m_8==0 still
            returns 0 via the !f.count check below. */
         for (unsigned int j = 0; j < m_8; j++) {
-            if (m_33c[j].m_0 &&
+            /* B20R92: scan m_0 test volatile view (obj ~705 vs 731; orig mov cl,[eax+ebx]/test cl,cl load+test 5B, plain can fold cmp byte 4B; scan test never claimed, other tests R88/R89). No new local/EH/frame. Confirm +1 mov cl/test, ebx walk kept; refute cmp byte remains/imul appears. */
+            if (*(volatile unsigned char *)&m_33c[j].m_0 &&
                 m_33c[j].m_1.NotEqual(&id)) {
                 f.indices[f.count] = j;
                 f.count++;
@@ -2796,8 +2800,9 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        no frame/EH/layout change. Confirm: obj 570
        inc al/mov bl,al; refute: stays 569 inc eax or
        grows with movzx/and). */
-    register int len = (unsigned char)strlen(f.name);
-    len = (unsigned char)(len + 1);
+    /* B20R92: len via f.c scratch byte (569 vs 570 inc eax vs inc al; every len form R46-R91 kept inc eax, f.c itself never len storage). Byte store strlen+1 makes only al observable, may narrow inc al, forward bl, slot dead at f.c=0xc. Same decl position, no frame/EH change. Confirm 570 inc al/mov bl,al; refute 569/growth. */
+    f.c = (unsigned char)(strlen(f.name) + 1);
+    register unsigned char len = f.c;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
@@ -3324,7 +3329,8 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                     CRakBase38 *, int, CBit38 *, int, int,
                     int, CId38, unsigned char);
             };
-            register CVt38 *vt = *(CVt38 **)self;
+            /* B20R92: plain vt, register dropped (orig vtable eax across pushes, call [eax+0x30] 45634e, orig 367; register vt since R87 kept R88/R89/R91, plain untried). Claimant can only seat callee-saved vs orig eax; plain should color eax, no frame/EH change. Confirm mov eax,[esi] call [eax+0x30] toward 367; refute ebx/edi/frame grows/inert. */
+            CVt38 *vt = *(CVt38 **)self;
             /* B20R91: plain id argument in fake-vtable eq
                call, explicit CId38(id) copy-temp dropped
                (orig eq arm mov edx,[id] 456323, mov
@@ -3611,7 +3617,8 @@ void *CRak38::Method00457CA0()
     void *volatile p;
     register void *packet;
     unsigned int i;
-    register CQueue38 *queue;
+    /* B20R92: plain queue, register dropped (plain list R91 kept; register queue since early drain, plain in mixed do-while untried; orig lea ebp queue/lea ebx list, two Head sites, obj 350 merged vs 362). Dropping claimant may stop Head merge, VC can seat ebp. No frame/EH change. Confirm 362 two Head; refute 350 merged. Coordinator dose, worker 429. */
+    CQueue38 *queue;
     /* R79: dead register list claimant removed (R78
        member-addressed drain left list=&m_dd0 unused;
        a dead register decl before the V10 check can
@@ -4038,7 +4045,7 @@ struct CKeyObj53 {
     ~CKeyObj53() { *(unsigned char *)((char *)this + 0x80) = 0; }
 };
 
-void CRak38::Method004583F0(CRemote38 * const remote, register char *packet) /* B20R91: register packet param (plain in every dose; const remote R89 kept, obj 1023 vs orig 1024 lea-esp pad short before XOR loop head 458700). Orig packet is the ebx range: loaded 4584c7, id/in/guard base, XOR loop mov cl,[ebx+eax+1], inc ebx 45874b for payload; remote is ebp. A register claimant on packet itself was never tried (j/random/buf/id/decl-placement and const-remote axes only) and may reseed frame/regalloc for the 7-byte lea esp,[esp] pad at 4586f9. Definition-only, top-level register unmangled, no decl reorder/frame/EH change. Confirm: obj 1024 with pad; refute: inert 1023. */ /* B20R89: top-level const remote param (plain in every dose; preincrement j R88 kept, obj 1023 vs orig 1024 lea-esp pad short). Orig remote ebx range whole function, write-once; const home reseeds frame/regalloc for pad byte, mangling unchanged. Confirm 1024 pad; refute 1023. Coordinator dose, worker 429. */
+void CRak38::Method004583F0(register CRemote38 * const remote, register char *packet) /* B20R92: register remote param (1023 vs 1024 lea-esp pad short before XOR loop 458700; const remote R89, register packet R91 inert, register remote never). Orig remote ebp whole-function, packet ebx; claim may reseed alignment pad 4586f9. Definition-only, no frame/EH/new local. Confirm 1024 pad ebp/ebx; refute inert 1023 param claimants exhausted. */ /* B20R91: register packet param (plain in every dose; const remote R89 kept, obj 1023 vs orig 1024 lea-esp pad short before XOR loop head 458700). Orig packet is the ebx range: loaded 4584c7, id/in/guard base, XOR loop mov cl,[ebx+eax+1], inc ebx 45874b for payload; remote is ebp. A register claimant on packet itself was never tried (j/random/buf/id/decl-placement and const-remote axes only) and may reseed frame/regalloc for the 7-byte lea esp,[esp] pad at 4586f9. Definition-only, top-level register unmangled, no decl reorder/frame/EH change. Confirm: obj 1024 with pad; refute: inert 1023. */ /* B20R89: top-level const remote param (plain in every dose; preincrement j R88 kept, obj 1023 vs orig 1024 lea-esp pad short). Orig remote ebx range whole function, write-once; const home reseeds frame/regalloc for pad byte, mangling unchanged. Confirm 1024 pad; refute 1023. Coordinator dose, worker 429. */
 {
     // B20R10F: register j declared at the top, bound
     // back to j < 16 below (j != 16 B20R10 regressed

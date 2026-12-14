@@ -485,11 +485,43 @@ typedef CUnk00462950 CShaL; /* B20R85: alias, not derived (see _padL above) */
    the axis and pointing at scalar-area size below the
    block next. Semantics, EH state 5, dtor identity
    unchanged. */
+/* B20R92: cipher member back above sha in construction
+   order, sha offset +0x50 -> +0x30, on the de-aligned
+   aggregate. This is the one untested cell: R88 orig
+   member order (decrypted/keystream/sha/cipher) was
+   only measured with align(8) on the aggregate, R90
+   moved cipher below sha still under align(8), and
+   R91 dropped the aggregate align(8) but kept the
+   R90 order. Orig low frame is exact member packing
+   of the R88 order at base esp+0x70: decrypted
+   esp+0x70, keystream esp+0x80, sha esp+0xa0 (ctor
+   0x459590, dtor 0x45975d, funclet 0x4b0ff7 lea ecx,
+   [ebp-0x890]), cipher esp+0x158, Huffman bs
+   esp+0x178, sizeof still 0x108. Current R90/R91
+   order cannot reproduce that layout at any base:
+   base esp+0x70 puts sha at esp+0xc0 and cipher at
+   esp+0x90; base esp+0x50 seats sha at esp+0xa0 but
+   decrypted/keystream/cipher at esp+0x50/0x60/0x80,
+   so the Wrap/XOR addressing never matches orig.
+   Restoring construction order decrypted, keystream,
+   sha, cipher on the plain aggregate makes every
+   member offset orig-exact if the block base anchors
+   at esp+0x70 under the Huffman bs. Confirm: funclet
+   0x4b0ff7 credits (lea ecx,[ebp-0x890], jmp
+   ~CUnk00462950), sha ctor/dtor lea ecx,[esp+0xa0],
+   cipher lea edi,[esp+0x158], 7 bs funclets retained,
+   obj size toward 4780 from 4802. Refute: obj inert
+   at 4802 with sha still off ebp-0x890, killing
+   member order plus aggregate alignment jointly and
+   pointing at scalar-area size below the block.
+   Semantics identical: all accesses are member
+   accesses, buffers stay distinct, EH state 5 and
+   implicit-dtor identity unchanged. */
 struct CShaBlockL {
     char decrypted[16];
     char keystream[32];
-    char cipher[32];
     CShaL sha;
+    char cipher[32];
 };
 
 // ---- RSA key object (RakPeer + 0xc3c) ----

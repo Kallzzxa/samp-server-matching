@@ -678,7 +678,27 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
     persists (front end canonicalizes to list order, inert)
     or index/retval claim a callee-saved seat and cascade,
     then revert. Semantics identical. */
-    cell *retval;
+    register cell *retval; /* B20R92: register hint on the retval
+    parameter (register-claimant completeness axis; K&R form R85,
+    alias first/last/plain R86/R88/R89, param-home checks R87,
+    K&R declaration order R90 and grouped data+code declarator
+    R91 all left the +0x4 seat swap: orig 0x401c94 push edi /
+    0x401c95 mov edi,[esp+0x3c] amx=EDI, data=ESI claimed
+    0x401cd4 push esi / 0x401cd5 mov esi,[eax+0x10] dat; obj
+    amx=ESI, data=EDI). Every other claimant has had its
+    register/plain storage class toggled and measured (amx,
+    data, cip, pri, index, alias); retval is the only parameter
+    never hinted. It spans the whole function but is used only
+    at the HALT tail, so the hint inserts a low-benefit claimant
+    into the register-priority ordering the C allocator colours
+    from, which may rotate amx/data to orig EDI/ESI, size-neutral
+    (esi/edi equal length), locals and frame slots untouched.
+    Confirm: entry push edi, amx=EDI, data=ESI, size unchanged;
+    refute: swap persists (hint ignored for a low-use claimant,
+    inert), or retval itself wins a callee-saved seat (extra
+    push/pop plus HALT reload, cascade), then revert.
+    Semantics identical: retval unwritten, its address never
+    taken. */
     AMX *amx_;
 {
     /* Declaration order is chosen to mirror the original frame

@@ -2148,8 +2148,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                Confirm: size drops toward 4548. Refute: inert
                at 4552, meaning VC already folded the volatile
                price traffic into the same slot shape. */
-            matchPrice = *(volatile unsigned int *)&matchPrice +
-                         GetPrice(p, EW(p, 0x32588 + state * 2));
+            /* B20R92: drop the R53 volatile matchPrice read, now that R91 made matchPrice itself the claimant (obj 4552 vs orig 4548, +4; R87-R91 guard/const/claimant flips inert). Orig 0x48d574-0x48d58c reloads matchPrice from slot [esp+0x58], adds the IsRep price and stores back to the same slot, then folds it as a memory operand at 0x48d648 -- the plain upstream += form, with the slot traffic arising naturally because the value must be homed for the len loop. The volatile read was dosed in R53 when the result went to the volatile price local; kept through R91 it forces an explicit reload-plus-store pair on top of that homing. Plain += lets VC emit the single slot add/reload orig shows, expected -3..-6 bracketing 4548. Confirm: size drops to 4546-4549. Refute: inert at 4552, meaning VC already folded the volatile read into the same slot shape and the +4 is elsewhere. Semantics identical; GetPrice has no side effects. */
+            matchPrice += GetPrice(p, EW(p, 0x32588 + state * 2));
             EXTEND_OPTIMUM(cur + lenMain);
             /* B19R14: newLen volatile reads trimmed to
              * the len-init read only (R12 three volatile
