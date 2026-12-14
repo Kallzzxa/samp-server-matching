@@ -1351,7 +1351,7 @@ void Func0049CEA0(CPacket46 *packet)
     // instead; the named register copy is the
     // claimant for the edi home. small.pool slot
     // store above kept (orig slot + union out).
-    register CPool46 *pool = small.pool; // B20R5
+    register CPool46 *pool = (CPool46 *)small.pool; // B20R5, B20R72 cast for volatile member
     if (pool->Get46(playerId)) {
         Helper00491FA0_46("Player slot (%u) is taken. Kicking %s.",
                           playerIdInt,
