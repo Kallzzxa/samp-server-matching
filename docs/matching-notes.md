@@ -3221,3 +3221,36 @@ doses; natives register-const params. Remaining: 180
 (175 units + 5 funclets). samp-npc/announce regression
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 88 (2026-12-14)
+
+96 workers (8 file-partitioned coordinators x 12) over the
+whole 175-unit mismatch pool (b493eea; all 175 units dosed,
+0 skipped, 210 B20R88 dose comments across 45 files, no
+mangling changes). First CI run 49310015124 failed compile:
+`void*/` inside two smallfuncs10.cpp dose comments closed
+the comments early, and a volatile char* init in
+smallfuncs40.cpp lost qualifiers; both fixed in 8f24685.
+Final CI success run 49310499020: byte-match summary
+3822/4152 (same as round 87), funclets 178/183, uncredited
+still 0x4b0ff7 + Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8;
+CI MATCH set identical to matched.txt -- zero gains, zero
+losses. matched.txt unchanged: samp-server **3560/3740
+(95.19%, bytes 556028/652768 = 85.18%)**, total **3999/5243
+(76.27%, bytes 68.05%)**. Tried and rejected by CI
+byte-compare: RunUpdateCycle rel-local removal (obj
+4802->4777 vs orig 4780, overshoot -3) + CShaBlockL
+aggregate EH local (0x4b0ff7 still uncredited);
+Packet_ClientJoin CFrame46s gap member dropped, name/gpci/
+auth as separate arrays + addr-arg swap (obj 1665 vs orig
+1646, none of 4 funclets credited); amx_Exec register-alias
+decl moved last (obj 5208 vs orig 5176, seat swap persists);
+GetOptimum nested-if guard + plain matchByte (obj 4552 vs
+4548 unchanged); volatile-reload sweep across smallfuncs41
+natives; register-claimant sweep smallfuncs39/42; pragma
+optimize a/ax/xa doses smallfuncs22/30/33; lzma volatile
+lenLimit/cur twins; natives direct slot-array tests and
+helper-claimant seats. Remaining: 180 (175 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
