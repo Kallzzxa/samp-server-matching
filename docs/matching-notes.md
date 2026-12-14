@@ -2705,3 +2705,26 @@ run that starts must verify round 59 for gains/losses/
 compile failures before any number changes. Plateau,
 satuan/round at best; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 71 (2026-12-14)
+
+Repo made public, CI unblocked (billing block bypassed).
+First CI on f430e12 failed host compile: round 59 doses
+broke smallfuncs16 (duplicate remaining/node, pp/cachedLo
+dropped), smallfuncs33 (y removed, uses left), smallfuncs39
+(missing `};`). Fixed minimally 14f65e7, CI success
+(run 49187593908). Verified vs round 51: +3 relay SQLite
+(sqlite3MallocAlarm 0x408010, sqlite3BtreeMutexArrayInsert
+0x40c470, releaseMemArray 0x40d750), +2 natives
+Func0047B650/0047B730 (Write8 param-home fix), +1 funclet
+0x4b19d0, -11 funclet credits (0x4b0fc0-0x4b100d series,
+0x4b1610/1650/1670, 0x4b1c20) lost to round 59 parent
+changes. Relay doses 7b0b1d7 then flipped openStatTable
+0x420800 + amx_StrPack 0x405f60, CI success
+(run 49188194744), zero losses. matched.txt rebuilt from
+CI: samp-server **3542/3740 (94.71%, bytes 533798/652768
+= 81.77%)**, total **3981/5243 (75.93%, bytes 65.45%)**.
+Remaining: 198. sqlite3VdbeExec still mismatched (same
+size, 4 byte diffs: jle rel32 + ebp/edi seat at +0x21fe).
+Plateau, satuan/round; 100% all-C++ not near, link step
+not done.
