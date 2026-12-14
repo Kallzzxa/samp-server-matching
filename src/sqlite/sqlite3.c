@@ -61576,14 +61576,14 @@ case OP_OpenWrite: {
       goto abort_due_to_error;
     }
   }
-  if( pOp->p4type==P4_KEYINFO ){ /* B20R73: drop nf/pKI locals, upstream direct stores (p EAX/CL, zero EDX) */
-    u.aw.pKeyInfo = pOp->p4.pKeyInfo;
-    u.aw.nField =
-        u.aw.pKeyInfo->nField+1;
+  { int nf = 0; /* dose: nf zero-init (nField already 0) mimics orig EDX zero, drops load live-range */
+  if( pOp->p4type==P4_KEYINFO ){ /* dose: local copy of pKeyInfo */
+    { KeyInfo *pKI = pOp->p4.pKeyInfo; u.aw.pKeyInfo = pKI;
+    nf = pKI->nField+1; }
     u.aw.pKeyInfo->enc = ENC(p->db);
   }else if( pOp->p4type==P4_INT32 ){
-    u.aw.nField = pOp->p4.i;
-  }
+    nf = pOp->p4.i;
+  } u.aw.nField = nf; }
   assert( pOp->p1>=0 );
   u.aw.pCur = allocateCursor(p, pOp->p1, u.aw.nField, u.aw.iDb, 1);
   if( u.aw.pCur==0 ) goto no_mem;
