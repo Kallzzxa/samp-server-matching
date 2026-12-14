@@ -200,9 +200,18 @@ static __forceinline int TrySetPreviewRotW39(
     float b = *(float *)&params[4];
     float c = *(float *)&params[5];
     float d = *(float *)&params[6];
-    if (sub && (unsigned short)params[2] < 256 &&
-        sub->m_pp[(unsigned short)params[2]]) {
-        sub->Method0046FD60((unsigned short)params[2],
+    /* B20R83: single-load td inside the R82 helper
+       (orig dx=params[2] word once at 0x476f81,
+       cmp dx,256, movzx eax,dx for m_pp index,
+       push edx; current helper touches params[2]
+       three times). Single-load td was judged
+       only in pre-helper caller layouts (R51/R74),
+       never with the R82 float-locals-before-guard
+       helper scope; removing two params touches
+       reseeds params vs g/sub colouring. */
+    unsigned short td = (unsigned short)params[2];
+    if (sub && td < 256 && sub->m_pp[td]) {
+        sub->Method0046FD60(td,
                             *(int *)&a, *(int *)&b,
                             *(int *)&c, *(int *)&d);
         return 1;

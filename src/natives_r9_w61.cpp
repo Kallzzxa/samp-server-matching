@@ -71,10 +71,26 @@ struct CPlayerPoolW61 {
        stays dominated by the pool je. */
     __forceinline bool IsConnectedPoolW61(int *par)
     {
+        /* B20R83: slot test flattened into the pool
+           inline (no nested GetSlotStateW61 layer).
+           Asm: pool load/test/push esi/je pop-esi tail
+           0x480d98-9e, mov esi,params after je, mov
+           cx,[esi+4]/cmp cx,0x3e8/jae tail/movzx
+           ecx,cx/mov edx,slot/test edx/je tail -- one
+           flat guard sequence. R82 pool-level bool kept
+           a nested inline getter call as second layer;
+           flattening id bound+slot test into this body
+           removes that claimant/scope layer while pool
+           this-test stays first and par read stays
+           dominated by the pool je. Same checks. */
         if (!this) {
             return false;
         }
-        return GetSlotStateW61(par[1]) != 0;
+        unsigned short id = (unsigned short)par[1];
+        if (id >= 1000) {
+            return false;
+        }
+        return m_24de4[id] != 0;
     }
 };
 
@@ -623,7 +639,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
        claimants explicitly register together, with
        playerPool plain for edi, is untried and
        mirrors the four-save allocation). */
-    int i = 0; /* B20R56: plain i, register hint dropped (asm: push esi/xor esi,esi/cmp ecx,esi 0x481013-16, four callee-saved saves esi/ebx/edi/ebp; obj 484 vs orig 486 = one missing push/pop pair. Register i alone R25 shrank the size-exact matched-twin shape by exactly 2, and re-adding it in the R48 combination stayed inert at 484 through getter R54; plain i as in matched SetActorFacingAngle, combined with current getter/split-decl shape, is untried). */
+    register int i = 0; /* B20R83: register i + plain actor claimant swap (see actor decl) */ /* B20R56: plain i, register hint dropped (asm: push esi/xor esi,esi/cmp ecx,esi 0x481013-16, four callee-saved saves esi/ebx/edi/ebp; obj 484 vs orig 486 = one missing push/pop pair. Register i alone R25 shrank the size-exact matched-twin shape by exactly 2, and re-adding it in the R48 combination stayed inert at 484 through getter R54; plain i as in matched SetActorFacingAngle, combined with current getter/split-decl shape, is untried). */
     CActorPoolW61 *pool = g_004FC438->m_28;
     if (!pool) {
         return 0;
@@ -640,7 +656,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
        it can claim the edi save at 0x48106b and hand the
        register to playerPool, restoring the missing pair
        without displacing esi=i/ebx=par/ebp=highest. */
-    register CActorW61 *actor; /* B20R76: register actor restored + plain split pp below (asm: four callee-saved saves esi=i 0x481013, ebx=par 0x481032, edi=playerPool push 0x48106b/load 0x481087, ebp=highest push 0x4810a8/assign 0x48112b, pp reload only in scratch eax 0x481123-28; plain actor R75 dropped obj 484->480 vs orig 486, so register actor was holding two push/pop pairs, not saturating). Restoring it returns to the known 484; the new lever is pp: split-declared PLAIN pp (register pp R53/R74 kept through R75) stops pp claiming ebp ahead of plain highest R74, so highest -- live across the loop/Send, cmp esi,ebp -- takes the ebp save before the bs ctor and pp stays the scratch reload, +2 to 486. Confirm: obj 486 with push ebp at +0xb8. Refute: obj stays 484 (pp was not the ebp claimant) or drops (claimant set still saturated). */ /* B20R75: plain actor, register hint dropped (asm: actor in scratch ecx 0x48104b-54 held across vec stores to Method this-call, push edi between vec stores 0x48106b is the playerPool save hoisted ahead of the call, edi loaded [g+8] after it 0x481087; obj 484 vs orig 486 = one missing push/pop pair, register actor R52 inert in older shape and now saturates claimant priority with register par/playerPool/pp). Plain actor stays in ecx as orig, leaving split-declared register playerPool sole edi claimant so its save lands at 0x48106b and the missing pair returns. Getter/vec/loop unchanged. */
+    CActorW61 *actor; /* B20R83: plain actor, register hint moved to i (orig actor scratch ecx, push edi 0x48106b is playerPool save, push ebp 0x4810a8 highest; register actor claims a callee-saved seat orig does not have, displacing highest's pair, obj 484/486) */ /* B20R76: register actor restored + plain split pp below (asm: four callee-saved saves esi=i 0x481013, ebx=par 0x481032, edi=playerPool push 0x48106b/load 0x481087, ebp=highest push 0x4810a8/assign 0x48112b, pp reload only in scratch eax 0x481123-28; plain actor R75 dropped obj 484->480 vs orig 486, so register actor was holding two push/pop pairs, not saturating). Restoring it returns to the known 484; the new lever is pp: split-declared PLAIN pp (register pp R53/R74 kept through R75) stops pp claiming ebp ahead of plain highest R74, so highest -- live across the loop/Send, cmp esi,ebp -- takes the ebp save before the bs ctor and pp stays the scratch reload, +2 to 486. Confirm: obj 486 with push ebp at +0xb8. Refute: obj stays 484 (pp was not the ebp claimant) or drops (claimant set still saturated). */ /* B20R75: plain actor, register hint dropped (asm: actor in scratch ecx 0x48104b-54 held across vec stores to Method this-call, push edi between vec stores 0x48106b is the playerPool save hoisted ahead of the call, edi loaded [g+8] after it 0x481087; obj 484 vs orig 486 = one missing push/pop pair, register actor R52 inert in older shape and now saturates claimant priority with register par/playerPool/pp). Plain actor stays in ecx as orig, leaving split-declared register playerPool sole edi claimant so its save lands at 0x48106b and the missing pair returns. Getter/vec/loop unchanged. */
     /* B20R54: guard via GetActorW61 inline getter
        (asm id bound+slot load+null test 0x48103a-54
        as one inlined getter; direct m_1f40 access in

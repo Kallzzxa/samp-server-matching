@@ -395,7 +395,14 @@ int Func0047EDF0(void *amx, register int *params)
            here, after objectid and before the getter,
            mirrors orig eax load/check interleave. Same
            pool/checks/index. */
-        CObjPoolW59 *objPool = net->m_14;
+        /* B20R83: register objPool (eax claimant). Orig:
+           mov di,[edx+8]/cmp di,0x7d0/mov eax,[ecx+0x14]
+           objPool/jae/re-cmp si/index/mov ecx,[eax+ecx*4].
+           Register hints here were tried on params/net/
+           pool/playerid/objectid/obj/mf, never objPool;
+           explicit eax claimant at its orig load point
+           heads the getter index chain. Same pool/checks. */
+        register CObjPoolW59 *objPool = net->m_14;
         /* B20R76: fresh cast (ushort)params[1] restored
            (R75 identity helper on live playerid proved
            the value equal and CSE'd away orig re-cmp
@@ -936,8 +943,18 @@ int Func0047F7E0(void *amx, register int *params)
            Coupled ushort-lvalue assignment mirrors
            orig temp/value formation at both sites.
            Same 16 bits/slot/order. */
-        bs.Method0044DF40((char *)&(*(int *)&fs.f3 = *(unsigned short *)&params[1]), 16, 1);
-        bs.Method0044DF40((char *)&(*(int *)&fs.f3 = *(unsigned short *)&params[2]), 16, 1);
+        /* B20R83: Write16 coupled sinks fed by cast of
+           int cell, not ushort lvalue. Asm: xor eax/
+           mov ax,[esi+4]/mov [temp],eax, xor edx/
+           mov dx,[esi+8] same fs.f3 temp. Matched
+           47b730 evidence: (ushort)params[n] cast of
+           int cell emits xor+mov16, ushort field/
+           lvalue emits movzx (-2/write). R80/R81
+           coupled sink + R79 lvalue RHS is the
+           movzx form; coupled sink + int-cell cast
+           never combined. Same 16 bits/slot/order. */
+        bs.Method0044DF40((char *)&(*(int *)&fs.f3 = (unsigned short)params[1]), 16, 1);
+        bs.Method0044DF40((char *)&(*(int *)&fs.f3 = (unsigned short)params[2]), 16, 1);
         fs.f3 = *(float *)&params[3];
         *(int *)&fs.f4 = params[4];
         *(int *)&fs.f6 = params[6];
@@ -1436,8 +1453,18 @@ int Func0047F9D0(void *amx, register int *params)
            cast of int params[1] can emit movzx
            edx,word (shorter, different claim) at the
            Send tail. Same id/order. */
+        /* B20R83: Send id via cast of int cell,
+           not ushort lvalue. Asm: xor edx,edx /
+           mov dx,[esi+4] / push edx. Matched
+           47b730 evidence: (ushort)params[1] cast
+           of int cell gives xor+mov16 at Send,
+           ushort field/lvalue gives movzx. R81
+           lvalue replaced the cast, then R82
+           inlined the pool chain; cast under the
+           current getter+condition-player+R82
+           form never tried. Same id/order. */
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
-                                 *(unsigned short *)&params[1],
+                                 (unsigned short)params[1],
                                  2);
         return 1;
       }
@@ -1638,11 +1665,26 @@ int Func0047FAC0(void *amx, register int *params)
        edi as a dword (only 16 bits are read from the
        home, so no zero-extend of di is needed).
        Same value/checks/bits. */
-    if (pool && (style == 4 || style == 5 || style == 6 ||
-                 style == 7 || style == 15 ||
-                 style == 16)) {
+    /* B20R83: explicit shared fail label. Asm: test
+       eax(pool)/push ebx/push esi/mov esi,params/
+       mov bl,[esi+8]/push edi/mov di,[esi+4]/je fail
+       0x47fb17, then six cmp bl,je valid, fallthrough
+       into the SAME fail epilogue. The pooled
+       pool && style-chain goto-valid form (R36/R32
+       lineage) lets VC7.1 fold the pool test into the
+       chain head; separate if(!pool) goto fail plus
+       style-chain goto valid with fail: return 0
+       between them mirrors orig branch layout exactly
+       (pool je and fallthrough share one fail block,
+       valid block after it). Same checks/values. */
+    if (!pool) {
+        goto fail;
+    }
+    if (style == 4 || style == 5 || style == 6 ||
+        style == 7 || style == 15 || style == 16) {
         goto valid;
     }
+fail:
     return 0;
 valid:
     /* B20R32: orig-asm reconstruction. Asm: pool-null je

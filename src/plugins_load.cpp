@@ -411,6 +411,21 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            its reload edx at 0x46a649. Same calls/stores. */
         AmxLoad_t pfnAmxLoad;
         AmxUnload_t pfnAmxUnload;
+        /* B20R83: hModule reference alias for the Amx pair
+           (exact-size 360 shape; Amx reload seats orig
+           edx/eax at 0x46a69e/0x46a6ab vs obj eax/ecx).
+           Capture locals (R72/R79/R81/R82), hModule value
+           temps (R41/R45/R46/R73-R78) and register hints
+           (R78) all fold or stay inert. A reference alias
+           is a distinct named variable born before the
+           flag test whose uses still reload [esi] (orig
+           mov edx,[esi] / mov eax,[esi] before each push
+           name / push reg / call edi, stores from eax),
+           perturbing the allocator graph for exactly the
+           two reloads without a value copy or frame slot.
+           Confirm: 4 diff bytes at +0xcf/+0xd5/+0xdc/+0xe2
+           clear, size stays 360. Refute: seats unchanged. */
+        HMODULE &hAmxModule = pPluginData->hModule;
         if (pPluginData->dwSupportFlags &
             SUPPORTS_AMX_NATIVES) {
             /* B20R72: capture AmxLoad result in a local
@@ -538,9 +553,9 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                same order. Confirm: 4 diff bytes at
                +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360.
                Refute: any seat unchanged or size moves. */
-            pfnAmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
+            pfnAmxLoad = (AmxLoad_t)GetProcAddress(hAmxModule, "AmxLoad");
             pPluginData->AmxLoad = pfnAmxLoad;
-            pfnAmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+            pfnAmxUnload = (AmxUnload_t)GetProcAddress(hAmxModule, "AmxUnload");
             pPluginData->AmxUnload = pfnAmxUnload;
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig

@@ -238,14 +238,21 @@ int Func00474B40(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    L.pos[0] = *(float *)&params[2];
-    L.pos[1] = *(float *)&params[3];
-    L.pos[2] = *(float *)&params[4];
-    L.rot[0] = *(float *)&params[5];
-    L.rot[1] = *(float *)&params[6];
-    L.rot[2] = *(float *)&params[7];
-    L.dist = *(float *)&params[8];
-    id = pool->Method00465380(params[1], (void *)L.pos,
+    /* R83: register params pointer homed after the
+       pool guard (orig mov eax,[esp+0x24] once, params
+       base in EAX across all seven pos/rot/dist copies,
+       model loaded last mov eax,[eax+4]); plain params
+       param in every prior dose may reload from its
+       stack slot amid the copies/push interleave. */
+    register int *p = params;
+    L.pos[0] = *(float *)&p[2];
+    L.pos[1] = *(float *)&p[3];
+    L.pos[2] = *(float *)&p[4];
+    L.rot[0] = *(float *)&p[5];
+    L.rot[1] = *(float *)&p[6];
+    L.rot[2] = *(float *)&p[7];
+    L.dist = *(float *)&p[8];
+    id = pool->Method00465380(p[1], (void *)L.pos,
                               (void *)L.rot, L.dist);
     if ((unsigned short)id != 0xffff) {
         /* B20R74: net local dropped, direct g chain

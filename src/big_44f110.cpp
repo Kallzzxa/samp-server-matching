@@ -1644,7 +1644,24 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                size should stay 2341. Risk: canonicalizes
                to member load (cluster unchanged) or lea
                materialises (size grows, revert). */
-            (unsigned int)(((volatile const int *)s)[0x42] +
+            /* R83W01: drop volatile from the inline array-
+               overlay queue load, keep cast/identity-add.
+               Asm: sole cluster +0x380 orig mov
+               edi,[esi+0x108] (queue load, held to push
+               edi +0x3d3) BEFORE mov [esp+0x78],ecx
+               (reliableMessageDataBitsResent low spill)
+               and received-kbits fmul 0.001 +0x38a; obj
+               spill first, load one slot late. Volatile
+               inline load (B20R76) and array overlay
+               keeping volatile (B20R77) were both inert,
+               as were R79-R82 field/param consts; the
+               array-overlay tree WITHOUT the volatile
+               sequenced-access node is the untested
+               combination, and orig is a plain load.
+               Value/load/push/vararg slot identical,
+               size should stay 2341. Risk: canonicalizes
+               to the R77 form (cluster unchanged). */
+            (unsigned int)(((const int *)s)[0x42] +
                            0),
             instKbits,
             elapsedSeconds,

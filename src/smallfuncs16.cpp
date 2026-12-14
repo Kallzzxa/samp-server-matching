@@ -2045,7 +2045,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         node = node->m_0;
     } while (node && remaining > 0);
     p->m_20 = node;
-    *(__int64 *)&p->m_18 = offset + len; /* B20R31 */
+    *(__int64 *)&p->m_18 = len + offset; /* R83: len-first tail sum (orig mov eax,[esp+0x20] len / cdq / mov ecx,eax / mov eax,[esp+0x28] off-hi / add ecx,off-lo / adc edx,eax, p reloaded eax for m_20/m_18/m_1c stores; offset+len asks off-lo first) */
     return 0;
 }
 

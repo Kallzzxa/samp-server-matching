@@ -1765,6 +1765,18 @@ void CUnk00487730::Wrap()
         _ReadWriteBarrier();
         x = m_2ff3.m_0, y = m_2ff3.m_4;
         m_2cfd.m_8 = m_84.m_8 = z;
+        /* R83: Method00484290(0) sequenced here, between the z pair
+           and the x/y stores (orig push 0/mov ecx,esi hoists there,
+           x/y + m_3022/m_2cf9 stores follow, call after them, push 8/
+           call 483630 with no ecx reload; call-at-orig-point B20R52
+           predates correct z=ecx coloring B20R53/B20R54, the static-
+           store dummy B20R49 and stdcall 483630 B20R50, and mid-store
+           sequencing Batch 18 R8 predates all of those). With z dying
+           in ecx at the pair, the arg setup cannot hoist ahead of it;
+           the known static-store dummy body lets VC sink the call past
+           the x/y and m_3022/m_2cf9 stores while push 0/mov ecx,esi
+           seats between the pairs as orig. */
+        Method00484290(0);
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -1870,7 +1882,7 @@ void CUnk00487730::Wrap()
         m_3022 = 0;
         m_2cf9 = 1;
         /* B20R50: 483630 through a free __stdcall dummy decl (orig push 8/call 483630, no mov ecx,esi reload and no add esp -- callee-clean stack arg with no this setup in Wrap; member form reloads ecx +2, obj 168 vs 166, and static-member/dummy-body ECX-preservation doses B20R39-B20R49 all inert). A stdcall free-function call emits exactly push/call; reloc-masked dummy, real 483630 matched elsewhere. */
-        Method00484290(0); /* B20R52: orig call point, see above */
+        /* R83: call sequenced after z pair above; scheduler sinks it here */
         { extern void __stdcall Func00483630(unsigned char); Func00483630(8); }
     }
 }
@@ -2489,8 +2501,17 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            xor/mov16 load and push ecx should materialise
            ahead of mov ecx,ebp with push ebx after, as
            orig. Same callee/args. */
-        g_pNet00483AA0->m_c->Method00467860U(
-            (_ReadWriteBarrier(), id), (_ReadWriteBarrier(), PidRef00483AA0())); /* R82 barrier in id arg too */
+        /* R83: local pool reference callee, R82 barrier args kept (orig
+           xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx; global-deref
+           callee R77W25 + field pid R78 + barrier args R82 still pushes
+           ebx ahead of mov ecx,pool, exact 224). The g->m_c load node in
+           the callee expression is a scheduling claimant sequenced with
+           the arg pushes; the ebp-homed pool reference has no load node,
+           so mov ecx,ebp is a plain copy that should seat between the
+           barrier-pinned pid push and push ebx. Local callee was only
+           tried pre-barrier; same callee/args. */
+        pool.Method00467860U(
+            (_ReadWriteBarrier(), id), (_ReadWriteBarrier(), PidRef00483AA0()));
     }
     m_53d[uid]++;
     m_2cc9++;
@@ -2611,10 +2632,15 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
                on the R77 global-deref callee is untried --
                the pid local let the scheduler push edi
                ahead of mov ecx,ebx). */
-            ((CSub00483AA0A *)g_pNet00483AA0->m_0)
-                ->Method0046ECA0U(
+            /* R83: local subA pointer callee, as site 1 (orig movzx
+               eax,pid/push eax/mov ecx,ebx/push edi; global-deref callee
+               + barrier args still pushes edi ahead of mov ecx,ebx).
+               subA is already the ebx home; no g->m_0 load node in the
+               callee expression, so mov ecx,ebx should seat between the
+               pid and uid pushes. Same callee/args. */
+            subA->Method0046ECA0U(
                     (_ReadWriteBarrier(), (unsigned short)uid),
-                    (_ReadWriteBarrier(), PidRef00483AA0())); /* R82 barrier in uid arg too */
+                    (_ReadWriteBarrier(), PidRef00483AA0()));
         }
     }
 }
@@ -4696,11 +4722,22 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        ebp/edi past the -1 return. */
     /* B20R59: early-return guard restored on the by-value-id base (orig cmp si,0x400/jne body with fallthrough pop esi/or ax,0xffff/pop ebx/ret, ebp/edi pushed only at body entry; nested-positive B20R52-B20R58 inert at 211 vs 208, ebp at +0x1 -- the guard is the source shape VC7.1 rotates to jne-body and was the 209 shape before the goto/const-ref growth, now combined with plain idx/flag-via-idx/plain id/register s). */
     /* R82: positive test with return id inside the branch, 0xffff fallthrough (orig cmp si,0x400/jne body, fallthrough pop esi/or ax,0xffff/pop ebx/ret, body ends mov ax,si, ebp/edi pushed only at body entry; obj 209 vs orig 208, ebp at +0x1 on the R81 bare-block base -- early-return guard B20R59, nested-positive helper-call-only with return after B20R35, whole-body nesting B20R15, goto B20R51 and bare block R81 all tried, return-inside positive branch was not. The taken branch owns every ebp/edi claimant from the inlined helper while the fallthrough needs only esi, so push ebp/edi should shrink-wrap to body entry). */
-    if (id != 1024) {
+    /* R83: switch dispatch on id (orig cmp si,0x400/jne body,
+       fallthrough pop esi/or ax,0xffff/pop ebx/ret, body ends
+       mov ax,si, ebp/edi pushed only at body entry; obj 209 vs
+       orig 208, ebp at +0x1 -- early-return, nested-positive,
+       positive-return-inside R82, goto, bare-block and every
+       claimant form tried, switch never). A two-case switch
+       gives the inlined helper body its own case block boundary
+       distinct from every if-spelling, so the shrink-wrapper
+       should sink push ebp/edi to body entry past the -1 case. */
+    switch (id) {
+    case 1024:
+        return 0xffff;
+    default:
         AddAt00487E90(s, a, b, c, d, e, f, g, h, id);
         return id;
     }
-    return 0xffff;
 }
 
 // 0x00488f20 (add gangzone-like slot)

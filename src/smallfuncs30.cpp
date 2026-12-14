@@ -1796,7 +1796,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // cnt claim ebp; vfound initialized from the zeroed
     // index register below kills the immediate store).
     /* B20R45: register index (dword m_33c member R44 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; index stayed plain since R12 seating). Orig seats edi=index zeroed inside out branch (xor edi after xor ebx, cmp m_8,di) with edx offset zeroed later inside loop guard; a register index claims edi seat at declaration so its zero materialises in-branch, leaving no shared zero live across m_33c guard. */
-    int index; /* R81W22: plain index, register hint dropped (register index added B20R45 in volatile-found/cached-mirror context; plain count R76, plain/unsigned off R77/R78, positive-wrap R80 all still hoist xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 test eax,eax/je tail, size 213). Orig seats edi=index zeroed inside out branch (xor edi after xor ebx, cmp word m_8,di) with edx offset zeroed later after pre-check, no zero live across m_33c guard. The register hint makes index a named claimant whose provably-zero seed the allocator materialises in edx ahead of guard for cmp+induction reuse; plain index keeps edi seating at lower claimant weight so guard tests eax in place and xor edx stays in-branch, size kept. */
+    unsigned int index; /* R83: unsigned index (plain index R81, plain count R76, unsigned off R78, positive-wrap R80 all still hoist xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 test eax,eax/je tail, size 213; index signedness never changed). Orig edi=index zeroed in-branch, edx induction zeroed after pre-check, no zero live across guard. The signed index zero seed is CSE-shared with the signed (int)m_33c guard zero and materialised in edx ahead of guard; an unsigned index zero is a distinct value (completing R78 unsigned-off split), so guard should test eax,eax/je and xor edx stay in-branch; signed cast at loop tail below keeps orig cmp edi,eax/jl. */ /* R81W22: plain index, register hint dropped (register index added B20R45 in volatile-found/cached-mirror context; plain count R76, plain/unsigned off R77/R78, positive-wrap R80 all still hoist xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 test eax,eax/je tail, size 213). Orig seats edi=index zeroed inside out branch (xor edi after xor ebx, cmp word m_8,di) with edx offset zeroed later after pre-check, no zero live across m_33c guard. The register hint makes index a named claimant whose provably-zero seed the allocator materialises in edx ahead of guard for cmp+induction reuse; plain index keeps edi seating at lower claimant weight so guard tests eax in place and xor edx stays in-branch, size kept. */
     // B19R10: branch-local found -- volatile in the out
     // branch, plain in the else branch -- plus walking
     // *out store (R9 register cnt inert, obj 227 vs orig
@@ -2030,7 +2030,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                         ++out;
                     }
                 }
-            } while (++index < m_8);
+            } while ((int)++index < m_8); /* R83: signed tail cmp, orig cmp edi,eax/jl */
         }
         *cnt = (unsigned short)count;
         return 0;
@@ -3340,8 +3340,11 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         /* B20R51: plain t11 instead of t10 (t10 R48-R50 obj 175 vs orig 174, push ebp vs orig push esi; t12 inert 172, t8 175, t3/t4/t5 176 -- t11 untried, dies after only a12 push, shortest live range that can claim missing seat) */
         /* B20R56: t11 uninitialised here, assigned at its argument slot below (plain if-idw R55, plain arg R54, plain else-self R53, late idw R52 all inert at obj 175 vs orig 174, +0x7 push ebp vs orig push esi; t11 preloaded since R51 is the dose that overshot 172->175 and was never shortened). Orig loads a11 only at its push point (mov edi,[esp+0x3c] / push edi, second tail push) with exactly ebx=a6/bx word, esi=vtable, edi=shuttle -- no long-lived a11 claimant. Assigning t11 in the RTL sequence removes that excess claimant forcing ebp while keeping the volatile mov+push at the slot. */ /* B20R76: t11 claimant dropped, a11 read direct at its slot below (idd/idw claimants dropped R75 still obj 175 vs orig 174, push ebp vs orig push esi; orig seats only ebx=a6/bx, esi=vtable, edi=shuttle, a11 reloaded at its push. t11 added B20R51 in 172 context is now excess claimant forcing ebp. Confirm push esi +0x7 size 174; refuted if 172/173). Dead idd/idw decls also removed. */
         /* R81W22: plain f0/f3 field locals read before call (both-inline fields since B20R17 in 172 one-seat-short context; idd/idw dropped R75, t11 R76, else direct-this R77, plain a6/a7 R78, arg claimant removed R80, still obj 175 vs orig 174, +0x7 push ebp vs orig push esi). Orig loads eax=a2 at entry, edx=[eax]/eax=[eax+0xc] mid-push-sequence, a2 dead after, seats only ebx=a6/bx, esi=vtable, edi=shuttle. Inline volatile field reads keep a2 pointer live across a12..a3 argument pushes as excess callee-saved claimant forcing ebp; reading fields into plain locals first kills a2 early and f3/f0 can sit in eax/edx as orig, aiming push ebx/esi/edi, size 174. */
-        int f0 = *(volatile int *)a2;
-        int f3 = *(volatile int *)((char *)a2 + 0xc);
+        /* R83W34: f3 declared before f0, assigned in orig order (R81 plain f0/f3 locals declared f0-first still obj 175 vs orig 174, push ebp vs orig push esi). Orig seats edx=[a2] (f0) loaded first and eax=[a2+0xc] (f3) second, both live across id build, with only ebx=a6/bx, esi=vtable, edi=shuttle callee-saved. Allocator claimant order follows declaration: f0-first gives f0 priority for eax and f3 the next seat, rotating the pair and forcing ebp shuttle; declaring f3 first seats f3=eax/f0=edx as orig while assignment order (f0 then f3) keeps orig load order and kills a2 early. */
+        int f3;
+        int f0;
+        f0 = *(volatile int *)a2;
+        f3 = *(volatile int *)((char *)a2 + 0xc);
         return this->V21(*(volatile int *)&a1, /* B20R73: direct this dispatch */
                    f3,
                    f0,

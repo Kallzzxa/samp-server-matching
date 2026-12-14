@@ -212,7 +212,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
            mov ecx,ebx preset are the missing +2;
            hashBytes was last judged without the
            R33 cyclic local, flag never named). */
-        unsigned int total;
+        register unsigned int total; /* R83 register late total */
         {
             unsigned int hashBytes = EU424(p, 0x54);
             unsigned char flag = EB424(p, 0x1d);
@@ -673,7 +673,18 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                 if (len == lenLimit) {
                     *ptr0 = pair[0];
                     *ptr1 = pair[1];
-                    return distances;
+                    /* R83: return the local dist, not the
+                       volatile distances parameter (orig
+                       slot store mov [distances],edi at
+                       0x48afa2, then limit exit returns the
+                       register copy mov eax,edi at
+                       0x48afb9 with no slot reload; return
+                       distances on the volatile parameter
+                       forces a mov eax,[distances slot]
+                       reload, +2.  Zero exit below keeps
+                       return distances: orig reloads
+                       edi=[distances] at 0x48aeed there). */
+                    return dist;
                 }
             }
         }
@@ -995,7 +1006,8 @@ __declspec(noinline) void Func0048B030(
        as well as the dec, the +7 over orig). */
     /* B20R39: while loop restored (R38 if+do-while regressed obj 304 -> 308 vs orig 301; explicit entry test duplicates the rotated entry test VC already emits for while(cutValue) -- orig single entry test at 0x48b05d, dec slot at head, tail test). */
     while (cutValue != 0) {
-        unsigned int *pair;
+        /* R83: register pair (asm lea edi,[ecx+edx*8] pair at 0x48b08f, edi=pair held across the len loop and both decide branches, push edi at entry 0x48b052 -- pair/pb/len never hinted; matchPosReg/delta/cyclicReg/sonReg/ptr0tmp already register, pair is the remaining callee-saved home asymmetry). */
+        register unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
         cutValue--;
@@ -1290,7 +1302,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // work is done, kept for both stores and the lea at
     // the GetMatches call; assigning before the hash
     // spilled/reloaded it, -2 bytes).
-    unsigned int cycSize = p->m_18; /* R80 cycSize copy */
+    register unsigned int cycSize = p->m_18; /* R83: asm mov ecx,[esi+0x18] at 0x48b27e, ecx held across dist load/matchPos spill/xor ebp count for cmp edx,ecx at 0x48b28b -- cycSize copy R80 + count/len split R82 in place, hint on cycSize itself untried */
     dist = distances;
     *(volatile unsigned int *)&matchPos = matchPos; /* B20R78: mov [esp+0x10],ebp at 0x48b285, ebp then freed for count */
     // Batch 18 R8: len set before count, as in
@@ -1781,7 +1793,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
             while (pp != end && pp[negDelta] == *pp)
                 ++pp;
         }
-        len = (unsigned int)(pp - cur);
+        /* R83: volatile cur read at len calc (orig mov ebx,[esp+0x24] cur slot reload at 0x48b4c0 before sub eax,ebx; plain cur can stay register-resident through pp loop and miss reload; cur volatile axis untried, only plain/alias forms). */
+        len = (unsigned int)(pp - *(unsigned char *volatile *)&cur);
         dist[count - 2] = len;
         if (len == lenLimitReg) {
             /* B20R52: cur arg reloaded from p->m_0 (obj444 vs orig446; asm mov edx,[esi] m_0 reload at 0x48b4dd before push edx for the 0x48b030 call -- cur local stays register-resident, missing the 2-byte field reload; mask local R51 moved 448->444, continue closing -2). */
@@ -2051,7 +2064,9 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     if (delta2 != *(volatile unsigned int *)&delta3 &&
         delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
-        dist[count + 1] = delta3 - 1;
+        /* R83: volatile delta3 read at dist store, twin 0x48b3a0 R82 form (orig second slot reload mov edx,[esp+0x10] at 0x48b643 feeding lea ecx,[edx-1]/store; R81 dosed only condition reload at 0x48b62a, plain delta3 here can stay register-resident). */
+        dist[count + 1] =
+            *(volatile unsigned int *)&delta3 - 1;
         len = 3;
         count += 2;
         delta2 = delta3;

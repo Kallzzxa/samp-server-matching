@@ -1687,7 +1687,7 @@ struct CUnk004056E0 {
    locals/pair fields (all closed with bOld=esi /
    result=edi), so result should claim esi and the
    reference edi, derefs still [edi+8]/[edi+4] as orig. */
-char *Func004056E0(int amx, CUnk004056E0 *bParam) /* R82W71: scalar-int amx parameter, see units.csv mangling note */
+char *Func004056E0(int amx, register CUnk004056E0 *bParam) /* R83: register bParam parameter (orig edi=original bParam for [edi+8]/[edi+4] while its [ebp+0xc] slot is the find out-cell, esi=result, edx=amx load first; register hint on the parameter itself untried -- hints were only on result/bOld locals, and bOld copy keeps losing esi to result swap) */
 {
     // B18R9: b as a reference parameter plus a named
     // b slot local (B18R8 struct len: obj 139 vs orig

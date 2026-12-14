@@ -931,7 +931,16 @@ int Func0047B180(void *amx, int *params)
         register int vehicleid =
             (unsigned short)p[2];
         CNetW51 *net = g_004FC438;
-        CVehicleW51 *vehicle =
+        /* B20R83: register vehicle (edi claimant). Orig:
+           call GetVehicle / mov edi,eax, edi retained
+           through player getter and both position calls
+           ([edi+0x6a], [edi+0x44/0x40/0x3c] twice).
+           Register hints here were tried on p/net/pools/
+           vehicleid, never vehicle/player themselves;
+           explicit edi claimant reshuffles the global
+           coloring that swaps playerPool/vehiclePool
+           (edx/eax vs orig ecx/edx). Same getter/value. */
+        register CVehicleW51 *vehicle =
             net->m_c->Method00467470(vehicleid);
         CPlayerW51 *player = net->m_8->Method00463D80(
             (unsigned short)p[1]);

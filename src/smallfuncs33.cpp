@@ -1856,6 +1856,15 @@ struct CParams0047D7A0 {
    the pool je). Plain parameter claimant in the simple
    body (ushort m_4, void* Is pool, member Write16) is the
    untried combination; mangling unchanged. */
+#pragma optimize("x", on) /* R83W11: Pentium Pro scheduling model scoped to this
+   function only (restored after it). Every source axis B19R3-R82W43 (volatile/
+   register/alias/const claimants, decl order, flat-&&/goto guards, pool clone,
+   int-cell m_4, param-home Write16, inner EH scope) left size exact 250 with
+   only +0x1c..1f differing: push esi shrink-wrapped past lea ecx,bs vs orig
+   push ebx/push esi/lea ecx,[esp+0xc]/call ctor, mov esi,[esp+0x134] only
+   after the pool je. That is a pure instruction-scheduling difference;
+   optimize("x") flipped 0x40fda0 per-unit in this project and was never
+   scoped here. Confirm: +0x1c becomes 56 8d 4c 24; refute: inert/reshuffle. */
 int Func0047D7A0(void *amx,
                  /* B20R43: register params restored in plain+goto
                     body (R42 goto + p-reference inert: push esi
@@ -2038,6 +2047,7 @@ int Func0047D7A0(void *amx,
     return 1;
     } /* R82W43 inner scope */
 }
+#pragma optimize("", on) /* R83W11 restore command-line opts */
 
 
 // ---- 0x0047f5d0 ----
@@ -2972,7 +2982,7 @@ struct CUnk0048966F {
    0x48966f is misaligned mid-function, head 16-aligned at 0x489680;
    all loop/register/const/switch/guard doses inert at 95). Mirroring
    the entry alignment may restore the 2-byte pad (+1 -> 96). */
-int __fastcall Func0048966F /* R82 fix: align(1) on function rejected by host compiler C2024, dose dropped */(register CUnk0048966F *self,
+__declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs orig 96, only delta loop-head pad orig mov edi,edi head +0x11 vs obj nop +0x10; align(1) R82 rejected C2024, all loop/register/const/guard/switch doses inert). Orig is a mid-function entry never inlined into its twin; noinline formalises that and may change function-entry/loop-head alignment allocation onto the 2-byte pad (+1 -> 96). */(register CUnk0048966F *self,
                             register CPool0048966F *pool)
 {
     // B18R4: guarded do-while (for form R3 obj 95 vs
@@ -3493,7 +3503,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        self forms were reference/alias with m present or
        bound after slot). May seat self=edi ahead of
        slot=esi. Semantics identical. */
-    register CUnk0048A230 *self = this;
+    register CUnk0048A230 * const self = this;  /* R83: register const-pointer self (register pointer self R81 + register reference slot R82: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Orig self is never reseated and outlives slot to the m_64 reads; const+register invariant claimant combination on self itself untried (const self only as reference in zoo shape), may raise self priority to edi ahead of slot=esi. */
         /* B20R37: self/slot/idx claimant zoo dropped, plain
            slot pointer + direct this (register self ref +
            register volatile slot ref + register uchar idx +

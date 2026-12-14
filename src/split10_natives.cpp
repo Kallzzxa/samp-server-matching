@@ -481,7 +481,18 @@ int Func00471C40(void * const amx, int *params)
        direct-params form, obj 127); CNet00471C40::Helper already
        declared above. Twin 0x004774c0 untouched, no mangling /
        units.csv change. */
-    ((CNet00471C40 *)g_pNetGame)->Helper(p[1], str);
+    /* R83: amx-liveness same-arm ternary in the member-tail
+       str argument (align-len-before-str R82 inert; len still
+       slot-shares dead amx [ebp+8], dropping orig push ecx
+       len slot at +0x3, lea eax,[ebp-4], lea esp,[ebp-0x10]/
+       mov esp,ebp epilogue).  The str-argument amx?str:str
+       was the one lever that seated len at [ebp-4] (B20R5,
+       no test emitted); it was only tried under direct-params
+       free-tail and temps shapes, never under the current
+       align-len + register p + member-tail shape.  Keeping
+       amx nominally live to the tail makes len's range
+       overlap amx's, forcing its own [ebp-4] slot. */
+    ((CNet00471C40 *)g_pNetGame)->Helper(p[1], amx ? str : str);
     /* B20R14: amx liveness extended to the return
        expression (obj 129 vs orig 130 with the SLen
        aggregate inert: len still shares the dead amx

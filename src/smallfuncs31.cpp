@@ -1324,8 +1324,7 @@ void CUnk0045D840::Wrap()
            ebx=head/pp, restoring the missing bytes.
            Semantics identical. */
         /* R81: plain tail (register tail R74 + ternary size R79 still mismatch vs orig 251; orig tail is ecx scratch mov ecx,[q.m_8] / cmp ebx,ecx, not a callee-saved claimant, and head/cap/e/i/pp already make five register hints). Dropping the tail hint should let tail seat ecx and head/pp keep ebx. */
-        unsigned int tail = q.m_8;
-        unsigned int size;
+        unsigned int tail = q.m_8; /* R83W34: size local removed, ternary tested directly below */
         /* B20R49: orig branch polarity/arm order in
            size and pop (obj 245 vs orig 251; claimant
            order R48 lost a byte, fused head/cap R47
@@ -1364,9 +1363,7 @@ void CUnk0045D840::Wrap()
            single-value shape instead of two assignment
            statements the allocator can merge.
            Semantics identical. */
-        size = head <= tail ? tail - head
-                            : cap - head + tail;
-        if (!size)
+        if (!(head <= tail ? tail - head : cap - head + tail)) /* R83W34: direct ternary test, orig test eax,eax/jz with no size home */
             break;
         ++head;
         q.m_4 = head;
@@ -2332,7 +2329,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        Int width + separate local is the untried cell
        between R54 i-reuse (250) and R55 byte pad (248).
        Semantics identical. */
-    int pad = dst[1] & 0xf;
+    int pad = (unsigned char)(dst[1] & 0xf); /* R83: byte-width and via cast, int pad residence kept (uchar pad local R55 regressed, plain int pad R56+; orig MOV AL,[EBX+1]/AND AL,0xf/MOVZX ESI,AL) */
     len -= pad;
     {
         int outLen = len - 2;

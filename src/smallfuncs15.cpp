@@ -149,7 +149,8 @@ struct CPool004715D0 {
         if (id >= (unsigned short)2000) { // B20R10F
             return 0;
         }
-        return m_3f54[id];
+        register CObj004715D0 *o = m_3f54[id]; /* R83: helper-local register object temp, mirroring GetSlotState's register e (only the slot helper ever got a register temp; GetObject returned the array element directly through R75-R82 caller register doses). Orig obj load/test in ecx retained as Wrap this across coord loads while slot temp dies push/pop esi; a register claimant inside the inlinee strengthens the id->obj ecx chain at its birth, forcing dying slot value to esi. Same value/checks/order. */
+        return o;
     }
 };
 
@@ -830,7 +831,7 @@ void Func0046D2A0(char **out, int *rem,
         }
         n--;
     }
-    char *p = SeatP0046D2A0(*out); /* R81: p born after scan (late-p only tried after s-null R74, never post-scan); prec/scan numbered before p so prec/pad claim edx, p falls to ecx mov ecx,[ebx] as orig, load should still hoist to entry (no stores in scan) */
+    char *p = *out; /* R83: SeatP identity dropped in the R81 post-scan late-p shape (plain late p only tried after s-null R74 with separate pad; SeatP kept through R76/R77/R81 and may itself promote p to first caller-saved edx despite the fastcall-ecx theory). Orig p=ecx mov ecx,[ebx] through copy/pad/final mov [ebx],ecx, prec/pad=edx. Plain p born after scan, numbered after prec/scan, should fall to leftover ecx. Same value/tests/order. */
     register int *r = rem; /* R78: register r in the R77 seat-bound mutated-prec shape (r plain since B20R40, dropped in the old separate-pad shape; register r only ever tried pre-R31/pre-seat). Orig r=edi (push edi hoisted before jl strlen, mov edi,[esp+0x14] at clamp, pad loop mov eax,[edi]) while s=esi and out=ebx; twin 0x46d320 matched with register r. A register claimant for the edi value, numbered after p/prec, reorders the caller-saved queue the R77 SeatP/SeatPrec identities bind, so p should fall to ecx (mov ecx,[ebx]) and prec/pad keep edx. Confirm: size stays 126, entry push ebx/mov ecx,[ebx], prec test/scan/pad in edx; refute: exact-126 p=edx/prec=ecx swap persists or s/r seats flip (push esi/edi order changes). Same value/tests/order. */
     if (n > *r) {
         n = *r;

@@ -2031,7 +2031,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
                 /* B20R48: 1-byte memcpy intrinsic store + separate j++ (natural for-loop B20R47 inert: obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; post-inc subscript B20R46 also 94, separate j++ was the 93-byte form; every direct/helper addressing node inert). Orig store mov [eax+esi],cl seats induction j=eax as SIB base with dst=esi index, like matched load s[i]=[edx+ebx]. A memcpy intrinsic expansion is a distinct addressing path from subscript/deref nodes: dest written (char *)(j + d) names j first, aiming to encode [eax+esi]; source s + i reuses the matched [edx+ebx] load already in cl for the range test. */
-                a[j][0][0] = c; /* B20R82: 3D nested subscript, see decl above; orig mov [eax+esi],cl */
+                a[0][j][0] = c; /* R83W29: j in middle dimension (a[j][0][0] R82, a[j][0] R81 and every addressing node inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]); middle-dim subscript is a distinct scaled-element node aiming to seat j=eax as SIB base, d=esi/ecx index, same size/homes. */
                 j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
@@ -2047,12 +2047,12 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             }
             } /* B20R47: close natural for-loop; ++i/cmp/jne now compiler-generated at loop bottom as orig inc edx/cmp edx,edi/jne */
             /* B20R43: source-duplicated terminator/return per arm (orig duplicated epilogues: non-empty mov [eax+esi],0/pop esi/edi/ebx/ret, empty mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0/ret; shared *o terminator R41 obj 91 merged epilogue, shared subscript terminator R42 obj 94). Loop-arm terminator via o with return o-d; empty arm subscript with j=0 copy retained for mov eax,edx zeroing. */
-            a[j][0][0] = 0; /* B20R82: 3D terminator, see store above */
+            a[0][j][0] = 0; /* R83W29: middle-dim j terminator, see store above */
             return (int)j;
         } else {
             int d = (int)dst; /* B20R76: arm-local d, orig mov ecx,[esp+0xc] */
             char (&a)[1][1][1] = *(char (*)[1][1][1])(char *)d; /* B20R82: empty arm same 3D form */
-            a[j][0][0] = 0; /* B20R82: 3D empty terminator, orig mov [eax+ecx],0 */
+            a[0][j][0] = 0; /* R83W29: middle-dim j empty terminator, orig mov [eax+ecx],0 */
             return (int)j;
         }
     }

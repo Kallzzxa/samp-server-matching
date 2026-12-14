@@ -1030,7 +1030,15 @@ int Func004732A0(void *amx, int *params)
            bare fused assignment evaluates the RHS
            bits load before the volatile cell reload). */
         register int *out = frame.cell;
-        *out = *(int *)&frame.angle;
+        /* R83: angle bits in own register temp after
+           the cell temp (orig mov eax,[esp+8] / mov
+           ecx,[esp+4] / mov [eax],ecx as three separate
+           moves; fused *out = *(int *)&frame.angle may
+           fold the bits load into the store operand).
+           Mirrors zero arm R81 bits temp, opposite
+           load order. Semantics identical. */
+        register int bits = *(int *)&frame.angle;
+        *out = bits;
         return 1;
     }
 }

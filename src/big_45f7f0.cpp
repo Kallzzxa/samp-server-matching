@@ -1426,8 +1426,27 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                identical. Target +15 back toward 2613. */
             unsigned char channelByte = packet->m_10;
             m_3bc++;
-            channel = channelByte; // B19R12: top local
             m_c.Push(&packet);
+            /* B20R83: channel slot store after Push
+               (obj 2614 vs orig 2613, +1; R82 stats
+               order inert). Orig 0x45ff6d-0x45ff88:
+               mov bl,al, load/inc m_3bc, lea/push
+               &packet, THEN mov byte [esp+0x40],bl
+               (channel slot, esp shifted by the
+               push), store m_3bc, call Push, reload
+               mov ecx,[esp+0x3c] for GetOrderingHeap
+               -- the slot store is sequenced inside
+               the Push arg setup, after the push.
+               Source stored channel before the Push
+               statement, inviting VC to seat the
+               byte store ahead of the lea/push and
+               reshuffle this pad. Moving the store
+               after Push mirrors the orig sequence;
+               Push takes &packet only and cannot
+               read channel, channelByte is held
+               across the call either way, semantics
+               identical, slots/EH untouched. */
+            channel = channelByte; // B19R12: top local
             m_254[channelByte]++;
             // B20R10: explicit expected-index pointer
             // (obj 2610 vs orig 2613, frame 0x15c vs

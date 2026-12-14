@@ -1652,10 +1652,32 @@ void Func0049CEA0(CPacket46 *packet)
                imm store, destructing s2 then s1 at the join,
                exactly orig's order; short-circuit preserves
                which B860 calls run on each arm. */
-            small.reason =
-                (small.out == 0 &&
-                 big.Method0049B860(0x10).m_14 <= 0x28 &&
-                 big.Method0049B860(0x10).m_14 > 1) ? 0 : 1;
+            /* B20R83: s1/s2 temporaries in an if/else
+               condition instead of the B20R82 ternary
+               assignment (credited no funclet). Orig
+               stores reason as imm bytes per arm
+               (mov byte [esp+0x10],0 at 0x49d2ec /
+               =1 at 0x49d2f7) joined into the one
+               alive-flag cleanup (test bl,2 / ~s2 at
+               esp+0x28c, state=1, test bl,1 / ~s1 at
+               esp+0x3c; state byte 2 stored once after
+               first B860 0x49d2b7, flag=1 then =3, no
+               second state store; funclet 0x4b1cd6
+               destructs s1 alone under flag&1). A
+               ternary assignment to the volatile
+               reason byte can materialise the bool
+               (cmp/sbb/inc) before the store; if/else
+               arms emit the orig imm stores directly
+               while the conditionally constructed
+               temporaries in the && condition keep
+               the single-state + flag-bitmask EH
+               shape. Short-circuit order unchanged. */
+            if (small.out == 0 &&
+                big.Method0049B860(0x10).m_14 <= 0x28 &&
+                big.Method0049B860(0x10).m_14 > 1)
+                small.reason = 0;
+            else
+                small.reason = 1;
         if (small.reason != 0) {
             /* B20R22: closeAddr copy eliminated, addr2
                passed directly (obj 1666 vs orig 1646, +20
@@ -2870,7 +2892,9 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
             int &passEnd = frame.total;
             passEnd = passLen + 13;
             if (lenCopy >= passEnd) {
-                char *pass =
+                /* R83: pass aliases langLen slot: orig stores pass to [esp+0x10] (0x49eaef under push, reloads 0x49eafa/0x49eb4e/0x49ebeb), the same slot langLen owns in 'i' (0x49e60f); plain pass + plain langLen (R80) may still reserve separate slots, explicit alias forces sharing as cmd/len R82. langLen dead in 'x'. */
+                char *&pass = *(char **)&langLen;
+                pass =
                     (char *)Helper0049F654_46(passLen + 1);
                 memcpy(pass, dataCopy, passLen);
                 pass[passLen] = 0;

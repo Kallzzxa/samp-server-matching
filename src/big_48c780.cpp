@@ -983,7 +983,18 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     // undershot by 85 (4463 vs orig 4548).  Plain index here
     // plus pairIndex in the main match below (+27 documented
     // for the index form) should restore ~85.
-    for (i = 0; i < kNumReps; i++) {
+    /* R83: initial rep loop in do-while form (obj 4545 vs
+       orig 4548, -3, frame sub 0x64 vs orig 0x6c; every
+       volatile/hoist/bind/hint axis inert or +16). Orig
+       loop head 0x48c849 carries a 3-byte alignment pad
+       (lea esp,[esp]) before 0x48c850, exactly the -3
+       gap, and the tail is inc/cmp/jc with no top test --
+       VC loop-aligns a do-while whose trip count it can
+       prove, where the for form's rotated head may not
+       align. Semantics identical: continue still runs
+       the ++i test. */
+    i = 0;
+    do {
         unsigned char *repData;
         unsigned int len;
         reps[i] = EU(p, 0x34 + i * 4);
@@ -998,7 +1009,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         repLens[i] = len;
         if (len > repLens[repMaxIndex])
             repMaxIndex = i;
-    }
+    } while (++i < kNumReps);
     /* B20R48: single volatile read of repMaxIndex at
        the post-loop repMaxLen load (obj 4545 vs orig
        4548, -3; R47 pairIndex unification, R46

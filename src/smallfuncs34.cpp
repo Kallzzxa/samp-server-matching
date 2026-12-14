@@ -632,9 +632,21 @@ static void Func0048C020(unsigned int *prices)
            term-first mirrors orig computation order and
            should flip the xor destination to edi. Same
            values; signature/mangling/anchor unchanged. */
-        price += prices[(unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) &
-                                       0x7f) ^
-                        (pr[symbol >> 8] >> 4)];
+        /* R83: explicit idx local, prob assigned first
+           then idx ^= term (orig edi=prob>>4 chain,
+           xor edi,ebx, mov ebx,[edx+edi*4]; R82
+           term-first single expression still mismatched
+           at size 64 with reversed xor/index ModRM).
+           A named mutable idx whose first value is the
+           prob chain forces xor destination = idx
+           register (edi) and the prices load into the
+           dead term register (ebx), mirroring orig
+           chains; locals were only tried pre-condition-
+           shift/pre-pointee-const-pr at obj 63. Same
+           math/values; signature/mangling unchanged. */
+        unsigned int idx = pr[symbol >> 8] >> 4;
+        idx ^= (unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) & 0x7f);
+        price += prices[idx];
         /* R80: shift folded into loop condition (body
            shift in every form through R79, increment-
            clause only B19R2 old shape overshoot 66; obj
@@ -956,9 +968,19 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
         if (i >= num) {
             return;
         }
+        /* R83: loop-1 argument as char* pointer add
+           (orig mov eax,[posState]/shl eax,4/lea
+           edi,[eax+edx+4] single SIB lea with probs
+           in edx; the integer-add form invites
+           add eax,edx + lea edi,[eax+4], +1 of the
+           +2 over orig 261). Pointer-add form was
+           only judged for base2 (R79, where orig is
+           a plain add eax,edx with no constant);
+           loop 1 is the opposite orig shape, a
+           three-term lea. Same value/address. */
         out[i] = Func0048C1A0(
-            (unsigned short *)((posState << 4) +
-                               (unsigned int)probs + 4),
+            (unsigned short *)((char *)probs +
+                               (posState << 4) + 4),
             3, i, prices) + a;
     }
     if (i < 0x10) {
@@ -1353,7 +1375,19 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
         unsigned int m_54c;
         unsigned int m_550;
     };
-    volatile COptInit34 *opt =
+    /* R83: register+volatile opt combined (orig
+       lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+
+       0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx
+       dead base materialisation/push edi/nop align;
+       obj 206 vs orig 209, register opt R79 and
+       volatile opt R82 each alone drop the add+nop).
+       The register claim forces a register home for
+       the enc+index*0x30 base while volatile member
+       loads sequence around the interleaved store,
+       so the base must materialise in eax as orig,
+       expected +3 (add eax,ecx + align nop) to 209.
+       Same loads/order/values, mangling unchanged. */
+    register volatile COptInit34 *opt =
         (volatile COptInit34 *)EP(e, index * 0x30); /* R81 array view */ /* R79: register opt in tail-direct/m4off/interleaved-store layout (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx base materialisation/push edi/mov [ecx+0x18],esi/nop align; obj 206 vs orig 209 at R76 base, m4off R77 and interleaved optimumEndIndex store R78 stacked since). Plain opt lets VC7.1 drop the dead add eax,ecx (2) + nop align (1); register opt was only judged pre-tail-direct (B20R38). Claiming the base home in the current layout should force the add eax,ecx materialisation and loop-head nop, +3 to 209. Same loads/order/values, mangling/anchor unchanged. */
     unsigned int next = opt->m_54c;
     /* R78: optimumEndIndex store interleaved between
@@ -2096,7 +2130,8 @@ static __forceinline void Tail0048F000(float y, float z,
     float *p21 = m21;
     float *p12 = m12;
     *p21 = s21;
-    *p12 = s12;
+    /* R83: s12 recomputed inline at its store inside the tail helper, named const s12 left dead (orig fstp [ecx]=m21 at +0xc0, only then fxch/fsub yz-wx/fadd st0,st0/fstp [edx]=m12 from retained wx/yz; named const s12 computed before the p21/p12 loads R79-R82 keeps a second x87 live range across the volatile slot reads, and the m21 load still hoists into the +0xa0 fstp slot). Evaluating yz-wx at the second store mirrors orig order exactly and drops the extra live range across the paired loads, expected paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] late at +0xb8. Same values/order/stores, signature unchanged. */
+    *p12 = (yz - wx) + (yz - wx);
 }
 
 // B19R1: register float parameters (orig fld w /
@@ -2878,7 +2913,7 @@ void CUnk0048F600::Method()
            current frame/count seating. EH scope of bs
            unchanged, x trivial, Write16 reads same
            16 bits. */
-        x.w.z = 0; x.w.s = m_d5; /* R78: halves fill, see decl note. */
+        x.w.s = m_d5; x.w.z = 0; /* R83: halves fill order swapped, lo half first (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx x/push edx/EH-state store/mov [x],ecx single full-dword store; z-then-s halves R78-R82 with volatile m_d5, &x.w.s Write16 and register net still mismatched). Storing the volatile m_d5 lo half before zeroing hi sequences the cx load first and lets the hi zero merge as the xor, expected orig xor+mov cx+dword store interleaved after the pushes. Same slot/value, EH scope of bs unchanged. */
         /* R81: Write16 takes &x.w.s (orig xor ecx,ecx/mov
            cx,[ebp+0xd5]/push 1/push 0x10/lea edx,[x slot]/
            push edx/EH-state store/mov [x],ecx dword store;

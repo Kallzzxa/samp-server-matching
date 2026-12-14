@@ -579,8 +579,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                        bound to named cb; separate b[1]/++b
                        statements R80 still mismatch and
                        *++q was only tried unnamed R38). */
-                    cb = *++b;
-                    if (!cb)
+                    if (!(cb = *++b)) /* R83: cb assignment in condition (orig mov dl,[ecx+1]/inc ecx/test dl/je found: preload, inc, test as one condition expression; separate cb=*++b statement + if(!cb) R81 lets scheduler split inc/test or reload cb) */
                         goto found;
                     if ((ca = (unsigned char)Helper00468C60_19(
                              (unsigned char)s[b - sub])) !=

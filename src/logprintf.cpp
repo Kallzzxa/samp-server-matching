@@ -795,8 +795,19 @@ double GetElapsedTime()
     double cur_sec = cur_raw * 0.001;
     /* B20R76: copy-initialised from a temporary
        (see copy ctor above), was direct-init. */
-    static SPrevTime prev_time =
-        SPrevTime(cur_sec); /* B20R80 plain cur_sec arg */
+    /* R83: prev_time as a 1-element array of the ctor type
+       (scalar/ctor/copy-init/aggregate-struct statics all
+       merged init/steady x87 tails, obj 264 vs orig 272;
+       orig init fld st0/fld st1/fsubrp/fxch/fstp prev_time
+       and steady fld prev_time/fld st1/fsubrp/fxch/fstp
+       prev_time duplicated in full, guard bit1 shared with
+       prev_counter bit0). An array-of-ctor static init is a
+       distinct element-initialisation sequence sequenced in
+       the guard block, not a free store VC can sink into a
+       shared store-then-reload tail, so the post-guard
+       continuation should duplicate as in orig (+8).
+       Same 8-byte BSS object, value and order. */
+    static SPrevTime prev_time[1] = { SPrevTime(cur_sec) };
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec
@@ -1044,7 +1055,7 @@ double GetElapsedTime()
     /* B20R59: prev read/store via conversion/assignment
        operators (see SPrevTime above); R58 Get/Set nodes
        inert at obj 264 vs orig 272, merged x87 tails. */
-    return prev_time.Finish(cur_sec);
+    return prev_time[0].Finish(cur_sec);
     }
 #if 0
     double result = cur_sec - prev_time.Get();

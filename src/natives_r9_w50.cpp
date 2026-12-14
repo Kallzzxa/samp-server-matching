@@ -777,7 +777,8 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
            that reached exact size, freeing eax scheduling
            for fresh mov edx,ds:g 8b15 target getter). */
         /* B20R81: register tguard claimant (asm mov dx,[ebx+8] / cmp dx,1000 / jae / movzx edx,dx / slot edi via kept pool ecx, distinct dx seat from ax pid and later ax tid reload; obj 425 vs orig 426 = one a1 seat after R74 volatile Send, R75 register pool, R76 register tid, R77 guard-via-pool, R78 register pid, R79 register tpool, R80 volatile net. Plain tguard is the last unhinted guard word and can seat ax/eax, freeing eax for an a1 g load; register tguard claims the dx seat orig shows, forcing g loads to 8b35/8b15. Register-tguard untried -- R48 was eager plain tguard only. Confirm: obj 426; refute: still 425 or push/pop +2). */
-        register unsigned short tguard = (unsigned short)params[2];
+        register unsigned short tguard =
+            *(volatile unsigned short *)&params[2]; /* B20R83 volatile tguard read: orig mov dx,[ebx+8]/cmp dx,1000/jae/movzx edx,dx slot edi, distinct from ax pid and later ax tid reload; obj 425 vs 426 one a1 seat after R74-R82 register/volatile hints inert, plain-cast tguard can be CSE'd/hoisted freeing eax for a1 g load, volatile read sequences dx load at guard claiming dx and forcing g loads 8b35/8b15; volatile-tguard untried (R48 eager plain, R81 register only) */
         /* B20R53: target guard via net->m_8 keeps register net esi live through both guards (asm push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained, target slot edi via kept ecx, no pool reload), while player getter below goes via pool. */
         register void *tslot;
         if (tguard < 1000 &&
@@ -1170,7 +1171,8 @@ int Func0047AD00(void *amx, int *params) /* B20R41: register params claimant, co
         /* B20R55: player getter via net->m_8, not pool (asm mov edx,ds:g 8b15 before SEH / mov ecx,[edx+8] pool / test ecx / push esi params / mov ax,[esi+4] / cmp ax,1000 / jae / push ebx / push edi / movzx edi,ax / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx / je / getter cmp ax,1000 / jb / movzx eax,ax / mov eax,[ecx+eax*4+0x25d84] via retained ecx, no reload -- net edx stays occupied through the clone guard so idx/e take dying ebx/edi, and pool ecx CSEs for the getter; obj 286 vs orig 289 = one missing dying push/pop pair plus a1 seat, R54 register net inert because net still dies at the guard expression freeing edx inside the accessor. Getter expression net->m_8 keeps register net live past the guard, forcing ebx/edi; combo with R54 register net + R53 int idx untried, R51 getter-via-pool predates both). */
         CPlayerW50 *player =
             ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
-        player->m_2fe9 = (unsigned char)params[2];
+        player->m_2fe9 =
+            *(volatile unsigned char *)&params[2]; /* B20R83 volatile team-byte read: orig mov cl,[esi+8]/mov [eax+0x2fe9],cl then bs ctor and a second mov cl,[esi+8] reload for Write8; plain (unsigned char)params[2] dword-cast lets VC load ecx,[esi+8] or CSE the byte across the Write16 temp materialisation, volatile byte read pins the cl byte load at the store and keeps the Write8 reload distinct; volatile team byte untried (prior axes net/pool/guard/getter/Write-form/Send) */
         /* B20R47: by-value Write overloads, x/b temps
            dropped (asm Write16 xor edx,edx / mov
            dx,[esi+4] / push 1 / push 16 / lea eax temp /

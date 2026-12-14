@@ -358,8 +358,19 @@ int Func00479F10(void *amx, int *params)
            wrapper parameters are (out, addr, amx):
            reverse of the call, untried (R56 was
            load order). Semantics identical. */
-        int addr = params[2];
+        /* B20R83: out declared before addr (orig
+           GetAddr ecx=[edi+8] addr, edx=amx,
+           lea eax=&dest, push eax/ecx/edx; obj
+           rotated edx/eax/ecx with addr-then-out
+           locals in load order). Declaring the
+           &dest claimant first (reverse of orig
+           load order, matching eax-first seat
+           preference) reseeds allocator order
+           aiming &dest eax, addr ecx, amx edx;
+           reverse local declaration order was
+           never tried (R51 load-order inert). */
         int **out = &dest;
+        int addr = params[2];
         Helper00403100(amx, addr, out); /* B20R78: orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx; obj rotated edx/eax/ecx. R77 intended this exact matched-w19 shape (Func00473140: Helper00403100(amx, params[1], (int *)&cell), int* cell) but the function-local extern int** decl shadowed the file-scope overload set, host compile failed, and f7fc7c8 "fixed" it to (int **)&dest -- so the int*-overload claimant was never CI-judged on this skeleton. Removing the local extern decl + (int *) cast routes to the file-scope int* overload (line 8), reseeding &dest claimant type. Confirm: rotated bytes flip to ecx/edx/eax, size 95; refute: same rotation (overload type inert). Semantics identical. */
         Helper00403250(dest, elem->m_d, 0, 0, params[3]); /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, SetString eax=params[3] first, ecx=dest reload, add esi,0xd at push; obj GetAddr rotated edx/eax/ecx through R21-R78 incl. direct (int *)&dest. Drop SetStrW49 reverse wrapper: its len/name/dest parameter homes are claimants in the same colouring; direct+direct original-source shape on current skeleton unjudged. Confirm: flip to ecx/edx/eax, size 95; refute: same rotation. Semantics identical. */
         return 1;
@@ -583,7 +594,28 @@ int Func00479F70(void *amx, int *params)
            around both calls (phys scoped inside), changing claimant
            scope depth/order so &dest seats eax, addr ecx, amx edx. */
         {
-        GetAddrW49(&dest, params[2], amx); /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx, name add esi,0x112 at push; obj rotated edx/eax/ecx through R21-R78. Template wrapper judged R76 only with SetStrW49 wrapper homes in the colouring, direct SetString R78 only with destRef reference claimant; template GetAddrW49 + direct SetString + plain &dest is unjudged. Confirm: flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
+        /* B20R83: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest,
+           push eax/ecx/edx, name add esi,0x112 at push; obj rotated
+           edx/eax/ecx through locals/hints/volatile/comma/dest-type/
+           array/struct/union/reference and cdecl/__fastcall/reverse/
+           template wrappers plus R81 bare scope (R21-R82 inert).
+           Untried calling-convention claimant: a __stdcall forceinline
+           wrapper (out, addr, amx) -- callee-clean parameter homes
+           are a distinct claimant class from every cdecl/fastcall/
+           template home tried, reseeding allocator order so &dest
+           lea seats eax, addr ecx, amx edx as orig. Scope/phys and
+           direct SetString unchanged. Confirm: 4 rotated bytes flip
+           to ecx/edx/eax, size 98; refute: same rotation persists.
+           Semantics identical. */
+        struct GetAddrStdW49 {
+            static __forceinline void __stdcall Call(int **out,
+                                                     int addr,
+                                                     void *amx)
+            {
+                Helper00403100(amx, addr, out);
+            }
+        };
+        GetAddrStdW49::Call(&dest, params[2], amx); /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx, name add esi,0x112 at push; obj rotated edx/eax/ecx through R21-R78. Template wrapper judged R76 only with SetStrW49 wrapper homes in the colouring, direct SetString R78 only with destRef reference claimant; template GetAddrW49 + direct SetString + plain &dest is unjudged. Confirm: flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
         int *phys = dest;
         Helper00403250(phys, elem + 0x112, 0, 0, params[3]);
         }
@@ -770,10 +802,22 @@ int Func0047A120(void *amx, int *params)
        at +0xe; refute: still 264 / 8b 0d.
        Semantics identical. */
     /* B20R81: pool from volatile g read (asm mov eax,ds:g a1 moffs / mov ecx,[eax+0xc] pool before sub esp, ax id overwrites eax; obj 264=8b0d mov ecx,ds:g through direct deref, pool local/reference, >= getter, named id and R80 register pool -- plain g read coalesces into pool ecx destination. Volatile g read is a distinct claimant that cannot coalesce with the pool destination, seating g eax a1 and pool ecx as orig; volatile-g pool init untried here, cf. AB50 R80 volatile net / R79 volatile tpool. Confirm: obj 263 a1 at +0xe; refute: still 264/8b0d. Semantics identical. */
-    register CVehiclePoolW49 *pool =
-        (*(CNetW49 *volatile *)&g_004FC438)->m_c;
+    /* B20R83: orig mov eax,ds:g (a1 moffs) / mov ecx,[eax+0xc]
+       pool before sub esp, mov ax,[esi+4] id overwriting eax,
+       cmp ax,2000 jae, movzx edx,ax, slot eax=[ecx+edx*4+0x3f54];
+       obj stays 264 (8b 0d mov ecx,ds:g, g coalesced into pool
+       ecx) through direct array deref (R74/R75), pool local
+       (R76), pool reference (R77), named-pool >= getter (R78),
+       named id (R79), register pool (R80), volatile g read
+       (R81) and template getter (R82). Untried shape: direct
+       member chain g->m_c->GetVehicleW49(id) with no pool
+       claimant at all -- R74 direct was array access, R78
+       getter went through a named pool; the chain makes g the
+       first claimant (eax, a1) and pool the getter this
+       claimant (ecx) as orig. Confirm: obj 263, a1 at +0xe;
+       refute: still 264 / 8b 0d. Semantics identical. */
     unsigned short id = (unsigned short)params[1];
-    CVehicleW49 *veh = pool->GetVehicleW49(id);
+    CVehicleW49 *veh = g_004FC438->m_c->GetVehicleW49(id);
     if (veh) {
         veh->m_a2 = params[2];
         CBitW49 bs;

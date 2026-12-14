@@ -1185,7 +1185,8 @@ void __stdcall ProcessNetworkPacket(
            Hinting reshuffles slot priority vs pingTime/
            out and targets the 2B pad excess.
            Semantics/EH unchanged. */
-        register unsigned int pingCopy;
+        /* R83: pingCopy signed int matching pingTime (R80 made pingTime signed, R82 hinted pingCopy, both inert at obj 2991 vs orig 2989 +2; copy stayed unsigned). Orig copy is a plain dword slot move 0x456fe5 mov eax,[esp+0x20] / 0x456ff6 mov [esp+0x30],eax feeding Write(char*,32,1) -- same signed claimant type as its source reshuffles slot priority vs pingTime/out targeting the 2B pad excess; semantics/EH unchanged. */
+        register int pingCopy;
         CBitB5 out;
         /* B20R26: mutex pointer declared here, above
            the ping Writes, instead of at the Lock site

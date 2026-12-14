@@ -450,7 +450,13 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                dx derived at bottom). Register hint only
                on i16 seats the truncation in edx and
                derives ii=edi, same values/size. */
-            unsigned short ii = 0;
+            /* R83: i16 declared before ii (R82 ii-first
+               plain/register pairing still mismatched;
+               orig edx=i word carrier is primary, edi=
+               movzx dx derived at bottom, xor edi only
+               after aa/idd loads). First claimant i16
+               may seat truncation in edx, ii derived. */
+            register unsigned short i16 = 0;
             /* R80: asm evidence: orig cmp dx,1000/cmp dx,bx
                (edx=i word compares) with edi=movzx i for
                indexing/V58 push; single ii carrier gives
@@ -461,7 +467,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                cmp dx,bx at top, edi indexing unchanged.
                Refute: i16 claims a callee-saved reg or
                bottom gains a movzx/copy (+bytes). */
-            register unsigned short i16 = 0;
+            unsigned short ii = 0;
             for (;;) {
                 // B18R14: pool reloaded into a loop-local
                 // (orig mov ecx,[esi+8] once per iteration,
@@ -938,7 +944,14 @@ void CUnk00495280::Wrap(CPacket35 *packet)
            may pin the shrink-wrapped save first, dead
            zero init eliminated, ebp=[esi] load stays
            inside if(m_4) after the call). */
-        for (register CGameMode35 *gm = 0; player; ) {
+        /* R83: gm initialized from m_0 in for-init
+           (gm=0 R82 still sank push ebp past buf lea
+           at +0x91; a real value live across the
+           Method004876A0 call in ebp forces the
+           shrink-wrapped save ahead of the lea, load
+           ebp=[esi] schedulable after the call as
+           orig between test ecx/jz). */
+        for (register CGameMode35 *gm = m_0; player; ) {
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
                between test ecx (m_4) and its jz, test ebp,
@@ -1008,7 +1021,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                ebp. Assignment sequenced before the m_4
                test in the condition is gm's first use. */
             player->Method004876A0(buf);
-            if ((gm = m_0, m_4)) {
+            if (m_4) { // R83: gm=m_0 in for-init above
                 if (gm) {
                     if (!m_4->Method0046BF30(packet->m_0) ||
                         !gm->Method0046EB60(packet->m_0)) {
@@ -1175,6 +1188,11 @@ struct CId00497890 {
     }
 };
 #pragma pack(pop)
+
+__forceinline CId00497890 *Sender00497890(CArg00497890 *a)
+{
+    return (CId00497890 *)((char *)a + 8);
+}
 
 void Func00497890(CArg00497890 *arg)
 {
@@ -1435,8 +1453,8 @@ void Func00497890(CArg00497890 *arg)
        pointer-ctor loads. Confirm: obj 273, add eax,8
        before edi/bx loads. Refute: lea eax,[eax+8] or
        add folds again (270). */
-    CId00497890 *const src = (CId00497890 *)((char *)arg + 8);
-    CId00497890 pid(src);
+    /* R83: orig add eax,8 materializes sender address in eax before edi/bx loads; named/const src locals (R76/R82) folded +8 into displacements (270/273). Forceinline sender-address helper returning the +8 pointer by value: return value must materialize in eax for pointer-ctor loads, claimant order pool/pid unchanged. */
+    CId00497890 pid(Sender00497890(arg));
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2299,11 +2317,12 @@ struct CUnk0049B4C0 {
    IV optimization hoists the this-tmp difference into
    edi at loop entry. Confirm: obj 243, diff at entry.
    Refute: still folded (<243). */
+/* R83: orig edi=this-&tmp byte-diff, quot lea anchored at tmp stack base; member step with dst=this (R82) folded diff. Swap roles: step invoked on tmp (this=&tmp stack base), dst passed as src reference, so IV diff is dst-this=orig edi and quot anchors at tmp base. */
 __forceinline void CUnk0049B4C0::DivStep(CUnk0049B4C0 &src, int i,
                                          unsigned int &carry,
                                          unsigned int divisor)
 {
-    Helper0049B1E0(carry, src.m_0[i], divisor, &m_0[i], &carry);
+    Helper0049B1E0(carry, m_0[i], divisor, &src.m_0[i], &carry);
 }
 
 int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
@@ -2595,7 +2614,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                invariant this-tmp diff into edi at loop
                entry. Confirm: obj 243, diff at entry.
                Refute: still folded (<243). */
-            DivStep(tmp, i, carry, divisor); // R82
+            tmp.DivStep(*this, i, carry, divisor); // R83 swapped this/src
         }
     }
     if (rem) {
@@ -2927,12 +2946,17 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
            anchoring may restore the missing byte. */
         it = str->dataFrom(bufp); // B20R72
         char *q = str->dataFrom(bufp); // B20R58
-        unsigned int pos;
-        if (it) {
-            pos = (unsigned int)(it - q);
-        } else {
-            pos = (unsigned int)it;
-        }
+        /* R83: pos as the ternary iterator-difference form
+           (orig test eax,eax/jz straight to push edx with
+           eax still 0, sub eax,ecx on the nonzero arm; obj
+           still mismatched after R82 tmp-pointer drop, loop/
+           scan/ch/erase axes R73-R82 exhausted). The if/else
+           pos=(unsigned)it form was only ever the proof-
+           blocking carrier, never respelled as the literal
+           _Myptr-difference ternary; arm shape may restore
+           the missing pad byte. Confirm: obj 202, both align
+           pads; refute: inert/regressed. */
+        unsigned int pos = it ? (unsigned int)(it - q) : 0; // R83
         // R9: ch passed without the char cast (orig push
         // edx straight from the lea ch computation).
         str->Method0049AEC0(pos, 1, ch);
@@ -3406,7 +3430,17 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
     // B20R76: copy-ctor temporary (144 baseline R53-R74;
     // plain return s R75 regressed to 156) paired with
     // the shared Tidy() zero above.
-    return CStr0049B860(s);
+    /* R83: plain return s in the current shape (orig xor
+       ebx,ebx once, ebx to alloc temp/s size/buf/EH state/
+       Assign pos push/return-slot size/buf, obj 140; still
+       mismatched after R82 named al). Plain return was only
+       tried at R75, pre-Tidy/pre-al/pre-copy-ctor-throw-drop,
+       where it regressed; the explicit temporary is a
+       separately EH-tracked object whose zero rematerialises
+       as one imm store (+4). Implicit copy return paired
+       with Tidy+al may seat the single zero in ebx.
+       Confirm: push ebx/xor ebx,ebx, obj 140; refute: 144+. */
+    return s; // R83
 }
 
 // ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----
@@ -3626,7 +3660,8 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        break at end): loop claimants outrank implicit
        this in VC7.1 allocation, seating idx=ebx and
        this=esi; CFG is the same guard shape. */
-    for (register int idx = m_c1; idx < 0x10; ) {
+    /* R83: orig push ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1]/cmp ebx,0x10/jge (idx=ebx,this=esi,ebp=element,edi=name); obj this=ebx/idx=ebp through decl-order/register/self-ref/macro/positive-if/idx0-carrier/for-loop doses R73-R82, all with a plain m_c1 read the scheduler can defer behind the this homing copy. Volatile read of m_c1 (untried for idx; volatile only used on tail params) makes the idx load an observable access sequenced at loop entry, raising idx claimant priority so idx seats ebx and this esi. Same value/CFG/mangling. Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d; refute: prologue unchanged. */
+    for (register int idx = *(volatile int *)&m_c1; idx < 0x10; ) {
     if (m_e35[idx]) {
         Helper0049F666(m_e35[idx]);
     }

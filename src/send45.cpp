@@ -1061,7 +1061,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                    sub esp,8 / [eax]=ebx / [eax+4]=bx).
                    Declaring addr in the body mirrors
                    that placement. */
-                for (; j < plugins->m_4; j++) {
+                do { /* B20R83: resend plugin loop as do-while under the count guard, mirroring the priority site; orig 0x45e7e8 jmp straight to body 0x45e7f0 (alignment pad 0x45e7ea), tail inc edi/cmp edi,eax/jc body -- no loop-head test; for-form here was never varied (guard/addr/division axes only). Guard plugins->m_4 with j=0 makes first iteration unconditional, semantics identical */
                     /* B20R36: volatile addrIp/addrPort
                        reads (obj 1610 vs orig 1595,
                        __alldiv reloc +0x1df vs orig
@@ -1129,7 +1129,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                     plugins->m_0[j]->V9(packet, m_6f8,
                                         *(CAddr45 *)&addrIp,
                                         (int)timeMs, 1);
-                }
+                } while (++j < plugins->m_4);
             }
         }
         m_374++;

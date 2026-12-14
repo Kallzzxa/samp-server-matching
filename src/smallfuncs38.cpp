@@ -1636,7 +1636,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        is next) */
     register unsigned char idx;
     register unsigned char onStack;
-    register char *buf;
+    char *buf; /* R83: plain buf in R81 data-param-as-fn shape (register buf B20R46/B20R74 and plain buf B20R52 all predated param reassignment, when a separate fn local split data into ebx at +0x24). Orig push ebx/esi/edi, mov edi,[data], idx/onStack bl, buf esi after this+0x80c dies, fn mov edi,eax. Dropping buf's register claim on the esi chain leaves allocator priority to idx/onStack (ebx) and the long-lived data param (edi), buf still coalescing into esi. Minimal non-EH axis. Confirm: +0x24 mov edi,[data], buf in esi; refute: data stays ebx or buf takes a slot. */
     /* B20R79: register fn in last position (R78 trio-first
        with plain fn still seated data in ebx at +0x24;
        trio claims ebx/esi in declaration order, register
@@ -2084,7 +2084,19 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         }
         if (rel == 8 || rel == 9 || rel == 10) {
             m_33c[(*(unsigned int **)&broadcast)[i]].m_780 =
-                Helper004A0D10(*(int *)&time, *((int *)&time + 1), /* B20R36: time halves loaded from param slots, push hi/lo */
+                /* R83: time halves read through volatile views
+                   in the Helper call (orig 453d6f mov ecx,[time
+                   hi] / mov edx,[time lo] / push 0 / push 1000 /
+                   push ecx / push edx -- load+push pairs; the
+                   plain int halves here are the one remaining
+                   unclaimed arg load in the function, every
+                   Send-arm claimant R72-R81 inert, and a plain
+                   half can collapse to push dword [slot], the
+                   missing byte at obj 771 vs orig 772. Volatile
+                   reads must materialize in ecx/edx. Confirm:
+                   obj 772; refute: stays 771 or grows past). */
+                Helper004A0D10(*(int volatile *)&time,
+                               *((int volatile *)&time + 1),
                                1000, 0);
         }
     }
@@ -2279,8 +2291,26 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             bs.WriteC((char *)&bits, 32, 1);
         }
         if (f.usePlugin) {
-            ((CPluginSend38 *)m_c28)->V00(bs.m_c, bs.m_0, prio, rel,
-                                          channel, id);
+            /* R83: plugin-arm args read through volatile
+               views (orig 4553d8-4553f1 mov eax,[channel]/
+               push eax, mov eax,[rel]/push, mov eax,[prio]/
+               push, mov eax,[bs.m_0]/push, mov eax,[bs.m_c]/
+               push -- every arg materializes in eax then
+               pushes, 4 bytes each; plain param/member args
+               can collapse to push dword [slot], and the
+               plugin arm is the one arg-load site never
+               claimed -- V12 arm got pr/ch claimants
+               B20R74/R81, plugin arm none. Volatile reads
+               force the eax load+push pattern per arg,
+               reusing eax sequentially as orig. Confirm:
+               obj grows from ~705 toward 731 with eax
+               load+push pairs; refute: obj unchanged). */
+            ((CPluginSend38 *)m_c28)->V00(
+                *(char *volatile *)&bs.m_c,
+                *(int volatile *)&bs.m_0,
+                *(int volatile *)&prio,
+                *(int volatile *)&rel,
+                *(int volatile *)&channel, id);
         } else {
             // B19R12: sendTo is unconditionally the
             // remote system's id (orig no broadcast test
@@ -2534,7 +2564,18 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        to inc al while len still promotes to bl.
        Confirm: obj 570 with inc al; refute: obj stays
        569/inc eax or grows with a member slot round-trip). */
-    f.len += 1;
+    /* R83: pre-increment of the f-struct pad byte
+       (orig strlen loop sub eax,ecx / inc al / push 1 /
+       mov bl,al -- the +1 is byte-width in al before bl
+       caching, obj 569 vs orig 570 = inc eax vs inc al.
+       Post-increment f.len++ R79/R80 and compound
+       f.len += 1 R81W37 both kept inc eax; pre-increment
+       is the one increment form never tried on the
+       member -- its result is the byte object itself,
+       so VC may narrow it to inc al while len still
+       promotes to bl. Confirm: obj 570 with inc al;
+       refute: stays 569/inc eax or inc bl). */
+    ++f.len;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = f.len;
@@ -3010,8 +3051,26 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                seat without changing any argument value or
                adding a load. Confirm: two V12 sites, obj
                ~367; refute: still one merged site). */
+            /* R83: register bsp claimant added beside
+               the R81 self claimant in the eq arm only
+               (orig eq arm lea ecx,[bs]/push ecx with
+               vtable in eax at 456347, else arm lea
+               eax,[bs]/push eax with vtable in edx at
+               456377 -- two distinct lea/vtable seats,
+               whole V12 call duplicated per arm. Self
+               claimant alone R81 and bsp alone B20R74
+               (pre-self context) each left the arms
+               merged/short; claiming both this and &bs
+               in the eq arm seats ecx=&bs/eax=vtable
+               there while the plain else arm keeps
+               eax=&bs/edx=vtable, breaking the suffix
+               identity with no extra load. Confirm:
+               two V12 sites, obj ~367, eq lea ecx /
+               else lea eax; refute: still one merged
+               site or bsp spills). */
             register CRakBase38 *self = this;
-            self->V12(&bs, 0, 8, 0, id, 1);
+            register CBit38 *bsp = &bs;
+            self->V12(bsp, 0, 8, 0, id, 1);
             goto done;
         } else {
             // B20R4: volatile id copy in the else arm too,
@@ -3485,7 +3544,17 @@ drain:
            Confirm: obj 362, two Head sites; refute:
            still 350 merged). */
         register CList38 *list = &m_dd0;
-        void **drainNode = (void **)list->Head();
+        /* R83: register drainNode (orig node is one edi
+           range across both Head sites and the Push call:
+           mov edi,eax/test edi initial, second Head mov
+           edi,eax scheduled after lea/push &p, test edi/
+           jnz body; list/queue/packet are register
+           claimants but drainNode never was -- a register
+           claimant for the node range is the untried
+           non-EH axis against the merged single Head
+           site, obj 350 vs orig 362. Confirm: obj 362,
+           two Head sites; refute: still 350 merged). */
+        register void **drainNode = (void **)list->Head();
         if (drainNode) {
             do {
                 p = *drainNode;
@@ -3784,8 +3853,18 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        obj reaches 1024 and guard shows lea edx id;
        refute: inert (VC folds both) or +2 overshoot,
        then the missing byte is not the id load) */
-    memcpy(&keyObj, &id, sizeof(id));
+    /* R83: keyObj tail memset before the id memcpy
+       (orig id load/store is late and interleaved amid
+       the zeroing: 45867b mov ecx,[esp+0x14] id, 458695
+       mov [esp+0x4c],ecx keyObj+0, between zero stores
+       at +0x58/+0x60 -- memcpy-id-first lets VC schedule
+       the id store ahead of the tail zeroing; swapping
+       store order is the untried non-EH axis for the
+       missing lea-esp pad byte, obj 1023 vs orig 1024.
+       Confirm: obj 1024 with lea esp pad; refute:
+       inert 1023 or id store still early). */
     memset((char *)&keyObj + 4, 0, 7 * sizeof(int));
+    memcpy(&keyObj, &id, sizeof(id));
     memcpy((char *)&keyObj + 0x20, &in, sizeof(CBig8));
     Func00457200((CBig8 *)((char *)&keyObj + 0x20),
                  (CBig8 *)((char *)&keyObj + 0x40));

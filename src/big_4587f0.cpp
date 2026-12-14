@@ -1689,8 +1689,20 @@ bool CRakPeer::RunUpdateCycle()
                    puts obj sha directly under Huffman at
                    ebp-0x870, leaving funclet 0x4b0ff7 uncredited
                    while the 7 align(8) bs funclets credit. */
+                /* B20R83: keystream/decrypted hoisted into sha's
+                   scope, declared after sha (orig frame order
+                   cipher esp+0x158 / sha esp+0xa0 funclet
+                   ebp-0x890 / keystream esp+0x80 / decrypted
+                   esp+0x70); R82 cipher-before-sha alone did
+                   not credit 0x4b0ff7, and the inner-block
+                   scope of keystream/decrypted is the
+                   remaining claim-order difference vs that
+                   packed layout. EH state 5 / sha scope and
+                   semantics unchanged. */
                 char cipher[32];
                 CUnk00462950 sha;
+                char keystream[32];
+                char decrypted[16];
                 sha.Init();
                 sha.Update((unsigned char *)&id.m_0, 4);
                 sha.Update((unsigned char *)&id.m_4, 2);
@@ -1706,8 +1718,6 @@ bool CRakPeer::RunUpdateCycle()
                         goto sha_done;
                 }
                 {
-                    char keystream[32];
-                    char decrypted[16];
                     memcpy(cipher, data + 0x15, 32);
                     m_c3c.Wrap((int)cipher, (int)keystream);
                     int j;

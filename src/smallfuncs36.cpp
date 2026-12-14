@@ -1773,7 +1773,8 @@ static void *Func004A974D(
        scheduler can defer behind the edi/esi param
        homing loads, so mov ebx,ecx should schedule
        first. Same slot/values/mangling/EH shape. */
-    void *result = est;
+    /* R83: register result initializer, now with plain (non-volatile) est after R82. Register result was tried R47 under volatile est and dropped R72, both inert at +0xd rotation (obj mov edi,[ebp+0xc]/mov esi,[ebp+8] ahead of orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and [ebp-0x48],0); plain-est copy-init + register result was never compiled. Hint claims ebx for result at declaration, before edi/esi shadow homing loads. Slots/values/mangling/EH unchanged. Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation/size change. */
+    register void *result = est;
     CExcept36 *excTmp;
     int excFlag;
     /* B20R39: handler locals declared at top level

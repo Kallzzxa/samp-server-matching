@@ -641,8 +641,9 @@ struct CElem00465EA0 {
            Removing it keeps e as this for GetFlag+
            Helper (the B20R26 seat lever) while deleting
            the duplicated cmp/jae/movzx, 103 -> ~93. */
-        return (unsigned short)id < 1000 &&
-               m_flag[(unsigned short)id];
+        /* R83W29: ternary GetFlag (&& chain in GetFlag/CallIfFlag and two-return forms all obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8 jae tail, movzx eax,si, dl=[eax+ecx+0x155], test dl,dl, push esi, call, no mov). Ternary is a distinct select node never tried in GetFlag: bound-fail yields literal 0 arm, flag arm keeps this=e as ECX base for dl=[eax+ecx+0x155] and Helper this, movzx index in EAX, deleting mov ecx,eax (-2). */
+        return (unsigned short)id < 1000 ?
+               m_flag[(unsigned short)id] : 0;
     }
     void Helper(int id);
 };
@@ -1469,8 +1470,8 @@ static __forceinline unsigned char Flag00463F80(
 // cast thiscall materialise push ebx / mov ecx,eax
 // (+2).  Int-e was never combined with the dummy
 // boundary.  Expect 95 -> 97.
-static __forceinline void Call00463F80(unsigned short id, int e,
-                                       int id2)
+static __forceinline void Call00463F80(int e, unsigned short id,
+                                       int id2) /* B20R83: e-first dummy params */
 {
     if ((unsigned short)id < 1024 &&
         *(unsigned char *)(e + (unsigned short)id +
@@ -1926,7 +1927,7 @@ void __stdcall Func00463F80(int id)
                    push = orig Helper push, body
                    materialises mov ecx,eax (+2). */
                 if (e) {
-                    Call00463F80(fidx, (int)e, pid);
+                    Call00463F80((int)e, fidx, pid); /* B20R83 e-first */
                     /* B20R53: separate full-width flag index
                        fidx (obj 95 vs orig 97, e=ECX, no mov;
                        orig eax=m_pp2[i] overwriting dead
