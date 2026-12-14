@@ -1958,7 +1958,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     struct CLen004056E0 {
         int m_0;
     } len;
-    register void *result = 0; /* R81: void* result (char*/int classes closed; orig mov esi,[edi+4] stores m_4 void* direct into result and matched sibling 0x404a00 uses register void* result beside register bOld) */
+    register void *result = 0; /* R81: void* result (char/int classes closed; orig mov esi,[edi+4] stores m_4 void* direct into result and matched sibling 0x404a00 uses register void* result beside register bOld) */
     // B18R14: plen named local dropped, &len.m_0
     // passed directly (B18R13 b seeded before bOld:
     // obj 144 vs orig 143). plen dates from B18R2,

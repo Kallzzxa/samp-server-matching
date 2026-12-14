@@ -6115,7 +6115,7 @@ int Func004784B0_40d(register void *amx, int *params) /* B20R80: plain params pa
                slot load coalescing into the this load,
                restoring the missing byte. Confirm: 303;
                refute: still 302 (temp coalesced) or >303. */
-            register CPlayer40d *pl40d = *(volatile CPlayer40d **)&player; /* R81: volatile player-slot load; orig mov edx,[ebp-8]/mov ecx,[edx+0x30cb], plain pl40d/sub40d temps coalesced obj 302 vs 303, volatile load cannot fold into this-load */
+            register CPlayer40d *pl40d = (CPlayer40d *)*(volatile CPlayer40d **)&player; /* R81: volatile player-slot load; orig mov edx,[ebp-8]/mov ecx,[edx+0x30cb], plain pl40d/sub40d temps coalesced obj 302 vs 303, volatile load cannot fold into this-load */
             /* R77: sub-object through a born-at-call
                register temp. Asm: orig mov edx,
                [ebp-8] / mov ecx,[edx+0x30cb] then
@@ -6573,7 +6573,7 @@ int Func004793F0_40d(void *amx, register int *params)
            ranges as orig. */
         /* R80 amxv40d dropped */
         /* B20R39: flag tail temp via volatile dword load. Asm: orig mov eax,[ebp-0xc]/push eax load-then-push for flag; obj 382 vs 383, one tail arg still memory-pushes despite R32-R38 born-at-call temps in load order. Volatile load cannot coalesce into push dword ptr [ebp-0xc], forcing +1 load-then-push. */
-        register void *amxv40d = *(volatile void **)&amx; /* R81: volatile amx-slot load; orig mov eax,[ebp+8]/push eax after push esi(str3), direct amx (R80) can memory-push [ebp+8] one byte short, volatile load forces load-then-push */
+        register void *amxv40d = (void *)*(volatile void **)&amx; /* R81: volatile amx-slot load; orig mov eax,[ebp+8]/push eax after push esi(str3), direct amx (R80) can memory-push [ebp+8] one byte short, volatile load forces load-then-push */
         register int flagv40d = *(volatile int *)&flag;
         register int p1v40d = p1;
         register int p2v40d = p2;
