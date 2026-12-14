@@ -446,7 +446,7 @@ int Func0047B180(void *amx, int *params)
        below anchors that point and emits no code.
        Same loads/tests/order/values/epilogues. */
     register int *p = params;
-    CNetW51 * const net = g_004FC438;
+    register CNetW51 * const net = g_004FC438; /* B20R81 register net with p-first: orig mov eax,ds:g / mov ecx,[eax+8] test / mov edx,[eax+0xc] test, net eax live as base of both pool loads, pools ecx/edx; obj swaps playerPool=edx/vehiclePool=eax (vehiclePool coalesces into dying eax net). Register net alone was R37 (pre p-first R79, const condition pools R76, plain vehiclePool R80); with p esi claimed first and pools const, register priority on net keeps eax distinct so playerPool claims ecx and vehiclePool edx */
     /* B20R50: const-qualified playerPool local (R49 sole
        register vehiclePool inert, same 4 regalloc bytes obj
        playerPool=edx/vehiclePool=eax vs orig ecx/edx; every

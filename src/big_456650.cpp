@@ -908,7 +908,7 @@ void __stdcall ProcessNetworkPacket(
         }
     } else if (data[0] == 0x18 && length == 3) {
         /* B20R50: widen cookie claimant to unsigned int (obj 2991 vs orig 2989, +2; R49 mode-local removal and R48/R47 packet/remote hints inert, register-hint axis exhausted). Orig loads the cookie word into full esi claimant 0x456bc4 mov si,word [ebx+1], live across Func00491E30, then 0x456bdf xor eax,esi / cmp ax,dx -- only low word compared, upper esi bits don't matter, and esi is reused as the next full-width claimant (now/remote). Source's unsigned short cookie type was never varied; widening to register unsigned int mirrors the full-register claimant (movzx esi,word load, same 4B) and reshuffles coloring/pad targeting -2. Both compares cast to unsigned short, semantics/EH unchanged. */
-        register unsigned int cookie =
+        register unsigned short cookie = /* R81: register+ushort combo untried (R50 widened plain ushort to register uint, inert); orig 0x456bc4 mov si,word [ebx+1] then xor eax,esi/cmp ax,dx -- no movzx */
             *(unsigned short *)(data + 1);
         if (Func00491E30()) {
             if ((unsigned short)(g_004CAC38 ^ cookie) !=

@@ -192,7 +192,9 @@ int Func00474B40(void *amx, int *params)
         } L;
         int id;
     };
-    register int highest;
+    /* B20R81: highest declared at its assignment
+       below, i entry-declared between obj/ppool
+       (see there). */
     /* B20R77: register hints on obj and ppool (orig
        221; R76 entry declarations + early-return guard
        still mismatched). Orig seats obj in EBP and
@@ -214,6 +216,7 @@ int Func00474B40(void *amx, int *params)
        id/dist overlay, copies, loop unchanged.
        Semantics identical. */
     register CObjW27 *obj;
+    register int i;
     register CPlayerPoolW27 *ppool;
     /* B20R76: early-return guard combined with the
        R75 entry declarations. R57/R58 early returns
@@ -269,7 +272,7 @@ int Func00474B40(void *amx, int *params)
         if (!obj || !ppool) {
             return 0;
         }
-        highest = ppool->m_30d50;
+        register int highest = ppool->m_30d50;
         /* B20R78: register hint on the loop index i
            (R76 entry declarations + early-return guard
            and R77 register obj/ppool both still
@@ -290,7 +293,7 @@ int Func00474B40(void *amx, int *params)
            that entry-time ESI seating/push placement;
            loop bounds, signedness and body unchanged.
            Semantics identical. */
-        for (register int i = 0; i <= highest; i++) {
+        for (i = 0; i <= highest; i++) {
             if (ppool->GetSlotState((unsigned short)i)) {
                 obj->Method0049DFC0(i);
             }

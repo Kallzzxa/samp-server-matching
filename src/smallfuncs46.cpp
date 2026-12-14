@@ -1634,7 +1634,24 @@ void Func0049CEA0(CPacket46 *packet)
             if (small.out == 0) {
                 CStr46 s1 = big.Method0049B860(0x10);
                 if (s1.m_14 <= 0x28) {
-                    CStr46 s2 = big.Method0049B860(0x10);
+                    /* B20R81: s2 as const-reference to the
+                       by-value temporary. Orig EH states are
+                       0/1/2/3 = bsIn/bsOut/s1-s2/s: s2 has no
+                       state of its own (no state store after
+                       its B860 call, only flag [esp+0x30]=3;
+                       funclet 0x4b1cd6 for state 2 destructs
+                       s1 alone under flag&1), yet its normal
+                       destructor runs at the alive-flag join
+                       (test bl,2 / ~s2 at esp+0x28c). A named
+                       CStr46 s2 is a full EH object and takes
+                       its own state, shifting s off orig
+                       state 3; a lifetime-extended temporary
+                       bound to a const reference destructs at
+                       the same scope exit/goto join under the
+                       flag bit without owning an EH state.
+                       B18R5 expression-temporary differed
+                       (dtor at condition end, pre-layout). */
+                    const CStr46 &s2 = big.Method0049B860(0x10);
                     if (s2.m_14 > 1)
                         small.reason = 0;
                     else
@@ -2849,7 +2866,16 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
             // eax,2); recomputing passLen+15 kept it in a
             // register (obj 1978 vs orig 1986, -8 = the
             // slot store + reload).
-            int passEnd = passLen + 13;
+            /* R81: passEnd aliases frame.total: orig
+               passEnd owns esp+0x28 (mov [esp+0x28],eax
+               at 0x49eab6, reload mov eax,[esp+0x28] at
+               0x49eb35), the same slot frame.total owns
+               in the 'i' case; a plain local cannot
+               slot-share with a struct member (R80
+               langLen/pass), so it reserves an extra
+               frame slot orig lacks. */
+            int &passEnd = frame.total;
+            passEnd = passLen + 13;
             if (lenCopy >= passEnd) {
                 char *pass =
                     (char *)Helper0049F654_46(passLen + 1);

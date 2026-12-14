@@ -644,7 +644,7 @@ extern "C"
  * identical. Risk: inert, or amx seats ESI harder /
  * cascade, then revert. */
 int amx_Exec(AMX *amx, cell *retval, int index);
-int amx_Exec(register AMX *amx, cell *retval, int index) /* B20R74: register index dropped for /TC (C forbids &register at the volatile index read); orig C source could not have it either */
+int amx_Exec(register AMX *const amx, cell *retval, int index) /* B20R81: top-level const on amx param (register R79 + plain fwd decl R80 left +0x4 amx/data seat swap: orig push edi/amx=EDI, data=ESI at 0x401cd4; obj amx=ESI, data=EDI). Qualifier flag on the parameter claimant never dosed (register/plain/decl-order//TC//Ob1 all inert); const-qualifier flags are proven allocator/scheduler tie-break input in sibling units. amx never reseated, semantics identical, size-neutral if seats rotate. Risk: flag canonicalizes (swap persists) or cascade, revert. */
 {
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates

@@ -571,9 +571,9 @@ void Func00497EF0(register CRpc44A *arg) /* B20R72: register hint on the arg par
        remove the +6. ReadBits/Read lengths and comparisons promote
        identically. CI confirms if size drops to 1089; refuted if
        still 1095 or frame slots shift. */
+    unsigned char nameLen; /* B20R81: declare nameLen before b27, read order unchanged (obj 1095 vs orig 1089, +6; R80 pw-elim, R79 remote register, R78 v38 enum, R77 local swap, R76 bare b27/nameLen all inert, declaration order of the two bare bytes never swapped). Orig packs nameLen byte at esp+0x1f immediately below the name-reject dead slot esp+0x20 (mov byte [esp+0x20],2/lea ecx,[esp+0x20]/jmp shared push tail) and b27 at esp+0x27; declaring nameLen first reseats byte-frame packing so the name temp may take that distinct 0x20 slot and cross-jump, removing the +6 duplicate tail. Semantics identical. */
     unsigned char b27;
     bsIn.ReadBits((char *)&b27, 8, 1);
-    unsigned char nameLen;
     bsIn.ReadBits((char *)&nameLen, 8, 1);
     bsIn.Read(buf, nameLen);
     buf[nameLen] = 0;
@@ -849,7 +849,7 @@ void Func00498340(CRpc44A *arg) /* B20R73: drop register hint on arg (parent mis
     register CBit44A bs(f.data, (length / 8) + 1, 0); /* B20R77: register hint on the bs EH object itself (funclet 0x4b1c20 lea ecx,[ebp-0x128]/jmp ~CBit44A uncredited; R72 plain bs, R73 plain arg, R74 exact round-51 restore, R75 player-after-bs, R76 direct filter birth all failed to credit it, and bs was only ever plain or R49 derived-clone, never hinted). Orig bs is the sole EH object seated right after f.buf (ctor lea ecx,[esp+0x124] after pushes, dtor lea ecx,[esp+0x118], funclet ebp-0x128) while the parent body is exact-size with only the +0x19a game/pid reg swap, so the loss is frame/EH claimant ordering (TU-coupled since the r52-59 pileup, per the failed r74 restore), not layout. Hinting the EH object itself is a new claimant class at the head of frame allocation and may reseat bs at ebp-0x128 in the unwind funclet. Hint is advisory on an address-taken object; ctor/dtor/methods and semantics unchanged. CI confirms if 0x4b1c20 credits; refuted if funclets stay 170/183 with the same +0x19a swap. */ /* B20R72: bs back to plain CBit44A, dropping the R49 local derived-class clone (parent byte mismatch at +0x19a game/pid swap, but priority is frame: EH funclet 0x4b1c20 lea ecx,[ebp-0x128]/jmp dtor was lost in the unverified rounds pileup, so obj bs no longer sits at ebp-0x128 as orig; R56 arg hint/R55 length hint/R52 pool hint-drop/R51 pid wrapper hint-drop all inert on the swap). Orig bs is the sole EH object (ctor lea ecx,[esp+0x124] after pushes, state [esp+0x248]=0, dtor lea ecx,[esp+0x118], funclet ebp-0x128); the clone type class is the one frame-ordering change to the EH object itself since the funclet matched, so plain bs may restore the ebp-0x128 seat and the funclet credit even if the reg swap stays. Ctor/methods identical. */
     /* B20R75: player predeclare moved from function head to after bs (funclet 0x4b1c20 lea ecx,[ebp-0x128] uncredited; R72 plain bs, R73 plain arg, R74 exact round-51 restore all failed to credit it, so frame claimant order is the remaining axis). Orig slot order is len esp+0x10/gamemode 0x14/buf 0x18/bs 0x118 (ebp-0x128): f is the head frame claimant and bs the sole EH object right after buf, while player=ebx is a late callee-saved pick born at the 63D80 call. Declaring player first made it frame claimant #1 ahead of f/bs; moving its declaration after bs makes f head claimant and bs second, mirroring orig slot/EH ordering, which may seat bs at ebp-0x128 in the unwind funclet even if the game/pid reg swap stays. Semantics unchanged. */
     struct CPlayerLocal00498340 : CPlayer44A {}; /* B20R45: player through a local derived-class clone type, keeping register hint (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si, player=mov ebx,eax; clone axes tried on pool/filter here and bs/pool in 0x499090, player was always plain CPlayer44A* predeclared/hinted). Orig player=ebx is the third callee-saved pick whose seating frees edi/esi order for game/filter vs pid; a distinct derived type class for that claimant reseats allocator priority. Layout/members inherited, semantics identical. */
-    register CPlayerLocal00498340 *player;
+    CPlayerLocal00498340 *player; /* B20R81: drop register hint on clone player (exact size, game/pid swap +0x19a..+0x1a4; register clone player kept since B20R45 through bs-hint R77/clone-net R78/plain-filter R79/plain-length R80, plain clone player never tried). Orig player=ebx is third callee-saved pick overlapping game/filter=edi and pid=esi live ranges; unhinted player claimant reseats priority among the three overlapping picks, may leave pool dead edi for game/filter and sender dead esi for pid. Frame/bs seat unchanged for funclet 0x4b1c20. */
     bs.ReadBits((char *)&f.len, 8, 1);
     if ((unsigned char)f.len > 0x80) {
         return;
@@ -1881,7 +1881,7 @@ void Func00499090(CRpc44A *arg) /* B20R80: drop register hint on arg (exact size
            distinct claimant class from the reference alias,
            which may reseat id in sender's dead ebx and leave
            ebp for tick/i; order/semantics unchanged. */
-        enum EId00499090 { EId00499090_ }; /* B20R39: Bad id param as local enum (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax/movzx edi,bx; guard param types tried int/ushort/unsigned int/long B20R37, never enum). Enum inlined-param is a distinct claimant type class; casts inside keep cmp bx/movzx/push ebx semantics, may seat id in sender's dead ebx leaving ebp for tick/i. */ __forceinline bool Bad(CPoolLocal00499090 *pool, EId00499090 id, SHighest00499090 &highest) /* R79: tick/highest guard parameter by reference (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax id/mov ebp,eax tick; R75 enum and R78 wrapper by-value tick params inert, by-ref tried only for pool/id). Orig tick=ebp is materialised across the 66120 call inside the guard while id takes sender's dead ebx; an address-taken reference claimant for tick across that inlined call reseats allocator priority, may leave ebx for id and ebp for tick/i. highest.v read-only, call site passes lvalue, semantics unchanged. */ /* B20R78: Bad tick/highest parameter as the SHighest struct-wrapper type itself (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax; R77 Bad pool-param clone, R76 guard-object clone, R75 tick extra param all inert -- but that tick param was typed EHighest enum, forcing a wrapper->enum conversion at the inlined call). Orig tick=ebp is materialised across the 66120 call exactly like id in sender's dead ebx; passing the wrapper claimant itself (no conversion) gives tick the same struct-claimant class as its local, which may seat tick/i in ebp leaving ebx for id. Call site already passes SHighest highest; semantics unchanged; CI confirms if the four reg bytes flip, refutes if diffs unchanged. */ /* B20R77: Bad pool parameter as the local derived-clone type (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax; guard axes tried pool by-value/by-ref/order, id int/ushort/unsigned/long/enum, bool return, member-this, tick extra param R75, guard-object clone R76, but Bad's pool parameter type was always plain CPlayerPool44A* even though the pool local itself became CPoolLocal00499090* at R38). Orig pool=esi is seated ahead of id in sender's dead ebx and tick/i in ebp; dropping the derived-to-base conversion at the inlined Bad call and giving the pool claimant across the 66120 call the clone type class reseats allocator priority at the guard, which may leave ebx for id and ebp for tick/i. Members inherited, call site already passes CPoolLocal00499090*, semantics unchanged; CI confirms if the four reg bytes flip to orig, refutes if diffs unchanged. */ /* B20R75: tick/highest as extra inlined guard parameter, tick test moved inside Bad (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax; guard param axes tried pool/id type/order/ref/return, tick always tested outside helper). Orig tick=ebp is materialised across the 66120 call like a call argument while id takes sender dead ebx; an inlined-param live range for tick across that call may seat tick/i in ebp leaving ebx for id. Short-circuit order unchanged. */ /* B20R37: Bad id parameter as long, matching u44.id's long member (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort/unsigned int, never long, and u44.id itself became long B20R28 after those). Orig mov ebx,eax/cmp bx,1000/movzx edi,bx/push ebx with tick-i in ebp: a long inlined-param live range identical in type to its argument is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */ /* B20R36: Bad id parameter as unsigned int (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort, never unsigned int). Orig cmp bx,1000/movzx edi,bx with push ebx full for 66120: unsigned-int inlined-param live range is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */
+        enum EId00499090 { EId00499090_ }; /* B20R39: Bad id param as local enum (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax/movzx edi,bx; guard param types tried int/ushort/unsigned int/long B20R37, never enum). Enum inlined-param is a distinct claimant type class; casts inside keep cmp bx/movzx/push ebx semantics, may seat id in sender's dead ebx leaving ebp for tick/i. */ __forceinline bool Bad(CPoolLocal00499090 *pool, EId00499090 &id, SHighest00499090 &highest) /* R81: Bad id parameter as enum by reference (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax; enum id by value since B20R39 and int id by ref B20R15 both inert, enum+ref combo never tried, tick by-ref R79 and arg hint-drop R80 inert). Orig id=ebx is sender's dead bx claimant materialised across the 66120 call while tick/i take ebp; an address-taken enum claimant for id across that inlined call reseats allocator priority, may leave ebx for id and ebp for tick/i. Call site binds u44.id storage, semantics unchanged. */ /* R79: tick/highest guard parameter by reference (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax id/mov ebp,eax tick; R75 enum and R78 wrapper by-value tick params inert, by-ref tried only for pool/id). Orig tick=ebp is materialised across the 66120 call inside the guard while id takes sender's dead ebx; an address-taken reference claimant for tick across that inlined call reseats allocator priority, may leave ebx for id and ebp for tick/i. highest.v read-only, call site passes lvalue, semantics unchanged. */ /* B20R78: Bad tick/highest parameter as the SHighest struct-wrapper type itself (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax; R77 Bad pool-param clone, R76 guard-object clone, R75 tick extra param all inert -- but that tick param was typed EHighest enum, forcing a wrapper->enum conversion at the inlined call). Orig tick=ebp is materialised across the 66120 call exactly like id in sender's dead ebx; passing the wrapper claimant itself (no conversion) gives tick the same struct-claimant class as its local, which may seat tick/i in ebp leaving ebx for id. Call site already passes SHighest highest; semantics unchanged; CI confirms if the four reg bytes flip, refutes if diffs unchanged. */ /* B20R77: Bad pool parameter as the local derived-clone type (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax; guard axes tried pool by-value/by-ref/order, id int/ushort/unsigned/long/enum, bool return, member-this, tick extra param R75, guard-object clone R76, but Bad's pool parameter type was always plain CPlayerPool44A* even though the pool local itself became CPoolLocal00499090* at R38). Orig pool=esi is seated ahead of id in sender's dead ebx and tick/i in ebp; dropping the derived-to-base conversion at the inlined Bad call and giving the pool claimant across the 66120 call the clone type class reseats allocator priority at the guard, which may leave ebx for id and ebp for tick/i. Members inherited, call site already passes CPoolLocal00499090*, semantics unchanged; CI confirms if the four reg bytes flip to orig, refutes if diffs unchanged. */ /* B20R75: tick/highest as extra inlined guard parameter, tick test moved inside Bad (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax; guard param axes tried pool/id type/order/ref/return, tick always tested outside helper). Orig tick=ebp is materialised across the 66120 call like a call argument while id takes sender dead ebx; an inlined-param live range for tick across that call may seat tick/i in ebp leaving ebx for id. Short-circuit order unchanged. */ /* B20R37: Bad id parameter as long, matching u44.id's long member (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort/unsigned int, never long, and u44.id itself became long B20R28 after those). Orig mov ebx,eax/cmp bx,1000/movzx edi,bx/push ebx with tick-i in ebp: a long inlined-param live range identical in type to its argument is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */ /* B20R36: Bad id parameter as unsigned int (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort, never unsigned int). Orig cmp bx,1000/movzx edi,bx with push ebx full for 66120: unsigned-int inlined-param live range is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
@@ -1906,7 +1906,7 @@ void Func00499090(CRpc44A *arg) /* B20R80: drop register hint on arg (exact size
        call, guard, then tick test unchanged, and m_4274 is
        still read only when the guard passes. */
     if ((highest = (EHighest00499090)g_004FC43844A->Method004933A0(), /* B20R75: tick passed to Bad, see decl */ /* B20R48: enum highest cast, see decl */
-         guard44.Bad(pool, (CIdGuard44A::EId00499090)u44.id, highest))) { /* B20R29: m_4274 tick array accessed via raw long* base+index arithmetic (0x4274/4=0x109d) instead of struct member array (exact size, id/tick-i reg bytes swapped; guard-helper/union/type/hint axes inert, pool access path always member form). Scaled-index addressing through a differently-typed view changes load/store scheduling around the guard, which may seat id in sender's dead ebx and tick/i in ebp; same address/width, semantics identical. */
+         guard44.Bad(pool, (CIdGuard44A::EId00499090&)u44.id, highest))) { /* B20R29: m_4274 tick array accessed via raw long* base+index arithmetic (0x4274/4=0x109d) instead of struct member array (exact size, id/tick-i reg bytes swapped; guard-helper/union/type/hint axes inert, pool access path always member form). Scaled-index addressing through a differently-typed view changes load/store scheduling around the guard, which may seat id in sender's dead ebx and tick/i in ebp; same address/width, semantics identical. */
         return;
     }
     ((long *)pool)[0x109d + u44.id16] = highest; // B19R14: tick in highest
@@ -4233,7 +4233,8 @@ void *Func004A103544C(void *p, unsigned int size)
            __finally tail). Refuted if prefix breaks before
            +0x14e or size/disp unchanged. Semantics identical. */
         register int result2 = 0; /* B20R80: init-at-decl (w83 spec lost in handoff, coordinator re-derived; obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, tail 2 short; R76 hoist-no-init and R78 int claimant left disp). Orig else loop head xor eax,eax 0x4a11a6 before cmp/ja; an initialized claimant born before the loop may force the explicit xor at loop head (+2, disp 0x58). Refuted if disp/size unchanged. */ /* B20R78: else-loop result as int claimant (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, tail region 2 bytes short; R76 register void* hoist and R77 return-result2 left the mismatch). Orig else loop head is xor eax,eax at 0x4a11a6 before cmp esi,-0x20/ja -- result is a pure eax claimant with no slot store, unlike the crtheap branch's [ebp-0x1c] slot. A void* claimant lets VC7.1 fold the zeroing into the ja/test path; an int claimant (zero-init, int test, cast returns) is a distinct type class that may force the explicit xor eax,eax at the loop head (+2, jz disp back to 0x58, main body exact; remaining delta is the in-body __finally tail). Pointer round-trips through int on 32-bit, semantics identical; refuted if disp/size unchanged or prefix breaks before +0x14e. */
-        for (;;) {
+        /* R81: else loop as do-while(callnewh) (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, tail 2 short; register/int/init-at-decl claimants R76/R78/R80 all left disp). Orig else head xor eax,eax 0x4a11a6 then cmp esi,-0x20/ja, back edge test eax,eax/jnz head 0x4a11d8, fallthrough xor eax 0x4a11da. do-while makes result2=0 the loop-head statement reached from both entry and the callnewh back edge, forcing the explicit xor eax,eax at the head (+2, disp 0x58) instead of folding the zero into the ja path. Semantics identical. */
+        do {
             result2 = 0;
             if (size <= 0xffffffe0) {
                 if (!size) {
@@ -4245,12 +4246,10 @@ void *Func004A103544C(void *p, unsigned int size)
                 return (void *)result2;
             }
             if (!g_0051C39C44C) {
-                return (void *)result2; /* B20R77: else twin, result2 known 0 in eax; orig 0x4a11cd jz +0x0d to epilogue, obj return 0 targets xor. Return result2 for direct epilogue branch. */
+                return (void *)result2;
             }
-            if (Helper004A535644C(size)) /* B20R59: callnewh polarity flipped to orig test/jnz loop-head in both tails (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56 = region after that jz 2 bytes shorter in obj; R53 head-guard restore moved 430->429). Orig crtheap tail test eax,eax/jnz 0x4a1078 loop head, jmp xor-eax return; else tail test/jnz 0x4a11a6, fallthrough xor eax. Source if(!callnewh) return 0 inverts both to jz-return/jmp-loop, 1 byte shorter each; if(callnewh) continue; return 0 mirrors orig branch tree. Semantics identical. */
-                continue;
-            return 0;
-        }
+        } while (Helper004A535644C(size));
+        return 0;
     }
 fail44C:
     return 0;
@@ -4312,7 +4311,7 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     // pw -0x48/allocFlag -0x44/savedLen -0x40/single
     // -0x3c/wlen -0x38/result -0x34, inits in orig
     // store order after (R4 reverse declaration).
-    unsigned short *pwHome; /* B20R78: pw split into register local + home slot (obj 457 vs orig 434, +23 __except handler gap, seh-tail crosses +0x1b0; pw was plain slot local, R76/R77 register pw/wlen split applied only to 0x4ac853 twin). Orig pw=ebx with one home store mov [ebp-0x48],ebx after alloca, handler xor ebx,ebx only (no slot store), cleanup push ebx / cp-equal stub mov ebx,[ebp-0x48]. Plain pw forces handler slot store + slot reloads beside the funclet. pwHome keeps first-declared slot -0x48, frame/slot order unchanged. */
+    unsigned short *volatile pwHome; /* B20R81: volatile pwHome (obj 457 = orig span incl. 23B handler, seh-tail crosses +0x1b0; pwHome is write-only in source so its home store mov [ebp-0x48],ebx at 0x4af728 is a dead store VC7.1 may eliminate/shift, while orig keeps it and reloads ebx from [ebp-0x48] in the cp-equal stub at 0x4af813; volatile forces the store in place, frame/slots/handler unchanged). B20R78: pw split into register local + home slot (obj 457 vs orig 434, +23 __except handler gap, seh-tail crosses +0x1b0; pw was plain slot local, R76/R77 register pw/wlen split applied only to 0x4ac853 twin). Orig pw=ebx with one home store mov [ebp-0x48],ebx after alloca, handler xor ebx,ebx only (no slot store), cleanup push ebx / cp-equal stub mov ebx,[ebp-0x48]. Plain pw forces handler slot store + slot reloads beside the funclet. pwHome keeps first-declared slot -0x48, frame/slot order unchanged. */
     register unsigned short *pw;
     int allocFlag;
     int savedLen;
@@ -4676,8 +4675,24 @@ int Func004AFD1644D(int sig)
        xor ecx,ecx/mov [ebp-0x1c],ecx and the in-body finally
        cmp/push use ecx (seh-tail shape); refuted if and [global],0
        persists or the frame grows. */
+    /* B20R81: volatile global home (obj 377 vs orig 356,
+       +21 in-body __finally wall; union-global R77,
+       empty-finally R79, plain-ptd R80 kept). Orig global
+       is pure memory home [ebp-0x1c] at every site: entry
+       xor ecx,ecx / mov [ebp-0x1c],ecx, mov [ebp-0x1c],1
+       in the merged tail, cmp [ebp-0x1c],ecx before _lock
+       and again inside the outlined finally funclet
+       0x4afe51 -- never register-cached across the switch,
+       calls, or __try, unlike every plain/pointer/union
+       global form tried (and [global],0 prefix at +0xc).
+       A volatile int member is the untested claimant class
+       for that always-memory home: the zero store through
+       the pointer alias should materialise xor ecx + store,
+       and each test reloads [ebp-0x1c] against the ecx zero
+       reg, matching parent and funclet cmp shape.
+       Semantics identical. */
     union {
-        int global;
+        volatile int global;
         void *globalZero;
     };
     globalZero = 0;
@@ -4994,7 +5009,18 @@ ansiPath:
         // block top (orig result=edi, the cp register
         // reused after the convert call; a late-born
         // result took a slot in the prefix).
-        int result;
+        /* B20R81: no separate ansi result local; the
+           result reuses cpLocal (edi) directly below.
+           Obj frame is 0x20 vs orig 0x1c with every
+           wide slot shifted -4 (pwHome -0x30 vs orig
+           -0x2c, allocFlag -0x24 vs -0x20): one extra
+           slot claimant beside the __except funclet.
+           The ansi result is a second `result`
+           variable disjoint from the wide one and a
+           prime extra-slot claimant; orig ansi result
+           is simply edi (cp dead after the convert)
+           with no slot at all. Reusing cpLocal removes
+           the claimant and seats edi exactly. */
         /* B20R78: converted born register in the ansi
            block (obj 450 vs orig 421, +29 in-body
            __except funclet; pw split R76 + wlen split
@@ -5037,10 +5063,10 @@ ansiPath:
                 return 0;
             src = converted;
         }
-        result = Import004B217844D(localeLocal, type, src, len, out);
+        cpLocal = Import004B217844D(localeLocal, type, src, len, out); /* B20R81: orig mov edi,eax / mov eax,edi */
         if (converted)
             Helper0049F66644D(converted);
-        return result;
+        return cpLocal;
     }
 }
 
@@ -5246,7 +5272,19 @@ ansiPath2:
            shift the ansi tail toward orig; if size/prefix unchanged,
            mlen claimant was already seated and handler gaps block. */
         register int mlen;
-        int result;
+        /* R81: ansi result register local (obj ~954 vs orig 902,
+           funclet wall; wide result split R79, mlen register
+           R76, ansi result always plain). Orig ansi result is
+           esi (mlen's register, dead at each assignment):
+           mov esi,eax on the cp-equal LCMapStringA path, xor
+           esi,esi on both zero paths, mov esi,eax/neg/sbb/neg
+           for the convertcp !=0 result, mov eax,esi at cleanup,
+           and the uninitialised first-mlen==0 path loads esi
+           from its home slot [ebp-0x48]. No assignment ever
+           stores result to a slot. Plain result forces slot
+           store/load traffic beside the third __except funclet;
+           register hint should seat esi. Semantics unchanged. */
+        register int result;
         buf = 0;
         buf2 = 0;
         allocFlag = 0;
@@ -5777,7 +5815,17 @@ manual:
             }
             break;
         case 't': {
-            const char *ampm = tm->m_8 > 11 ? tim->m_9c : tim->m_98;
+            /* R81: tim into a plain alias before the hour
+               test (orig 0x4a3053 mov eax,[tim] first, cmp
+               [ebx+8],0xb with ebx=tm, then load m_98/m_9c
+               off eax; volatile tim/tm params pin the
+               ternary's tm load first and duplicate the tim
+               reload in both branches). Alias lets the
+               compiler hoist tim in eax ahead of the cmp.
+               Semantics identical. */
+            CTimInfo44D *timLocal = tim;
+            const char *ampm = tm->m_8 > 11 ? timLocal->m_9c
+                                            : timLocal->m_98;
             // Batch 18 R8: revert R7 case-'t' if/else
             // (1134->1194) to the R6 form.
             // B20R11: orig run==1 copies one char then
@@ -6081,7 +6129,7 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                 // -14 -- R4's switches were elsewhere).
                 switch (c) {
                 case '+':
-                    sign = 0;
+                    sign &= 0; /* R81 w87: compound &= 0 on sign (obj 1029 vs orig 1028, +1; |= on expSign R76 and ld.m_a B20R23 tried, &= never). Orig case-0 '+' at 0x4adbda is AND dword ptr [EBP-0x50],0 (4B) before push 2/pop eax, while plain sign = 0 can emit a 7B mov dword [slot],0 or xor+store pair; compound form forces the and-mem encoding orig has. sign is still its init 0 here, semantics identical. */
                     state = 2;
                     break;
                 case '-':

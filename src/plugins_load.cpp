@@ -511,9 +511,26 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                the first reload edx and the second eax.
                Same values/order; no frame slot expected. */
             /* B20R79: capture AmxLoad result (Supports edx-seat shape), AmxUnload direct. */
+            /* B20R81: capture AmxUnload result too, symmetric
+               with the R79 AmxLoad capture (exact-size 360
+               shape after R80 plain Supports; remaining diffs
+               are the Amx pair hModule reload seats, orig
+               edx/eax at 0x46a69e/0x46a6ab vs obj eax/ecx).
+               Orig AmxUnload reload seats eax (mov eax,[esi] /
+               push "AmxUnload" / push eax / call edi / mov
+               [esi+0x1c],eax), the direct-assign seat only in
+               the R75 shape; with AmxLoad captured (R79) the
+               direct AmxUnload assign reseated ecx. Capturing
+               both results gives the pair matching variable
+               identities, so the first reload should seat edx
+               and the second fall to eax as orig. Same stores,
+               same order. Confirm: 4 diff bytes at
+               +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360.
+               Refute: any seat unchanged or size moves. */
             AmxLoad_t pfnAmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
             pPluginData->AmxLoad = pfnAmxLoad;
-            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+            AmxUnload_t pfnAmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+            pPluginData->AmxUnload = pfnAmxUnload;
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig
                0x46a6ba/0x46a6c1/0x46a6e0: imm mov dword

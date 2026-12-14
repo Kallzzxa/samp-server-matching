@@ -344,9 +344,7 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
        the orig placement. Confirm: push esi at
        +0x2d, size stays 345. Refute: mov esi hoists
        above the g/pool je or push still sinks. */
-    if (!g_004FC438) {
-        return 0;
-    }
+    if (g_004FC438) { /* B20R81: outer g nest, IsConnected inner (asm g test/je no-pop 0x480d90-92, pool test/push esi/je pop-esi tail 0x480d98-9e, mov esi,params after je; early-return+IsConnected R79/R80 and outer-nest+flat-inner R41 sank push esi below je, flat && IsConnected R46 hoisted mov). Nested-positive outer level as in matched EditAttachedObject, par born between levels, inline pool test is inner condition so esi save hoists into test/je gap. */
     /* B20R77: register par born+initialized BETWEEN
        the g check and the pool test (asm: g test/je
        no-pop epilogue 0x480d90-92, pool load/test,
@@ -507,6 +505,7 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
                    identical. */
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           (unsigned short)par[1], 2);
+    }
     }
     return 0;
 }
@@ -843,6 +842,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            region starts ahead of ctor like ebp
            save, assignment stays at orig reload. */
         /* B20R80 pp removed; was B20R79: register pp restored, combined with register highest R78 + direct guard R77 (asm push ebp 0x4810a8 before bs ctor, pp reload scratch eax 0x481123-28, ebp=highest 0x48112b; obj 484 vs orig 486 missing push/pop pair. Register pp alone had plain highest + getter guard R53-R75; register highest alone plain pp R78; both register in post-getter shape untried). Split-decl claimant region starts ahead of ctor like ebp save. Confirm: obj 486, push ebp +0xb8. Refute: stays 484 or drops. */
+        CPlayerPoolW61 *pp; /* B20R81: plain split-decl pp before bs (asm push ebp 0x4810a8 before bs ctor, pp reload scratch eax 0x481123-28, ebp=highest 0x48112b; obj 484 vs orig 486 missing push/pop pair. Plain split pp R76 had getter guard+plain highest; register pp R79/R80-removal and direct guard R77+register highest R78 never combined with plain split pp). Plain pp claimant region starts ahead of ctor like ebp save, assigned at orig reload point, highest via pp. Confirm obj 486 push ebp +0xb8. */
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
         bs.WriteT(*(float *)&vec[0]); /* B20R59: array vec */
@@ -882,7 +882,8 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            extra claimant competing for ebp. Direct
            load frees the callee-saved slot for the
            early-declared register highest. */
-        highest = g_004FC438->m_8->m_30d50; /* B20R80 direct reload no pp */
+        pp = g_004FC438->m_8; /* B20R81 pp reload at orig point */
+        highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R31: player local for the m_25d84 load
                (asm loop: one mov eax,[edi+i*4+0x25d84]

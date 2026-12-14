@@ -218,7 +218,13 @@ int Func00479F10(void *amx, int *params)
        claimant is seeded before elem and &dest
        takes the first allocator seat (eax), addr
        ecx, amx edx as orig. Semantics identical. */
-    int *dest;
+    /* B20R81: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest,
+       push eax/ecx/edx, dest reload mov ecx,[slot]; obj rotated
+       edx/eax/ecx through R21-R79 (volatile int cell tried early,
+       volatile-qualified dest pointer never). Volatile dest makes
+       &dest/reload volatile claimants, reseeding allocator order
+       aiming &dest eax, addr ecx, amx edx; reload already orig. */
+    int * volatile dest;
     /* B20R22: register elem claimant, plain len
        (obj 97 vs orig 95, orig push edi at +0x10
        where obj has a mov).  Prior register hints
@@ -569,9 +575,16 @@ int Func00479F70(void *amx, int *params)
            Direct Helper call restored; semantics
            identical. Confirm: 4 rotated bytes flip,
            size 98; refute: same rotation persists. */
+        /* B20R81: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest,
+           push eax/ecx/edx, name add esi,0x112 at push; obj rotated
+           edx/eax/ecx through R21-R79. Untried axis: bare scope block
+           around both calls (phys scoped inside), changing claimant
+           scope depth/order so &dest seats eax, addr ecx, amx edx. */
+        {
         GetAddrW49(&dest, params[2], amx); /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx, name add esi,0x112 at push; obj rotated edx/eax/ecx through R21-R78. Template wrapper judged R76 only with SetStrW49 wrapper homes in the colouring, direct SetString R78 only with destRef reference claimant; template GetAddrW49 + direct SetString + plain &dest is unjudged. Confirm: flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
         int *phys = dest;
         Helper00403250(phys, elem->m_112, 0, 0, params[3]);
+        }
         return 1;
     }
     return 0;
@@ -754,7 +767,9 @@ int Func0047A120(void *amx, int *params)
        for the orig reloads. Confirm: obj 263, a1
        at +0xe; refute: still 264 / 8b 0d.
        Semantics identical. */
-    register CVehiclePoolW49 *pool = g_004FC438->m_c; /* B20R80 register pool claimant ecx, g moffs eax */
+    /* B20R81: pool from volatile g read (asm mov eax,ds:g a1 moffs / mov ecx,[eax+0xc] pool before sub esp, ax id overwrites eax; obj 264=8b0d mov ecx,ds:g through direct deref, pool local/reference, >= getter, named id and R80 register pool -- plain g read coalesces into pool ecx destination. Volatile g read is a distinct claimant that cannot coalesce with the pool destination, seating g eax a1 and pool ecx as orig; volatile-g pool init untried here, cf. AB50 R80 volatile net / R79 volatile tpool. Confirm: obj 263 a1 at +0xe; refute: still 264/8b0d. Semantics identical. */
+    register CVehiclePoolW49 *pool =
+        (*(CNetW49 *volatile *)&g_004FC438)->m_c;
     unsigned short id = (unsigned short)params[1];
     CVehicleW49 *veh = pool->GetVehicleW49(id);
     if (veh) {

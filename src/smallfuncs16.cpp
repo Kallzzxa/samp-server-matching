@@ -1423,7 +1423,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        ecx=cachedLo, eax=dest, ebp/esi=offset,
        edi=remaining homed). */
     /* B20R71: R59 early remaining/node decls duplicated later ones and dropped pp/cachedLo still used below; restored pp/cachedLo, remaining/node keep later decls */
-    CUnk0040E190 *pp = p;
+    register CUnk0040E190 *pp = p; /* R81: register pp, first claimant (plain pp since B20R43; register tried on node/rem/off/pos/src/remaining/cachedLo, never pp). Orig edx=p for whole selection: mov edx,[esp+8]/mov ecx,[edx+0x18]/cmp ecx,ebp, hi [edx+0x1c], node [edx+0x20]/[edx+0x4], p reloaded only at tail. Register pp born first asks VC to seat pp in edx from entry instead of reloading p per selection access, freeing ecx=cachedLo/eax=dest prologue order. Same values/order. */
     /* B20R47: register cachedLo (orig ecx=cachedLo
        cmp ecx,ebp, eax=dest; obj seats swapped
        eax/ecx). Short-lived register claimant born

@@ -1018,7 +1018,8 @@ int Func004732A0(void *amx, int *params)
                 ang -= g_004BB338;
             }
         } else {
-            *frame.cell = *(int *)&veh->m_92;
+            register int bits = *(int *)&veh->m_92; /* R81: m_92 bits in register temp before volatile cell reload; orig mov ecx,[esi+0x92] / mov edx,[esp+8] / mov [edx],ecx load order, direct store lets volatile cell load first */
+            *frame.cell = bits;
             return 1;
         }
         *frame.cell = *(int *)&frame.angle;

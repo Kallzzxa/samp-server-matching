@@ -970,7 +970,8 @@ void CUnk00465EA0::Wrap(int id)
                    overwrites the dead ECX m_pp test
                    register, idx takes EAX movzx home,
                    deleting mov ecx,eax (-2). */
-                if (m_pp[i]) {
+                CElem00465EA0 *p = (CElem00465EA0 *)m_pp[i];
+                if (p) {
                     /* R75W25: named typed e + member
                        CallIfFlag(pid) under current
                        register-pid/for/nested shape
@@ -1859,8 +1860,9 @@ void __stdcall Func00463F80(int id)
                current pid/for/fidx/dummy combo may keep
                e in EAX, fidx in ECX, materialising mov
                ecx,eax (+2). */
+            CElem00463F80 *p;
             if ((unsigned short)i < 1000 &&
-                pool->m_pp[(unsigned short)i]) {
+                (p = (CElem00463F80 *)pool->m_pp[(unsigned short)i])) {
                 /* B20R51: const dropped from e under the
                    R50 idx-reuse shape (obj 95 vs orig 97,
                    e=ECX, no mov; orig eax=m_pp2[i]

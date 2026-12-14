@@ -590,7 +590,22 @@ double GetElapsedTime()
            the ctor, so its inlined body should
            duplicate across the guard instead of
            tail-merging (+8).  Same values/order. */
-        __forceinline double Finish(const double& cur)
+        /* B20R81: Finish takes cur by value (by-value Finish
+           predates its use and had plain t read/store; R79
+           switched the tail to Finish(const double&) with
+           volatile read/store, R80 plain ctor arg, still
+           mismatched, merged init/steady x87 tails). Orig
+           init tail fld st0/fld st1/fsubrp/fxch/fstp
+           prev_time and steady fld prev_time/fld st1/
+           fsubrp/fxch/fstp prev_time duplicate in full,
+           cur kept under result. A by-value arg births a
+           distinct cur copy at the call node sequenced
+           after the static-init guard, so the subtraction
+           and volatile store operate on that copy while
+           cur_sec stays live under result; the reference
+           arg lets VC coalesce cur_sec with the merged
+           tail. Same values/order; perf branch untouched. */
+        __forceinline double Finish(double cur)
         {
             double r = cur - const_cast<const volatile double&>(t);
             const_cast<volatile double&>(t) = cur;

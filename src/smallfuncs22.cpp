@@ -1760,8 +1760,8 @@ void CUnk00487730::Wrap()
            Chained pairs were only tried for x/y (Batch 18
            R6) and as comma-arg (B20R14), never for the z
            pair on the decl y/z/x + comma-load base. */
+        /* R81: outer R79 barrier dropped, inner R80 barrier kept (orig push 0/mov ecx,esi for Method00484290 hoists between the z pair and the x/y stores; a compiler barrier between the pairs blocks that stack-write arg setup from hoisting across it, pinning push 0 after the x/y stores. Inner barrier still pins z load first; chained z pair still contiguous. Outer-barrier removal on the R80 inner-barrier base is untried). */
         m_2cfd.m_8 = m_84.m_8 = (z = m_2ff3.m_8, _ReadWriteBarrier(), x = m_2ff3.m_0, y = m_2ff3.m_4, z); /* R80 */
-        _ReadWriteBarrier(); /* R79: pin z pair ahead of x/y stores */
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -2487,7 +2487,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            ahead of mov ecx,ebp with push ebx after, as
            orig. Same callee/args. */
         g_pNet00483AA0->m_c->Method00467860U(
-            (_ReadWriteBarrier(), id), PidRef00483AA0()); /* R80 PidRef */
+            id, (_ReadWriteBarrier(), PidRef00483AA0())); /* R81 barrier in pid arg */
     }
     m_53d[uid]++;
     m_2cc9++;
@@ -2610,8 +2610,8 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
                ahead of mov ecx,ebx). */
             ((CSub00483AA0A *)g_pNet00483AA0->m_0)
                 ->Method0046ECA0U(
-                    (_ReadWriteBarrier(), (unsigned short)uid),
-                    PidRef00483AA0()); /* R80 PidRef */
+                    (unsigned short)uid,
+                    (_ReadWriteBarrier(), PidRef00483AA0())); /* R81 barrier in pid arg */
         }
     }
 }
@@ -4695,7 +4695,10 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     if (id == 1024) {
         return 0xffff;
     }
-    AddAt00487E90(s, a, b, c, d, e, f, g, h, id);
+    /* R81: helper call inside a plain nested block (orig push ebx/esi only, ebp/edi shrink-wrapped past the scan/early return; nested-positive if B20R15/B20R35 and goto B20R51 were tried, a bare scope block after the guard was not -- it gives the shrink-wrapper a block boundary born after the -1 return so ebp(idx)/edi(s,buf) saves sink to body entry, dropping the extra prologue push/pop byte). */
+    {
+        AddAt00487E90(s, a, b, c, d, e, f, g, h, id);
+    }
     return id;
 }
 

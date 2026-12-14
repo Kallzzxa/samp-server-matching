@@ -572,8 +572,14 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                     (unsigned char)*
                         (volatile const char *)sub)) {
                 for (;;) {
-                    cb = b[1]; /* R80 */
-                    ++b;
+                    /* R81: cb = *++b (orig 468ce0: mov
+                       dl,[ecx+1] / inc ecx / test dl /
+                       je found -- preload-then-inc is the
+                       scheduling of a pre-increment deref
+                       bound to named cb; separate b[1]/++b
+                       statements R80 still mismatch and
+                       *++q was only tried unnamed R38). */
+                    cb = *++b;
                     if (!cb)
                         goto found;
                     ca = (unsigned char)Helper00468C60_19(

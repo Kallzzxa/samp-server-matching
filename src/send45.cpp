@@ -400,7 +400,24 @@ struct CUnk0045E610 {
    project. Confirm: obj moves to 1595 / diff
    past the ACK arms; refute: inert or overshoot
    reshuffle, revert the one line. */
-int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
+/* B20R81: register hint on the bitStream parameter
+   (obj a few bytes short of orig 1595 after R78
+   optimize x, R79 register size, R80 unified size;
+   register hints were tried on i/mtuSize/packet/j/
+   size, never on bitStream). Orig seats bitStream
+   in callee-saved EBP across the resend loop body:
+   mov ebp,[esp+0x40] after GetPacketSize
+   (0x45e7a9), Write0 with ecx=ebp (0x45e866),
+   WritePacket push ebp (0x45e877), and reloads it
+   from its param slot at priority sites
+   (mov ecx,[esp+0x40] 0x45ea36). The hint claims
+   that callee-saved home for the parameter itself,
+   reseating packet/queue allocation toward orig
+   EBP/EDI seating. Mangling unchanged (register
+   is not part of the decorated name). Confirm: obj
+   moves to 1595 / first diff past the resend
+   WritePacket site. Refute: inert or shrink. */
+int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                        unsigned char *isBuffered,
                        __int64 currentTime,
                        int addrIp, int addrPort,

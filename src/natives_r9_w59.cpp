@@ -425,8 +425,18 @@ int Func0047EDF0(void *amx, register int *params)
                read (R44) can encode movzx eax (+1 vs
                mov al). obj->m_96 & 1 / &= 0xfe mirrors
                al test/and/store exactly. Same flag. */
-            if (obj->m_96 & 1) {
-                obj->m_96 &= 0xfe;
+            /* B20R81: named byte local mf, single load.
+               Asm: mov al,[ecx+0x96]/test al,1/je fail/
+               and al,0xfe/mov [ecx+0x96],al -- one al
+               load feeding test, and and store. Direct
+               obj->m_96 & 1 plus &= (R56, current) and
+               bitfield clone (R44) were tried; a named
+               unsigned char claimant holding the byte
+               across test/clear was never tried here.
+               Same flag/bits/order. */
+            unsigned char mf = obj->m_96;
+            if (mf & 1) {
+                obj->m_96 = mf & 0xfe;
                 CBitW59 bs;
                 /* B20R46: int-wrapper temp declared after
                    bs (matched w50 int x shape). Asm:
@@ -904,9 +914,20 @@ int Func0047F7E0(void *amx, register int *params)
                 return dst;
             }
         };
-        bs.Method0044DF40(
-            W16H51::Write((char *)&fs.f3, params[1]),
-            16, 1);
+        /* B20R81: first Write16 coupled direct-sink
+           into fs.f3, symmetric with R80 second site.
+           Asm: xor eax/mov ax,[esi+4]/lea ecx,temp/
+           push ecx/lea ecx,bs/SEH=0/mov [temp],eax,
+           then xor edx/mov dx,[esi+8] same temp --
+           both writes identical xor+mov16+dword
+           store into the f3 slot, no named w home.
+           R80 made only the second site coupled;
+           first still goes through W16H51 helper
+           with address-taken w claimant (R77 form).
+           Coupled ushort-lvalue assignment mirrors
+           orig temp/value formation at both sites.
+           Same 16 bits/slot/order. */
+        bs.Method0044DF40((char *)&(*(int *)&fs.f3 = *(unsigned short *)&params[1]), 16, 1);
         bs.Method0044DF40((char *)&(*(int *)&fs.f3 = *(unsigned short *)&params[2]), 16, 1);
         fs.f3 = *(float *)&params[3];
         *(int *)&fs.f4 = params[4];
@@ -1377,8 +1398,17 @@ int Func0047F9D0(void *amx, register int *params)
            take a home slot (frame +4) / head claim order
            ahead of the Write8 temp. Direct g reload
            mirrors orig ecx=[g] with no claimant. */
+        /* B20R81: Send id via genuine ushort lvalue
+           (twin of FAC0/sibling R78 typed-lvalue
+           Sends; this was the last cast-of-int-cell
+           Send id in the TU). Asm: xor edx,edx /
+           mov dx,[esi+4] -- zero-extend via xor+mov16
+           from the params cell. The (unsigned short)
+           cast of int params[1] can emit movzx
+           edx,word (shorter, different claim) at the
+           Send tail. Same id/order. */
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
-                                 (unsigned short)params[1],
+                                 *(unsigned short *)&params[1],
                                  2);
         return 1;
       }
@@ -1425,7 +1455,17 @@ int Func0047FAC0(void *amx, register int *params)
        (8b15, 6B) vs [edx+8] (3B) accounts for
        the +2 with one shorter encoding elsewhere.
        Same single g read/values. */
-    register CNetW59 *net = g_004FC438;
+    /* B20R81: const-qualified register net. Asm:
+       mov edx,[g] BEFORE the SEH pushes, edx
+       retained across the style chain to the
+       mov eax,[edx+8] pool reload before the
+       player load -- net is a never-modified
+       retained claimant whose load heads the
+       prologue. Register net alone (R49) predates
+       R52/R56/R59/R73/R76-R79; const definition
+       (EDF0 net shape) can pin the g load in the
+       SEH gap and the edx seating. Same value. */
+    register CNetW59 * const net = g_004FC438;
     /* R34: no pool local (obj -6; orig reloads
        eax=[edx+8] before the player-array load and
        seats the slot in ebp push/pop -- the pool local

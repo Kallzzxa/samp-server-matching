@@ -1688,7 +1688,7 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    first. Mangling unchanged (register not mangled,
    RAX kept); EH/slots/values unchanged. */
 static void *Func004A974D(
-    register void *volatile est, void *dummyEdx,
+    void *volatile est, void *dummyEdx, /* R81: drop register hint on est in current plain-shadow-before-flag + plain-flag env (hint restored R55/R56 under flag-dependency/shadow layers, plain est last compiled R46 pre-shadows); orig mov ebx,ecx first then edi/esi loads, hint boosts est into entry-scheduled home the scheduler rotates behind edi/esi homing loads at +0xd */
     CExcept36 *pExceptIn,
     void *pCatchIn, int a, void *b, void *c, int d)
 {

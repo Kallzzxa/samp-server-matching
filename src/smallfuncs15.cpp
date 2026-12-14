@@ -821,7 +821,7 @@ void Func0046D2A0(char **out, int *rem,
        edx to prec/pad. Confirm: size back to 126 and entry
        push ebx/mov ecx,[ebx]; refute: exact 126 with the
        old p=edx/prec=ecx swap. Same values/tests/order. */
-    char *p = SeatP0046D2A0(*out);
+    /* R81: p birth moved to after scan below */
     /* R80 SeatPrec identity dropped */ /* R77: prec also routed through the __fastcall second-arg identity (edx seat), combined with R76 SeatP first-arg identity (ecx seat) + late p + mutated-prec pad chain; SeatP/SeatPrec were only tried separately in the old separate-pad shape (R47/R49), never both seats bound at once. Orig p=ecx mov ecx,[ebx] through copy/pad/final mov [ebx],ecx, prec/pad=edx test edx,edx/jl, scan cmp eax,edx, pad mov edx,width/sub edx,eax. Binding both inlinee seats simultaneously should seat p=ecx and prec/pad=edx instead of the persistent exact-126 swap. Confirm: size stays 126, entry mov ecx,[ebx], prec test/scan/pad in edx; refute: swap persists or size moves. Same value/tests/order. */
     if (prec >= 0) {
         n = Scan0046D2A0(s, prec);
@@ -830,6 +830,7 @@ void Func0046D2A0(char **out, int *rem,
         }
         n--;
     }
+    char *p = SeatP0046D2A0(*out); /* R81: p born after scan (late-p only tried after s-null R74, never post-scan); prec/scan numbered before p so prec/pad claim edx, p falls to ecx mov ecx,[ebx] as orig, load should still hoist to entry (no stores in scan) */
     register int *r = rem; /* R78: register r in the R77 seat-bound mutated-prec shape (r plain since B20R40, dropped in the old separate-pad shape; register r only ever tried pre-R31/pre-seat). Orig r=edi (push edi hoisted before jl strlen, mov edi,[esp+0x14] at clamp, pad loop mov eax,[edi]) while s=esi and out=ebx; twin 0x46d320 matched with register r. A register claimant for the edi value, numbered after p/prec, reorders the caller-saved queue the R77 SeatP/SeatPrec identities bind, so p should fall to ecx (mov ecx,[ebx]) and prec/pad keep edx. Confirm: size stays 126, entry push ebx/mov ecx,[ebx], prec test/scan/pad in edx; refute: exact-126 p=edx/prec=ecx swap persists or s/r seats flip (push esi/edi order changes). Same value/tests/order. */
     if (n > *r) {
         n = *r;
@@ -1151,7 +1152,7 @@ int Func004715D0(void *amx, int *volatile params)
        pop esi and coords take the [esp+4]/[esp] homes +
        z spill to the params slot as orig.  Same values. */
     register CPool004715D0::CObj004715D0 *obj; /* B20R75: register obj in top-declared shape (register obj R51 was inside-branch birth, plain top-declared R57-R74 still mismatched vs orig 121). Orig obj=mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx, ecx retained as Wrap this across coord loads/pushes while slot temp dies push/pop esi. Register hint on the early-born obj strengthens its ecx-chain claim from entry, forcing the dying slot temp into esi. Same value/checks/order. B20R57: obj declared at function top, before pool (R52-R56 nested/caller-e/r/demote/helper-e inert obj116 vs orig121). Orig obj load mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx, ecx retained as Wrap this across coord loads/pushes, while slot temp dies in push esi/mov esi,[eax+ecx*4+0x2014]/test/pop esi with pool=eax/params=edx/id=ecx live. Obj born inside the slot branch (register R51, plain R55) lets the slot value die in a caller-saved seat; an early-born obj claimant (matched SetSpawnInfo shape: player declared at top, assigned in branch) reserves the ecx chain from entry so the dying slot temp needs esi. Same value/checks/order. */
-    CPool004715D0 *pool = g_004FC438->m_c; /* B20R55: register hints demoted pool/p/id/obj, e sole register claimant for orig push esi slot temp (see p/id/obj) */
+    register CPool004715D0 *pool = g_004FC438->m_c; /* R81: register pool in current register-obj/register-p/plain-coords shape (register pool B20R42 was volatile-coord era, demoted R55; R80 register p alone still mismatched). Orig pool=eax live through slot load push esi/mov esi,[eax+ecx*4+0x2014] and obj load [eax+ecx*4+0x3f54], params=edx, id/obj=ecx: three register claimants pool/p/obj should seat eax/edx/ecx and force dying slot temp into push/pop esi. Same values/order. */
     /* B33: register copy of params born between pool
        and id (obj 122 vs orig 121, params=ecx vs orig
        edx at +0xe).  The volatile parameter itself

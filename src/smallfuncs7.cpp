@@ -1053,10 +1053,10 @@ struct CNode00482F40 {
     volatile int m_ff; /* B20R50: volatile m_ff/m_103/m_107 stores (orig mov [esi+0x107],ecx / mov [esi+0xff],eax / mov [esi+0x103],eax in that order; CI +0x37 orig 8e vs obj 86, +0x38 orig 07 vs obj ff: obj scheduler reorders the three plain stores to offset order m_ff/m_103/m_107 despite written m_107 first and a/b/c loads now correct eax/ecx/edx. Volatile stores are not reordered against each other, so the written order holds; zero stores stay plain to sink past lea/push as orig, m_10f already volatile) */
     volatile int m_103;
     volatile int m_107;
-    int m_10b;
+    volatile int m_10b; /* B20R81: volatile zero trio (orig zero stores mov [esi+0x113],eax / mov [esi+0x10b],eax / mov [esi+0x117],eax in that non-offset order after lea/push &value; plain zero fields can be rescheduled to offset order 10b/113/117. Volatile stores are not reordered against each other, pinning written 113/10b/117, while still sinking past the non-volatile lea/push as orig; all-volatile node was only tried pre-R36 in a different set, and m_10f stays plain per R77) */
     int m_10f; /* B20R77: plain m_10f (orig xor eax/add esp,0x10 cleanup before mov [esi+0x10f],edx, then lea/push &value; volatile m_10f is the next volatile access after m_103 so it emits ahead of the cleanup at +0x4a through R76 plain-pair/assigns-before-zeros. Plain store unsequences from m_103 and can sink past xor/cleanup like the plain zero stores, landing after cleanup before lea &value; plain m_10f last tried pre-R44 in a different set. Confirm first diff past +0x4d/match size 140; refute sinks past lea/push) */
-    int m_113;
-    int m_117;
+    volatile int m_113;
+    volatile int m_117;
 };
 #pragma pack(pop)
 
@@ -2406,13 +2406,13 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R78: register d
        volatile w forms all kept a separate w local).
        Semantics identical: b is dead after the id store. */
     do {
-        a = item->m_w0;
-        if ((unsigned short)a == 0xffff) { /* B20R79: ushort-width sentinel cmp, orig cmp dx,0xffff 5-byte before movzx edx,dx */
+        b = item->m_w0; /* R81: loop w reuses ushort param b again, now with register-a/plain-b/plain-i set (b-reuse R73-R76 ran with register i and register b; a-reuse R77+plain i R80 still 102). Orig edx=a first, dx=b late for id.m_w4, then loop mov dx,[ecx]/cmp dx,0xffff 5-byte/movzx edx,dx: a and b/w share EDX sequentially, b's ushort type gives the 5-byte cmp naturally without the R79 cast on int a (cmp ax 4-byte). */
+        if (b == 0xffff) {
             break;
         }
-        if (a < best) {
+        if ((int)b < best) {
             result = item->m_4;
-            best = a;
+            best = b;
         }
         i++;
         item++;

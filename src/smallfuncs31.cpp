@@ -1323,7 +1323,8 @@ void CUnk0045D840::Wrap()
            the ecx seat and push the rotation to
            ebx=head/pp, restoring the missing bytes.
            Semantics identical. */
-        register unsigned int tail = q.m_8;
+        /* R81: plain tail (register tail R74 + ternary size R79 still mismatch vs orig 251; orig tail is ecx scratch mov ecx,[q.m_8] / cmp ebx,ecx, not a callee-saved claimant, and head/cap/e/i/pp already make five register hints). Dropping the tail hint should let tail seat ecx and head/pp keep ebx. */
+        unsigned int tail = q.m_8;
         unsigned int size;
         /* B20R49: orig branch polarity/arm order in
            size and pop (obj 245 vs orig 251; claimant
@@ -2256,7 +2257,9 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        (ebx=dst, ebp=out, esi=pad, edi=src); a plain
        local live across that call spills the same way
        without volatile reloads.  Semantics identical. */
-    ctx.m_8 = 0;
+    /* R81: i born before ctx init and reused as its zero (for-init i R80 still mismatch vs orig 254; orig mov edi,src / xor esi,esi / cmp edi,esi / mov ebx,ecx / mov [ctx.m_8],esi -- i=0 in esi precedes and supplies the ctx.m_8 store, before the src-null jz). Birthing i here mirrors that birth order and zero reuse. */
+    int i = 0;
+    ctx.m_8 = i;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
@@ -2290,7 +2293,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        with i=0 hoisted ahead of the guard. Writing
        the for plainly lets VC7.1 do that hoist and
        rotation itself. Semantics identical. */
-    for (int i = 0; i < len; i += 8) {
+    for (i = 0; i < len; i += 8) {
         Method004639C0(src + i, src + i + 4);
     }
     /* B20R75: hdr born at its assignment after the loop

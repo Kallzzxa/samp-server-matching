@@ -614,7 +614,18 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                    break inverts to jg-exit. Explicit
                    continue mirrors orig branch polarity
                    in the R78 ii-carried shape. */
-                if ((ii = i16 = (unsigned short)++i) <= highest) { // R80
+                /* R81: bottom carrier assignment nesting
+                   swapped, i16 outermost (orig mov edx,[i]/
+                   mov eax,[highest]/inc edx/movzx edi,dx/
+                   cmp edi,eax/mov [i],edx/jle: edx word
+                   carrier is the primary truncated value,
+                   edi=movzx dx is derived from it; R80
+                   ii=i16=... makes ii primary and i16 the
+                   copy, seating the truncation in edi first
+                   with a copy to edx). i16=ii=... should
+                   seat inc/truncation in edx and derive
+                   edi by movzx as orig, same size/values. */
+                if ((i16 = ii = (unsigned short)++i) <= highest) { // R81
                     continue;
                 }
                 break;
@@ -899,7 +910,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        load stays inside if(m_4) after the call.
        Confirm: push ebp at +0x91, full match;
        refute: identical first diff (scheduling inert). */
-    register CGameMode35 *gm; // R80 register gm
+    /* R81: gm moved into for-init below. */
     /* B20R54: asm evidence: orig lea ecx,[esp+0x24] (&bs)
        before jnz state, ecx reused as ReadBits this on
        fallthrough and dtor this on jnz edge (jnz target
@@ -915,10 +926,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         a = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x12);
-        if (!player) {
-            return;
-        }
-        {
+        for (register CGameMode35 *gm; player; ) {
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
                between test ecx (m_4) and its jz, test ebp,
@@ -998,6 +1006,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                     }
                 }
             }
+            break;
         }
     }
 }
@@ -1403,7 +1412,9 @@ void Func00497890(CArg00497890 *arg)
        (esi/edi/bx) unchanged. Confirm: obj 273, add
        eax,8 before edi/bx loads. Refute: lea eax,[eax+8]
        (273, 2-byte diff) or add folds again (270). */
-    CId00497890 pid((CId00497890 *)((int)arg + 8)); // R80
+    char *cursor = (char *)arg; // R81
+    cursor += 8;
+    CId00497890 pid((CId00497890 *)cursor);
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2252,12 +2263,12 @@ struct CUnk0049B4C0 {
    src as independent bases and hoists dst-src into edi
    at loop entry, quot anchored at the src stack base.
    Confirm: obj 243, diff at entry. Refute: still folded. */
-__forceinline void DivStep0049B4C0(unsigned int *dst,
-                                   unsigned int *src, int i,
+__forceinline void DivStep0049B4C0(unsigned int (&dst)[100],
+                                   unsigned int (&src)[100], int i,
                                    unsigned int &carry,
                                    unsigned int divisor)
 {
-    Helper0049B1E0(carry, src[i], divisor, dst + i, &carry);
+    Helper0049B1E0(carry, src[i], divisor, &dst[i], &carry);
 }
 
 int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
@@ -2786,7 +2797,10 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        201/202; refute: stays ~185. */
     while (1) {
         tmp->Method0049B4C0(base, &rem);
-        int ch = rem < 10 ? rem + '0' : rem + 0x37;
+        int ch = rem + '0';
+        if (rem >= 10) {
+            ch = rem + 0x37;
+        }
         // Orig evaluates data() twice (eax and ecx, cap CSE'd)
         // and computes pos = p ? p - data() : 0 -- the inlined
         // insert(begin(), ...) iterator difference. Route p
@@ -3032,9 +3046,26 @@ struct CStr0049B860 {
        stores nothing below the return slot).
        Confirm: push ebx/xor ebx,ebx, obj 140.
        Refute: duplicate store or inert 144. */
+    /* R81: asm evidence: orig push ebx/xor ebx,ebx/
+       push esi/mov [esp+8],ebx (allocator temp below
+       s zeroed first), then s cap=15/size=ebx/buf=bl,
+       ebx reused for EH state, Assign pos push and
+       return-slot size/buf; obj still mismatched with
+       the R80 allocator-temp default arg whose al is
+       unused, so the temp store is dead-eliminable and
+       Tidy's zero stays a separate rematerialised
+       value. Feeding al.m_0 as the init zero ties the
+       temp store to s size/buf stores: one zero value
+       live across the fill call claiming ebx, temp
+       materialised at [esp+8]. Confirm: mov [esp+8],
+       ebx first, push ebx pos, obj 140. Refute: load
+       of al.m_0 survives / inert. */
     __forceinline CStr0049B860(
         const CAlloc0049B860 &al = CAlloc0049B860()) throw() {
-        Tidy(); // R80 allocator temp
+        unsigned int z = (unsigned int)al.m_0; // R81
+        m_cap = 15;
+        m_size = z;
+        m_buf[0] = (char)z;
     }
     // R4: throw() restored on the copy ctor (R3 removing
     // it cost +16: EH state stores around the inline
@@ -3523,7 +3554,20 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        seating to idx/this/e/name = ebx/esi/ebp/edi.
        Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00
        83 fb 10 0f 8d; refute: prologue unchanged. */
-    register int idx = m_c1; // B20R78
+    /* R81: asm evidence: orig push ebx/push esi/mov
+       esi,ecx/mov ebx,[esi+0xc1] (ebx=idx, esi=this,
+       ebp=element, edi=name); obj this=ebx/idx=ebp
+       through decl-order/register/self-ref/macro/
+       natural-access doses R73-R80, i.e. implicit
+       this outranks idx as first claimant. A first
+       register carrier idx0 loaded from m_c1, copied
+       into idx, puts a claimant ahead of this that
+       coalesces with idx, seating the merged idx in
+       ebx and this in esi; no other code change.
+       Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00.
+       Refute: extra mov / prologue unchanged. */
+    register int idx0 = m_c1; // R81
+    register int idx = idx0; // R81
     if (idx < 0x10) {
     if (m_e35[idx]) {
         Helper0049F666(m_e35[idx]);

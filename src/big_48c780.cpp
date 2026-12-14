@@ -1867,8 +1867,27 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                     // GetRepLenPrice instead of recomputing
                     // (position + repLen + 1) & mask, whose
                     // CSE value was one of the spill slots.
+                    /* B20R81: single volatile read of the
+                       rep-loop repData pointer at the
+                       matched-literal arg (obj 4545 vs
+                       orig 4548, -3, /Ob1). Orig homes
+                       repData in a frame slot [esp+0x30]
+                       (stored 0x48d221) and reloads it
+                       for the len2 scan (0x48d33f) and
+                       again here for repData[repLen]
+                       (0x48d370 mov ecx,[esp+0x30] /
+                       movzx eax,byte [esi+ecx]), not
+                       carried in a callee-saved register
+                       across the price loop. This repData
+                       was never dosed (R39 dosed the
+                       repData0 twin only). One volatile
+                       pointer read here forces the slot
+                       home + reload, expected +3..+5
+                       bracketing 4548; other repData
+                       mentions plain. Semantics identical. */
                     unsigned int price2 = GetMatchedLiteralPrice(
-                        repData[repLen], data[repLen],
+                        (*(unsigned char *volatile *)&repData)[repLen],
+                        data[repLen],
                         LiteralProbs(p, position + repLen,
                                      data[repLen - 1]),
                         (unsigned int *)EP(p, 0x30d34));

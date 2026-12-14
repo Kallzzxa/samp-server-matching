@@ -1796,7 +1796,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // cnt claim ebp; vfound initialized from the zeroed
     // index register below kills the immediate store).
     /* B20R45: register index (dword m_33c member R44 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; index stayed plain since R12 seating). Orig seats edi=index zeroed inside out branch (xor edi after xor ebx, cmp m_8,di) with edx offset zeroed later inside loop guard; a register index claims edi seat at declaration so its zero materialises in-branch, leaving no shared zero live across m_33c guard. */
-    register int index;
+    int index; /* R81W22: plain index, register hint dropped (register index added B20R45 in volatile-found/cached-mirror context; plain count R76, plain/unsigned off R77/R78, positive-wrap R80 all still hoist xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 test eax,eax/je tail, size 213). Orig seats edi=index zeroed inside out branch (xor edi after xor ebx, cmp word m_8,di) with edx offset zeroed later after pre-check, no zero live across m_33c guard. The register hint makes index a named claimant whose provably-zero seed the allocator materialises in edx ahead of guard for cmp+induction reuse; plain index keeps edi seating at lower claimant weight so guard tests eax in place and xor edx stays in-branch, size kept. */
     // B19R10: branch-local found -- volatile in the out
     // branch, plain in the else branch -- plus walking
     // *out store (R9 register cnt inert, obj 227 vs orig
@@ -3339,9 +3339,12 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         /* B20R48: plain t10 instead of t8 (t8 R47 obj 172->175 vs orig 174, prefix +0x7 push ebp vs orig push esi; t12 inert at 172, t3/t4/t5 176). Orig pushes a12..a8 via edi shuttle, ebx=a6/bx word, esi=vtable, edi=shuttle: exactly three callee-saved seats. t8 live across a12..a9 pushes claimed a seat but displaced shuttle to ebp (+3); t10 dies at its slot after only a12/a11 pushes, shorter live range aiming claim the missing seat (+2 -> 174) without ebp displacement. */
         /* B20R51: plain t11 instead of t10 (t10 R48-R50 obj 175 vs orig 174, push ebp vs orig push esi; t12 inert 172, t8 175, t3/t4/t5 176 -- t11 untried, dies after only a12 push, shortest live range that can claim missing seat) */
         /* B20R56: t11 uninitialised here, assigned at its argument slot below (plain if-idw R55, plain arg R54, plain else-self R53, late idw R52 all inert at obj 175 vs orig 174, +0x7 push ebp vs orig push esi; t11 preloaded since R51 is the dose that overshot 172->175 and was never shortened). Orig loads a11 only at its push point (mov edi,[esp+0x3c] / push edi, second tail push) with exactly ebx=a6/bx word, esi=vtable, edi=shuttle -- no long-lived a11 claimant. Assigning t11 in the RTL sequence removes that excess claimant forcing ebp while keeping the volatile mov+push at the slot. */ /* B20R76: t11 claimant dropped, a11 read direct at its slot below (idd/idw claimants dropped R75 still obj 175 vs orig 174, push ebp vs orig push esi; orig seats only ebx=a6/bx, esi=vtable, edi=shuttle, a11 reloaded at its push. t11 added B20R51 in 172 context is now excess claimant forcing ebp. Confirm push esi +0x7 size 174; refuted if 172/173). Dead idd/idw decls also removed. */
+        /* R81W22: plain f0/f3 field locals read before call (both-inline fields since B20R17 in 172 one-seat-short context; idd/idw dropped R75, t11 R76, else direct-this R77, plain a6/a7 R78, arg claimant removed R80, still obj 175 vs orig 174, +0x7 push ebp vs orig push esi). Orig loads eax=a2 at entry, edx=[eax]/eax=[eax+0xc] mid-push-sequence, a2 dead after, seats only ebx=a6/bx, esi=vtable, edi=shuttle. Inline volatile field reads keep a2 pointer live across a12..a3 argument pushes as excess callee-saved claimant forcing ebp; reading fields into plain locals first kills a2 early and f3/f0 can sit in eax/edx as orig, aiming push ebx/esi/edi, size 174. */
+        int f3 = *(volatile int *)((char *)a2 + 0xc);
+        int f0 = *(volatile int *)a2;
         return this->V21(*(volatile int *)&a1, /* B20R73: direct this dispatch */
-                   *(volatile int *)((char *)a2 + 0xc),
-                   *(volatile int *)a2,
+                   f3,
+                   f0,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,

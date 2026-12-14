@@ -337,10 +337,24 @@ int Func00476F10(void *amx, int *params)
        g/pool/player/sub ecx chain. Direct nested
        guard = matched E90/Show shape in this file.
        Same loads/order/semantics, bit-exact. */
-    float a = *(float *)&params[3];
-    float b = *(float *)&params[4];
-    float c = *(float *)&params[5];
-    float d = *(float *)&params[6];
+    /* B20R81: a-d declared at top WITHOUT
+       initializers, assigned split at orig points
+       below (a after player, b-d after sub).
+       R80 top initializers deref params[3..6]
+       before the g guard (params-first pressure,
+       g in edx vs orig mov ecx,[g]); R78/R79 split
+       assignments were union members and sank.
+       Plain scalar floats declared top (frame
+       slots reserved, sub esp,0x10) with split
+       assignments after the g/id/e guards is the
+       untried combination: orig stores a after
+       sub load/test, b-d descending, je sub-null
+       delayed past all stores, reload-push d,c,b,a.
+       Same values/order/semantics, bit-exact. */
+    float a;
+    float b;
+    float c;
+    float d;
     if (g_004FC438) {
         /* B20R76: float a-d initialised here, inside
            the g guard but before the id load (obj 157
@@ -421,7 +435,7 @@ int Func00476F10(void *amx, int *params)
                    load count; same values/order. */
                 CPlayerW39 *player =
                     g_004FC438->m_8->GetPlayer(id);
-                /* R80 a top */
+                a = *(float *)&params[3];
                 /* B20R76: a-d moved up inside if(g),
                    before the id load (see there). */
                 /* B20R50: a-d as ONE aggregate frame local
@@ -525,7 +539,9 @@ int Func00476F10(void *amx, int *params)
                    and R51 single-load id/td kept. Same
                    values/order/semantics, bit-exact. */
                 CSubW39 *sub = player->m_2d4b;
-                /* R80 b-d top */
+                b = *(float *)&params[4];
+                c = *(float *)&params[5];
+                d = *(float *)&params[6];
                 /* B20R75: clone/forwarder removal in the
                    R59+R74 layout (no top copies,
                    single-load id/td). Orig 0x476f81-aa

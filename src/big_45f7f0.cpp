@@ -557,8 +557,24 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     if (m_484.Enabled()) {
         if (!m_484.Decrypt((unsigned char *)data, length,
                            (unsigned char *)data, &length)) {
-            m_3d0 += (__int64)(length << 3);
+            /* B20R81: decrypt-fail stats order (obj 2614
+               vs orig 2613, +1, excess at/before the
+               +0x33e cleanup reloc). Orig 0x45f893-
+               0x45f8c1 loads m_3d0 lo/hi into edi/ecx,
+               shl/cdq/add, then loads+incs m_3c4 and
+               stores m_3c4 BEFORE the m_3d0 lo/hi
+               stores -- the packetsRejected increment
+               is sequenced ahead of the bitsRejected
+               stores. Source wrote bits first, inviting
+               VC to store m_3d0 ahead of the m_3c4
+               load/inc and reshuffle this early pad.
+               Swapping to packets-first mirrors the
+               orig store order; members independent,
+               semantics identical, slots/EH untouched.
+               Untried site (R75 dosed only the success-
+               path *8 form). */
             m_3c4++;
+            m_3d0 += (__int64)(length << 3);
             return false;
         }
     }

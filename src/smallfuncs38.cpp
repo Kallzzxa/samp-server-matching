@@ -1643,13 +1643,20 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        fn then claims edi for the coalesced data/fn range,
        orig mov edi,[data] / mov edi,eax. Confirm: +0x24
        becomes mov edi,[data]; refute: data stays ebx). */
-    union { char *p; CRpcFn38 *f; } fn; /* R80 union fn */
-    fn.p = data;
-    CBit38 bs(fn.p, lenCopy, 0);
+    /* R81: no fn local at all -- the data parameter
+       itself is reassigned to the fn pointer below, so
+       one param range lives entry-to-exit overlapping
+       idx/onStack (bl) and this/buf (esi), forcing edi
+       for both mov edi,[data] and mov edi,eax; every
+       prior dose copied data into a separate fn local
+       whose data subrange split into ebx before idx
+       was born. Confirm: +0x24 mov edi,[data];
+       refute: data stays ebx or a slot store appears. */
+    CBit38 bs(data, lenCopy, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
-    if (fn.p[0] == '(')
+    if (data[0] == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     idx = m_80c.Method00460AC0(len);
@@ -1672,14 +1679,14 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        grows the obj by a test/jz pair, or +0x24
        still seats data in ebx, the hypothesis is
        refuted). */
-    if (idx == 0xff || !fn.p)
+    if (idx == 0xff || !data)
         return 0;
-    fn.f = (CRpcFn38 *)m_80c.Method00460AB0(*(int *)&data); /* R80 union fn */
-    if (!fn.f)
+    data = (char *)m_80c.Method00460AB0(*(int *)&data);
+    if (!data)
         return 0;
     if (!rpc.m_4) {
         rpc.m_0 = 0;
-        fn.f->m_4(&rpc);
+        ((CRpcFn38 *)data)->m_4(&rpc);
         return 1;
     }
     int diff = bs.m_0 - bs.m_8;
@@ -1703,7 +1710,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     if (!bs.Read((unsigned short *)buf, rpc.m_4, 0))
         return 0;
     rpc.m_0 = buf;
-    fn.f->m_4(&rpc);
+    ((CRpcFn38 *)data)->m_4(&rpc);
     if (!onStack && buf)
         Helper004A1368(buf); /* B20R50: onStack test bl,bl */
     return 1;
@@ -1805,9 +1812,17 @@ struct CReliability38B {
        to -1, uchar clone was only tried with named
        useData locals -- byte param conversion of the
        inline !cond may restore the missing byte). */
+    /* R81: time passed as two int halves (orig loads
+       ecx=[time lo]/edx=[time hi] then push edx/push
+       ecx in Huffman arm, ecx=[hi]/edx=[lo] in else
+       arm; a __int64 arg can collapse one half to
+       push dword [slot], 3 vs 4 bytes = obj 771 vs
+       orig 772; ch/pr/rl/b/dt/bt/bsdata/Encode/hb/
+       hch/hrl/hpr claimants all inert, time halves
+       are the remaining unclaimed loads). */
     void Send(char *data, int bits, int prio, int rel,
               int channel, unsigned char a, int b,
-              __int64 time);                    // 0x0045d290 /* B20R42: channel int, see calls */
+              int tlo, int thi);                // 0x0045d290 /* B20R42: channel int, see calls */
 };
 unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                                      int rel, char channel, CId38 id,
@@ -1946,9 +1961,11 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             register int hch = *(int *)&channel; /* R80 */
             register int hrl = rel;
             register int hpr = prio;
+            register int htlo = *(int *)&time; /* R81 */
+            register int hthi = *((int *)&time + 1);
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 bsdata, bsbits, hpr, hrl, hch, true,
-                hb, time); /* B20R41: clone Send, see above */
+                hb, htlo, hthi); /* B20R41: clone Send, see above */
         } else {
             /* B20R36: explicit if/else useData (orig
                test a/test flag/cmp i+1,count then
@@ -2059,7 +2076,8 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 dt, bt, pr, rl, ch,
                 !((unsigned char)a && !f.flag &&
-                  i + 1 == f.count), b, time);
+                  i + 1 == f.count), b, *(int *)&time,
+                *((int *)&time + 1));
             if ((unsigned char)a && !f.flag &&
                 i + 1 == f.count)
                 f.flag = true;
@@ -2283,7 +2301,20 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                arm-local claimant breaks the shared arg-load
                pattern VC merges across arms). */
             register int pr = prio;
-            V12(&bs, pr, rel, channel,
+            /* R81W37: channel claimed in a register local
+               in the V12 arm only (orig 455421 mov eax,
+               [channel] / mov ecx,[rel] / push eax / mov
+               eax,[prio] / push ecx / push eax -- channel
+               is loaded first into eax and held across
+               the rel load, while the plugin arm loads
+               channel/rel/prio all through eax; pr-only
+               claimant B20R74 left channel as a plain
+               slot load the scheduler can merge/reorder
+               across arms. Confirm: V12 arm gains the
+               eax-channel/ecx-rel load order; refute:
+               obj unchanged or channel spills). */
+            register int ch = channel;
+            V12(&bs, pr, rel, ch,
                 m_33c[f.indices[f.i]].m_1, 0);
         }
     }
@@ -2491,7 +2522,19 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        load/store pair or stays 569/inc eax). */
     /* R79W37: two-step member len (see above) */
     f.len = (unsigned char)strlen(f.name);
-    f.len++; /* R80 */
+    /* R81W37: compound += 1 on the f-struct pad byte
+       (orig strlen loop sub eax,ecx / inc al / push 1 /
+       mov bl,al -- the +1 is byte-width in al before bl
+       caching. Member post-increment f.len++ R79/R80
+       and every local-len form kept inc eax, obj 569
+       vs orig 570; compound assignment to the byte
+       member itself was only tried on register/plain
+       locals B20R76/R77, never on the address-escaping
+       struct member, whose read-modify-write may narrow
+       to inc al while len still promotes to bl.
+       Confirm: obj 570 with inc al; refute: obj stays
+       569/inc eax or grows with a member slot round-trip). */
+    f.len += 1;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = f.len;
@@ -2953,8 +2996,23 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                eq arm. Confirm: two V12 sites, eq arm lea ecx /
                else lea eax, obj stays ~367; refute: arms merge
                back to ~323, then bsp was load-bearing). */
-            V12(&bs, 0, 8, 0, id, 1); /* R80 */
-            goto done; /* R80 */
+            /* R81: eq-arm V12 through a named base self
+               pointer, else arm plain V12 (orig duplicates
+               the whole V12 call per eq arm: 456323 push 1/
+               id copy/lea ecx,[bs]/call [eax+0x30] jmp dtor,
+               456353 push 0/.../lea eax,[bs]/call [edx+0x30]
+               fallthrough; plain 1/0 flags R80 let VC
+               cross-jump to one V12 site with a normalized
+               flag, and eq/volatile-broadcast/bsp flag
+               asymmetries are all recorded. A distinct self
+               range only in the eq arm makes the two call
+               suffixes non-identical in the this/vtable
+               seat without changing any argument value or
+               adding a load. Confirm: two V12 sites, obj
+               ~367; refute: still one merged site). */
+            register CRakBase38 *self = this;
+            self->V12(&bs, 0, 8, 0, id, 1);
+            goto done;
         } else {
             // B20R4: volatile id copy in the else arm too,
             // symmetric with eq arm (obj -9, arm tails
@@ -3411,13 +3469,29 @@ drain:
            RakNet Receive drain shape. Confirm: obj 362,
            two Head sites, second before Push lea; refute:
            still 350 merged, or Head stays after Push). */
-        void **drainNode = (void **)m_dd0.Head(); /* R80 do-while drain */
+        /* R81: do-while drain through register list/queue
+           pointers (orig lea ebp,[esi+0xde8]/lea ebx,
+           [esi+0xdd0] once, mov ecx,ebx for both Head
+           sites and Next, mov ecx,ebp for Push, second
+           Head scheduled before lea/push &p; re-entry
+           jumps to the lea ebx only, ebp retained.
+           Member-addressed do-while R80 lets VC prove
+           m_dd0/m_de8 distinct and rotate the second
+           Head across Push into one Head site, obj -12;
+           pointer drain was only tried under the goto
+           shape R77, never with the do-while. Aliasable
+           list/queue pointers should keep the second
+           Head before Push and seat ebx/ebp as orig.
+           Confirm: obj 362, two Head sites; refute:
+           still 350 merged). */
+        register CList38 *list = &m_dd0;
+        void **drainNode = (void **)list->Head();
         if (drainNode) {
             do {
                 p = *drainNode;
-                m_dd0.Next();
-                drainNode = (void **)m_dd0.Head();
-                m_de8.Push((void **)&p);
+                list->Next();
+                drainNode = (void **)list->Head();
+                queue->Push((void **)&p);
             } while (drainNode);
         }
     }
@@ -3662,7 +3736,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        overshoot 1025). */
     if (m_d95 == 1 && !m_d94) if (
         (memcmp(&id, &m_d70, sizeof(id)) != 0 ||
-         memcmp(&in, m_d74, sizeof(in)) != 0)) {
+         memcmp(m_d74, &in, sizeof(in)) != 0)) { /* R81: orig 45850f mov ecx,8/lea edi,[eax+0xd74]/lea esi,[esp+0x1b8]/xor edx,edx/repe cmpsd -- memcmp intrinsic loads EDI=first arg, so member m_d74 is first arg and in second; source order was reversed, swapping lea EDI/ESI encodings */
         CPacket38 *p = (CPacket38 *)Helper0044FD50(1);
         p->m_10[0] = 0x23;
         p->m_c = 8;

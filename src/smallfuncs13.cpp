@@ -2031,7 +2031,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
                 /* B20R48: 1-byte memcpy intrinsic store + separate j++ (natural for-loop B20R47 inert: obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; post-inc subscript B20R46 also 94, separate j++ was the 93-byte form; every direct/helper addressing node inert). Orig store mov [eax+esi],cl seats induction j=eax as SIB base with dst=esi index, like matched load s[i]=[edx+ebx]. A memcpy intrinsic expansion is a distinct addressing path from subscript/deref nodes: dest written (char *)(j + d) names j first, aiming to encode [eax+esi]; source s + i reuses the matched [edx+ebx] load already in cl for the range test. */
-                a[0][j] = c; /* R80 2D subscript */
+                a[j][0] = c; /* R81: transposed 2D subscript, j is first-dimension scaled operand (R80 a[0][j] second-dim); orig mov [eax+esi],cl seats j=eax SIB base, dst=esi index */
                 j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
@@ -2047,11 +2047,12 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             }
             } /* B20R47: close natural for-loop; ++i/cmp/jne now compiler-generated at loop bottom as orig inc edx/cmp edx,edi/jne */
             /* B20R43: source-duplicated terminator/return per arm (orig duplicated epilogues: non-empty mov [eax+esi],0/pop esi/edi/ebx/ret, empty mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0/ret; shared *o terminator R41 obj 91 merged epilogue, shared subscript terminator R42 obj 94). Loop-arm terminator via o with return o-d; empty arm subscript with j=0 copy retained for mov eax,edx zeroing. */
-            a[0][j] = 0; /* R80 2D terminator */
+            a[j][0] = 0; /* R81: transposed terminator, see store above */
             return (int)j;
         } else {
             int d = (int)dst; /* B20R76: arm-local d, orig mov ecx,[esp+0xc] */
-            ((char *)d)[j] = 0; /* R79W8: subscript empty terminator (memset dropped), orig mov [eax+ecx],0 */
+            char (&a)[1][1] = *(char (*)[1][1])(char *)d; /* R81: empty arm same transposed 2D form */
+            a[j][0] = 0; /* R81: transposed empty terminator, orig mov [eax+ecx],0 */
             return (int)j;
         }
     }
