@@ -2914,3 +2914,37 @@ total **3996/5243 (76.22%, bytes 67.95%)**. Remaining:
 183 (178 units + 5 funclets). samp-npc/announce
 regression check: no losses. Plateau, satuan/round;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 79 (2026-12-14)
+
+96 workers over the whole 178-unit mismatch pool (c6626d0;
+6 workers errored 429, re-dispatched once, all 96 reports
+received; 195 patch pairs applied across 48 files by
+file-partitioned appliers, 0 pairs held, alternatives not
+stacked; sole workers on smallfuncs41.cpp and
+big_4587f0.cpp). CI success run 49211149890: **+0 net,
+zero losses**. matched.txt rebuilt from CI output is
+identical to round 78: samp-server **3557/3740 (95.11%,
+bytes 555225/652768 = 85.06%)**, total **3996/5243
+(76.22%, bytes 67.95%)**. Funclets 178/183; uncredited
+still 0x4b0ff7 + Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/
+1cf8. Tried and rejected by CI byte-compare: RunUpdateCycle
+volatile i/isState5 revert + plain `bits` dose C shrank
+obj 4836->4802 vs orig 4780 (plain bits worth -4 vs the
+round-77 4806 base) with credited funclets retained but
+0x4b0ff7 still uncredited; Packet_ClientJoin CBig46 pad
+0x1a0->0x1c0 (+0x20 frame-anchor dose) left parent obj
+1633 vs orig 1646 and credited none of its 4 funclets
+(anchor theory refuted or insufficient); SendList
+0x4551a0 plugin-arm indices[0] store removal (guard
+revert kept, funclet 0x4b0e30 retained) left obj 703 vs
+orig 731; amx_Exec register-amx under /TC /Ob1 did not
+fix the entry seat swap (+0x4 orig 57 obj 56);
+LoadPlugin dose 1 kept exact size with the same 4
+hModule-seat diff offsets; Wrap 0x466550 unsigned-char
+reason (units.csv symbol ?Wrap@CUnk00466550@@QAEHGE@Z)
+obj 491 vs orig 478. callee-names: 6 ReliabilityLayer
+upstream names added (83 total). Remaining: 183 (178
+units + 5 funclets). samp-npc/announce regression check:
+no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
