@@ -2800,3 +2800,25 @@ unchanged: samp-server **3545/3740 (94.79%, bytes
 65.48%)**. Remaining: 195 (181 units + 14 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 75 (2026-12-14)
+
+96 workers (raised from 28 by user 2026-12-14 08:39 WIB),
+orig-asm-guided doses over the whole 181-unit mismatch pool
+(a3c8a19; natives_r9_w59 Write16 overload cast fix 594acca).
+CI success run 49198754037: zero unit gains, -1 funclet
+credit 0x4b16f0 (BitStream ebp-0xcc, parent in
+smallfuncs41 TU coupling — 9 workers dosed that file).
+smallfuncs41 doses reverted to round-74 state (5a75c79),
+CI success run 49199162308 restores funclets 169/183, zero
+gains/losses vs matched.txt (unchanged). Other 46 files'
+doses kept. sqlite3VdbeExec dose stayed isolated in
+SQ_DOSE_VDBEEXEC (direct u.aw stores, no nf/pKI locals):
+sqlite3_blob_open stays MATCH, VdbeExec still mismatched.
+RunUpdateCycle frame dose kept; its 7 uncredited funclets
+(0x4b0fc0..0x4b100d excl. credited 0x4b0fe1) unchanged.
+matched.txt unchanged: samp-server **3545/3740 (94.79%,
+bytes 534062/652768 = 81.81%)**, total **3984/5243
+(75.99%, bytes 65.48%)**. Remaining: 195 (181 units + 14
+funclets). Plateau, satuan/round; 100% all-C++ not near,
+link step not done.
