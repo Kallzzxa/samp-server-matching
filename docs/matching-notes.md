@@ -2752,3 +2752,22 @@ samp-server **3545/3740 (94.79%, bytes 534062/652768
 Remaining: 195. Still lost: 8x RunUpdateCycle funclets,
 0x4b1610, 0x4b1c20. Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 73 (2026-12-14)
+
+28 workers, orig-asm-guided doses on funclet parents +
+closest mismatches (4251ffb). CI success run 49190965981:
+zero gains, -1 regression sqlite3_blob_open 0x445210
+(byte mismatch +0x307) from the sqlite3.c VdbeExec dose
+(drop nf/pKI locals -> upstream direct stores; VdbeExec
+diff region moved +0x2219 but TU coupling flipped
+blob_open). Sqlite dose reverted 0ab036e, CI success
+run 49192309647 restores zero losses. RunUpdateCycle
+0x4587f0 now same-size byte mismatch (bitSize snapshot
+slot removed) but its 8 funclets still uncredited;
+funclets 169/183, uncredited 14 (8x RunUpdateCycle,
+0x4b1610, 0x4b1690, 0x4b1c20, 0x4b1cc0/1ccb/1cd6/1cf8).
+matched.txt unchanged: samp-server **3545/3740 (94.79%,
+bytes 534062/652768 = 81.81%)**, total **3984/5243
+(75.99%, bytes 65.48%)**. Remaining: 195. Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
