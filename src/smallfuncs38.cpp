@@ -1635,7 +1635,10 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        priority axis and register fn in last position
        is next) */
     register unsigned char idx;
-    register unsigned char onStack;
+    /* R82: onStack zero-init at declaration (orig bl
+       range overlaps data/edi from entry; late first
+       def let data share ebx/bl at +0x24) */
+    register unsigned char onStack = 0;
     register char *buf;
     /* B20R79: register fn in last position (R78 trio-first
        with plain fn still seated data in ebx at +0x24;
@@ -1699,8 +1702,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        into ebx ahead of idx's birth -- one byte variable
        with the extra xor/mov/test uses should claim bl
        first and push data to edi, fn reusing edi). */
-    onStack = 0;
-    /* B20R50: onStack separate register byte, see above */
+    /* B20R50: onStack separate register byte, see above;
+       R82: zero-init moved to declaration */
     if (diff < 0x100000) {
         buf = (char *)_alloca(diff);
         onStack = 1;
@@ -2073,11 +2076,16 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                time halves) */
             register char *dt = data;
             register int bt = bits;
+            /* R82: else-arm time halves claimed like
+               Huffman htlo/hthi R81 (orig mov ecx,[thi]/
+               mov edx,[tlo] load+push pairs; direct slot
+               args collapse one to push [slot], -1) */
+            register int etlo = *(int *)&time;
+            register int ethi = *((int *)&time + 1);
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 dt, bt, pr, rl, ch,
                 !((unsigned char)a && !f.flag &&
-                  i + 1 == f.count), b, *(int *)&time,
-                *((int *)&time + 1));
+                  i + 1 == f.count), b, etlo, ethi);
             if ((unsigned char)a && !f.flag &&
                 i + 1 == f.count)
                 f.flag = true;
@@ -2224,8 +2232,16 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
            stayed mismatched either way. m_8==0 still
            returns 0 via the !f.count check below. */
         for (unsigned int j = 0; j < m_8; j++) {
-            if (m_33c[j].m_0 &&
-                m_33c[j].m_1.NotEqual(&id)) {
+            /* R82W32: named remote pointer per scan
+               iteration (orig mov eax,[m_33c] / mov
+               cl,[eax+ebx] / add eax,ebx / lea
+               ecx,[eax+1] NotEqual, ebx += 0xcb8 walk,
+               no imul; double m_33c[j] indexing lets
+               VC recompute the scaled index per access,
+               obj 703 vs orig 731). */
+            CRemote38 *remote = m_33c + j;
+            if (remote->m_0 &&
+                remote->m_1.NotEqual(&id)) {
                 f.indices[f.count] = j;
                 f.count++;
             }
@@ -2534,7 +2550,15 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        to inc al while len still promotes to bl.
        Confirm: obj 570 with inc al; refute: obj stays
        569/inc eax or grows with a member slot round-trip). */
-    f.len += 1;
+    /* R82W32: prefix ++ on the f-struct pad byte
+       (orig sub eax,ecx / inc al / push 1 / mov bl,al,
+       obj 569 vs orig 570 = inc eax; member f.len++
+       R79/R80 and f.len += 1 R81 and every local-len
+       form kept inc eax -- prefix increment, whose
+       value is the new byte, is untried on any len
+       home and may narrow to inc al before bl
+       caching; layout unchanged). */
+    ++f.len;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = f.len;
@@ -3012,7 +3036,13 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                ~367; refute: still one merged site). */
             register CRakBase38 *self = this;
             self->V12(&bs, 0, 8, 0, id, 1);
-            goto done;
+            /* R82: plain if/else fallthrough, no goto/
+               return exits in the V12 branch (orig eq
+               arm jmp bs-dtor tail, else arm falls
+               through into it; goto+return+done tail
+               R80/R81 gives VC identical exit suffixes
+               to cross-jump. Fallthrough was only tried
+               before the R81 self asymmetry). */
         } else {
             // B20R4: volatile id copy in the else arm too,
             // symmetric with eq arm (obj -9, arm tails
@@ -3065,18 +3095,9 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                obj 367 with two V12 sites; refute: 368+
                (load not absorbed) or still ~323 merged). */
             V12(&bs, 0, 8, 0, id,
-                0); /* R80 */
-            // B19R14: explicit return in the else arm
-            // too, symmetric with the eq arm (orig
-            // duplicates the whole V12 call per arm,
-            // each with its own dtor tail, obj -9);
-            // fallthrough else (R12-R13) let VC share
-            // the dtor/epilogue tail between arms.
-            return;
+                0); /* R80, R82 fallthrough: see eq arm */
         }
     }
-done:
-    return; /* R80 */
 }
 
 // ---- 0x004564d0 (close connection) ----
@@ -3485,7 +3506,15 @@ drain:
            Confirm: obj 362, two Head sites; refute:
            still 350 merged). */
         register CList38 *list = &m_dd0;
-        void **drainNode = (void **)list->Head();
+        /* R82: register drainNode (orig node in edi
+           across both Head sites: initial Head/test
+           edi/jz skip, body p=*node, Next, second
+           Head before lea/push &p, mov edi,eax, Push,
+           test edi/jnz body; plain block-local node
+           R81 still merges to one Head site obj -12,
+           and no prior drain dose register-claimed
+           the node itself). */
+        register void **drainNode = (void **)list->Head();
         if (drainNode) {
             do {
                 p = *drainNode;
@@ -3576,6 +3605,8 @@ __forceinline CSub4522A0::CSub4522A0()
 
 __forceinline void CSub4522A0::Clear()
 {
+    ((unsigned int *)this)[1] = 0; ((unsigned int *)this)[2] = 0; ((unsigned int *)this)[3] = 0; ((unsigned int *)this)[4] = 0;
+    ((unsigned int *)this)[5] = 0; ((unsigned int *)this)[6] = 0; ((unsigned int *)this)[7] = 0;
     *(unsigned int *)&m_84[0] = 0; *(unsigned int *)&m_84[1] = 0; *(unsigned int *)&m_84[2] = 0; *(unsigned int *)&m_84[3] = 0;
     *(unsigned int *)&m_84[4] = 0; *(unsigned int *)&m_84[5] = 0; *(unsigned int *)&m_84[6] = 0; *(unsigned int *)&m_84[7] = 0;
     *(unsigned int *)&m_c4[0] = 0; *(unsigned int *)&m_c4[1] = 0; *(unsigned int *)&m_c4[2] = 0; *(unsigned int *)&m_c4[3] = 0;
@@ -3785,7 +3816,6 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        refute: inert (VC folds both) or +2 overshoot,
        then the missing byte is not the id load) */
     memcpy(&keyObj, &id, sizeof(id));
-    memset((char *)&keyObj + 4, 0, 7 * sizeof(int));
     memcpy((char *)&keyObj + 0x20, &in, sizeof(CBig8));
     Func00457200((CBig8 *)((char *)&keyObj + 0x20),
                  (CBig8 *)((char *)&keyObj + 0x40));

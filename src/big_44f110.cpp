@@ -106,7 +106,24 @@ struct RakNetStatistics {
        Risk: qualifier canonicalizes (cluster
        unchanged). */
     const __int64 reliableMessageDataBitsResent; // 0x90
-    unsigned __int64 reliableMessageTotalBitsResent;// 0x98
+    /* R82W84: const on reliableMessageTotalBitsResent.
+       Asm: sole cluster +0x380 orig mov edi,[esi+0x108]
+       (queue load) BEFORE mov [esp+0x78],ecx (spill of
+       reliableMessageDataBitsResent low, loaded
+       [esi+0x90] at +0x33c), then received-kbits fmul
+       0.001 at +0x38a; obj emits spill first, queue load
+       one slot late. Const was dosed on fields 0x90/
+       0xc0/0xe0/0xe8/0x108/0x110/0x118 and on the s
+       parameter (R81), all inert, but never on this
+       field -- the other half of the competitor pair,
+       whose (total-data+7)>>3, (total+7)>>3 and
+       packetloss conversion trees bracket the swap.
+       Qualifier flags are proven scheduler tie-break
+       input at this slot (B18R14). Read-only in TU;
+       loads/shifts/conversion/vararg slots bit-
+       identical, size should stay 2341. Risk: flag
+       canonicalizes (cluster unchanged). */
+    const unsigned __int64 reliableMessageTotalBitsResent;// 0x98
     unsigned int messagesWaitingForAck;             // 0xa0
     unsigned int messagesUnsplit;                   // 0xa4
     unsigned int messagesSplit;                     // 0xa8

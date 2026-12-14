@@ -591,8 +591,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        << 3. Value identical for all length, slots/EH
        untouched. Risk inert if VC already strength-
        reduces << 3 to the lea under ecx liveness. */
-    m_3c8 += (__int64)(length * 8);
     m_3c0++;
+    m_3c8 += (__int64)(length * 8);
 
     CBit0045F7F0 bs((char *)data, (unsigned int)length, 0);
     // R7: R6 volatile time overshot (2611 -> 2643) and orig

@@ -1688,7 +1688,7 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    first. Mangling unchanged (register not mangled,
    RAX kept); EH/slots/values unchanged. */
 static void *Func004A974D(
-    void *volatile est, void *dummyEdx, /* R81: drop register hint on est in current plain-shadow-before-flag + plain-flag env (hint restored R55/R56 under flag-dependency/shadow layers, plain est last compiled R46 pre-shadows); orig mov ebx,ecx first then edi/esi loads, hint boosts est into entry-scheduled home the scheduler rotates behind edi/esi homing loads at +0xd */
+    void *est, void *dummyEdx, /* R82: drop volatile on est (added B18R2 as sequencing lever, inert in every env since; authentic CRT establisher is a plain pointer). Orig mov ebx,ecx first, then edi/esi homing loads; plain param copy-init claims ebx in parameter order instead of a volatile read deferred behind edi/esi at +0xd. Mangling -> ?Func004A974D@@YAPAXPAX0PAUCExcept36@@0H00H@Z, units.csv row must move in same commit. */
     CExcept36 *pExceptIn,
     void *pCatchIn, int a, void *b, void *c, int d)
 {

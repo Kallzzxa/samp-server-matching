@@ -1175,7 +1175,17 @@ void __stdcall ProcessNetworkPacket(
            identical: pingTime is not written
            between ReadBits and the assignment.
            EH scopes untouched. */
-        unsigned int pingCopy;
+        /* B20R82: register hint on pingCopy (obj 2991 vs
+           orig 2989, +2; every other scalar claimant
+           hinted inert R36-R79, R80 signed pingTime and
+           R81 cookie form inert). pingCopy is the last
+           unhinted claimant; orig keeps it in the dword
+           slot between pingTime and the out BitStream
+           (copy 0x456fe5/0x456ff6, Write lea 0x456fed).
+           Hinting reshuffles slot priority vs pingTime/
+           out and targets the 2B pad excess.
+           Semantics/EH unchanged. */
+        register unsigned int pingCopy;
         CBitB5 out;
         /* B20R26: mutex pointer declared here, above
            the ping Writes, instead of at the Lock site

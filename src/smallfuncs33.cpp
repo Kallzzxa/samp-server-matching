@@ -1946,6 +1946,14 @@ int Func0047D7A0(void *amx,
        live across the bs ctor, which should claim the esi save
        in the prologue while the params load still sinks past
        the pool test as orig. Pool claimant stays after bs. */
+    { /* R82W43: explicit inner EH scope around bs/pool/p/guard/return
+       (all claimant doses B19R3-B20R79 shrink-wrapped push esi past
+       lea ecx,bs at +0x1c, size exact 250; orig push ebx/push esi/
+       lea ecx,[esp+0xc]/ctor, mov esi,[esp+0x134] only after pool
+       je). Scope nesting is the untried axis: bs dtor scope becomes
+       this block and the return moves inside it, changing the EH
+       scope tree seen by shrink-wrapping while decl order/loads/
+       semantics stay identical. Confirm +0x1c = 56 8d 4c 24. */
     CBit0047D7A0 bs; /* B20R77: bs declared before the p claimant (register const p before bs since B20R56, through register-const pool B20R75 + flat guard B20R76: push esi still shrink-wrapped past lea ecx,bs at +0x1c, size exact; bs-first was only tried B20R47 in the claimant-zoo p-reference shape). Orig emission is push ebx/push esi/lea ecx,[esp+0xc]/call bs ctor, pool=ebx after the ctor, mov esi,[esp+0x134] only after the pool je. Declaring bs first mirrors that emission order, with the register p claimant born after bs, which may claim the esi save in the prologue while the params load still sinks past the pool test. Semantics identical. Confirm: +0x1c becomes 56 8d 4c 24; refute: diff stays at +0x1c..1f. */
     /* B20R78: p as register const-pointee const-pointer
        (bs-first R77 + register-const p + register
@@ -2028,6 +2036,7 @@ int Func0047D7A0(void *amx,
                 (unsigned short)p->m_4, 2);
     }
     return 1;
+    } /* R82W43 inner scope */
 }
 
 
@@ -2958,7 +2967,12 @@ struct CUnk0048966F {
    as register claimants may shift allocator priority
    for the ebx/esi/edi saves and the loop-head
    alignment onto the 2-byte pad (+1). Mangling same. */
-int __fastcall Func0048966F(register CUnk0048966F *self,
+/* R82W43: align(1) entry (obj 95 vs orig 96, only delta loop-head
+   pad orig mov edi,edi head +0x11 vs obj nop head +0x10; orig entry
+   0x48966f is misaligned mid-function, head 16-aligned at 0x489680;
+   all loop/register/const/switch/guard doses inert at 95). Mirroring
+   the entry alignment may restore the 2-byte pad (+1 -> 96). */
+__declspec(align(1)) int __fastcall Func0048966F(register CUnk0048966F *self,
                             register CPool0048966F *pool)
 {
     // B18R4: guarded do-while (for form R3 obj 95 vs
@@ -3451,7 +3465,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        the slot claimant born before the guard may take
        esi allocation priority ahead of implicit this=edi,
        push esi shrink-wrapped to the assignment. */
-    register unsigned char *slot;
+    /* R82: slot reference bound at the lea below, no top decl */
     /* R80: range guard split into two guard clauses
        (|| form through R79: size exact 261, only
        this=esi/slot=edi swapped vs orig this=edi/
@@ -3590,7 +3604,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            slot=esi ahead of implicit this=edi. CI confirms
            if +0x28 becomes 57 and +0x4a 56, refutes if the
            swap persists. */
-        slot = &self->m_b7[g_table0048A230[idx]];  /* R81: via early self */
+        register unsigned char &slot = self->m_b7[g_table0048A230[idx]];  /* R82: register reference slot bound at lea (pointer slot declared at top R78 + early register self R81: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Reference slot only tried pre-R37 zoo / plain R39 body; register reference born at the lea on the current guard-clause base is an invariant claimant dereferenced at every use, may take esi priority ahead of self=edi. */
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx
@@ -3606,9 +3620,9 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            two separate exit branches). Nested ifs mirror the
            two orig branches and may recolor this=edi/slot=esi;
            flat-&& was the only c-test shape in plain body. */
-        if (!*slot)
+        if (!slot)
             return;
-        if (*slot - 1 != idx)  /* B20R75: guard clause, see above */
+        if (slot - 1 != idx)  /* B20R75: guard clause, see above */
             return;
             CBit0048A230 bs;
             unsigned short w = self->m_64;
@@ -3618,7 +3632,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
             /* B20R52: a local dropped, a1 direct at Send (with t revert above restoring 261; orig mov eax,[esp+0x134] a1 loaded late, push 2/push eax/lea edx,bs/push ecx id -- a1 is a late transient, the named a claimant born after the writes was never dropped in plain body and may affect this=edi/slot=esi coloring). */
             g_pNetGame0048A230->Send00493B20(
                 g_sz0048A230, &bs, self->m_64, a1, 2);
-            *slot = 0;  /* B20R41: pointer slot, see above */
+            slot = 0;  /* R82: reference slot, see above */
 }
 
 // ---- 0x0048a7c0 (orig: eax=alloc, esi=s; static register-arg) ----

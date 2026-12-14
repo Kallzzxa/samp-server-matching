@@ -600,7 +600,7 @@ static __inline int __fastcall SeatPrec0046D2A0(int dummy, int prec)
     return prec;
 }
 
-static __inline int Scan0046D2A0(const int *s, int prec)
+static __inline int Scan0046D2A0(const int *s, register int prec) /* R82: register prec parameter of the scan helper (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] / prec=edx mov edx,[esp+0x1c], scan cmp eax,edx, pad mov edx,width/sub edx,eax; all caller-side hint/order/copy/seat-identity doses inert, helper arg-order/double/const-ref/fastcall/forceinline inert, but a register hint on the inlinee's own prec parameter was never tried). Boosting prec where its entry/loop tests are numbered should claim edx for the prec->pad chain, leaving ecx for p. Same values/tests/order, no mangling change (static helper). */
 {
     int n = 0;
     while (n < prec && s[n])
@@ -1199,7 +1199,7 @@ int Func004715D0(void *amx, int *volatile params)
        p B33 overshot, plain p B34 undershot) gives
        the id->obj ecx chain the priority claim so
        params seats edx as orig.  Same values. */
-    unsigned short id = (unsigned short)p[1]; /* B20R55: plain id, orig cx->ecx chain; e sole register claimant */
+    register unsigned short id = (unsigned short)p[1]; /* R82: register id in the current register-obj (R75)/register-p (R80)/register-pool (R81)/plain-coords shared-home shape (plain id since B20R55 when e was sole register claimant; register id B20R41 only tried in the old volatile-coord era, obj 114-116 vs orig 121). Orig pool=eax, params=edx, id=cx->ecx chain (cmp cx,2000/movzx ecx,cx, obj load/test and Wrap this in ecx) all live across the slot test, forcing the dying slot temp into push esi/mov esi,[eax+ecx*4+0x2014]/test/pop esi. Completing the register set should seat eax/edx/ecx as orig and materialise the esi push/pop. Same value/checks/order, mangling unchanged. */
     /* B20R40: fDistance as INT home (obj 116 vs orig
        121; volatile int coord homes B20R39 moved
        93->116, continue).  Orig fDistance traffic is

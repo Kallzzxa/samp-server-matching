@@ -1790,7 +1790,25 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                    data[repLen] == repData[repLen])
                 repLen++;
             EXTEND_OPTIMUM(cur + repLen);
-            priceRep = repMatchPrice + GetRepPrice(i, p, state, posState);
+            /* B20R82: single volatile read of posState at the
+               main-loop GetRepPrice argument (obj 4545 vs orig
+               4548, -3, /Ob1; R74-R81 volatile reads inert).
+               Asm: posState is slot-resident at [esp+0x28] --
+               stored 0x48cf69, reloaded 0x48d28f mov
+               edx,[esp+0x28] / push edx for GetRepPrice, again
+               0x48d2a8 for the posState*0x110 imul and 0x48d613
+               in the main match, never held in a callee-saved
+               register across EXTEND/price calls. Full volatile
+               posState regressed -75 (B18R9) and its only
+               half-dose was the head IsMatch read (B20R26,
+               inert/reverted); the main-loop slot phase was
+               never dosed. One volatile read here forces the
+               slot home + reload, expected +3..+5 bracketing
+               4548; other posState mentions plain. Semantics
+               identical. */
+            priceRep = repMatchPrice +
+                       GetRepPrice(i, p, state,
+                                   *(volatile unsigned int *)&posState);
             for (len = repLen; len >= 2; len--) {
                 unsigned int price2 =
                     priceRep +

@@ -1513,20 +1513,39 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             alt = *(cell *)(data + stk);
             stk += sizeof(cell);
             break;
-        case OP_STACK:
+        case OP_STACK: {
+            /* B20R82: bound volatile stp temp (entry-seat
+               axes /TC/register-amx/const-amx exhausted;
+               obj ~5172 vs orig 5176). Orig 0x402371 folds
+               cmp eax,[edi+0x24] (3 B); plain source folds
+               likewise. A volatile read bound to a temp
+               cannot fold into the cmp, forcing load+cmp
+               reg,reg (+2 B); OP_HEAP twin below is the
+               other +2. stp unwritten here. */
+            cell _stp;
             alt = stk;
             stk += *cip++;
             CHKSTACK();
-            if (stk > amx->stp)
+            _stp = *(volatile cell *)&amx->stp;
+            if (stk > _stp)
                 return AMX_ERR_STACKLOW;
             break;
-        case OP_HEAP:
+        }
+        case OP_HEAP: {
+            /* B20R82: bound volatile hlw temp, twin of
+               OP_STACK above. Orig 0x4023a2 folds
+               cmp eax,[edi+0x1c] (3 B); bound volatile
+               read forces load+cmp reg,reg (+2 B).
+               hlw unwritten here. */
+            cell _hlw;
             alt = hea;
             hea += *cip++;
             CHKSTACK();
-            if (hea < amx->hlw)
+            _hlw = *(volatile cell *)&amx->hlw;
+            if (hea < _hlw)
                 return AMX_ERR_HEAPLOW;
             break;
+        }
         case OP_PROC:
             stk -= sizeof(cell);
             *(cell *)(data + stk) = frm;

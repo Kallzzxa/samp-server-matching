@@ -400,6 +400,17 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            slot / extend live ranges across the flag
            branches; assigning the one reused hGpaModule
            temp mirrors orig's single-slot reload shape. */
+        /* B20R82: capture locals declared before the flag
+           test, assigned inside the branch (exact-size
+           360 shape; Amx reload seats orig edx/eax at
+           0x46a69e/0x46a6ab vs obj eax/ecx). In-branch
+           captures (R72/R79/R81) and hModule temps
+           (R73-R78) were inert; pre-branch declaration
+           changes the live-range start in the allocator
+           graph, cf. earlier-born pfnSupports seating
+           its reload edx at 0x46a649. Same calls/stores. */
+        AmxLoad_t pfnAmxLoad;
+        AmxUnload_t pfnAmxUnload;
         if (pPluginData->dwSupportFlags &
             SUPPORTS_AMX_NATIVES) {
             /* B20R72: capture AmxLoad result in a local
@@ -527,9 +538,9 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                same order. Confirm: 4 diff bytes at
                +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360.
                Refute: any seat unchanged or size moves. */
-            AmxLoad_t pfnAmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
+            pfnAmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
             pPluginData->AmxLoad = pfnAmxLoad;
-            AmxUnload_t pfnAmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+            pfnAmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
             pPluginData->AmxUnload = pfnAmxUnload;
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig

@@ -1497,11 +1497,11 @@ struct CUnk0044FF40 {
        inviting the shared edx zero compare at +0x6.
        Member type does not enter Method mangling. */
     unsigned int m_33c;
-    unsigned char Method(CId30 *out, unsigned short *count) const;
+    unsigned char Method(CId30 *out, unsigned short *count);
 };
 
 unsigned char CUnk0044FF40::Method(CId30 *out,
-                                   unsigned short *count) const
+                                   unsigned short *count)
 {
     // B19R8: upstream RakPeer::GetConnectionList mirror
     // (src/raknet/Source/RakPeer.cpp): count/index declared
@@ -3340,8 +3340,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         /* B20R51: plain t11 instead of t10 (t10 R48-R50 obj 175 vs orig 174, push ebp vs orig push esi; t12 inert 172, t8 175, t3/t4/t5 176 -- t11 untried, dies after only a12 push, shortest live range that can claim missing seat) */
         /* B20R56: t11 uninitialised here, assigned at its argument slot below (plain if-idw R55, plain arg R54, plain else-self R53, late idw R52 all inert at obj 175 vs orig 174, +0x7 push ebp vs orig push esi; t11 preloaded since R51 is the dose that overshot 172->175 and was never shortened). Orig loads a11 only at its push point (mov edi,[esp+0x3c] / push edi, second tail push) with exactly ebx=a6/bx word, esi=vtable, edi=shuttle -- no long-lived a11 claimant. Assigning t11 in the RTL sequence removes that excess claimant forcing ebp while keeping the volatile mov+push at the slot. */ /* B20R76: t11 claimant dropped, a11 read direct at its slot below (idd/idw claimants dropped R75 still obj 175 vs orig 174, push ebp vs orig push esi; orig seats only ebx=a6/bx, esi=vtable, edi=shuttle, a11 reloaded at its push. t11 added B20R51 in 172 context is now excess claimant forcing ebp. Confirm push esi +0x7 size 174; refuted if 172/173). Dead idd/idw decls also removed. */
         /* R81W22: plain f0/f3 field locals read before call (both-inline fields since B20R17 in 172 one-seat-short context; idd/idw dropped R75, t11 R76, else direct-this R77, plain a6/a7 R78, arg claimant removed R80, still obj 175 vs orig 174, +0x7 push ebp vs orig push esi). Orig loads eax=a2 at entry, edx=[eax]/eax=[eax+0xc] mid-push-sequence, a2 dead after, seats only ebx=a6/bx, esi=vtable, edi=shuttle. Inline volatile field reads keep a2 pointer live across a12..a3 argument pushes as excess callee-saved claimant forcing ebp; reading fields into plain locals first kills a2 early and f3/f0 can sit in eax/edx as orig, aiming push ebx/esi/edi, size 174. */
-        int f3 = *(volatile int *)((char *)a2 + 0xc);
         int f0 = *(volatile int *)a2;
+        int f3 = *(volatile int *)((char *)a2 + 0xc);
         return this->V21(*(volatile int *)&a1, /* B20R73: direct this dispatch */
                    f3,
                    f0,

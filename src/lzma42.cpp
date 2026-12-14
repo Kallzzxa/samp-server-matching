@@ -216,10 +216,15 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         {
             unsigned int hashBytes = EU424(p, 0x54);
             unsigned char flag = EB424(p, 0x1d);
-            /* R78: upstream total form (see dose note). */
-            total = hashSizeSum + hashBytes;
+            /* R82: sum local for the m_58 value, total
+               born at the cyclic sum below (orig eax=
+               hashSizeSum+hashBytes stored m_58, total
+               only at lea edi,[ecx+eax] reusing edi;
+               total mutated in place across the stores
+               claims the fifth callee-saved seat, +2). */
+            unsigned int sum = hashSizeSum + hashBytes;
             EU424(p, 0x50) = dictSize;
-            EU424(p, 0x58) = total;
+            EU424(p, 0x58) = sum;
             EU424(p, 0x18) = historySize;
             /* B20R35: cyclic born after the stores
                (obj 370 vs orig 374; asm ebp=[esi+0x54],
@@ -258,7 +263,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                 unsigned int cyclic = historySize;
                 if (flag)
                     cyclic = historySize + historySize;
-                total = cyclic + total;
+                total = cyclic + sum;
             }
         }
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
@@ -647,8 +652,16 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                 // add edi,4, store slot back; indexed
                 // [0]/[1] + distances += 2 on the B20R3
                 // skeleton was the emulation form).
-                *distances++ = len;
-                *distances++ = delta - 1;
+                /* R82: plain local dist copy advanced
+                   in-register, one volatile load/store
+                   pair (orig edi=[distances slot] once,
+                   [edi]/add 4/[edi]/add 4, slot store
+                   after matchMinLen; two *distances++
+                   on the volatile parameter emit a slot
+                   load/store per increment, R80 +5). */
+                unsigned int *dist = distances;
+                *dist++ = len;
+                *dist++ = delta - 1;
                 /* R79: matchMinLen assigned before the
                    lenLimit check (orig cmp len,lenLimit
                    0x48af9c, mov [matchMinLen slot],ecx
@@ -656,6 +669,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                    0x48afa2, jnz 0x48afa6 -- both slot
                    stores precede the return branch). */
                 matchMinLen = len;
+                distances = dist;
                 if (len == lenLimit) {
                     *ptr0 = pair[0];
                     *ptr1 = pair[1];
@@ -922,7 +936,7 @@ __declspec(noinline) void Func0048B030(
            pair seated ecx/eax in orig order; if
            still 44, entry load order is pure
            scheduler choice on this shape). */
-        unsigned int *sonReg = son;
+        register unsigned int *sonReg = son; /* R82 register sonReg: asm mov eax,[son] second entry load, lea base; cyclicReg/ptr0tmp/matchPosReg already register, sonReg the plain asymmetry */
         register unsigned int *ptr0tmp; /* R80 */
         ptr1 = (ptr0tmp =
             &((Pair424 *)sonReg)[cyclicReg].a) + 1;
@@ -1282,9 +1296,10 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // Batch 18 R8: len set before count, as in
     // 0x48b3a0 (orig xor ebp,ebp for count, mov edi,2
     // for len; count-first swapped the pair, -2).
-    len = 2;
-    count = 0;
-    if (delta2 < cycSize && cur[-(int)delta2] == cur[0]) { /* R80 */
+    count = 0; /* R82: xor ebp,ebp before cmp edx,ecx; len=2 split into both arms below (mov edi,2 between cmp and jnc) */
+    if (delta2 < cycSize) {
+        len = 2;
+        if (cur[-(int)delta2] == cur[0]) {
         // Batch 17 R2: index len loop (original neg-delta
         // slot, [edi+neg] vs [edi]); R1 pointer loop gave
         // pb-pointer arithmetic and merged Advance tails.
@@ -1428,7 +1443,9 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
                for m_14 and the tails cross-jump). */
             return count;
         }
-    }
+        }
+    } else
+        len = 2;
     // B20R10F: GetMatches result into len, not count
     // (literal return 2 B20R10 inert, obj 376 vs orig
     // 396, -20 = one advance tail cross-jumped: count
@@ -1709,7 +1726,15 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     if (delta2 != *(volatile unsigned int *)&delta3 &&
         delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
-        dist[count + 1] = delta3 - 1;
+        /* R82: volatile delta3 read at the dist store
+           (orig second slot reload mov edx,[esp+0x10]
+           at 0x48b483 feeding lea ecx,[edx-1]/store,
+           delta2=delta3 then plain in edx; R80 dosed
+           only the condition reload at 0x48b46a and
+           plain later uses apparently stay register-
+           resident). */
+        dist[count + 1] =
+            *(volatile unsigned int *)&delta3 - 1;
         /* B20R35: len/count before delta2=delta3
            (obj 444 vs orig 446; asm mov edx,
            [esp+0x10] delta3 reload, lea ecx,[edx-1],
@@ -1988,9 +2013,10 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         hash[0x400 + hash3Value] = pos;
         hash[0x10400 + hashValue] = pos;
     }
+    unsigned int cycSize = p->m_18; /* R82: mov ecx,[esi+0x18] at 0x48b605 before xor eax/edi, cmp edx,ecx; twin 0x48b3a0 R81 form, delta3 cmp stays direct cmp ecx,[esi+0x18] */
     len = 0;
     count = 0;
-    if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
+    if (delta2 < cycSize && cur[-(int)delta2] == cur[0]) {
         /* B20R37: literal 2 stores + len/count before
            delta2=delta3, twin 0x48b3a0 R35/R36 form
            (obj 426 vs orig 425, frame sub 0x14 vs

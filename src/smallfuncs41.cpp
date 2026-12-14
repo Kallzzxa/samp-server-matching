@@ -244,7 +244,7 @@ int Func004798D0(void *amx, int *params)
         str1 = 0; // B19R11: slot imm-0 store only (orig mov [ebp-4],0 / mov ebx,[ebp-4]; R10 str1=str1r=0 gave xor ebx+store, obj -13)
         str1r = (char *)str1; // B19R11: volatile slot reload into ebx
     }
-    Helper00403100(*(void * volatile *)&amx, params[3], &cell); // B19R12: volatile-cast amx reload
+    Helper00403100(*(void * volatile *)&amx, *(volatile int *)&params[3], &cell); // B20R82: volatile params[3] read pins orig load order ecx=[esi+0xc] before edx=[ebp+8] amx at the second extraction (47996c/47996f), mirror first extraction B20R81
     Helper004031D0(cell, &len);
     int len2; // B20R76: plain len2 ebx claimant // B19R10: len2 ebx claimant for 2nd extraction (orig lea ebx,[eax+1], push ebx, str1 reload mov ebx,[ebp-4] after); R9 len+1 merged into params slot, no reload
     // to the && form.
@@ -313,12 +313,9 @@ int Func0047A230(void *amx, int *params)
     *(volatile int *)&fr41.z = zv41;
     *(volatile int *)&fr41.w = wv41;
     bs.Write((char *)(float *)&fr41.x, 32, 1); // B20R6: direct x slot Write
-    *(volatile int *)&fr41.x = *(volatile int *)&fr41.y; // B20R78: y/z/w Write temps reuse dead x slot
-    bs.Write((char *)(float *)&fr41.x, 32, 1);
-    *(volatile int *)&fr41.x = *(volatile int *)&fr41.z;
-    bs.Write((char *)(float *)&fr41.x, 32, 1);
-    *(volatile int *)&fr41.x = *(volatile int *)&fr41.w;
-    bs.Write((char *)(float *)&fr41.x, 32, 1);
+    Write32A41(&bs, *(volatile int *)&fr41.y); // B20R82: by-value y/z/w temps coalesce dead x slot, late store after lea/push interleave (47a2e1 ecx=y reload, lea edx temp, mov [temp],ecx); explicit volatile copy pinned store before pushes
+    Write32A41(&bs, *(volatile int *)&fr41.z); // B20R82: eax=z reload, late temp store (47a2fb)
+    Write32A41(&bs, *(volatile int *)&fr41.w); // B20R82: edx=w reload, late temp store (47a315)
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE884_A41, &bs,
                        (unsigned short)params[1], 2);
@@ -413,8 +410,7 @@ succ41h:;
     unsigned char success = ((unsigned char *)&params)[3];
     // Round 9 (b18): Write temp is params+3 itself (orig
     // mov bl,[ebp+0xf] / mov [ebp+0xf],bl / lea [ebp+0xf]).
-    *(volatile unsigned char *)((unsigned char *)&params + 3) = success; // B19R10: volatile success store (orig mov byte [ebp+0xf],bl before Write; R9 plain store optimized away)
-    bs.Write((char *)&params + 3, 8, 1);
+    Write8A41(&bs, success); // B20R82: by-value success temp coalesces params+3 slot, bl late store after lea/push interleave (47a5fb-47a60f); volatile store + direct Write pinned store before pushes. No decl/frame change, bs stays ebp-0x14c
     if (success) {
         g_004FC438_A41->m_8->Method0046FDC0(id, str); // B20R76: push edi
         if (g_004FC43C_A41 &&
@@ -470,8 +466,7 @@ int Func0047B370(void *amx, int *params) // Round 5: plain params (mangling PAH)
     // [ebp+0xc]=id, byte [ebp+0xf]=slen; R8 by-value = +13).
     cell = U16_A41((unsigned short)params[2]); // B20R81: xor ecx/mov cx,[edi+8], temp into cell/params home slot
     bs.Write((char *)&cell, 16, 1);
-    ((unsigned char *)&cell)[3] = (unsigned char)slen; // B20R78: bl byte store from single ebx claimant
-    bs.Write((char *)&cell + 3, 8, 1);
+    Write8A41(&bs, (unsigned char)slen); // B20R82: by-value slen temp coalesces cell+3, bl late store after lea/push interleave (47b46d-47b47e); explicit byte store pinned it before pushes
     bs.Write2(str, (unsigned char)slen); // B20R78: movzx eax,bl
     g_004FC438_A41->Send00493C10(g_sz004BE8E0_A41, &bs,
                        U16_A41((unsigned short)params[1]), 3); // B20R81: xor edx/mov dx,[edi+4] send id, params still edi
@@ -514,8 +509,7 @@ int Func0047B4F0(void *amx, int *params) // Round 5: plain params (mangling PAH)
     /* B20R30: SendClientMessageToPlayer twin params-slot Write shape (obj +7: two by-value temps each add lea+late-store scheduling; 0x47b370 matched shape stores id dword into dead params slot, slen byte at params+3, direct lea Writes) */
     params = (int *)U16_A41((unsigned short)par[1]); // B20R81: ax=[edi+4] via par, temp into params home slot
     bs.Write((char *)&params, 16, 1);
-    ((unsigned char *)&params)[3] = (unsigned char)slen; // B20R76: bl byte store from single ebx claimant
-    bs.Write((char *)&params + 3, 8, 1);
+    Write8A41(&bs, (unsigned char)slen); // B20R82: by-value slen temp coalesces params+3, bl late store after lea/push interleave (47b5cf-47b5e0), mirror 0x47b370
     bs.Write2(str, (unsigned char)slen); // B20R76: movzx eax,bl
     ((CNetA41u *)g_004FC438_A41)
         ->SendAll00493960(g_sz004BE8E0_A41, &bs, 0xffff, 3);
@@ -562,7 +556,7 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
        as in orig. Same values/order. */
     int time; /* B20R77: plain time, volatile dropped (asm 47b888 eax=[ebx+8], 47b88e mov [ebp-0x10],eax single store, 47b8dc edx=[ebp-0x10] reload at Write, temp lea ebp+0xc params slot, frame sub 0x11c, bs lea ebp-0x128; obj 346 vs orig 340, funclet 0x4b1650 lost R76 to TU coupling. Address never taken, value live across bs ctor/style Write with ebx=style/esi=str/edi=slen, so plain time must slot -0x10 and reload as orig, exactly plain time41 in twin 0x47b970 B20R72; volatile can block Write32 temp coalescing into dead params slot. Decl order time/len unchanged. Confirm: size drops toward 340, sub 0x11c, bs ebp-0x128; refute: time reload gone or bs displaced) */ /* B20R72: par copy dropped, params direct + time/len decl order (asm time [ebp-0x10], len lea ebp-0x14, bs lea ebp-0x128, frame sub 0x11c, ebx=params, cell lea ebp+0xc in params home slot; CI frame 0x120/bs displaced, funclet 0x4b1650 lost -- plain par copy R59 is the extra home slot below len pushing bs down 4, and len-before-time decl swapped their slots. With &params taken as cell the compiler must keep params itself in ebx across the Helper writes to its home slot to preserve params[2]/params[3] reads after, exactly orig; decl order time then len seats -0x10/-0x14. R57 params-direct was with explicit cell slot, never &params without a par copy) */ /* B20R59: plain par copy + params home slot as cell, explicit cell dropped (asm 47b82e mov edx,[ebp+8] amx, push ebx, 47b832 mov ebx,[ebp+0xc] params, 47b835 mov ecx,[ebx+4], lea eax,[ebp+0xc] cell in params home slot, 47b845 mov ecx,[ebp+0xc] cell reload, 47b872 mov edx,[ebp+0xc] cell at Helper00403350, len [ebp-0x14], time [ebp-0x10], frame sub 0x11c; CI R57 explicit cell took its own slot [ebp-0x14] pushing len to -0x18/bs to -0x12c, frame 0x120 -- explicit cell did NOT coalesce. Plain par copy live across the Helper calls enregisters ebx like plain str/style, freeing the params home slot to be the cell via &params exactly as addressed in orig, no cell slot; plain str from R57 kept) */
     int len; // B20R72: len slot -0x14 below time
-    Helper00403100(amx, params[1], (int *)&params); // B20R72: ebx=params, ecx=[ebx+4], lea eax,[ebp+0xc] cell
+    Helper00403100(*(void *volatile *)&amx, params[1], (int *)&params); // B20R82: volatile amx read pins orig edx=[ebp+8] load before push ebx/ebx=params (47b82e-47b832); plain amx may load after the ebx seat. No decl/frame change, bs stays ebp-0x128
     Helper004031D0((int)params, &len); // B20R59: ecx=cell reload [ebp+0xc]
     char *str; /* B20R57: plain str, esi claimant no home slot */
     /* B20R45: len1 local eliminated, ++len in the alloca
@@ -1978,8 +1972,7 @@ int Func00481C60(void *amx, int *params)
         *(volatile unsigned int *)&g_004FC404_C41.m_count;
     if ((unsigned int)(id41 - 1) >= cnt0_41)
         goto log41c;
-    e = (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1];
-    if (e)
+    if ((e = (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1]) != 0) // B20R82: e assignment-in-condition, test eax before e slot store (481c85/481c87), mirror 0x481f40 B20R81
         goto body41c;
 log41c:
     if (!g_004FC464_C41) // B20R81: inverted log test, jz near to shared return-0 tail (orig 481c93 jz 481d84 xor tail after notfound Helper; call path falls into its own xor epilogue 481ca7; plain if+return lets VC short-jz to a local merged epilogue)
@@ -2106,8 +2099,7 @@ int Func00481DF0(void *amx, int *params)
         *(volatile unsigned int *)&g_004FC404_C41.m_count;
     if ((unsigned int)(id41 - 1) >= cnt0_41)
         goto log41e;
-    e = (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1];
-    if (e)
+    if ((e = (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1]) != 0) // B20R82: e assignment-in-condition, test eax before e slot store (481e15/481e17), mirror 0x481f40 B20R81
         goto body41e;
 log41e:
     if (g_004FC464_C41)

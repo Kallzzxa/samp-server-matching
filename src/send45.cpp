@@ -595,7 +595,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
     // both loop tests); unsigned char matches
     // that slot form without volatile bool's
     // cascade (B20R2 1648).
-    unsigned char needWrite0b; /* B20R32: no init -- orig byte slot [esp+0x44] (dead mtuSize slot) is only stored 0/1 inside the ACK arms, never at entry; all arms assign */
+    volatile unsigned char needWrite0b; /* B20R82: volatile unsigned char, twin of reliable (B20R5) -- orig pure byte-slot [esp+0x44] traffic at every site (imm stores 0x45e6cf/0x45e6e0/0x45e86d/0x45eb07, reload+test al 0x45e83d/0x45eaf6); volatile bool overshot B20R2 but volatile uchar untried since B20R4 type change; no init, all arms assign */
     volatile unsigned int sent = 0; /* B20R49: volatile sent -- orig sent is pure slot [esp+0x18] traffic at every site (entry store 0 beside ackBits, imm store 1 in ACK arm, load/inc/store in both loop tails 0x45e8ad/0x45eb3d, load at return); plain sent was never varied (prior volatile axes: ackBits/reliable/needWrite0b/size/plugin base-count) and lets VC cache it across calls, shrinking obj 1577 vs orig 1595 */
     /* B20R74: timeMs as one plain function-scope
        local, declared last (obj 1593 vs orig 1595).

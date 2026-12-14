@@ -346,6 +346,7 @@ int Func00471C40(void * const amx, int *params)
     };
     /* B20R29: lg via a derived struct (obj 129 vs orig 130, -1 = orig push ecx len slot; plain/volatile/array/SLen/functor/named-ctor-object len homes B19R10-B20R28 all slot-shared dead amx [ebp+8]). Inheritance layout never tried: lg is now a derived-class object whose ctor chain (derived + base SLenGet) is sequenced at the first declaration, and len binds to the inherited member lg.l at offset 0, so accesses encode identically. The base-subobject construction node may make VC7.1 home lg in its own [ebp-4] frame slot (push ecx at entry, lea eax,[ebp-4] for &len) instead of reusing the dead amx parameter slot, exactly +1 -> 130. Empty ctors emit no store; body/temps/tail unchanged, twin untouched. */
     struct SOuter00471C40 : SLenGet00471C40 { SOuter00471C40() {} };
+    __declspec(align(4)) int len; /* w67: len first local, before str (see dose note in spec) */
     char *str;
     /* B20R76: register len (R75 const-amx + exact twin
        shape still zero-gain; every prior len home --
@@ -365,7 +366,7 @@ int Func00471C40(void * const amx, int *params)
        at the R75 size, the hint is ignored for
        address-taken locals and refuted.  Body, temps,
        cptr, tail and twin 0x004774c0 unchanged. */
-    __declspec(align(4)) int len; /* B20R78: align-spec len (register hint R76 + &params R77 zero-gain; len still slot-shares dead amx [ebp+8], dropping orig push ecx len slot at +0x3, lea eax,[ebp-4] for &len, mov eax,[ebp-4] reload, lea esp,[ebp-0x10]/mov esp,ebp epilogue). R77 proved __declspec(align) on a local forces explicit ebp-anchored frame allocation (RunUpdateCycle); align(4) is len's natural alignment so no and esp,-8 should emit, but an align-specified local cannot coalesce into a parameter slot, aiming push ecx at +0x3 / size 130. Align-spec on len never tried (plain/volatile/array/ctor/functor/derived/block-scope/register all slot-shared). Twin 0x004774c0 untouched. */
+    /* w67: align(4) len declaration moved above str */ /* B20R78: align-spec len (register hint R76 + &params R77 zero-gain; len still slot-shares dead amx [ebp+8], dropping orig push ecx len slot at +0x3, lea eax,[ebp-4] for &len, mov eax,[ebp-4] reload, lea esp,[ebp-0x10]/mov esp,ebp epilogue). R77 proved __declspec(align) on a local forces explicit ebp-anchored frame allocation (RunUpdateCycle); align(4) is len's natural alignment so no and esp,-8 should emit, but an align-specified local cannot coalesce into a parameter slot, aiming push ecx at +0x3 / size 130. Align-spec on len never tried (plain/volatile/array/ctor/functor/derived/block-scope/register all slot-shared). Twin 0x004774c0 untouched. */
     /* R79: direct amx/p[2] in the GetAddr call, a/addr/
        cptr temps dropped (matched 0x00473090/0x00477550
        shape; temps killed amx early so align-len still

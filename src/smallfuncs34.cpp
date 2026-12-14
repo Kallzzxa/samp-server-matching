@@ -623,9 +623,18 @@ static void Func0048C020(unsigned int *prices)
            symbol shift after the add is independent and
            schedulable before it as orig. Signature/mangling/
            anchor unchanged. */
-        price += prices[(pr[symbol >> 8] >> 4) ^
-                        (unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) &
-                                       0x7f)];
+        /* R82: xor operands swapped, term first (orig
+           ebx=bit-term chain computed before edi=prob
+           chain, xor edi,ebx with prob as destination,
+           mov ebx,[edx+edi*4]; obj 2-byte diff at orig
+           size 64, the reversed xor/index ModRM pair).
+           Prob-first operand order in every prior form;
+           term-first mirrors orig computation order and
+           should flip the xor destination to edi. Same
+           values; signature/mangling/anchor unchanged. */
+        price += prices[(unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) &
+                                       0x7f) ^
+                        (pr[symbol >> 8] >> 4)];
         /* R80: shift folded into loop condition (body
            shift in every form through R79, increment-
            clause only B19R2 old shape overshoot 66; obj
@@ -905,7 +914,18 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     unsigned int p0 = probs[0];
     unsigned int *prices = &pricesRef;
     a = prices[p0 >> 4];
-    unsigned int p1 = probs[1];
+    /* R82: register p1 in the plain reconstruction
+       (orig movzx ecx,[edx+2] p1 / push edi / mov
+       edi,ecx, edi saved late at p1 birth, shr edi,4
+       / mov ebp,[esi+edi*4] c load; obj pushes ebx
+       first at +0x3, +2 over orig 261 through R81
+       p0-before-prices). Register p1 was only in the
+       pre-reconstruction shape and dropped at B20R31;
+       claiming edi at p1 birth now should schedule
+       push edi late and free the prologue for the
+       edx probs load before the pushes. Register not
+       mangled; caller Func0048C430 unchanged. */
+    register unsigned int p1 = probs[1];
     /* R75: explicit shared t in orig load order (orig
        ecx=prices[(p1^0x7f0)>>4], eax=prices[(p0^0x7f0)>>4],
        ebp=prices[p1>>4], ecx+=eax stored b, ebp+=eax c;
@@ -1316,12 +1336,26 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        loads and materialise the element base as orig,
        expected +3 to 209. Same loads/order/values,
        interleaved optimumEndIndex store kept. */
+    /* R82: volatile big-view opt for the initial loads
+       (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+
+       0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx base
+       materialisation/push edi/mov [ecx+0x18],esi/nop
+       align; obj 206 vs orig 209, plain/register/
+       reference/array opt views all drop the dead
+       add eax,ecx + nop). Volatile member loads must
+       sequence at their use points around the
+       interleaved optimumEndIndex store, so the
+       enc+index*0x30 base cannot fold into the indexed
+       loads; expected add eax,ecx + align nop, +3 to
+       209. Same loads/order/values, mangling unchanged. */
     struct COptInit34 {
-        char _pad[0x53c];
-        COpt34 opts[1];
+        char _pad[0x54c];
+        unsigned int m_54c;
+        unsigned int m_550;
     };
-    COptInit34 *ea = (COptInit34 *)e; /* R81 array view */ /* R79: register opt in tail-direct/m4off/interleaved-store layout (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx base materialisation/push edi/mov [ecx+0x18],esi/nop align; obj 206 vs orig 209 at R76 base, m4off R77 and interleaved optimumEndIndex store R78 stacked since). Plain opt lets VC7.1 drop the dead add eax,ecx (2) + nop align (1); register opt was only judged pre-tail-direct (B20R38). Claiming the base home in the current layout should force the add eax,ecx materialisation and loop-head nop, +3 to 209. Same loads/order/values, mangling/anchor unchanged. */
-    unsigned int next = ea->opts[index].m_10;
+    volatile COptInit34 *opt =
+        (volatile COptInit34 *)EP(e, index * 0x30); /* R81 array view */ /* R79: register opt in tail-direct/m4off/interleaved-store layout (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx base materialisation/push edi/mov [ecx+0x18],esi/nop align; obj 206 vs orig 209 at R76 base, m4off R77 and interleaved optimumEndIndex store R78 stacked since). Plain opt lets VC7.1 drop the dead add eax,ecx (2) + nop align (1); register opt was only judged pre-tail-direct (B20R38). Claiming the base home in the current layout should force the add eax,ecx materialisation and loop-head nop, +3 to 209. Same loads/order/values, mangling/anchor unchanged. */
+    unsigned int next = opt->m_54c;
     /* R78: optimumEndIndex store interleaved between
        the two initial loads (orig lea eax,[esi+esi*2]/
        shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+
@@ -1338,7 +1372,7 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        expected +2/+3 toward 209. Same values; store
        still before the loop as orig. */
     EI(e, 0x18) = (int)index;
-    register unsigned int nextBack = ea->opts[index].m_14;
+    register unsigned int nextBack = opt->m_550;
     /* B20R41: do-while(index) loop form (orig nop
        align at loop head 0x48c6c0, tail mov edi,edx
        oldNext/test edi,edi early, indexed nn/nnBack
@@ -1998,8 +2032,8 @@ static __forceinline float Sq0048F000(register float v)
    Same values/order/stores, signature unchanged. */
 static __forceinline void Tail0048F000(float y, float z,
                                        float w, float x,
-                                       float *&m21,
-                                       float *&m12)
+                                       float *volatile &m21,
+                                       float *volatile &m12)
 {
     const float yz = y * z;
     const float wx = w * x;
@@ -2098,10 +2132,23 @@ static __forceinline void Tail0048F000(float y, float z,
 // uncertain, coordinator to fix from CI similar-
 // symbol diagnostic); no
 // in-TU caller, no TU-mate touched.
+/* R82: volatile m12/m21 parameters (orig fstp st0 at
+   +0xa0, yz/wx products, fld st0/fadd st2/fadd st0,st0
+   doubling at +0xb2, only then paired mov ecx,
+   [esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; obj
+   same size 205 hoists the plain m21 slot load into
+   the +0xa0 fstp slot, helper/ref/products-inside/
+   register/plain p21/p12/const sums R73-R81 inert).
+   Volatile params were only tried pre-helper (B19R9-
+   B19R10); in the current helper layout the volatile
+   slot reads sequence at p21/p12 init after both
+   doublings, expected paired loads late at +0xb8.
+   Mangling ?Func0048F000@@YAXMMMMPAM0000RAM010@Z;
+   units.csv must be updated in the same commit. */
 void Func0048F000(float w, float x, float y, float z,
                   float *m00, float *m01, float *m02,
-                  float *m10, float *m11, float *m12,
-                  float *m20, float *m21, float *m22)
+                  float *m10, float *m11, float *volatile m12,
+                  float *m20, float *volatile m21, float *m22)
 {
     // R7 verdict: R5 self compound-assign at /Ob1 FAILED
     // (R6 baseline obj fmul [esp+4] etc, no fld st(0) /
@@ -3137,7 +3184,7 @@ void CUnk0048F600::Method()
                    call point materialises the ecx load
                    ahead of the arg pushes as orig, same
                    size/value, EH scope of bs unchanged. */
-                CNet34 *net = g_004FC438;
+                register CNet34 *net = g_004FC438; /* R82: register net (orig mov ecx,[g_004FC438] before push 2/push esi/lea edx,bs/push edx/push str/call 0x493c10; plain named net R79 can fold back into the call and schedule the ecx load inside the arg pushes). Register claim at the decl point after the flag test forces this-pointer materialisation ahead of the pushes as orig; same value/order, EH scope of bs unchanged, mangling unchanged. */
                 net->Send00493C10(g_sz004BF210, &bs, i, 2);
                 }
             } while (++i <= count);

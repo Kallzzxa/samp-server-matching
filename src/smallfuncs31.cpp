@@ -913,7 +913,7 @@ void CUnk0045CA80::Wrap(CVal0045CA80 v, unsigned int idx)
 
 // ---- 0x0045d840 (drain queue, flatten sub-queues) ----
 struct CElem0045D840 {
-    unsigned char m_0;
+    bool m_0; /* R82 w54: isLeaf bool, orig cmp byte [esi],0 */
     char _pad[3];
     // B18R3: volatile count (orig reloads e->m_4 every
     // inner iteration -- mov eax,[esi+4] / inc eax /
@@ -2341,8 +2341,8 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     }
     {
         unsigned char h = (unsigned char)ctx.m_8;
-        unsigned char shifted = (unsigned char)(h << 4);
-        if ((unsigned char)(shifted ^ h) != hdr) {
+        h = (unsigned char)(h ^ (h << 4)); /* R82 w54: twin single-h form */
+        if (h != hdr) {
             return 0;
         }
     }

@@ -444,7 +444,13 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                movzx edi,dx; per-iteration ii reloads
                volatile i at loop top, orig has no such
                load -- edx/edi carry i over the backedge). */
-            register unsigned short ii = 0;
+            /* R82: ii plain, i16 register (both register
+               R80/R81: ii first claimant, i16 the copy;
+               orig edx=i word carrier primary, edi=movzx
+               dx derived at bottom). Register hint only
+               on i16 seats the truncation in edx and
+               derives ii=edi, same values/size. */
+            unsigned short ii = 0;
             /* R80: asm evidence: orig cmp dx,1000/cmp dx,bx
                (edx=i word compares) with edi=movzx i for
                indexing/V58 push; single ii carrier gives
@@ -926,7 +932,13 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         a = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x12);
-        for (register CGameMode35 *gm; player; ) {
+        /* R82: gm initialized in for-init (uninitialized
+           for-init R81 still sank push ebp past the buf
+           lea at +0x91; defined-at-entry register value
+           may pin the shrink-wrapped save first, dead
+           zero init eliminated, ebp=[esi] load stays
+           inside if(m_4) after the call). */
+        for (register CGameMode35 *gm = 0; player; ) {
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
                between test ecx (m_4) and its jz, test ebp,
@@ -1412,9 +1424,19 @@ void Func00497890(CArg00497890 *arg)
        (esi/edi/bx) unchanged. Confirm: obj 273, add
        eax,8 before edi/bx loads. Refute: lea eax,[eax+8]
        (273, 2-byte diff) or add folds again (270). */
-    char *cursor = (char *)arg; // R81
-    cursor += 8;
-    CId00497890 pid((CId00497890 *)cursor);
+    /* R82: asm evidence: orig mov eax,arg/add eax,8/
+       push edi/mov edi,[eax] lo/mov bx,[eax+4] hi before
+       bs ctor, esi=pool after ctor; obj 270 vs orig 273
+       = folded add eax,8 in every reference-binding and
+       mutated-cursor form (R35-R81), seating lo=edi/
+       hi=bx/pool=esi already correct. A const-qualified
+       src pointer local is a value that must materialize
+       once, so (char*)arg+8 emits add eax,8 for the
+       pointer-ctor loads. Confirm: obj 273, add eax,8
+       before edi/bx loads. Refute: lea eax,[eax+8] or
+       add folds again (270). */
+    CId00497890 *const src = (CId00497890 *)((char *)arg + 8);
+    CId00497890 pid(src);
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2251,6 +2273,9 @@ struct CBig0049B4C0 {
 struct CUnk0049B4C0 {
     unsigned int m_0[100];
     int Wrap(unsigned int divisor, unsigned int *rem);
+    __forceinline void DivStep(CUnk0049B4C0 &src, int i,
+                               unsigned int &carry,
+                               unsigned int divisor);
 };
 
 /* R80: asm evidence: orig loop entry mov edi,edx(this)/
@@ -2263,12 +2288,22 @@ struct CUnk0049B4C0 {
    src as independent bases and hoists dst-src into edi
    at loop entry, quot anchored at the src stack base.
    Confirm: obj 243, diff at entry. Refute: still folded. */
-__forceinline void DivStep0049B4C0(unsigned int (&dst)[100],
-                                   unsigned int (&src)[100], int i,
-                                   unsigned int &carry,
-                                   unsigned int divisor)
+/* R82: asm evidence: orig loop entry mov edi,edx(this)/
+   lea eax,[esp+0x10](&tmp)/sub edi,eax byte-diff in edi,
+   per iter tmp limb [esp+esi*4+0x14], lea edx,[edi+esi*4]/
+   lea eax,[esp+edx+0x14] quot anchored at tmp base; obj
+   short of orig 243 by the folded 8-byte diff in every
+   direct quot spelling and the free array-reference
+   helper (R35-R80). Member step helper: dst is this
+   (edx, orig diff minuend), src a struct reference, so
+   IV optimization hoists the this-tmp difference into
+   edi at loop entry. Confirm: obj 243, diff at entry.
+   Refute: still folded (<243). */
+__forceinline void CUnk0049B4C0::DivStep(CUnk0049B4C0 &src, int i,
+                                         unsigned int &carry,
+                                         unsigned int divisor)
 {
-    Helper0049B1E0(carry, src[i], divisor, &dst[i], &carry);
+    Helper0049B1E0(carry, src.m_0[i], divisor, &m_0[i], &carry);
 }
 
 int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
@@ -2560,8 +2595,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                invariant this-tmp diff into edi at loop
                entry. Confirm: obj 243, diff at entry.
                Refute: still folded (<243). */
-            DivStep0049B4C0(m_0, tmp.m_0, i, carry,
-                             divisor); // R80
+            DivStep(tmp, i, carry, divisor); // R82
         }
     }
     if (rem) {
@@ -2686,7 +2720,12 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
     // obj went 236 -> 256, +20, cf. 49b4c0 same +20).
     // Constant 400 should restore the inline rep movsd.
     tmpObj = *(CBig0049B5C0 *)this; // B20R53: rep movsd copy
-    CBig0049B5C0 *tmp = &tmpObj; // B20R53
+    /* R82: tmp pointer local dropped, tmpObj used directly
+       (orig lea ecx,[esp+0x18] this + scan [esp+eax*4+0x10]
+       anchored at the tmp object, no pointer home; obj
+       201/202 one pad byte short after loop/scan/ch form
+       axes R73-R81). Confirm: obj 202, both align pads.
+       Refute: still 201. */
     char *bufp = (char *)&str->m_bx; // orig keeps &buf in edi
     // R9: erase first/last via bufp ternaries (orig edi
     // =&buf for both _Myptr() evals, last in edx first,
@@ -2796,7 +2835,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        keeps orig jnz-to-top shape. Confirm: obj back to
        201/202; refute: stays ~185. */
     while (1) {
-        tmp->Method0049B4C0(base, &rem);
+        tmpObj.Method0049B4C0(base, &rem); // R82
         int ch = rem + '0';
         if (rem >= 10) {
             ch = rem + 0x37;
@@ -2942,7 +2981,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
            Refute: still 201 or bound test appears. */
         {
             for (unsigned int j = 0; j < 100; j++) {
-                if (tmp->m_0[j] != 0) {
+                if (tmpObj.m_0[j] != 0) { // R82
                     goto next49b5c0;
                 }
             }
@@ -3295,7 +3334,19 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
        zero uses across the fill call should claim
        callee-saved ebx naturally, copy ctor inline
        = return-slot default-init + Assign(s,0,-1). */
-    CStr0049B860 s; // R75
+    /* R82: named allocator local before s, passed explicitly
+       (orig push ebx/xor ebx,ebx/push esi/mov [esp+8],ebx
+       allocator temp below s zeroed first, then s cap=15/
+       size=ebx/buf=bl, ebx reused for EH state, Assign pos
+       push and return-slot size/buf; obj 144/140 with the
+       default-arg temp R79-R81, whose store is
+       dead-eliminable). Address-taken al cannot be
+       eliminated, sits below s by decl order, and z=al.m_0
+       ties its zero to the s init across the fill call.
+       Confirm: mov [esp+8],ebx first, push ebx pos, obj 140.
+       Refute: al.m_0 load survives / inert 144. */
+    CAlloc0049B860 al; // R82
+    CStr0049B860 s(al); // R82
     /* R74: asm evidence: orig xor ebx,ebx once, ebx
        stored to EH state/s size/buf, push ebx as
        Assign pos, ebx to return-slot size/buf; obj
@@ -3566,9 +3617,16 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        ebx and this in esi; no other code change.
        Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00.
        Refute: extra mov / prologue unchanged. */
-    register int idx0 = m_c1; // R81
-    register int idx = idx0; // R81
-    if (idx < 0x10) {
+    /* R82: asm evidence: orig push ebx/push esi/mov
+       esi,ecx/mov ebx,[esi+0xc1] (idx=ebx, this=esi,
+       ebp=element, edi=name); obj this=ebx/idx=ebp
+       through decl-order/register/self-ref/macro/
+       positive-if/idx0-carrier doses R73-R81. Make
+       idx a for-loop induction variable (one-shot,
+       break at end): loop claimants outrank implicit
+       this in VC7.1 allocation, seating idx=ebx and
+       this=esi; CFG is the same guard shape. */
+    for (register int idx = m_c1; idx < 0x10; ) {
     if (m_e35[idx]) {
         Helper0049F666(m_e35[idx]);
     }
@@ -3779,6 +3837,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
         self.m_c5[idx].m_d2 = t8;
     }
     self.m_c1++;
+    break;
     }
 }
 

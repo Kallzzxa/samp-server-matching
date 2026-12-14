@@ -1761,7 +1761,10 @@ void CUnk00487730::Wrap()
            R6) and as comma-arg (B20R14), never for the z
            pair on the decl y/z/x + comma-load base. */
         /* R81: outer R79 barrier dropped, inner R80 barrier kept (orig push 0/mov ecx,esi for Method00484290 hoists between the z pair and the x/y stores; a compiler barrier between the pairs blocks that stack-write arg setup from hoisting across it, pinning push 0 after the x/y stores. Inner barrier still pins z load first; chained z pair still contiguous. Outer-barrier removal on the R80 inner-barrier base is untried). */
-        m_2cfd.m_8 = m_84.m_8 = (z = m_2ff3.m_8, _ReadWriteBarrier(), x = m_2ff3.m_0, y = m_2ff3.m_4, z); /* R80 */
+        z = m_2ff3.m_8; /* R82: standalone barrier below */
+        _ReadWriteBarrier();
+        x = m_2ff3.m_0, y = m_2ff3.m_4;
+        m_2cfd.m_8 = m_84.m_8 = z;
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -2487,7 +2490,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            ahead of mov ecx,ebp with push ebx after, as
            orig. Same callee/args. */
         g_pNet00483AA0->m_c->Method00467860U(
-            id, (_ReadWriteBarrier(), PidRef00483AA0())); /* R81 barrier in pid arg */
+            (_ReadWriteBarrier(), id), (_ReadWriteBarrier(), PidRef00483AA0())); /* R82 barrier in id arg too */
     }
     m_53d[uid]++;
     m_2cc9++;
@@ -2610,8 +2613,8 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
                ahead of mov ecx,ebx). */
             ((CSub00483AA0A *)g_pNet00483AA0->m_0)
                 ->Method0046ECA0U(
-                    (unsigned short)uid,
-                    (_ReadWriteBarrier(), PidRef00483AA0())); /* R81 barrier in pid arg */
+                    (_ReadWriteBarrier(), (unsigned short)uid),
+                    (_ReadWriteBarrier(), PidRef00483AA0())); /* R82 barrier in uid arg too */
         }
     }
 }
@@ -4692,14 +4695,12 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        with const-ref id above it should shrink-wrap
        ebp/edi past the -1 return. */
     /* B20R59: early-return guard restored on the by-value-id base (orig cmp si,0x400/jne body with fallthrough pop esi/or ax,0xffff/pop ebx/ret, ebp/edi pushed only at body entry; nested-positive B20R52-B20R58 inert at 211 vs 208, ebp at +0x1 -- the guard is the source shape VC7.1 rotates to jne-body and was the 209 shape before the goto/const-ref growth, now combined with plain idx/flag-via-idx/plain id/register s). */
-    if (id == 1024) {
-        return 0xffff;
-    }
-    /* R81: helper call inside a plain nested block (orig push ebx/esi only, ebp/edi shrink-wrapped past the scan/early return; nested-positive if B20R15/B20R35 and goto B20R51 were tried, a bare scope block after the guard was not -- it gives the shrink-wrapper a block boundary born after the -1 return so ebp(idx)/edi(s,buf) saves sink to body entry, dropping the extra prologue push/pop byte). */
-    {
+    /* R82: positive test with return id inside the branch, 0xffff fallthrough (orig cmp si,0x400/jne body, fallthrough pop esi/or ax,0xffff/pop ebx/ret, body ends mov ax,si, ebp/edi pushed only at body entry; obj 209 vs orig 208, ebp at +0x1 on the R81 bare-block base -- early-return guard B20R59, nested-positive helper-call-only with return after B20R35, whole-body nesting B20R15, goto B20R51 and bare block R81 all tried, return-inside positive branch was not. The taken branch owns every ebp/edi claimant from the inlined helper while the fallthrough needs only esi, so push ebp/edi should shrink-wrap to body entry). */
+    if (id != 1024) {
         AddAt00487E90(s, a, b, c, d, e, f, g, h, id);
+        return id;
     }
-    return id;
+    return 0xffff;
 }
 
 // 0x00488f20 (add gangzone-like slot)

@@ -970,8 +970,8 @@ void CUnk00465EA0::Wrap(int id)
                    overwrites the dead ECX m_pp test
                    register, idx takes EAX movzx home,
                    deleting mov ecx,eax (-2). */
-                CElem00465EA0 *p = (CElem00465EA0 *)m_pp[i];
-                if (p) {
+                CElem00465EA0 *e = (CElem00465EA0 *)m_pp[i];
+                if (e) {
                     /* R75W25: named typed e + member
                        CallIfFlag(pid) under current
                        register-pid/for/nested shape
@@ -1020,7 +1020,7 @@ void CUnk00465EA0::Wrap(int id)
                        may seat ECX at the load, freeing EAX
                        for movzx eax,si, deleting mov
                        ecx,eax (-2). */
-                    CElem00465EA0 *e = m_pp2[i];
+                    e = m_pp2[i];
                     if (e) {
                         if (e->GetFlag(pid)) {
                             e->Helper(pid);
@@ -1908,7 +1908,7 @@ void __stdcall Func00463F80(int id)
                    ushort copy coalescing with pid's low
                    word; Helper still receives full pid.
                    Refuted if obj stays 95 or cmp widens. */
-                unsigned short fidx = (unsigned short)pid;
+                unsigned int fidx = (unsigned short)pid;
                 void *e = *(void **)((char *)pool + (unsigned short)i * 4 + 0x25d84); /* R80 */
                 /* R75W25: bound+flag+call via existing
                    Call00463F80(int e,int id,int id2)

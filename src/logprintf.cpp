@@ -605,7 +605,20 @@ double GetElapsedTime()
            cur_sec stays live under result; the reference
            arg lets VC coalesce cur_sec with the merged
            tail. Same values/order; perf branch untouched. */
-        __forceinline double Finish(double cur)
+        /* B20R82: volatile-qualified Finish (volatile
+           member t R17, volatile ctor/operator=/
+           conversion accesses R32/R74/R75, copy-init
+           R76, by-ref/by-value Finish R79/R81 all still
+           merged init/steady x87 tails, obj 264 vs orig
+           272). Orig duplicates fld/fld st1/fsubrp/fxch/
+           fstp prev_time on both guard paths with cur
+           under result. Qualifying the member function
+           makes this (the whole prev_time object)
+           volatile at the post-guard call node, so the
+           init continuation cannot forward the ctor's
+           store and cross-jump into the steady tail;
+           both tails should emit in full (+8). */
+        __forceinline double Finish(double cur) volatile
         {
             double r = cur - const_cast<const volatile double&>(t);
             const_cast<volatile double&>(t) = cur;
