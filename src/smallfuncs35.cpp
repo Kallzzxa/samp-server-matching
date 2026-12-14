@@ -533,7 +533,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                     // the pointer in the index, so this
                     // gives orig cmp byte [edx+eax+0x155]
                     // (SIB 02) where ptr=idd gave SIB 11.
-                    ((pl + 0x155)
+                    (pl + 0x155)
                         [(unsigned char *)idu]) { // B19R9: idu
                     // R10: V58+V7 duplicated in both arms
                     // with the distance test negated (orig
