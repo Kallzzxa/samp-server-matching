@@ -3622,7 +3622,7 @@ samp-server,0x004adb26,?Func004ADB2644D@@YAHPAUCLd12_44D@@PAPADPBDHHHH@Z,src/sma
 samp-server,0x004aee74,?Func004AEE7444D@@YAHHHPBDHPADHHH@Z,src/smallfuncs44.cpp,
 samp-server,0x004af66d,?Func004AF66D44D@@YAPADHHPBDPAHPADH@Z,src/smallfuncs44.cpp,/GS
 samp-server,0x004afd16,?Func004AFD1644D@@YAHH@Z,src/smallfuncs44.cpp,
-samp-server,0x0045e610,?Send@CUnk0045E610@@QAEHPAUCBit45@@HRAE_JHHPAUCPlugins45@@@Z,src/send45.cpp,
+samp-server,0x0045e610,?Send@CUnk0045E610@@QAEHPAUCBit45@@HPAE_JHHPAUCPlugins45@@@Z,src/send45.cpp,
 samp-server,0x00411cd0,_parseModifier,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x004402e0,_sqlite3GenerateConstraintChecks,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00460230,?Update@CUnk00460230@@QAEXHHGH_JPAUCPlugins46@@@Z,src/smallfuncs46.cpp,

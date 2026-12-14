@@ -3186,3 +3186,38 @@ smallfuncs41 volatile-reload doses reverted unjudged
 funclets). samp-npc/announce regression check: no
 losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 87 (2026-12-14)
+
+96 workers (8 file-partitioned coordinators x 12) over the
+175-unit mismatch pool (b7ae308; 164 units dosed, 206 B20R87
+dose comments across 40 files; 10 group-4 units undosed after
+worker 429 rate-limits exhausted respawns, 0x4802d0 skipped
+as no safe non-EH axis remained in smallfuncs41.cpp).
+units.csv mangling updated same commit for const-pointer
+params 0x47d7a0/0x47edf0/0x47fac0 (PAH->QAH, all three
+byte-compared MISMATCH) and volatile son 0x48b030
+(PAI->RAI, MISMATCH obj 276 vs orig 301); the 0x45e610
+volatile-pointer param dose was NOT judged -- VC7.1 does not
+mangle top-level volatile on that pointer (actual PAE, row
+corrected back in the record commit so the next CI judges it).
+CI success run 49305343653: byte-match summary 3822/4152
+(same as round 86), funclets 178/183, uncredited still
+0x4b0ff7 + Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8;
+CI MATCH address set identical to matched.txt -- zero gains,
+zero losses (smallfuncs41/38 minimal doses caused no funclet
+loss this round). matched.txt unchanged: samp-server
+**3560/3740 (95.19%, bytes 556028/652768 = 85.18%)**, total
+**3999/5243 (76.27%, bytes 68.05%)**. Tried and rejected by
+CI byte-compare: RunUpdateCycle address-taken temps reusing
+dead scalar slots (obj unchanged 4802 vs orig 4780, 0x4b0ff7
+still uncredited); amx_Exec entry checks via parameter home
+amx_ (obj 5208 vs orig 5176, seat swap persists);
+GetOptimum 0x48c780 De Morgan guard flip (obj 4552 vs orig
+4548); 0x47d7a0 register const-pointer params (same 4-byte
+diff at +0x1c); 0x48c070 split idx^=term; 0x471c40 explicit
+goto fail/done; lzma volatile/register/twin-transplant
+doses; natives register-const params. Remaining: 180
+(175 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
