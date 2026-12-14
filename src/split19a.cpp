@@ -385,7 +385,19 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        seats esi first; hinting the sole top local on
        this base should claim ebx first, restoring
        orig push order. Mangling unaffected. */
-    register char ca;
+    /* R75W94: register unsigned char ca. Orig bl=inner
+       helper result (mov bl,al 468cf4, cmp bl,al 468cfe),
+       ebx pushed first. ca type cells tried on twin/
+       current bases: plain char, register char (R74,
+       current), register int (R40); unsigned char locals
+       only pre-twin (B18R4, signed-local bulk). An
+       unsigned char ca matches the zero-extended byte
+       domain of every orig arg/result (xor eax/mov al/
+       push eax, byte compares) and changes ca's claimant
+       weight/promotion vs signed char, plausibly seating
+       ebx=ca first. Inner compare cast to unsigned char
+       keeps cmp bl,al byte form. Semantics identical. */
+    register unsigned char ca;
     if (!*s)
         goto ret0;
     /* B20R43: do-while outer + && scan (see below). */
@@ -539,10 +551,10 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                 for (;;) {
                     if (!*++b)
                         return (char *)s;
-                    ca = (char)Helper00468C60_19(
+                    ca = (unsigned char)Helper00468C60_19(
                         (unsigned char)s[b - sub]);
                     if (ca !=
-                        (char)Helper00468C60_19(*b))
+                        (unsigned char)Helper00468C60_19(*b))
                         break;
                 }
             }

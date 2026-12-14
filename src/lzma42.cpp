@@ -44,7 +44,7 @@ struct CUnk0048AAD0 {
 void Helper0048AA90_424(CUnk0048AAD0 *p, CAlloc424 *alloc);
 static int Helper0048A7E0_424(CUnk0048AAD0 *p, unsigned int size,
                               CAlloc424 *alloc);
-static void Helper0048AA70_424(CAlloc424 *alloc, CUnk0048AAD0 *p);
+static CAlloc424 *Helper0048AA70_424(CAlloc424 *alloc, CUnk0048AAD0 *p);
 static void Helper0048A7C0_424(CAlloc424 *alloc);
 static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
                                 CAlloc424 *alloc2);
@@ -117,7 +117,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                     Register alloc B20R23 inert; volatile
                     alloc untried, top-level volatile on
                     the pointer is unmangled). */
-                 unsigned int a5, CAlloc424 * volatile alloc)
+                 unsigned int a5, CAlloc424 *alloc)
 {
     /* B20R31: plain upstream form, all register hints
        and the CEncHead424 box dropped.  Asm: push edi
@@ -247,10 +247,23 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                field, a named buf local is one more home
                competing for the fifth callee-saved seat;
                upstream assigns p->buf directly). */
-            Helper0048AA70_424(alloc, p);
+            /* B20R75: alloc plain + eax flows from aa70
+               return into aab0 (obj 376 vs orig 374;
+               asm ebx=[alloc slot] once at 0x48abfd,
+               eax=ebx, call aa70, edx=ebx, ecx=total,
+               store m_460, call aab0 with NO eax reload
+               -- aab0 body uses only ecx=size/edx=alloc,
+               eax overwritten by its lea.  Passing alloc
+               as aab0's first static arg emits the extra
+               mov eax,ebx (+2); volatile alloc R38 also
+               forces a slot reload for the edx arg where
+               orig reuses ebx.  Orig alloc is plain
+               slot-homed: ebx copies at 0x48ab39/abfd/
+               ac31, history reuses ebx between). */
             EU424(p, 0x460) = total;
             EU424(p, 0x24) = (unsigned int)(unsigned long)
-                Helper0048AAB0_424(alloc, total, alloc);
+                Helper0048AAB0_424(Helper0048AA70_424(alloc, p),
+                                   total, alloc);
             if (!EU424(p, 0x24))
                 goto fail;
             EU424(p, 0x28) = EU424(p, 0x24) + EU424(p, 0x58) * 4;
@@ -363,7 +376,17 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // back at exits, son reloaded for pair lea).
     unsigned int *son, unsigned int cyclicBufferPos,
     unsigned int cyclicBufferSize,
-    unsigned int cutValue,
+    /* B20R75: volatile cutValue on current skeleton
+       (orig 373; asm eax=[cutValue] entry test, head
+       dec ebp / mov [cutValue slot],ebp at 0x48af17,
+       tail mov eax,[cutValue slot] / test / jnz at
+       0x48b014 -- plain cutValue stays register-
+       resident in while(cutValue--) and the slot
+       dec/store/reload traffic folds away.  Volatile
+       cutValue was last judged on pre-pair-struct /
+       pre-delta-recompute skeletons; scalar volatile
+       is unmangled). */
+    volatile unsigned int cutValue,
     // B19R1: volatile distances pointer with
     // volatile son (orig distances stored back to
     // its slot at the exit paths and reloaded per
@@ -854,14 +877,20 @@ __declspec(noinline) void Func0048B030(
             }
         }
         if (pb[len] < cur[len]) {
+            /* R75W10: matchPos loaded before ptr reseat
+               (asm mov [edx],ebp / mov ebp,[edi+4] /
+               lea edx,[edi+4] / mov ebx,eax; else mov
+               [ecx],ebp / mov ebp,[edi] / ptr1 store --
+               ebp=pair[] precedes the ptr lea/store in
+               both branches, source reseated ptr first). */
             *ptr0 = matchPosReg;
-            ptr0 = pair + 1;
             matchPosReg = pair[1];
+            ptr0 = pair + 1;
             *(volatile unsigned int *)&len1 = len; /* B20R57: mov [esp+0x18],ebx slot store, ebx=len kept */
         } else {
             *ptr1 = matchPosReg;
-            ptr1 = pair;
             matchPosReg = pair[0];
+            ptr1 = pair;
             len0 = len;
         }
         /* B20R32: tail delta recompute (0x48b12e). */
@@ -1136,6 +1165,16 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         // both stores (orig dec edx, cmp len, then
         // mov [ebx],edi; mov [ebx+4],edx; decrement
         // between the stores kept delta2 live, -2).
+        /* R75W10: lenLimit slot reload before the
+           dec/stores, held for compare + call push
+           (asm mov ecx,[esp+0x1c] at 0x48b2d0 before
+           sub edi,eax/dec edx/stores, cmp edi,ecx,
+           same ecx pushed last at 0x48b301; plain
+           lenLimit compare R55 leaves the reload
+           out, volatile compare R54 overshot --
+           pre-store copy is the R56 pattern). */
+        unsigned int lenLimitCmp =
+            *(volatile unsigned int *)&lenLimit;
         delta2--;
         dist[0] = len;
         dist[1] = delta2;
@@ -1146,9 +1185,9 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
            [esp+0x1c] at 0x48b2d0 is dosed at the
            second call below instead, where the same
            reload at 0x48b33a feeds push ecx). */
-        if (len == lenLimit) {
+        if (len == lenLimitCmp) {
             /* B20R52: cur arg reloaded from p->m_0 (obj390 vs orig396; asm mov edx,[esi] m_0 reload at 0x48b2f4 before push edx for the 0x48b030 call -- cur local register-resident misses field reload; hashValue spill R51 moved 378->390, continue with remaining asm reloads). */
-            Func0048B030(lenLimit, matchPos, p->m_4, p->m_0, p->m_28,
+            Func0048B030(lenLimitCmp, matchPos, p->m_4, p->m_0, p->m_28,
                          p->m_14, p->m_18, p->m_30);
             /* B20R41: first advance tail in plain field-increment MovePos form (obj 376 vs orig 396, -20 = one tail cross-jumped; asm tail1 ebx=m_14/edi=m_0/edx=m_4/ecx=m_8 loads, inc ebx/edi/edx, stores m_14/m_0/m_4, mov eax,edx cmp eax,ecx, literal mov eax,2 return -- while tail2 ebp=m_14/ebx=m_0 with edi=result live. Spelled-locals tail1 + differentiated tail2 (decl/store reversal, volatile, fused, register, reference, diff-zero R20-R30) canonicalise identical and merge; field increments here were only ever paired with a plain tail2 (B17), never with the current differentiated tail2, so this suffix shape cannot cross-jump into it and both tails emit). */
             /* B20R47: spelled tail1 locals in asm load
@@ -1353,8 +1392,15 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        444->468 vs orig446, twin b560 same form 419->443;
        asm ebx=hashValue copy is hash3Value itself, no
        extra local home). */
+    /* B20R75: mask born after cur[2] xor but before
+       hash3Value (asm mov edx,[esi+0x2c] mask at
+       0x48b3ec, before shl ecx,5/xor ecx,eax/and
+       ecx,edx and before hash3 copy mov ebx,eax at
+       0x48b3fc -- R51 mask before cur[2] xor moved
+       448->444, R54 mask after hash3Value inert;
+       exact asm birth order untried). */
+    unsigned int mask = p->m_2c;
     hash3Value = hashValue & 0xffff;
-    unsigned int mask = p->m_2c; /* B20R54: mask loaded after hash3Value (obj444 vs orig446; asm mov edx,[esi+0x2c] mask at 0x48b3ec after eax^=cur[2]<<8 and before shl ecx,5/xor ecx,eax/and ecx,edx, hash3 copy mov ebx,eax only at 0x48b3fc -- early mask load R51 moved 448->444 but births mask before cur[2] xor, opposite asm order) */
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= mask; /* B20R51: and ecx,edx mask reg */
     unsigned int *dist;
@@ -1754,10 +1800,27 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        block does not). */
     {
         unsigned int *result;
-        result = Helper0048ADC0_424(len, lenLimit, matchPos,
-                                    p->m_4, cur, p->m_28,
-                                    p->m_14, p->m_18,
-                                    p->m_30,
+        /* B20R75: field-arg copies in orig load order
+           + lenLimitReg/cur reload, twin of 0x48b3a0
+           R59 (asm 0x48b6ab-0x48b6cc: lea dist+count
+           push, then m_30/m_18/m_14/m_28/m_0/m_4 each
+           mov ecx,[esi+X]/push ecx, matchPos slot
+           reload push, edx=lenLimit slot reload push
+           last, len in eax -- direct field args here
+           compress to push-mem, plain lenLimit/cur
+           stay register-resident and miss both slot/
+           field reloads; lenLimitReg R59 was born for
+           the loop but never passed to this call). */
+        unsigned int aCut = p->m_30;
+        unsigned int aCycSize = p->m_18;
+        unsigned int aCyc = p->m_14;
+        unsigned int *aSon = p->m_28;
+        unsigned char *aCur = p->m_0;
+        unsigned int aPos = p->m_4;
+        result = Helper0048ADC0_424(len, lenLimitReg, matchPos,
+                                    aPos, aCur, aSon,
+                                    aCyc, aCycSize,
+                                    aCut,
                                     dist + count);
         count = (unsigned int)(result - dist);
     }
@@ -1796,11 +1859,12 @@ advance:
 
 // Declaration-only static callees need bodies for modern MSVC (C2129);
 // noinline dummy bodies are not units and never inlined into callers.
-static __declspec(noinline) void Helper0048AA70_424(CAlloc424 *alloc,
+static __declspec(noinline) CAlloc424 *Helper0048AA70_424(CAlloc424 *alloc,
                                                     CUnk0048AAD0 *p)
 {
     alloc->Free(alloc, (void *)(unsigned long)EU424(p, 0x24));
     EU424(p, 0x24) = 0;
+    return alloc;
 }
 static __declspec(noinline) void Helper0048A7C0_424(CAlloc424 *alloc)
 {

@@ -471,7 +471,7 @@ static void Func0048C020(unsigned int *prices)
        its hint frees the allocator to seat idx in
        edi (+1 push edi to 64), bit in ebx, prices
        unsaved in edx and symbol in ecx. */
-    register int price = 0; /* B20R51: register price restored in noinline/signed/in-loop-decl layout (orig push ebx/xor eax,eax/or ecx,0x100/push edi/lea ebx,[ebx] align, eax=price, ebx=bit-term, edi=idx-prob, esi=probs, ecx=symbol, edx=prices; obj 63 vs orig 64 only push ebx, noinline B20R50 inert). Register price dropped B20R12 long before signed price/in-loop bit-prob/noinline; claiming eax accumulator home now may seat bit=ebx/prob=edi (+1 push edi to 64), prices unsaved edx. Same values/order. */ /* B20R45: signed price accumulator (orig push ebx/xor eax,eax/or ecx,0x100/push edi/lea ebx,[ebx] align, ebx=bit neg/sar/and signed term, edi=idx/prob, mov ebx,[edx+edi*4], shl ecx,1/add eax,ebx signed addend into eax; obj 63 vs orig 64 only push ebx, prices=edi/bit=ecx/prob-idx=ebx, signed bit/term/add B20R43-B20R44 inert). Price stayed unsigned in every form while term/addend became signed; a signed eax accumulator mirrors orig add eax,ebx live range and may free edi for prob/idx (+1 push edi to 64), prices unsaved edx, symbol ecx. Same values (price non-negative), return conversion unchanged. */ /* B20R28: price initialized at declaration, split init merged (obj 66 vs orig 64, prefix xor eax vs orig push ebx; split price=0 statement present since B18R15 in every seating, merged init only in pre-B18R15 shapes). Declaring price=0 as one statement groups xor eax,eax with the callee-save pushes as orig push ebx / xor eax / or ecx,0x100. */
+    register unsigned int price = 0; /* R75: unsigned price/prob restored (orig shr edi,4 logical on prob, eax accumulator, ebx signed bit-term only; signed price B20R45/signed prob B20R46 were inert add-ons, never reverted in noinline+const-pr+split-decl layout; obj 63 vs orig 64 only push ebx, prices=edi/bit=ecx/prob=ebx vs orig esi=probs/ecx=symbol/edx=prices/ebx=bit/edi=prob). Upstream UInt32 price/prob with signed bit mirrors orig shr/add live ranges, expected edi for prob (+1 push edi to 64), prices unsaved edx. */ /* B20R51: register price restored in noinline/signed/in-loop-decl layout (orig push ebx/xor eax,eax/or ecx,0x100/push edi/lea ebx,[ebx] align, eax=price, ebx=bit-term, edi=idx-prob, esi=probs, ecx=symbol, edx=prices; obj 63 vs orig 64 only push ebx, noinline B20R50 inert). Register price dropped B20R12 long before signed price/in-loop bit-prob/noinline; claiming eax accumulator home now may seat bit=ebx/prob=edi (+1 push edi to 64), prices unsaved edx. Same values/order. */ /* B20R45: signed price accumulator (orig push ebx/xor eax,eax/or ecx,0x100/push edi/lea ebx,[ebx] align, ebx=bit neg/sar/and signed term, edi=idx/prob, mov ebx,[edx+edi*4], shl ecx,1/add eax,ebx signed addend into eax; obj 63 vs orig 64 only push ebx, prices=edi/bit=ecx/prob-idx=ebx, signed bit/term/add B20R43-B20R44 inert). Price stayed unsigned in every form while term/addend became signed; a signed eax accumulator mirrors orig add eax,ebx live range and may free edi for prob/idx (+1 push edi to 64), prices unsaved edx, symbol ecx. Same values (price non-negative), return conversion unchanged. */ /* B20R28: price initialized at declaration, split init merged (obj 66 vs orig 64, prefix xor eax vs orig push ebx; split price=0 statement present since B18R15 in every seating, merged init only in pre-B18R15 shapes). Declaring price=0 as one statement groups xor eax,eax with the callee-save pushes as orig push ebx / xor eax / or ecx,0x100. */
     // B18R14: symbol parameter mutated in place with
     // register price declared first (orig push ebx /
     // xor eax,eax / or ecx,0x100 / push edi / lea
@@ -591,7 +591,7 @@ static void Func0048C020(unsigned int *prices)
            expected push edi+align, prices unsaved edx, 64.
            Same math/order of values. */
         /* B20R57: split prob declaration, bit computed first (orig loop head mov ebx,ecx/shr ebx,7/and ebx,1 THEN mov edi,ecx/shr edi,8/movzx edi,word[esi+edi*2], neg ebx after prob load; obj 63 vs orig 64, prob-first decl+init B20R56 moved 65->63 but prob load statement still precedes bit calc, opposite orig computation order). Declaring prob first keeps the B20R56 seating order while bit-first assignment mirrors orig ebx-before-edi computation, expected push edi+lea align to 64, prices unsaved edx. Same math/order of values. */
-        register int prob;
+        register unsigned int prob;
         register int bit = (symbol >> 7) & 1;
         prob = pr[symbol >> 8];
         bit = (-bit >> 4) & 0x7f;
@@ -841,10 +841,17 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     unsigned int p0 = probs[0];
     a = prices[p0 >> 4];
     unsigned int p1 = probs[1];
-    b = prices[(p1 ^ 0x7f0) >> 4] +
-        prices[(p0 ^ 0x7f0) >> 4];
-    unsigned int c = prices[p1 >> 4] +
-        prices[(p0 ^ 0x7f0) >> 4];
+    /* R75: explicit shared t in orig load order (orig
+       ecx=prices[(p1^0x7f0)>>4], eax=prices[(p0^0x7f0)>>4],
+       ebp=prices[p1>>4], ecx+=eax stored b, ebp+=eax c;
+       duplicated t term in b/c expressions lets CSE pick
+       its own load order/seating). b partial first, then
+       t, then b+=t after c load mirrors orig ecx/eax/ebp
+       chain; a/b frame slots unchanged, t register-only. */
+    b = prices[(p1 ^ 0x7f0) >> 4];
+    unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
+    unsigned int c = prices[p1 >> 4] + t;
+    b += t;
     unsigned int i;
     for (i = 0; i < 8; i++) {
         if (i >= num) {
@@ -1233,8 +1240,14 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        and may restore loop-head alignment (+1 to 209).
        Same loads/stores/order. */
     register unsigned int oldNext; /* B20R45: register oldNext (orig tail mov edi,edx oldNext/test edi,edi early, edx=nn/ebp=nnBack indexed loads, slot stores, mov esi,edi last, jnz loop head with nop align at 0x48c6c0, edi also cur base in loop head, push edi delayed after initial loads; obj 208 vs orig 209 missing align nop, register cur B20R44/tail decls B20R42/do-while B20R41 inert). oldNext was plain in every clean form; claiming its edi home across iterations mirrors orig edi claimant shared cur->oldNext and may restore push-edi placement/loop-head alignment (+1 to 209). Same loads/stores/order. */
-    register unsigned int nn; /* B20R46: register nn/nnBack tail loads (orig tail mov edi,edx/test edi,edi, mov edx,[eax+ecx+0x54c] nn, mov ebx,ebp, mov ebp,[eax+ecx+0x550] nnBack, indexed stores, mov esi,edi, jnz nop-aligned head; obj 208 vs orig 209 missing align nop, register oldNext B20R45/cur B20R44 inert). nn/nnBack plain in every clean form; claiming edx/ebp homes mirrors orig tail claimants across iterations, expected restore push-edi placement/loop-head alignment (+1 to 209). Same loads/stores/order. */
-    register unsigned int nnBack;
+    /* R75: dead register nn/nnBack decls dropped (unused since
+       B20R57 tail-direct loads into next/nextBack; orig tail
+       claimants are only edi=oldNext, edx=next, ebp=nextBack,
+       ebx=savedBack, enc=ecx unsaved, nop align at loop head.
+       The two dead register claims before the loop may still
+       steer allocator coloring/alignment; removing them is
+       the untried claimant-elimination in the current layout.
+       Same loads/stores/order, signature/mangling unchanged. */
     do {
         /* B20R43: named cur element-base local at loop head
            (orig lea eax,[esi+esi*2]/shl eax,4/lea edi,[eax+ecx]
@@ -1826,9 +1839,20 @@ static __forceinline void Tail0048F000(float yz, float wx,
                                        float *volatile &m21,
                                        float *volatile &m12)
 {
+    /* R75: s21 sum computed before the m21/m12 slot
+       reads (orig fld st0 wx dup/fadd st2 yz/fadd
+       st0,st0 doubling at +0xb2, only then paired
+       mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12
+       at +0xb8, fstp [ecx], fxch/fsub/double/fstp
+       [edx]; ref params R74 still let the reads
+       hoist ahead of the doubling).  A named s21
+       live range sequenced first inside the helper
+       ties both volatile reads after the doubling
+       as orig.  Same values/order/stores. */
+    float s21 = (wx + yz) + (wx + yz);
     float *p21 = m21;
     float *p12 = m12;
-    *p21 = (wx + yz) + (wx + yz);
+    *p21 = s21;
     *p12 = (yz - wx) + (yz - wx);
 }
 
@@ -2345,7 +2369,19 @@ extern char g_sz004BF210[];
 #pragma pack(push, 1)
 struct CUnk0048F600 {
     char _pad[0xd5];
-    unsigned short m_d5;
+    /* R75: volatile m_d5 (orig both loads are exact
+       word loads: xor ecx,ecx/mov cx,[ebp+0xd5]/mov
+       [x],ecx for x and mov cx,[ebp+0xd5]/cmp cx,1000/
+       movzx ecx,cx for id; plain member folds x load
+       to 2-byte-shorter movzx ecx,word [m_d5], obj 266
+       vs orig 268, and every x-side form tried:
+       aggregate/bitfield/union/plain-field/ushort/
+       signed/dword/zero+ushort-pointer-store B20R72).
+       A volatile ushort member forces exact-size word
+       loads at both sites, expected xor+mov cx+dword
+       store (+2 to 268) with id load unchanged. Local
+       cloned struct only, EH scope unchanged. */
+    volatile unsigned short m_d5;
     void Method();
 };
 #pragma pack(pop)
@@ -2570,8 +2606,7 @@ void CUnk0048F600::Method()
            current frame/count seating. EH scope of bs
            unchanged, x trivial, Write16 reads same
            16 bits. */
-        x = 0;
-        *(unsigned short *)&x = m_d5;
+        x = m_d5; /* R75: plain assignment from volatile m_d5, see struct note. */
         bs.Method0044DF40((char *)&x, 0x10, 1);
         {
             // B18R11: count declared at its load point

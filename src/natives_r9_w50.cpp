@@ -707,7 +707,16 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
        extra push/pop pair as in R52/R55 net-live forms,
        esi push/pop already paid for target). */
     register CNetW50 *net = g_004FC438;
-    CPlayerPoolW50 *pool = net->m_8;
+    /* B20R75: register pool claimant (asm mov ax,[ebx+4] /
+       cmp ax,1000 / push esi / mov esi,ds:g 8b35 / mov
+       ecx,[esi+8] pool retained through both guards and
+       GetPlayer, push edi / jae; obj -1 = one a1 seat with
+       plain pool, register net alone does not stop VC
+       seating net eax a1 5B vs orig 8b35 6B. Register pool
+       claims ecx destination first, forcing the net g load
+       into callee-saved esi; pool register hint untried in
+       this function, cf. R59 first-guard net liveness). */
+    register CPlayerPoolW50 *pool = net->m_8;
     /* B20R55: net plain, register hint dropped (asm push ebx params / mov ax,[ebx+4] / cmp ax,1000 / push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool / push edi / jae / slot edx / target guard dx slot edi / player edi via retained ecx / target esi -- only three callee-saved seats ebx/esi/edi, net esi then target esi sequentially; obj 428 vs orig 426 = one extra push/pop pair, and R54 dropping the register tpool hint moved 429->428, so excess hint pressure is the live axis. Net is already kept live through both guards by the R53 net->m_8 guard expression, with ax/ebx/ecx/edx/edi occupied, so its esi seat is forced by liveness alone; the R52 register hint predates that liveness and is now the redundant claimant that can force a fourth callee-saved seat). */
     /* B20R56: net local dropped, target guard via pool below (asm mov ax,[ebx+4] / cmp ax,1000 / push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained through both guards and GetPlayer, target slot edi via kept ecx, player edi, target esi reusing the dead g temp -- net esi dies at the pool load, no second net value; obj 428 vs orig 426 = +2, R54/R55 dropping register hints on tpool/net both inert, so the remaining excess is the named net local itself: pool=g->m_8 seats the g temp caller-saved and net=g copies it into esi (2-byte mov reg,reg orig lacks, orig loads ds:g straight into esi). Guard via retained pool ecx matches orig slot load; target esi seat forced by liveness across teleports). */
     /* B20R59: first guard via net->m_8, target guard/getter stay via pool (asm mov ax,[ebx+4] / cmp ax,1000 / push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained through both guards and GetPlayer, slot edx, target dx slot edi, player edi, target esi reusing esi; obj 425 vs orig 426 = -1 after R57 register-net-dead, exactly one a1 seat -- register hint alone does not stop VC seating the dead-after-pool-load net in eax via a1 5B vs orig 8b35 6B. Guard expression net->m_8 CSEs to retained pool ecx (no reload) but keeps net live across the jae branch/slot load, forcing the callee-saved esi seat; net then dies before tguard/target so no fourth seat as in R53 net-live-through-both-guards 429 form -- first-guard-only liveness untried). */
@@ -889,7 +898,14 @@ struct CPlayerPoolW50Team {
             return 0;
         }
         /* B20R53: idx retyped int (asm movzx edi,ax full-width index / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx dying callee-saved pair; obj -3 = ushort idx seating caller-saved edx freed by dead net plus a1 seat, int idx materialises movzx edi,ax claiming edi and forcing e ebx). */
-        register int idx = id;
+        /* B20R75: idx plain, register hint dropped (asm
+           push ebx / push edi / movzx edi,ax / mov
+           ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx /
+           pop ebx dying pair; obj +1 with register idx
+           after R74 e-plain). Idx edi seat is forced by
+           net edx / pool ecx / params esi / ax liveness;
+           hint is redundant claimant, cf. R74). */
+        int idx = id;
         /* B20R74: e plain, register hint dropped
            (asm push ebx/push edi/movzx edi,ax/mov
            ebx,[ecx+edi*4+0x24de4]/pop edi/test ebx/

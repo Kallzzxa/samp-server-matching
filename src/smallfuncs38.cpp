@@ -1605,12 +1605,20 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        allocatable ahead of idx, plain fn lets the
        register byte idx/onStack claim ebx and the
        long-lived data/fn range color to edi). */
-    CRpcFn38 *fn = (CRpcFn38 *)data;
-    CBit38 bs((char *)fn, lenCopy, 0);
+    /* B20R75: fn is char*, same type as data, cast only
+       at the m_4 call sites (orig mov edi,[data] then
+       mov edi,eax for fn, one coalesced edi range, idx/
+       onStack bl, buf esi; CRpcFn38* fn with cast init
+       B20R72-R74 still seated data ebx at +0x24 -- the
+       cast-typed variable lets the allocator split the
+       data subrange into ebx before idx is born, a
+       same-type char* variable should coalesce whole). */
+    char *fn = data;
+    CBit38 bs(fn, lenCopy, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
-    if (((char *)fn)[0] == '(')
+    if (fn[0] == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     idx = m_80c.Method00460AC0(len);
@@ -1619,12 +1627,12 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
         return 0;
     if (idx == 0xff)
         return 0;
-    fn = (CRpcFn38 *)m_80c.Method00460AB0(*(int *)&data); /* B20R36: fn declared at top */
+    fn = (char *)m_80c.Method00460AB0(*(int *)&data); /* B20R36: fn declared at top */
     if (!fn)
         return 0;
     if (!rpc.m_4) {
         rpc.m_0 = 0;
-        fn->m_4(&rpc);
+        ((CRpcFn38 *)fn)->m_4(&rpc);
         return 1;
     }
     int diff = bs.m_0 - bs.m_8;
@@ -1648,7 +1656,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     if (!bs.Read((unsigned short *)buf, rpc.m_4, 0))
         return 0;
     rpc.m_0 = buf;
-    fn->m_4(&rpc);
+    ((CRpcFn38 *)fn)->m_4(&rpc);
     if (!onStack && buf)
         Helper004A1368(buf); /* B20R50: onStack test bl,bl */
     return 1;
@@ -1858,8 +1866,16 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                late between pushes). */
             int bsbits = bs.m_0;
             m_3c4.m_428 += (bsbits + 7) >> 3;
+            /* B20R75: bsdata register claimant (obj 771 vs
+               orig 772; orig mov edx,[bs.m_c] between the
+               rel/prio pushes then push edx after bsbits,
+               direct bs.m_c arg collapses to one push
+               [slot], the missing byte -- named bsbits
+               already materialized the eax load the same
+               way, bsdata should materialize edx). */
+            register char *bsdata = bs.m_c;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
-                bs.m_c, bsbits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */, true,
+                bsdata, bsbits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */, true,
                 m_c0c, time); /* B20R41: clone Send, see above */
         } else {
             /* B20R36: explicit if/else useData (orig
@@ -2065,22 +2081,25 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     } else {
         f.count = 0;
         f.usePlugin = 0;
-        f.indices = (int *)_alloca(m_8 * 4);
-        // B20R11F: guarded do-while scan with the split
-        // count++ back inside the conditional (R11 split
-        // left it unconditional, obj -2; orig test m_8/
-        // jbe return-0, xor edi, body-first rotation with
-        // inc edi/cmp/jc tail and count inc only on a
-        // stored index).
-        if (m_8) {
-            f.i = 0;
+        /* R75W52: bound cached in register n and scan
+           index is a separate register j (orig movzx
+           ebx,[m_8] for alloca/test, xor edi scan i,
+           ebx byte-offset walk +=0xcb8 with m_8
+           reloaded movzx eax in the tail; struct-member
+           f.i scan forces slot traffic + imul 0xcb8
+           per access and no offset walk). Main-loop
+           f.i slot at ebp+0x28 is untouched. */
+        register unsigned int n = m_8;
+        f.indices = (int *)_alloca(n * 4);
+        if (n) {
+            register unsigned int j = 0;
             do {
-                if (m_33c[f.i].m_0 &&
-                    m_33c[f.i].m_1.NotEqual(&id)) {
-                    f.indices[f.count] = f.i;
+                if (m_33c[j].m_0 &&
+                    m_33c[j].m_1.NotEqual(&id)) {
+                    f.indices[f.count] = j;
                     f.count++;
                 }
-            } while (++f.i < m_8);
+            } while (++j < m_8);
         }
         // B19R11: !count return inside the broadcast arm
         // (orig test count at arm end, xor al/jmp
@@ -2309,7 +2328,15 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        -- register len was tried with unsigned char and
        signed char only plain B20R73, the register+signed
        combo may keep inc al and seat bl). */
-    register signed char len = (signed char)(strlen(f.name) + 1);
+    /* R75W52: register unsigned char len, single-expr
+       (obj 569 vs orig 570 with register signed char
+       B20R74; plain unsigned single-expr B20R50 and
+       register signed B20R74 both kept inc eax --
+       register+unsigned combo untried, only low byte
+       observable so +1 may narrow to inc al, bl home,
+       movzx edx,bl at Write2 unchanged). */
+    register unsigned char len =
+        (unsigned char)(strlen(f.name) + 1);
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
@@ -2578,14 +2605,20 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
 {
     // B19R7: v declared before bs (frame-slot steering;
     // bs-first 4-arm form was +5).
-    struct { unsigned char m_0; char _pad[3]; } v;
+    /* R75: plain unsigned char v (orig mov byte
+       [esp+0x18],0x29 interleaved with Write arg
+       setup after bs ctor; padded-struct v may force
+       aggregate address-taken scheduling of the byte
+       store/EH state -- plain byte local is the
+       upstream ID-byte shape). */
+    unsigned char v;
     CBit38 bs(((m_c.m_0 + 7) >> 3) + 1);
     // B19R3: padded byte struct declared after bs and bs
     // fields passed directly per branch (orig duplicates
     // the Equal/GetTimeMS sequence per branch with a shared
     // arg tail; R2 bits/data locals let the branches merge
     // and were -44 vs orig).
-    v.m_0 = 0x29;
+    v = 0x29;
     bs.Write((char *)&v, 8, 1);
     // B20R11F: volatile reload of m_c.m_0 for the
     // Write2 length (obj -9 = mov/add/sar recompute;
@@ -3107,12 +3140,23 @@ drain:
            mov ecx,ebx; list/queue pointer drain B20R57
            still merged to one Head site obj -12 -- member
            addressing is the Shutdown shape that rotates). */
+        /* R75: explicit if + goto body, mirroring orig
+           CFG exactly (initial Head/test edi/jz skip,
+           body p=*node/Next/second Head before Push
+           lea, test edi/jnz body); while form in the
+           member-addressing context still un-rotates
+           to one Head site obj -12 -- a goto target
+           after the initial test cannot be merged
+           into a single-site loop test. */
         void **drainNode = (void **)m_dd0.Head();
-        while (drainNode) {
+        if (drainNode) {
+        drainBody:
             p = *drainNode;
             m_dd0.Next();
             drainNode = (void **)m_dd0.Head();
             m_de8.Push((void **)&p);
+            if (drainNode)
+                goto drainBody;
         }
     }
     /* B20R33: named size local (obj -2; orig Size()
@@ -3281,7 +3325,14 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        0x48-byte slot after the CBig8E locals shifts every
        frame displacement and may restore the missing pad
        byte in the frame setup) */
-    char buf[0x48];
+    /* B20R75: buf sized to exact 53-byte message
+       (obj 1023 vs orig 1024, lea-esp pad short;
+       orig buf slot esp+0x180..0x1b8 = 0x38, payload
+       ends buf+0x15+0x20 = 0x35, send bits 0x1a8 =
+       53*8 -- declared 0x48 forces slot-reuse overlap
+       with in and may cost the pad byte; exact size
+       is the untried axis) */
+    char buf[53];
     /* B20R14: random declared with the top locals
        (obj -1, lea-esp pad short; j register/signedness/
        bound/operand/indexing and dtor-shape doses all

@@ -400,6 +400,28 @@ int Func0047B180(void *amx, int *params)
        of the mutable pool locals, keeping eax distinct
        from both pools so playerPool takes ecx and
        vehiclePool edx. Load/test order unchanged. */
+    /* B20R75: register p split-declared FIRST, before
+       net and both pool condition locals, assigned at
+       the same point after the pool tests (R74 born
+       register p after the pools, zero gain; pool
+       regalloc obj playerPool=edx/vehiclePool=eax vs
+       orig ecx/edx through every pool/net/guard dose
+       R20-R74, and claimant declaration order was
+       only ever varied among net/pools, never with p
+       first). Orig: mov eax,[g] / mov ecx,[eax+8] /
+       test ecx / je pool-fail / mov edx,[eax+0xc] /
+       test edx / je pool-fail / push esi / mov esi,
+       [esp+0x134] -- p's esi home is claimed in the
+       same coloring pass as eax=net/ecx=playerPool/
+       edx=vehiclePool. Declaring p first gives it
+       first allocation priority (esi, callee-saved)
+       ahead of net/pools instead of last, reshuffling
+       the caller-saved seats so playerPool claims
+       ecx and vehiclePool edx rather than vehiclePool
+       coalescing into the dying eax net. Assignment
+       point unchanged, so the esi load stays after
+       both pool tests as orig; same loads/values. */
+    register int *p;
     CNetW51 * const net = g_004FC438;
     /* B20R50: const-qualified playerPool local (R49 sole
        register vehiclePool inert, same 4 regalloc bytes obj
@@ -601,7 +623,7 @@ int Func0047B180(void *amx, int *params)
        ecx/edx to playerPool/vehiclePool instead of
        the bare parameter competing in the same
        coloring pass. Same loads/order/values. */
-    register int *p = params;
+    p = params;  /* B20R75: split decl above */
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16
     // reload) after the net-local dose.  The direct
     // guard casts each id twice (bound cmp + slot

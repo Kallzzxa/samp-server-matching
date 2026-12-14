@@ -1714,8 +1714,19 @@ void CUnk00487730::Wrap()
            volatile accesses cannot cross each other,
            so z then x materialise in ecx/edx and the
            plain y load follows in eax. */
+        /* R75: y load volatile too (orig loads
+           2ffb/2ff3/2ff7 into ECX/EDX/EAX in that
+           order; volatile z+x B20R74 pins z before x,
+           but the plain y load can still cross the
+           volatile x load -- only volatile accesses
+           are mutually ordered). All three volatile
+           in the comma chain on the decl y/z/x base
+           (coloring y=eax/z=ecx/x=edx) should pin the
+           full z/x/y load sequence; all-volatile was
+           only tried on old decl-order bases B19R2. */
         (z = *(volatile int *)&m_2ff3.m_8,
-         x = *(volatile int *)&m_2ff3.m_0, y = m_2ff3.m_4);
+         x = *(volatile int *)&m_2ff3.m_0,
+         y = *(volatile int *)&m_2ff3.m_4);
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -2009,7 +2020,17 @@ struct CUnk00483AA0 {
 // let the caller trust ECX/EDX preservation the orig
 // external callees do not offer); the pid local below is
 // the fresh lever for mov ecx,this between the pushes.
-void CUnk00483AA0::Wrap(int id, unsigned char flag)
+/* R75: register id parameter (orig xor ecx/mov cx,pid/
+   push ecx/mov ecx,ebp/push ebx at +0x94, id resident in
+   ebx from [esp+0x10]; obj pushes ebx ahead of mov
+   ecx,pool, exact size, on the plain-call + volatile-ref
+   getter base B20R74; register uid/pid and every arg/
+   helper/comma form inert, register on the id parameter
+   itself untried). A register claimant for id from entry
+   should reseat its push after the mov ecx,pool setup,
+   as pid occupying ecx forces that mov after push ecx.
+   Mangling unchanged (?Wrap@@QAEXHE). */
+void CUnk00483AA0::Wrap(register int id, unsigned char flag)
 {
     // Round 9: pool/subA as references (orig mov ecx,ebp /
     // mov ecx,ebx sit between the arg pushes at both notify
@@ -4203,7 +4224,8 @@ CUnk00487E90::AddAt00487E90(
        buf=edi there and cascade idx=ebp, sinking both
        pushes past the -1 return and dropping the
        extra prologue push/pop byte. */
-    register char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
+    /* R75: no named buf/idx/elem locals (orig 208, obj 209, id=ebp/elem=esi/idx=edi vs orig id=esi, widened-id temp=ebp, s/buf=edi, elem CSE temp=ecx, ebp/edi shrink-wrapped past scan; named elem reference is a callee-saved claimant stealing esi and forcing the rotation, register buf/idx B20R72/73 + plain s B20R74 inert). Direct m_elem[id] stores + direct calloc assignment + strcpy(m_elem[id].m_0,s) make elem/widened-id compiler temps born after the calloc, seating id=esi and sinking ebp/edi past the -1 return. */
+    m_elem[id].m_0 = (char *)Helper004A1F7C(1, strlen(s) + 1);
     /* B20R53: plain idx declared at its assignment after the calloc, predeclared register idx dropped (orig push ebx/esi only, ebp/edi pushed after scan/early-return, movzx ebp,si only after calloc; obj 211 vs 208 pushes ebp at +0x1, const-ref id B20R52 inert). The register claimant declared at helper entry is born before the scan in the inlined body and pulls push ebp into the prologue; a plain local born at the movzx point should shrink-wrap ebp/edi past the -1 return. */
     /* B20R73: register idx born after the calloc, on
        the register-s/register-buf/by-value-id base
@@ -4217,7 +4239,6 @@ CUnk00487E90::AddAt00487E90(
        claimant born at the movzx point should seat
        idx=ebp there and sink its push past the -1
        return, dropping the extra byte. */
-    register int idx = id;
     // Batch 18 R9: explicit byte-offset element address
     // (orig movzx ebp,si after the calloc, mov ecx,ebp /
     // imul ecx,0x21 / add ecx,this once, ebp kept for
@@ -4293,7 +4314,6 @@ CUnk00487E90::AddAt00487E90(
        orig 208, ebp at +0x1).  One idx born after
        the calloc gives exactly one movzx into ebp
        shared by elem offset and flag store. */
-    CElem00487E90 &elem = m_elem[idx]; /* B20R50: elem via register idx (orig imul ecx,ebp,0x21 / add ecx,this once) */
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
@@ -4307,12 +4327,11 @@ CUnk00487E90::AddAt00487E90(
     // with no reload; store-then-strcpy(buf,s) in R7
     // regressed to 221, copy-then-store in R6 was 214,
     // assignment-expression dest in R5 was 221).
-    elem.m_0 = buf;
-    strcpy(elem.m_0, s); // B20R4: direct s, above
-    elem.m_4 = a;
-    elem.m_8 = b;
-    elem.m_c = c;
-    elem.m_10 = d;
+    strcpy(m_elem[id].m_0, s);
+    m_elem[id].m_4 = a;
+    m_elem[id].m_8 = b;
+    m_elem[id].m_c = c;
+    m_elem[id].m_10 = d;
     // Batch 18 R13: h loaded into a named local before
     // the e store (orig load h into AL, store e, load f
     // into DX, store h; R12 f/g locals alone stayed
@@ -4338,12 +4357,12 @@ CUnk00487E90::AddAt00487E90(
     // saved regs, direct param stores let it interleave
     // h/f/g loads as orig: load h, store e, load f,
     // store h, load g, store -1, store f/g).
-    elem.m_14 = e;
-    elem.m_18 = h;
-    elem.m_19 = -1;
-    elem.m_1d = f;
-    elem.m_1f = g;
-    m_8400[idx] = 1; /* B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
+    m_elem[id].m_14 = e;
+    m_elem[id].m_18 = h;
+    m_elem[id].m_19 = -1;
+    m_elem[id].m_1d = f;
+    m_elem[id].m_1f = g;
+    m_8400[id] = 1; /* B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
     Method00487CE0(id); // B20R39: member
     /* B20R37: no return value, Wrap returns id. */
 }

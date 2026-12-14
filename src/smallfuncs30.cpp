@@ -1764,7 +1764,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        test eax,eax with the je taken on zero, no zero
        register live across the guard, edx zeroed in
        the out branch as orig.  Semantics identical. */
-    if (!(m_33c > 0u)) goto tail0044FF40;
+    /* R75W33: signed equality guard (int)m_33c==0 (negated >0u R74, <1u R73, equality/bool/helper/switch all hoist xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 test eax,eax/je, size 213). Signed int equality is the untried canonicalisation: VC7.1 tests a signed dword against zero in place (test eax,eax/je) and the signed zero is not CSE-shared with the unsigned off/index zero materialised in edx, so edx is zeroed inside the out branch as orig. */ if ((int)m_33c == 0) goto tail0044FF40;
     if (m_4 == 1) goto tail0044FF40;
     {
     // B19R9: register copy of count taken after the guard,
@@ -3301,8 +3301,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    /* B20R51: id dword is a6 (ebx=[esp+0x28] loaded BEFORE push a11: esp=-0x10 after push ebx/esi/edi+a12, slot=entry+0x18=a6; R50 miscounted esp=-0x14; a5 is sixth-arg push only) */
-                   CId30(idd = a6,
-                         idw = *(volatile unsigned short *)&a7), /* B20R52: late bx load */
+                   CId30(a6, /* R75W33: idd/idw claimants dropped both branches, ctor reads a6/a7 direct (plain idd/idw R72/R74 inert obj 175 vs orig 174, push ebp vs orig push esi; t11 claimant kept). Orig seats only ebx=a6/bx word, esi=vtable/else a6, edi=shuttle; idd/idw are excess callee-saved claimants forcing ebp, direct ctor reads keep ebx/bx late load with t11 holding the third seat. */
+                         *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,
                    *(volatile int *)&a10,
@@ -3437,8 +3437,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    /* B20R51: else id dword also a6 (esi=[esp+0x28] after push ebx/esi/edi+a12 only, esp=-0x10, slot=entry+0x18=a6; si=a7 word late) */
-                   CId30(idd = a6,
-                         idw = *(volatile unsigned short *)&a7),
+                   CId30(a6,
+                         *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);

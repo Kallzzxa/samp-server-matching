@@ -468,111 +468,36 @@ int Func00476F10(void *amx, int *params)
                    and R51 single-load id/td kept. Same
                    values/order/semantics, bit-exact. */
                 CSubW39 *sub = player->m_2d4b;
+                /* B20R75: clone/forwarder removal in the
+                   R59+R74 layout (no top copies,
+                   single-load id/td). Orig 0x476f81-aa
+                   is the plain shape: dx=params[2],
+                   cmp dx,256, movzx eax,dx, cmp
+                   [ecx+eax*4],0, reload-push d,c,b,a,
+                   push edx, thiscall 0x46fd60 with
+                   ecx=sub seated since 0x476f5e. The
+                   matched twin TextDrawSetPreviewRot
+                   (w35) uses plain float locals + a
+                   direct int-arg setter call, no
+                   guard clone, no const-ref forwarder.
+                   Here the HasSlot thiscall clone
+                   (R49) and const-ref forwarder (R55)
+                   both predate the R59 top-copy removal
+                   and R74 single-load id/td; their
+                   extra address-taken/this claimants
+                   are the remaining pressure seating
+                   params in ecx over the g/pool/sub
+                   chain (+1, mov edx,[g] vs orig
+                   mov ecx,[g]). Flat guard + direct
+                   call is untried in this layout.
+                   Same loads/order/semantics. */
                 if (sub) {
-                    /* B20R49: slot guard via __forceinline
-                       thiscall on a cloned sub struct (obj
-                       177 vs orig 176, +0x1 orig 0d mov
-                       ecx,[g] vs obj 15 mov edx,[g]; R48
-                       float bit-cast inert, as were net/
-                       pool/this-net/fastcall claimants).
-                       Orig 0x476f8c-93: movzx eax,dx /
-                       cmp DWORD [ecx+eax*4],0 / je, with
-                       ecx=sub already seated since the
-                       0x476f5e sub load and kept as this
-                       for the 0x46fd60 call. Flat
-                       sub->m_pp[td] in source gives sub
-                       no this-forced use until the call,
-                       so params (live to the dx load)
-                       wins ecx and sub moves late (+1).
-                       Routing only the guard through an
-                       inline member call makes sub the
-                       this pointer at the guard too,
-                       extending its ecx web back over
-                       the a-d stores to the pool/player
-                       chain, while the inlined body is
-                       still the orig cmp-mem/je (no edi
-                       slot load). Clone is guard-only;
-                       the Method0046FD60 call keeps the
-                       original CSubW39 type/symbol.
-                       Same loads/order/semantics. */
-                    struct CSubGuardW39 {
-                        void *m_pp[256];
-                        __forceinline int HasSlot(
-                            unsigned short id)
-                        {
-                            return m_pp[id] != 0;
-                        }
-                    };
-                    /* B20R51: single-load id/td axis (obj
-                       177 vs orig 176, +0x1 orig 0d mov
-                       ecx,[g] vs obj 15 mov edx,[g]; R50
-                       aggregate inert). Orig 0x476f26-54:
-                       ax=params[1] word loaded once, cmp
-                       ax,1000 twice (guard + GetPlayer
-                       recheck), movzx esi,ax and movzx
-                       eax,ax from the same ax -- params[1]
-                       is never reloaded, so GetPlayer
-                       takes the id local, not params[1].
-                       Orig 0x476f81-a9: dx=params[2] word
-                       loaded once, cmp dx,256, movzx
-                       eax,dx for the slot cmp, then push
-                       edx as the call arg -- one td local
-                       feeding guard, HasSlot and call.
-                       Source syntactically used params 9x
-                       (id, GetPlayer, a-d, three params[2]
-                       casts), the constant keeping params
-                       claiming ecx over the g/pool/player/
-                       sub chain in every dose R21-R50;
-                       single-load form cuts it to 6 uses
-                       matching orig load count exactly.
-                       Same loads/order/semantics. */
-                    /* B20R55: const-ref inline forwarder
-                       (obj 157 vs orig 176; R52 volatile
-                       aggregate, R53 volatile int scalars
-                       and R54 plain float bit-cast all
-                       inert -- frame copies collapsed
-                       since R51 single-load id/td, VC7.1
-                       sinks a-d into the call branch and
-                       pushes params[3..6] directly, and
-                       volatile locals whose address is
-                       never taken do not materialise).
-                       Orig 0x476f5b-7b stores params[3..6]
-                       int-wise to descending frame slots
-                       [esp+0x10..0x4] before the sub-null
-                       je at 0x476f7f, then reload-pushes
-                       d,c,b,a at 0x476f95-a8: a-d have
-                       taken addresses in orig source.
-                       Twin TextDrawSetPreviewRot (w35)
-                       materialised its frame copies via a
-                       setter taking const int& args. Here
-                       the out-of-line 0x46fd60 call is
-                       routed through a __forceinline
-                       forwarder taking const int& a-d, so
-                       &a..&d escape and the stores/reload
-                       pushes must materialise, while the
-                       inlined body is still the same
-                       thiscall with value pushes d,c,b,a
-                       and td. R51 single-load id/td kept.
-                       Same loads/order/semantics. */
-                    struct CCallRotW39 {
-                        static __forceinline void Call(
-                            CSubW39 *s, unsigned short id,
-                            const int &a, const int &b,
-                            const int &c, const int &d)
-                        {
-                            s->Method0046FD60(id, a, b, c, d);
-                        }
-                    };
                     unsigned short td =
                         (unsigned short)params[2];
-                    if (td < 256 &&
-                        ((CSubGuardW39 *)sub)->HasSlot(td)) {
-                        CCallRotW39::Call(
-                            sub, td,
-                                          *(int *)&a,
-                                          *(int *)&b,
-                                          *(int *)&c,
-                                          *(int *)&d);
+                    if (td < 256 && sub->m_pp[td]) {
+                        sub->Method0046FD60(
+                            td, *(int *)&a, *(int *)&b,
+                            *(int *)&c, *(int *)&d);
                         return 1;
                     }
                 }

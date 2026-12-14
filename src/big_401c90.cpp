@@ -615,7 +615,23 @@ enum OPCODE {
 #ifdef __cplusplus
 extern "C"
 #endif
-int amx_Exec(register AMX *amx, cell *retval, int index) /* B20R74: register index dropped for /TC (C forbids &register at the volatile index read); orig C source could not have it either */
+/* B20R75: register dropped from the amx parameter.
+ * Stock src/amx/amx.c declares it plain; the hint was
+ * added in R49 under the C++ front end (measured inert
+ * there) and carried into the R74 /TC build by inertia,
+ * so plain-amx under the C front end is the one
+ * untested combination.  First diff is still the
+ * amx/data seat swap at +0x4 (orig push edi, amx=EDI,
+ * data claimed later in ESI at 0x401cd4; obj amx=ESI,
+ * data=EDI): if the C allocator seats a register
+ * parameter ahead of the plain data local, dropping
+ * the hint lets data take ESI and amx fall to EDI as
+ * in orig, size-neutral (esi/edi encodings equal
+ * length).  register cip kept, single variable.
+ * Risk: inert like R49 (swap persists, then the
+ * sibling amx.c flag set /Ob1 is the remaining axis)
+ * or amx loses its register (cascade, revert). */
+int amx_Exec(AMX *amx, cell *retval, int index) /* B20R74: register index dropped for /TC (C forbids &register at the volatile index read); orig C source could not have it either */
 {
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates

@@ -294,6 +294,29 @@ struct CBitStream {
     void Method0044E070(char *data, int len);  // 0x0044e070
 };
 
+// B20R75: local BitStream wrapper, sizeof 0x118. Orig
+// RunUpdateCycle EH objects stride 0x118 (funclets ebp-0x128,
+// -0x240, -0x358, -0x470, -0x588, -0x6a0, -0x7b8; sha
+// -0x890), but CBitStream sizeof is 0x114 (member offsets
+// m_c/m_120/m_234 and CRemote m_784/m_898 prove it), and
+// only the ebp-0x128 funclet (0x4b0fe1) currently credits --
+// exactly the pattern of a 0x114 stride anchored at the top
+// object. The 8-aligned frame (AND ESP,8, __int64 time)
+// pads each orig local to 0x118. Derived wrapper with a
+// 4-byte tail pad gives the 7 locals orig stride without
+// touching CBitStream member layout in CRakPeer/CRemote;
+// implicit dtor forwards to ~CBitStream, ctors inline to
+// the base ctors, field/method access unchanged. Volatile
+// i/bits/isState5 and scalar layout untouched (R74
+// de-volatile broke frame and lost 0x4b0fe1).
+struct CBitStreamL : CBitStream {
+    char _padL[4];
+    CBitStreamL() {}
+    CBitStreamL(int size) : CBitStream(size) {}
+    CBitStreamL(char *data, int len, unsigned char copy)
+        : CBitStream(data, len, copy) {}
+};
+
 // ---- RakNet::HuffmanEncodingTree ----
 struct CHuffman {
     void Decode(char *data, unsigned int bits,
@@ -1286,7 +1309,7 @@ bool CRakPeer::RunUpdateCycle()
                between Receive and fills; semantics identical. */ /* B20R56: plain bitSizePlain snapshot serving the 0x29 and user-packet fills (obj 4782 vs orig 4780, +2; R55 plain isState5 keeping volatile allow moved 4786->4782, continue shedding). Orig fills mov [eax+0xc],esi with bits register-resident and no slot reload at any fill; volatile bitSize (R46) currently reloads at all three fills. One plain snapshot read at loop head plus plain fills at two sites nets one fewer volatile reload (~-2..-3) while the 0x1e fill keeps the volatile read; bitSize unmodified in loop, semantics identical. */ /* B20R57: revert R56 plain snapshot (obj 4782->4805, +23 overshoot); orig fills mov [eax+0xc],esi at 0x4591f4/0x45953b with bits esi-resident, and the extra plain local only added register pressure. Restore volatile bitSize fills at all three sites, back toward 4782. */ /* B20R46: volatile bitSize snapshot (obj 4754 vs orig 4780, -26; R45 plain 0x1e fill overshot down from 4790, R44 volatile else-calc +36, R43 volatile origBytes +16). Volatile was tried on bits/ping/lastPing/i/socket/numberOfBitsUsed/pingShort, never on the bitSize snapshot itself. Orig keeps bits slot-resident (mov [esp+0x4c],esi at both Receive sites 0x458e88/0x4590d0, reload mov esi,[esp+0x4c] at Huffman exit 0x458fd5) with fills mov [eax+0xc],esi; a volatile snapshot must claim a frame slot, store once at loop head and reload at each of the three packet->m_c fills instead of riding a register copy, adding a few bytes per fill toward +26 without moving any declaration seat or EH scope. bitSize==bits, unmodified in loop; semantics identical. */
             if (m_7dc) {
                 // Huffman decompression.
-                CBitStream bs(1492);
+                CBitStreamL bs(1492);
                 bs.Reset();
                 int origBytes = (bits + 7) >> 3; /* B20R43: volatile bits read restored at this one site -- R42 plain snapshots at both origBytes and bytes overshot down to obj 4738 vs orig 4780 (-42); orig stores bits to its slot at both Receive sites (mov [esp+0x4c],esi) and reloads it at Huffman exit (mov esi,[esp+0x4c] 0x458fd5), so one volatile slot read here restores part of that dose while the else-branch bytes calc stays plain snapshot. Target roughly +20..30 toward 4780. */
                 bs.Method0044E070(data, origBytes);
@@ -1397,7 +1420,7 @@ bool CRakPeer::RunUpdateCycle()
                 remote->m_cb0 = 8;
                 Method004563B0(id, 1);
                 Method00456240(id, 1);
-                CBitStream bs(data, 7, 0);
+                CBitStreamL bs(data, 7, 0);
                 unsigned int ip;
                 unsigned short port;
                 bs.IgnoreBits(8);
@@ -1418,7 +1441,7 @@ bool CRakPeer::RunUpdateCycle()
                 // Connected pong: update ping statistics.
                 unsigned int sendTime;
                 unsigned int recvTime;
-                CBitStream bs(data, 9, 0);
+                CBitStreamL bs(data, 9, 0);
                 bs.IgnoreBits(8);
                 bs.Read((unsigned char *)&sendTime, 32, 1);
                 bs.Read((unsigned char *)&recvTime, 32, 1);
@@ -1529,11 +1552,11 @@ bool CRakPeer::RunUpdateCycle()
 
             if (((unsigned char)data[0]) == 6 && bytes == 5) {
                 unsigned int value;
-                CBitStream bs(data, 5, 0);
+                CBitStreamL bs(data, 5, 0);
                 bs.IgnoreBits(8);
                 bs.Read((unsigned char *)&value, 32, 1);
                 {
-                    CBitStream out;
+                    CBitStreamL out;
                     char c = 9;
                     out.Write(&c, 8, 1);
                     out.Write((char *)&value, 32, 1);
@@ -1637,7 +1660,7 @@ bool CRakPeer::RunUpdateCycle()
                 unsigned int ip;
                 unsigned short port;
                 unsigned short value;
-                CBitStream bs(data, 13, 0);
+                CBitStreamL bs(data, 13, 0);
                 bs.IgnoreBits(8);
                 bs.Read((unsigned char *)&ip, 32, 1);
                 bs.Read((unsigned char *)&port, 16, 1);
@@ -1656,7 +1679,7 @@ bool CRakPeer::RunUpdateCycle()
                     (unsigned short)Method004538A0(id, 1);
                 Method00452280(packet);
                 {
-                    CBitStream out(7);
+                    CBitStreamL out(7);
                     char c = 0x1e;
                     unsigned int myIp = id.m_0;
                     unsigned int myPort = id.m_4;

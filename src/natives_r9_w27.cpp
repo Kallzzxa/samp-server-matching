@@ -166,18 +166,30 @@ int Func00474B40(void *amx, int *params)
        id>=2000 path, i=esi xor after push ebx).
        If-arm around the claimant-free R58 body is
        the untried combination. Semantics identical. */
+    /* B20R75: declarations hoisted above the if(pool)
+       arm, id return stays inside it. R54 (decls at
+       entry, return id outside arm) pinned the frame
+       but VC put the cold return-0 at the end behind
+       a near je (224); R56/R59 (decls + return inside
+       arm) shrink-wrapped the frame past the null
+       test, dropping the cold add esp,0x1c (218).
+       Entry declarations with the return inside the
+       arm is the untried middle: frame live before
+       test ecx, if-arm inversion gives jne short over
+       inline xor eax/add esp,0x1c/ret as orig.
+       Semantics identical. */
+    union {
+        struct {
+            int dist;
+            int rot[3];
+            int pos[3];
+        } L;
+        int id;
+    };
+    register int highest;
+    CObjW27 *obj;
+    CPlayerPoolW27 *ppool;
     if (pool) {
-        union {
-            struct {
-                int dist;
-                int rot[3];
-                int pos[3];
-            } L;
-            int id;
-        };
-        register int highest;
-        CObjW27 *obj;
-        CPlayerPoolW27 *ppool;
         L.pos[0] = params[2];
         L.pos[1] = params[3];
         L.pos[2] = params[4];

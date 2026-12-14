@@ -65,9 +65,19 @@ extern __declspec(dllimport) int __stdcall Import00459B40_004B2278(
 extern __declspec(dllimport) void __stdcall Import00459B40_004B2060(
     void *handle);
 extern unsigned __stdcall Thread00459B40(void *arg);
-extern void *Helper00459B40_004A1EF1(void *security, unsigned int stack,
+/* B20R75: security/flags int (asm evidence: orig xor
+   EDI,EDI after rep stosd, push EDI flags + push EDI
+   security at +0x1e4, cmp EBX,EDI, mov threadID,EDI,
+   cmp EAX,EDI, push EDI/EDI V09, mov m_374,EDI; obj
+   re-xors at +0x1e4 with (void*)zero casts on both
+   thread args R39-R73 -- int-to-pointer conversions
+   are separate value nodes from the int zero claimant,
+   so allocator rematerializes zero at the pushes.
+   Int-typed security/flags let both pushes take the
+   zero claimant directly, same type as V09 args) */
+extern void *Helper00459B40_004A1EF1(int security, unsigned int stack,
                                      unsigned (__stdcall *start)(void *),
-                                     void *arg, void *flags, /* B20R39: flags param void* (asm evidence: orig push EDI flags at +0x1e4 and push EDI security, same EDI zero claimant; obj xor reg,reg at +0x1e4 +2 jump disps with literal-0 flags R37 and register void* zero R38 -- unsigned flags conversion/literal breaks CSE with the void* zero, same-type void* flags lets both pushes share EDI) */
+                                     void *arg, int flags, /* B20R39: flags param void* (asm evidence: orig push EDI flags at +0x1e4 and push EDI security, same EDI zero claimant; obj xor reg,reg at +0x1e4 +2 jump disps with literal-0 flags R37 and register void* zero R38 -- unsigned flags conversion/literal breaks CSE with the void* zero, same-type void* flags lets both pushes share EDI) */
                                      unsigned int *threadId);
 extern void Helper00459B40_0045AE30(int ms);
 
@@ -258,9 +268,9 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
             m_234 = Import00459B40_004B2278(host);
         if (m_5 == false) {
             unsigned int ProcessPacketsThreadID = (unsigned int)zero;
-            m_374 = Helper00459B40_004A1EF1((void *)zero, 0x200000,
+            m_374 = Helper00459B40_004A1EF1(zero, 0x200000,
                                             Thread00459B40, this,
-                                            (void *)zero,
+                                            zero,
                                             &ProcessPacketsThreadID);
             if (m_374 == (void *)zero) {
                 V09(zero, zero);
@@ -479,6 +489,20 @@ struct CBit0045BE90 {
     {
         WriteCompressed((char *)&v, 16, 1);
     }
+    /* B20R75: unsigned int overload for splitPacketCount
+       (asm evidence: orig m_18 copy loaded ECX/stored to
+       param slot before the arg pushes, m_1c copy loaded
+       EAX/stored after lea+push, both 32-bit; obj diff
+       persists with (int)packet->m_1c cast R59-R74 --
+       signed conversion makes m_1c copy same claimant
+       type as m_18 int copy. Upstream
+       WriteCompressed<unsigned int>(splitPacketCount)
+       is a distinct instantiation; unsigned copy node
+       may schedule its load/store after the pushes) */
+    void WriteCompressedVal(unsigned int v)
+    {
+        WriteCompressed((char *)&v, 32, 1);
+    }
 };
 
 struct CUnk0045BE90 {
@@ -575,7 +599,7 @@ int CUnk0045BE90::Wrap(CBit0045BE90 *bs, const CPacket0045BE90 *packet)
         bs->Write1();
         bs->WriteVal(packet->m_14);
         bs->WriteCompressedVal(packet->m_18);
-        bs->WriteCompressedVal((int)packet->m_1c);
+        bs->WriteCompressedVal(packet->m_1c); /* B20R75: unsigned, see above */
     } else {
         bs->Write0();
     }
@@ -671,8 +695,18 @@ CPacket0045BFB0 *CUnk0045BFB0::Wrap(CBit0045BFB0 *bs, __int64 time)
        push EBX first, so their callee-saved pushes and
        the early epilogue pops sit before the check
        instead of shrink-wrapped after it) */
-    register CQueue0045BFB0 *queue;
-    register CPacket0045BFB0 *packet;
+    /* B20R75: plain queue/packet, register hints dropped
+       (asm evidence: orig push ECX len/push EBX this/push
+       EDI bs, early-return epilogue, only then push EBP
+       queue lea [EBX+0x728]/push ESI packet; R74
+       register queue/packet declared after the check
+       still mismatched -- register claimants are born at
+       declaration in the allocator and can pull their
+       callee-saved pushes/coloring ahead of the check.
+       Plain locals born at assignment mirror orig
+       shrink-wrapped push order) */
+    CQueue0045BFB0 *queue;
+    CPacket0045BFB0 *packet;
     queue = &m_728;
     packet = queue->Method0045BD60();
     packet->m_20 = time;
@@ -908,7 +942,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        R33-R47. Computing header only after pkt dies
        mirrors orig claimant birth order pkt=EBX first,
        header=ESI second) */
-    register int header = (Method0045B1F0(&pkt) + 7) >> 3; /* B20R73: decl-init, see above */ /* B20R51: header direct from call, headerTmp dropped, pkt reference kept (asm evidence: orig push EBX/mov EBX,packet +0x6, push ESI/push EDI/mov EDI,ECX, mov ESI,EAX header result then mov EAX,[EBX+0x30] pkt last use interleaved add ESI,7/sar; obj push ESI/mov ESI,packet at +0x7 with headerTmp split R49 + reference pkt R50, extra headerTmp claimant born at call competing for EBX. Direct header assignment in reference-pkt context untried) */
+    int header = (Method0045B1F0(&pkt) + 7) >> 3; /* B20R75: plain header, register hint dropped (asm evidence: orig push EBX/mov EBX,packet +0x6, header=ESI born mov ESI,EAX; obj pkt=ESI/header=EBX with register header decl-init R73 -- register claimant header takes first callee-saved EBX ahead of reference pkt, plain header should color ESI after pkt EBX) */ /* B20R73: decl-init, see above */ /* B20R51: header direct from call, headerTmp dropped, pkt reference kept (asm evidence: orig push EBX/mov EBX,packet +0x6, push ESI/push EDI/mov EDI,ECX, mov ESI,EAX header result then mov EAX,[EBX+0x30] pkt last use interleaved add ESI,7/sar; obj push ESI/mov ESI,packet at +0x7 with headerTmp split R49 + reference pkt R50, extra headerTmp claimant born at call competing for EBX. Direct header assignment in reference-pkt context untried) */
     dataBytes = (pkt.m_30 + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
     /* B20R52: maxDataSize merged into payload (asm evidence: orig
        EBX=mtu-0x1c, sub EBX,8 if encrypt, sub EBX,ESI header,
@@ -1561,10 +1595,16 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
         priority = 1;
     if (channel >= 0x20)
         channel = 0;
+    /* B20R75: packet declared before bytes, assigned after
+       the bits test (asm evidence: orig packet home slot
+       ebp-4-equivalent [esp+0x14 after push EBP], bytes slot
+       below it [esp+0xc before push EBP]; bytes-first decl
+       swaps the two frame slots). */
+    CPacket0045D290 *packet;
     int bytes = (bits + 7) >> 3;
     if (!bits)
         return false;
-    CPacket0045D290 *packet = m_728.Method0045BD60();
+    packet = m_728.Method0045BD60();
     packet->m_20 = time;
     if (copy) {
         packet->m_34 = (char *)Helper004A12F1_0045D290(bytes);
@@ -2254,9 +2294,15 @@ void CUnk0045DD40::Wrap()
                        (t438 >> 32 << 32) +
                        500000; /* B20R72: +500000 merged into hist initializer, separate hist+= dropped (asm evidence: orig imul EAX,ping,0x7d0, mov EDI,[ESI+0x438], xor ECX,ECX, add EAX,EDI/adc ECX,EDX, then immediately add EAX,0x7a120/adc ECX,EBX, high store mov [ESI+0x43c],EDX after; obj 406 vs 405 with hist born in initializer then hist+=500000 as separate statement R53-R59, which gives hist a claimant birth between the two adds and can cost a 1B reg copy/reload. Single left-assoc expression keeps both adds in one allocator pass, ping EAX/low EDI/high EDX; combined ping+500000 was tried only as hist+=500000+pingProd R43, not as initializer tail) */
         m_448 = hist;
+        /* B20R75: m_28 copy between m_448 and m_440 (asm
+           evidence: orig m_448 stores, mov EAX,ECX hist high,
+           mov ECX,[ESI+0x400] m_28 source load, then add
+           EDX,250000/adc and m_28 store; m_28 after m_440
+           obj 406 vs 405, extra copy preserving ECX across
+           the histEnd add). */
+        m_28 = m_2e8.m_118;
         /* B20R55: m_440 assigned immediately after m_448, before m_28 copy and zero stores (asm evidence: orig mov [ESI+0x448],EAX/mov [ESI+0x44c],ECX/mov EAX,ECX/mov ECX,[ESI+0x400]/add EDX,0x3d090/adc EAX,EBX/mov [ESI+0x28],ECX -- histEnd computed in EDX:EAX right after hist stores, its stores delayed past zero stores by scheduler; computing hist+250000 only at the late store point after zero stores keeps hist live across them and costs the extra byte at obj 406. Direct assign here, no named histEnd claimant as in R33/R52) */
         m_440 = hist + 250000;
-        m_28 = m_2e8.m_118;
         /* B20R73: upstream chained deadConnection=cheater=
            false (asm evidence: orig mov byte [ESI+0x2d5],BL
            then mov byte [ESI+0x2d4],BL, rightmost cheater
@@ -2626,7 +2672,14 @@ void CUnk0045ECC0::Wrap(CPkt0045ECC0 *pkt, __int64 time)
             (int)(((unsigned int)(*(*map->At(idx))->m_8.At(0))->m_30 + 7) >> 3);
         memcpy(np->m_34 + 0xd, (*(*map->At(idx))->m_8.At(0))->m_34,
                (int)(((unsigned int)(*(*map->At(idx))->m_8.At(0))->m_30 + 7) >> 3));
-        m_c.Method0044E2A0(&np); // B19R11: this direct
+        /* R75: late self local used only for the queue call (orig
+           this=EDI for m_30/m_728 but spilled to frame-top slot
+           [esp+0x18] reloaded for m_c after rep movs clobbers
+           EDI/ESI, frame sub 0xc; direct-this form frame sub 8,
+           obj +19, no this spill). Declaring self here forces
+           this preservation across memcpy into that slot. */
+        CUnk0045ECC0 *self = this;
+        self->m_c.Method0044E2A0(&np);
     }
 }
 
@@ -2692,8 +2745,14 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, __int64 time)
     unsigned int &j = *(unsigned int *)&time; // B20R5: j aliases dead time-lo slot (orig j home in time slot, stored/reloaded around memcpy loop, byteProgress in key slot; plain j local obj +16)
     unsigned int &byteProgress = *(unsigned int *)&key;
     bool found; // B20R3: np declared plain inside the complete-group block below (orig np=EDI + frame slot, sub 0x10; R2 register np obj +18, volatile +18, top plain +16)
-    CUnk0045EEE0 *self = this; /* B20R55: plain self, register hint dropped (asm evidence: orig push EBX/EBP/ESI/EDI, mov EDI,ECX self, then mov [ESP+0x24],EDI spills self to frame slot before Search call, EDI reused for np mov EDI,EAX after Method0045C3D0, this later reloaded from slot for queue lea; obj 693 vs 677 prefix +0x6 orig=57 push EDI obj=8b, no EDI claimant. Register self+np+i+map is one claimant too many and allocator drops EDI; plain self mirrors orig slot spill and frees EDI for register np) */
-    register CMap0045EEE0 *map = &self->m_a8;
+    /* R75: no top self local (orig this=EDI spilled to
+       frame-top slot before Search, EDI reused for np,
+       slot reloaded only for queue lea; top plain self is
+       an extra prologue claimant, obj 693 vs 677, only 3
+       callee-saved pushes). Self declared late at queue
+       below forces the early this spill without competing
+       with register i/map/first/np for EBX/EBP/ESI/EDI. */
+    register CMap0045EEE0 *map = &m_a8;
     i = map->Search(&key, (unsigned char *)&found);
     /* B20R53: m_1c side evaluated first (asm evidence: orig At(i)/At(0) first with CPkt** held in ESI, then At(i)/Size, cmp EAX,[EDX+0x1c] where EDX=[ESI]; Size-first source needs no early ESI claimant, obj 693 vs 677 prefix mov at +0x6 vs orig push EDI) */
     register CPkt0045EEE0 **first = /* B20R57: explicit register first-ptr claimant (asm evidence: orig At(i)/At(0) result held mov ESI,EAX, cmp EAX,[EDX+0x1c] with EDX=[ESI], ESI later reused as j xor ESI,ESI; obj 693 vs 677 prefix +0x6 push EDI vs mov = only 3 callee-saved pushes, np/self EDI claimant dropped. Named register first born before cmp claims ESI early, forcing np to EDI; np arg still recomputes At(0) as orig does) */ (*map->At(i))->m_8.At(0);
@@ -2702,7 +2761,7 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, __int64 time)
         // B19R8: time halves loaded from the param slot
         // (orig push [time+4] / push [time]; shift form
         // computed the high half).
-        register CPkt0045EEE0 *np = self->Method0045C3D0( // B20R11F: register np claimant (orig push EDI, self=EDI spilled to frame slot then np=EDI; plain np obj +16 prefix mov at +0x6, no EDI push)
+        register CPkt0045EEE0 *np = Method0045C3D0( // B20R11F: register np claimant (orig push EDI, self=EDI spilled to frame slot then np=EDI; plain np obj +16 prefix mov at +0x6, no EDI push)
             *(*map->At(i))->m_8.At(0), 0, 0,
             ((int *)&time)[0], ((int *)&time)[1]);
         j = 0; // B20R5: j zeroed after the call (j aliases time-lo slot, orig time halves pushed intact, j=ESI xor before zero args; B19R12 pre-call zero would clobber time-lo)
@@ -2765,6 +2824,7 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, __int64 time)
         // before the Size setup).
         j = 0;
         if (j < (*map->At(i))->m_8.Size()) {
+            CUnk0045EEE0 *self = this; // R75: late self, see above
             queue = &self->m_728;
             do {
                 Helper004A1368_45EEE0((*(*map->At(i))->m_8.At(j))->m_34);
@@ -3236,7 +3296,12 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        scan. A ushort i live to the return is the callee-saved
        claimant; the __forceinline helper returning int put
        i in EAX and slots in EBX (obj prefix d9/c0/c8/3c). */
-    unsigned short i;
+    /* R75: register ushort i in for form (orig push EBX/
+       push EBP/mov EBP,ECX/xor EBX, i=EBX live to mov
+       AX,BX return, this=EBP; plain ushort for-form R31
+       leaves i unclaimed, register doses before were
+       int i / while / self-paired). */
+    register unsigned short i;
     for (i = 0; i < 1024; i++) {
         if (!m_0[i])
             break;
@@ -3560,7 +3625,13 @@ body004646A0:
     // EDX=m_1f40[id] reload, ECX=EDX, lea EAX,[ECX+0x22];
     // e2 local in combined-check context).
     CElem004646A0 *e2 = m_1f40[idx];
-    if (e2->m_21) {
+    /* R75W58: m_21 via local byte copy (asm evidence: orig
+       mov AL,[EDX+0x21]/test AL,AL/jz tail, load+test form;
+       direct if(e2->m_21) compiles to cmp byte ptr [EDX+0x21],0
+       which is longer, obj +3 vs orig 311. A named local copy
+       forces the load/test pair) */
+    unsigned char hasPlate = e2->m_21;
+    if (hasPlate) {
         CElem004646A0 *e3 = e2;
         e3->Method0048F420(to, e3->m_22);
     }
@@ -3852,7 +3923,7 @@ void CUnk00465560::Wrap(float dt)
                as two separate tests, like the inner-loop
                split B20R11F; combined && obj -1) */
             if (!flag[-2002000]) if (flag[0]) {
-                int dtBits2 = *(volatile int *)&dt; /* B20R57: dt temp in second loop too (asm evidence: orig mov EAX,[ESP+0x20] before mov ECX,[ESI+0x1f40] obj load, then push EAX 5B; obj 340 vs 341 after R55 inner-loop temp was inert, so inner site already load-push and second site push-mem 4B is the missing byte. Live temp across this-load forces load-then-push) */
+                register int dtBits2 = *(volatile int *)&dt; /* R75W58: register dtBits2 (asm evidence: orig mov EAX,[ESP+0x20]/push EAX load-then-push 5B in second loop; plain temp R57 folded to push-mem 4B, obj 340 vs orig 341. Register hint forces the load into EAX before the push) */ /* B20R57: dt temp in second loop too (asm evidence: orig mov EAX,[ESP+0x20] before mov ECX,[ESI+0x1f40] obj load, then push EAX 5B; obj 340 vs 341 after R55 inner-loop temp was inert, so inner site already load-push and second site push-mem 4B is the missing byte. Live temp across this-load forces load-then-push) */
                 if (((CObj00465560 *)flag[2000])->Method0049DCC0(dtBits2) & 1) {
                     g_net00465560->m_4->Method0046B930(j);
                     if (g_net00465560->m_0) {
@@ -3964,7 +4035,7 @@ struct CUnk004661C0 {
     int m_2cecc[1000];
     int m_2de6c[1000];
     char _pad3[0x30d4c - (0x2de6c + 1000 * 4)];
-    int m_30d4c;
+    volatile int m_30d4c; /* R75W59: volatile counter forces orig load/inc/store (mov EAX,[EBP+0x30d4c]/inc EAX/mov ECX,EBP/store; plain m_30d4c++ folds to inc-mem, sibling 0x466550 B20R34) */
     int m_30d50;
     void Method00466080();
     void Method00465C50();
@@ -4178,11 +4249,11 @@ struct CPlayer00466550 {
 };
 
 struct CSub00466550 {
-    void Method0046AE90(int id, unsigned char reason);
+    void Method0046AE90(int id, int reason); /* R75W59: int reason, orig push EBP dword (r=movzx byte); uchar param forced byte reload/movzx per notify */
 };
 
 struct CSub2_00466550 {
-    void Method0046DC50(int id, unsigned char reason);
+    void Method0046DC50(int id, int reason); /* R75W59: int reason, orig push EBP dword (r=movzx byte); uchar param forced byte reload/movzx per notify */
 };
 
 struct CObjPool00466550 {
@@ -4233,9 +4304,9 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     if (!m_24de4[idx] || !m_25d84[idx])
         return 0;
     int r = (unsigned char)reason;
-    g_net00466550->m_4->Method0046AE90(idx, (unsigned char)r);
+    g_net00466550->m_4->Method0046AE90(idx, r);
     if (g_net00466550->m_0)
-        g_net00466550->m_0->Method0046DC50(idx, (unsigned char)r);
+        g_net00466550->m_0->Method0046DC50(idx, r);
     CPlayer00466550 *p = m_25d84[idx];
     m_24de4[idx] = 0;
     if (p) {

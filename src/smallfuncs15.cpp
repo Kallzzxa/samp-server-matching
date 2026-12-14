@@ -808,7 +808,17 @@ void Func0046D2A0(char **out, int *rem,
     int n = 0; /* B20R46: n plain, register hint dropped (R45 pad two-step inert, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx).  Orig n is the eax accumulator (xor eax,eax, scan inc eax/cmp eax,edx, clamp cmp eax,edx) with no callee-saved claim; register n is an untried claimant in the caller-saved queue that may be promoting p to edx ahead of prec.  Plain n should still take eax on its accumulator live range, leaving ecx for p (mov ecx,[ebx]) and edx for prec/pad. */
     if (!s)
         return;
-    char *p = *out; /* B20R74: see above */
+    /* B20R75: p local eliminated, loops use (*out)++
+       (exact 126 through R74, only p=edx/prec=ecx swapped
+       vs orig p=ecx/prec=edx; every hint/order/copy/helper
+       dose on a named p local inert). Orig p is the cached
+       *out value itself: mov ecx,[ebx] at entry, inc ecx in
+       both loops, mov [ebx],ecx final store -- no separate
+       local claimant. Spelling the loops through *out makes
+       the cached value a deref-derived temp with different
+       allocator priority than the named local, so it should
+       fall to ecx while mutated prec/pad keep edx. Same
+       values/tests/order. */
     if (prec >= 0) { /* B20R72: prec param, orig test edx,edx/jl + cmp eax,edx */
         n = Scan0046D2A0(s, prec);
     } else {
@@ -841,7 +851,7 @@ void Func0046D2A0(char **out, int *rem,
     if (n != 0) {
         register int i = n;
         do
-            *p++ = (char)*s++; /* B20R45: s direct, ss reverted */
+            *(*out)++ = (char)*s++; /* B20R75: see p note above */
         while (--i);
     }
     if (prec > 0) {
@@ -850,10 +860,9 @@ void Func0046D2A0(char **out, int *rem,
                 break;
             (*r)--;
             prec--;
-            *p++ = ' ';
+            *(*out)++ = ' ';
         } while (prec > 0);
     }
-    *out = p;
 }
 
 // Func0046D320 moved to src/smallfuncs14b.cpp (batch 17 round 8
@@ -1136,7 +1145,7 @@ int Func004715D0(void *amx, int *volatile params)
        needs push esi / mov esi,[eax+ecx*4+0x2014] / test /
        pop esi and coords take the [esp+4]/[esp] homes +
        z spill to the params slot as orig.  Same values. */
-    CPool004715D0::CObj004715D0 *obj; /* B20R57: obj declared at function top, before pool (R52-R56 nested/caller-e/r/demote/helper-e inert obj116 vs orig121). Orig obj load mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx, ecx retained as Wrap this across coord loads/pushes, while slot temp dies in push esi/mov esi,[eax+ecx*4+0x2014]/test/pop esi with pool=eax/params=edx/id=ecx live. Obj born inside the slot branch (register R51, plain R55) lets the slot value die in a caller-saved seat; an early-born obj claimant (matched SetSpawnInfo shape: player declared at top, assigned in branch) reserves the ecx chain from entry so the dying slot temp needs esi. Same value/checks/order. */
+    register CPool004715D0::CObj004715D0 *obj; /* B20R75: register obj in top-declared shape (register obj R51 was inside-branch birth, plain top-declared R57-R74 still mismatched vs orig 121). Orig obj=mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx, ecx retained as Wrap this across coord loads/pushes while slot temp dies push/pop esi. Register hint on the early-born obj strengthens its ecx-chain claim from entry, forcing the dying slot temp into esi. Same value/checks/order. B20R57: obj declared at function top, before pool (R52-R56 nested/caller-e/r/demote/helper-e inert obj116 vs orig121). Orig obj load mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx, ecx retained as Wrap this across coord loads/pushes, while slot temp dies in push esi/mov esi,[eax+ecx*4+0x2014]/test/pop esi with pool=eax/params=edx/id=ecx live. Obj born inside the slot branch (register R51, plain R55) lets the slot value die in a caller-saved seat; an early-born obj claimant (matched SetSpawnInfo shape: player declared at top, assigned in branch) reserves the ecx chain from entry so the dying slot temp needs esi. Same value/checks/order. */
     CPool004715D0 *pool = g_004FC438->m_c; /* B20R55: register hints demoted pool/p/id/obj, e sole register claimant for orig push esi slot temp (see p/id/obj) */
     /* B33: register copy of params born between pool
        and id (obj 122 vs orig 121, params=ecx vs orig

@@ -203,7 +203,27 @@ struct CQueue45 {
            orig's lea+mov array reloads and head-in-
            EBP pressure toward the ebx zero. Same
            element returned in all cases. */
-        return m_0[m_4 != 0 ? m_4 - 1 : m_c - 1];
+        /* B20R75: upstream DS_Queue::Pop if/else tail
+           (obj ~1593 vs orig 1595; ternary index select
+           B20R23 was installed in the 1584 allocation
+           and never retested after plain ackBits R44,
+           volatile sent R49, guard forms R53/R59 and
+           function-scope timeMs R74). Orig priority
+           Pop 0x45e98e: head in EBP/EAX, wrap arm
+           clones the array[cap-1] load directly
+           (lea eax,[edi-4] / mov eax,[eax] / mov
+           [edi],0 / mov edi,[eax+ecx*4-4]), then
+           test eax,eax / jnz normal arm, head==0 arm
+           duplicates array[cap-1], normal arm
+           array[head-1] -- three duplicated return
+           arms, the if(head==0) return / else return
+           shape, not a single index select. Resend
+           Pop 0x45e785 likewise reloads head, cmp
+           eax,ebx, two return arms. Restore the
+           upstream if/else returns; same element. */
+        if (m_4 == 0)
+            return m_0[m_c - 1];
+        return m_0[m_4 - 1];
     }
     void Insert(CPacket45 **packet, int pos);      // 0x00450f10
     void InsertSequenced(unsigned short seq,

@@ -484,7 +484,35 @@ double GetElapsedTime()
            merging; plain fld/fstp prev_time accesses unchanged. */
         __forceinline operator double() const
         {
-            return t;
+            /* B20R75: volatile read in the conversion
+               operator, pairing with the R74 volatile
+               store in operator=. Orig fallback loads
+               prev_time in full on the steady tail
+               (fld prev_time / fld st1 / fsubrp / fxch /
+               fstp prev_time at 0x49225a) and computes
+               cur-cur in full on the init tail (fld st0 /
+               fld st1 / fsubrp / fxch / fstp prev_time at
+               0x492240), guard bit1 shared with
+               prev_counter bit0. With a plain read VC can
+               forward the just-stored cur_sec through the
+               volatile ctor/operator= stores on the init
+               path, prove prev_time == cur_sec, and
+               cross-jump the two x87 tails into one
+               shared store-then-reload tail (the -8
+               merged form of every prescaled ctor-static
+               round). An observable volatile load cannot
+               be forwarded or elided, so the init
+               continuation must materialise prev_time
+               separately from cur_sec and both tails
+               should emit in full. Volatile read was
+               tried only in the scalar split-raw form
+               (R54, inert at 270 with wrong fmul/guard
+               order), never inside the conversion
+               operator on this prescaled-cur base where
+               fmul already sits before the guard test as
+               in orig. Same value/order; perf branch and
+               TU mates untouched. */
+            return const_cast<const volatile double&>(t);
         }
         __forceinline SPrevTime& operator=(double v)
         {

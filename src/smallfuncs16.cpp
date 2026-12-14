@@ -1661,7 +1661,6 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     register __int64 off = offset;
     /* B20R52: volatile remaining + plain newRem cache (orig edi=len homed push-ecx slot [esp+0x10], reloaded edi after rep movs, sub edi,edx stored back, js/test on same edi; CI ebp=len disp 0x18 at +0x11 and push esi before cmp at +0x12 = remaining claims ebp). Volatile remaining forces slot homing freeing ebp/esi for offset; cached curRem/newRem reads below avoid per-read reloads that regressed volatile remaining alone. */
     int remaining = len;
-    int newRem; /* B20R74: newRem declared unborn (was =len beside remaining, duplicating the len claimant at entry; orig homes ONE remaining value in the push-ecx slot before the selection branch, edi=len). newRem is first assigned curRem-avail in the copy loop before any read, so dropping the entry copy removes the duplicate claimant that can take ebp ahead of offset-lo. */
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
        need +5; plain rem homes in esi through the walk
@@ -2006,13 +2005,21 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            orig. Node still not advanced when
            newRem<0, advanced when newRem==0. */
         dest2 += n;
-        newRem = curRem - avail;
-        remaining = newRem;
+        /* R75W28: newRem eliminated -- orig has ONE
+           remaining value: edi homed [esp+0x10],
+           sub edi,edx, stored back, js on the sub
+           flags, test edi,edi at the bottom. The
+           newRem+remaining pair (born R52 under
+           volatile remaining, since dropped) is a
+           second claimant/home the orig never pays;
+           R74 only made it unborn. curRem cache for
+           the ternary kept. */
+        remaining = curRem - avail;
         rem = 0;
-        if (newRem < 0)
+        if (remaining < 0)
             break;
         node = node->m_0;
-    } while (node && newRem > 0);
+    } while (node && remaining > 0);
     p->m_20 = node;
     *(__int64 *)&p->m_18 = offset + len; /* B20R31 */
     return 0;

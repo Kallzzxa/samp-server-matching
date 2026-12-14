@@ -1948,8 +1948,18 @@ int Func0047D7A0(void *amx,
        the pool test as orig. Pool claimant stays after bs. */
     register const CParams0047D7A0 *p = params;
     CBit0047D7A0 bs;
-    register CPool0047D7A0 *pool;
-    pool = g_p0047D7A0_004FC438->m_8;
+    /* B20R75: pool as register const-pointer initialized
+       in its declaration after bs (uninit-decl + assign
+       since B20R46/R47: push esi shrink-wrapped past
+       lea ecx,bs at +0x1c, orig push ebx/push esi/lea
+       ecx,[esp+0xc]/ctor, ebx=pool after ctor, esi=params
+       only after pool je). A const-initialized pool
+       claimant born after the ctor mirrors orig ebx
+       lifetime exactly (loaded once, never reassigned)
+       and may claim both callee-saved saves in the
+       prologue while the esi load sinks past pool test. */
+    register CPool0047D7A0 * const pool =
+        g_p0047D7A0_004FC438->m_8;
     if (pool) {
         /* B20R57: direct pool subscript + explicit bounds test,
            Is()/At() helpers dropped (R56 register-const p before
@@ -2907,8 +2917,17 @@ struct CUnk0048966F {
 // orig 2-byte mov edi,edi pad (+1 net).
 // COORDINATOR row:
 // samp-server,0x0048966f,?Func0048966F@@YIHPAUCUnk0048966F@@PAUCPool0048966F@@@Z,src/smallfuncs33.cpp,
-int __fastcall Func0048966F(CUnk0048966F *self,
-                            CPool0048966F *pool)
+/* B20R75: register hints on both __fastcall params
+   (obj 95 vs orig 96, only delta loop-head pad orig
+   mov edi,edi head +0x11 vs obj nop head +0x10;
+   register i/highest/present/e/idx/state, ushort i,
+   switch, guard, goto all 95, register on the ecx/edx
+   params themselves untried). Formalising self/pool
+   as register claimants may shift allocator priority
+   for the ebx/esi/edi saves and the loop-head
+   alignment onto the 2-byte pad (+1). Mangling same. */
+int __fastcall Func0048966F(register CUnk0048966F *self,
+                            register CPool0048966F *pool)
 {
     // B18R4: guarded do-while (for form R3 obj 95 vs
     // orig 96). Orig edi=highest / xor esi / test edi
@@ -3334,8 +3353,23 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        is no named local -- removing the self claimant may
        drop this below slot in allocation priority, seating
        slot=esi, this=edi. */
-    if ((unsigned short)model >= 0x3e8 &&
-        (unsigned short)model <= 0x4a9) {
+    /* B20R75: full guard-clause flattening on the current
+       minimal claimant set (register model, int idx,
+       register slot, direct this, no m/self; nested-positive
+       guard + nested c tests through R74: size exact 261,
+       only this=esi/slot=edi swapped vs orig this=edi/
+       slot=esi, push edi/mov edi,ecx between the bx
+       compares, push esi/lea esi,[ecx+edi+0xb7]). Early
+       return was only tried for the range guard in the old
+       claimant-zoo shape (B20R11F, body in a plain block);
+       flattening all three exits to guard clauses mirrors
+       orig branch layout exactly (jc/ja to epilogue before
+       esi is pushed, jz/jnz to pop esi) and changes block
+       ordering/live ranges, which may recolor this=edi,
+       slot=esi. Branch polarities and semantics identical. */
+    if ((unsigned short)model < 0x3e8 ||
+        (unsigned short)model > 0x4a9)
+        return;
         /* B20R37: self/slot/idx claimant zoo dropped, plain
            slot pointer + direct this (register self ref +
            register volatile slot ref + register uchar idx +
@@ -3449,8 +3483,10 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            two separate exit branches). Nested ifs mirror the
            two orig branches and may recolor this=edi/slot=esi;
            flat-&& was the only c-test shape in plain body. */
-        if (*slot) {
-        if (*slot - 1 == idx) {  /* B20R44: direct *slot tests, see above */
+        if (!*slot)
+            return;
+        if (*slot - 1 != idx)  /* B20R75: guard clause, see above */
+            return;
             CBit0048A230 bs;
             unsigned short w = m_64;  /* B20R73 */
             bs.Method0044DF40((char *)&w, 16, 1);
@@ -3460,9 +3496,6 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
             g_pNetGame0048A230->Send00493B20(
                 g_sz0048A230, &bs, m_64, a1, 2);  /* B20R73 */
             *slot = 0;  /* B20R41: pointer slot, see above */
-        }
-        }
-    }
 }
 
 // ---- 0x0048a7c0 (orig: eax=alloc, esi=s; static register-arg) ----

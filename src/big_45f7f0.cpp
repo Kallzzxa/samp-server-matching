@@ -562,7 +562,20 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             return false;
         }
     }
-    m_3c8 += (__int64)(length << 3);
+    /* R75 w04: bits-received as length * 8 (obj 2614 vs
+       orig 2613, +1). Orig computes the two bit stats
+       differently: decrypt-fail bitsRejected via
+       shl eax,3 (0x45f8a6, length dead in eax) but
+       bitsReceived via lea eax,[ecx*8] (0x45f8e1, ecx
+       kept live for the BitStream length push). Source
+       wrote length << 3 at both sites, inviting the
+       shl form (plus a mov to preserve ecx) on the
+       success path too. Writing * 8 here mirrors the
+       orig lea encoding/schedule; the fail site keeps
+       << 3. Value identical for all length, slots/EH
+       untouched. Risk inert if VC already strength-
+       reduces << 3 to the lea under ecx liveness. */
+    m_3c8 += (__int64)(length * 8);
     m_3c0++;
 
     CBit0045F7F0 bs((char *)data, (unsigned int)length, 0);

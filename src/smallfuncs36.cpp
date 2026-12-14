@@ -1586,6 +1586,25 @@ static __forceinline void Init974D(void *est, void *volatile &result,
 /* B20R50: revert B20R48 optimize("g",off) (obj 582 vs orig 452, seh-tail reloc crosses boundary) and scope optimize("y",off) instead. y-on is inherited from line 967 and was never turned off for this function; orig prolog 0x4a974d push 0x40/push table/call SEH-prolog then mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx / and dword [ebp-0x48],0 -- a full ebp frame with ebp-based locals throughout incl. funclets, while obj rotates edi/esi loads ahead of mov ebx,ecx at +0xd. Frame-pointer-omission off changes the allocator/scheduler environment (ebp reserved) without touching EH shape, slots, or mangling; a/w/t/g-off, barrier, volatile/register hints and forceinline axes all inert or regressed. Restored after the function. */
 /* B20R53: drop the B20R50 optimize("y",off) layer, restoring inherited y-on for Func004A974D. y-off was inert in R50 and was kept through R51 (noinline drop) and R52 (flag=(int)result&0 dependency), both inert at the same +0xd rotation: obj mov edi,[ebp+0xc] / mov esi,[ebp+8] ahead of orig mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx / and dword [ebp-0x48],0 (asm func_004a974d.s, 452B). y-on was the environment for the pre-R50 rounds, but y-on + plain static form (R51) + flag dependency on the ebx-held result (R52) was never compiled in combination; authentic CRT frame.cpp built with /Oy (EH forces the ebp frame regardless), so the y-off layer is the last artificial scheduler constraint that may let the edi/esi homing loads hoist above the ebx claim. EH shape/slots/mangling unchanged; the existing y-on restore after the function stays. */
 #pragma optimize("y", on)
+/* B20R75: optimize("x",on) scoped to Func004A974D.
+   R74 shadow-order swap inert: obj still exact-size
+   452, first diff +0xd, obj mov edi,[ebp+0xc] /
+   mov esi,[ebp+8] ahead of orig mov ebx,ecx /
+   mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov
+   [ebp-0x20],ebx / and dword [ebp-0x48],0 (asm
+   func_004a974d.s). Every source-level sequencing
+   axis is closed (barrier, volatile params/result/
+   flag, register hints, comma chain, slot-order and
+   initializer locals, flag dependency, forceinline
+   boundary, shadow locals, optimize a/w/t/g/y).
+   The remaining diff is a pure scheduler tie-break
+   among three independent register claims, and "x"
+   (Pentium Pro scheduling model, /G6-equivalent) is
+   the one scheduler lever never scoped to this
+   function; per-unit /G7 already flipped 0x40fda0
+   in this project. EH shape/slots/mangling/values
+   unchanged; x restored off after the function. */
+#pragma optimize("x", on)
 /* B20R51: drop __declspec(noinline) (R50 y-off inert, same
    +0xd rotation: obj mov edi,[ebp+0xc] / mov esi,[ebp+8]
    ahead of orig mov ebx,ecx / mov edi,[ebp+0xc] /
@@ -2055,6 +2074,7 @@ static void *Func004A974D(
     return result;
 }
 #pragma optimize("y", on) /* B20R50: restore inherited y-on */
+#pragma optimize("x", off) /* B20R75: restore x-off */
 #pragma optimize("a", on)
 
 // ---- 0x004a98a2 (__finally funclet of CallCatchBlock) ----

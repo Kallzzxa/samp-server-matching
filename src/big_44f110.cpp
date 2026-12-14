@@ -222,7 +222,23 @@ struct RakNetStatistics {
        +0x380. */
     const int messagesInInternalOutputQueue;        // 0x108
     char _pad10c[4];                                // 0x10c
-    double bitsPerSecondOverLastSecond;             // 0x110
+    /* R75W01: const on bitsPerSecondOverLastSecond.
+       Asm: sole cluster +0x380 orig mov edi,[esi+0x108]
+       (queue load) BEFORE mov [esp+0x78],ecx
+       (reliableMessageDataBitsResent low spill), then
+       received-kbits fmul 0.001; obj spill first, queue
+       load one slot late (B20R74 cast-outside identity
+       add inert). Const was dosed on fields 0x90/0xc0/
+       0xe0/0xe8/0x108 and on every FP local incl.
+       instKbits, but never on this field, whose
+       fld [esi+0x110]/fmul/fstp [esp] tree is the last
+       FP tree the queue value is held in edi across
+       before push edi. Qualifier flags are proven
+       scheduler tie-break input at this slot (B18R14).
+       Read-only in TU (medium + high reads); loads,
+       fmul and vararg slots bit-identical, size should
+       stay 2341. Risk: flag canonicalizes. */
+    const double bitsPerSecondOverLastSecond;       // 0x110
     unsigned int connectionStartTime;               // 0x118
 
     static void StatisticsToString(RakNetStatistics *s, char *buffer,

@@ -1850,7 +1850,26 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                                                     EU(p, 0x58))) *
                                                       2)) +
                         EU(p, 0x376b4 + (posState * 0x110 + repLen) * 4) + /* B20R5 */
-                        priceRep;
+                        /* B20R75: single volatile read of priceRep
+                           at the rep+lit price2 derivation (obj
+                           4545 vs orig 4548, -3, /Ob1; R74 i read
+                           last dose). Asm: priceRep is slot-
+                           resident at [esp+0x50] -- stored
+                           0x48d2d4 after the GetRepPrice add,
+                           consumed from EAX in the len loop, then
+                           reloaded 0x48d408 mov edx,[esp+0x54]
+                           (call arg push pending) / add eax,edx
+                           0x48d40e after GetMatchedLiteralPrice,
+                           not carried in a callee-saved register
+                           across that call. priceRep was never
+                           volatile-dosed (R46 dosed repMatchPrice
+                           at the initial-rep site, explicitly
+                           leaving this site plain). One volatile
+                           read here forces the slot home + reload,
+                           expected +3..+5 bracketing 4548; the
+                           len-loop mention stays plain.
+                           Semantics identical. */
+                        *(volatile unsigned int *)&priceRep;
                     stateNext = g_004BF13C[stateNext];
                     {
                         unsigned int posStateNext =

@@ -61577,8 +61577,8 @@ case OP_OpenWrite: {
     }
   }
 #ifdef SQ_DOSE_VDBEEXEC /* only unit 0x0043b030: pKI decl before nf, enc before nf (orig order), p seat EAX */
-  { KeyInfo *pKI = 0; int nf = 0; if( pOp->p4type==P4_KEYINFO ){ pKI = pOp->p4.pKeyInfo; u.aw.pKeyInfo = pKI;
-    u.aw.pKeyInfo->enc = ENC(p->db); nf = pKI->nField+1; }else if( pOp->p4type==P4_INT32 ) nf = pOp->p4.i; u.aw.nField = nf; }
+  if( pOp->p4type==P4_KEYINFO ){ u.aw.pKeyInfo = pOp->p4.pKeyInfo; u.aw.pKeyInfo->enc = ENC(p->db);
+    u.aw.nField = u.aw.pKeyInfo->nField+1; }else if( pOp->p4type==P4_INT32 ) u.aw.nField = pOp->p4.i;
 #else
   { int nf = 0; if( pOp->p4type==P4_KEYINFO ){ { KeyInfo *pKI = pOp->p4.pKeyInfo; u.aw.pKeyInfo = pKI;
     nf = pKI->nField+1; } u.aw.pKeyInfo->enc = ENC(p->db); }else if( pOp->p4type==P4_INT32 ){

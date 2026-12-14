@@ -258,8 +258,25 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        and denies a fourth callee-saved zero. R35 tried
        this local pre-volatile-pointee/plain-else/goto;
        never combined with R47. */
-    FARPROC (WINAPI *pfnGetProcAddress)(HMODULE, LPCSTR) =
-        GetProcAddress;
+    /* B20R75: direct GetProcAddress calls, named
+       pfnGetProcAddress local dropped (exact-size
+       shape, first diff +0xcf: orig mov edx,[esi]
+       hModule reload for AmxLoad, obj mov ecx,[esi]).
+       Orig is plain source: LoadLibrary/FreeLibrary
+       are direct IAT calls and edi is VC's own hoist
+       of the GetProcAddress IAT pointer (push edi /
+       mov edi,[0x4b20ac] / call edi x6). The named
+       local (R48/R49, added when obj was 341-342 and
+       a zero register had to be denied) is an extra
+       artificial live range perturbing caller-saved
+       coloring downstream -- Supports/AmxLoad reloads
+       seat edx in orig, Unload/ProcessTick ecx,
+       AmxUnload eax. Now the (void)memset ctor (R57)
+       and volatile else stores (R54) pin the size and
+       no-ebx shape, so direct calls should keep the
+       edi hoist and restore orig coloring. Direct
+       calls were last tried in the 345-353B shapes,
+       never in the current exact-size shape. */
     /* B20R37: orig edi GPA pointer has no stack home
        (push edi / mov edi,[0x4b20ac] / call edi x5) and
        the only frame slot is the pushed-ecx home of
@@ -273,7 +290,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        condition (test eax / mov [esi],eax / jnz), memset
        imm0 else stores and duplicated Load-fail cleanup. */
     pPluginData->Load =
-        (Load_t)pfnGetProcAddress(pPluginData->hModule, "Load");
+        (Load_t)GetProcAddress(pPluginData->hModule, "Load");
     /* B20R39: orig reloads hModule from [esi] at
        every GetProcAddress after the first (mov
        ecx,[esi]/push ecx, mov edx,[esi]/push edx,
@@ -296,7 +313,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        [esi] into ecx/edx/eax per call, single frame slot;
        five distinct R41 temps dropped obj 345->341). */
     pPluginData->Unload =
-        (Unload_t)pfnGetProcAddress(pPluginData->hModule, "Unload");
+        (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
     /* B20R38: orig never reloads Supports from
        [esi+0x10]: GPA result stays in eax across
        mov ecx,[esi+8] / test ecx / test eax /
@@ -311,7 +328,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        both values live in eax as in orig instead of
        member re-reads reseating registers. */
     Supports_t pfnSupports =
-        (Supports_t)pfnGetProcAddress(pPluginData->hModule, "Supports");
+        (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
     pPluginData->Supports = pfnSupports;
     /* B20R43: orig block layout is goto-cleanup shaped,
        not nested-else (obj 341 vs orig 360, R42 polarity
@@ -413,8 +430,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                assign (orig eax->[esi+0x18] store) is the
                untried combination. Semantics identical. */
             HMODULE hAmxModule = pPluginData->hModule;
-            pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(hAmxModule, "AmxLoad");
-            pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(pPluginData->hModule, "AmxUnload");
+            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(hAmxModule, "AmxLoad");
+            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig
                0x46a6ba/0x46a6c1/0x46a6e0: imm mov dword
@@ -432,7 +449,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         }
         if (pPluginData->dwSupportFlags &
             SUPPORTS_PROCESS_TICK) {
-            pPluginData->ProcessTick = (ProcessTick_t)pfnGetProcAddress(pPluginData->hModule, "ProcessTick");
+            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
             *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL; /* B20R54: imm mov [esi+0x14],0 as orig */
         }

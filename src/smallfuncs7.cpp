@@ -1505,8 +1505,8 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        value stores late, after the &result push as orig;
        named default+field-assign untried in the current
        volatile aa/bb/cc+m_ff/m_103/m_107 set. */
+    CPair00482F40 result; /* B20R75: result declared before value. Orig lea ecx,[esp+8]/push ecx (&value, low slot), zero stores, eax=m_c, lea edx,[esp+0x14]/push edx (&result sret, slot 8 bytes above value), value stores [esp+0x10]/[esp+0x14]: result occupies the higher/earlier local slot, value the lower -- as if result is the named local and value a later temp. R74 value-then-result declaration allocates value to the higher slot, swapping both lea displacements. Declaring result first should seat result high/value low as orig; both still default-declared here, assignment at call elides into sret. Same values/order. */
     CPair00482F40 value;
-    CPair00482F40 result; /* B20R74: result default-declared beside value (orig frame sub esp,0x10 reserves both pair slots up front, lea/push &value then lea/push &result sret; copy-init result born at the call in R73 shape may swap slot order/scheduling -- both slots frame-resident from here, assignment at call elides into sret). Same values/order. */
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
@@ -2226,7 +2226,7 @@ CUnk00453A50::Helper(CId00453A50 id, int a, int b)
     return Helper00453A50Sink(this, id.m_0, id.m_w4, a, b);
 }
 
-void *CUnk00453A50::Wrap(int a, unsigned short b) /* B20R4: see decl */
+void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R75: register on the DEFINITION parameter (B20R4 put it only on the declaration at the struct, which has no codegen effect; every round since ran with a plain param). Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late; obj preloads eax=a/dx=b ahead of the pushes. A register claim on a in the definition should seat a in EDX, freeing EAX for the esp temp and delaying the b reload past the pushes. Mangling HG unchanged. */
 {
     // Orig: id temp at esp (mov eax,esp), no EBP frame, loop
     // walks items in ECX with w in DX, best in ESI, result in

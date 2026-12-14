@@ -1491,10 +1491,10 @@ int Func00481BE0(void *amx, int *params)
 // No cascade risk from the pragma revert: this
 // function was alone in the optimize("s") region.
 struct CUnk00496C30 {
-    int Wrap(char &dst, int unused, char *src); /* B20R54: dst is char& per symbol RAD (orig loads dst ptr from arg slot both paths: mov esi,[esp+0x10] / mov ecx,[esp+0xc]); every prior dose kept char*volatile dst and SIB stayed [esi+eax] vs orig [eax+esi] at +0x3f, obj 94 vs 93. Address-of-reference provenance for d below aims to seat j=eax as SIB base. */
+    int Wrap(char *volatile dst, int unused, char *src); /* R75W26: RAD = char*volatile (R=volatile pointer), not char& (AAD); R54/R74 char& broke the units-row symbol. Restored. */
 };
 
-int CUnk00496C30::Wrap(char &dst, int unused, char *src)
+int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
 {
     // B18R2: out-of-line member definition (units row
     // ?Func00496C30@@YGXPADH0@Z ->
@@ -1890,7 +1890,7 @@ int CUnk00496C30::Wrap(char &dst, int unused, char *src)
         // [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx])
         // -- reverted to a plain char *d assigned in both
         // arms, new axis is the reversed subscript below.
-        int d;
+        register int d; /* R75W26: register hint on d (only s/j ever hinted); raising dst-copy claimant priority aims to flip SIB base/index to orig [eax+esi]/[eax+ecx], same size/homes. */
         enum E00496C30 { E00496C30_0 }; /* B20R50: enum type for j subscript below */
         /* B20R41: stores via incremented out-pointer o (union-provenance
            d B20R40 and every subscript/int/helper addressing node inert
@@ -1917,7 +1917,7 @@ int CUnk00496C30::Wrap(char &dst, int unused, char *src)
         /* B20R40: d loaded via union char* member (signed j B20R39 inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats subscript i; every form kept d pointer-derived from dst, so VC7.1 canonicalised d as base. Routing dst through union storage (u.cp=dst; d=u.i in both arms, next patches) breaks pointer provenance: d becomes a plain int and subscript j should seat as base, dst index esi/ecx, same size/homes. */
         /* B20R45: union provenance dropped (B20R40 inert for SIB, and with o-pointer stores B20R41-R44 obj 94 push esi first vs orig push ebx; orig has no frame/local storage -- dst loaded straight from arg slot mov esi,[esp+0x10] non-empty / mov ecx,[esp+0xc] empty). Direct int cast in both arms below removes the union claimant. */
         if (i != len) {
-            d = (int)&dst; /* B20R54: address of char& dst, orig mov esi,[esp+0x10] */
+            d = (int)dst; /* R75W26: volatile dst reload, orig mov esi,[esp+0x10] */
             /* B20R53: o induction pointer dropped (R52 obj 1B short: jz disp +0x23 obj 2b vs orig 2c, SIB still [esi+eax]); direct dst load in esi as orig mov esi,[esp+0x10] */
             /* B20R47: natural for-loop instead of hand-rotated goto loop (R46 post-inc subscript in goto form obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; every addressing node/helper/o-pointer form inert or worse). Orig is a rotated natural loop: 7-byte lea esp,[esp] pad at 16-aligned head 0x60, bottom inc edx/cmp edx,edi/jne, j=eax induction value seated as SIB base with dst=esi index. A compiler-rotated for loop gives VC7.1 induction-variable recognition for i/j that the goto form bypasses, aiming to seat j as base and drop the extra byte. i/j zeroing and arm structure unchanged. */
             for (; i != len; ++i) {
@@ -2039,7 +2039,7 @@ int CUnk00496C30::Wrap(char &dst, int unused, char *src)
             ((char *)d)[j] = 0; /* B20R54: direct subscript terminator (R53 memset form obj 94 vs orig 93); orig c6 04 30 00 mov [eax+esi],0 */
             return (int)j;
         } else {
-            d = (int)&dst; /* B20R74: address of char& dst in empty arm too (R54 made dst char& and fixed only the non-empty arm; (int)dst here loads the first byte, orig empty path mov ecx,[esp+0xc] / mov [eax+ecx],0 loads the dst pointer itself). Same memset terminator below. */
+            d = (int)dst; /* R75W26: volatile dst reload, orig mov ecx,[esp+0xc] */
             memset((char *)(j + d), 0, 1); /* B20R48: memset intrinsic empty terminator, orig mov [eax+ecx],0 with j=eax base, dst=ecx index */
             return (int)j;
         }

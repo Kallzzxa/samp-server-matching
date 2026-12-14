@@ -185,6 +185,18 @@ int Func00479F10(void *amx, int *params)
     if (!g_004FC444) {
         return 0;
     }
+    /* B20R75: asm evidence: orig GetAddr loads
+       ecx=[edi+8] addr, edx=amx, lea eax=&dest,
+       push eax/ecx/edx; obj rotated edx/eax/ecx
+       with dest declared before the g guard (R38)
+       and inside the elem block after elem (R50),
+       plus reverse wrappers (R73/R74). Untried
+       position: dest declared after the g guard
+       but before the elem condition, so the dest
+       claimant is seeded before elem and &dest
+       takes the first allocator seat (eax), addr
+       ecx, amx edx as orig. Semantics identical. */
+    int *dest;
     /* B20R22: register elem claimant, plain len
        (obj 97 vs orig 95, orig push edi at +0x10
        where obj has a mov).  Prior register hints
@@ -296,7 +308,6 @@ int Func00479F10(void *amx, int *params)
            the reload claimant, reseeding allocator
            order; lea/reload bytes unchanged, direct
            Helper call restored. Semantics identical. */
-        int *dest;
         /* B20R59: asm evidence: orig GetAddr loads
            ecx=[edi+8] addr, edx=amx, lea eax=&dest,
            push eax/ecx/edx; obj rotated edx/eax/ecx
@@ -428,6 +439,18 @@ int Func00479F70(void *amx, int *params)
     if (!g_004FC444) {
         return 0;
     }
+    /* B20R75: asm evidence: orig GetAddr loads
+       ecx=[edi+8] addr, edx=amx, lea eax=&dest,
+       push eax/ecx/edx; obj rotated edx/eax/ecx
+       with dest declared before the g guard (R38)
+       and inside the elem block after elem (R50),
+       plus reverse wrappers (R73/R74). Untried
+       position: dest declared after the g guard
+       but before the elem condition, so the dest
+       claimant is seeded before elem and &dest
+       takes the first allocator seat (eax), addr
+       ecx, amx edx as orig. Semantics identical. */
+    int *dest;
     /* B20R39: exact twin of Func00479F10: orig
        edi=params, esi=elem, GetAddr ecx=params[2]/
        edx=amx/eax=&dest; obj rotated edx/eax/ecx.
@@ -492,7 +515,6 @@ int Func00479F70(void *amx, int *params)
            member, &dest.p member-address claimant,
            dest.p reload claimant, direct Helper
            call. Semantics identical. */
-        int *dest;
         /* B20R59: exact twin of Func00479F10: orig
            GetAddr loads ecx=[edi+8] addr, edx=amx,
            lea eax=&dest, push eax/ecx/edx, name add
@@ -607,13 +629,17 @@ int Func0047A120(void *amx, int *params)
        dl byte, cx reload) but the Write value is a
        member-access claimant, not a cast, and the
        genuine template Write temp copy is restored. */
-    struct PVW49 {
-        int _0;
-        unsigned short id;
-        unsigned short _pad;
-        int interior;
-    };
-    PVW49 *pv = (PVW49 *)params;
+    /* B20R75: drop the R54 pv struct view, plain
+       params casts as in matched sibling 0x47d9d0
+       (pool eax=g/ecx=[eax+0xc] before sub esp,
+       cmp ax,2000 jae, movzx edx,ax slot eax,
+       Write xor eax/mov ax,[esi+4], Send xor ecx/
+       mov cx,[esi+4] with ecx=[g] reload after the
+       id push). Casts were only paired with
+       template Write (R48) / WriteW49 alone (R50);
+       casts + R73 WriteW49/Write8W49 parameter
+       homes + veh assignment + direct g derefs is
+       untried. Semantics identical. */
     /* B20R74: no pool local, direct g->m_c slot access
        with R73 Write homes (pool local dates R48
        skeleton). Orig mov eax,ds:g / mov ecx,[eax+0xc]
@@ -622,9 +648,10 @@ int Func0047A120(void *amx, int *params)
        global deref seats g in eax (moffs) and pool
        ecx as orig. Semantics identical. */
     CVehicleW49 *veh;
-    if (pv->id < 2000 &&
-        (veh = g_004FC438->m_c->m_3f54[pv->id])) {
-        veh->m_a2 = pv->interior;
+    if ((unsigned short)params[1] < 2000 &&
+        (veh = g_004FC438->m_c->m_3f54[
+             (unsigned short)params[1]])) {
+        veh->m_a2 = params[2];
         CBitW49 bs;
         /* B20R56: asm evidence: orig xor eax,eax /
            mov ax,[esi+4] Write value in eax, push
@@ -691,10 +718,10 @@ int Func0047A120(void *amx, int *params)
            skeleton, never paired with a Write8 home
            on the pv/veh skeleton, and the comma
            into Send is dropped as in the twins. */
-        bs.WriteW49(pv->id);
-        bs.Write8W49((unsigned char)pv->interior);
+        bs.WriteW49((unsigned short)params[1]);
+        bs.Write8W49((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
-                                 pv->id,
+                                 (unsigned short)params[1],
                                  0xffff, 2);
         return 1;
     }

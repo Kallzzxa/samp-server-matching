@@ -1428,9 +1428,23 @@ void Func0049CEA0(CPacket46 *packet)
        slot can share the dead version/challenge
        region as orig's alive-flag slot does. */
     volatile int findResult; /* B20R39: no init */
+    /* R75: nameLen bounds as a plain byte copy loaded
+       at the bounds test.  Orig reloads the byte slot
+       once for both bounds (mov al,[esp+0x1e] /
+       cmp al,3 / jc / cmp al,0x14 / ja at 0x49d236),
+       separate from the movzx reloads for the
+       ReadCompressed arg, NUL store and strlen
+       compare.  Comparing the volatile member
+       directly promotes each read to int (movzx +
+       cmp eax,imm, two slot loads); one volatile
+       read into a plain unsigned char copy used for
+       both bounds is the orig byte-compare shape,
+       same lever as the gpciLenCopy dose (B20R74). */
+    unsigned char nameLenByte;
     if ((int)strlen(name) != small.nameLen ||
         Helper00468EE0_46(name) != 0 ||
-        small.nameLen < 3 || small.nameLen > 0x14 ||
+        (nameLenByte = small.nameLen) < 3 ||
+        nameLenByte > 0x14 ||
         (findResult = pool->FindByName46(name)) != 0) { // B20R5
         // B20R10F: duplicated reject WriteBits tail for
         // the name arm only (obj 1626 vs orig 1646).
@@ -2435,13 +2449,24 @@ int Func0049E480(unsigned int ip,
                           Helper004B2258_46(ipCopy));
 
     switch (dataCopy[10]) {
-    case 'p':
-        if (Helper0049E2A0_46(ipCopy))
+    case 'p': {
+        /* R75: sendto flags = throttle result.  Orig
+           pushes eax (the known-zero Helper0049E2A0
+           return) as the flags argument at 0x49e54a,
+           not a literal 0: push 0x10 / push addr /
+           push eax / mov eax,sock / push edi / push
+           ebx / push eax.  A named result live across
+           the len check is the source shape that
+           keeps that zero in eax for the push. */
+        int throttled = Helper0049E2A0_46(ipCopy);
+        if (throttled)
             return 1;
         if (lenCopy != 15)
             return 1;
-        Helper004B2264_46(sock, dataCopy, lenCopy, 0, &g_0051C190_46, 16);
+        Helper004B2264_46(sock, dataCopy, lenCopy, throttled,
+                          &g_0051C190_46, 16);
         return 1;
+    }
 
     case 'i': {
         if (!g_004FC43C_46->GetBool46("query"))

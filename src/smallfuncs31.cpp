@@ -1355,7 +1355,22 @@ void CUnk0045D840::Wrap()
                 e = (CElem0045D840 *)q.m_0[head - 1];
             }
         }
-        if (!e->m_0) {
+        /* B20R75: inner loop as guarded do-while, cap/head
+           reload only on the entered path (obj below orig
+           251 in fused form; plain for R56 reloads even on
+           the zero-count path). Orig: edx=e->m_4 / xor
+           edi,edi / inc edx / test edx,edx / jle Release,
+           body lea ebx,[esi+0xd0] walk, bottom cmp edi,
+           [esi+4]+1 / jl, exit falls into mov ebp,[q.m_c] /
+           mov ebx,[q.m_4] reload, then Release. The
+           zero-count arm jumps straight to Release with no
+           reload block. Guarding on e->m_4+1>0 with a
+           do-while puts the reload on the loop-exit
+           fallthrough only, mirroring orig block layout.
+           Semantics identical: skipped reload would copy
+           q.m_c/q.m_4 over cap/head values already equal
+           to them (no pushes happened). */
+        if (!e->m_0 && e->m_4 + 1 > 0) {
             /* B20R56: plain for rotation, explicit guard
                dropped (obj 245 vs orig 251; R54 guard+for
                and R55 pointer-arith inert). Orig inner is
@@ -1385,10 +1400,12 @@ void CUnk0045D840::Wrap()
                distinct ebx claimant orig shows.
                Semantics identical. */
             register void **pp = e->m_d0;
-            for (i = 0; i < e->m_4 + 1; i++) {
+            i = 0;
+            do {
                 q.Method0044E2A0(pp);
                 pp++;
-            }
+                i++;
+            } while (i < e->m_4 + 1);
             cap = q.m_c;
             head = q.m_4;
         }
@@ -2176,7 +2193,6 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        (ebx=dst, ebp=out, esi=pad, edi=src); a plain
        local live across that call spills the same way
        without volatile reloads.  Semantics identical. */
-    unsigned char hdr;
     ctx.m_8 = i;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
@@ -2206,7 +2222,20 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
             i += 8;
         } while (i < len);
     }
-    hdr = dst[0];
+    /* B20R75: hdr born at its assignment after the loop
+       (obj below orig 254; early hdr declaration R54-R74
+       in every guard form). Orig hdr homes in the reused
+       src parameter slot across the ctx call -- mov
+       [esp+0x20],al store, cmp cl,byte ptr [esp+0x20]
+       after -- because src itself lives in edi and all
+       four callee-saved regs are taken (ebx=dst, ebp=out,
+       esi=pad, edi=src), frame sub esp,0xc with only ctx
+       as a true local. An early hdr declaration claims
+       its own frame slot at entry, distorting slot order
+       and the claimant rotation; birthing hdr here, live
+       only across the ctx call, lets it spill into the
+       dead src slot as orig. Semantics identical. */
+    unsigned char hdr = dst[0];
     /* B20R55: separate unsigned char pad local born
        after the loop, succeeding i (obj 250 vs orig
        254; plain-body/outLen R54 restored the 250

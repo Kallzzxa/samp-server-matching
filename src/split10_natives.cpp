@@ -347,9 +347,11 @@ int Func00471C40(void * const amx, int *params)
     /* B20R29: lg via a derived struct (obj 129 vs orig 130, -1 = orig push ecx len slot; plain/volatile/array/SLen/functor/named-ctor-object len homes B19R10-B20R28 all slot-shared dead amx [ebp+8]). Inheritance layout never tried: lg is now a derived-class object whose ctor chain (derived + base SLenGet) is sequenced at the first declaration, and len binds to the inherited member lg.l at offset 0, so accesses encode identically. The base-subobject construction node may make VC7.1 home lg in its own [ebp-4] frame slot (push ecx at entry, lea eax,[ebp-4] for &len) instead of reusing the dead amx parameter slot, exactly +1 -> 130. Empty ctors emit no store; body/temps/tail unchanged, twin untouched. */
     struct SOuter00471C40 : SLenGet00471C40 { SOuter00471C40() {} };
     char *str;
+    int len;
     void *a = amx;
     register int *p = params;
     int addr = p[2];
+    int *cptr;
     /* R33: authentic amx_StrParam macro shape --
        do { cell *amx_cstr_; int amx_length_; ... }
        while (0) with cptr/len declared inside the
@@ -383,22 +385,33 @@ int Func00471C40(void * const amx, int *params)
        &params here mirrors the authentic amx_StrParam
        macro (cell *amx_cstr_ written over params)
        under the current a/p/addr temps. Same values. */
-    do {
-        int len;
-        Helper00403100(a, addr, (int *)&params);
-        Helper004031D0(params[0], &len);
-        if (len > 0) {
-            int n = len + 1;
-            str = (char *)_alloca(n);
-            if (str) {
-                Helper00403350(str, params[0], 0, n);
-            } else {
-                str = g_buf00471C40;
-            }
+    /* R75: exact matched-twin 0x004774c0 shape (str;len;
+       a/p/addr temps; cptr local; nested if/else) with
+       the R34 const amx retained.  Twin-copy plain-amx
+       form was obj 127 vs orig 130 (len shared dead amx
+       slot [ebp+8], dropping push ecx len slot + lea
+       esp,[ebp-0x10]/mov esp,ebp epilogue); the R33
+       do-block + R74 &params stacking never matched.
+       Const amx home is read-only, so len cannot
+       coalesce into [ebp+8] and must claim [ebp-4]
+       (push ecx at +0x3, lea eax,[ebp-4]), while cptr
+       shares the dead params slot exactly as in the
+       matched twin (orig lea eax,[ebp+0xc], mov
+       ecx/edx,[ebp+0xc] reloads, ebx=p for tail
+       [ebx+4]).  Twin below untouched. */
+    Helper00403100(a, addr, (int *)&cptr);
+    Helper004031D0((int)cptr, &len);
+    if (len > 0) {
+        int n = len + 1;
+        str = (char *)_alloca(n);
+        if (str) {
+            Helper00403350(str, (int)cptr, 0, n);
         } else {
             str = g_buf00471C40;
         }
-    } while (0);
+    } else {
+        str = g_buf00471C40;
+    }
     /* B20R16: comma use of the a copy in the tail str
        argument, return ternary dropped (obj 129 vs orig
        130; SLen aggregate B20R12, decl placement B20R15

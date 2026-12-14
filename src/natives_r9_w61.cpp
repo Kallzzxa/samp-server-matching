@@ -130,7 +130,7 @@ extern char g_sz004BE9A8[];
 extern char g_sz004BEAFC[];
 
 // 0x00480d70 (PAWN native: RemoveBuildingForPlayer)
-int Func00480D70(void *amx, register int *par) /* B20R74: register par + ternary guard + split sendId combo (register par R51 was flat-&&, plain par R54-R59 ternary sank push esi below pool je, sole diff +0x2d..0x30; asm pool test/push esi/je pop-esi tail/mov esi,par after je). Parameter claimant region from entry should hoist esi save between test and je while ternary keeps par[1] dominated. */ /* B20R56: plain parameter, register hint dropped, ternary+else-if(par) guard kept (asm: pool test/push esi/je pop-esi tail/mov esi,par after je 0x480d9b-a4; register-par R51 kept through ternary R54 still sank push esi below je, sole diff +0x2d..0x30, while matched EditAttachedObject with plain params hoists push esi/push edi between test and je 0x480ef3-f7). Plain-param + ternary/else-if combination untried; register hint may pin claimant allocation late enough to sink its save. */ /* B20R51: register on parameter itself (asm: pool test / push esi / je pop-esi tail / mov esi,params after je 0x480d9b-a4; goto R50 and split decl/assign R49 sank push esi below je, par alias born before guard R46 hoisted mov esi above je). Parameter claimant region starts at entry so the esi save can hoist between pool test and je, while par[1] is first read in the third flat-&& operand after the je, keeping the load dominated. Same axis as FF0 R45. */
+int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check (see below) */
 {
     // B20R10F: guard via __forceinline GetSlotState
     // (proven axis).  Flat inline-cast guard (fix3)
@@ -321,10 +321,28 @@ int Func00480D70(void *amx, register int *par) /* B20R74: register par + ternary
        esi -- should hoist the esi save between pool
        test and je while the par load stays dominated
        by the je. Guard/body otherwise unchanged. */
-    register unsigned short sendId;
     if (!g_004FC438) {
         return 0;
     }
+    /* B20R75: register par declared (uninitialized)
+       AFTER the g early return, assigned only in the
+       ternary taken arm below (asm: g test/je no-pop
+       epilogue 0x480d90-92, pool load/test, push esi
+       BETWEEN test and je 0x480d98-9e to pop-esi tail,
+       mov esi,params only after the je 0x480da4;
+       register-param R51/R74 and pre-guard split-decl
+       R49 sank push esi below the pool je, par born
+       inside pool R48 also sank, par born before guard
+       R46 hoisted the mov above the je, sole diff
+       +0x2d..0x30). Claimant region starting between
+       the g test and the pool test mirrors the orig
+       save placement exactly: esi save must dominate
+       the pool branch (pool/id/slot fails share the
+       pop-esi tail) while the params load stays in
+       the taken arm, dominated by the pool je.
+       Pre-guard sendId claimant and else-if(par) tail
+       dropped; send id back to direct cast. */
+    register int *par;
     /* B20R54: pool/slot as ternary, not flat && (asm:
        g test je no-pop epilogue 0x480d90-92, pool
        load/test, push esi BETWEEN test and je
@@ -339,7 +357,8 @@ int Func00480D70(void *amx, register int *par) /* B20R74: register par + ternary
        while par[1] stays in the taken arm after it.
        Getter/body/send/else-if tail unchanged. */
     if (g_004FC438->m_8 ?
-            g_004FC438->m_8->GetSlotStateW61(par[1])
+            (par = params,
+             g_004FC438->m_8->GetSlotStateW61(par[1]))
                          : 0) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
@@ -404,12 +423,8 @@ int Func00480D70(void *amx, register int *par) /* B20R74: register par + ternary
                    byte and realigning the SEH dtor tail.
                    Same target function, semantics
                    identical. */
-                sendId = (unsigned short)par[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
-                                          sendId, 2);
-    } else if (par) {
-        /* B20R53: empty; par live on guard-fail path
-           (pop-esi tail 0x480eb1) */
+                                          (unsigned short)par[1], 2);
     }
     return 0;
 }
@@ -524,7 +539,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
        it can claim the edi save at 0x48106b and hand the
        register to playerPool, restoring the missing pair
        without displacing esi=i/ebx=par/ebp=highest. */
-    register CActorW61 *actor;
+    CActorW61 *actor; /* B20R75: plain actor, register hint dropped (asm: actor in scratch ecx 0x48104b-54 held across vec stores to Method this-call, push edi between vec stores 0x48106b is the playerPool save hoisted ahead of the call, edi loaded [g+8] after it 0x481087; obj 484 vs orig 486 = one missing push/pop pair, register actor R52 inert in older shape and now saturates claimant priority with register par/playerPool/pp). Plain actor stays in ecx as orig, leaving split-declared register playerPool sole edi claimant so its save lands at 0x48106b and the missing pair returns. Getter/vec/loop unchanged. */
     /* B20R54: guard via GetActorW61 inline getter
        (asm id bound+slot load+null test 0x48103a-54
        as one inlined getter; direct m_1f40 access in

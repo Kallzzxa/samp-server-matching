@@ -949,9 +949,26 @@ void __stdcall ProcessNetworkPacket(
         }
         g_004ED718 = 0;
         g_004ED71C = now;
-        remote =
+        /* B20R75: separate rss local in the cookie branch
+           (obj 2991 vs orig 2989, +2; register-hint axis
+           exhausted R36-R74, all inert). Upstream
+           RakPeer.cpp declares a distinct
+           RemoteSystemStruct *rss here and only fetches
+           the top-level remoteSystem after the cookie
+           block; source merged both into the top-level
+           remote claimant, extending its live range
+           across the whole cookie branch. Orig seats the
+           cookie result in esi (0x456cc1 mov esi,eax,
+           cmp byte [esi+0x748],1, test esi 0x456de7) and
+           re-fetches for Handle at 0x456a87 into esi
+           again -- two short claimant ranges colored the
+           same, not one long one. Splitting rss out
+           mirrors that range shape and targets the 2B
+           pad excess; semantics/EH unchanged (rss dead
+           at the Handle re-fetch). */
+        CRemoteB5 *rss =
             rakPeer->Method00453950(systemAddress, 1, 1);
-        if (remote && remote->m_748 != 1) {
+        if (rss && rss->m_748 != 1) {
             /* B20R49: drop the mode local, compare the member
                direct (obj 2991 vs orig 2989, +2; R48 packet hint
                and R39-R47 register hints all inert, so a
@@ -970,8 +987,8 @@ void __stdcall ProcessNetworkPacket(
                drops one coloring claimant, targeting the 2B
                pad excess. No call between the compares, so
                semantics/EH unchanged. */
-            if (remote->m_cb0 == 8 || remote->m_cb0 == 1 ||
-                remote->m_cb0 == 2) {
+            if (rss->m_cb0 == 8 || rss->m_cb0 == 1 ||
+                rss->m_cb0 == 2) {
                 buffer[0] = 0x1d;
                 buffer[1] = 0;
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
@@ -999,7 +1016,7 @@ void __stdcall ProcessNetworkPacket(
                     return;
                 }
             }
-            if (!remote) {
+            if (!rss) {
                 if (rakPeer->Method00455C60(systemAddress, 6)) {
                     g_004ED724 = ba;
                     g_004ED720 = Func0044E910();

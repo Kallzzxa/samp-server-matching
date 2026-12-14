@@ -360,8 +360,28 @@ int Func0047EDF0(void *amx, register int *params)
            mirrors orig eax load/check interleave. Same
            pool/checks/index. */
         CObjPoolW59 *objPool = net->m_14;
+        /* B20R75: playerid via ushort identity helper.
+           Asm: cmp si,0x3e8 (outer), slot test, di load/
+           cmp, eax=[ecx+0x14], jae, RE-cmp si,0x3e8,
+           index from si -- no params[1] reload anywhere.
+           Obj +1 (293 vs 292) through R74: fresh cast
+           (ushort)params[1] (R33, to defeat cmp CSE)
+           can reload/truncate params[1] (+1) instead of
+           reusing si. Passing the live playerid local
+           through a by-value ushort identity (Id54
+           shape in F7E0) keeps si as the value while
+           the param-home boundary blocks CSE of the
+           getter's cmp si,0x3e8 against the outer cmp.
+           Same id/checks/index. */
+        struct Id75 {
+            static __forceinline unsigned short
+            Id(unsigned short v)
+            {
+                return v;
+            }
+        };
         CObjW59 *obj = objPool->GetPlayer(
-            (unsigned short)params[1], objectid);
+            Id75::Id(playerid), objectid);
         if (obj) {
             /* B20R44: bitfield clone + member Write16.
                Asm: mov al,[ecx+0x96] / test al,1 /
@@ -778,27 +798,24 @@ int Func0047F7E0(void *amx, register int *params)
            order mirrors temp slot and claim order. */
         struct W16H51 {
             static __forceinline char *Write(char *dst,
-                                             unsigned short v)
+                                             int v)
             {
-                /* B20R74: pair-struct store. Asm: xor
-                   eax/mov ax,[esi+4]/mov [temp],eax,
-                   xor edx/mov dx,[esi+8]/mov [temp],edx
-                   -- zero-extended WORD template value.
-                   Obj -4 (477 vs 481): *(uint*)dst=v
-                   widening compiles to movzx reg,word
-                   (2B shorter per write). A {ushort v;
-                   ushort z=0} pair copied as one dword
-                   forces xor+mov16 value formation into
-                   the same fs.f3 temp slot/frame. Same
-                   16 bits/order. */
-                struct Pair74 {
-                    unsigned short v;
-                    unsigned short z;
-                };
-                Pair74 pair;
-                pair.v = v;
-                pair.z = 0;
-                *(Pair74 *)dst = pair;
+                /* B20R75: int param, ushort cast in body.
+                   Asm: xor eax/mov ax,[esi+4]/mov
+                   [temp],eax, then xor edx/mov dx,[esi+8]
+                   same temp -- truncation of the int
+                   params[n] memory operand, zero-extended
+                   into the dword temp. Obj -4 (477 vs
+                   481) through R74 pair-struct: ushort
+                   param widening (R49-R53) compiles to
+                   movzx reg,word (2B shorter per write)
+                   and the pair copy folds likewise.
+                   Taking params[n] as int and casting
+                   (ushort)v only at the dword store
+                   forces xor+mov16 value formation from
+                   [esi+4]/[esi+8] into fs.f3 slot/frame.
+                   Same 16 bits/order. */
+                *(unsigned int *)dst = (unsigned short)v;
                 return dst;
             }
             static __forceinline char *WriteOld53(char *dst,
@@ -817,12 +834,10 @@ int Func0047F7E0(void *amx, register int *params)
             }
         };
         bs.Method0044DF40(
-            W16H51::Write((char *)&fs.f3,
-                          (unsigned short)params[1]),
+            W16H51::Write((char *)&fs.f3, params[1]),
             16, 1);
         bs.Method0044DF40(
-            W16H51::Write((char *)&fs.f3,
-                          (unsigned short)params[2]),
+            W16H51::Write((char *)&fs.f3, params[2]),
             16, 1);
         fs.f3 = *(float *)&params[3];
         *(int *)&fs.f4 = params[4];
@@ -1197,8 +1212,17 @@ int Func0047F9D0(void *amx, register int *params)
            changes. Fresh cast reloads al as orig, param
            home seats lea ecx temp. Same byte/order. */
         bs.Method0044DF40((unsigned char)params[2]);
-        CNetW59 *net = g_004FC438;
-        net->Send00493C10(g_sz004BE978, &bs,
+        /* B20R75: Send via g_ directly, net local after
+           bs dropped (sole such Send in this TU; FAC0/
+           FC10/EDF0 siblings all direct). Asm: mov
+           ecx,[g] 8b0d reload, xor edx/mov dx,[esi+4],
+           lea eax,bs. Obj +4 (234 vs 230) through R73
+           member Write8 + R74 named player; the extra
+           net claimant declared inside the EH scope can
+           take a home slot (frame +4) / head claim order
+           ahead of the Write8 temp. Direct g reload
+           mirrors orig ecx=[g] with no claimant. */
+        g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
         return 1;
@@ -1344,7 +1368,21 @@ int Func0047FAC0(void *amx, register int *params)
        was last tried R51, before R52 player
        split, R56 register style and R59
        register pool. Same value/checks/bits. */
-    register unsigned short playerid =
+    /* B20R75: playerid unsigned int + R73 member
+       Write16 param home. Asm: mov di,[esi+4], cmp
+       di,0x3e8, movzx ecx,di index, Write16 mov
+       [temp],edi FULL dword store. Obj +2 (335 vs
+       333) through R74 ushort playerid: ushort local
+       forces movzx ecx,di index (3B) and a word
+       param-home store (66 89, +1). Uint local loads
+       movzx edi,word (same length, upper zero known),
+       indexes mov ecx,edi (2B, -1), GetSlotState
+       ushort param truncates for cmp di, and the
+       member home stores edi as dword (-1) -- exactly
+       the +2 gap. Uint+member last tried R50, before
+       R52 player split/R56 register style/R59 register
+       pool; uint+helper R54/R57 was +1. Same value. */
+    register unsigned int playerid =
         (unsigned short)params[1];
     if (pool && (style == 4 || style == 5 || style == 6 ||
                  style == 7 || style == 15 ||

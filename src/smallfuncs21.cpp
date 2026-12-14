@@ -1059,7 +1059,20 @@ struct CUnk00465320 {
     int m_v[1000][2000];
     int m_a[2000];
     int m_b[2000];
-    void Wrap();
+    /* R75W30: this is a CONSTRUCTOR (callee-names.csv:
+       ??0CObj1443c@@QAE@XZ), not a void method. Orig
+       mov eax,ecx at entry and eax is never touched
+       again -- eax is reserved for the ctor this-return,
+       which forces zero/i/b/j onto ebx/ebp/esi/edi
+       (push ebx/ebp/esi/edi, 92 B). As void Wrap() eax
+       is free for the allocator, so only three
+       callee-saved regs are ever claimed (obj 91, ebp
+       never claimed through every claimant/order dose).
+       Declaring/defining it as a real ctor reserves eax
+       the same way. NOTE integrator: units.csv symbol
+       for 0x00465320 must become
+       ??0CUnk00465320@@QAE@XZ. */
+    CUnk00465320();
     /* B20R30: Clear/Inner as static members (obj 91
        vs orig 92, ebp never claimed, pushes ebx/esi/
        edi only; orig zero=ebx, i=ebp, b=esi, j=edi,
@@ -1591,7 +1604,7 @@ __forceinline void CUnk00465320::ClearAll00465320(
     } while (--i);
 }
 
-void CUnk00465320::Wrap()
+CUnk00465320::CUnk00465320()
 {
     // Orig: this copied to EAX, outer count EBP, zero EBX,
     // cursor ESI, inner count EDI, inner cursor EDX, both
