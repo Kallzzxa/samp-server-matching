@@ -3253,7 +3253,7 @@ int __fastcall Func0048966F(register CUnk0048966F *self,
                 // pad, obj 95 vs orig 96 (1-byte nop):
                 // the extra claimant may shift loop-
                 // head alignment onto the 2-byte pad.
-                register const unsigned short id0048966F = e->m_3022; /* R81W27: register const id (plain id local since R33 guard form; register const highest/idx/present/e/state all inert obj 95 vs orig 96, only delta loop-head pad orig mov edi,edi head +0x11 vs obj nop +0x10; register+const on the bx claimant untried in this form). Orig mov bx,[eax+3022]/cmp bx,[ecx+64]: id loaded once never reassigned, claimant priority may shift head alignment onto 2-byte pad, +1. Confirm 96 head +0x11; refute still 95. */
+                unsigned short id0048966F = e->m_3022;
                 if (id0048966F != self->m_64) {
                     continue;
                 }
@@ -3465,21 +3465,6 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
         return;
     if ((unsigned short)model > 0x4a9)
         return;
-    /* R81: register self pointer bound right after the
-       range guards, before idx/slot are born (R79 register
-       self was bound only after the slot tests, so implicit
-       this was already the senior claimant vs slot and the
-       esi/edi swap persisted at exact size 261; orig push
-       edi/mov edi,ecx between the bx compares, push esi/lea
-       esi,[ecx+edi+0xb7] -- this claimant is born and saved
-       strictly before slot). Binding self here and using it
-       for the m_b7 subscript below mirrors that birth order
-       on the current minimal guard-clause base; register
-       pointer self before slot was never tried (earlier
-       self forms were reference/alias with m present or
-       bound after slot). May seat self=edi ahead of
-       slot=esi. Semantics identical. */
-    register CUnk0048A230 *self = this;
         /* B20R37: self/slot/idx claimant zoo dropped, plain
            slot pointer + direct this (register self ref +
            register volatile slot ref + register uchar idx +
@@ -3590,7 +3575,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            slot=esi ahead of implicit this=edi. CI confirms
            if +0x28 becomes 57 and +0x4a 56, refutes if the
            swap persists. */
-        slot = &self->m_b7[g_table0048A230[idx]];  /* R81: via early self */
+        slot = &m_b7[g_table0048A230[idx]];  /* B20R78: see above */
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx
@@ -3610,6 +3595,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
             return;
         if (*slot - 1 != idx)  /* B20R75: guard clause, see above */
             return;
+            register CUnk0048A230 *self = this;  /* R79: see rationale */
             CBit0048A230 bs;
             unsigned short w = self->m_64;
             bs.Method0044DF40((char *)&w, 16, 1);

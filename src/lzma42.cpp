@@ -146,7 +146,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         goto fail;
     {
         unsigned int numHashBytes = EU424(p, 0x48);
-        register unsigned int historySize = dictSize + 1; /* R81 register historySize */
+        unsigned int historySize = dictSize + 1;
         unsigned int hashSizeSum;
         /* B20R32: no hashBytes/cyclic locals (asm:
            ebp=[esi+0x54] added straight into eax,
@@ -898,7 +898,7 @@ __declspec(noinline) void Func0048B030(
            is untried; if CI prefix moves past +0x4
            the copy seated ecx first, if still 44 the
            scheduler hoists the son load over it). */
-        register unsigned int cyclicReg = cyclicBufferPos; /* R81 register cyclicReg */
+        unsigned int cyclicReg = cyclicBufferPos;
         /* B20R77: plain son copy born as its own
            statement after cyclicReg, entry-only
            (pre-R76 obj 305 vs orig 301, prefix +0x4
@@ -1156,7 +1156,6 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // for both stores and the lea at the GetMatches
     // call; plain dist spilled/reloaded, -2 bytes).
     unsigned int *dist; /* B20R4 plain */
-    unsigned int *hash; /* R81: declared here, loaded in hash block below */
     // Batch 17 R7: hashMask local loaded after cur, pos
     // after the hash (orig ebx=m_2c before the crc load,
     // then ebx=pos, ecx=p->m_24, hashValue through ebp
@@ -1234,7 +1233,6 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         // stayed in a register, -2 bytes).
         // B18R12: no hash2Value spill, hashValue spill kept.
         hashValue ^= (unsigned int)cur[2] << 8;
-        hash = p->m_24; /* R81: mov ecx,[esi+0x24] at 0x48b256, between xor edx,ecx and and edx,ebx */
         hashValue &= mask; /* B20R72: and edx,ebx */
         /* B20R51: hashValue volatile spill store (obj378 vs orig396; asm ebp=hashValue mov [esp+0x14],ebp 0x48b260 before matchPos load, reload mov edi,[esp+0x14] 0x48b273 for hash store, negDelta reuses same slot 0x48b2aa -- plain hashValue + negDelta alias R46 keeps value register-only, slot store/reload pair missing; spill doses on pre-alias shapes inert, untried with alias+field tail+both-register R50 inert). */
         *(volatile unsigned int *)&hashValue = hashValue;
@@ -1263,6 +1261,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // indexing took ebx for the hash, edx for pos and
     // reloaded the hash pointer, -15 bytes).
     {
+        unsigned int *hash = p->m_24;
         matchPos = hash[0x400 + hashValue];
         delta2 = pos - hash[hash2Value];
         // Batch 18 R11: no delta2 volatile spill store
@@ -1671,10 +1670,9 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         hash[0x400 + hash3Value] = pos;
         hash[0x10400 + hashValue] = pos;
     }
-    unsigned int cycSize = p->m_18; /* R81: mov ecx,[esi+0x18] at 0x48b445 before xor eax/edi, cmp edx,ecx; twin 0x48b210 R80 form, delta3 cmp stays direct cmp ecx,[esi+0x18] */
     len = 0;
     count = 0;
-    if (delta2 < cycSize && cur[-(int)delta2] == cur[0]) {
+    if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
         /* B20R36: literal 2 stores (obj 444 vs orig
            446; asm mov eax,2, lea ecx,[edx-1],
            mov [ebp],eax, mov [ebp+4],ecx, mov
@@ -2008,22 +2006,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         dist[1] = delta2 - 1;
         count = len;
     }
-    /* R81: volatile delta3 read at the condition,
-       twin 0x48b3a0 R80 form (R80 here added only
-       the spill store mov [esp+0x10],ebp at
-       0x48b5d9; orig reloads the slot mov
-       ecx,[esp+0x10] at 0x48b62a before cmp
-       edx,ecx / cmp ecx,[esi+0x18] / sub ebx,ecx,
-       and again mov edx,[esp+0x10] at 0x48b643
-       for lea/store -- plain delta3 uses can stay
-       register-resident and miss the reload; one
-       volatile read forces the slot home + first
-       reload, later plain uses reload under
-       clobber as orig. Confirm: mov ecx,[esp+0x10]
-       before the delta2 cmp, size toward 425;
-       refute: inert or overshoot. Same values. */
-    if (delta2 != *(volatile unsigned int *)&delta3 &&
-        delta3 < p->m_18 &&
+    if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         dist[count + 1] = delta3 - 1;
         len = 3;
