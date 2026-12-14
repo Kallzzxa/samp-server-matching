@@ -181,6 +181,35 @@ int Func00476E90(void *amx, int *params)
     return 0;
 }
 
+/* B20R82: a-d/sub/td-guard/call in a __forceinline
+   helper, float locals initialized before the
+   sub/td guard (matched twin 0x00476430 w35 scope
+   shape: float locals before if(pool) materialise
+   frame copies between test ecx and its je, never
+   sink). Caller-side forms all failed: top inits
+   deref params before the g test (g in edx, 177),
+   inner/split assigns sink into the call branch
+   (157). a init before sub load = orig eax=
+   params[3] interleave at 0x476f5b; b-d after sub
+   load, je delayed past stores at 0x476f7f. */
+static __forceinline int TrySetPreviewRotW39(
+    CPlayerW39 *player, int *params)
+{
+    float a = *(float *)&params[3];
+    CSubW39 *sub = player->m_2d4b;
+    float b = *(float *)&params[4];
+    float c = *(float *)&params[5];
+    float d = *(float *)&params[6];
+    if (sub && (unsigned short)params[2] < 256 &&
+        sub->m_pp[(unsigned short)params[2]]) {
+        sub->Method0046FD60((unsigned short)params[2],
+                            *(int *)&a, *(int *)&b,
+                            *(int *)&c, *(int *)&d);
+        return 1;
+    }
+    return 0;
+}
+
 // 0x00476f10 (PAWN native: PlayerTextDrawSetPreviewRot)
 int Func00476F10(void *amx, int *params)
 {
@@ -351,10 +380,6 @@ int Func00476F10(void *amx, int *params)
        sub load/test, b-d descending, je sub-null
        delayed past all stores, reload-push d,c,b,a.
        Same values/order/semantics, bit-exact. */
-    float a;
-    float b;
-    float c;
-    float d;
     if (g_004FC438) {
         /* B20R76: float a-d initialised here, inside
            the g guard but before the id load (obj 157
@@ -435,7 +460,6 @@ int Func00476F10(void *amx, int *params)
                    load count; same values/order. */
                 CPlayerW39 *player =
                     g_004FC438->m_8->GetPlayer(id);
-                a = *(float *)&params[3];
                 /* B20R76: a-d moved up inside if(g),
                    before the id load (see there). */
                 /* B20R50: a-d as ONE aggregate frame local
@@ -538,10 +562,9 @@ int Func00476F10(void *amx, int *params)
                    loads. a-before-sub-load interleave
                    and R51 single-load id/td kept. Same
                    values/order/semantics, bit-exact. */
-                CSubW39 *sub = player->m_2d4b;
-                b = *(float *)&params[4];
-                c = *(float *)&params[5];
-                d = *(float *)&params[6];
+                if (TrySetPreviewRotW39(player, params)) {
+                    return 1;
+                }
                 /* B20R75: clone/forwarder removal in the
                    R59+R74 layout (no top copies,
                    single-load id/td). Orig 0x476f81-aa
@@ -565,16 +588,6 @@ int Func00476F10(void *amx, int *params)
                    mov ecx,[g]). Flat guard + direct
                    call is untried in this layout.
                    Same loads/order/semantics. */
-                if (sub) {
-                    unsigned short td =
-                        (unsigned short)params[2];
-                    if (td < 256 && sub->m_pp[td]) {
-                        sub->Method0046FD60(
-                            td, *(int *)&a, *(int *)&b,
-                            *(int *)&c, *(int *)&d);
-                        return 1;
-                    }
-                }
             }
         }
     }

@@ -1022,7 +1022,15 @@ int Func004732A0(void *amx, int *params)
             *frame.cell = bits;
             return 1;
         }
-        *frame.cell = *(int *)&frame.angle;
+        /* B20R82: register cell-pointer temp for the
+           angle-arm final store, loaded before the
+           angle bits (orig mov eax,[esp+8] / mov
+           ecx,[esp+4] / mov [eax],ecx, opposite order
+           to the zero arm's bits-first R81 form; the
+           bare fused assignment evaluates the RHS
+           bits load before the volatile cell reload). */
+        register int *out = frame.cell;
+        *out = *(int *)&frame.angle;
         return 1;
     }
 }

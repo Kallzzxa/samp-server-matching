@@ -1631,38 +1631,31 @@ void Func0049CEA0(CPacket46 *packet)
                reason 1, s2>1 stores reason 0, all
                joining the one alive-flag cleanup
                test bl,2/~s2, test bl,1/~s1). */
-            if (small.out == 0) {
-                CStr46 s1 = big.Method0049B860(0x10);
-                if (s1.m_14 <= 0x28) {
-                    /* B20R81: s2 as const-reference to the
-                       by-value temporary. Orig EH states are
-                       0/1/2/3 = bsIn/bsOut/s1-s2/s: s2 has no
-                       state of its own (no state store after
-                       its B860 call, only flag [esp+0x30]=3;
-                       funclet 0x4b1cd6 for state 2 destructs
-                       s1 alone under flag&1), yet its normal
-                       destructor runs at the alive-flag join
-                       (test bl,2 / ~s2 at esp+0x28c). A named
-                       CStr46 s2 is a full EH object and takes
-                       its own state, shifting s off orig
-                       state 3; a lifetime-extended temporary
-                       bound to a const reference destructs at
-                       the same scope exit/goto join under the
-                       flag bit without owning an EH state.
-                       B18R5 expression-temporary differed
-                       (dtor at condition end, pre-layout). */
-                    const CStr46 &s2 = big.Method0049B860(0x10);
-                    if (s2.m_14 > 1)
-                        small.reason = 0;
-                    else
-                        small.reason = 1;
-                    goto authDone;
-                }
-                small.reason = 1;
-                goto authDone;
-            }
-            small.reason = 1;
-        authDone:;
+            /* B20R82: s1/s2 as short-circuit temporaries in
+               one full expression. Orig EH states are
+               0/1/2/3 = bsIn/bsOut/s1-s2/s: state byte 2 is
+               stored once after the first B860 (0x49d2b7,
+               flag dword [esp+0x30]=1, ebx=1), the second
+               B860 only raises the flag to 3 (0x49d2de, no
+               state store), and all arms (out!=0, s1>0x28,
+               s2<=1 -> reason 1; s2>1 -> reason 0) join the
+               one flag cleanup test bl,2/~s2 at esp+0x28c,
+               state=1, test bl,1/~s1 at esp+0x3c; funclet
+               0x4b1cd6 (state 2) destructs s1 alone under
+               flag&1. That single-state + alive-flag-bitmask
+               shape is what VC7.1 emits for conditionally
+               constructed temporaries in one full expression,
+               not for named locals in nested scopes (each
+               owns a state; const-ref s2 B20R81 likewise
+               credited no funclet). Ternary assignment keeps
+               both temporaries alive until after the reason
+               imm store, destructing s2 then s1 at the join,
+               exactly orig's order; short-circuit preserves
+               which B860 calls run on each arm. */
+            small.reason =
+                (small.out == 0 &&
+                 big.Method0049B860(0x10).m_14 <= 0x28 &&
+                 big.Method0049B860(0x10).m_14 > 1) ? 0 : 1;
         if (small.reason != 0) {
             /* B20R22: closeAddr copy eliminated, addr2
                passed directly (obj 1666 vs orig 1646, +20
@@ -2890,7 +2883,21 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                             *(unsigned short *)dataCopy;
                         dataCopy += 2;
                         if (lenCopy >= cmdOff + cmdLen) {
-                            char *cmd = (char *)
+                            /* B20R82: cmd aliases the dead len
+                               parameter slot: orig stores the
+                               malloc result to [esp+0x44]
+                               (0x49eb85, the len slot) and
+                               reloads it from there after
+                               Method00490CE0 (0x49eb9b), owning
+                               no frame slot -- same slot-reuse
+                               series as hostLen/ip, password/
+                               len, pool/len, passEnd/total.
+                               A plain cmd local reserves its
+                               own slot. len's last read is the
+                               cmdOff+cmdLen check above, so
+                               the alias is semantics-identical. */
+                            char *&cmd = *(char **)&len;
+                            cmd = (char *)
                                 Helper0049F654_46(cmdLen + 1);
                             memcpy(cmd, dataCopy, cmdLen);
                             cmd[cmdLen] = 0;
