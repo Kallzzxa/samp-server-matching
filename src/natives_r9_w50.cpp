@@ -938,7 +938,8 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                register-tpool+volatile-g+register-tid
                untried. Confirm: obj 426; refute: still
                425 or +2). */
-            register CPlayerPoolW50 *tpool =
+            /* B20R87: const tpool claimant (asm 0x47abe4 mov ax,[ebx+8]/cmp ax,1000/mov edx,ds:g 8b15/mov ecx,[edx+8] tpool; obj 425 vs orig 426 one a1 seat after register/volatile/decl-order/Send-via-net R84/bare scope R86, tpool never const). Const tpool claims ecx forcing volatile g temp edx 8b15. Confirm 426; refute 425. No signature change. */
+            register CPlayerPoolW50 * const tpool =
                 (*(CNetW50 *volatile *)&g_004FC438)->m_8;
             register CPlayerW50 *target =
                 ((CPlayerPoolW50Neg *)tpool)->GetPlayer(tid);
@@ -1186,8 +1187,10 @@ int Func0047AD00(void *amx, int *params) /* B20R41: register params claimant, co
         /* B20R55: player getter via net->m_8, not pool (asm mov edx,ds:g 8b15 before SEH / mov ecx,[edx+8] pool / test ecx / push esi params / mov ax,[esi+4] / cmp ax,1000 / jae / push ebx / push edi / movzx edi,ax / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx / je / getter cmp ax,1000 / jb / movzx eax,ax / mov eax,[ecx+eax*4+0x25d84] via retained ecx, no reload -- net edx stays occupied through the clone guard so idx/e take dying ebx/edi, and pool ecx CSEs for the getter; obj 286 vs orig 289 = one missing dying push/pop pair plus a1 seat, R54 register net inert because net still dies at the guard expression freeing edx inside the accessor. Getter expression net->m_8 keeps register net live past the guard, forcing ebx/edi; combo with R54 register net + R53 int idx untried, R51 getter-via-pool predates both). */
         register CPlayerW50 *player = /* B20R85 register player claimant: orig getter load mov eax,[ecx+eax*4+0x25d84] then mov cl,[esi+8]/mov [eax+0x2fe9],cl, player dies at store while net edx/pool ecx/params esi seats force dying ebx/edi guard pair; register hints tried on net/params/idx/e, never player itself -- explicit claimant reshuffles global coloring seating net edx so clone idx/e take ebx/edi. Same getter/value. */
             ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
-        player->m_2fe9 =
-            *(volatile unsigned char *)&params[2]; /* B20R83 volatile team-byte read: orig mov cl,[esi+8]/mov [eax+0x2fe9],cl then bs ctor and a second mov cl,[esi+8] reload for Write8; plain (unsigned char)params[2] dword-cast lets VC load ecx,[esi+8] or CSE the byte across the Write16 temp materialisation, volatile byte read pins the cl byte load at the store and keeps the Write8 reload distinct; volatile team byte untried (prior axes net/pool/guard/getter/Write-form/Send) */
+        /* B20R87: register team-byte claimant (asm 0x47ad6c mov cl,[esi+8]/mov [eax+0x2fe9],cl dies at store, reload 0x47ada5 Write8; obj ~290 vs orig 289 R81-R86 inert. Register hints net/params/idx/e/player, never team byte; explicit cl claimant reshuffles coloring. Volatile read kept. Confirm 289; refute 290/push-pop. */
+        register unsigned char team =
+            *(volatile unsigned char *)&params[2];
+        player->m_2fe9 = team;
         /* B20R47: by-value Write overloads, x/b temps
            dropped (asm Write16 xor edx,edx / mov
            dx,[esi+4] / push 1 / push 16 / lea eax temp /

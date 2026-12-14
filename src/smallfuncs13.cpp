@@ -1785,7 +1785,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        the matched load s[i]=[edx+ebx] seats its subscript; a signed
        subscript j (stores below drop the unsigned cast) is the one
        plain-integer type not yet tried for j. j++/return unchanged. */
-    long j; /* R85W30: long j (signed/unsigned int j both inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; long is the untried 32-bit integer type for the subscript claimant, aiming to seat j=eax as SIB base with d=esi/ecx index; j++/return (int)j unchanged) */
+    unsigned long j; /* B20R87: unsigned long j (unsigned int j R36 and signed long j R85/R86 both inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; the unsigned+long combination was never tried). Orig seats the subscript claimant as SIB base in the matched load s[i] = [edx+ebx] where i is unsigned, and likewise seats j=eax as base in all three stores (mov [eax+esi],cl at 0x496c6d, terminators [eax+esi]/[eax+ecx]) with signed int d as index. Making j unsigned like i, while keeping the long width R85 introduced, aligns the subscript claimant's signedness with the proven load form against the signed d, aiming to flip all three SIB bytes (0x06->0x30, 0x01->0x08) at identical size/homes. j = i, j++ and return (int)j unchanged. */ /* R85W30: long j (signed/unsigned int j both inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; long is the untried 32-bit integer type for the subscript claimant, aiming to seat j=eax as SIB base with d=esi/ecx index; j++/return (int)j unchanged) */
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /

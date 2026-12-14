@@ -1039,7 +1039,23 @@ int Func004732A0(void *amx, int *params)
             }
         } else {
             register int bits = *(int *)&veh->m_92; /* R81: m_92 bits in register temp before volatile cell reload; orig mov ecx,[esi+0x92] / mov edx,[esp+8] / mov [edx],ecx load order, direct store lets volatile cell load first */
-            *cell = bits;
+            /* B20R87: named register out temp for the
+               zero-arm store, declared after bits (R81
+               bits temp zero arm, R82/R83 out+bits angle
+               arm, R84-R86 plain ang/volatile cell; zero
+               arm is the only store still through the
+               bare volatile deref). Orig zero arm:
+               mov ecx,[esi+0x92] at 0x473314 / mov
+               edx,[esp+8] at 0x47331a / mov [edx],ecx
+               at 0x47331e -- cell pointer materialised
+               in its own register (EDX, vs angle arm
+               EAX at 0x473372) between bits load and
+               store, opposite load order to the angle
+               arm. Named out after bits mirrors that
+               three-move claimant sequence. Semantics
+               identical. */
+            register int *out = cell;
+            *out = bits;
             return 1;
         }
         /* B20R82: register cell-pointer temp for the

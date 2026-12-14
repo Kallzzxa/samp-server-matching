@@ -329,9 +329,27 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                 EU424(p, 0x460) = total;
                 EU424(p, 0x24) = (unsigned int)(unsigned long)
                     Helper0048AAB0_424(alloc2, total);
+                /* B20R87: split aab0-fail exit passing
+                   alloc2, not merged goto fail passing
+                   the alloc parameter (orig 0x48ac1c jz
+                   0x48ac35 push ebx/push esi/call aa90
+                   reusing ebx=alloc from 0x48abfd across
+                   aa70/aab0, while only the a7e0-fail
+                   path reloads ebx=[alloc slot] at
+                   0x48ac31 before the shared tail; the
+                   merged label keeps alloc live across
+                   both calls / forces a reload orig
+                   lacks, behind obj 376 vs orig 374 and
+                   push ebp first.  Confirm: aab0-fail
+                   jumps straight to push ebx tail, one
+                   alloc slot reload on a7e0 path only;
+                   refute: still 376/push ebp, alloc home
+                   is not the extra seat). */
+                if (!EU424(p, 0x24)) {
+                    Helper0048AA90_424(p, alloc2);
+                    return 0;
+                }
             }
-            if (!EU424(p, 0x24))
-                goto fail;
             EU424(p, 0x28) = EU424(p, 0x24) + EU424(p, 0x58) * 4;
         }
     }
@@ -532,14 +550,22 @@ __declspec(noinline) unsigned int *Func0048AEB0(
        break len loop.  Top-level volatile on the
        pointer parameter is unmangled). */
     unsigned int * volatile distances, /* R80 volatile distances */
-    // B20R2: plain matchMinLen (plain cutValue +
-    // while form B19R14 obj 370 vs orig 373, -3;
-    // orig cmp/store matchMinLen in its parameter
-    // slot under register pressure, volatile
-    // matchMinLen since B18 over-pins the slot
-    // traffic.  Scalar volatile removal leaves
-    // mangling unchanged; distances volatile kept).
-    unsigned int matchMinLen)
+    /* B20R87: volatile matchMinLen on the current
+       skeleton (orig touches matchMinLen only as
+       cmp [esp+0x48],ecx at 0x48af83 and mov
+       [esp+0x48],ecx at 0x48af9e, never register-
+       resident, while esi/edi/ebx/ebp are ptr0/pb,
+       cyclic/cur/distances, len1/cur and matchPos/
+       cutValue; plain matchMinLen since B20R2 can
+       claim a callee-saved home across the loop
+       and rotate those seats.  Volatile matchMinLen
+       was last judged pre-pair-struct/pre-tail-
+       recompute/pre-volatile-cur (dropped B20R2);
+       scalar volatile is unmangled, row unchanged.
+       Confirm: slot cmp/store pair, no matchMinLen
+       register home; refute: size/prefix unchanged,
+       it was already slot-homed under pressure). */
+    volatile unsigned int matchMinLen)
 {
     // Batch 17 R7: distances parameter used directly as
     // unsigned int* (recorded mangling ...PAIIII0I, the 0
@@ -813,7 +839,22 @@ __declspec(noinline) void Func0048B030(
     unsigned int lenLimit, unsigned int matchPos,
     /* R86: volatile cur param (asm cur never register-resident: reloads 0x48b092/b0b3/b0f7; plain cur competes for callee-saved seat; volatile here only lenLimit/pos/cutValue/B18 set; twin aeb0 got volatile cur R85. Mangling PBE->RBE) */
     unsigned int pos, const unsigned char * volatile cur,
-    unsigned int *son, unsigned int cyclicBufferPos,
+    /* B20R87: volatile son parameter (asm son never
+       register-resident: entry mov eax,[esp+0x20] son
+       at 0x48b037 feeding lea eax,[eax+ecx*8] ptr0,
+       then per-iteration mov ecx,[esp+0x30] son at
+       0x48b08b feeding lea edi,[ecx+edx*8] pair --
+       plain son competes for a callee-saved seat
+       against matchPosReg/len0/len1/pair and can stay
+       resident across the loop, deleting the slot
+       reload. Volatile cur R86 dosed the same
+       slot-reload pattern for cur; son is the
+       remaining plain pointer param, and twin
+       0x48aeb0 already carries volatile son. Source
+       reads son exactly in the orig pattern: sonReg
+       copy at entry, pair lea per iteration.
+       Mangling PAI->RAI) */
+    unsigned int * volatile son, unsigned int cyclicBufferPos,
     unsigned int cyclicBufferSize,
     /* B20R35: volatile cutValue parameter (obj 293
        vs orig 301 at /Ob2; asm dec dword ptr
@@ -1417,8 +1458,26 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
                value consumed immediately by the lea). */
             unsigned char *end = cur +
                 *(volatile unsigned int *)&lenLimit;
-            while (pp != end && pp[negDelta] == *pp)
-                pp++;
+            /* B20R87: guarded do-while pp loop (asm
+               cmp edi,ebp pp/end + jz 0x48b2d4 entry
+               guard at 0x48b2b8, loop head mov
+               ecx,[esp+0x14] negDelta / mov cl,[edi+ecx]
+               / cmp cl,[edi] / jnz exit at
+               0x48b2c0-0x48b2c9, then inc edi / cmp
+               edi,ebp / jnz loop at 0x48b2cb-0x48b2ce --
+               end test only at entry and after inc,
+               never at the loop head; while(pp!=end &&
+               ...) puts the end test in the head
+               condition. Walking-pointer form B20R2 and
+               negDelta alias B20R46 kept, loop-condition
+               shape itself never dosed here) */
+            if (pp != end) {
+                do {
+                    if (pp[negDelta] != *pp)
+                        break;
+                    pp++;
+                } while (pp != end);
+            }
             len = (unsigned int)(pp - cur);
         }
         // Batch 18 R5: literal dist[0]/dist[1] stores,
@@ -1698,6 +1757,14 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     /* B20R49: hash2Value born through volatile slot store (asm ebp=hash2, mov [esp+0x1c],ebp before delta2, reload at hash store; plain birth + volatile read R43/R47 inert at 444, R48 late self-assign 458 -- birth placement untried). */
     /* B20R51: plain hash2Value birth (R49 volatile birth overshot obj444->448 vs orig446, R50 plain read inert at 448) + mask local born here (asm mov edx,[esi+0x2c] mask loaded before shl ecx,5 crc3 / xor ecx,eax / and ecx,edx -- direct &= p->m_2c folds to and-mem, -2; R42 mask temps at finalisation point inert, early mask home untried). */
     /* R84: hash2 born as unmasked copy, masked at the spill store (orig mov ebp,eax at 0x48b3e8 before cur[2] xor, and ebp,0x3ff only at 0x48b3f2 after mask load/shl crc3; immediate &0x3ff birth lets VC mask early and drop the ebp home across the xor -- hash3 split R45 was tried, hash2 split untried). */
+    /* B20R87: pos load before hash2 birth/spill, twin
+       0x48b560 R85 form (orig mov edi,[esi+4] at
+       0x48b3e5, before mov ebp,eax hash2 copy at
+       0x48b3e8, xor eax,edx cur[2]<<8 and and
+       ebp,0x3ff at 0x48b3f2; pos born after the
+       spill store lets VC seat it late instead of
+       edi live across hash2 masking). */
+    pos = p->m_4;
     hash2Value = hashValue;
     /* B20R74: separate volatile spill store right
        after the plain hash2 birth, twin 0x48b560 R52
@@ -1710,7 +1777,6 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        458, separate spill at birth untried here;
        hash2 already address-taken via negDelta). */
     *(volatile unsigned int *)&hash2Value = (hash2Value &= 0x3ff);
-    pos = p->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
     /* B20R42: explicit mask/crc3 temps in asm birth
        order (obj 444 vs orig 446, R41 lenLimitReg
@@ -2066,7 +2132,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     hash3Value = hashValue & 0xffff;
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= mask;
-    unsigned int *dist;
+    register unsigned int *dist; /* B20R87: register dist local, twin 0x48b3a0 R85 form (orig mov ebp,[esp+0x28] distances between hash stores at 0x48b5ef, ebp kept for both dist stores, lea ecx,[ebp+edi*4] at 0x48b6ab and sub edi,ebp at 0x48b6d4; register distances parameter R40 inert and copy load position R44 dosed, register hint on the dist local itself untried here) */
     {
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];

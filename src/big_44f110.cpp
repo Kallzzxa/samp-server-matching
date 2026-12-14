@@ -206,7 +206,27 @@ struct RakNetStatistics {
     unsigned int messagesReceivedValid;             // 0xf8
     unsigned int messagesReceivedInvalid;           // 0xfc
     unsigned int duplicateMessagesReceived;         // 0x100
-    unsigned int splitMessagesWaitingForReassembly; // 0x104
+    /* B20R87: const on splitMessagesWaitingForReassembly.
+       Asm: sole cluster +0x380 orig mov edi,[esi+0x108]
+       (queue load, 0x44f490) BEFORE mov [esp+0x78],ecx
+       (reliableMessageDataBitsResent low spill) and the
+       received-kbits fmul 0.001 at +0x38a; obj emits the
+       spill first, queue load one slot late (R86 const
+       staging arrays, R85 switch, R84 nested scope, R83
+       drop-volatile all inert). Const was dosed on
+       fields 0x30/0x50/0x90/0x98/0xc0/0xe0/0xe8/0x108/
+       0x110/0x118, on the s parameter (R81) and on every
+       FP local, but never on this field -- the argument
+       immediately preceding the queue argument, whose
+       load mov edi,[esi+0x104] at 0x44f4e4 directly
+       follows push edi (queue) at 0x44f4e3, making it
+       the nearest untried load node in the call forest
+       to the swap. Qualifier flags are proven scheduler
+       tie-break input at this slot (B18R14). Read-only
+       in TU; load/push/vararg slot bit-identical, size
+       should stay 2341. Risk: flag canonicalizes
+       (cluster unchanged). */
+    const unsigned int splitMessagesWaitingForReassembly; // 0x104
     /* R33: signed field type for the queue count (sole
        cluster +0x380: orig mov edi,[esi+0x108] before
        mov [esp+0x78],ecx / received-kbits fmul, obj

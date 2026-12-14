@@ -1500,7 +1500,18 @@ struct CUnk0044FF40 {
     unsigned char Method(CId30 *out, unsigned short *count);
 };
 
-unsigned char CUnk0044FF40::Method(CId30 *out,
+/* B20R87: register out parameter (out plain walked param
+   since B19R12; cnt/index/off/found register claimants and
+   every guard/zero spelling R18-R86 still hoist xor edx,edx/
+   cmp eax,edx at +0x6 vs orig test eax,eax/je tail, cmp byte
+   [ecx+4],1/je tail, xor edx only inside out branch). Orig
+   push esi/mov esi,[esp+0x10]/test esi,esi/jz else, esi walked
+   through the id stores (add esi,6): register out claims the
+   esi seat at entry, changing claimant weights behind the
+   shared-zero hoist so the guard may test eax in place and
+   edx zero in-branch, size kept. Confirm +0x6=85 c0; refute
+   xor edx persists. */
+unsigned char CUnk0044FF40::Method(register CId30 *out,
                                    unsigned short *count)
 {
     // B19R8: upstream RakPeer::GetConnectionList mirror
@@ -3346,16 +3357,17 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         int f3;
         int f0;
         return this->V21(*(volatile int *)&a1, /* B20R73: direct this dispatch */
-                   (f3 = *(volatile int *)((char *)a2 + 0xc)),
-                   (f0 = *(volatile int *)a2),
+                   f3,
+                   f0,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    /* B20R51: id dword is a6 (ebx=[esp+0x28] loaded BEFORE push a11: esp=-0x10 after push ebx/esi/edi+a12, slot=entry+0x18=a6; R50 miscounted esp=-0x14; a5 is sixth-arg push only) */
                    CId30(a6, /* R75W33: idd/idw claimants dropped both branches, ctor reads a6/a7 direct (plain idd/idw R72/R74 inert obj 175 vs orig 174, push ebp vs orig push esi; t11 claimant kept). Orig seats only ebx=a6/bx word, esi=vtable/else a6, edi=shuttle; idd/idw are excess callee-saved claimants forcing ebp, direct ctor reads keep ebx/bx late load with t11 holding the third seat. */ /* R85: plain a7 word cast in if branch only (volatile ushort read since B19R6 both branches; f0/f3 slot-assign R84 still obj 175 vs orig 174, push ebp vs orig push esi = one excess callee-saved seat). Orig mov bx,word a7 late at in-place id build reusing ebx=a6 low half, seats only ebx/esi/edi; volatile word read is a claimant in f0/f3 body seating ebp shuttle, plain cast at same RTL ctor slot keeps late 16-bit load while dropping that weight, aiming push esi and 174. Else keeps volatile. */
                          (unsigned short)a7),
-                   *(volatile int *)&a8,
-                   *(volatile int *)&a9,
+                   /* B20R87: f0/f3 born at the a9/a8 tail slots via comma (pre-call R81 and slot-assign R84 both obj 175 vs orig 174, push ebp vs orig push esi; plain a7 R85/R86 inert). Orig interleaves the field loads mid-tail: push a10 / mov edx,[eax] (f0) / push a9 / mov eax,[eax+0xc] (f3, a2 dead) / push a8 / mov esi,[ecx], with f0/f3 pushed late as edx/eax after a3 and only ebx=a6/bx, esi=vtable, edi=shuttle callee-saved. Pre-call birth makes f0/f3 span the whole sequence; slot birth keeps a2 live to the f0 slot -- either way one excess claimant seats ebp. Comma-birth at a9/a8 matches orig live ranges exactly (a2 dies at a8, f0/f3 born mid-tail), aiming push ebx/esi/edi and size 174. */
+                   ((f3 = *(volatile int *)((char *)a2 + 0xc)), *(volatile int *)&a8),
+                   ((f0 = *(volatile int *)a2), *(volatile int *)&a9),
                    *(volatile int *)&a10,
                    *(volatile int *)&a11, /* B20R56: t11 assigned at its own slot */
                    *(volatile int *)&a12);

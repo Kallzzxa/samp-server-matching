@@ -1605,7 +1605,7 @@ unsigned char CRak38::Method00451FD0(register char *data, int len,
        of the pushes -- a len temp born first claims the
        eax load slot and leaves data to edi; register
        decl shuffles B20R43-R52 all inert at +0x24) */
-    int lenCopy = len;
+    register int lenCopy = len; /* B20R87: register lenCopy (plain since B20R54; hints only idx/onStack/buf/fn/data-param B20R43-R86, data splits ebx +0x24). Orig MOV EAX,[len] before PUSH EBX/ESI/EDI, MOV EDI,[data], PUSH 0/PUSH EAX/MOV ESI,ECX/PUSH EDI ctor, CMP byte [EDI],0x28, fn MOV EDI,EAX, idx bl, this esi. Register lenCopy claiming ebx in overlap blocks data sharing ebx with idx, leaving edi data/fn. Minimal non-EH no decl-order/frame/scope. Confirm mov edi,[data]; refute data ebx. */
     /* B20R72: fn is the same variable as data, declared
        after lenCopy (orig mov edi,[data] after the
        pushes, cmp byte [edi],0x28, later mov edi,eax
@@ -2131,7 +2131,10 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                time halves) */
             register char *dt = data;
             register int bt = bits;
-            ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
+            /* B20R87: else-arm Send receiver register local last, mirroring R86 Huffman arm (obj 771 vs orig 772; else receiver never claimed). Orig late: 453d35 mov ecx,[broadcast]/mov edx,[ecx+edi*4]/imul edx,0xcb8/push eax/mov eax,[esi+0x33c]/lea ecx,[edx+eax+0x10]; direct expr folds indices[i] into imul mem operand, missing byte. Minimal non-EH no decl reorder. Confirm 772; refute 771. */
+            register CReliability38B *remote =
+                (CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10;
+            remote->Send(
                 dt, bt, pr, rl, ch,
                 !((unsigned char)a && !f.flag &&
                   i + 1 == f.count), b, etlo, ethi);
@@ -2435,7 +2438,9 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                eax-channel/ecx-rel load order; refute:
                obj unchanged or channel spills). */
             register int ch = channel;
-            V12(&bs, pr, rel, ch,
+            /* B20R87: rel register local V12 arm, completing pr/ch set (obj ~705 vs orig 731; orig 455421 mov eax,[channel]/mov ecx,[rel]/push eax/mov eax,[prio]/push ecx/push eax; pr B20R74 ch R81 left rel plain param collapsing push dword [rel] 3 vs load+push 4). Minimal non-EH no decl reorder. Confirm ecx rel load+push; refute unchanged/spill. */
+            register int rl = rel;
+            V12(&bs, pr, rl, ch,
                 m_33c[f.indices[f.i]].m_1, 0);
         }
     }
@@ -2700,7 +2705,8 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        Plain byte local, no EH/frame change. Confirm:
        obj 570 inc al; refute: stays 569/inc eax or
        grows with slot traffic). */
-    register unsigned char len = f.len + 1;
+    /* B20R87: pre-increment through unsigned-char pointer deref of f.len (orig sub eax,ecx/inc al/push 1/mov bl,al 4559f8-4559fe, movzx edx,bl; obj 569 vs orig 570 inc eax vs inc al. Member ++/+=/self-assign R79-R85, transfer R86 kept inc eax; byte RMW through deref may narrow inc al before len in bl. No new local/frame/EH. Confirm 570 inc al; refute 569. */
+    register unsigned char len = ++*(unsigned char *)&f.len;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
@@ -3204,7 +3210,16 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                one arm breaks suffix identity at no extra load,
                no EH). Confirm: two V12 sites, obj ~367; refute:
                still one merged site ~323. */
-            self->V12(bsp, 0, 8, 0, CId38(id), 1);
+            /* B20R87: eq-arm V12 through fake-vtable function pointer, else plain virtual (orig duplicates V12 per arm: eq push 1/id edx/lea ecx,[bs] 456347/call [eax+0x30], else push 0/lea eax,[bs] 456377/call [edx+0x30]. Flags/claimants/CId38 copy R86 merged ~323 vs orig 367; distinct fn-ptr call seats vt eax &bs ecx breaking suffix identity; __fastcall dummy edx=id.m_0 matches orig edx load. No frame/EH/signature change. Confirm two V12 sites ~367; refute merged. */
+            struct CVt38 {
+                char _pad[0x30];
+                unsigned char (__fastcall *m_30)(CRakBase38 *,
+                    int, CBit38 *, int, int, int, CId38,
+                    unsigned char);
+            };
+            register CVt38 *vt = *(CVt38 **)self;
+            vt->m_30(self, (int)id.m_0, bsp, 0, 8, 0,
+                     CId38(id), 1);
             goto done;
         } else {
             // B20R4: volatile id copy in the else arm too,
@@ -3713,7 +3728,8 @@ drain:
         if (drainNode) {
             do {
                 p = *(void **)drainNode;
-                list->Next();
+                /* B20R87: Next via member m_dd0 (orig mov ecx,ebx/call Next 457cf5 between p store and second Head 457d00, second Head before Push lea 457d07; R86 mixed only second Head, merged one Head obj 350 vs orig 362; Next addressing never mixed B20R39-R86, distinct this range may block un-rotation, CSE seats ecx=ebx. Confirm 362 two Head sites; refute 350 or lea overshoot. */
+                m_dd0.Next();
                 /* R86: second Head via member m_dd0, initial
                    Head stays list-> (orig two Head sites, both
                    mov ecx,ebx with ebx=&m_dd0 seated once,
@@ -4070,7 +4086,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // doses B20R3-R5 inert -- bound test form is the
     // untried axis for the lea esp pad byte).
     for (; j < 16; j++) // B20R10F: j<16, decl at top
-        remote->m_89c[j] = packet[j + 1] ^ ((char *)random)[j]; // B20R11F: indexing dest + packet-first (obj -1, lea-esp pad short; pointer-dest operand/register/bound doses inert, indexing form untried)
+        remote->m_89c[j] = packet[j + 1] ^ ((unsigned char *)random)[j]; // B20R11F: indexing dest + packet-first (obj -1, lea-esp pad short; pointer-dest operand/register/bound doses inert, indexing form untried) /* B20R87: unsigned byte random operand (orig xor eax,eax/7-byte lea esp,[esp] pad 4586f7-4586f9, unrolled mov cl,[ebx+eax+1]/xor cl,[esp+eax+0x18]/mov [eax+ebp+0x89c],cl 458700; j/operand/indexing B20R3-B20R15 inert obj 1023 vs orig 1024, byte signedness never tried. Confirm 1024 pad; refute 1023) */
     remote->m_8ac = 1;
     packet++;
     // B18R15: named payload dwords loaded in orig order

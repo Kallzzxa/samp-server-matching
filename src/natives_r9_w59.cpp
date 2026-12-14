@@ -151,7 +151,7 @@ extern CNetW59 *g_004FC438;
 // object Get (oid<2000 re-check, id<1000 re-check, index
 // (id+1001)*2000+oid); only a moving object clears bit 0
 // of m_96, writes the objectid and sends the RPC.
-int Func0047EDF0(void *amx, register int *params)
+int Func0047EDF0(void *amx, register int * const params) /* B20R87: const-qualified register params. Orig mov edx,[esp+8] params at 0x47edf6, mov ecx,[g] net at 0x47edfa, both before push -1/push handler/push eax SEH sequence at 0x47ee00, then mov eax,[ecx+8] pool; edx=params retained unmodified for mov si,[edx+4] (0x47ee19) and mov di,[edx+8] (0x47ee3b). Obj sinks ecx=[g] past the SEH pushes (+0xa) under register params R37, register-const net R86, const pool R84 and Send-through-net R85; const params never tried here. Write-once edx claimant heading the chain should keep mov ecx,[g] in the prologue gap as in orig. Same values/checks. Confirm: 8b542408 8b0d38c44f00 before 6aff at +0x6; refute: ecx load still after SEH pushes or params spills to a frame slot */
 {
     /* B20R37: register hint on params.  Asm prologue:
        mov eax,fs:0 / mov edx,[esp+8] params / mov
@@ -759,7 +759,20 @@ int Func0047F7E0(void *amx, register int *params)
        at the two Sends. Explicit net->m_8 mirrors that
        edx/ecx seating instead of a CSE'd g chain that
        can seat net=ecx/objPool=edx. Same pool/checks. */
-    CPlayerPoolW59 *pool = net->m_8;
+    /* B20R87: register const pool. Asm: mov edx,[g]
+       net at 0047f7e6 before SEH pushes, mov
+       ecx,[edx+0x14] objPool at 0047f7fb, object
+       check, ax=params[2]/cmp ax,0x3e8, mov
+       ecx,[edx+8] pool at 0047f834, jae, movzx
+       edx,ax at 0047f83d, eax=[ecx+edx*4+0x25d84]
+       at 0047f840 -- pool is a write-once transient
+       ecx claimant, dead after the player slot test.
+       Plain pool (R40, via-net R85) under register-
+       const net (R84) and register-const objPool
+       (R86) still leaves the net/objPool seat swap;
+       register+const on pool pins the third claimant
+       in orig order. Same pool/checks/order. */
+    register CPlayerPoolW59 * const pool = net->m_8;
     if (!pool->GetPlayer(*(unsigned short *)&params[2])) {
         return 0;
     }
@@ -1324,7 +1337,21 @@ int Func0047F9D0(void *amx, register int * const params)
          inline and R83/R84 typed/cast forms; explicit
          register on the condition player heads claim
          order as orig eax. Same checks/store/order. */
-      if (register CPlayerW59 *player =
+      /* B20R87: const-qualified register condition
+         player. Asm: mov eax,[ecx+edx*4+0x25d84]
+         player at 0047fa0c, test eax,eax at
+         0047fa13, mov cl,[esi+8]/mov [eax+0x301f],cl
+         at 0047fa1b/0047fa1e, lea ecx,[esp+8] bs ctor
+         at 0047fa24, mov al,[esi+8] Write8 reload at
+         0047fa2d -- player is a write-once eax
+         claimant dead before bs, freeing al/ecx for
+         the Write8 temp/value. Register condition
+         player alone (R85) under const register
+         params (R86) still seats dl/eax; const on
+         the player definition is the untried
+         qualifier on this claimant. Same checks/
+         store/order; top-level const unmangled. */
+      if (register CPlayerW59 * const player =
               g_004FC438->m_8->GetPlayer(
                   *(unsigned short *)&params[1])) {
         /* B20R78: store via genuine byte lvalue,
@@ -1567,8 +1594,20 @@ int Func0047F9D0(void *amx, register int * const params)
 // stores the style at m_3020 (player object unchecked)
 // and sends playerid+style to streamed-in players and
 // to the player.
-int Func0047FAC0(void *amx, register int *params)
+int Func0047FAC0(void *amx, register int * const params)
 {
+    /* B20R87: const-qualified register params. Asm:
+       mov esi,[esp+0x138] at 0x47fae8, mov bl,[esi+8]
+       0x47faef, mov di,[esi+4] 0x47faf3, Send id
+       reloads mov dx,[esi+4] 0x47fba8 and mov
+       cx,[esi+4] 0x47fbc0 -- esi is a never-modified
+       retained claimant heading the bl/di claim order.
+       Register params alone is R44; const net (R81),
+       const style/playerid (R78) and const pool are
+       already in, leaving params the only non-const
+       write-once local. Const definition can pin the
+       esi seating/scheduling against the SEH pushes
+       and pool test. Same values/order/bits. */
     /* B20R44: register hint on params (never tried
        here; EDF0/F7E0/F9D0 all have it). Asm: esi=params
        retained whole function, bl=byte[esi+8] loaded

@@ -828,9 +828,10 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
     cell *cip; /* B20R11F: cip register hint (obj 5172 vs orig 5176; register index inert, volatile stk read inert, reset_stk expanded-assign inert). Orig cip lives in callee-saved EBP (index coalesces into it at 0x401cfe) while obj allocation swaps cod/index; cip is the last unhinted long-lived local, so its storage-class flag is a fresh allocator-priority input that may seat cip in EBP and cascade entry schedule +4. Risk inert if VC7.1 ignores hint. */
     cell pri; /* B20R74: register pri dropped for /TC (&pri passed to callback; C forbids &register, orig C source likewise) */
 
-    if (amx->callback == 0)
+    /* B20R87: entry checks via parameter home amx_ (first-statement/struct-member-home axis; const/K&R/const-retval/split-zero-store/register/decl-order/alias doses all left the +0x4 seat swap: orig 0x401c94 push edi, amx=EDI, callback [edi+8] 0x401c99, flags [edi+0x28] 0x401cad, data=ESI claimed at 0x401cd4 push esi; obj amx=ESI, data=EDI). R86 re-homed amx in a register local but every field access still uses the alias, so its claimant spans the early-exit region; reading callback/flags through amx_ delays the alias's first use to hdr=amx->base (orig 0x401ccf mov eax,[edi]), just before data's claim, which may let data outrank it for ESI and rotate the pair to orig EDI/ESI, size-neutral. Semantics identical: amx == amx_, unwritten. Risk: coalesces inert or amx_ claims its own seat (cascade, revert). */
+    if (amx_->callback == 0)
         return AMX_ERR_CALLBACK;
-    if ((amx->flags & AMX_FLAG_NTVREG) == 0)
+    if ((amx_->flags & AMX_FLAG_NTVREG) == 0)
         return AMX_ERR_NOTFOUND;
     /* B20R25: volatile re-reads of the two entry
        CSE pairs amx->flags (here, second mention)
@@ -852,7 +853,7 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
        Risk: one site already reloads (inert half,
        5172) or entry allocation cascades. */
     /* B20R37: plain flags read (obj 5184 vs orig 5176, +8 after B20R36 CONT hea re-store, which orig has at 0x401d68 and stays). Orig loads flags once: 0x401cad mov eax,[edi+0x28] / test ah,0x10 / 0x401cc0 test ah,ah -- both bit tests on the single loaded register, no second field load. The B20R25 volatile re-read here is anti-orig extra traffic (flags+data pair measured +4); dropping it sheds ~4 toward 5176. */
-    if ((amx->flags & AMX_FLAG_RELOC) == 0)
+    if ((amx_->flags & AMX_FLAG_RELOC) == 0) /* B20R87: second flags test (orig 0x401cc0 test ah,ah on the 0x401cad load) also via parameter home; see callback check above */
         return AMX_ERR_INIT;
 
     hdr = (AMX_HEADER *)amx->base;

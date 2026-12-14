@@ -1009,7 +1009,14 @@ bool CRakPeer::RunUpdateCycle()
             condition1 = (req->m_c == 6);
             condition2 = (bool)(req->m_0.Equal(&g_004CAC3C) == 1);
             if (!condition1 && !condition2) {
-                char buf[3];
+                /* B20R87: buf reuses i's slot, as orig
+                   (mov byte [esp+0x24],0x18 @0x458a43,
+                   lea edx,[esp+0x24] @0x458a4e; i slot
+                   [esp+0x24] @0x459a6f, i not yet live and
+                   re-initialised by the remote for-loop).
+                   A fresh buf[3] claims its own slot since
+                   volatile i blocks automatic sharing. */
+                char *buf = (char *)&i;
                 req->m_c++;
                 req->m_8 = currentTimeMS + 1000;
                 buf[0] = 0x18;
@@ -1787,11 +1794,21 @@ bool CRakPeer::RunUpdateCycle()
                 {
                     CBitStreamL out(7);
                     char c = 0x1e;
-                    unsigned int myIp = id.m_0;
-                    unsigned int myPort = id.m_4;
+                    /* B20R87: Write temps reuse dead scalar
+                       slots as orig (myIp stored to
+                       [esp+0x34], origBytes' slot, @0x459901;
+                       myPort to [esp+0x60] @0x45991e), spelled
+                       via dead top locals numberOfBitsUsed
+                       (Huffman-only, rewritten each packet)
+                       and error (recv-loop only) so no fresh
+                       address-taken claims inflate the scalar
+                       area below the EH objects / sha funclet
+                       0x4b0ff7 (lea ecx,[ebp-0x890]). */
+                    numberOfBitsUsed = id.m_0;
+                    error = id.m_4;
                     out.Write(&c, 8, 1);
-                    out.Write((char *)&myIp, 32, 1);
-                    out.Write((char *)&myPort, 16, 1);
+                    out.Write((char *)&numberOfBitsUsed, 32, 1);
+                    out.Write((char *)&error, 16, 1);
                     Method00453AC0(out.m_c, out.m_0, 0, 8, 0, id,
                                    0, 0,
                                    (__int64)Helper0044E910());

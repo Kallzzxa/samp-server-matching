@@ -1875,7 +1875,7 @@ int Func0047D7A0(void *amx,
                     register+goto+p-ref combo untried, hint may
                     claim esi save in prologue while load sinks.
                     Mangling unchanged. */
-                 int *params) /* R86: plain PAWN cell array p[1]/p[2] (typed struct ptr since B18R7; representation axis untried, 4-byte diff +0x1c) */
+                 register int * const params) /* R86: plain PAWN cell array p[1]/p[2] (typed struct ptr since B18R7; representation axis untried, 4-byte diff +0x1c) */ /* B20R87: register const-pointer params on the R86 int-cell base (register params only on typed-struct bases B19R14/B20R17/B20R43, const-pointer param itself never; R82 inner scope/R83 optimize-x/R84 ref-to-pointer p/R85 __assume(p)/R86 int* all left push esi shrink-wrapped past lea ecx,bs at +0x1c, size exact 250). Orig push ebx/push esi/lea ecx,[esp+0xc]/call ctor, mov esi,[esp+0x134] only after the pool jz: params is an invariant esi claimant live across the ctor whose load sinks; register+const-pointer on the parameter itself, with p bound as reference-to-pointer to it, may claim the esi save in the prologue. Confirm +0x1c = 56 8d 4c 24; refute inert or esi load hoisted before pool jz. */
 {
     /* B20R37: claimant zoo dropped, body in orig shape
        (pool/flag/id/pr/p register claimants + copy-init bs
@@ -3001,6 +3001,7 @@ struct CUnk0048966F {
    0x48966f is misaligned mid-function, head 16-aligned at 0x489680;
    all loop/register/const/switch/guard doses inert at 95). Mirroring
    the entry alignment may restore the 2-byte pad (+1 -> 96). */
+#pragma optimize("x", on) /* B20R87: Pentium Pro scheduling scoped to this function only (restored after it). Obj 95 vs orig 96, only delta loop-head pad: orig mov edi,edi at 0x48967e, head cmp si,0x3e8 at +0x11/0x489680; obj nop head +0x10. Every loop form, register/const claimant, switch/guard/goto, align(1) R82 (C2024), noinline R83, prefix-++ R85 and const-pointee present R86 stayed 95; the scheduling-model axis was never scoped here, and mov edi,edi is the PPro alignment pad, so optimize("x") may shift loop-head pad selection onto the 2-byte form (+1 -> 96). Confirm size 96 head +0x11; refute still 95. */
 __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs orig 96, only delta loop-head pad orig mov edi,edi head +0x11 vs obj nop +0x10; align(1) R82 rejected C2024, all loop/register/const/guard/switch doses inert). Orig is a mid-function entry never inlined into its twin; noinline formalises that and may change function-entry/loop-head alignment allocation onto the 2-byte pad (+1 -> 96). */(register CUnk0048966F *self,
                             register CPool0048966F *pool)
 {
@@ -3318,6 +3319,7 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
     }
     return 0;
 }
+#pragma optimize("", on) /* B20R87 restore command-line opts */
 
 // ---- 0x0048a230 (thiscall, ret 8; SEH from BitStream ctor/dtor) ----
 struct CBit0048A230 {
@@ -3634,9 +3636,21 @@ void CUnk0048A230::Wrap(register int a1, register int model)  /* B20R40: see bel
            two separate exit branches). Nested ifs mirror the
            two orig branches and may recolor this=edi/slot=esi;
            flat-&& was the only c-test shape in plain body. */
-        if (!slot)
+        /* B20R87: register const uchar c = slot, tests via c
+           (uchar c only in early zoo shape, dropped B20R44 in
+           old plain body; current base register a1/self-between-
+           guards/register-ref slot still self=esi/slot=edi swapped
+           vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc,
+           push esi/lea esi,[ecx+edi+0xb7]). Orig mov cl,[esi]/
+           test cl,cl/jz/movzx edx,cl/dec edx/cmp edx,eax/jnz:
+           the slot byte is a distinct invariant cl value; naming
+           it as a register-const claimant born after slot may
+           recolor self=edi, slot=esi, size kept. Confirm +0x28=57,
+           +0x4a=56; refute swap persists. */
+        register const unsigned char c = slot;
+        if (!c)
             return;
-        if (slot - 1 != idx)  /* B20R75: guard clause, see above */
+        if (c - 1 != idx)  /* B20R75: guard clause, see above */
             return;
             CBit0048A230 bs;
             unsigned short w = self->m_64;

@@ -1679,9 +1679,26 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
            shrank 4545->4481). Index form restores
            the disp32 traffic; literal cluster above
            keeps optCur[1] as in the 4545 form. */
+        /* B20R87: short-rep guard in positive upstream
+           form (obj 4545 vs orig 4548, -3, /Ob1; volatile
+           family, hoists, bind unification, do-while,
+           store order and lenSlot guard all inert or
+           overshoot). Orig 0x48d03c-0x48d050: edx=cur
+           slot [esp+0x14], cmp [ebx+0x57c],edx
+           (optimum[cur+1].PosPrev), jnc body at
+           0x48d052, then mov ecx,[ebx+0x580] (BackPrev),
+           test ecx,ecx, jz out at 0x48d08f -- i.e.
+           PosPrev >= cur || BackPrev != 0, branching
+           straight into the body. The De Morgan-negated
+           form here was never dosed (R37 touched only
+           index-vs-pointer access at this cluster) and
+           can emit an inverted test plus a jump over
+           the body where orig has none. Index form and
+           the volatile matchByte read kept; semantics
+           identical (unsigned compares both sides). */
         if (*(volatile unsigned char *)&matchByte == curByte &&
-            !(p->optimum[cur + 1].PosPrev < cur &&
-              p->optimum[cur + 1].BackPrev == 0)) {
+            (p->optimum[cur + 1].PosPrev >= cur ||
+             p->optimum[cur + 1].BackPrev != 0)) {
             unsigned int price2 =
                 repMatchPrice + GetShortRepPrice(state, p, posState);
             if (price2 <= p->optimum[cur + 1].Price) {

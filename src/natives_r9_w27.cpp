@@ -67,6 +67,13 @@ struct CObjPoolW27 {
     // MOVZX EAX,CX at the return; a ushort return would
     // force MOVZX ECX,AX, cf. Create00467530 shape).
     int Method00465380(int model, void *pos, void *rot, float dist);
+    __forceinline CObjW27 *GetAt(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        return m_f46280[id];
+    }
 };
 
 // m_62/m_66 unaligned, hence pack(1).
@@ -276,12 +283,24 @@ int Func00474B40(void *amx, int *params)
            (ecx) and obj/ppool; direct expressions
            CSE onto the single eax reload as orig.
            Same loads/order/values. */
-        if ((unsigned short)id < 2000) {
-            obj = g_004FC438->m_14->m_f46280[
-                (unsigned short)id];
-        } else {
-            obj = 0;
-        }
+        /* B20R87: inlined GetAt on the reloaded pool
+           (orig 0x474bae cmp cx,0x7d0 / 0x474bb3
+           mov eax,ds:g / 0x474bb8 jb 0x474bbe /
+           0x474bba xor ebp,ebp / jmp test /
+           0x474bbe mov esi,[eax+0x14] / 0x474bc1
+           movzx edx,cx / 0x474bc4 mov ebp,
+           [esi+edx*4+0xf46280]). The pool reload
+           seats in ESI, i's callee-saved register
+           (pushed 0x474b80, dead until xor esi at
+           0x474bdd) -- the `this` seat VC7.1 gives
+           an inlined accessor, whereas the direct
+           g->m_14->m_f46280[] chain hand-rolled in
+           every prior dose leaves the pool pointer
+           a plain scratch temp. GetAt form also
+           keeps the single eax=[g] reload live for
+           mov edi,[eax+8] at 0x474bcd. Bound,
+           values and order identical. */
+        obj = g_004FC438->m_14->GetAt((unsigned short)id);
         /* R84: split obj/ppool tests with the ppool
            load between them (orig test ebp,ebp /
            mov edi,[eax+8] / je fail / test edi,edi /

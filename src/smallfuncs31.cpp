@@ -1395,7 +1395,19 @@ void CUnk0045D840::Wrap()
            Semantics identical: skipped reload would copy
            q.m_c/q.m_4 over cap/head values already equal
            to them (no pushes happened). */
-        if (!e->m_0) { i = 0; if (e->m_4 + 1 > 0) {
+        /* B20R87: plain named cnt local born before i=0.
+           Asm: mov edx,[esi+4] 0x45d8d4, xor edi,edi
+           0x45d8d7, inc edx 0x45d8d9, test edx,edx/jle
+           0x45d8da, lea ebx,[esi+0xd0] 0x45d8de -- count
+           claimant (edx) born first, i (edi) second, pp
+           (ebx) only on entered path; bottom reloads
+           mov eax,[esi+4] 0x45d8ee so while test keeps
+           field form. Direct e->m_4+1 guard (R75) gives
+           count no named claimant ahead of i; plain
+           (non-volatile, cf. pre-R39 volatile cnt) cnt
+           mirrors edx->edi->ebx birth succession. Same
+           checks/values/order. */
+        if (!e->m_0) { int cnt = e->m_4; i = 0; if (cnt + 1 > 0) {
             /* B20R56: plain for rotation, explicit guard
                dropped (obj 245 vs orig 251; R54 guard+for
                and R55 pointer-arith inert). Orig inner is
@@ -2336,8 +2348,25 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        Semantics identical. */
     int pad = (unsigned char)(d[1] & 0xf); /* R83: byte-width and via cast, int pad residence kept (uchar pad local R55 regressed, plain int pad R56+; orig MOV AL,[EBX+1]/AND AL,0xf/MOVZX ESI,AL) */
     len -= pad;
+    /* B20R87: late-born register out alias (R86 late
+       register dst kept; out still dereferenced from
+       its parameter slot in the ctx call and both
+       tail arms). Orig ebp succession is len then
+       out: lea eax,[ebp-2] at 0x463ce0 with ebp=len,
+       mov ebp,[esp+0x2c] at 0x463ce3 loading out
+       mid-argument-evaluation, mov [ebp],eax store
+       at 0x463cf4 after the pushes, tail reloads
+       mov edx,[ebp] 0x463d11 / mov ecx,[ebp]
+       0x463d2f. Birthing o here -- after len's last
+       arithmetic use, before the call -- claims ebp
+       at exactly that point, as R86's d claimed ebx
+       after the loop; entry-born claimant aliases
+       (self/l/i/s) hoisted loads between the entry
+       pushes, a late-born out alias was never tried.
+       Semantics identical. */
+    register int *o = out;
     /* R85W35: *out store folded into the call argument (outLen local + pre-call store in all prior doses; orig lea eax,[ebp-2] / lea ecx,[eax+esi+1] push / lea edx,[edi+1] push / lea ecx,ctx / mov [ebp],eax store only after the arg pushes, eax kept as outLen). Assignment-as-argument keeps the value in eax for the lea and lets the store schedule after the pushes as orig; tail *out reload unchanged. */
-    ctx.Method0044E170(src + 1, (*out = len - 2) + pad + 1);
+    ctx.Method0044E170(src + 1, (*o = len - 2) + pad + 1);
     {
         unsigned char h = (unsigned char)ctx.m_8;
         h = (unsigned char)(h ^ (h << 4)); /* R82 w54: twin single-h form */
@@ -2346,10 +2375,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         }
     }
     if (src == d) {
-        Helper004A0850(d, src + pad + 2, *out);
+        Helper004A0850(d, src + pad + 2, *o);
         return 1;
     }
-    memcpy(d, src + pad + 2, *out);
+    memcpy(d, src + pad + 2, *o);
     return 1;
     }
     return 0;

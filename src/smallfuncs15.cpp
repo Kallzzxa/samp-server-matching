@@ -833,9 +833,17 @@ void Func0046D2A0(char **out, int *rem,
     }
     char *p = *out; /* R83: SeatP identity dropped in the R81 post-scan late-p shape (plain late p only tried after s-null R74 with separate pad; SeatP kept through R76/R77/R81 and may itself promote p to first caller-saved edx despite the fastcall-ecx theory). Orig p=ecx mov ecx,[ebx] through copy/pad/final mov [ebx],ecx, prec/pad=edx. Plain p born after scan, numbered after prec/scan, should fall to leftover ecx. Same value/tests/order. */
     register int *r = rem; /* R78: register r in the R77 seat-bound mutated-prec shape (r plain since B20R40, dropped in the old separate-pad shape; register r only ever tried pre-R31/pre-seat). Orig r=edi (push edi hoisted before jl strlen, mov edi,[esp+0x14] at clamp, pad loop mov eax,[edi]) while s=esi and out=ebx; twin 0x46d320 matched with register r. A register claimant for the edi value, numbered after p/prec, reorders the caller-saved queue the R77 SeatP/SeatPrec identities bind, so p should fall to ecx (mov ecx,[ebx]) and prec/pad keep edx. Confirm: size stays 126, entry push ebx/mov ecx,[ebx], prec test/scan/pad in edx; refute: exact-126 p=edx/prec=ecx swap persists or s/r seats flip (push esi/edi order changes). Same value/tests/order. */
-    if (n > *r) {
-        n = *r;
-    }
+    /* B20R87: clamp as ternary select (exact 126, only
+       p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] /
+       prec=edx; branch-assignment clamp since B19R5 twin
+       copy, every hint/order/seat dose inert). Orig clamp
+       is a select in the edx chain: mov edx,[edi] / cmp
+       eax,edx / jle / mov eax,edx / sub edx,eax / mov
+       [edi],edx, then pad reuses edx mov edx,width/sub
+       edx,eax. Ternary spells *r as the select value of
+       that chain, numbered before prec=width, so prec/pad
+       should claim edx and p fall to ecx. Same values. */
+    n = n > *r ? *r : n;
     *r -= n;
     /* B20R45: pad two-step load/subtract (pre-R43 exact
        126, only p=edx/prec=ecx swapped vs orig p=ecx/
@@ -1410,8 +1418,23 @@ int Func004715D0(void *amx, int *volatile params)
                before y keeps z live across y load/store
                in retained register, spelling interleave.
                Same values/checks. */
-            x = p[2];
+            /* B20R87: coord assignment order z,x,y (R86
+               x,z,y; x,y,z before that; decl-order/
+               volatile/register/helper axes R72-R85 all
+               mismatched vs orig 121). Orig z is the
+               retained-register coord: mov edx,[edx+0x10]
+               held across mov [esp],eax y store, then
+               mov eax,edx / push eax / mov [esp+0x14],edx
+               dead spill to params slot, while x=[esp+4]
+               and y=[esp] are home store + reload pushes.
+               Assigning z first makes it the longest-lived
+               coord claimant across x/y loads/stores, so it
+               should take the retained edx seat + spill
+               instead of folding to a direct push, and the
+               extra live value pressures the slot temp
+               toward push/pop esi. Same values/checks. */
             z = p[4];
+            x = p[2];
             y = p[3];
             /* B20R74: result written to the params parameter home (orig fstp float [esp+0x10] = dead params slot, mov eax,[esp+0x10] reload, separate fail tail mov eax,[esp]; direct Ftoc return folds fstp/reload into x87/eax). Volatile home forces the store+reload. Same value. */
             *(volatile float *)&params =

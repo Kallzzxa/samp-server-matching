@@ -1764,7 +1764,7 @@ void CUnk00487730::Wrap()
            pair on the decl y/z/x + comma-load base. */
         /* R81: outer R79 barrier dropped, inner R80 barrier kept (orig push 0/mov ecx,esi for Method00484290 hoists between the z pair and the x/y stores; a compiler barrier between the pairs blocks that stack-write arg setup from hoisting across it, pinning push 0 after the x/y stores. Inner barrier still pins z load first; chained z pair still contiguous. Outer-barrier removal on the R80 inner-barrier base is untried). */
         z = m_2ff3.m_8; /* R82: standalone barrier below */
-        _ReadBarrier(); /* R86: read-only barrier (orig loads z/x/y into ECX/EDX/EAX in order, z pair, push 0/mov ecx,esi, x/y stores; RW barrier R79-R85 + optimize-x R84 + source-grouped R85 still rotated at exact 166). Pinning only reads keeps z-load-first while freeing writes to seat push 0/mov ecx,esi between pairs as orig. */
+        /* B20R87: barrier dropped entirely (orig loads 2ffb/2ff3/2ff7 into ECX/EDX/EAX at 0x487779-0x48778b, z pair, push 0/mov ecx,esi hoisted between pairs at 0x487797/0x487799, x/y stores; RW barrier R79-R85 and read-only R86 still rotated at exact 166, and a barrier has been present through decl-y/z/x coloring R53/R54, call-between-pairs R83, optimize-x R84 and source-grouped stores R85 -- the barrier-free combination of that base is untried, and the barrier may block the push/mov hoist). Confirm: 166 with orig load order/colors and push between pairs; refute: load swap returns or rotation persists. */
         x = m_2ff3.m_0, y = m_2ff3.m_4;
         m_2cfd.m_8 = m_84.m_8 = z;
         /* R83: Method00484290(0) sequenced here, between the z pair
@@ -2337,17 +2337,28 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
        precede mov ecx,this, and the stack id push --
        sequenced after both register claimants -- should
        follow it.  Same callees/args. */
+    /* B20R87: fastcall this+dummy-edx, id/pid both stack
+       args (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/
+       push ebx at +0x94, movzx eax,pid/push eax/mov
+       ecx,ebx/push edi at +0xd1; obj pushes id/uid ahead
+       of mov ecx, exact 224, on optimize-s/register-id/
+       volatile-ref-getter base). B20R15/R34 fastcall put
+       pid in edx, so pid never claimed ecx; with pid a
+       stack arg its xor/mov16 load occupies ecx and must
+       push before mov ecx,this seats, id push after the
+       register claimants. Dummy=id/uid, unused inline. */
     struct Notify1_00483AA0 {
         static __forceinline void __fastcall Call(
-            CPool00483AA0 *pool, unsigned short pid, int id)
+            CPool00483AA0 *pool, int dummy, int id,
+            unsigned short pid)
         {
             pool->Method00467860U(id, pid);
         }
     };
     struct Notify2_00483AA0 {
         static __forceinline int __fastcall Call(
-            CSub00483AA0A *sub, unsigned short pid,
-            unsigned short id) /* R34: this-first, above */
+            CSub00483AA0A *sub, int dummy,
+            unsigned short id, unsigned short pid)
         {
             return sub->Method0046ECA0U(id, pid);
         }
@@ -2517,7 +2528,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            so mov ecx,ebp is a plain copy that should seat between the
            barrier-pinned pid push and push ebx. Local callee was only
            tried pre-barrier; same callee/args. */
-        pool.Method00467860U(id, PidRef00483AA0()); /* R85: barrier args dropped at site 1 under R84 optimize-x (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx; R82 barriers pin id/pid evaluation nodes ahead of this-setup, preventing scheduler interleaving mov ecx between pushes) */
+        Notify1_00483AA0::Call(&pool, id, id, PidRef00483AA0()); /* B20R87: this+dummy fastcall, see Notify1 above */
     }
     m_53d[uid]++;
     m_2cc9++;
@@ -2644,7 +2655,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
                subA is already the ebx home; no g->m_0 load node in the
                callee expression, so mov ecx,ebx should seat between the
                pid and uid pushes. Same callee/args. */
-            subA->Method0046ECA0U((unsigned short)uid, PidRef00483AA0()); /* R85: barrier args dropped at site 2, as site 1 (orig movzx eax,pid/push eax/mov ecx,ebx/push edi) */
+            Notify2_00483AA0::Call(subA, uid, (unsigned short)uid, PidRef00483AA0()); /* B20R87: this+dummy fastcall, as site 1 */
         }
     }
 }
@@ -4545,7 +4556,15 @@ CUnk00487E90::AddAt00487E90(
 }
 
 /* R86: Pentium Pro scheduling for this Wrap only (orig push ebx/esi only, ebp/edi shrink-wrapped past scan/early return, h/f/g loads interleaved with tail stores; obj 209 vs orig 208, ebp at +0x1, every claimant/branch/helper axis inert). Optimize-x scheduling model never changed for this unit; restored after Wrap below. */
-#pragma optimize("x", on)
+/* B20R87: size-favour scheduling replaces optimize-x
+   (orig push ebx/esi only, push ebp/edi at +0x36 past
+   scan/1024-return, h/f/g loads interleaved with tail
+   stores; obj 209 vs 208, ebp at +0x1, optimize-x R86
+   inert on switch/s-last-but-one/idx-call-arg base).
+   Optimize-s cost model untried on this unit; the +1
+   is the early ebp push/pop pair size-favour should
+   shrink-wrap past the return. Restored after Wrap. */
+#pragma optimize("s", on)
 unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
                                   int c, int d,
                                   int e, unsigned short f,

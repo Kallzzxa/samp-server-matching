@@ -438,8 +438,27 @@ struct CUnk0045E610 {
    is not part of the decorated name). Confirm: obj
    moves to 1595 / first diff past the resend
    WritePacket site. Refute: inert or shrink. */
+/* B20R87: volatile isBuffered parameter (obj ~1593
+   vs orig 1595; volatile axes tried: ackBits/
+   reliable/needWrite0b R82/size/sent R49/plugin
+   base+count, addrIp/addrPort reads R36 harmful
+   inside the plugin body -- a volatile parameter
+   never tried). Orig never caches isBuffered:
+   pointer reloaded from param slot at all three
+   stores -- entry mov eax,[esp+0x48] / mov byte
+   [eax],0 (0x45e63c), resend tail mov eax,
+   [esp+0x48] (0x45e894) to mov byte [eax],1
+   (0x45e8b5), priority reliable arm mov eax,
+   [esp+0x48] / mov byte [eax],1 (0x45ebaf).
+   Volatile pointer forces exactly those slot
+   reloads; only three stores, none in the plugin
+   loops, so no R36-style per-iteration tax.
+   Top-level volatile on the definition parameter
+   only: mangling unchanged, declaration untouched.
+   Confirm: obj 1595 / eax reload at both =1
+   sites; refute: inert or overshoot. */
 int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
-                       unsigned char *isBuffered,
+                       unsigned char * volatile isBuffered,
                        __int64 currentTime,
                        int addrIp, int addrPort,
                        CPlugins45 *plugins)

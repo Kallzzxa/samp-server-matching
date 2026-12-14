@@ -689,7 +689,7 @@ static __forceinline bool Flag00465EA0(
 // Including the thiscall in the dummy body may keep e
 // in ECX from the load through the call.
 static __forceinline void __fastcall CallIf00465EA0(
-    CElem00465EA0 *e, int id) /* R86: fastcall dummy (e,id), see Wrap call site */
+    int e, int id) /* B20R87: int-e fastcall dummy (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] @0x465ec8 overwriting dead ECX m_pp test, cmp si,0x3e8 @0x465ed3, movzx eax,si @0x465eda, dl=[eax+ecx+0x155] @0x465edd, push esi/call @0x465ee8 no mov). R86 fastcall kept typed CElem* e, whose load-home identity beats the ECX arg seat; int e breaks that identity (pure int flag arithmetic, cast only at Helper call), so the m_pp2 load may overwrite dead ECX as flag base + Helper this, freeing EAX for movzx eax,si, deleting mov ecx,eax (-2). Int-e dummy only tried on 0x00463f80 non-fastcall (B19R8), never here. */
 {
     // B18R14: flag byte via explicit char*
     // arithmetic instead of the m_flag subscript
@@ -702,9 +702,9 @@ static __forceinline void __fastcall CallIf00465EA0(
     // the flag base with EAX as the movzx index,
     // where the member subscript rotated them.
     if ((unsigned short)id < 1000 &&
-        *(unsigned char *)((char *)e +
-                           (unsigned short)id + 0x155)) {
-        e->Helper(id);
+        *(unsigned char *)(e + (unsigned short)id +
+                           0x155)) {
+        ((CElem00465EA0 *)e)->Helper(id);
     }
 }
 
@@ -1023,7 +1023,7 @@ void CUnk00465EA0::Wrap(int id)
                        ecx,eax (-2). */
                     e = m_pp2[i];
                     if (e) {
-                        CallIf00465EA0(e, pid); /* R86: __fastcall dummy, e=ECX claimant / id=EDX claimant (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no mov). Fastcall tried on member CallIfFlag R77 and GetFlag R84, never on this static dummy with raw flag arithmetic; ECX/EDX register-arg seats should land e in ECX as flag base + Helper this, movzx index in EAX, deleting mov ecx,eax (-2). */ /* R85W29: bound+flag+Helper static dummy (id,e) replacing fastcall GetFlag+Helper member pair (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no mov). Dummy register-arg arg1=id claims EAX movzx index, arg2=e claims ECX flag base+Helper this inside one body; dummy only tried pre-single-var/register-pid/for shape, never under current nested shape. */
+                        CallIf00465EA0((int)e, pid); /* R86: __fastcall dummy, e=ECX claimant / id=EDX claimant (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no mov). Fastcall tried on member CallIfFlag R77 and GetFlag R84, never on this static dummy with raw flag arithmetic; ECX/EDX register-arg seats should land e in ECX as flag base + Helper this, movzx index in EAX, deleting mov ecx,eax (-2). */ /* R85W29: bound+flag+Helper static dummy (id,e) replacing fastcall GetFlag+Helper member pair (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no mov). Dummy register-arg arg1=id claims EAX movzx index, arg2=e claims ECX flag base+Helper this inside one body; dummy only tried pre-single-var/register-pid/for shape, never under current nested shape. */
                             /* B20R53: idx full-width unsigned
                                int (obj 95 vs orig 93, excess
                                mov ecx,eax, e2=EAX; orig ecx=
@@ -1422,8 +1422,8 @@ struct CPool00463F80 {
 // return removes bool normalisation from the test
 // and may seat e in EAX with movzx ecx,bx and
 // materialise mov ecx,eax (+2).  Expect 95 -> 97.
-static __forceinline unsigned char Flag00463F80(
-    int id, volatile CElem00463F80 *e)
+static __forceinline unsigned char __fastcall Flag00463F80(
+    int id, volatile CElem00463F80 *e) /* B20R87: __fastcall flag dummy (obj 95 vs orig 97, e=ECX, no mov; orig eax=m_pp2[i] @0x463faa overwriting dead index, cmp bx,0x400 @0x463fb5, movzx ecx,bx @0x463fbc, dl=[ecx+eax+0x14dd] @0x463fbf, push ebx @0x463fca, mov ecx,eax @0x463fcb, call). Fastcall never tried on this dummy (only assumed static register-arg B18R9 + volatile pin B19, inert; fastcall doses were all on 0x00465ea0). Arg1 id claims ECX for movzx ecx,bx, arg2 e claims EDX conflicting with flag-byte DL, forcing e to its EAX load home; caller direct Helper then materialises mov ecx,eax (+2). */
 {
     return (unsigned short)id < 1024
                ? ((CElem00463F80 *)e)

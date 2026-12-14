@@ -679,7 +679,23 @@ static void Func0048C020(unsigned int *prices)
         unsigned int term =
             (unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) & 0x7f);
         unsigned int idx = pr[symbol >> 8] >> 4;
-        term = prices[idx ^ term];
+        /* B20R87: xor split out of the index expression,
+           term-reuse kept (orig 0x48c09c xor edi,ebx
+           with idx as destination, then 0x48c09e mov
+           ebx,[edx+edi*4] load into the dead term
+           register, 0x48c0a3 add eax,ebx; R86 term
+           reused as addend but xor fused in
+           prices[idx ^ term] still seats idx=ebx/
+           term=edi, reversed xor/index ModRM pair at
+           size 64). R83 idx ^= term was only tried
+           without term-reuse; naming idx as the xor
+           result home while term's live range extends
+           past idx's death to the add mirrors both
+           orig chains, expected xor edi,ebx + mov
+           ebx,[edx+edi*4]. Same math/values;
+           signature/mangling/anchor unchanged. */
+        idx ^= term;
+        term = prices[idx];
         price += term;
         /* R80: shift folded into loop condition (body
            shift in every form through R79, increment-
@@ -983,7 +999,23 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        push edi late and free the prologue for the
        edx probs load before the pushes. Register not
        mangled; caller Func0048C430 unchanged. */
-    register unsigned int p1 = probs[1];
+    /* B20R87: register unsigned short p1 (orig
+       0x48c323 mov edx,[esp+0xc] probs load before
+       push ebx,ebp,esi, 0x48c33b movzx ecx,
+       word[edx+2] p1, 0x48c33f push edi / 0x48c340
+       mov edi,ecx, 0x48c342 xor ecx,0x7f0,
+       0x48c359 shr edi,4 / 0x48c35c mov ebp,
+       [esi+edi*4]; obj +2 over orig 261, pushes
+       first, through R86 xor intermediates). Ushort
+       claimant was only tried on p0 (R85); p1 stayed
+       register unsigned int since R82. A 16-bit p1
+       claimant mirrors the orig movzx width and may
+       reschedule the edx probs load ahead of the
+       callee-save pushes, dropping the +2.
+       Promotions at p1^0x7f0 and p1>>4 keep values
+       identical; mangling/caller Func0048C430
+       unchanged. */
+    register unsigned short p1 = probs[1];
     /* R75: explicit shared t in orig load order (orig
        ecx=prices[(p1^0x7f0)>>4], eax=prices[(p0^0x7f0)>>4],
        ebp=prices[p1>>4], ecx+=eax stored b, ebp+=eax c;

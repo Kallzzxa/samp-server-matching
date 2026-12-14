@@ -391,7 +391,7 @@ int Func00479F10(void *amx, int *params)
            refute: same rotation persists. Semantics identical. */
         /* B20R86: member __fastcall wrapper (orig GetAddr ecx=addr/edx=amx/lea eax=&dest, push eax/ecx/edx, size 95; obj rotated edx/eax/ecx through R21-R85). Free __fastcall R59 and member __thiscall R85 each inert alone; combination untried: this=addr takes ecx, first explicit param a=amx takes edx (VC7.1 member-fastcall seats), out stays stack so lea eax=&dest is free. Confirm: 4 rotated bytes flip to ecx/edx/eax, size 95. Refute: same rotation. */
         struct CAddrThisW49 {
-            __forceinline void __fastcall Call(void *a, int **out)
+            __forceinline void __fastcall Call(register void *a, register int **out) /* B20R87: orig mov ecx,[edi+8] addr/mov edx,[esp+0x10] amx/lea eax,[esp+8] &dest push eax/ecx/edx; obj rotated edx/eax/ecx R21-R86. Register hints on locals/function params, never wrapper parameter homes (R56-R86 wrappers plain). Register a/out reseat aiming a edx, &dest eax, this ecx. Confirm rotation flips size 95; refute same. Mangling unchanged. */
             {
                 Helper00403100(a, (int)this, out);
             }
@@ -530,9 +530,10 @@ int Func00479F70(void * const amx, int * const params) /* B20R86: top-level cons
        Semantics identical. */
     struct CDestOpW49 {
         int *p;
+        CDestOpW49() {}
         __forceinline int **operator&() { return &p; }
         __forceinline operator int *() { return p; }
-    };
+    }; /* B20R87: orig mov ecx,[edi+8] addr/mov edx,[esp+0x10] amx/lea eax,[esp+8] &dest push eax/ecx/edx add esi,0x112; obj rotated edx/eax/ecx R21-R86 incl operator& holder R85 const params R86. Untried: user-defined ctor, dest constructed-object claimant seeded at declaration reseeding order aiming &dest eax addr ecx amx edx; empty ctor/no dtor. Confirm flip size 98; refute same/SEH growth. Signature/const untouched. */
     CDestOpW49 dest;
     /* B20R39: exact twin of Func00479F10: orig
        edi=params, esi=elem, GetAddr ecx=params[2]/
@@ -901,9 +902,10 @@ int Func0047A120(void *amx, int *params)
        eax tested in place. Confirm: obj 263 a1 at +0xe;
        refute: still 264/8b0d. Semantics identical. */
     unsigned short id = (unsigned short)params[1];
+    /* B20R87: const pool local (asm 0x47a12e mov eax,ds:g a1/0x47a13a mov ecx,[eax+0xc] pool, ax id, cmp ax,2000, slot [ecx+edx*4+0x3f54]; obj 264=8b0d mov ecx,ds:g coalesced through direct/pool/reference/getter/register/volatile/template/chain R74-R86, pool never const). Write-once const pool distinct claimant seating g eax pool ecx. Confirm 263 a1 +0xe; refute 264. No signature change. */
+    CVehiclePoolW49 * const pool = ((CNetVehW49 *)g_004FC438)->m_c;
     CVehicleW49 *veh;
-    if ((veh = CVehiclePoolW49::GetVehicleW49(
-             ((CNetVehW49 *)g_004FC438)->m_c, id))) {
+    if ((veh = CVehiclePoolW49::GetVehicleW49(pool, id))) {
         veh->m_a2 = params[2];
         CBitW49 bs;
         /* B20R56: asm evidence: orig xor eax,eax /

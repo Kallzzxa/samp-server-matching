@@ -462,17 +462,37 @@ int Func00471C40(SAmx00471C40 amx, int *params)
        keeps tail [ebx+4].  cptr decl above now unreferenced. */
     Helper00403100(amx.p, p[2], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0) {
+    /* B20R87: explicit goto fail/done shape under the
+       current aggregate-amx + align-len + register-p
+       shape (nested if/else cross-jump in all recent
+       doses; goto was only tried pre-aggregate in
+       R10/R11/R14/B19R6 shapes). Orig layout is
+       literally a fail label: test eax,eax / jle
+       0x471c9a at 0x471c6e, test esi,esi / jz
+       0x471c9a at 0x471c84, GetString, jmp 0x471c9f
+       at 0x471c98 over the single mov esi,0x4fc400
+       at 0x471c9a, tail push esi at 0x471ca8. The
+       explicit labels remove the cross-jump
+       synthesis the nested arms require and may
+       reseat the entry scheduling coin flip (push
+       ecx len slot at 0x471c43, edx=amx, ebx=params,
+       ecx=[ebx+8]). Semantics identical. */
+    if (len <= 0) {
+        goto fail00471C40;
+    }
+    {
         int n = len + 1;
         str = (char *)_alloca(n);
-        if (str) {
-            Helper00403350(str, (int)params, 0, n);
-        } else {
-            str = g_buf00471C40;
+        if (!str) {
+            goto fail00471C40;
         }
-    } else {
-        str = g_buf00471C40;
+        Helper00403350(str, (int)params, 0, n);
     }
+    goto done00471C40;
+fail00471C40:
+    str = g_buf00471C40;
+done00471C40:
+    ;
     /* B20R16: comma use of the a copy in the tail str
        argument, return ternary dropped (obj 129 vs orig
        130; SLen aggregate B20R12, decl placement B20R15

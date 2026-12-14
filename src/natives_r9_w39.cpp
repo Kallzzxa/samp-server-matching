@@ -492,8 +492,28 @@ int Func00476F10(void *amx, int *params)
                    every claimant dose. GetPlayer(id)
                    and one td local below match orig
                    load count; same values/order. */
+                /* B20R87: raw GetPlayer(params[1]) in
+                   the R82-R86 helper layout. Orig
+                   rechecks ax inside GetPlayer at
+                   0x476f47 (cmp ax,0x3e8/jb, xor
+                   ecx,ecx fallthrough, movzx eax,ax
+                   at 0x476f51, m_25d84[eax] load) --
+                   ax from 0x476f26 retained, no
+                   params reload. Matched siblings
+                   E90/FC0/Show/Hide all pass
+                   params[1] raw, keeping the recheck
+                   un-elidable; Rot alone passes the
+                   id local since B20R74, and inside
+                   the dominating id<1000 guard VC
+                   can prove id>=1000 false and elide
+                   the recheck block entirely. Raw
+                   form never tried with the R82
+                   float-helper scope (R83/R85/R86
+                   kept GetPlayer(id)); word load
+                   CSEs to retained ax as in the
+                   siblings. Same values/order. */
                 CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(id);
+                    g_004FC438->m_8->GetPlayer(params[1]);
                 /* B20R76: a-d moved up inside if(g),
                    before the id load (see there). */
                 /* B20R50: a-d as ONE aggregate frame local

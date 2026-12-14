@@ -1939,8 +1939,25 @@ static __declspec(noinline) void *Func004A974D( /* R85: noinline restored in pla
        refute: same rotation or any size change. */
     /* R84: register shadows with plain est + register result (R76 register shadows were under volatile est/plain result, inert +0xd rotation; R82 plain est + R83 register result never combined with register shadows). Orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and [ebp-0x48],0 (asm func_004a974d.s, 452B); hinting shadows claims edi/esi at their declaration point after the ebx=result claim instead of entry-scheduled param homes. Slots/values/mangling/EH unchanged. Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation/size change. */
     /* R86: const-qualified register shadows (R84 register shadows inert at +0xd rotation: obj mov edi,[ebp+0xc]/mov esi,[ebp+8] ahead of orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and [ebp-0x48],0, asm func_004a974d.s, 452B; barrier/volatile/register/comma/slot-order/optimize a/w/t/g/y/x axes all inert or regressed). pCatch/pExcept are never reassigned in the body, so const copy-init aliases carry no homing-store obligation and their loads can schedule at the declaration point, after the ebx=result claim, instead of as entry-scheduled param homes. Slots/values/mangling/EH unchanged. Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation or any size change. */
-    register void *const pCatch = pCatchIn;
-    register CExcept36 *const pExcept = pExceptIn;
+    /* B20R87: const-only shadows, drop R84/R86 register hints.
+       R86 const+register shadows inert at +0xd rotation: obj
+       mov edi,[ebp+0xc]/mov esi,[ebp+8] ahead of orig
+       mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/
+       mov [ebp-0x20],ebx/and dword [ebp-0x48],0
+       (asm func_004a974d.s, 452B). Const was only ever
+       compiled stacked on register hints; plain shadows
+       (R73/R79) predated plain est (R82), register result
+       (R83) and noinline restore (R85). Register hints boost
+       the edi/esi claims into entry-scheduled homes that
+       hoist above the ebx=result claim; const copy-init
+       alone keeps no homing-store obligation and the live
+       ranges still enregister edi/esi, but at declaration
+       priority behind result=est, mirroring orig birth
+       order ebx/edi/esi/flag. Slots/values/EH unchanged.
+       Confirm: 452B mov ebx,ecx first; refute: same +0xd
+       rotation or any size/slot change. */
+    void *const pCatch = pCatchIn;
+    CExcept36 *const pExcept = pExceptIn;
     int flag = 0; // R80 plain flag
     CFrameInfo974D frameBuf;
     /* B20R44: split R43's two changes. R43 made both

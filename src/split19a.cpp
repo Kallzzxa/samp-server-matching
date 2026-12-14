@@ -571,6 +571,23 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                 (char)Helper00468C60_19(
                     (unsigned char)*
                         (volatile const char *)sub)) {
+                /* B20R87: named diff = s - sub inside the
+                   peel block (orig mov edi,esi/sub edi,ebp
+                   at 468cdb only after the peel cmp passes,
+                   nop pad, inner load [edi+ecx] 468cea,
+                   push edi delayed to 468c8b after entry
+                   test cl). Every other callee-saved
+                   claimant is named (ca/c/cb/b locals,
+                   s/sub params); edi is an unnamed SR temp
+                   from s[b-sub]. Named offset only tried
+                   pre-twin R7 (lea rebuild, homed base);
+                   a/b R51 and index R56+ never named it.
+                   Declaring diff last, inside the peel
+                   block, should seat edi as the final
+                   claimant with delayed push and give the
+                   [edi+ecx] inner load directly.
+                   Semantics identical: b[diff]==s[b-sub]. */
+                int diff = s - sub;
                 unsigned char cb; /* R85: unsigned char cb (orig mov dl,[ecx+1]/test dl/je found, push edx raw for helper(cb) at 468cf3, byte compares only; signed char cb through R80-R84 scope/condition doses may force sign-extension claimant vs ca unsigned char -- type axis after R84 scope dose, semantics identical) */
                 for (;;) {
                     /* R81: cb = *++b (orig 468ce0: mov
@@ -583,7 +600,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                     if (!(cb = *++b)) /* R83: cb assignment in condition (orig mov dl,[ecx+1]/inc ecx/test dl/je found: preload, inc, test as one condition expression; separate cb=*++b statement + if(!cb) R81 lets scheduler split inc/test or reload cb) */
                         goto found;
                     if ((ca = (unsigned char)Helper00468C60_19(
-                             (unsigned char)s[b - sub])) !=
+                             (unsigned char)b[diff])) !=
                         (unsigned char)Helper00468C60_19(cb))
                         break;
                 }

@@ -334,7 +334,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
        counter was tried R41/R45 only with unsigned/void*
        zero, not with the signed int zero of R47) */
     for (unsigned int pluginIndex = 0; /* R81: unsigned counter, cast dropped (orig 459d91 mov eax,m_3bc/xor edi,edi/test eax,eax/jbe, loop cmp edi,eax/jc -- both precheck and loop test are unsigned, upstream for (unsigned int i=0;i<pluginList.Size();i++); signed int counter with cast at compare is a separate claimant form never dosed, may also stop competing with zero=EDI claimant) */
-         pluginIndex < (unsigned int)m_3bc; pluginIndex++)
+         pluginIndex < m_3bc; /* B20R87: redundant cast dropped, m_3bc already unsigned since R83 (orig 0x459d91 mov eax,[esi+0x3bc]/xor edi,edi/test eax,eax/jbe, loop tail 0x459daf mov eax,[esi+0x3bc]/inc edi/cmp edi,eax/jc -- direct unsigned member load into EAX, counter in EDI, the same EDI as zero live to push edi flags/security at 0x459d24/0x459d30; obj re-xors at the thread pushes with the identity cast node in the loop test R83-R86. Removing it leaves one unsigned claimant for the bound, freeing EDI for counter/zero reuse. Confirm: push EDI at +0x1e4, jump disps -2; refute: re-xor at +0x1e4 stays) */ pluginIndex++)
         m_3b8[pluginIndex]->V02(this);
     return true;
 }
@@ -549,10 +549,10 @@ struct CBit0045BE90 {
        Confirm: seta AL/test AL appears and size grows
        toward 288. Refute: still test/jz folded, or a second
        test AL/jz pair appears after Write1) */
-    void WriteBool(bool v); /* R80 decl only, def after struct */
+    template <class T> void WriteBool(T v); /* B20R87: member-template decl, bool explicit specialization below (upstream BitStream::Write is a template with template<> inline Write(bool) specialization; plain inline member R76/R80 folds seta/test at 0x45bf13-0x45bf18 into test/jbe, obj 279 vs orig 288) */
 };
 
-inline void CBit0045BE90::WriteBool(bool v) { if (v) Write1(); else Write0(); } /* R80 explicit inline */
+template <> inline void CBit0045BE90::WriteBool<bool>(bool v) { if (v) Write1(); else Write0(); } /* B20R87: explicit bool specialization, upstream Write(bool) shape (orig 0x45bf10 mov edx,[esi+0x1c]/test edx,edx/seta al/test al,al/mov ecx,edi/jz 0x45bfa9 Write0-tail, fallthrough call Write1 at 0x45bf22 then split writes -- bool materialized in AL and tested once for both Write(bool) and if(hasSplit); every plain-inline-member form R76-R86 folds to test/jbe, obj 279 vs 288. Specialization instantiation may keep the bool param as a separate AL claimant. Confirm: seta al/test al,al before mov ecx,edi/jz, size toward 288; refute: test/jbe stays or VC7.1 rejects the specialization) */
 
 struct CUnk0045BE90 {
     char _pad[0x420];
@@ -751,7 +751,7 @@ CPacket0045BFB0 *CUnk0045BFB0::Wrap(CBit0045BFB0 *bs, __int64 time)
        Plain locals born at assignment mirror orig
        shrink-wrapped push order) */
     CQueue0045BFB0 *queue;
-    CPacket0045BFB0 *packet;
+    register CPacket0045BFB0 *packet; /* B20R87: register packet only, queue stays plain (orig 51 53 57 push ECX/EBX/EDI, cmp EAX,0x10/jge 0x45bfbc, only then push EBP/lea EBP,[EBX+0x728] queue and push ESI packet 0x45bfd2, ESI live to mov EAX,ESI 0x45c10c; both-register R74/both-plain R75 predate R79-R86 doses, single register packet untried. Confirm: prefix 51 53 57, push EBP/ESI after jge; refute: packet push before check) */
     queue = &m_728;
     packet = queue->Method0045BD60();
     packet->m_20 = time;
@@ -924,7 +924,7 @@ struct CUnk0045C120 {
     void Wrap(CPacket0045C120 *packet, int mtu);
 };
 
-void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu) /* R84: plain packet param, register hint dropped (orig push EBX/mov EBX,[EBP+8] packet, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX, EBX reused for mtu after pkt last use; register param R78 kept through plain-reference R79/R80, remaining R81 and pkt-removal R82 still mismatched with pkt=ESI/header=EBX -- the register claimant itself may be seated after the long-lived header claimant in VC7 allocation. Plain param direct was only tried pre-decl-at-use B19R10/R11; plain param + no pkt copy + decl-at-use locals is untried and lets the param's first use claim EBX in birth order. Confirm: prologue 53 8b 5d 08 56 57, header add/sar on ESI; refute: pkt stays ESI/header EBX) */ /* R80: plain packet param + plain pkt reference */ /* B20R78: register on the packet parameter itself (asm evidence: orig push EBX/mov EBX,[EBP+8] packet at +0x6/+0x7, push ESI/push EDI/mov EDI,ECX, header=ESI born mov ESI,EAX, EBX then reused for mtu once pkt's last use mov EAX,[EBX+0x30] passes, packet reloaded from [EBP+8] thereafter; obj push ESI/mov ESI,packet at +0x7 = pkt ESI/header EBX through every decl-order/register-copy/reference/temp dose R33-R77, because the longer-lived header claimant wins EBX priority over the short-lived pkt copy. A register claim on the parameter itself was never tried here -- parameters are allocated before locals, so packet (and the pkt reference aliasing it) should claim EBX first, header ESI second, this EDI, mirroring orig birth order. Mangling unchanged, struct declaration untouched. Confirm: prologue 53 8b 5d 08 56 57 and header add/sar on ESI; refute: pkt stays ESI, or packet keeps an EBX home across the loops displacing i/ap=EBX) */
+void CUnk0045C120::Wrap(register CPacket0045C120 *packet, int mtu) /* B20R87: register packet param restored in R85/R86 context (asm evidence: orig 53 8b 5d 08 push EBX/mov EBX,[EBP+8] packet at 0x45c126, 56 57 push ESI/EDI, mov EDI,ECX this, mov [EBX+0x1c],1, call header, mov ESI,EAX header at 0x45c13e, mov EAX,[EBX+0x30] packet last use, mov EBX,[EBP+0xc] mtu reuses EBX, later xor EBX,EBX i at 0x45c1bf and 0x45c26a; register param R78-R82 predates register i R85 and header-arithmetic-sunk-after-dataBytes R86, plain param R84-R86 still mismatched. Register packet + register i gives the allocator two sequential EBX claimants in orig birth order, header second claimant ESI. Confirm: prologue 53 8b 5d 08 56 57, header add/sar on ESI, xor EBX,EBX loops; refute: packet stays ESI/header EBX or packet keeps EBX home displacing i) */ /* R84: plain packet param, register hint dropped (orig push EBX/mov EBX,[EBP+8] packet, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX, EBX reused for mtu after pkt last use; register param R78 kept through plain-reference R79/R80, remaining R81 and pkt-removal R82 still mismatched with pkt=ESI/header=EBX -- the register claimant itself may be seated after the long-lived header claimant in VC7 allocation. Plain param direct was only tried pre-decl-at-use B19R10/R11; plain param + no pkt copy + decl-at-use locals is untried and lets the param's first use claim EBX in birth order. Confirm: prologue 53 8b 5d 08 56 57, header add/sar on ESI; refute: pkt stays ESI/header EBX) */ /* R80: plain packet param + plain pkt reference */ /* B20R78: register on the packet parameter itself (asm evidence: orig push EBX/mov EBX,[EBP+8] packet at +0x6/+0x7, push ESI/push EDI/mov EDI,ECX, header=ESI born mov ESI,EAX, EBX then reused for mtu once pkt's last use mov EAX,[EBX+0x30] passes, packet reloaded from [EBP+8] thereafter; obj push ESI/mov ESI,packet at +0x7 = pkt ESI/header EBX through every decl-order/register-copy/reference/temp dose R33-R77, because the longer-lived header claimant wins EBX priority over the short-lived pkt copy. A register claim on the parameter itself was never tried here -- parameters are allocated before locals, so packet (and the pkt reference aliasing it) should claim EBX first, header ESI second, this EDI, mirroring orig birth order. Mangling unchanged, struct declaration untouched. Confirm: prologue 53 8b 5d 08 56 57 and header add/sar on ESI; refute: pkt stays ESI, or packet keeps an EBX home across the loops displacing i/ap=EBX) */
 {
     // B19R7: upstream SplitPacket decl shape, params
     // direct, no self/pkt copies, separate maxDataSize
@@ -1709,7 +1709,7 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
        below it [esp+0xc before push EBP]; bytes-first decl
        swaps the two frame slots). */
     register CPacket0045D290 *packet; /* R83: register packet local (orig packet=EBP born mov EBP,EAX after pool call, home slot [ESP+0x14] only for &packet queue Push, this=EBX/bytes=EDI/maxDataSize=ESI/splitPacket=CL; register hints tried on maxDataSize R78 and splitPacket R82 but never on packet itself, the longest-lived claimant -- claiming EBP at declaration should seat packet before bytes/maxDataSize in allocation order and drop the extra frame slot behind obj 460 vs 417 push-ECX prefix. Confirm: prefix mov EAX,[reliability]/sub ESP,8, push EBP before pool call; refute: size/prefix unchanged) */
-    register int bytes = (bits + 7) >> 3; /* R85: register bytes, never hinted (orig bytes=EDI lea EDI,[ESI+7]/sar EDI,3, slot store [ESP+0xc] only as home, EDI survives pool/alloc/memcpy calls to cmp EDI,ESI setg CL; hints tried packet R83/maxDataSize R78/splitPacket R82 but never bytes, the EDI claimant born second. Claiming EDI should seat bytes before maxDataSize=ESI/packet=EBP and drop extra frame slot obj 460 vs 417. Confirm: sub ESP,8 prefix, lea/sar EDI; refute: bytes slot-only or extra slot remains) */
+    int bytes = (bits + 7) >> 3; /* B20R87: plain bytes, register hint dropped in R86 context (asm evidence: orig sub ESP,8 at 0x45d294, only two home slots -- bytes stored [ESP+0xc] 0x45d2da and reloaded [ESP+0x10] 0x45d339 after rep movs clobbers EDI, packet home [ESP+0x14] lea'd for queue Push 0x45d414; bytes=EDI born lea/sar 0x45d2d2, survives pool call to cmp EDI,ESI/setg CL 0x45d396. Register bytes R85 was added beside register maxDataSize and kept through R86 plain maxDataSize, obj still 460 vs 417 push-ECX prefix = third frame slot. Plain bytes + register packet + plain maxDataSize + plain splitPacket is untried; bytes should color EDI unaided and its home slot becomes the spill orig already has. Confirm: push ECX prefix gone, sub ESP,8, lea/sar EDI, size drops toward 417; refute: bytes slot-only with reloads at cmp, or size unchanged) */ /* R85: register bytes, never hinted (orig bytes=EDI lea EDI,[ESI+7]/sar EDI,3, slot store [ESP+0xc] only as home, EDI survives pool/alloc/memcpy calls to cmp EDI,ESI setg CL; hints tried packet R83/maxDataSize R78/splitPacket R82 but never bytes, the EDI claimant born second. Claiming EDI should seat bytes before maxDataSize=ESI/packet=EBP and drop extra frame slot obj 460 vs 417. Confirm: sub ESP,8 prefix, lea/sar EDI; refute: bytes slot-only or extra slot remains) */
     if (!bits)
         return false;
     packet = m_728.Method0045BD60();
@@ -2504,7 +2504,7 @@ void CUnk0045DD40::Wrap()
     }
     *(int *)&m_458 = zero; /* B20R59: zero stores in orig dword order m_458/m_45c, m_480 byte, m_450/m_454 (asm evidence: orig mov [ESI+0x458],EBX/mov [ESI+0x45c],EBX/mov byte [ESI+0x480],BL/mov [ESI+0x450],EBX/mov [ESI+0x454],EBX; whole __int64 assigns in source let scheduler regroup halves around m_480) */
     *((int *)&m_458 + 1) = zero;
-    m_480 = (bool)zero;
+    m_480 = false; /* B20R87: literal false for m_480, (bool)zero cast dropped (asm evidence: orig mov byte ptr [ESI+0x480],BL at 0x45de93, 7B zero-register store between m_45c store 0x45de8d and m_450 store 0x45de99, exactly like the chained-false byte stores mov [ESI+0x2d5],BL 0x45de63 / mov [ESI+0x2d4],BL 0x45de69; obj 406 vs 405 through R85/R86, and an imm8 byte store mov [ESI+0x480],0 is 8B = the +1. The (bool)zero conversion node from B20R59 store-order dose was never dosed against; literal false matches upstream continuousSend=false and the m_2d4=m_2d5=false form that already yields BL stores. Confirm: 88 9e 80 04 00 00 at the m_480 store, size 405; refute: imm8 store remains or size unchanged) */
     *(int *)&m_450 = zero;
     *((int *)&m_450 + 1) = zero;
     m_2c = zero;
@@ -2825,8 +2825,8 @@ void CUnk0045ECC0::Wrap(register CPkt0045ECC0 *pkt, __int64 time) /* R82: regist
     // frame sub 0xc, this=EDI spilled, key=EBP,
     // map=ESI, idx=EBX, e slot esp+0x14; self local
     // colored this=EBP/key=EBX/idx=EDI, sub 8, +19).
+    register int *key = &pkt->m_14; /* B20R87: key declared before map (orig push EBP/mov EBP,[ESP+0x18] pkt at 0x45ecc4, push ESI only at 0x45ecc9, and add EBP,0x14 key at 0x45ecd2 precedes lea ESI,[EDI+0xa8] map at 0x45ecd5, then push EBP/mov ECX,ESI/mov [ESP+0x20],EDI spill before Search call 0x45ece2; map-before-key declaration order retained since B20R4/R5 through R82 register pkt/R83 new/R84 e-before-found/R85 plain selfSpill/R86 np-alias may seat/schedule the ESI claimant ahead of EBP. Confirm: prologue 53 55 8b 6c 24 18 56 57 and add EBP,0x14 before lea ESI; refute: prologue/init order unchanged or map/key registers swap) */ // B20R5: register key beside register map (orig key=EBP=&pkt->m_14, map=ESI, idx=EBX, this spilled, frame sub 0xc; plain key + register map R4 obj +19)
     register CMap0045ECC0 *map = &m_a8; // B20R4: register map (orig map=ESI held for every At, key=EBP, idx=EBX, this spilled, frame sub 0xc; plain map obj +19) // B20R3: e declared plain inside the !found block below (orig e esp+0x14 slot, frame sub 0xc; R2 register e shrank frame to sub 8, obj +27; volatile e also +27, top plain +19)
-    register int *key = &pkt->m_14; // B20R5: register key beside register map (orig key=EBP=&pkt->m_14, map=ESI, idx=EBX, this spilled, frame sub 0xc; plain key + register map R4 obj +19)
     idx = map->Search(key, (unsigned char *)&found); /* R81: selfSpill moved to top declaration, see above */
     if (!found) {
         e = new CElem0045ECC0; /* R83: new-expression temp, see ctor note above */
@@ -2949,7 +2949,7 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, __int64 time)
     // found frame byte; members-direct R7 obj +16).
     register unsigned int i; /* R83: register i as fourth claimant beside register map/np/first (orig sub 0x10, 4 pushes EBX/EBP/ESI/EDI, map=EBX/i=EBP/first-j=ESI/this-np=EDI+slot; R82 register map+np+first with plain i still mismatched, register i never tried with that trio) */ // B20R10: register i beside register map (orig idx=EBP/map=EBX/j=ESI; plain i+register map B21 obj +16, register i alone also +16) // B21: plain i, register moved to map below (orig map=EBX/idx=EBP/j=ESI; register i obj +16) // B20R4: register i split from j (orig idx=EBP, map=EBX, j=ESI, np=EDI+slot, frame sub 0x10; joint plain decl obj +16)
     unsigned int &j = *(unsigned int *)&time; // B20R5: j aliases dead time-lo slot (orig j home in time slot, stored/reloaded around memcpy loop, byteProgress in key slot; plain j local obj +16)
-    unsigned int &byteProgress = *(unsigned int *)&key;
+    volatile unsigned int &byteProgress = *(unsigned int *)&key; /* B20R87: volatile byteProgress alias (orig byteProgress lives only in key param slot: zero store mov [ESP+0x28],ESI at 0x45ef70, loop1 mov EDX,[ESP+0x24] at 0x45efbf / add EDX,ECX / mov [ESP+0x28],EDX at 0x45efce, malloc arg mov EDX,[ESP+0x24]/push EDX at 0x45efe6, loop2 dst offset mov EDX,[ESP+0x24] at 0x45f056, update reload mov EDX,[ESP+0x24] at 0x45f091 / mov [ESP+0x28],EDX at 0x45f0a1 -- every access is a key-slot load or store, no register home, while EBX/EBP/ESI/EDI are map/i/j/np. Plain alias since B20R5 through R82-R86 register map/i/np/dst may cache byteProgress in a claimant or fold the slot traffic. Confirm: key-slot load/store at each byteProgress access, sub 0x10 + 4 pushes kept, size toward 677; refute: extra reloads beyond orig count or frame/prologue changes) */
     /* B20R76: np plain top-declared beside found, upstream
        internalPacket position, assigned inside the block
        (orig 4 callee-saved pushes, this=EDI spilled to key
@@ -3580,7 +3580,7 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x,
         // slot again in for-loop context (orig
         // highest stored to los slot, j=EBP, i=EBX;
         // plain highest local obj +13 in R6 context).
-        volatile int &highest = *(volatile int *)&los; /* R79: volatile highest alias, orig slot store + per-iteration reload, no fifth claimant; see rationale */
+#define highest (*(volatile int *)&los) /* B20R87: direct los-slot access, no reference local (orig 00463e20 push EBX/push EBP only, no frame; highest stored bare to los slot mov [ESP+0x30],EAX at 00463f04 and reloaded mov EAX,[ESP+0x30] at 00463f67, loop seats i=EBX/j=EBP/player=ESI/pool=EDI exactly four callee-saved. The R79 volatile reference is a pointer local live across the loop = fifth claimant -> push-ECX spill; macro form leaves no claimant, volatile keeps per-iteration slot reload. Confirm: prefix push EBX/push EBP, no push ECX, size toward 346; refute: prefix unchanged) */
         highest = pool->m_30d50;
         /* B20R76: register j born after the highest load
            (asm evidence: orig mov EAX,[EDI+0x30d50] / xor
@@ -3623,6 +3623,7 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x,
     }
     return i; // B20R3: ushort i return (orig mov AX,BX)
 }
+#undef highest /* B20R87: end of direct los-slot alias, see above */
 
 // ---- 0x00464340 (send 3D text label to player) ----
 struct CBit00464340 {
@@ -3767,11 +3768,11 @@ void CUnk004646A0::Wrap(unsigned short id, int to)
     // late e decl obj +3).
     CElem004646A0 *e;
     unsigned int idx; // B21: plain idx in positive-nested form (orig CX=id after bs ctor, movzx ESI,CX after bound, shared dtor block; register idx loaded BX before ctor, obj -17) // B20R5: register idx declared before bs/s, assigned in condition below (orig CX=id after bs ctor, cmp CX,0x3e8, movzx ESI,CX after bound check; init-at-decl widened before ctor, obj +5)
-    register int toCopy; /* R85W56: register hint on the R84 decl-early toCopy (orig push EBX mid-body at the m_b0 load, mov EBX,[ESP+0x154] only after Write2, push EBX for Send and Method0048F420, pop EBX at tail dtor; plain decl-early toCopy may spill to a frame slot or lose the EBX seat entirely, register claimant born before bs/s but assigned after Write2 should seat to=EBX with the late mid-body save and no early load, frame s=ESP+8/bs=ESP+0x28 unchanged. Register+decl-early combination untried: B20R76 register was born after Write2, R84 decl-early was plain) */ /* R84: toCopy declared with e/idx before bs/s, assigned after Write2 (orig push EBX mid-body at the m_b0 load, before Write2, though EBX=to is only loaded after Write2 -- the EBX claimant exists during s-fill scheduling; toCopy born after Write2 in R79 is not a claimant then. Decl-early/assign-late, like e in B19R3, should seat to=EBX with the mid-body push and no early load, frame s=ESP+8/bs=ESP+0x28 unchanged) */
     // B19R6: bs declared before s (orig bs frame below s slot,
     // shared dtor block; s-first obj +5).
     CBit004646A0 bs;
     CStruct004646A0 s;
+    register int toCopy; /* B20R87: toCopy declared after bs/s, before checks, assigned after Write2 (orig sub ESP,0x134/push ESI,EDI/mov EDI,ECX, bs lea [ESP+0x28] ctor at 004646bf, s at ESP+8, to=EBX push EBX mid-body 00464751 and mov EBX,[ESP+0x154] only after Write2 at 00464770, pop EBX tail. Decl-before-bs/s R84/R85 makes toCopy a claimant during frame layout, risking early push EBX/frame shift; decl-after-bs/s lets s/bs seat at ESP+8/0x28 first while toCopy still claims EBX before the body. Confirm: frame 0x134, push EBX mid-body, size toward 311; refute: push EBX moves to prologue or frame grows) */
     // Batch 17 r3: early return after bs ctor (orig duplicated
     // dtor block at +0x50 for both checks, jmp to epilogue;
     // r2 positive-nested shared the cleanup, -19). Second
@@ -4151,7 +4152,7 @@ void CUnk00465560::Wrap(float dt)
                 do {
                     if (*used) if (self->m_0[idx * 2000 + j]) { // B20R11F: nested split of inner && (orig cmp [EBP],0 jz tail, cmp [EBX+ECX*4],0 jz tail as separate tests; combined && obj -2)
                         register int dtBits = *(volatile int *)&dt; /* B20R76: register inner dtBits, plain second site below (asm evidence: orig mov EDX,[ESP+0x24] before lea/imul then push EDX inner, mov EAX,[ESP+0x20]/push EAX second; plain/plain obj 340 vs 341, register second R75 obj 339, so second site already load-push in plain form and the missing byte is the inner push-mem. Register claimant only at inner site forces load-then-push there without the R75 second-site claimant that cost a byte elsewhere) */ /* B20R55: dt loaded into a named temp as its own statement before the obj-ptr computation (asm evidence: orig mov EDX,[ESP+0x24] BEFORE lea EAX,[EDI+0x3e9]/imul/mov ECX,[EBX+EAX*4], then push EDX -- dt load precedes this computation; volatile read inside the arg expression R54 was inert obj 340 vs 341, compiler still folds to push-mem after computing this. A live temp forces load-then-push-reg 5B vs push-mem 4B, the missing byte) */
-                        CObj00465560 *obj = (CObj00465560 *)
+                        register CObj00465560 *obj = (CObj00465560 *) /* B20R87: register inner obj claimant, mirroring R86 register obj2 (orig 0x4655e6 mov EDX,[ESP+0x24] dt/lea EAX,[EDI+0x3e9]/imul 0x7d0/add ESI/mov ECX,[EBX+EAX*4] obj this-load/push EDX/call 0x49dcc0; plain obj R84 can fold this-load, register claimant should take ECX) */
                             self->m_0[(idx + 1001) * 2000 + j]; /* R84W56: named obj local after dtBits, call via obj (orig mov EDX,dt slot / lea EAX,[EDI+0x3e9]/imul 0x7d0/add ESI/mov ECX,[EBX+EAX*4]/push EDX/call -- this-load materialised as its own step between dt load and push; inline cast in the if-condition lets scheduler fold/reorder the this computation against the dt push) */
                         if (obj->Method0049DCC0(dtBits) & 1) {
                             g_net00465560->m_4->Method0046B9A0(idx, j);
@@ -4483,7 +4484,7 @@ int CUnk004661C0::Wrap(unsigned short id, char *name, char *pass,
     bs.Write2(name, (unsigned char)len); // B19R5: movzx BL
     g_net004661C0->SendAll00493960(g_sz004BB2B8_004661C0, &bs,
                                    *(int *)&id, 2); // B19R8: id dword reload
-    CRak004661C0 *rak = g_net004661C0->m_40;
+    register CRak004661C0 *rak = g_net004661C0->m_40; /* B20R87: register rak claimant (orig 0x466444 mov EAX,[g_net]/mov EDI,[EAX+0x40] rak, EDI-resident across V58 call [EDX+0xe8] and V36 call [EDX+0x90], no frame slot; plain rak can slot/reload, register claims EDI seat) */
     rak->V58(&pid, idx); // B19R7: notify via idx
     register int ip = pid.m_0; /* R86: register ip claimant (orig mov EAX,[ESP+0x18] pid.m_0 / by-value copy stores / mov EBX,EAX / call V36 / mov EAX,m_2de6c[idx] / test EAX,EAX / push EBX / jnz -- ip is EBX-resident across V36 and pushed once before the branch, EBX free after len dies at Write2, rak=EDI/idx=ESI/this=EBP; plain ip R84 can take a slot and reload per arm, register hint claims the orig EBX seat) R84W56: named ip copy born before V36 (orig mov EAX,pid.m_0/mov [ESP-copy],EAX/mov EBX,EAX at V36 by-value copy, EBX survives V36 and is pushed before the m_2de6c test/branch, import call duplicated in both arms; pid.m_0 read inside each arm reloads from pid slot after the branch instead of the pre-branch EBX push) */
     m_23e44[idx] = rak->V36(pid);
@@ -4608,7 +4609,7 @@ int CUnk00466550::Wrap(unsigned short id, unsigned char reason)
        the pre-R53 combined-guard form was 477; uint idx
        after a separate range check plus R75 int-reason
        notify pushes is the untried combination) */
-    unsigned int idx = id;
+    register unsigned int idx = id; /* B20R87: register idx (ESI claimant). Orig movzx ESI,AX at 0x46657e right after cmp AX,0x3e8/jnc, ESI indexes m_24de4/m_25d84/m_2cecc/m_23e44/m_2de6c, push ESI at both notifies (0x4665b1, 0x4665c8) and both log calls, imul ESI,ESI,0x19 at 0x46669e destroys it at last use in the zero arm; EBX is the separate zero/loop-counter seat (xor EBX,EBX at 0x466588). Register hints here were tried on r (R83, EBP) and i (R85, EBX), never on idx; plain uint idx since R76 can lose the ESI claim or be rematerialized from the id param home. Same value/checks. Confirm: movzx ESI,AX once, no idx frame slot; refute: idx takes EBX or a stack slot appears */
     if (m_24de4[idx] == 0) /* R86: separate explicit ==0 guards (orig cmp EAX,EBX/jz then cmp mem,EBX/jz at 0x46658a/0x466592, EBX zero born between first load and first cmp; combined !||! guard retained since R53 may emit test forms / different zero-seat scheduling) */
         return 0;
     if (m_25d84[idx] == 0)

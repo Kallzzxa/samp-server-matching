@@ -409,8 +409,6 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            changes the live-range start in the allocator
            graph, cf. earlier-born pfnSupports seating
            its reload edx at 0x46a649. Same calls/stores. */
-        AmxLoad_t pfnAmxLoad;
-        AmxUnload_t pfnAmxUnload;
         /* B20R83: hModule reference alias for the Amx pair
            (exact-size 360 shape; Amx reload seats orig
            edx/eax at 0x46a69e/0x46a6ab vs obj eax/ecx).
@@ -585,9 +583,24 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                values, or order of calls/stores. Confirm:
                4 diff bytes at +0xcf/+0xd5/+0xdc/+0xe2 clear,
                size stays 360. Refute: seats unchanged. */
-            pfnAmxLoad = pPluginData->AmxLoad =
+            /* B20R87: direct member assigns through the
+               in-branch hAmxModule alias, dead captures
+               dropped (exact 360; Amx reload seats orig
+               edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx).
+               Orig: mov edx,[esi]/push "AmxLoad"/push edx/
+               call edi/mov [esi+0x18],eax, then mov
+               eax,[esi]/push "AmxUnload"/push eax/call
+               edi/mov [esi+0x1c],eax -- no capture local,
+               result stored straight from eax. Captures
+               (R72-R84) are never-read live ranges still
+               colored by the allocator; direct assign was
+               only tried pre-alias, never through the R86
+               alias. Confirm: 4 diff bytes +0xcf/+0xd5/
+               +0xdc/+0xe2 clear, size stays 360. Refute:
+               seats unchanged or size moves. */
+            pPluginData->AmxLoad =
                 (AmxLoad_t)GetProcAddress(hAmxModule, "AmxLoad");
-            pfnAmxUnload = pPluginData->AmxUnload =
+            pPluginData->AmxUnload =
                 (AmxUnload_t)GetProcAddress(hAmxModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig

@@ -642,9 +642,10 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 return true;
             }
 
+            /* B20R87: ack seq-loop condition operand order (obj 2614 vs orig 2613 reloc shift +0x33e early region; R81/R82 stats, R85 temp, R86 i-reset inert). Orig entry min cmp bp,[eax]/jc 0x45fa0e, loop-head MAX cmp bp,[eax+2]/ja 0x45fa2a, tail inc ebp+min cmp bp,[eax]/jnc 0x45faa8, pad 0x45fa19. Min-first invites min at head reshuffling pad; max-first mirrors split. At() count/values unchanged. */
             for (unsigned short seq = ackRanges.At(i)->m_0;
-                 seq >= ackRanges.At(i)->m_0 &&
-                 seq <= ackRanges.At(i)->m_2;
+                 seq <= ackRanges.At(i)->m_2 &&
+                 seq >= ackRanges.At(i)->m_0;
                  seq++) {
                 /* B20R47: ack-body statement order (obj
                    2614 vs orig 2613, +1; R46 two-identity
