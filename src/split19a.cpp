@@ -570,7 +570,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                 (char)Helper00468C60_19(
                     (unsigned char)*
                         (volatile const char *)sub)) {
-                char cb; /* R84: inner-scoped cb, see ca decl */
+                unsigned char cb; /* R85: unsigned char cb (orig mov dl,[ecx+1]/test dl/je found, push edx raw for helper(cb) at 468cf3, byte compares only; signed char cb through R80-R84 scope/condition doses may force sign-extension claimant vs ca unsigned char -- type axis after R84 scope dose, semantics identical) */
                 for (;;) {
                     /* R81: cb = *++b (orig 468ce0: mov
                        dl,[ecx+1] / inc ecx / test dl /

@@ -644,7 +644,23 @@ extern "C"
  * identical. Risk: inert, or amx seats ESI harder /
  * cascade, then revert. */
 int amx_Exec(AMX *amx, cell *retval, int index);
-int amx_Exec(register AMX *const amx, cell *const retval, int index) /* B20R83: top-level const on retval param (R81 const-amx + R82 STACK/HEAP bound temps left +0x4 amx/data seat swap: orig push edi/amx=EDI, data=ESI at 0x401cd4; obj amx=ESI, data=EDI). Qualifier flag on the middle parameter claimant never dosed; retval is only read once from its param slot at HALT (orig 0x402dd5 mov ecx,[esp+0x48]) and never reseated, so semantics/size neutral, but the qualifier flag is allocator claimant-order input that may rotate amx/data to orig EDI/ESI. Risk: canonicalizes inert or cascade, revert. */ /* B20R81: top-level const on amx param (register R79 + plain fwd decl R80 left +0x4 amx/data seat swap: orig push edi/amx=EDI, data=ESI at 0x401cd4; obj amx=ESI, data=EDI). Qualifier flag on the parameter claimant never dosed (register/plain/decl-order//TC//Ob1 all inert); const-qualifier flags are proven allocator/scheduler tie-break input in sibling units. amx never reseated, semantics identical, size-neutral if seats rotate. Risk: flag canonicalizes (swap persists) or cascade, revert. */
+int amx_Exec(amx, retval, index) /* B20R85: K&R old-style parameter
+    declarations (call-form/front-end axis; R81/R83 top-level const,
+    R82 bound temps, R84 split zero-store order all left the +0x4
+    amx/data seat swap: orig push edi/amx=EDI, data=ESI claimed at
+    0x401cd4; obj amx=ESI, data=EDI). Every qualifier/register/
+    declaration-order/store-order lever is measured inert; the
+    parameter declaration LIST form itself was never varied, and
+    Pawn-era amx.c is exactly the code that could carry it. The C
+    front end builds the parameter claimant list from these
+    separate declarations, a fresh allocator-order input that may
+    rotate amx/data to orig EDI/ESI, size-neutral (esi/edi equal
+    length). Top-level consts dropped (R81/R83 inert, and K&R
+    decls must match the prototype); register amx kept.
+    Risk: canonicalizes inert (swap persists) or cascade, revert. */
+    register AMX *amx;
+    cell *retval;
+    int index;
 {
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates

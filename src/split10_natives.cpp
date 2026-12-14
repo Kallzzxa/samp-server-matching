@@ -101,7 +101,18 @@ struct CNet00471C40 {
 // the member-call tail; free-function tail + plain str
 // is the untried twin combination. Mangling RAH -> PAH,
 // units.csv row in report.
-int Func00471C40(void * const amx, int *params)
+/* R85: top-level const params too (const amx R34/R75 +
+   align-len + register p + amx?str:str R83 still zero-gain;
+   len slot-shares a dead param home, dropping orig push
+   ecx len slot at +0x3, lea eax,[ebp-4], lea esp,[ebp-0x10]/
+   mov esp,ebp epilogue). Const params was never tried: with
+   BOTH parameter homes read-only in the symbol table, the
+   mutable address-taken len cannot coalesce into either
+   [ebp+8] or [ebp+0xc] and must claim [ebp-4] via push ecx,
+   while &params still encodes lea eax,[ebp+0xc] and the
+   phys reloads mov ecx/edx,[ebp+0xc], ebx=p for [ebx+4]/[ebx+8].
+   Top-level const drops from mangling, no units.csv change. */
+int Func00471C40(void * const amx, int * const params)
 {
     // B18: direct amx/params, str declared before len
     // (matched 0x00473d50 shape; orig push ecx len slot,

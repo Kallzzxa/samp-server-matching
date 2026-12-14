@@ -1825,13 +1825,12 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         node = pp->m_20;
     } else {
     register __int64 pos = 0;
-    node = pp->m_4;
-    while (node) {
+    /* R85: walk as for-loop, advance in loop header (R84 was tail endPos store-order; walk while+manual advance since early rounds). Orig walk: test ebx,ebx/jz join, add eax,0x3fc/adc ecx,0, cmp ecx,esi jg/jl, cmp eax,ebp ja join, mov ebx,[ebx], test ebx,ebx/jnz add -- node advance+test is the loop back-edge, pos compare breaks before advancing. For-header advance spells that back-edge directly instead of a body-tail advance the scheduler can hoist. Same values/order/exit. */
+    for (node = pp->m_4; node; node = node->m_0) {
         pos += 0x3fc;
         if (pos > off) { /* B20R47: direct __int64 compare */
             break;
         }
-        node = node->m_0;
     }
     }
     break;

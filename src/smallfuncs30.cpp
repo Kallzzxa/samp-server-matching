@@ -1905,8 +1905,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
            Plain count should restore test eax,eax/je and
            the slot cmp/inc traffic; refuted if CI shrinks
            below 213 (count homed in ebx alone). */
+        unsigned int index; /* R85: index declared before count (R84 scoped index into out branch, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, size 213; declaration order count-first never swapped in plain-count body). Orig seats ebx=count zero then edi=index zero inside out branch with edx offset zeroed only after m_8 pre-check; declaring induction index first changes claimant birth order so its zero/induction is not materialised in edx ahead of guard, aiming test eax,eax/je and in-branch xor edx, size kept. */
         int count;
-        unsigned int index; /* R84: scoped here, see above */
         /* B20R52: cached zero derived from out (literal cached=0 R51 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx inside out branch after esi=out load, no zero live across guard). Sole literal zero in function is cached; deriving it from the already-loaded out pointer ties materialisation to in-branch esi, so guard should test eax in place. */
         /* B20R53: volatile found seeded first, cached/index derived from volatile read (cached=out-out R52 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx/mov [esp+0x18],ebx slot store, edi zero separate). A compiler-provable zero in cached is CSE-shared into edx above guard; volatile slot is orig's found home, seeding it first ties zero to ebx/slot store and cached/index loads cannot const-propagate across guard. */
         /* B20R54: single volatile found read seeding both cached and index (two separate volatile reads R53 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig has one ebx zero stored to found slot and edi zeroed separately in-branch, no second slot read). One chained read removes the extra claimant/zero value the allocator materialises in edx above guard. */
@@ -3352,8 +3352,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    /* B20R51: id dword is a6 (ebx=[esp+0x28] loaded BEFORE push a11: esp=-0x10 after push ebx/esi/edi+a12, slot=entry+0x18=a6; R50 miscounted esp=-0x14; a5 is sixth-arg push only) */
-                   CId30(a6, /* R75W33: idd/idw claimants dropped both branches, ctor reads a6/a7 direct (plain idd/idw R72/R74 inert obj 175 vs orig 174, push ebp vs orig push esi; t11 claimant kept). Orig seats only ebx=a6/bx word, esi=vtable/else a6, edi=shuttle; idd/idw are excess callee-saved claimants forcing ebp, direct ctor reads keep ebx/bx late load with t11 holding the third seat. */
-                         *(volatile unsigned short *)&a7),
+                   CId30(a6, /* R75W33: idd/idw claimants dropped both branches, ctor reads a6/a7 direct (plain idd/idw R72/R74 inert obj 175 vs orig 174, push ebp vs orig push esi; t11 claimant kept). Orig seats only ebx=a6/bx word, esi=vtable/else a6, edi=shuttle; idd/idw are excess callee-saved claimants forcing ebp, direct ctor reads keep ebx/bx late load with t11 holding the third seat. */ /* R85: plain a7 word cast in if branch only (volatile ushort read since B19R6 both branches; f0/f3 slot-assign R84 still obj 175 vs orig 174, push ebp vs orig push esi = one excess callee-saved seat). Orig mov bx,word a7 late at in-place id build reusing ebx=a6 low half, seats only ebx/esi/edi; volatile word read is a claimant in f0/f3 body seating ebp shuttle, plain cast at same RTL ctor slot keeps late 16-bit load while dropping that weight, aiming push esi and 174. Else keeps volatile. */
+                         (unsigned short)a7),
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,
                    *(volatile int *)&a10,

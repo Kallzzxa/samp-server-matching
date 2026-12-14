@@ -1635,7 +1635,18 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        priority axis and register fn in last position
        is next) */
     register unsigned char idx;
-    register unsigned char onStack;
+    /* R85: onStack is bool, not unsigned char (orig
+       xor bl,bl / mov bl,1 / test bl,bl is the bool
+       materialization pattern; onStack has been an
+       unsigned char in every dose since B20R50, through
+       the R81 param-as-fn, R83 plain-buf and R84 split
+       id-copy shapes, with data still splitting into
+       ebx at +0x24. A bool register range may claim
+       bl/ebx with different allocator priority than a
+       uchar range, leaving edi to the long-lived data
+       param. Minimal non-EH/non-frame type axis.
+       Confirm: +0x24 mov edi,[data]; refute: inert). */
+    register bool onStack;
     char *buf; /* R83: plain buf in R81 data-param-as-fn shape (register buf B20R46/B20R74 and plain buf B20R52 all predated param reassignment, when a separate fn local split data into ebx at +0x24). Orig push ebx/esi/edi, mov edi,[data], idx/onStack bl, buf esi after this+0x80c dies, fn mov edi,eax. Dropping buf's register claim on the esi chain leaves allocator priority to idx/onStack (ebx) and the long-lived data param (edi), buf still coalescing into esi. Minimal non-EH axis. Confirm: +0x24 mov edi,[data], buf in esi; refute: data stays ebx or buf takes a slot. */
     /* B20R79: register fn in last position (R78 trio-first
        with plain fn still seated data in ebx at +0x24;
@@ -2019,6 +2030,21 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                783 vs orig 772, while inline-only R51/R52
                was obj -1 -- restore that and take the
                signed-bytes axis above for the last byte) */
+            /* R85: else-arm time halves claimed in
+               register locals declared first, mirroring
+               orig load order (453d0e mov ecx,[time hi] /
+               mov edx,[time lo] are the first else-arm
+               loads, push ecx/push edx; obj 771 vs orig
+               772. Huffman htlo/hthi claimants R81/R84 and
+               Helper volatile halves R83 were tried, but
+               the else-arm Send halves stayed direct
+               *(int *)&time reads that can collapse to
+               push dword [slot], 3 vs load+push 4 bytes =
+               the missing byte. Minimal non-EH axis.
+               Confirm: obj 772, ecx/edx load+push pairs;
+               refute: stays 771). */
+            register int ethi = *((int *)&time + 1);
+            register int etlo = *(int *)&time;
             /* B20R72: channel dword claimed in a register
                local before the Send (obj 771 vs orig 772;
                orig mov edx,[channel] ahead of test bl,bl /
@@ -2079,8 +2105,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 dt, bt, pr, rl, ch,
                 !((unsigned char)a && !f.flag &&
-                  i + 1 == f.count), b, *(int *)&time,
-                *((int *)&time + 1));
+                  i + 1 == f.count), b, etlo, ethi);
             if ((unsigned char)a && !f.flag &&
                 i + 1 == f.count)
                 f.flag = true;
@@ -2274,8 +2299,20 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
        [ebp+0x54],0 while edi keeps the original --
        direct param uses let VC reload/update bits
        per iteration, register copy B19R12 spilled) */
-    register unsigned int bitsCopy = (unsigned int)bits; /* B20R59: register unsigned (orig mov edi,[bits] once, test edi/edi jbe unsigned, push edi for Write, mov [broadcast],edi; plain int copy R57 obj 705 vs 731 may reload/re-test signed) */
-    for (f.i = 0; f.i < f.count; f.i++) {
+    /* R85W49: bitsCopy assigned in the for-init, not
+       initialized at declaration (orig 45525d mov eax,
+       [count] / xor ebx / test eax / mov [state],ebx /
+       mov [i],ebx / jbe end / 455270 mov edi,[bits] /
+       lea ecx,bs / call Reset -- the bits load sits
+       after the count test and i=0 store, on the loop
+       entry edge the back-edge jc 455273 skips; a
+       declaration initializer can hoist mov edi,[bits]
+       ahead of the count test. Frame/EH-neutral: same
+       locals, same slots. Confirm: edi load after jbe;
+       refute: load order unchanged or edi spills). */
+    register unsigned int bitsCopy;
+    for (f.i = 0, bitsCopy = (unsigned int)bits;
+         f.i < f.count; f.i++) {
         bs.Reset();
         /* B20R30: flag param re-read through a volatile
            view each iteration (obj 698 vs orig 731, -33;
@@ -2595,8 +2632,20 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        all kept inc eax. Self-assign untried: RHS promotes
        but assignment conversion to byte member makes only
        low byte observable, may narrow +1 to inc al). */
-    f.len = f.len + 1;
+    /* R85W49: 0xc scratch store interleaved between
+       the len truncate and the +1 (orig sub eax,ecx /
+       inc al / push 1 / mov bl,al -- len born byte-width
+       in al, cached in bl after the first Write push,
+       obj 569 vs 570 = inc eax vs inc al; every len
+       type/register/increment form B20R46-R84 kept
+       inc eax. Store-order rotation: the independent
+       byte store to f.c between truncate and increment
+       changes scheduling pressure so f.len may stay in
+       al across it and the +1 narrow to inc al before
+       bl caching. Frame/EH-neutral. Confirm: obj 570
+       inc al; refute: stays 569/inc eax or grows). */
     f.c = 0xc;
+    f.len = f.len + 1;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = f.len;
     bs2.Write((char *)&f.c, 8, 1);
@@ -3151,8 +3200,9 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                Both-arms claimants give each arm own this/&bs
                live ranges, allocator may seat ecx/eax rotation
                per arm with no extra load). */
-            register CRakBase38 *self2 = this;
+            /* R85: else-arm claimant order swapped, bsp2 before self2 (orig eq lea ecx,[bs]/vtable eax 456347 vs else lea eax,[bs]/vtable edx 456377; symmetric self-then-bsp R84 seats both arms alike -- claiming &bs first only in else may seat eax=&bs/edx=vtable rotation). */
             register CBit38 *bsp2 = &bs;
+            register CRakBase38 *self2 = this;
             self2->V12(bsp2, 0, 8, 0, id, 0);
             // B19R14: explicit return in the else arm
             // too, symmetric with the eq arm (orig
@@ -3593,7 +3643,8 @@ drain:
            the untried minimal non-EH form in the
            list-pointer do-while combination. Confirm:
            obj 362 two Head sites; refute: still 350). */
-        register void *drainNode = list->Head();
+        /* R85: drainNode plain, register dropped (orig node edi range across both Head sites, second Head before Push lea; register void* R84 kept merged single Head obj 350 vs orig 362 -- plain local lets VC rotation choose edi itself). */
+        void *drainNode = list->Head();
         if (drainNode) {
             do {
                 p = *(void **)drainNode;
@@ -3885,8 +3936,8 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        schedules its load/store pairs differently from
        five indexed stores and may restore the missing
        bytes; same 20 bytes, upper limbs stay zeroed) */
+    keyObj.Clear(); /* R85: Clear before r memcpy (orig zeroing of r and keyObj interleaves with random loads/stores 4585a1-4586a4; R84 id-unsigned type dose left obj 1023 vs orig 1024 lea-esp pad short, rotating to store-order: Clear-first lets scheduler interleave keyObj zero stores with r copy like orig. Confirm obj 1024; refute inert 1023) */
     memcpy(&r, random, 5 * sizeof(unsigned int));
-    keyObj.Clear();
     /* B20R25: keyObj tail limbs zeroed by one 28-byte memset (obj 1020 vs orig 1024, -4; in/res/r copy shapes B20R22-B20R24 and guard/declaration/j-loop axes recorded, but the seven explicit ((int*)&keyObj)[1..7]=0 stores were never reshaped -- memset intrinsic expansion for 28 bytes schedules its zero stores differently from seven indexed stores and may restore the missing bytes; same 28 bytes zeroed, limb 0 still takes id) */
     /* B20R78: id copied into keyObj via memcpy (orig
        guard loads id through a materialized address:

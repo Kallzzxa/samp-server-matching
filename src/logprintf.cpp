@@ -1071,7 +1071,20 @@ double GetElapsedTime()
     /* B20R59: prev read/store via conversion/assignment
        operators (see SPrevTime above); R58 Get/Set nodes
        inert at obj 264 vs orig 272, merged x87 tails. */
-    return prev_time[0].Finish(cur_sec);
+    /* R85: arrow-decay call form (array-subscript
+       prev_time[0].Finish R83/R84 still merged
+       init/steady x87 tails; orig duplicates
+       fld/fld st1/fsubrp/fxch/fstp prev_time on
+       both guard paths). Dereferencing the array
+       decay instead of subscripting gives the
+       post-guard call a pointer-deref this
+       expression sequenced at the declaration's
+       element address, a distinct access form
+       from every subscript/member form tried, so
+       the init continuation should emit in full
+       instead of cross-jumping to the steady tail.
+       Same object/value/order. */
+    return prev_time->Finish(cur_sec);
     }
 #if 0
     double result = cur_sec - prev_time.Get();

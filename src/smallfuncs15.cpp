@@ -637,7 +637,7 @@ static __inline int Scan0046D2A0(const int *s, register int prec) /* R82: regist
    prec/pad. Mangling unchanged, same values/tests. */
 void Func0046D2A0(char **out, int *rem,
                   const int *s,
-                  register int width, register int prec) /* R79: register width, sole plain pad-chain param, numbered before prec/p; prec=width coalesces width/prec/pad into one edx claimant (orig mov edx,prec/scan cmp eax,edx/mov edx,width/sub edx,eax), p falls to ecx mov ecx,[ebx]. Register width only tried B20R32 pre-mutated-prec/pre-seat shape. Confirm size 126 + p=ecx/prec=edx; refute swap persists. */
+                  register int width, int prec) /* R85W30: plain prec in mutated-prec/late-plain-p/register-r shape (register prec only tried with separate pad B33 and pre-late-p shapes; exact 126 p=edx/prec=ecx swap vs orig p=ecx mov ecx,[ebx]/prec=edx; dropping prec's register priority while width stays register should let width->pad chain claim edx and p fall to ecx). R79: register width, sole plain pad-chain param, numbered before prec/p; prec=width coalesces width/prec/pad into one edx claimant (orig mov edx,prec/scan cmp eax,edx/mov edx,width/sub edx,eax), p falls to ecx mov ecx,[ebx]. Register width only tried B20R32 pre-mutated-prec/pre-seat shape. Confirm size 126 + p=ecx/prec=edx; refute swap persists. */
 {
     /* B33: register prec (obj exact 126, only
        p=edx/prec=ecx swapped vs orig p=ecx/prec=edx;
@@ -824,12 +824,12 @@ void Func0046D2A0(char **out, int *rem,
        old p=edx/prec=ecx swap. Same values/tests/order. */
     /* R81: p birth moved to after scan below */
     /* R80 SeatPrec identity dropped */ /* R77: prec also routed through the __fastcall second-arg identity (edx seat), combined with R76 SeatP first-arg identity (ecx seat) + late p + mutated-prec pad chain; SeatP/SeatPrec were only tried separately in the old separate-pad shape (R47/R49), never both seats bound at once. Orig p=ecx mov ecx,[ebx] through copy/pad/final mov [ebx],ecx, prec/pad=edx test edx,edx/jl, scan cmp eax,edx, pad mov edx,width/sub edx,eax. Binding both inlinee seats simultaneously should seat p=ecx and prec/pad=edx instead of the persistent exact-126 swap. Confirm: size stays 126, entry mov ecx,[ebx], prec test/scan/pad in edx; refute: swap persists or size moves. Same value/tests/order. */
-    if (prec < 0) { /* R84: branch-form inversion, strlen arm spelled first (orig test edx,edx/push edi/jl strlen out-of-line, scan fallthrough test edx,jle/cmp [esi+eax*4],0/cmp eax,edx; exact 126 p=edx/prec=ecx swap persisted through R83 plain late p, all hint/order/copy/seat doses inert). Spelling the negative test as the primary branch renumbers prec's first use as a jl claimant matching orig, so prec/pad should claim edx and p fall to ecx mov ecx,[ebx]. Same values/tests/order. */
+    if (prec >= 0) { /* R85W30: branch restored (R84 inversion regressed obj 126->124, tests merged); new axis is plain prec param below */
+        n = Scan0046D2A0(s, prec);
+    } else {
         while (s[n++]) {
         }
         n--;
-    } else {
-        n = Scan0046D2A0(s, prec);
     }
     char *p = *out; /* R83: SeatP identity dropped in the R81 post-scan late-p shape (plain late p only tried after s-null R74 with separate pad; SeatP kept through R76/R77/R81 and may itself promote p to first caller-saved edx despite the fastcall-ecx theory). Orig p=ecx mov ecx,[ebx] through copy/pad/final mov [ebx],ecx, prec/pad=edx. Plain p born after scan, numbered after prec/scan, should fall to leftover ecx. Same value/tests/order. */
     register int *r = rem; /* R78: register r in the R77 seat-bound mutated-prec shape (r plain since B20R40, dropped in the old separate-pad shape; register r only ever tried pre-R31/pre-seat). Orig r=edi (push edi hoisted before jl strlen, mov edi,[esp+0x14] at clamp, pad loop mov eax,[edi]) while s=esi and out=ebx; twin 0x46d320 matched with register r. A register claimant for the edi value, numbered after p/prec, reorders the caller-saved queue the R77 SeatP/SeatPrec identities bind, so p should fall to ecx (mov ecx,[ebx]) and prec/pad keep edx. Confirm: size stays 126, entry push ebx/mov ecx,[ebx], prec test/scan/pad in edx; refute: exact-126 p=edx/prec=ecx swap persists or s/r seats flip (push esi/edi order changes). Same value/tests/order. */
@@ -1352,8 +1352,7 @@ int Func004715D0(void *amx, int *volatile params)
        exactly as orig.  Same checks/order/values. */
     if (pool) { /* B20R52: nested pool/slot checks instead of && (R51 register obj+volatile z inert obj116 vs orig121). Orig pool test jz fail is separate early branch (test eax,eax/mov edx,params/mov cx,[edx+4]/mov [esp],0/jz) before cmp cx,2000 and slot load push esi/mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi/jz, with pool=eax/params=edx/id=ecx live forcing dying slot temp into esi; && lets compiler merge checks and die slot in caller-saved seat folding push/pop+spill bytes. Nesting spells separate orig branches. */
       if (pool->GetSlotState(id)) { /* B20R56: slot temp now helper-local register e (see GetSlotState); caller e R53 inert */
-        obj = pool->GetObject(id); /* B20R57: assignment to top-declared obj, see decl */
-        if (obj) {
+        if ((obj = pool->GetObject(id)) != 0) { /* R85: assignment-in-condition call form (R84 was slot-temp int type; obj assign-then-test since B20R57). Orig mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx/jz fail, ecx retained as Wrap this across coord loads while slot temp dies push/pop esi. Fusing assignment+explicit null test into the branch condition makes the obj load itself the tested value in one expression, strengthening the id->obj ecx chain and forcing dying slot temp to esi. Same value/checks/order. */
             /* B20R28: float coord locals x/y/z born
                INSIDE the obj branch (B20R27 int x/y
                before the test only reached obj 105

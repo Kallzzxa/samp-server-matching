@@ -251,9 +251,16 @@ int Func00474B40(void *amx, int *params)
     L.rot[0] = *(float *)&p[5];
     L.rot[1] = *(float *)&p[6];
     L.rot[2] = *(float *)&p[7];
+    /* R85: dist call arg loaded direct from p[8]
+       (orig mov edx,[eax+0x20] / mov eax,[eax+4] /
+       push edx / mov [frame],edx: dist pushed from
+       the params load register, frame store after
+       the push; L.dist arg form may reload-push
+       from the frame slot instead). */
     L.dist = *(float *)&p[8];
     id = pool->Method00465380(p[1], (void *)L.pos,
-                              (void *)L.rot, L.dist);
+                              (void *)L.rot,
+                              *(float *)&p[8]);
     if ((unsigned short)id != 0xffff) {
         /* B20R74: net local dropped, direct g chain
            (R58/R59 kept the named net claimant;

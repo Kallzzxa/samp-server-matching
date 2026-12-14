@@ -495,7 +495,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 // player after the bound branch (+3).
                 if (i16 < 1000 && (p = m_8)->m_24de4[ii] && // R84
                     i16 != (unsigned short)idd) { // R80
-                  CPlayer35 *pl = p->m_25d84[ii]; // R74
+                  register CPlayer35 *pl = p->m_25d84[ii]; /* R85: register player (orig mov eax,[ecx+edi*4+0x25d84] speculative before jnc, cmp byte [edx+eax+0x155] flag SIB with player held in eax, ebp=aa/ebx=idd/edi=ii; pl plain in every R74-R84 form, register claim only on aa/idd/i16). Claiming the eax home mirrors orig single-base SIB seating and may pin the speculative load before the id bound branch. */
                   // B19R9: idu widened in its own statement
                   // after the pl load (orig cmp bx,1000 /
                   // mov eax,player speculative / jae /
@@ -1036,14 +1036,22 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                (R77/R78) inert, lea still ahead of push
                ebp. Assignment sequenced before the m_4
                test in the condition is gm's first use. */
+            /* R85: orig push ebp first insn of player block
+               before lea edx buf, then mov ecx,[esi+4]/test
+               ecx/mov ebp,[esi]/jz/test ebp/jz: gm test is
+               sequenced in one short-circuit condition with
+               m_4, not nested. Every gm decl/qualifier/for-
+               init axis (R72-R84) left lea ahead of ebp save.
+               Single && condition makes gm live-range/sched-
+               uling priority span the Method004876A0 call
+               argument setup, possibly pinning shrink-wrapped
+               push ebp ahead of buf lea; loads unchanged. */
             player->Method004876A0(buf);
-            if (m_4) { // R83: gm=m_0 in for-init above
-                if (gm) {
-                    if (!m_4->Method0046BF30(packet->m_0) ||
-                        !gm->Method0046EB60(packet->m_0)) {
-                        if (m_8->Method00463DA0(packet->m_0)) {
-                            player->m_2d55 = 0;
-                        }
+            if (m_4 && gm) {
+                if (!m_4->Method0046BF30(packet->m_0) ||
+                    !gm->Method0046EB60(packet->m_0)) {
+                    if (m_8->Method00463DA0(packet->m_0)) {
+                        player->m_2d55 = 0;
                     }
                 }
             }
@@ -1471,8 +1479,18 @@ void Func00497890(CArg00497890 *arg)
        add folds again (270). */
     /* R83: orig add eax,8 materializes sender address in eax before edi/bx loads; named/const src locals (R76/R82) folded +8 into displacements (270/273). Forceinline sender-address helper returning the +8 pointer by value: return value must materialize in eax for pointer-ctor loads, claimant order pool/pid unchanged. */
     /* R84: orig add eax,8 materializes &arg->m_8 in eax before edi/bx loads; every direct/reference/helper address form folded +8 into displacements (270/273). Pointer-to-member deref computes member address as base+offset value, so add eax,8 materializes for pointer-ctor loads, claimant order pool/pid unchanged. */
-    CId35 CArg00497890::*pm00497890 = &CArg00497890::m_8;
-    CId00497890 pid((CId00497890 *)&(arg->*pm00497890));
+    /* R85: orig mov eax,arg/add eax,8/push edi/edi=[eax]
+       lo/bx=[eax+4] hi; pointer-to-member (R84) and every
+       reference/helper address form folded +8 into load
+       displacements (270/273). Incrementing an 8-byte-slot
+       pointer is a mutated value computation (add eax,8)
+       feeding the pointer ctor loads, not an address-of
+       member expression VC can fold; pool/pid claimant
+       order unchanged. */
+    struct CSlot00497890 { char _pad[8]; };
+    CSlot00497890 *slot00497890 = (CSlot00497890 *)arg;
+    ++slot00497890;
+    CId00497890 pid((CId00497890 *)slot00497890);
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2481,7 +2499,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        gives IV optimization an explicit tmp-anchored IV;
        quot &m_0[i] against *tp forms the invariant this-tmp
        difference hoisted into edi at loop entry. */
-    for (; i >= 0; i--) {
+    if (i >= 0) do { // R85: guarded do-while loop form (orig jl entry test + dec esi/jns bottom); for-form IV folded edi diff in R84 array-ref step shape
         /* B20R40: asm evidence: orig loop entry
            mov edi,edx (this)/lea eax,[esp+0x10]
            (&tmp)/sub edi,eax, per iter lea edx,
@@ -2636,7 +2654,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                Refute: still folded (<243). */
             DivStep0049B4C0(m_0, tmp.m_0, i, carry, divisor); // R84 array-ref step
         }
-    }
+    } while (--i >= 0); // R85 close guarded do-while
     if (rem) {
         *rem = carry;
     }
@@ -2654,7 +2672,7 @@ struct CStr0049B5C0 {
     unsigned int m_14; // size
     unsigned int m_18; // capacity (non-volatile: orig CSEs the
     // cap load in ecx across both _Myptr() evals)
-    char *data()
+    __forceinline char *data() // R85: forceinline _Myptr evals (orig both anchored edi=&buf, cap CSE'd ecx, _Ptr reloaded; obj 201/202 one pad byte short after loop/scan/ch/route axes)
     {
         if (m_18 < 16) {
             return m_bx.m_buf;
@@ -2664,7 +2682,7 @@ struct CStr0049B5C0 {
     // R12: dataFrom(bufp) as in 49aec0 (orig edi=&buf
     // kept for both _Myptr() evals, cap CSE'd in ecx,
     // _Ptr reloaded per eval).
-    char *dataFrom(char *bufp)
+    __forceinline char *dataFrom(char *bufp) // R85: see data() above
     {
         if (m_18 < 16) {
             return bufp;
@@ -3055,7 +3073,7 @@ extern void Helper0049F4CB(int idx, void *f);     // _unlock_file2
 // String layout: allocator pad, buf/ptr at +4, size +0x14, cap +0x18.
 struct CAlloc0049B860 {
     int m_0;
-    __forceinline CAlloc0049B860() throw() : m_0(0) {}
+    __forceinline CAlloc0049B860() throw() { m_0 = 0; } // R85: body store, not mem-init
 };
 
 struct CStr0049B860 {
@@ -3682,7 +3700,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        this=esi; CFG is the same guard shape. */
     /* R83: orig push ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1]/cmp ebx,0x10/jge (idx=ebx,this=esi,ebp=element,edi=name); obj this=ebx/idx=ebp through decl-order/register/self-ref/macro/positive-if/idx0-carrier/for-loop doses R73-R82, all with a plain m_c1 read the scheduler can defer behind the this homing copy. Volatile read of m_c1 (untried for idx; volatile only used on tail params) makes the idx load an observable access sequenced at loop entry, raising idx claimant priority so idx seats ebx and this esi. Same value/CFG/mangling. Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d; refute: prologue unchanged. */
     /* R84: while-loop guard instead of for-loop (R82 for-header + R83 volatile m_c1 read inert, obj this=ebx/idx=ebp vs orig push ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1]/cmp ebx,0x10/jge, asm func_0049dbb0.s). While form births idx as a plain register local before the loop test rather than a for-induction variable, changing claimant priority vs implicit this; same CFG/value/mangling, break tail unchanged. Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d; refute: prologue unchanged. */
-    register int idx = *(volatile int *)&m_c1;
+    register int idx = m_c1; // R85: plain read in while shape
     while (idx < 0x10) {
     if (m_e35[idx]) {
         Helper0049F666(m_e35[idx]);

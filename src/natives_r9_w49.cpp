@@ -369,7 +369,23 @@ int Func00479F10(void *amx, int *params)
            aiming &dest eax, addr ecx, amx edx;
            reverse local declaration order was
            never tried (R51 load-order inert). */
-        GetAddrW49(&dest, params[2], amx); /* B20R78: orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx; obj rotated edx/eax/ecx. R77 intended this exact matched-w19 shape (Func00473140: Helper00403100(amx, params[1], (int *)&cell), int* cell) but the function-local extern int** decl shadowed the file-scope overload set, host compile failed, and f7fc7c8 "fixed" it to (int **)&dest -- so the int*-overload claimant was never CI-judged on this skeleton. Removing the local extern decl + (int *) cast routes to the file-scope int* overload (line 8), reseeding &dest claimant type. Confirm: rotated bytes flip to ecx/edx/eax, size 95; refute: same rotation (overload type inert). Semantics identical. */
+        /* B20R85: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest,
+           push eax/ecx/edx; obj rotated edx/eax/ecx through locals/
+           hints/volatile/comma/dest-type/array/struct/union/reference
+           and cdecl/__fastcall/__stdcall/reverse/template wrappers
+           (R21-R84 inert). Untried calling-convention claimant:
+           __thiscall member wrapper with the addr value itself as
+           this -- the this claimant has the ecx seat preference orig
+           shows for addr, leaving edx for amx and eax for &dest lea.
+           Confirm: 4 rotated bytes flip to ecx/edx/eax, size 95;
+           refute: same rotation persists. Semantics identical. */
+        struct CAddrThisW49 {
+            __forceinline void Call(void *a, int **out)
+            {
+                Helper00403100(a, (int)this, out);
+            }
+        };
+        ((CAddrThisW49 *)params[2])->Call(amx, &dest); /* B20R78: orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx; obj rotated edx/eax/ecx. R77 intended this exact matched-w19 shape (Func00473140: Helper00403100(amx, params[1], (int *)&cell), int* cell) but the function-local extern int** decl shadowed the file-scope overload set, host compile failed, and f7fc7c8 "fixed" it to (int **)&dest -- so the int*-overload claimant was never CI-judged on this skeleton. Removing the local extern decl + (int *) cast routes to the file-scope int* overload (line 8), reseeding &dest claimant type. Confirm: rotated bytes flip to ecx/edx/eax, size 95; refute: same rotation (overload type inert). Semantics identical. */
         Helper00403250(dest, elem->m_d, 0, 0, params[3]); /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, SetString eax=params[3] first, ecx=dest reload, add esi,0xd at push; obj GetAddr rotated edx/eax/ecx through R21-R78 incl. direct (int *)&dest. Drop SetStrW49 reverse wrapper: its len/name/dest parameter homes are claimants in the same colouring; direct+direct original-source shape on current skeleton unjudged. Confirm: flip to ecx/edx/eax, size 95; refute: same rotation. Semantics identical. */
         return 1;
     }
@@ -488,7 +504,25 @@ int Func00479F70(void *amx, int *params)
        claimant is seeded before elem and &dest
        takes the first allocator seat (eax), addr
        ecx, amx edx as orig. Semantics identical. */
-    int *dest;
+    /* B20R85: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest,
+       push eax/ecx/edx, name add esi,0x112 at push; obj rotated
+       edx/eax/ecx through locals/hints/volatile/comma/dest-type/
+       array/struct/union/reference and cdecl/__fastcall/reverse/
+       template/__stdcall wrappers plus bare scope (R21-R84 inert).
+       Untried claimant shape: dest holder with overloaded
+       operator& (returns &p, same lea bytes) and conversion to
+       int* for the phys reload -- operator-call claimants are a
+       distinct class from every plain/member/reference claimant
+       tried, reseeding allocator order so &dest seats eax, addr
+       ecx, amx edx as orig. Confirm: 4 rotated bytes flip to
+       ecx/edx/eax, size 98; refute: same rotation persists.
+       Semantics identical. */
+    struct CDestOpW49 {
+        int *p;
+        __forceinline int **operator&() { return &p; }
+        __forceinline operator int *() { return p; }
+    };
+    CDestOpW49 dest;
     /* B20R39: exact twin of Func00479F10: orig
        edi=params, esi=elem, GetAddr ecx=params[2]/
        edx=amx/eax=&dest; obj rotated edx/eax/ecx.
@@ -843,10 +877,21 @@ int Func0047A120(void *amx, int *params)
         char _pad[0xc];
         CVehiclePoolW49 *volatile m_c;
     };
+    /* B20R85: veh assignment inside the if condition
+       (asm mov eax,ds:g a1 / mov ecx,[eax+0xc] pool /
+       mov ax,[esi+4] / cmp ax,2000 jae / movzx edx,ax /
+       eax=slot / test eax je fail; obj 264 = 8b0d g
+       coalesced into pool ecx through direct/pool-local/
+       reference/getter/named-id/register/volatile-g/
+       template/chain/volatile-m_c R74-R84). Condition-
+       assignment form untried: veh claimant is born in
+       the branch test itself, reseeding allocator order
+       so g seats eax (a1) and pool ecx as orig, slot
+       eax tested in place. Confirm: obj 263 a1 at +0xe;
+       refute: still 264/8b0d. Semantics identical. */
     unsigned short id = (unsigned short)params[1];
-    CVehicleW49 *veh =
-        ((CNetVehW49 *)g_004FC438)->m_c->GetVehicleW49(id);
-    if (veh) {
+    CVehicleW49 *veh;
+    if ((veh = ((CNetVehW49 *)g_004FC438)->m_c->GetVehicleW49(id))) {
         veh->m_a2 = params[2];
         CBitW49 bs;
         /* B20R56: asm evidence: orig xor eax,eax /

@@ -69,7 +69,7 @@ struct CPlayerPoolW61 {
        EditAttachedObject 0x480ee3-ef7) plus bool
        return is the untried combination; par read
        stays dominated by the pool je. */
-    __forceinline bool IsConnectedPoolW61(int *par)
+    __forceinline int IsConnectedPoolW61(int *par) /* B20R85: int return, not bool (asm pool test/push esi/je pop-esi tail 0x480d98-9e, slot test edx/je 0x480dc4-c6 -- no bool materialisation; bool pool inline R82-R84 with flatten/typed-id still sank push esi below pool je, sole diff +0x2d..0x30, size exact 345). Bool return adds a conversion claimant in the inlined guard that lets VC7.1 shrink-wrap the esi save into fallthrough; plain int (false/true/!=0 convert unchanged) removes it so save dominates pool branch, par load stays after je. */
     {
         /* B20R83: slot test flattened into the pool
            inline (no nested GetSlotStateW61 layer).
@@ -887,7 +887,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            region starts ahead of ctor like ebp
            save, assignment stays at orig reload. */
         /* B20R80 pp removed; was B20R79: register pp restored, combined with register highest R78 + direct guard R77 (asm push ebp 0x4810a8 before bs ctor, pp reload scratch eax 0x481123-28, ebp=highest 0x48112b; obj 484 vs orig 486 missing push/pop pair. Register pp alone had plain highest + getter guard R53-R75; register highest alone plain pp R78; both register in post-getter shape untried). Split-decl claimant region starts ahead of ctor like ebp save. Confirm: obj 486, push ebp +0xb8. Refute: stays 484 or drops. */
-        CPlayerPoolW61 *pp; /* B20R81: plain split-decl pp before bs (asm push ebp 0x4810a8 before bs ctor, pp reload scratch eax 0x481123-28, ebp=highest 0x48112b; obj 484 vs orig 486 missing push/pop pair. Plain split pp R76 had getter guard+plain highest; register pp R79/R80-removal and direct guard R77+register highest R78 never combined with plain split pp). Plain pp claimant region starts ahead of ctor like ebp save, assigned at orig reload point, highest via pp. Confirm obj 486 push ebp +0xb8. */
+        CPlayerPoolW61 *volatile pp; /* B20R85: volatile pp (asm push ebp 0x4810a8 before bs ctor, pp reload scratch eax 0x481123-28, ebp=highest 0x48112b; obj 484 vs orig 486 missing push/pop pair through plain playerPool R84). Volatile pp is untried (volatile was vec R82): its split-decl claimant region starts ahead of ctor like ebp save and volatile store/reload prevents pp coalescing with playerPool/edi or highest/ebp, leaving highest sole ebp claimant and restoring missing pair. */ /* B20R81: plain split-decl pp before bs (asm push ebp 0x4810a8 before bs ctor, pp reload scratch eax 0x481123-28, ebp=highest 0x48112b; obj 484 vs orig 486 missing push/pop pair. Plain split pp R76 had getter guard+plain highest; register pp R79/R80-removal and direct guard R77+register highest R78 never combined with plain split pp). Plain pp claimant region starts ahead of ctor like ebp save, assigned at orig reload point, highest via pp. Confirm obj 486 push ebp +0xb8. */
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
         bs.WriteT(*(float *)&vec[0]); /* B20R59: array vec */

@@ -332,7 +332,7 @@ void Func0048E760(register CEnc43a *enc) /* B20R82: register enc in upstream pro
             unsigned short IsRepG2[12];
             unsigned short IsRepLong[12][16];
         } *pr = (CProbs43a *)EP43a(enc, 0x32408);
-        for (; i < 12; i++) { /* B20R79: init moved to decl above, see there */
+        do { /* B20R85: do-while outer prob-init, ++i in condition (asm mov ebx,12 after prob leas, inner edx=16 fused stores, dec ebx/jnz outer, zero=ebp xor +0x3, [esi+0x44]=ebp before push edi; obj 303 same size, zero CSE wins ebx, i=ebp, push edi hoisted, R78-R84 register/type/U16-style claimants inert). For-form up-count dates to upstream form R78; do-while rotation mirrors orig dec/jnz loop shape and changes i induction/use form vs zero CSE, may seat i=ebx/zero=ebp and sink push edi. i starts 0, 12 iterations, same values. */
             register int j; /* B20R83: register signed j in upstream prob-init context (asm zero=ebp xor +0x3, i=ebx mov ebx,12, edi=0x400, inner counter edx=16; obj zero CSE wins ebx, i=ebp, push edi hoisted, R78-R82 inert). Plain unsigned j dates to upstream form R78; register j was only in the old hand strength-reduced form. A signed register claimant for the inner counter changes colouring order vs i/zero-CSE/0x400 and may seat i=ebx/zero=ebp, sinking push edi below [esi+0x44] store. Values identical. */
             register unsigned short *probs = pr->IsMatch[i]; /* B20R84: register probs walk pointer (asm zero=ebp xor +0x3, i=ebx mov ebx,12, edi=0x400, probs walk=eax lea [esi+0x325e8], [esi+0x44]=ebp before push edi; obj same size 303, zero CSE wins ebx, i=ebp, push edi hoisted, R78-R83 inert). Register hints tried on enc/i/j/count, never on probs, the eax walk claimant born inside the outer loop; adding it reorders colouring priority among i/zero-CSE/0x400 and may seat i=ebx/zero=ebp, sinking push edi below the [esi+0x44] store. Same values. */
             for (j = 0; j < 16; j++)
@@ -344,7 +344,7 @@ void Func0048E760(register CEnc43a *enc) /* B20R82: register enc in upstream pro
             pr->IsRepG0[i] = 0x400;
             pr->IsRepG1[i] = 0x400;
             pr->IsRepG2[i] = 0x400;
-        }
+        } while (++i < 12);
     }
     // Round 4: count before spec load (edi=[0x4c], ecx=[0x48],
     // add, then edi=spec pointer).
@@ -547,7 +547,7 @@ void Func0048DDE0(CEnc43a *enc)
     // it from lenPrices each iteration, obj +77).
     // B19R4: no diff local (see lp loop below).
     distPrices = (unsigned int *)EP43a(enc, 0x317c8);
-    int diff = (int)((char *)prices - (char *)enc) - 0x31bc8; // R75: orig lea edx,[esp+0x24]/sub edx,ebp/sub edx,0x31bc8 (diff from prices-enc, not prices-lenPrices+8); same value, [edx+ecx] walk unchanged. B20R11F: diff local homed esp+0x14 (obj frame 0x210 vs orig 0x214, +12; orig edx=prices-lenPrices+8 homed, [edx+ecx] lp walk, edx-=0x200/iter; prices[j] indexed form lacks the slot)
+    struct { int diff; } diffS; int &diff = diffS.diff; diff = (int)((char *)prices - (char *)enc) - 0x31bc8; /* R85: struct-homed diff (asm diff homed esp+0x14, stored pre-loop, reloaded 0x48deba after C1A0 loop, edx-cached in lp loop, stored at tail; obj frame 0x210 vs orig 0x214 = one home slot short, plain diff likely recomputed/unhomed; struct-member homing cf. iS forces the slot while keeping edx caching) */ // R75: orig lea edx,[esp+0x24]/sub edx,ebp/sub edx,0x31bc8 (diff from prices-enc, not prices-lenPrices+8); same value, [edx+ecx] walk unchanged. B20R11F: diff local homed esp+0x14 (obj frame 0x210 vs orig 0x214, +12; orig edx=prices-lenPrices+8 homed, [edx+ecx] lp walk, edx-=0x200/iter; prices[j] indexed form lacks the slot)
     // B19R7: diff addressing restored with plain
     // dummies (orig edx=prices-lenPrices+8 homed
     // esp+0x14, [edx+ecx] lp walk, edx-=0x200 per
@@ -714,7 +714,7 @@ static __declspec(noinline) unsigned int Func0048D950(
     // B19R9: register mainLen (volatile mainLen
     // overshot obj -12 to +50; plain was +2 in
     // older context, register is half dose).
-    unsigned int mainLen; /* B20R82: plain mainLen post-R80 (orig mainLen homed slot: entry store, edi reload 0x48da39, price-walk store 0x48dac5, clamp store/reload 0x48dae0, tail reload 0x48dc2e; register claimant from B20R4 predates R80 removing the mainLen=len copy that re-seated it) */
+    struct { unsigned int i; } mainLenS; unsigned int &mainLen = mainLenS.i; /* R85: mainLen struct-member homed via reference alias (orig mainLen homed slot throughout: entry store, edi reload 0x48da39, price-walk store 0x48dac5, clamp store+reload mov edi,[slot] 0x48dae0/e8, limit load mov ebp,[slot]/dec 0x48dbd9, tail reload mov esi,[slot] 0x48dc2e; plain/register/volatile mainLen all toggled in older contexts but struct homing -- the half dose proven for priceS/i2S in this function -- never tried; may force slot store/reload traffic at clamp/limit/tail while caching edi in second half. Same values) */ /* B20R82: plain mainLen post-R80 (orig mainLen homed slot: entry store, edi reload 0x48da39, price-walk store 0x48dac5, clamp store/reload 0x48dae0, tail reload 0x48dc2e; register claimant from B20R4 predates R80 removing the mainLen=len copy that re-seated it) */
     // B19R3: register mainDist too (orig mainDist=esi
     // homed esp+0x8 at entry only; R1 register
     // mainLen/plain mainDist + R2 plain p overshot
@@ -1045,7 +1045,7 @@ int Func0048E0B0(CEnc43a &encRef,
         return EU43a(enc, 0x90);
     }
     {
-        unsigned int res = enc->Method0048DD00();
+        unsigned int res = encRef.Method0048DD00(); /* R85: DD00 call via encRef directly (asm enc=ebp pushed first/alone, mov ecx,ebp before DD00 call, ebx/esi/edi pushed only after; obj enc=esi via register alias claimant; direct reference this may seat the param itself in ebp ahead of later claimants) */
         if (res)
             return res;
     }
@@ -1561,7 +1561,7 @@ void CUnk0048F420::Method(register int id, register CData43a *data) /* B20R81: r
        refute=470 inert (conversion folded anyway) or
        frame growth if the home gets its own slot. */
     /* B20R80: all five writes via WriteT homes, v dropped */
-    bs.WriteT<unsigned short>((unsigned short)U16_43a(m_d5)); /* B20R84: U16 conversion inside WriteT home (asm xor eax,eax/mov ax,[ebp+0xd5]/dword temp store then Write(temp,0x10,1), obj 470 vs orig 472; deduced and explicit WriteT R78/R80/R83 fold to movzx, exactly -2). U16_43a ushort-param conversion is the proven xor/mov-ax idiom but was only tried feeding v.x/U16 store contexts (folded there); routing it through the WriteT parameter home, then truncating int result to the ushort home, may keep the xor/mov-ax pair for the missing +2. Same value/call. */ /* B20R83: explicit template argument (asm xor eax,eax/mov ax,[ebp+0xd5]/dword temp store, obj 470 vs orig 472; deduced WriteT R78/R80 still folds conversion to movzx, exactly -2). Explicit <unsigned short> instantiation untried: forces the parameter-home conversion node instead of deduced-type folding, may emit xor/mov-ax pair for +2. Same value/call. */
+    bs.WriteT<unsigned short>(*(unsigned short *)((char *)this + 0xd5)); /* B20R85: pointer-cast access to m_d5 inside WriteT home (asm xor eax,eax/mov ax,[ebp+0xd5]/dword temp store, Write(temp,0x10,1), obj 470 vs orig 472; member access + deduced/explicit WriteT + U16 conversion R78-R84 all fold to movzx, exactly -2). Cast-form load off (char*)this is untried: unknown-alignment ushort load through a cast pointer may materialise the xor/mov-ax pair instead of movzx for the missing +2. Same offset/value/call. */
     bs.WriteT((unsigned char)len);
     bs.Write2(data->m_0, (unsigned char)len);
     bs.WriteT((unsigned char)len2);
@@ -2125,7 +2125,7 @@ void Func0048F9E0(register char *data, register int len, CId43b id) // B20R4: re
     // cmpsb/jne; strncmp literal 4 emitted a call,
     // obj -2 -- memcmp intrinsic compare-to-zero
     // is the repe cmpsb form)
-    if (!memcmp(szVersion, g_sz004BF21C_43b, 4)) { /* B20R76: memcmp arg order restored, pVersion first (asm mov edi,lit/lea esi,szVersion/mov ecx,4/xor edx/repe cmpsb; obj 465 vs orig 475). B20R10 swapped the args in the obj -2 repe-cmpsb context (B19R12) and every later reading was -10/-11, blamed on vi/idx43; the swap is the un-reverted suspect for breaking the intrinsic repe expansion (dword/call form, ~-8). Restoring pVersion-first should re-emit lea esi,szVersion + repe cmpsb. Equality test, same result. */
+    if (memcmp(szVersion, g_sz004BF21C_43b, 4) == 0) { /* R85: ==0 compare form in restored arg-order context (asm mov edi,lit/lea esi,szVersion/mov ecx,4/xor edx/repe cmpsb/jne else; ==0 only read in swapped-arg context B19R12, ! form since B20R76 restoration -- explicit equality may seat the intrinsic jne directly vs boolean-not node, persistent -2) */ /* B20R76: memcmp arg order restored, pVersion first (asm mov edi,lit/lea esi,szVersion/mov ecx,4/xor edx/repe cmpsb; obj 465 vs orig 475). B20R10 swapped the args in the obj -2 repe-cmpsb context (B19R12) and every later reading was -10/-11, blamed on vi/idx43; the swap is the un-reverted suspect for breaking the intrinsic repe expansion (dword/call form, ~-8). Restoring pVersion-first should re-emit lea esi,szVersion + repe cmpsb. Equality test, same result. */
         // B19R8: register iMax (pool field form
         // inert obj -2; orig iMax kept for the
         // Method00465FE0 compare, register hint
@@ -2559,11 +2559,13 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
                live ranges as R75, truncated value stays in eax as
                orig. Same lengths/bytes written. */
                 (unsigned char)strlen(name);
-            *pCur++ = (char)bNameLen;
+            *pCur = (char)bNameLen; /* R85: split length-byte store and pCur inc (asm mov [ebp],al/movzx eax,al/mov ecx,eax/mov edx,ecx/shr ecx,2/inc ebp/mov edi,ebp/rep movsd, twice; post-inc in the store statement in every prior dose may birth the inc claimant at the store and block the sunk inc-after-shr schedule, +2 excess). Same bytes/pCur. */
+            pCur++;
             memcpy(pCur, name, bNameLen);
             pCur += bNameLen;
             unsigned int bValLen = (unsigned char)strlen(szVal);
-            *pCur++ = (char)bValLen;
+            *pCur = (char)bValLen;
+            pCur++;
             memcpy(pCur, szVal, bValLen);
             pCur += bValLen;
         }
@@ -2724,8 +2726,7 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
     nomatch43b:
         ;
     }
-    ConVar = self43->Method00490AA0(szCmd); /* R83: see self43 decl at entry */
-    if (ConVar) {
+    if ((ConVar = self43->Method00490AA0(szCmd)) != 0) { /* R85: assignment-in-condition (orig mov edi,eax/test edi,edi/mov [esp+0x14],edi/jz -- home store scheduled between test and jz; separate assign+if in every prior context). Fusing assign/test may schedule the ConVar home store in orig's test-store-jz order. Same call/value. */
         // Batch 18 R6: match block placed at the head of
         // the ConVar block, partial revert of the R5
         // end-of-function placement (orig match block
@@ -4267,8 +4268,8 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* R81: register packet in 
         a = 0; // B20R5: a=0 separate statement, matched-twin 0x4953a0 form (comma a-zero + positive-if still lea after jne, same size; separate store may let lea ecx,&bs hoist above jne and share the dtor lea like orig)
         bs.ReadBits((char *)&a, 8, state); /* B20R32: state arg + packet->m_0 reloads, no pid43 local (asm push eax state value, movzx edx/eax,word [edi] at fs/gm calls, xor edx/mov dx,[edi] at 63da0, Get mov ax,[edi]/cmp 1000/movzx eax,ax; obj 320 vs orig 314 with int pid43 claimant + literal push 1). Orig has no pid local: every use reloads packet->m_0 and ReadBits pushes the state register. Removing pid43 claimant + restoring push eax trims toward orig. */
         bs.Read(buf, 0x44);
-        for (register CGameMode43c *gm; player && Helper0048EDC0(buf + 0x26) &&
-            Helper0048ED50(buf + 6); ) { /* R82: for-init gm scope (cf. 0x495280 R81) */
+        for (register CGameMode43c *gm = m_0; player && Helper0048EDC0(buf + 0x26) &&
+            Helper0048ED50(buf + 6); ) { /* R85: gm initialized =m_0 in for-init, inner test plain gm (orig push ebp before player call, ebp=[esi] after call between m_4 test/jz, pop ebp -- a gm value live across the player call forces the ebp seat/save; R82 uninitialized for-init + R84 assign-in-condition define gm only after the call). Load may schedule after the call as orig. Same checks/values. */
             /* B20R42: gm decl moved to top after player, see there */ /* B20R39: register gm alongside register player (asm push ebx/esi/edi prologue, player=ebx xor ebx,ebx in Get arm, gm=ebp push ebp inside block before player call, lea ecx,&bs before jne; obj push ebp at +0x1b, player=ebp, gm wins ebx). Register gm alone (plain player) won ebx and plain gm with register player still wins ebx; both-register claimant order player-then-gm may seat player=ebx first and gm=ebp. Not mangled, semantics identical. */ /* R33: plain gm in no-pid43 context (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x2e orig mov ecx,[esi+8] vs obj jc: register gm wins ebx, player ebp, Get cmp merged early). Dropping gm claimant may seat player=ebx/gm=ebp pushed inside block. */ /* B20R27: register gm in the pid43 + 63da0-reload context (obj 319 vs orig 314, +5 after R26 reload overshot the -4). Register gm was only tried pre-pid43 (B20R11, dropped B20R22 when plain player lost ebx to it); now register player + pid43 claimants sit ahead of gm, so a gm claimant should take ebp cleanly (orig gm=ebp pushed inside block) instead of homed slot store/reload traffic, trimming the +5 excess without touching the reload widening. */ /* B20R22: plain gm, register hint dropped in the state-after-bs context (CI now +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed: player/gm seat swap, SEH prologue fixed by R21). Register gm B20R11 was added when player sat ebp for other reasons; now the gm claimant itself wins ebx ahead of plain player, pushing player to ebp. Dropping it lets earlier-declared player claim ebx and plain gm take ebp, pushed inside the block as orig. */ // B20R11: register gm (inline m_8 Get inert, obj push ebp in prologue vs orig push ebx at +0x1b; orig gm=ebp pushed inside block, player=ebx -- gm claimant may take ebp and reseat player to ebx)
             player->Method00487040(buf, 0); /* B20R78: gm self-assign comma-sequenced before buf in player-call arg (asm push ebp first insn of player block, before push 0/lea buf, ebp=[esi] after call between test ecx(m_4)/jz, pop ebp; register gm guard-spanning R77 still mismatched). Prior axes: field-form gm R74 (obj 311, ebp dropped), plain gm guard-spanning R76, register gm R77 -- none sequenced a gm use ahead of the buf lea, so the shrink-wrapped ebp save can still sink past push 0/lea buf (variant-family delta: obj push ebp late). Comma makes gm's first use precede buf in the same expression, pinning the save to block entry; gm load stays inside if(m_4). Cf. 0x495280 R77 same axis. Confirm: 314 with push ebp before push 0/lea ecx,buf and pop ebp after script check; refute: inert (save already placed / still sunk). */
             /* B20R74: fs/gm field form, no gm/fs locals
@@ -4293,7 +4294,7 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* R81: register packet in 
             // nested form mirrors those branches)
             {
                 /* B20R74: fs field form, see above */
-                if (m_4 && (gm = m_0)) { /* R84: m_4 tested first, gm assigned+tested second (orig mov ecx,[esi+4]/test ecx,ecx/mov ebp,[esi]/jz/test ebp,ebp -- fs tested before gm load/test; R82 comma form assigns gm before the m_4 test in source order, and prior doses were register/scope/field-form claimants). Short-circuit order may schedule the speculative ebp=[esi] load between the two tests as orig. Same checks/values. */
+                if (m_4 && gm) { /* R84: m_4 tested first, gm assigned+tested second (orig mov ecx,[esi+4]/test ecx,ecx/mov ebp,[esi]/jz/test ebp,ebp -- fs tested before gm load/test; R82 comma form assigns gm before the m_4 test in source order, and prior doses were register/scope/field-form claimants). Short-circuit order may schedule the speculative ebp=[esi] load between the two tests as orig. Same checks/values. */
                     {
                         if (m_4->Method0046BF30(packet->m_0)) {
                             if (gm->Method0046EB60(packet->m_0))
@@ -4328,9 +4329,8 @@ void CUnk00494FD0::Wrap(register CPacket43c *packet) /* R81 register packet (ori
     // size -- decl order may reseat scheduling)
     unsigned char a; // B20R11F: a-first + plain player, matched-twin 0x4953a0 decl shape, keeping B20R11 state-before-bs (obj -8 vs orig 358; orig a packed below buf at esp+0xf, player=ebx pushed prolog, gm=ebp pushed at block entry, lea ecx,&bs before jne, kick xor eax/mov ax -- buf-first/register player may seat player=ebp and drop the lea hoist/push-pop/widening bytes)
     char buf[0x40];
-    CPlayerPool43c *pool = m_8;
-    unsigned short pid43 = packet->m_0; /* B20R27: named ushort pid43 local feeding Get and the script checks, 63da0/kick keep packet reloads (obj 350 vs orig 358, -8; veh43 local R26 inert). Prior axes here: a-first/plain player twin decl, state before bs, positive-if, separate a-zero, nested-if/goto, veh43 -- packet->m_0 was always reloaded per call, no ushort claimant competed. Template-shaped ushort id local is the proven lever and changed sibling 0x494dc0 seating; pid43 competing against player/gm may restore lea ecx,&bs hoist, ebx/ebp push-pop pair and kick widening (+8). pid43==packet->m_0, semantics identical. */
-    register CPlayer43c *player = pool->Get(packet->m_0); /* B20R79: register player in plain guard-spanning-gm/veh43/reload context (asm player=ebx kept across bs ctor/ReadBits/Read/helpers/script checks, gm=ebp push/pop ebp inside player block, lea ecx,&bs before state jnz; obj 350 vs orig 358). Register player was last tried here buf-first, predating veh43 R26, gm guard-spanning scope R76 and packet reloads R77/R78; sibling 0x494dc0 R75 register player fixed the ebx seat and let its guard-spanning gm take ebp. Explicit player claimant ahead of plain gm may seat player=ebx, shrink-wrap gm=ebp push/pop and hoist lea ecx,&bs (+8). Confirm obj toward 358; refute inert 350/seat swap. Not mangled, same values. */ /* B20R78: Get reloads packet->m_0, pid43 now dead (asm mov ax,[edi]/cmp ax,3e8/mov esi,ecx/mov ecx,[esi+8]/jc, player=ebx, gm=ebp push ebp at player-block entry, lea ecx,&bs before state jnz, script/63da0/kick args all [edi] reloads; obj 350 vs orig 358 pre-R76, plain gm guard-spanning R76 + script-reload R77 still mismatched). R77 ended pid43 liveness at Get, leaving it a pure extra ushort claimant feeding only this call; matched twins 0x494f00/0x4953a0 use pool->Get(packet->m_0) directly. Removing the claimant may reseat player=ebx/gm=ebp (push/pop ebp + lea hoist, +8). pid43 decl left in place, eliminated as dead. Confirm: obj toward 358 with push/pop ebp and lea ecx,&bs before jnz; refute: inert 350 or seat swap. */
+    unsigned short pid43 = packet->m_0; /* R85: pool local dropped, m_8 field form for Get below (orig mov ecx,[esi+8] single temp load feeding Get inline, player=ebx, gm=ebp push/pop in block, lea ecx,&bs before state jnz; obj 350 vs orig 358). Pool was always a named claimant here used only for this one Get, unlike matched twins; removing it frees a colouring claimant that may block gm ebp shrink-wrap + lea hoist (+8). Same value. */ /* B20R27: named ushort pid43 local feeding Get and the script checks, 63da0/kick keep packet reloads (obj 350 vs orig 358, -8; veh43 local R26 inert). Prior axes here: a-first/plain player twin decl, state before bs, positive-if, separate a-zero, nested-if/goto, veh43 -- packet->m_0 was always reloaded per call, no ushort claimant competed. Template-shaped ushort id local is the proven lever and changed sibling 0x494dc0 seating; pid43 competing against player/gm may restore lea ecx,&bs hoist, ebx/ebp push-pop pair and kick widening (+8). pid43==packet->m_0, semantics identical. */
+    register CPlayer43c *player = m_8->Get(packet->m_0); /* B20R79: register player in plain guard-spanning-gm/veh43/reload context (asm player=ebx kept across bs ctor/ReadBits/Read/helpers/script checks, gm=ebp push/pop ebp inside player block, lea ecx,&bs before state jnz; obj 350 vs orig 358). Register player was last tried here buf-first, predating veh43 R26, gm guard-spanning scope R76 and packet reloads R77/R78; sibling 0x494dc0 R75 register player fixed the ebx seat and let its guard-spanning gm take ebp. Explicit player claimant ahead of plain gm may seat player=ebx, shrink-wrap gm=ebp push/pop and hoist lea ecx,&bs (+8). Confirm obj toward 358; refute inert 350/seat swap. Not mangled, same values. */ /* B20R78: Get reloads packet->m_0, pid43 now dead (asm mov ax,[edi]/cmp ax,3e8/mov esi,ecx/mov ecx,[esi+8]/jc, player=ebx, gm=ebp push ebp at player-block entry, lea ecx,&bs before state jnz, script/63da0/kick args all [edi] reloads; obj 350 vs orig 358 pre-R76, plain gm guard-spanning R76 + script-reload R77 still mismatched). R77 ended pid43 liveness at Get, leaving it a pure extra ushort claimant feeding only this call; matched twins 0x494f00/0x4953a0 use pool->Get(packet->m_0) directly. Removing the claimant may reseat player=ebx/gm=ebp (push/pop ebp + lea hoist, +8). pid43 decl left in place, eliminated as dead. Confirm: obj toward 358 with push/pop ebp and lea ecx,&bs before jnz; refute: inert 350 or seat swap. */
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e; /* R82: state after bs ctor, matched-twin/orig order */
     /* B20R76: plain gm declared after bs ctor, before the
@@ -4798,6 +4798,7 @@ void CUnk00495140::Wrap(register CPacket43d *packet) /* B20R59: register packet 
                    shrink-wrap ebp save ahead of buf lea
                    and restore push/pop + lea hoist bytes.
                    Same checks/order/values. */
+                gm = m_0; /* R85: gm assigned at veh-valid block entry before player call, comma reload in condition below kept (orig push ebp first insn of veh-valid block before lea buf, ebp=[esi] reloaded after player call between test ecx(m_4)/jz, pop ebp; obj 309 vs orig 317). R84 comma-assign defines gm only after the call, so no gm value is live across it to force ebp save at block entry; pre-call assignment makes gm live across the call (forcing shrink-wrapped push/pop ebp) while the condition reload reproduces orig post-call ebp=[esi] load. Same checks/values. */
                 player->Method00487550(buf);
                 // B20R10: nested-if/goto script check, fs cached,
                 // gm loaded unconditionally (a-first inert obj -5;
@@ -5014,11 +5015,11 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
            while keeping the esi live range; may trim the
            +5 toward orig. Semantics identical. */
         register CVehiclePool43d *vehPool; /* R80 register vehPool */ /* B20R54: vehPool local loaded in vehw comma test, used for m_2014 + Method00467470 (asm mov edx,[buf]/cmp dx,0x7d0/mov ecx,[edi+0xc]/jnc/movzx eax,dx/mov esi,[ecx+eax*4+0x2014], push edx/call 0x467470 ecx still vehPool no reload; obj 572 vs orig 566, plain vehw/fs/gm R52 stuck). Field form m_c-> at both uses reloads ecx from this; named vehPool born before bound branch mirrors single ecx load kept across array load/test into call. Method004676E0 keeps m_c field form (orig reloads ecx,[edi+0xc] there). Same values. (R53 dose dropped untested as collateral of compile-failing file.) */
-        register CVehicle43d *vehicle; /* B20R79: register vehicle in flat-chain/field-fs-gm/plain-flag/plain-player context (asm vehicle=esi from array load, mov esi,eax after Method00467470, kept across dest stores/script calls/Method00489560 with no home slot; this=edi, packet=ebp, player=ebx; obj ~571 vs orig 566). Register vehicle was last tried R37 in the nested-test/register-player context and overshot; flat chain R57, field fs/gm R75, id-arg fix R76, plain flag R77 and plain player R78 changed the claimant pool since. An explicit esi claimant may drop vehicle home/reload traffic toward orig. Not mangled, same values; confirm = 566 with vehicle=esi, refute = inert ~571 or R37-style overshoot. */ /* B20R57: flat vehicle check chain (asm test ebx/jz, cmp dx,0x7d0/mov ecx,[edi+0xc]/jnc, mov esi,[ecx+eax*4+0x2014]/test esi/jz, cmp byte [eax+ebx+0x53d],0/jz -- one flat jz-to-dtor chain, no nested block; obj 572 vs orig 566, b2-arm R56 inert). Nested player/vehw if + vehicle/m_53d if was always the shape; assigning vehicle inside a single && chain mirrors orig flat branch layout and may trim the +6 scheduling/jump excess. Bare block below keeps brace balance. Same checks/order/values. */
+        register CVehicle43d *vehicle; CVehicle43d *vehTest495490; /* R85: split array-test vehicle from Method00467470 vehicle (asm mov esi,[ecx+eax*4+0x2014]/test esi/m_53d test, then push vehw/call 0x467470/mov esi,eax -- esi reused for a second value, test vehicle dead at the call; obj ~571 vs orig 566). Single vehicle variable always carried both values, one long live range through the flat chain into dest/script; a separate short-lived vehTest claimant lets allocator reuse esi and drop interference/homing excess. Same checks/values. */ /* B20R79: register vehicle in flat-chain/field-fs-gm/plain-flag/plain-player context (asm vehicle=esi from array load, mov esi,eax after Method00467470, kept across dest stores/script calls/Method00489560 with no home slot; this=edi, packet=ebp, player=ebx; obj ~571 vs orig 566). Register vehicle was last tried R37 in the nested-test/register-player context and overshot; flat chain R57, field fs/gm R75, id-arg fix R76, plain flag R77 and plain player R78 changed the claimant pool since. An explicit esi claimant may drop vehicle home/reload traffic toward orig. Not mangled, same values; confirm = 566 with vehicle=esi, refute = inert ~571 or R37-style overshoot. */ /* B20R57: flat vehicle check chain (asm test ebx/jz, cmp dx,0x7d0/mov ecx,[edi+0xc]/jnc, mov esi,[ecx+eax*4+0x2014]/test esi/jz, cmp byte [eax+ebx+0x53d],0/jz -- one flat jz-to-dtor chain, no nested block; obj 572 vs orig 566, b2-arm R56 inert). Nested player/vehw if + vehicle/m_53d if was always the shape; assigning vehicle inside a single && chain mirrors orig flat branch layout and may trim the +6 scheduling/jump excess. Bare block below keeps brace balance. Same checks/order/values. */
         if (player &&
             (vehw = *(unsigned int *)buf, vehPool = m_c,
              (unsigned short)vehw < 2000) &&
-            (vehicle = vehPool->m_2014[(unsigned short)vehw]) &&
+            (vehTest495490 = vehPool->m_2014[(unsigned short)vehw]) &&
             player->m_53d[(unsigned short)vehw]) {
             {
             // Batch 18 R13: register vehicle (orig
@@ -5304,7 +5305,7 @@ void CUnk004956D0::Wrap(register CPacket43d *packet) /* B20R57: register packet 
                     sync.m_0 = 3;
                 }
             }
-            memcpy(player->m_307f, buf, 0x28);
+            *(CSync4956D0 *)player->m_307f = sync; /* R85: struct-copy form instead of memcpy intrinsic (asm lea edi,[esi+0x307f]/mov ecx,0xa/lea esi,buf/rep movsd, player home [esp+0x10] reloaded for final call; obj 392 vs orig 400). Copy was always memcpy(player->m_307f,buf,0x28) intrinsic; assignment through the sync reference makes syncP/sync the copy source claimant live across elem/script setup and changes copy codegen path, may restore homing/claimant traffic worth the missing ~8B. Same 0x28 bytes/offsets. */
             // B20R6: fs/gm cached locals for script calls
             // (buf-first decl improved obj -10 to -8; orig
             // this=ebx gm=ebx at calls, player=esi homed --
@@ -5615,7 +5616,7 @@ void CUnk00496450::Wrap(register CPacket43d *packet) /* B20R81: register packet 
     // inside bounds (orig eax=[ebx+8] cmp eax,edi
     // pool test, cmp si,3e8/jae skip load edi=0
     // preset; pool slot + Get xor-else obj +3)
-    if (!m_8) {
+    if (m_8 == (CPlayerPool43d *)player) { /* R85: pool null-test vs zeroed player (asm mov eax,[ebx+8]/cmp eax,edi player=0/jz end, EH state store mov [esp+0x34c],edi; obj 735 vs orig 739). Plain !m_8 emits test eax,eax; comparing against the register-zero player mirrors orig cmp eax,edi and keeps edi's zero live through the test/EH store, restoring the exact test form. player is 0 here, semantics identical. */
         return;
     }
     id = U16_43d(packet->m_0); /* B20R30: U16 conversion id store, twin 0x495490 idu form (obj 731 vs orig 739, -8). Prior axes: register/volatile/plain id, tmp, len, ip, tok/pass claimants, pool/buf shapes -- id was always a plain packet->m_0 assignment CSE'd to a single movzx. The U16-param conversion is the proven xor/mov-cx widening idiom in this TU and reseats id=esi/homed slot traffic, restoring ~8 bytes. Value identical. */
@@ -5981,7 +5982,7 @@ void CUnk00496CE0::Wrap(int id)
                bounds cmp+jb, restoring the orig
                two-cmp structure (+2).  Semantics
                identical (Get returns 0 out of bounds). */
-            elem = Get(i, m_109); /* B20R76: Get(i) restored in !=-for context (asm head cmp eax,edi/je, push ebp/mov ebp,id/push esi, bounds cmp edi,eax/jc load/xor esi else, tail reload/inc/cmp edi,eax/jnz to bounds; obj 503 vs orig 505, one cmp merged). Get was last tried in if-do/<-for rotations; the open-coded ternary in the current !=-for (R75) lets VC fold the first-iteration bounds cmp into the head != test (i==0 makes them equivalent). The inlined Get bounds test is a separate expression VC7.1 kept distinct in orig, plausibly restoring the bounds cmp pair (+2). Same values. */ /* B20R57: bounds ternary on m_109, count head-only (asm mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je, push ebp/mov ebp,id/push esi, cmp edi,eax/jc load/xor esi else, tail mov eax,[ebx+0x109]/inc edi/cmp edi,eax/jnz back to bounds cmp reusing eax; obj 515 vs orig 505, register count feeding head+bounds R50 overshot the 503 base). Count used in the in-loop ternary lives across all Write/Send calls forcing a callee-save claimant orig does not have (this=ebx/i=edi/pid=ebp/elem=esi only); bounds on m_109 lets head eax CSE into first bounds cmp and tail reload carry into later bounds cmps, count dies at head. Same values. */ /* B20R21: inline Get(i) restored in the
+            elem = Get(i, Count()); /* R85: bounds count via call-site Count() getter (asm head cmp eax,edi/je, bounds cmp edi,eax/jc, tail reload/inc/cmp edi,eax/jnz -- three cmps, eax carried into bounds with no reload; obj 503 vs orig 505, one cmp merged). R81 nested Count() inside Get body and R83 signed index/R84 operand order left the merge; passing Count() at the call site makes the bounds operand a distinct getter-return expression from the loop count local, inhibiting flag-CSE merging of bounds jc into head/tail jne while load CSE still carries eax (no extra m_109 reload), restoring separate bounds cmp +2. Confirm=505 three cmps; refute=inert 503 or reload overshoot. */ /* B20R76: Get(i) restored in !=-for context (asm head cmp eax,edi/je, push ebp/mov ebp,id/push esi, bounds cmp edi,eax/jc load/xor esi else, tail reload/inc/cmp edi,eax/jnz to bounds; obj 503 vs orig 505, one cmp merged). Get was last tried in if-do/<-for rotations; the open-coded ternary in the current !=-for (R75) lets VC fold the first-iteration bounds cmp into the head != test (i==0 makes them equivalent). The inlined Get bounds test is a separate expression VC7.1 kept distinct in orig, plausibly restoring the bounds cmp pair (+2). Same values. */ /* B20R57: bounds ternary on m_109, count head-only (asm mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je, push ebp/mov ebp,id/push esi, cmp edi,eax/jc load/xor esi else, tail mov eax,[ebx+0x109]/inc edi/cmp edi,eax/jnz back to bounds cmp reusing eax; obj 515 vs orig 505, register count feeding head+bounds R50 overshot the 503 base). Count used in the in-loop ternary lives across all Write/Send calls forcing a callee-save claimant orig does not have (this=ebx/i=edi/pid=ebp/elem=esi only); bounds on m_109 lets head eax CSE into first bounds cmp and tail reload carry into later bounds cmps, count dies at head. Same values. */ /* B20R21: inline Get(i) restored in the
                count-head-swap context (obj 503 vs orig 505, one
                merged cmp; orig head cmp eax,edi/je plus Get bounds
                cmp edi,eax/jb with xor esi else arm). The explicit
@@ -6201,9 +6202,7 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
     } else {
         goto fail;
     }
-    if (!elem) {
-        goto fail;
-    }
+    if (elem) { /* R85W89: tail nested under if(elem) (orig test ebp,ebp/jnz 0x497083 tail placed after fail call+epilogue, null falls through to mov esi,sub/call 4881a0; !elem goto-fail form puts tail inline fallthrough with jz fail, wrong block layout/polarity, obj +10). Positive-arm nesting may move tail out-of-line as orig and drop the fail jump. Semantics identical (t-neither inside still returns, as orig cmp bl,1/jnz pops). */
     if (t == 2) {
         // B20R11F: this (esi) as sprintf arg and Method00496B70
         // object, not sub (orig esi=this reloaded for the elem
@@ -6220,6 +6219,7 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
                                           elem->m_21f, id);
     }
     return;
+    } /* R85W89: close if(elem) */
 fail:
     sub->Method004881A0();
 }

@@ -1023,9 +1023,7 @@ void CUnk00465EA0::Wrap(int id)
                        ecx,eax (-2). */
                     e = m_pp2[i];
                     if (e) {
-                        if (e->GetFlag(pid)) {
-                            e->Helper(pid);
-                        }
+                        CallIf00465EA0(pid, e); /* R85W29: bound+flag+Helper static dummy (id,e) replacing fastcall GetFlag+Helper member pair (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no mov). Dummy register-arg arg1=id claims EAX movzx index, arg2=e claims ECX flag base+Helper this inside one body; dummy only tried pre-single-var/register-pid/for shape, never under current nested shape. */
                             /* B20R53: idx full-width unsigned
                                int (obj 95 vs orig 93, excess
                                mov ecx,eax, e2=EAX; orig ecx=
@@ -1926,7 +1924,9 @@ void __stdcall Func00463F80(int id)
                    push = orig Helper push, body
                    materialises mov ecx,eax (+2). */
                 if (e) {
-                    Call00463F80((int)e, fidx, pid); /* B20R83 e-first */
+                    if (Flag00463F80((int)fidx, (CElem00463F80 *)e)) { /* R85W29: split flag-test dummy + direct Helper call in caller, replacing bound+flag+Helper Call dummy (obj 95 vs orig 97, e=ECX no mov; orig eax=m_pp2[i], cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax, call). Flag dummy (id,volatile e) register-arg seats id ECX movzx / e EAX flag base, then direct thiscall Helper in caller materialises mov ecx,eax (+2); split-call form never tried under register-pid/for/fidx/void*-e shape. */
+                        ((CElem00463F80 *)e)->Helper(pid);
+                    }
                     /* B20R53: separate full-width flag index
                        fidx (obj 95 vs orig 97, e=ECX, no mov;
                        orig eax=m_pp2[i] overwriting dead

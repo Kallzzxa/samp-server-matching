@@ -420,8 +420,8 @@ int Func004714C0(void *amx, int *params)
            player + register p this pairing is untried.
            Same values/checks/order. */
         if (pool->GetSlotState(id)) {
-        player = pool->GetPlayerW8(id);
-        if (player) {
+        /* R85: player assignment inside the test condition (orig mov eax,[eax+ecx*4+0x25d84]/test eax,eax/je fail is one load-test value; separate assign+if lets VC split player identity from the test and free a caller-saved seat for the dying slot temp instead of push/pop esi). */
+        if ((player = pool->GetPlayerW8(id))) {
             /* B20R14: volatile float reads as the four
                arguments instead of CtofW8 ref calls.
                Prior by-value ctof (obj 92), ref ctof
@@ -756,10 +756,9 @@ int Func00471550(void *amx, int *params)
         if (pool->GetSlotState(id)) {
         if (player) {
             /* B20R59: x/y fed by volatile cell reads (volatile z read R45 / plain z R56 tried, x/y volatile reads untried; obj 116 vs orig 121 at R57 shape). Orig x mov eax,[edx+8]/mov [esp+4],eax and y mov eax,[edx+c]/mov [esp],eax are materialised dword load+store homes reloaded for pushes; plain reads substitute through the *(float*)&x/y casts folding homes. Same values/order. */
-            x = *(volatile int *)&p[2];
-            y = *(volatile int *)&p[3];
-            /* B20R45: z fed by a volatile cell read (obj 116 vs orig 121 after register pool R44 inert at 116). Orig z sequence is mov edx,[edx+0x10] / push edx / mov [esp+0x14],edx spill to dead params slot / y/x reload pushes -- 5 bytes over a folded push dword [edx+0x10], exactly the deficit. Plain z=p[4] substitutes through the *(float*)&z cast (volatile lost in cast) into that direct push; a volatile read makes z's value non-substitutable so it materialises in edx, stores to its params-slot home and reloads/pushes as orig. x/y plain (their volatile homes already store/reload). Same value/order. */
+            x = *(volatile int *)&p[2]; /* R85: coord assignment order x,z,y (was x,y,z through all register/volatile doses, obj 116 vs orig 121); orig stores y to [esp] only after z is loaded into edx, then push z / mov [esp+0x14],edx dead spill / y,x reload pushes -- z assigned before y stays live in edx across y load/store, forcing push+spill+reload instead of folding z to a direct push. Same values. */
             z = p[4]; /* B20R59: plain z into volatile home restored (R58 branch-local z2 + fDistance merge regressed obj 116->104 vs orig 121; orig z mov edx,[edx+10]/mov eax,edx/push eax/mov [esp+14],edx spill, volatile-home store shape) */
+            y = *(volatile int *)&p[3];
             /* B20R55: success result in branch-local r with early return (plain id demotion R54 inert, obj 116 vs orig 121). Orig has TWO tails/homes: success fstp [esp+0x10] dead params slot / mov eax,[esp+0x10] / add esp,8 / ret, fail mov eax,[esp] fDistance zero home / add esp,8 / ret. Assigning into fDistance with one merged return lets compiler coalesce tails/homes (~5 short: push/pop esi + z spill mov [esp+0x14],edx); branch-local r address-taken by bit-cast spells separate fstp home + duplicate tail, fDistance fail-only zero. Same value. */
             /* B20R59: branch-local r + early return restored (R58 fDistance merge regressed 116->104). Orig two tails: success fstp [esp+10] params slot/mov eax,[esp+10]/add esp,8/ret, fail mov eax,[esp] zero home/add esp,8/ret. */
             /* B20R77: result written to the params parameter home (branch-local r R55/R59 + combined getter R76 inert, obj 116 vs orig 121). Orig success tail is fstp float [esp+0x10] (dead params slot, same home as z spill mov [esp+0x14],edx before pushes) / mov eax,[esp+0x10] / add esp,8 / ret, fail tail mov eax,[esp] zero home; a branch-local r home lets compiler coalesce r with fDistance/y homes and fold the params-slot store. Volatile params-home write+reload (twin 0x4715d0 R74 shape, untried here) forces fstp+mov eax reload on the params slot exactly as orig. Same value/order. Confirm: fstp [esp+0x10]/mov eax,[esp+0x10] tail, size toward 121; refute: obj stays 116. */

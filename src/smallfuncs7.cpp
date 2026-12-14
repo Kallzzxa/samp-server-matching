@@ -1526,8 +1526,8 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        must materialise both slots regardless. Confirm: first
        diff moves past +0x4d / match. Refute: size change
        (slot collapse) or value stores emit before m_10f. */
-    value.m_4 = node; /* B20R79: value assigns split, m_4 early (cleanup boundary), m_0 after zero stores (see below) */
-    node->m_10f = cc; /* B20R78: m_10f written before zero stores in current plain-m_10f/plain-pair/value-assigns-early set (orig xor eax/add esp,0x10/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx/zero stores m_113,m_10b,m_117; zeros-before-m_10f was R55 in the volatile-m_10f set, m_10f-first was R44 also volatile -- plain m_10f R77 + orig written order is the untried combination. Written order now matches orig store sequence, plain stores can still sink past cleanup/lea as orig) */
+    node->m_10f = cc; /* R85: m_10f store before value.m_4 assign (orig xor/add-esp cleanup, mov [esi+0x10f],edx, lea ecx,[esp+8]/push ecx &value, zero stores; m_4 assign written before m_10f since R79 may pull &value lea ahead of m_10f -- writing the esp-relative value assign after m_10f aligns lea/push point with orig, plain pair member store still sinks to after sret push) */
+    value.m_4 = node; /* B20R78: m_10f written before zero stores in current plain-m_10f/plain-pair/value-assigns-early set (orig xor eax/add esp,0x10/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx/zero stores m_113,m_10b,m_117; zeros-before-m_10f was R55 in the volatile-m_10f set, m_10f-first was R44 also volatile -- plain m_10f R77 + orig written order is the untried combination. Written order now matches orig store sequence, plain stores can still sink past cleanup/lea as orig) */
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
@@ -2388,7 +2388,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R78: register d
     result = 0;
     best = 0xffff;
     i = 0;
-    register CItem00453A50 *item = obj->m_items; /* B20R74: register item (orig lea ecx,[eax+0x74c] item in ECX through loop, w in DX cmp dx,0xffff 5-byte; plain item + R73 b-reuse still short/mismatched -- register claim on the ECX induction pointer recolors w off AX). Same value/order. */
+    register CItem00453A50 *item = &obj->m_items[0]; /* R85: address-of-element form (orig lea ecx,[eax+0x74c] item in ECX, w in DX cmp dx,0xffff 5-byte + 7-byte pad, obj 102 vs 103 through R84 call-split/register/volatile/type doses; array-decay init may claim EAX first seating a/dx=b preload, explicit &items[0] address computation recolors ECX claim) */ /* B20R74: register item (orig lea ecx,[eax+0x74c] item in ECX through loop, w in DX cmp dx,0xffff 5-byte; plain item + R73 b-reuse still short/mismatched -- register claim on the ECX induction pointer recolors w off AX). Same value/order. */
     /* B20R32: explicit do-while. Orig has no loop-entry
        test: body runs, then inc edi (i) BEFORE add
        ecx,8 (item), cmp edi,5/jl at the bottom. The

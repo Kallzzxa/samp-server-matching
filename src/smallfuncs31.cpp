@@ -1369,7 +1369,8 @@ void CUnk0045D840::Wrap()
         q.m_4 = head;
         if (head == cap) {
             /* R84W34: wrap element loaded straight into e before the head zero/store, result temp dropped (result-before-store was B20R46 in the upstream Pop() context; R81 plain tail/R82 bool m_0/R83 direct ternary test still mismatch vs orig 251). Orig wrap arm: mov esi,[eax+ebp*4-4] / xor ebx,ebx / mov [q.m_4],ebx -- e (esi) is born first, then head zeroed/stored, mirroring the head==0 arm's direct esi load. The named result temp is an extra claimant born before e in the fused body; loading e directly mirrors orig birth order. */
-            e = (CElem0045D840 *)q.m_0[cap - 1];
+            /* R85W35: volatile element load in wrap arm only (R84 direct e load still mismatch; orig duplicates the 5-byte mov esi,[eax+ebp*4-4] in wrap and head==0 arms, wrap copy before xor ebx,ebx/store -- plain loads cross-jump/sink into one). A volatile read cannot sink past the head store or merge with the plain head==0 load, forcing the duplicated in-place load; same instruction/addressing. */
+            e = (CElem0045D840 *)*(void * volatile *)&q.m_0[cap - 1];
             head = 0;
             q.m_4 = head;
         } else {
@@ -2331,11 +2332,8 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        Semantics identical. */
     int pad = (unsigned char)(dst[1] & 0xf); /* R83: byte-width and via cast, int pad residence kept (uchar pad local R55 regressed, plain int pad R56+; orig MOV AL,[EBX+1]/AND AL,0xf/MOVZX ESI,AL) */
     len -= pad;
-    {
-        int outLen = len - 2;
-        *out = outLen;
-        ctx.Method0044E170(src + 1, outLen + pad + 1);
-    }
+    /* R85W35: *out store folded into the call argument (outLen local + pre-call store in all prior doses; orig lea eax,[ebp-2] / lea ecx,[eax+esi+1] push / lea edx,[edi+1] push / lea ecx,ctx / mov [ebp],eax store only after the arg pushes, eax kept as outLen). Assignment-as-argument keeps the value in eax for the lea and lets the store schedule after the pushes as orig; tail *out reload unchanged. */
+    ctx.Method0044E170(src + 1, (*out = len - 2) + pad + 1);
     {
         unsigned char h = (unsigned char)ctx.m_8;
         h = (unsigned char)(h ^ (h << 4)); /* R82 w54: twin single-h form */

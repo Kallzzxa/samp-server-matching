@@ -1687,7 +1687,7 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    pExcept/pCatch homes should schedule mov ebx,ecx
    first. Mangling unchanged (register not mangled,
    RAX kept); EH/slots/values unchanged. */
-static void *Func004A974D(
+static __declspec(noinline) void *Func004A974D( /* R85: noinline restored in plain-est(R82)+register-result(R83)+register-shadows(R84) env; dropped R51 under volatile est, never in current shape. Orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and [ebp-0x48],0 (452B), obj rotates edi/esi loads ahead at +0xd; attribute changes inliner/scheduler marking so ebx=result claim schedules first. Mangling/EH/slots unchanged */
     void *est, void *dummyEdx, /* R82: drop volatile on est (added B18R2 as sequencing lever, inert in every env since; authentic CRT establisher is a plain pointer). Orig mov ebx,ecx first, then edi/esi homing loads; plain param copy-init claims ebx in parameter order instead of a volatile read deferred behind edi/esi at +0xd. Mangling -> ?Func004A974D@@YAPAXPAX0PAUCExcept36@@0H00H@Z, units.csv row must move in same commit. */
     CExcept36 *pExceptIn,
     void *pCatchIn, int a, void *b, void *c, int d)

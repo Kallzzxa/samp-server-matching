@@ -1680,12 +1680,28 @@ void Func0049CEA0(CPacket46 *packet)
                temporaries in the && condition keep
                the single-state + flag-bitmask EH
                shape. Short-circuit order unchanged. */
-            if (small.out == 0 &&
-                big.Method0049B860(0x10).m_14 <= 0x28 &&
-                big.Method0049B860(0x10).m_14 > 1)
-                small.reason = 0;
-            else
+            /* R85: fail-condition || form for the s1/s2
+               temporaries (R82 ternary / R83 if-else both
+               used the && success form, credited no
+               funclet). Orig branches are the fail tests
+               themselves: out!=0 jnz 0x49d2f3 (flag reload,
+               reason=1), s1 size cmp 0x28 ja 0x49d2f7
+               (reason=1, ebx=1 already), s2 size cmp ebx
+               jbe 0x49d2f3, fall-through reason=0 at
+               0x49d2ec -- all joining the one alive-flag
+               cleanup (test bl,2/~s2 esp+0x28c, state=1,
+               test bl,1/~s1 esp+0x3c) under EH state 2
+               stored once after first B860 (0x49d2b7).
+               The || form puts each temporary's cleanup
+               edge on orig's fail joins instead of a
+               success-condition else arm; short-circuit
+               B860 call order unchanged. */
+            if (small.out != 0 ||
+                big.Method0049B860(0x10).m_14 > 0x28 ||
+                big.Method0049B860(0x10).m_14 <= 1)
                 small.reason = 1;
+            else
+                small.reason = 0;
         if (small.reason != 0) {
             /* B20R22: closeAddr copy eliminated, addr2
                passed directly (obj 1666 vs orig 1646, +20
@@ -2612,8 +2628,7 @@ int Func0049E480(unsigned int ip,
             hostLen = 50;
         frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
         gameLen = (int)strlen(frame.gamemode);
-        if ((unsigned int)gameLen > 30)
-            gameLen = 30;
+        gameLen = (unsigned int)gameLen > 30 ? 30 : gameLen; /* R85: ternary clamp form for ebp-resident gameLen (orig cmp ebp,0x1e/jbe/mov ebp,0x1e at 0x49e5e2, no slot store unlike hostLen/langLen; if-form clamp through R84 store-order/slot-alias doses may emit test/store sequence seating gameLen off ebp; ternary value-form keeps result in ebp) */
         frame.language = g_004FC43C_46->GetString46("language");
         langLen = (int)strlen(frame.language);
         if ((unsigned int)langLen > 30)

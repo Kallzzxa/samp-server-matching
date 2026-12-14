@@ -1965,6 +1965,15 @@ int Func0047D7A0(void *amx,
        ecx,[esp+0xc]/call ctor) while the first p-> use still loads esi
        only after the pool je. Semantics identical. */
     const CParams0047D7A0 * const &p = params;
+    __assume(p); /* R85W11: __assume use of p before the bs ctor
+       (R84 reference-to-pointer inert; every value claimant
+       hoisted mov esi,[esp+0x134] or shrink-wrapped push esi
+       past lea ecx,bs at +0x1c, size exact 250). __assume emits
+       no code but is a use of the params value live across the
+       bs ctor, which may claim the esi save in the prologue
+       (orig push ebx/push esi/lea ecx,[esp+0xc]/call ctor)
+       while the actual esi load still sinks to the first p->
+       use after the pool je. Confirm +0x1c = 56 8d 4c 24. */
     { /* R82W43: explicit inner EH scope around bs/pool/p/guard/return
        (all claimant doses B19R3-B20R79 shrink-wrapped push esi past
        lea ecx,bs at +0x1c, size exact 250; orig push ebx/push esi/
@@ -3108,7 +3117,7 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
     // eax,[edx+30d50]/lea edi,[eax+1], jle head, jl
     // bottom vs orig edi=highest, jl guard, jle
     // bottom; guard-continue on <= bound untried).
-    for (int i = 0; i <= highest; i++) {
+    for (int i = 0; i <= highest; ++i) { /* R85W39: prefix increment (postfix i++ in every loop-form dose; obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10). Orig bottom INC ESI/CMP ESI,EDI/JLE head with no old-value use; prefix form states that directly and may shift loop-head alignment onto 2-byte pad +1. Confirm 96 head +0x11; refute still 95. */
         // B18R6: for(;;) with bottom break test
         // (do-while R4/R5 and for R3 obj 95 vs orig
         // 96). Orig edi=highest / xor esi / test edi
@@ -3636,7 +3645,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
             bs.Method0044DF40((char *)&w, 16, 1);
             /* B20R52: a local dropped, a1 direct at Send (with t revert above restoring 261; orig mov eax,[esp+0x134] a1 loaded late, push 2/push eax/lea edx,bs/push ecx id -- a1 is a late transient, the named a claimant born after the writes was never dropped in plain body and may affect this=edi/slot=esi coloring). */
             g_pNetGame0048A230->Send00493B20(
-                g_sz0048A230, &bs, self->m_64, a1, 2);
+                g_sz0048A230, &bs, this->m_64, a1, 2);  /* R85: Send id read via implicit this, not self alias (R83 register-const self + R84 bind-between-guards: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7], m_64 read via edi at both sites). All this-uses via self since B20R53 lets implicit this die at the alias binding; reviving the this claimant at the late Send m_64 read extends its live range to match orig edi (used for slot lea, both m_64 reads) and may raise its allocation priority to edi ahead of slot=esi. Same value/address; mangling unchanged. */
             slot = 0;  /* R82: reference slot, see above */
 }
 

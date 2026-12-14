@@ -1687,6 +1687,7 @@ struct CUnk004056E0 {
    locals/pair fields (all closed with bOld=esi /
    result=edi), so result should claim esi and the
    reference edi, derefs still [edi+8]/[edi+4] as orig. */
+#pragma optimize("x", on) /* R85: Pentium Pro scheduling for this function only (orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]/push eax,ecx,edx/xor esi,esi; register/type/return-form doses R80-R84 still seat bOld/result swapped with b-load first; scheduling-model axis untried here, restored after function) */
 char *Func004056E0(int amx, register CUnk004056E0 *bParam) /* R83: register bParam parameter (orig edi=original bParam for [edi+8]/[edi+4] while its [ebp+0xc] slot is the find out-cell, esi=result, edx=amx load first; register hint on the parameter itself untried -- hints were only on result/bOld locals, and bOld copy keeps losing esi to result swap) */
 {
     // B18R9: b as a reference parameter plus a named
@@ -2186,6 +2187,7 @@ char *Func004056E0(int amx, register CUnk004056E0 *bParam) /* R83: register bPar
     }
     return (char *)result; /* R78: len==0 exit returns result (still 0 there), extending result's live range to the third epilogue so it out-claims bOld for esi; VC7.1 const-propagates result==0 on this path, keeping orig xor eax,eax. */
 }
+#pragma optimize("", on) /* R85: restore, see Func004056E0 above */
 
 // 0x00409d30 (fill buf from import chunks: 16, then 4, 4, 8)
 int Func00409D30(void *dummy, unsigned int len, char *buf)

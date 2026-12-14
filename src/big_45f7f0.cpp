@@ -1770,9 +1770,30 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // deserialize/test/jne loop-head; block order
     // is the compiler's to choose.
     nextPacket:
-        packet = DeserializePacket(&bs, time);
-        if (packet)
-            continue;
+        /* B20R85: next-packet temp identity (obj 2614 vs
+           orig 2613, +1; R84 zero-in-Push-arg, R83 channel
+           store and R82 stats order inert). Orig loop tail
+           0x460140-0x460148: mov ebp,eax / test ebp,ebp /
+           mov [esp+0x14],ebp / jnz loop-head -- result
+           homed in callee-saved ebp, mirrored to the packet
+           slot, tested in ebp (identical shape to the first
+           DeserializePacket at 0x45fb1d, where R54's temp
+           was inert, but this tail site was never dosed).
+           Assigning straight through the packet slot alias
+           and testing packet invites VC to test eax / store
+           via the slot and reshuffle the m_6fc inc cleanup
+           pad after it. A named temp distinct from the slot
+           alias invites the orig ebp home + slot mirror at
+           the tail. Same call, same packet value, same
+           continue/break; semantics identical, EH scopes
+           untouched. */
+        {
+            CPacket0045F7F0 *next =
+                DeserializePacket(&bs, time);
+            packet = next;
+            if (next)
+                continue;
+        }
         break;
 
     freePacket:

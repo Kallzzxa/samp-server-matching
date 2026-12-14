@@ -1818,9 +1818,10 @@ void CUnk00487730::Wrap()
         // x=edx/y=eax while scheduler reorders stores).
         /* B20R37: x/y dest-grouped as orig
            (84/88/2cfd/2d01), see locals above. */
+        /* R85: x/y stores source-grouped (x pair, then y pair) on the decl y/z/x + barrier + call-between-pairs + optimize-x base (orig loads z/x/y into ECX/EDX/EAX, z pair, push 0/mov ecx,esi, then dest-grouped 84/88/2cfd/2d01; dest-grouped source order on this base still leaves load/push scheduling rotated at exact 166, optimize-x R84 inert). Source-grouped was only tried on helper-param (B20R5) and unsigned-register (B20R13) bases; first-use x-then-y changes scheduler priority so the independent stores should reorder to orig dest-grouped while push 0/mov ecx,esi seats between the z pair and x/y stores. */
         m_84.m_0 = x;
-        m_84.m_4 = y;
         m_2cfd.m_0 = x;
+        m_84.m_4 = y;
         m_2cfd.m_4 = y;
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
@@ -2515,8 +2516,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            so mov ecx,ebp is a plain copy that should seat between the
            barrier-pinned pid push and push ebx. Local callee was only
            tried pre-barrier; same callee/args. */
-        pool.Method00467860U(
-            (_ReadWriteBarrier(), id), (_ReadWriteBarrier(), PidRef00483AA0()));
+        pool.Method00467860U(id, PidRef00483AA0()); /* R85: barrier args dropped at site 1 under R84 optimize-x (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx; R82 barriers pin id/pid evaluation nodes ahead of this-setup, preventing scheduler interleaving mov ecx between pushes) */
     }
     m_53d[uid]++;
     m_2cc9++;
@@ -2643,9 +2643,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
                subA is already the ebx home; no g->m_0 load node in the
                callee expression, so mov ecx,ebx should seat between the
                pid and uid pushes. Same callee/args. */
-            subA->Method0046ECA0U(
-                    (_ReadWriteBarrier(), (unsigned short)uid),
-                    (_ReadWriteBarrier(), PidRef00483AA0()));
+            subA->Method0046ECA0U((unsigned short)uid, PidRef00483AA0()); /* R85: barrier args dropped at site 2, as site 1 (orig movzx eax,pid/push eax/mov ecx,ebx/push edi) */
         }
     }
 }
@@ -4232,11 +4230,11 @@ struct CUnk00487E90 {
        binds the widening conversion to the call site
        after the early return, seating id=esi in the
        prologue and sinking ebp/edi past the scan. */
+    /* R85: s moved to last-but-one helper param, before id (orig push ebx/esi only, ebp/edi shrink-wrapped past scan/early return, s=edi loaded after scan; obj 209 vs 208 ebp at +0x1, idx-call-arg R84 inert). Helper claimant order was permuted for id (B20R42) but never for s, the edi claimant; born near-last among inlined params it should not claim a callee-saved home at entry, seating id=esi and sinking ebp/edi past the -1 return. */
     void AddAt00487E90(
-        char *s,
         int a, int b, int c, int d, int e,
         unsigned short f, unsigned short g,
-        unsigned char h, unsigned short id); /* B20R59: id by value, see def */
+        unsigned char h, char *s, unsigned short id); /* B20R59: id by value, see def */
 };
 #pragma pack(pop)
 
@@ -4288,10 +4286,9 @@ CUnk00487E90::AddAt00487E90(
        strlen after the scan; plain s on the current
        register-buf/idx base should reload there and
        sink ebp/edi past the -1 return. */
-    char *s,
     int a, int b, int c, int d, int e,
     unsigned short f, unsigned short g, unsigned char h,
-    unsigned short id) /* B20R59: id by value (orig push ebx/esi only, ebp/edi pushed after scan, movzx ebp,si after calloc, push esi/mov ax,si keep id register-resident; obj 211 vs 208 ebp at +0x1, const-ref B20R52 inert/grew -- by-value id removes the addressable-reference claimant so idx=ebp/buf=edi should shrink-wrap past the -1 return) */
+    char *s, unsigned short id) /* R85: s last-but-one, see decl */ /* B20R59: id by value (orig push ebx/esi only, ebp/edi pushed after scan, movzx ebp,si after calloc, push esi/mov ax,si keep id register-resident; obj 211 vs 208 ebp at +0x1, const-ref B20R52 inert/grew -- by-value id removes the addressable-reference claimant so idx=ebp/buf=edi should shrink-wrap past the -1 return) */
 {
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
@@ -4742,7 +4739,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     case 1024:
         return 0xffff;
     default:
-        AddAt00487E90(s, a, b, c, d, e, f, g, h, id);
+        AddAt00487E90(a, b, c, d, e, f, g, h, s, id); /* R85: s last-but-one */
         return id;
     }
 }

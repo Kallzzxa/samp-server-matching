@@ -1039,7 +1039,23 @@ void __stdcall ProcessNetworkPacket(
                     0x7530) {
                 /* B20R46: register hint on maxConn (obj 2991 vs orig 2989, +2; R39-R45 lengthBits/throttle/pending/first/node/mutex/out-pair hints and found statement-order all inert). Orig seats maxConn in callee-saved edi across the Method00450780 call with no spill slot: 0x456d75 movzx edi,ax, 0x456d7a dec edi, call, 0x456d83 cmp eax,edi. Source leaves maxConn plain -- an unhinted cross-call claimant never dosed (mode has no intervening call). Hinting it mirrors orig seating and targets the 2B pad excess; semantics/EH unchanged. */
                 register int maxConn = rakPeer->V16() - 1;
-                if (rakPeer->Method00450780() == maxConn) {
+                /* R85: operand-order flip at the maxConn
+                   equality (obj 2991 vs orig 2989, +2; R84
+                   m_116 comparison form inert, register/
+                   type/volatile/decl axes exhausted).
+                   Orig 0x456d75 movzx edi,ax / dec edi,
+                   call Method00450780, 0x456d80 movzx
+                   eax,ax / 0x456d83 cmp eax,edi -- maxConn
+                   seated in edi BEFORE the call and the
+                   call result compared against it. Source
+                   call-first form lets VC7.1 schedule the
+                   maxConn read after the call; writing
+                   maxConn as the left operand mirrors
+                   orig claimant order and may flip cmp
+                   scheduling/pad by the 2B excess.
+                   Semantics/EH unchanged (maxConn is a
+                   plain local the call cannot modify). */
+                if (maxConn == rakPeer->Method00450780()) {
                     logprintf("Blocking %s due to a 'server full' "
                               "attack (2)",
                               rakPeer->V46(systemAddress));

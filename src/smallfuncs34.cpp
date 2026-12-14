@@ -656,9 +656,18 @@ static void Func0048C020(unsigned int *prices)
            the result home, expected xor edi,ebx + mov
            ebx,[edx+edi*4] exactly as orig. Same math/
            values; signature/mangling/anchor unchanged. */
-        unsigned int idx = pr[symbol >> 8] >> 4;
+        /* R85: term declared before idx (orig ebx=bit-term
+           chain, edi=idx/prob chain, xor edi,ebx, mov ebx,
+           [edx+edi*4]; R83/R84 idx-first declaration seats
+           idx=ebx/term=edi, reversed xor/index ModRM pair
+           at size 64). Declaring the term claimant first
+           should claim ebx for term and leave edi for idx,
+           flipping both ModRM bytes to orig; computation
+           order also mirrors orig ebx-chain-first head.
+           Same math/values; signature/mangling unchanged. */
         const unsigned int term =
             (unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) & 0x7f);
+        unsigned int idx = pr[symbol >> 8] >> 4;
         idx = idx ^ term;
         price += prices[idx];
         /* R80: shift folded into loop condition (body
@@ -937,7 +946,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        p0-before-prices was never tried (all prior doses
        kept prices alias first). a/b decl order and frame
        slots unchanged, values identical. */
-    unsigned int p0 = probs[0];
+    unsigned short p0 = probs[0];  /* R85: p0 as unsigned short (R84 register prices, R83 loop-1 char* add, R82 register p1, R81 p0-before-prices: obj +2 over orig 261, pushes first vs orig sub esp,8/mov edx,[esp+0xc] probs before push ebx,ebp,esi, movzx eax,word[edx] p0, ecx=p0>>4 a load, xor eax,7f0/shr eax,4 t load). Orig p0 is a 16-bit load kept full-width in eax; a ushort p0 claimant (p1 already register unsigned int, ushort locals dropped in B20R31 plain reconstruction and never retried for p0 alone) changes claimant width/priority and may schedule the edx probs load ahead of the callee-save pushes, dropping the +2. Promotions at both uses keep values identical; mangling/caller unchanged. */
     /* R84: register hint on the prices alias (orig
        mov edx,[probs] before push ebx,ebp,esi, then
        mov esi,eax prices held in esi across all
@@ -1413,7 +1422,8 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        so the base must materialise in eax as orig,
        expected +3 (add eax,ecx + align nop) to 209.
        Same loads/order/values, mangling unchanged. */
-    register volatile COptInit34 *opt =
+    /* R85: const-qualified opt base pointer (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx dead base materialisation/push edi/nop align; obj 206 vs orig 209, register+volatile opt R83 and loop-condition index R84 still drop add+nop). Const was never applied to the opt local itself; an immutable base local must be materialised once in a register home as orig eax=enc+index*0x30, expected add eax,ecx + align nop, +3 to 209. Same loads/order/values, mangling unchanged. */
+    register volatile COptInit34 * const opt =
         (volatile COptInit34 *)EP(e, index * 0x30); /* R81 array view */ /* R79: register opt in tail-direct/m4off/interleaved-store layout (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx base materialisation/push edi/mov [ecx+0x18],esi/nop align; obj 206 vs orig 209 at R76 base, m4off R77 and interleaved optimumEndIndex store R78 stacked since). Plain opt lets VC7.1 drop the dead add eax,ecx (2) + nop align (1); register opt was only judged pre-tail-direct (B20R38). Claiming the base home in the current layout should force the add eax,ecx materialisation and loop-head nop, +3 to 209. Same loads/order/values, mangling/anchor unchanged. */
     unsigned int next = opt->m_54c;
     /* R78: optimumEndIndex store interleaved between
@@ -2163,8 +2173,8 @@ static __forceinline void Tail0048F000(float y, float z,
        only tried in the function body, pre-helper) may
        load at their store points and pair late as orig.
        Same values/order/stores, signature unchanged. */
-    float *p21 = m21;
-    float *p12 = m12;
+    /* R85: p21/p12 bound in one comma declaration statement (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj same size 205 hoists m21 load into +0xa0 fstp slot, compound s21 R84 inert). Separate declaration statements let the scheduler split the volatile reads; a single declaration statement sequences both slot reads as one orig-order block after the doubling, expected paired loads late at +0xb8. Same values/order/stores, signature unchanged. */
+    float *p21 = m21, *p12 = m12;
     *p21 = s21;
     /* R83: s12 recomputed inline at its store inside the tail helper, named const s12 left dead (orig fstp [ecx]=m21 at +0xc0, only then fxch/fsub yz-wx/fadd st0,st0/fstp [edx]=m12 from retained wx/yz; named const s12 computed before the p21/p12 loads R79-R82 keeps a second x87 live range across the volatile slot reads, and the m21 load still hoists into the +0xa0 fstp slot). Evaluating yz-wx at the second store mirrors orig order exactly and drops the extra live range across the paired loads, expected paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] late at +0xb8. Same values/order/stores, signature unchanged. */
     *p12 = (yz - wx) + (yz - wx);
@@ -2750,6 +2760,8 @@ void CUnk0048F600::Method()
         char _pad[0x24de4];
         void *m_a[1000];
         void *m_b[1000];
+        char _pad2[0x30d50 - 0x24de4 - 0x1f40];
+        int m_highest;
     };
     /* B20R42: plain pool, register hint dropped in the
        CPool34 struct-view layout (orig edi=pool across loop,
@@ -2979,7 +2991,7 @@ void CUnk0048F600::Method()
                    Orig source re-reads g->pool for
                    the count while edi=pool serves
                    the loop arrays. */
-                EI(*(void **)EP(g_004FC438, 8), 0x30d50);
+                ((CPool34 *)(*(void **)EP(g_004FC438, 8)))->m_highest; /* R85: typed-member count reload, see CPool34 m_highest above; orig reloads g->pool (not edi) for ebx=count */
             // B18R6: guard + do-while loop shape (orig
             // test ebx,ebx / jl exit with i=0 known,
             // body, inc esi / cmp esi,ebx / jle; the

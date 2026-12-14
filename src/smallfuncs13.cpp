@@ -1785,7 +1785,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        the matched load s[i]=[edx+ebx] seats its subscript; a signed
        subscript j (stores below drop the unsigned cast) is the one
        plain-integer type not yet tried for j. j++/return unchanged. */
-    int j;
+    long j; /* R85W30: long j (signed/unsigned int j both inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; long is the untried 32-bit integer type for the subscript claimant, aiming to seat j=eax as SIB base with d=esi/ecx index; j++/return (int)j unchanged) */
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -1928,7 +1928,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         /* B20R45: union provenance dropped (B20R40 inert for SIB, and with o-pointer stores B20R41-R44 obj 94 push esi first vs orig push ebx; orig has no frame/local storage -- dst loaded straight from arg slot mov esi,[esp+0x10] non-empty / mov ecx,[esp+0xc] empty). Direct int cast in both arms below removes the union claimant. */
         if (i != len) {
             int d = (int)dst; /* B20R76: arm-local d, orig mov esi,[esp+0x10] */
-            char (*a)[1][1][1] = (char (*)[1][1][1])(char *)d; /* R84W29: pointer-to-3D-array instead of array reference (ref forms R81-R83 inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]); explicit (*a) deref node below is a distinct addressing node aiming to seat j=eax as SIB base, d=esi index, same size/homes */
+            char (&a)[1][1][1] = *(char (*)[1][1][1])(char *)d; /* R85W30: array-ref restored (R84 pointer form regressed obj 93->94, SIB still [esi+eax]); new axis is long j below */
             /* B20R53: o induction pointer dropped (R52 obj 1B short: jz disp +0x23 obj 2b vs orig 2c, SIB still [esi+eax]); direct dst load in esi as orig mov esi,[esp+0x10] */
             /* B20R47: natural for-loop instead of hand-rotated goto loop (R46 post-inc subscript in goto form obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; every addressing node/helper/o-pointer form inert or worse). Orig is a rotated natural loop: 7-byte lea esp,[esp] pad at 16-aligned head 0x60, bottom inc edx/cmp edx,edi/jne, j=eax induction value seated as SIB base with dst=esi index. A compiler-rotated for loop gives VC7.1 induction-variable recognition for i/j that the goto form bypasses, aiming to seat j as base and drop the extra byte. i/j zeroing and arm structure unchanged. */
             for (; i != len; ++i) {
@@ -2031,7 +2031,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
                 /* B20R48: 1-byte memcpy intrinsic store + separate j++ (natural for-loop B20R47 inert: obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; post-inc subscript B20R46 also 94, separate j++ was the 93-byte form; every direct/helper addressing node inert). Orig store mov [eax+esi],cl seats induction j=eax as SIB base with dst=esi index, like matched load s[i]=[edx+ebx]. A memcpy intrinsic expansion is a distinct addressing path from subscript/deref nodes: dest written (char *)(j + d) names j first, aiming to encode [eax+esi]; source s + i reuses the matched [edx+ebx] load already in cl for the range test. */
-                (*a)[0][j][0] = c; /* R84W29: deref-of-pointer-to-array store, see decl above */
+                a[0][j][0] = c; /* R85W30: ref store restored, long j subscript */
                 j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
@@ -2047,12 +2047,12 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             }
             } /* B20R47: close natural for-loop; ++i/cmp/jne now compiler-generated at loop bottom as orig inc edx/cmp edx,edi/jne */
             /* B20R43: source-duplicated terminator/return per arm (orig duplicated epilogues: non-empty mov [eax+esi],0/pop esi/edi/ebx/ret, empty mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0/ret; shared *o terminator R41 obj 91 merged epilogue, shared subscript terminator R42 obj 94). Loop-arm terminator via o with return o-d; empty arm subscript with j=0 copy retained for mov eax,edx zeroing. */
-            (*a)[0][j][0] = 0; /* R84W29: deref terminator, see store above */
+            a[0][j][0] = 0; /* R85W30: ref terminator restored */
             return (int)j;
         } else {
             int d = (int)dst; /* B20R76: arm-local d, orig mov ecx,[esp+0xc] */
-            char (*a)[1][1][1] = (char (*)[1][1][1])(char *)d; /* R84W29: empty arm pointer-to-array form */
-            (*a)[0][j][0] = 0; /* R84W29: deref empty terminator, orig mov [eax+ecx],0 */
+            char (&a)[1][1][1] = *(char (*)[1][1][1])(char *)d; /* R85W30: empty arm ref restored */
+            a[0][j][0] = 0; /* R85W30: ref empty terminator, orig mov [eax+ecx],0 */
             return (int)j;
         }
     }

@@ -587,8 +587,8 @@ int Func004732A0(void *amx, int *params)
            inert, cell alias was the +4) or 241 (cell
            direct member cost the reload pair back).
            Semantics identical. */
+        float ang; /* R85: ang declared before frame (R84 plain-local-below-cell hybrid; decl order frame,ang never swapped in plain-local form); orig homes ang [esp+4] below cell [esp+8] with fst/fcomp/fld reload adjust and per-arm volatile cell reloads -- ang-first birth changes frame-slot claimant order so ang takes the lower home while cell stays memory-resident above it. Same values/order. */
         Frame004732A0 frame;
-        float ang; /* R84 plain local below cell slot */
         /* B20R49: explicit addr temp for the amx_GetAddr
            second argument (obj 241 vs orig 237, jae disp
            be vs c2: guard byte-exact, +4 excess in body;

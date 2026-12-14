@@ -1560,15 +1560,30 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                 }
             }
         }
+        /* R85: reconstruction store order as orig
+           0x48cea3-0x48cee3 (obj 4545 vs orig 4548, -3,
+           frame sub 0x64 vs orig 0x6c; R84 isMatchProb
+           hoist and the volatile-read family exhausted).
+           Orig interleaves: State store, Backs[1] store,
+           Price load, Backs[0]/[2]/[3] stores, then the
+           price-slot and newLen=0 stores inside the
+           GetData call setup (after push mf). Sequential
+           Backs[0..3] then price/newLen lets VC batch the
+           four reps loads/stores leaner and home price in
+           a register. Splitting Backs around the Price
+           load and moving newLen=0 after the GetData
+           assignment (scheduler pulls it into the call
+           setup, as orig) is a pure store-order axis,
+           never dosed here. Semantics identical. */
         optCur->State = state;
-        optCur->Backs[0] = reps[0];
         optCur->Backs[1] = reps[1];
+        price = optCur->Price;
+        optCur->Backs[0] = reps[0];
         optCur->Backs[2] = reps[2];
         optCur->Backs[3] = reps[3];
-        price = optCur->Price;
-        newLen = 0;
 
         data = GetData(p);
+        newLen = 0;
         curByte = data[0];
         /* B20R33: repData0 bound WITHOUT the -1 (obj
            4545 vs orig 4548, -3, /Ob1).  R32's

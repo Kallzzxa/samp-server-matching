@@ -400,7 +400,7 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
                    of paying a separate tail store, shedding the
                    extra byte. */
                 { /* R80 addr inlined */
-                  register int countBefore = count; /* B20R82: count preloaded before printvalue call (orig 00403ed9 mov esi,[count slot] amid setup, params[esi] index, add esi,eax/store after call); fused count=count+call left read order unspecified and VC could load count post-call with no esi seat. Semantics identical: count unmodified by the call setup. */
+                  int countBefore = count; /* R85: plain countBefore (born register R82, never plain; R83 cells-cast + R84 ch-store fold changed setup since). Orig 00403ed9 mov esi,[count slot] amid printvalue setup, params[esi], add esi,eax/store; hint may claim a callee-saved seat at block birth rotating setup, plain copy should seat esi at its use point. Semantics identical */ /* B20R82: count preloaded before printvalue call (orig 00403ed9 mov esi,[count slot] amid setup, params[esi] index, add esi,eax/store after call); fused count=count+call left read order unspecified and VC could load count post-call with no esi seat. Semantics identical: count unmodified by the call setup. */
                   count = countBefore + Func00403AA0(params[countBefore], ch, fill, /* R79: fill holds the sign char, see decl */
                       *(void *volatile *)&amx, width); /* B20R77: volatile-cast read of the amx arg slot at
                    both call sites (obj 328 vs orig 333, -5 at
@@ -1254,7 +1254,8 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
         // through B20R4 temps still same-size call-setup
         // diff +0x137. Decl order only; zeroing/load order
         // in statements unchanged)
-        while ((start & 3) && count > 1) { /* B20R23: flat && align-loop condition (obj 385 vs orig 386, -1 after B20R22 endAddr elimination overshot). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, pack-call temps and the ternary tail; the align loop has only had the for+inner-break form (B18R13). A flat && test is the upstream shape and emits the second condition test at the loop head, restoring the one missing byte. Semantics identical: loop runs only while start is unaligned and count exceeds 1. */
+        if (start & 3) do { /* R85: guarded do-while align loop (orig test bl,3/jz pack 004067b4, loop head cmp count,1/jle pack 004067c0, tail test bl,3/jnz head 004067ea; flat && while R84/B20R23 retests both conditions at head). Initial alignment guard + count break at head + alignment-only tail test mirrors orig CFG exactly. Semantics identical. */
+            if (count <= 1) break; /* B20R23: flat && align-loop condition (obj 385 vs orig 386, -1 after B20R22 endAddr elimination overshot). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, pack-call temps and the ternary tail; the align loop has only had the for+inner-break form (B18R13). A flat && test is the upstream shape and emits the second condition test at the loop head, restoring the one missing byte. Semantics identical: loop runs only while start is unaligned and count exceeds 1. */
             // B18R14: inline s/d, no locals (shrink +1)
             /* B20R76: align copy split into a named source
                temp evaluated first (obj 396 vs orig 386, +10,
@@ -1300,7 +1301,7 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
             start++;
             done++;
             count = count - 1; /* R84: explicit load/dec/store for align-loop count (orig 004067df mov ecx,[count slot]/mov edx,[src slot]/inc ebx/inc edi/dec ecx/test bl,3/mov [count slot],ecx; count-- on the union slot can emit a direct dec dword ptr [slot] with no ecx load/store pair. Binary form forces the orig register load, dec and slot store; semantics identical) */
-        }
+        } while (start & 3);
         // B19R14: dst copied to a named local before the
         // call (same size, diff at +0x137: orig mov
         // ecx,[esp+0x14] dst-slot load first, obj shr
@@ -3239,12 +3240,13 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
        argument, an intermediate growth between the plain-elem
        374 and volatile-elem 394 shapes, toward orig 386.
        Semantics identical: neither pointer value changes. */
-    elem->m_0 = (char *)operator new(0x10); /* B20R35: copy local eliminated, stored straight to elem->m_0 (obj 393 vs orig 386, frame sub 0x14 vs orig 0x10 at +0x2: one extra slot). Orig frame holds only vec/mutex/tick/self; copy is eax from operator new(0x10) stored directly to [esi] (elem), then edx=eax as strcpy dst, never a frame slot. A separate copy local is the extra slot claimant; eliminating it (strcpy via elem->m_0 below) should restore sub 0x10 and shed bytes. Semantics identical. */
+    char *copy = (char *)operator new(0x10); /* R85: plain copy local restored in current register-elem/mutex shape (copy eliminated B20R35 pre-register seats; orig eax=copy held across timeout test, mov [esi],eax 00451aad, then edx=eax strcpy dst 00451b09 with no [esi] reload). Naming copy seats eax through the branch and feeds strcpy directly; semantics identical. */
+    elem->m_0 = copy;
     if (!timeout) /* B20R30: tail expiry as if/else mirroring the loop site's shape instead of the B20R12 ternary (obj 381 vs orig 386, -5). Prior axes were register name/i/cur/count, decl order, self/tick slot structs, volatile timeout/mutex/copy and vec elimination/restoration; since B20R12 the two expiry sites have had asymmetric shapes (loop if/else, tail ternary). Orig has code ours lacks at this size delta: the branchy form restores the separate test/store/add sequence at the tail site, growing toward orig. Semantics identical. */
         elem->m_4 = 0;
     else
         elem->m_4 = tick + timeout;
-    strcpy(elem->m_0, name);
+    strcpy(copy, name);
     mutex->Lock();
     self->m_3ac.Push(elem);
     mutex->Unlock();

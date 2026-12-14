@@ -209,12 +209,19 @@ static __forceinline int __fastcall TrySetPreviewRotW39(
        never with the R82 float-locals-before-guard
        helper scope; removing two params touches
        reseeds params vs g/sub colouring. */
-    unsigned short td = (unsigned short)params[2];
-    if (sub && td < 256 && sub->m_pp[td]) {
-        sub->Method0046FD60(td,
-                            *(int *)&a, *(int *)&b,
-                            *(int *)&c, *(int *)&d);
-        return 1;
+    /* R85: td scoped inside the sub guard (orig
+       je sub-null at 0x476f7f BEFORE mov dx,
+       [edx+8] at 0x476f81; td init above the flat
+       guard lets VC schedule the dx load ahead of
+       the je/stores). Single-load td kept. */
+    if (sub) {
+        unsigned short td = (unsigned short)params[2];
+        if (td < 256 && sub->m_pp[td]) {
+            sub->Method0046FD60(td,
+                                *(int *)&a, *(int *)&b,
+                                *(int *)&c, *(int *)&d);
+            return 1;
+        }
     }
     return 0;
 }

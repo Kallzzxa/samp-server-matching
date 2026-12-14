@@ -542,9 +542,24 @@ int Func0047EDF0(void *amx, register int *params)
                    explicit uint cast: decl/cmp/index mirror
                    orig, uint by-value home stores edi as
                    dword; only 16 bits read. Same bits. */
+                /* B20R85: Send through the const net local
+                   instead of a fresh g_004FC438 chain (call-
+                   form axis; prior axes were register/volatile/
+                   ref/coupling/const claimants and Write16
+                   forms, Send always direct-g). Asm: ecx=[g]
+                   net before SEH pushes, ecx retained to
+                   [ecx+0x14], then at Send push 2/push esi/
+                   lea ecx,bs/push ecx/mov ecx,[g]/push rpc --
+                   net rematerialised from g at the Send, i.e.
+                   a net local live across the bs calls whose
+                   value the compiler reloads. Extending const
+                   net's live range to the Send heads its claim
+                   in the prologue gap instead of sinking the
+                   g load past the SEH pushes. Same receiver/
+                   args/order. */
                 bs.Method0044DF40((unsigned int)objectid);
-                g_004FC438->Send00493C10(g_sz004BE95C, &bs,
-                                         playerid, 2);
+                net->Send00493C10(g_sz004BE95C, &bs,
+                                  playerid, 2);
                 return 1;
             }
         }
@@ -714,7 +729,18 @@ int Func0047F7E0(void *amx, register int *params)
                       *(unsigned short *)&params[1])) {
         return 0;
     }
-    CPlayerPoolW59 *pool = g_004FC438->m_8; /* B20R46: CSE'd g in edx, pool ecx */
+    /* B20R85: pool loaded through the const register
+       net local, not a fresh g_004FC438 chain (chain-
+       form axis on top of R84 const net; pool has read
+       g directly since R46, relying on CSE). Asm:
+       mov edx,[g] before SEH pushes, ecx=[edx+0x14]
+       objPool, object check, ax=params[2] cmp 0x3e8,
+       mov ecx,[edx+8] pool, jae -- second pool load is
+       [edx+8] off retained net, with g reloaded only
+       at the two Sends. Explicit net->m_8 mirrors that
+       edx/ecx seating instead of a CSE'd g chain that
+       can seat net=ecx/objPool=edx. Same pool/checks. */
+    CPlayerPoolW59 *pool = net->m_8;
     if (!pool->GetPlayer(*(unsigned short *)&params[2])) {
         return 0;
     }
@@ -1260,7 +1286,17 @@ int Func0047F9D0(void *amx, register int *params)
          claimant ahead of pool/player and shift the
          Write8 al/ecx claim order; typed lvalue
          mirrors ax claimant. Same id/checks/order. */
-      if (CPlayerW59 *player =
+      /* B20R85: register hint on condition-declared
+         player. Asm: eax=[ecx+edx*4+0x25d84] player,
+         test eax/je, cl store [eax+0x301f], ctor, then
+         mov al,[esi+8]/lea ecx,temp Write8 -- player is
+         the eax claimant dead before bs, freeing al/ecx.
+         Register pool/player plain decls (R56) predate
+         the R79 getter, R80 condition player, R82 pool
+         inline and R83/R84 typed/cast forms; explicit
+         register on the condition player heads claim
+         order as orig eax. Same checks/store/order. */
+      if (register CPlayerW59 *player =
               g_004FC438->m_8->GetPlayer(
                   *(unsigned short *)&params[1])) {
         /* B20R78: store via genuine byte lvalue,
@@ -1723,7 +1759,19 @@ valid:
        pool reload mov eax,[edx+8] before player load;
        raw slot test reused pool eax, no ebp temp).
        Write8 member form (orig lea ecx,temp/bl). */
-    if (pool->GetSlotState(playerid)) { /* B20R35: retained pool eax, see above */
+    /* B20R85: negated early-return guard, body in a
+       bare block. Asm: cmp di,0x3e8/jae return-1,
+       ebp slot/test ebp/je return-1, body falls through
+       dtor into the shared return-1 block -- guard is
+       a je-to-return, not a je-over-body. Positive-if
+       scope (all prior forms) keeps bs nested in the
+       guard scope; negated return + bare block mirrors
+       orig branch layout and bs scope depth. Same
+       checks/store/bits/order. */
+    if (!pool->GetSlotState(playerid)) { /* B20R35: retained pool eax, see above */
+        return 1;
+    }
+    {
         /* B20R52: player local split from store. Asm:
            eax=[edx+8] reload, eax=[eax+ecx*4+0x25d84]
            player (ecx=movzx di retained), lea ecx,bs,

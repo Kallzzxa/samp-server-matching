@@ -306,6 +306,19 @@ int Func0047A6B0(void *amx, int *params)
             }
         }
         if (player->m_301b) {
+            /* B20R85: bare scope block around bs/Writes/
+               Send (asm push esi/mov esi,ds:g 8b35/mov
+               ecx,[esi+8] pool, mov edx,ds:g 8b15 fresh,
+               mov ecx,ds:g 8b0d Send; obj 425 vs orig 426
+               = one a1 seat through register/volatile
+               pid/tguard/tid/net/pool/tpool and R84
+               Send-via-net). Scope-depth axis untried in
+               this function: bs/Send claimants scoped one
+               level deeper reseeds allocator order so the
+               g loads take 8b35/8b15/8b0d seats as orig.
+               Confirm: obj 426; refute: still 425.
+               Semantics identical. */
+            {
             /* B20R34: Write overloads (obj 493 vs orig
                495; the single Write16 movzx shortfall
                accounts for the whole -2). */
@@ -647,6 +660,7 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
             g_004FC438->Send00493C10(g_sz004BE8C4, &bs,
                                      (unsigned short)params[1], 2);
             return 1;
+            }
         }
     }
     return 0;
@@ -1167,7 +1181,7 @@ int Func0047AD00(void *amx, int *params) /* B20R41: register params claimant, co
             ->GetSlotState((unsigned short)params[1])) {
         /* B20R51: player getter via retained pool, not net->m_8 (asm evidence: orig mov edx,ds:g / mov ecx,[edx+8] pool / test ecx / ax guard with dying ebx/edi temps / getter cmp ax,1000 / jb / xor eax / movzx eax,ax / load [ecx+eax*4+0x25d84] -- pool ecx retained, NO [edx+8] reload, net edx dead after the pool load; obj +3 = exactly one 3-byte mov ecx,[edx+8] reload invited by the net->m_8 getter expression, shifting the dtor call at the SEH tail. Getter via pool local removes the reload; register params esi + clone register idx/e keep the ebx/edi dying-temp seat, cf. R38 getter-via-pool which predated register params and pool-first form). */
         /* B20R55: player getter via net->m_8, not pool (asm mov edx,ds:g 8b15 before SEH / mov ecx,[edx+8] pool / test ecx / push esi params / mov ax,[esi+4] / cmp ax,1000 / jae / push ebx / push edi / movzx edi,ax / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx / je / getter cmp ax,1000 / jb / movzx eax,ax / mov eax,[ecx+eax*4+0x25d84] via retained ecx, no reload -- net edx stays occupied through the clone guard so idx/e take dying ebx/edi, and pool ecx CSEs for the getter; obj 286 vs orig 289 = one missing dying push/pop pair plus a1 seat, R54 register net inert because net still dies at the guard expression freeing edx inside the accessor. Getter expression net->m_8 keeps register net live past the guard, forcing ebx/edi; combo with R54 register net + R53 int idx untried, R51 getter-via-pool predates both). */
-        CPlayerW50 *player =
+        register CPlayerW50 *player = /* B20R85 register player claimant: orig getter load mov eax,[ecx+eax*4+0x25d84] then mov cl,[esi+8]/mov [eax+0x2fe9],cl, player dies at store while net edx/pool ecx/params esi seats force dying ebx/edi guard pair; register hints tried on net/params/idx/e, never player itself -- explicit claimant reshuffles global coloring seating net edx so clone idx/e take ebx/edi. Same getter/value. */
             ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
         player->m_2fe9 =
             *(volatile unsigned char *)&params[2]; /* B20R83 volatile team-byte read: orig mov cl,[esi+8]/mov [eax+0x2fe9],cl then bs ctor and a second mov cl,[esi+8] reload for Write8; plain (unsigned char)params[2] dword-cast lets VC load ecx,[esi+8] or CSE the byte across the Write16 temp materialisation, volatile byte read pins the cl byte load at the store and keeps the Write8 reload distinct; volatile team byte untried (prior axes net/pool/guard/getter/Write-form/Send) */

@@ -553,9 +553,28 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                same order. Confirm: 4 diff bytes at
                +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360.
                Refute: any seat unchanged or size moves. */
-            pPluginData->AmxLoad = pfnAmxLoad =
+            /* B20R84: capture-first chained assignment order
+               (exact-size 360 shape; only diffs are the Amx
+               pair hModule reload seats, orig edx/eax at
+               0x46a69e/0x46a6ab vs obj eax/ecx through R83
+               reference alias). Captures (R72/R79/R81/R82),
+               hModule temps (R41/R45/R46/R73-R78), register
+               hint (R78) and reference alias (R83) all fold
+               or stay inert with the member-first chain
+               member = capture = call. Orig stores the GPA
+               result straight from eax (mov [esi+0x18],eax /
+               mov [esi+0x1c],eax) with the reload seated
+               edx then eax; reversing the chain to
+               capture = member = call changes which lvalue
+               the inner assignment expression binds first,
+               perturbing the allocator graph for exactly
+               these two reloads without new variables,
+               values, or order of calls/stores. Confirm:
+               4 diff bytes at +0xcf/+0xd5/+0xdc/+0xe2 clear,
+               size stays 360. Refute: seats unchanged. */
+            pfnAmxLoad = pPluginData->AmxLoad =
                 (AmxLoad_t)GetProcAddress(hAmxModule, "AmxLoad");
-            pPluginData->AmxUnload = pfnAmxUnload =
+            pfnAmxUnload = pPluginData->AmxUnload =
                 (AmxUnload_t)GetProcAddress(hAmxModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig

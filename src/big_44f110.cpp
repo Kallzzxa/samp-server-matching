@@ -285,7 +285,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
 {
     if (s == 0) {
         Helper0049F710(buffer, "stats is a NULL pointer in statsToString\n");
-    } else if (verbosityLevel == 1) {
+    } else switch (verbosityLevel) { /* R85W01: switch dispatch (see why); case blocks braced as before */
+    case 1: {
         // Medium: instantaneous rates since the previous call.
         // The statics are the globals at 0x004ed5c8 (lastTime),
         // 0x004ed5d0 (lastBytesSent) and 0x004ed5d8
@@ -348,7 +349,9 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             s->bitsPerSecondOverLastSecond * 0.001,
             bytesSentPerSecond * 0.001,
             bytesReceivedPerSecond * 0.001);
-    } else if (verbosityLevel == 2) {
+        break;
+    }
+    case 2: {
         // High. Elapsed time is float arithmetic in the original
         // (unsigned diff, * 0.001f); the KBits/sec values are
         // double. Header byte counts are total minus data.
@@ -1707,7 +1710,9 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                should stay 2341. */
             kbitsPerSecondReceived * 0.001);
         } /* R84W01 close nested scope */
-    } else if (verbosityLevel == 4) {
+        break;
+    }
+    case 4: {
         // Low: same counters as medium, without the rates.
         Helper0049F710(
             buffer, "Messages in Send buffer: %u\n"
@@ -1741,5 +1746,9 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                             7) >> 3),
             s->acksReceivedGood,
             s->duplicateAcksReceived);
+        break;
+    }
+    default:
+        break;
     }
 }

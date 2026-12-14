@@ -942,8 +942,8 @@ int Func0047B180(void *amx, int *params)
            (edx/eax vs orig ecx/edx). Same getter/value. */
         register CVehicleW51 *vehicle =
             net->m_c->Method00467470(vehicleid);
-        CPlayerW51 *player = net->m_8->Method00463D80(
-            (unsigned short)p[1]);
+        register CPlayerW51 *player = /* B20R85 register player (ebx claimant): orig call GetPlayer / mov ebx,eax, ebx retained through Method00483AA0 this, m_3022 store and both position calls while vehicle edi/vehicleid ebp/params esi held; R83 hinted vehicle only, player never -- explicit ebx claimant reshuffles global coloring that swaps playerPool/vehiclePool edx/eax vs orig ecx/edx. Same getter/value. */
+            net->m_8->Method00463D80((unsigned short)p[1]);
         /* B20R21: invert the success guard to an early
            return (obj 485 vs orig 486, -1).  Every prior
            axis steered the entry load (R20), slot guards

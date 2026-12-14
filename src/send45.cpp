@@ -155,7 +155,28 @@ struct CQueue45 {
             return m_8 - m_4;
         return m_c - m_4 + m_8;
     }
-    CPacket45 *Pop()
+    /* R85: __forceinline Pop (inlining axis never
+       varied; every prior dose was i/j zero provenance,
+       volatile/register locals, Size/Pop/Peek statement
+       shape, guard/addr forms, decl order, optimize x
+       R78, register bitStream R81, volatile needWrite0b
+       R82, do-while plugin R83, m_318 form R84). Orig
+       Pop is inlined with duplicated return arms at
+       both sites: resend 0x45e772-0x45e79a head in EBP,
+       wrap store mov [edi+4],ebx, two array reload arms;
+       priority 0x45e98e-0x45e9c5 three cloned arms
+       (wrap array[cap-1] with imm head store, head==0
+       array[cap-1], normal array[head-1]). Plain
+       implicit in-class inline under /Ob2 lets VC7.1
+       apply its expansion heuristic to Pop's body and
+       tail; __forceinline removes that heuristic for
+       exactly the one inline whose duplicated-arm
+       layout orig shows, without touching Size/Peek
+       (single-expression, already exact shape) or any
+       statement. Same element returned, mangling of
+       Send unchanged. Confirm: obj moves to 1595 /
+       Pop arms clone as orig; refute: inert. */
+    __forceinline CPacket45 *Pop()
     {
         /* B20R14: split the preincrement out of the
            wrap test (obj 1586 vs orig 1595, need +9;
