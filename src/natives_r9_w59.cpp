@@ -1516,7 +1516,7 @@ valid:
            register pool. Param homes should seat
            lea eax/lea ecx + dword edi/byte bl stores
            in distinct slots. Same bits/order. */
-        bs.Method0044DF40(playerid);
+        bs.Method0044DF40((unsigned short)playerid);
         bs.Method0044DF40(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],
