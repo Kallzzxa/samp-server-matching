@@ -586,8 +586,7 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
        below bs. Sibling 0x47b970 R49 strlen-into-dead-len
        removed exactly this claimant; len slot -0x14 and
        time/len decl order untouched) */
-    len = strlen(str); /* B20R76: assignment and zero test split into two statements (orig sub eax,edx / mov edi,eax / jnz -- test reuses the strlen sub flags after the flag-neutral mov into edi, no test edi,edi; the combined if(!(len=strlen(str))) form from R73 may force a separate test of the assigned value, obj 346 vs orig 340. No declaration/frame change, bs stays ebp-0x128 so funclet 0x4b1650 is undisturbed. Confirm: size drops toward 340 and jnz follows mov edi,eax directly; refute: size unchanged or an explicit test appears) */
-    if (!len) // B20R10: flat early return
+    if (!(len = strlen(str))) // B20R73: edi=strlen, jnz on sub flags // B20R10: flat early return; B20R76 split form reverted (funclet 0x4b1650 credit lost in CI)
         return 0;
     {
     CBitA41 bs;
