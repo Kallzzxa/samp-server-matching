@@ -71452,7 +71452,7 @@ static void openStatTable(
   }
 
   /* Open the sqlite_stat[12] tables for writing. */
-  for(i=0; i<ArraySize(aTable); i++){ Vdbe *vv = v; int dbIdx = iDb; /* B20R11 dbIdx copy after vv: sequence v reload before iDb reload */
+  for(i=0; i<ArraySize(aTable); i++){ int dbIdx = iDb; Vdbe *vv = v; /* B20R71 dbIdx before vv: orig loads esi=[esp+24] before edi=[esp+34], obj swapped */
     sqlite3VdbeAddOp3(vv, OP_OpenWrite, iStatCur+i, *(aRoot+i), dbIdx), /* dose: pointer-deref form */
       sqlite3VdbeChangeP4(v, -1, (char *)3, P4_INT32),
       sqlite3VdbeChangeP5(v, *(aCreateTbl+i));
