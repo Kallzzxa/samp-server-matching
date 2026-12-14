@@ -544,7 +544,21 @@ double GetElapsedTime()
                TU mates untouched. */
             return const_cast<const volatile double&>(t);
         }
-        __forceinline SPrevTime& operator=(double v)
+        /* B20R78: operator= takes const double& (by-value
+           operator= + volatile store R74, volatile conversion
+           read R75, copy-init R76, volatile cur_sec load R77
+           all still mismatched, merged init/steady x87 tails).
+           Orig fallback duplicates fld/fld st1/fsubrp/fxch/
+           fstp prev_time on both guard paths with cur live
+           under result. A by-reference store arg materialises
+           cur_sec's address and loads through it at the store,
+           keeping cur_sec a distinct live x87 value under
+           result across the static-init guard instead of a
+           by-value copy VC coalesces with the merged tail.
+           By-ref was tried only as Set(const double&) in the
+           getter/setter form, never in operator= on this
+           copy-init + volatile-read base. Same value/order. */
+        __forceinline SPrevTime& operator=(const double& v)
         {
             /* B20R74: volatile store in operator=, mirroring
                the ctor store above. Orig fallback fstp

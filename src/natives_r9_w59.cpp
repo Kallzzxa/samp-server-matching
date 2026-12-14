@@ -481,7 +481,21 @@ int Func0047EDF0(void *amx, register int *params)
                    R59 register playerid/objectid claimants.
                    Param home should seat lea eax + dword
                    edi store with no t claimant. Same bits. */
-                bs.Method0044DF40(objectid);
+                /* B20R78: Write16 via unsigned int member
+                   overload (twin of FAC0 R76/R77 dose).
+                   Asm: di=params[2] word load, cmp di,0x7d0,
+                   push 1/push 0x10/lea eax,temp/push eax/
+                   lea ecx,bs/SEH=0/mov [temp],edi FULL dword
+                   store. Ushort objectid + ushort member
+                   home (R73, current) can keep a word home
+                   store (66 89, +1 -- the persistent
+                   293-vs-292 gap in R46-R59 comments); the
+                   uint overload (added R76, FAC0 only) was
+                   never tried here. Ushort di claimant +
+                   explicit uint cast: decl/cmp/index mirror
+                   orig, uint by-value home stores edi as
+                   dword; only 16 bits read. Same bits. */
+                bs.Method0044DF40((unsigned int)objectid);
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                          playerid, 2);
                 return 1;
@@ -983,10 +997,25 @@ int Func0047F7E0(void *amx, register int *params)
                 return v;
             }
         };
-        g_004FC438->Send00493A40(g_sz004BE974, &bs,
-                                 Id54::Id(params[2]), 2);
-        g_004FC438->Send00493C10(g_sz004BE974, &bs,
-                                 Id54::Id(params[2]), 2);
+        /* B20R78: Send ids via genuine ushort lvalue
+           (twin of F9D0 R77 byte-lvalue dose). Asm:
+           xor edx/mov dx,[esi+8] for first Send,
+           xor ecx/mov cx,[esi+8] for second -- no id
+           local live across sends, zero-extend via
+           xor+mov16 from the params cell. Id54 ushort
+           identity helper on the int cell params[2]
+           (R54, current) widens via movzx reg,word
+           (2B shorter per Send), part of the obj
+           deficit (475 at R76 vs orig 481). A typed
+           unsigned short lvalue at [esi+8] should
+           force xor+mov16 formation at both Sends.
+           Same value/order; Id54 left in place. */
+        g_004FC438->Send00493A40(
+            g_sz004BE974, &bs,
+            *(unsigned short *)&params[2], 2);
+        g_004FC438->Send00493C10(
+            g_sz004BE974, &bs,
+            *(unsigned short *)&params[2], 2);
     }
     return 0;
 }
@@ -1087,7 +1116,19 @@ int Func0047F9D0(void *amx, register int *params)
       CPlayerW59 *player =
           pool->m_25d84[(unsigned short)params[1]];
       if (player) {
-        player->m_301f = (unsigned char)params[2];
+        /* B20R78: store via genuine byte lvalue,
+           twin of the R77 Write8 dose below. Asm:
+           mov cl,[esi+8] / mov [eax+0x301f],cl,
+           then mov al,[esi+8] reload for Write8 --
+           both are byte-field loads at [esi+8].
+           R77 made only the Write8 argument a typed
+           lvalue; the store still casts the int cell
+           params[2], the cast-of-int-cell form present
+           in every dl/eax-seating obj R33-R77. Typed
+           lvalue at both sites mirrors orig cl/al
+           partial-byte loads and claim order. Same
+           byte stored/written. */
+        player->m_301f = *(unsigned char *)&params[2];
         /* B20R36: byte temp v declared BEFORE bs (assigned
            after ctor below).  Asm: bs lea ecx,[esp+8], temp
            at esp+4 (lea ecx,[esp+0xc] after two pushes),
@@ -1371,7 +1412,22 @@ int Func0047FAC0(void *amx, register int *params)
        R54 uint playerid + dword-temp Write16; register
        hints tried on params (R44)/net (R49), never on
        style/playerid, the bl/di claimants. */
-    register unsigned char style = (unsigned char)params[2];
+    /* B20R78: style/playerid inits via genuine
+       typed lvalues (one dose, two sites; twin of
+       F9D0 R77/R78). Asm: mov bl,[esi+8] then
+       mov di,[esi+4] -- partial-register byte/word
+       field loads, upper ebx/edi untouched, bl/di
+       retained through the style chain, cmp di,
+       movzx ecx,di index and Write16 dword store
+       mov [temp],edi. Cast-of-int-cell inits can
+       emit movzx ebx,byte / movzx edi,word wider
+       claimants (+1 at the bl load vs orig 3-byte
+       mov bl,[esi+8]); typed lvalues mirror the
+       orig partial loads exactly. Same values. */
+    register unsigned char style =
+        *(unsigned char *)&params[2];
+    register unsigned short playerid =
+        *(unsigned short *)&params[1];
     /* B20R37: playerid widened to unsigned int (value
        still truncated via the ushort cast).  Asm: mov
        di,[esi+4], cmp di,0x3e8, movzx ecx,di for the
@@ -1458,8 +1514,6 @@ int Func0047FAC0(void *amx, register int *params)
        edi as a dword (only 16 bits are read from the
        home, so no zero-extend of di is needed).
        Same value/checks/bits. */
-    register unsigned short playerid =
-        (unsigned short)params[1];
     if (pool && (style == 4 || style == 5 || style == 6 ||
                  style == 7 || style == 15 ||
                  style == 16)) {

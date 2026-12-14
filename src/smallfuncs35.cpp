@@ -438,9 +438,14 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
             // (orig jmp over 7-byte loop-align pad to loop
             // top, inc/cmp/jle at bottom); do-while form
             // lost the pad and lea arms (-13).
+            /* R78: ii carried across iterations, born
+               before the loop (orig xor edi,edi after
+               aa/idd loads, edi updated only by bottom
+               movzx edi,dx; per-iteration ii reloads
+               volatile i at loop top, orig has no such
+               load -- edx/edi carry i over the backedge). */
+            register unsigned short ii = 0;
             for (;;) {
-                register unsigned short ii =
-                    (unsigned short)i; // R74: edi cache
                 // B18R14: pool reloaded into a loop-local
                 // (orig mov ecx,[esi+8] once per iteration,
                 // both arrays indexed off ecx, cf. 493e50
@@ -592,7 +597,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                    full-int cmp edx,eax plus ii reload.
                    Same slot inc/store, loop bounds for
                    highest<=1000 unchanged. */
-                if ((unsigned short)++i > highest) {
+                if ((ii = (unsigned short)++i) > highest) {
                     break;
                 }
             }
@@ -876,7 +881,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        load stays inside if(m_4) after the call.
        Confirm: push ebp at +0x91, full match;
        refute: identical first diff (scheduling inert). */
-    register CGameMode35 *gm;
+    CGameMode35 *gm; // R78: plain + R77 comma self-assign
     /* B20R54: asm evidence: orig lea ecx,[esp+0x24] (&bs)
        before jnz state, ecx reused as ReadBits this on
        fallthrough and dtor this on jnz edge (jnz target
@@ -1118,10 +1123,10 @@ extern int g_004C00AC_35;
 struct CId00497890 {
     unsigned int m_0;
     unsigned short m_4;
-    CId00497890(const CId00497890 &o)
+    CId00497890(const CId00497890 *o)
     {
-        m_0 = o.m_0;
-        m_4 = o.m_4;
+        m_0 = o->m_0;
+        m_4 = o->m_4;
     }
 };
 #pragma pack(pop)
@@ -1334,9 +1339,21 @@ void Func00497890(CArg00497890 *arg)
        at +8, so derived-to-base reference binding for
        the copy ctor materializes add eax,8 while
        member-wise copy keeps lo=edi/hi=bx, pool=esi. */
-    struct CArgPad00497890 { int m_0; int m_4; };
-    struct CArgMI00497890 : CArgPad00497890, CId00497890 {};
-    CId00497890 pid = *(CArgMI00497890 *)arg;
+    /* R78: asm evidence: orig mov eax,arg/push ebx/
+       push esi/add eax,8/push edi/mov edi,[eax] lo/mov
+       bx,[eax+4] hi before bs ctor, esi=pool after ctor;
+       obj 270 vs orig 273 = exactly the folded add
+       eax,8 (MI slicing copy R77 kept lo=edi/hi=bx/
+       pool=esi, add still folded into [eax+8]). Every
+       reference-binding form (struct copy, src pointer,
+       user copy ctor, MI base-at-+8) lets VC fold the
+       +8 into load displacements. A pointer-taking
+       ctor makes &sender a value argument that must
+       materialize in eax before the member loads.
+       Confirm: obj 273, add eax,8 before edi/bx loads.
+       Refute: lea eax,[eax+8] (273, 2-byte diff) or
+       add folds again (270). */
+    CId00497890 pid((CId00497890 *)((char *)arg + 8));
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2433,9 +2450,24 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                tmp base and hoists the diff into edi.
                Confirm: obj 243, diff at loop entry, quot
                lea via edi. Refute: still folded (<243). */
-            unsigned int limb = tmp.m_0[i]; // R77
+            /* R78: asm evidence: orig loop entry mov
+               edi,edx(this)/lea eax,[esp+0x10](&tmp)/sub
+               edi,eax byte-diff in edi, per iter push
+               &carry, mov ecx,[esp+esi*4+0x14] tmp limb,
+               lea edx,[edi+esi*4], lea eax,[esp+edx+0x14]
+               quot anchored at tmp base; obj short of
+               orig 243 by the folded 8-byte diff. Quot
+               m_0+i (R45) folded without the named limb;
+               named limb + &m_0[i] (R77) still folded.
+               The pointer-arithmetic quot spelling under
+               the R77 limb-first scheduling is untried:
+               IV optimization may anchor m_0+i at the
+               tmp base via the edi diff. Confirm: obj
+               243, diff at loop entry. Refute: still
+               folded (<243). */
+            unsigned int limb = tmp.m_0[i]; // R78
             Helper0049B1E0(carry, limb, divisor,
-                           &m_0[i], &carry); // R77
+                           m_0 + i, &carry); // R78
         }
     }
     if (rem) {
@@ -2600,12 +2632,19 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
     // R10: base range as two separate early returns
     // (orig cmp ebx,2/jc end, cmp ebx,0x10/ja end); the
     // || compound let VC merge the range test (-19).
-    if (base < 2) {
-        return;
-    }
-    if (base > 16) {
-        return;
-    }
+    /* R78: asm evidence: orig cmp ebx,2/jc epilogue,
+       cmp ebx,0x10/ja epilogue, then lea ecx,[ecx] pad
+       aligning loop top 0x49b620, lea ebx,[ebx] pad
+       aligning scan 0x49b670; obj 201/202, one pad byte
+       short in while(1)/for(;;)/do-while(1)/explicit-
+       scan shapes (R73-R77), all behind the R10 early-
+       return pair. Guard form (loop nested in the range
+       if, the plausible original spelling) is untried:
+       CFG nesting changes VC7.1 loop-alignment pad
+       generation while emitting the same jc/ja-to-
+       epilogue tests. Confirm: obj 202, both pads.
+       Refute: still 201. */
+    if (base >= 2 && base <= 16) {
     // R7: explicit bottom scan with goto (orig xor eax,
     // eax / lea ebx,[ebx] align / cmp tmp[eax],0 / jne
     // loop-top / inc eax / cmp 100 / jb scan, fall
@@ -2797,6 +2836,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         next49b5c0:;
         }
     }
+    } // R78: close base-range guard, see above
 }
 // part35c: samp-server 0x0049b860, 0x0049d770, 0x0049dbb0 and the
 // outlined __finally funclets at 0x0049f2ff..0x0049fc91.
@@ -2879,7 +2919,25 @@ struct CStr0049B860 {
     // R4: throw() restored on the copy ctor (R3 removing
     // it cost +16: EH state stores around the inline
     // Assign/~s that orig does not have).
-    __forceinline CStr0049B860(const CStr0049B860 &other) throw() {
+    /* R78: asm evidence: orig push ebx/xor ebx,ebx at
+       +0x18, ebx stored to EH state (armed 0 before the
+       49b5c0 fill call, never reset), s size/buf, pushed
+       as Assign pos, stored to return-slot size/buf;
+       obj 144/140 = exactly one dword imm-zero store
+       (mov [mem],0 vs mov [mem],ebx = +4) with shared
+       Tidy() zero (R76) fed as Assign pos (R77). Real
+       VC7.1 std::string copy ctor has no throw spec:
+       state 0 armed across fill+Assign with s-cleanup
+       funclet and no reset (no throwing op after ~s)
+       is exactly the may-throw copy-ctor shape. throw()
+       here was only ever paired with pre-Tidy/pre-plain-s
+       shapes (removal +16 at R3); dropping it in the
+       current automatic-s + copy-temporary + Tidy shape
+       is untried and should let the single ebx zero
+       cover the state/size stores. Confirm: obj 140,
+       push ebx/xor ebx,ebx, state stored once.
+       Refute: +8 state-reset store appears (152). */
+    __forceinline CStr0049B860(const CStr0049B860 &other) { // R78
         /* B20R54: asm evidence: orig xor ebx,ebx once after
            push ebx at +0x18, ebx stored to EH state, s
            size/buf, and return-slot size/buf after fill
@@ -3333,10 +3391,20 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        is idx/this and self just aliases this. Confirm:
        prefix 53 56 8b f1 8b 9e; refute: prologue
        unchanged. */
-    register int idx = m_c1; // B20R77
-    if (idx >= 0x10) {
-        return;
-    }
+    /* B20R78: asm evidence: orig push ebx/push esi/mov
+       esi,ecx/mov ebx,[esi+0xc1]/cmp ebx,0x10/jge exit
+       (ebx=idx, esi=this, ebp=element pushed at imul,
+       edi=name); obj still this=ebx/idx=ebp through
+       R73-R77 decl-order/register/self-ref doses, all
+       with the guard-clause early return. Positive-if
+       wrap is the untried block-structure axis: idx/this
+       live ranges span one nested block with the exit
+       as fall-through, which can reorder claimant
+       seating to idx/this/e/name = ebx/esi/ebp/edi.
+       Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00
+       83 fb 10 0f 8d; refute: prologue unchanged. */
+    register int idx = m_c1; // B20R78
+    if (idx < 0x10) {
     if (m_e35[idx]) {
         Helper0049F666(m_e35[idx]);
     }
@@ -3536,6 +3604,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
         e->m_d2 = t8;
     }
     self.m_c1++;
+    }
 }
 
 // ---- outlined __finally funclets ----

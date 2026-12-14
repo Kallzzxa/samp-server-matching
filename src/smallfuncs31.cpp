@@ -1184,6 +1184,7 @@ void CUnk0045D840::Wrap()
     /* B20R54: pp local removed (see inner for) */
     register unsigned int cap;
     register CElem0045D840 *e;
+    CUnk0045D840 *self = this;
     register int i;
     // B19R12: explicit plain self alias, used for both
     // the root push and the Release call (R11 claimant
@@ -1269,7 +1270,6 @@ void CUnk0045D840::Wrap()
        orig mov esi,ecx / mov [esp+0x10],esi stack
        home before q ctor, Release ecx reloaded
        from that slot). */
-    CUnk0045D840 *self = this;
     q.Method0044E2A0(&self->m_10); /* B20R76: see m_10 note */
     /* B20R37: upstream while(q.Size())/e=q.Pop() loop
        in the current claimant context (obj 249 vs
@@ -2225,7 +2225,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        pushes (prefix +0x5); plain i, live across the
        loop calls, should still seat esi while letting
        all four pushes seat first. Semantics identical. */
-    int i = 0;
+    int i;
     /* B20R56: volatile hdr, memory-homed (obj 248 vs
        orig 254). Orig hdr lives in the reused src param
        slot across the ctx call: mov al,[ebx+1]... hdr
@@ -2247,7 +2247,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        (ebx=dst, ebp=out, esi=pad, edi=src); a plain
        local live across that call spills the same way
        without volatile reloads.  Semantics identical. */
-    ctx.m_8 = i;
+    ctx.m_8 = 0;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
@@ -2269,7 +2269,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        return 0 after it mirrors orig block layout
        and short-circuit load order. Semantics
        identical. */
-    if (src && len >= 8 && len % 8 == 0) {
+    if (src && len >= 8 && len % 8 == 0) { i = 0;
     if (len > i) {
         do {
             Method004639C0(src + i, src + i + 4); /* B20R76 */

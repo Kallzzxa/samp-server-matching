@@ -44,10 +44,9 @@ struct CUnk0048AAD0 {
 void Helper0048AA90_424(CUnk0048AAD0 *p, CAlloc424 *alloc);
 static int Helper0048A7E0_424(CUnk0048AAD0 *p, unsigned int size,
                               CAlloc424 *alloc);
-static CAlloc424 *Helper0048AA70_424(CAlloc424 *alloc, CUnk0048AAD0 *p);
+static void Helper0048AA70_424(CAlloc424 *alloc, CUnk0048AAD0 *p);
 static void Helper0048A7C0_424(CAlloc424 *alloc);
-static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
-                                CAlloc424 *alloc2);
+static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size);
 
 // LzmaEnc_Alloc-like: dictSize, then three size params, alloc.
 // B19R10: volatile dictSize parameter (orig
@@ -217,9 +216,10 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         {
             unsigned int hashBytes = EU424(p, 0x54);
             unsigned char flag = EB424(p, 0x1d);
-            hashSizeSum += hashBytes;
+            /* R78: upstream total form (see dose note). */
+            total = hashSizeSum + hashBytes;
             EU424(p, 0x50) = dictSize;
-            EU424(p, 0x58) = hashSizeSum;
+            EU424(p, 0x58) = total;
             EU424(p, 0x18) = historySize;
             /* B20R35: cyclic born after the stores
                (obj 370 vs orig 374; asm ebp=[esi+0x54],
@@ -246,12 +246,8 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                ternary in the total expression regressed
                372 -> 376, claiming an extra callee-saved
                seat; R35 if-assign local was 370). */
-            {
-                unsigned int cyclic =
-                    flag ? historySize + historySize
-                         : historySize;
-                total = cyclic + hashSizeSum;
-            }
+            total += flag ? historySize + historySize
+                          : historySize;
         }
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             /* B20R74: buf assigned/tested through the
@@ -296,10 +292,13 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                    ebx, so no reload is needed; the shorter
                    live ranges may also drop the fifth
                    callee-saved seat behind the +2. */
-                CAlloc424 *alloc2 = Helper0048AA70_424(alloc, p);
+                /* R78: upstream SzFree/SzAlloc form --
+                   aa70 void, aab0 two-arg (orig ecx=total,
+                   edx=alloc, eax ignored), no alloc2 home. */
+                Helper0048AA70_424(alloc, p);
                 EU424(p, 0x460) = total;
                 EU424(p, 0x24) = (unsigned int)(unsigned long)
-                    Helper0048AAB0_424(alloc2, total, alloc);
+                    Helper0048AAB0_424(alloc, total);
             }
             if (!EU424(p, 0x24))
                 goto fail;
@@ -441,7 +440,22 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // B19R8: plain son, volatile distances below
     // (halve the other way; orig distances stored
     // back at exits, son reloaded for pair lea).
-    unsigned int *son, unsigned int cyclicBufferPos,
+    /* B20R78: volatile son on the current skeleton
+       (obj 374 vs orig 373 at R76, prefix +0xc orig
+       push ebp vs obj mov; asm son is never callee-
+       saved resident: entry mov eax,[son slot] at
+       0x48aeb3 for the ptr0 lea, reloaded mov eax,
+       [son slot] at 0x48af26 every iteration for the
+       pair lea.  Plain son is used every iteration,
+       so obj likely caches it in a callee-saved seat
+       across the loop, displacing the ebp=matchPos
+       seat claim at entry and costing the +1.
+       Volatile son was last judged pre-pair-struct /
+       pre-tail-recompute / pre-volatile-cutValue /
+       pre-volatile-matchPos (dropped B19R8 on that
+       old skeleton); top-level volatile on the
+       pointer parameter is unmangled, row unchanged). */
+    unsigned int * volatile son, unsigned int cyclicBufferPos,
     unsigned int cyclicBufferSize,
     /* B20R75: volatile cutValue on current skeleton
        (orig 373; asm eax=[cutValue] entry test, head
@@ -1007,7 +1021,15 @@ __declspec(noinline) void Func0048B030(
             *ptr1 = matchPosReg;
             ptr1 = pair;
             matchPosReg = pair[0];
-            len0 = len;
+            /* B20R78: len0 volatile spill store, symmetric
+               with len1 above (asm mov [esp+0x14],esi at
+               0x48b12a, esi=len kept, reload mov esi,
+               [esp+0x14] at 0x48b0f0 after the pp loop
+               clobbers esi -- plain len0 is the one
+               asymmetry vs len1's R57 spill; address-taken
+               len0 also forces the entry zero slot store
+               mov [esp+0x14],esi at 0x48b063). */
+            *(volatile unsigned int *)&len0 = len;
         }
         /* B20R32: tail delta recompute (0x48b12e). */
         delta = pos - matchPosReg;
@@ -1047,7 +1069,15 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
        plain matchPos B20R4 on the current tail shape
        keeps it in a register and the slot store/reload
        traffic vanishes, part of the -18). */
-    volatile unsigned int matchPos;
+    /* B20R78: plain matchPos + volatile spill store
+       after dist below (asm ebp=matchPos loaded
+       0x48b264, slot store mov [esp+0x10],ebp delayed
+       to 0x48b285 AFTER both hash stores and the
+       ebx=distances load -- volatile matchPos R45
+       forces the store at the assignment point, before
+       delta2/hash-store traffic; plain+spill is the
+       hashValue R51 form, untried for matchPos). */
+    unsigned int matchPos;
     unsigned int delta2;
     unsigned int pos;
     /* B20R26: register count (obj 376 vs orig 396, -20
@@ -1210,6 +1240,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // the GetMatches call; assigning before the hash
     // spilled/reloaded it, -2 bytes).
     dist = distances;
+    *(volatile unsigned int *)&matchPos = matchPos; /* B20R78: mov [esp+0x10],ebp at 0x48b285, ebp then freed for count */
     // Batch 18 R8: len set before count, as in
     // 0x48b3a0 (orig xor ebp,ebp for count, mov edi,2
     // for len; count-first swapped the pair, -2).
@@ -1521,7 +1552,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     /* B20R40: plain hash2Value again (R39 volatile overshot obj444->448 vs orig446; asm delta2 sub uses ebp=hash2 directly with no slot reload, only the later hash[hash2] store reloads ebp from [esp+0x1c] -- volatile forces reload at every use, +4 not +2. Slot home forced via negDelta alias below instead). */
     unsigned int hash2Value;
     unsigned int hash3Value;
-    unsigned int matchPos;
+    volatile unsigned int matchPos;
     unsigned int delta2;
     unsigned int pos;
     unsigned int delta3;
@@ -1727,7 +1758,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
             unsigned int aPos = p->m_4;
             result = Func0048AEB0(
                 lenLimitReg,
-                *(volatile unsigned int *)&matchPos,
+                matchPos,
                 aPos, aCur, aSon,
                 aCyc, aCycSize, aCut,
                 dist + count, len);
@@ -1933,8 +1964,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        call -- plain lenLimit stays register-resident
        from entry, reload traffic missing; twin
        b3a0 R57 form, untried here). */
-    unsigned int lenLimitReg =
-        *(volatile unsigned int *)&lenLimit;
+    unsigned int lenLimitReg; /* B20R78: birth sunk into count block (orig test edi/jz, reload inside after negDelta store; pre-test birth R59 lets VC keep edx across test) */
     if (count != 0) {
         unsigned char *pp;
         /* B20R35: volatile negDelta, twin 0x48b3a0
@@ -1955,6 +1985,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
            forces reuse of the hash2 slot). */
         volatile int &negDelta = *(volatile int *)&hash2Value;
         negDelta = -(int)delta2;
+        lenLimitReg = *(volatile unsigned int *)&lenLimit;
         pp = cur + len;
         /* B20R38: named end pointer (obj 426 vs orig
            425, frame sub 0x14 vs orig 0x10 at +0x2;
@@ -2050,21 +2081,23 @@ advance:
 
 // Declaration-only static callees need bodies for modern MSVC (C2129);
 // noinline dummy bodies are not units and never inlined into callers.
-static __declspec(noinline) CAlloc424 *Helper0048AA70_424(CAlloc424 *alloc,
+static __declspec(noinline) void Helper0048AA70_424(CAlloc424 *alloc,
                                                     CUnk0048AAD0 *p)
 {
     alloc->Free(alloc, (void *)(unsigned long)EU424(p, 0x24));
     EU424(p, 0x24) = 0;
-    return alloc;
 }
 static __declspec(noinline) void Helper0048A7C0_424(CAlloc424 *alloc)
 {
     alloc->Free(alloc, 0);
 }
-static __declspec(noinline) void * Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
-                                CAlloc424 *alloc2)
+static __declspec(noinline) void *Helper0048AAB0_424(CAlloc424 *alloc,
+                                                     unsigned int size)
 {
-    return alloc2->Alloc(alloc, size);
+    unsigned int bytes = size * 4;
+    if (bytes / 4 != size)
+        return 0;
+    return alloc->Alloc(alloc, bytes);
 }
 static __declspec(noinline) void Helper0048B160_424(CMf424 *p)
 {
@@ -2101,8 +2134,10 @@ static __declspec(noinline) int Helper0048A7E0_424(CUnk0048AAD0 *p, unsigned int
     // size summed first (sole caller 0x48aad0;
     // callee parameter-use order steers caller
     // homes edi=dict/ebp=a4/esi=p/ebx=alloc).
-    unsigned int total = size + EU424(p, 0x44) + EU424(p, 0x40);
-    if (alloc && EB424(p, 0x1f)) {
+    /* R78: orig a7e0 entry order m_40 + m_44 + size,
+       flag test, alloc used only in the fail branch. */
+    unsigned int total = EU424(p, 0x40) + EU424(p, 0x44) + size;
+    if (EB424(p, 0x1f)) {
         EU424(p, 0x3c) = total;
         return 1;
     }

@@ -492,7 +492,27 @@ int Func004732A0(void *amx, int *params)
                stacked through fst/fcomp as orig.
                Semantics identical. */
             float angle;
-            int *cell;
+            /* B20R78: volatile cell slot (R74 both aliases
+               obj 241 vs orig 237, R75 neither 233, R76
+               cell-alias-only and R77 angle-alias-only
+               both still mismatched; volatile was only
+               ever put on the angle slot, R51, never on
+               cell). Orig reloads the cell pointer from
+               its frame slot at BOTH stores: zero arm
+               mov edx,[esp+8] / mov [edx],ecx, angle arm
+               mov eax,[esp+8] / mov ecx,[esp+4] / mov
+               [eax],ecx -- cell is memory-resident. With
+               no call between Helper00403100 and either
+               store (only x87 compares, which clobber no
+               GP register), a plain member lets VC7.1
+               load frame.cell once before the zero
+               checks and cache it across both arms,
+               saving exactly one 4-byte load vs orig.
+               volatile on the pointer member forces the
+               per-arm reload orig shows, without
+               touching the angle alias (R77 form) or
+               the guard. Semantics identical. */
+            int * volatile cell;
         };
 #pragma pack(pop)
         /* B20R75: plain cell+angle locals, pack(1) frame

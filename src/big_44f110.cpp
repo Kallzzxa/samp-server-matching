@@ -105,7 +105,7 @@ struct RakNetStatistics {
        stay bit-identical, size should stay 2341.
        Risk: qualifier canonicalizes (cluster
        unchanged). */
-    const unsigned __int64 reliableMessageDataBitsResent; // 0x90
+    const __int64 reliableMessageDataBitsResent; // 0x90
     unsigned __int64 reliableMessageTotalBitsResent;// 0x98
     unsigned int messagesWaitingForAck;             // 0xa0
     unsigned int messagesUnsplit;                   // 0xa4

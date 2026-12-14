@@ -3635,7 +3635,7 @@ samp-server,0x0043b030,_sqlite3VdbeExec,src/sqlite/sqlite3.c,/Ob1 /DSQ_DOSE_VDBE
 samp-server,0x00447960,_sqlite3Pragma,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0044b600,_yy_reduce,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x004b0afb,__strlwr,src/smallfuncs47.cpp,
-samp-server,0x00401c90,_amx_Exec,src/big_401c90.cpp,/TC
+samp-server,0x00401c90,_amx_Exec,src/big_401c90.cpp,/TC /Ob1 /DNDEBUG /DWIN32 /DPAWN_CELL_SIZE=32
 samp-server,0x0044f110,?StatisticsToString@RakNetStatistics@@SAXPAU1@PADH@Z,src/big_44f110.cpp,
 samp-server,0x00456650,?ProcessNetworkPacket@@YGXIGPBDHPAUCRakB5@@@Z,src/big_456650.cpp,
 samp-server,0x004587f0,?RunUpdateCycle@CRakPeer@@QAE_NXZ,src/big_4587f0.cpp,

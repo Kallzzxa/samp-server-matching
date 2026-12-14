@@ -264,7 +264,27 @@ int Func00474B40(void *amx, int *params)
             return 0;
         }
         highest = ppool->m_30d50;
-        for (int i = 0; i <= highest; i++) {
+        /* B20R78: register hint on the loop index i
+           (R76 entry declarations + early-return guard
+           and R77 register obj/ppool both still
+           mismatched). Orig seats all four long-lived
+           locals in callee-saved registers -- obj EBP,
+           i ESI, ppool EDI, highest EBX -- and the
+           pushes for ebp/esi/edi are interleaved amid
+           the pos/rot frame copies at entry (push ebp
+           after the rot[0] store, push esi/edi amid
+           rot[1]/rot[2]), even though i is born only
+           after the pool/obj checks (xor esi,esi after
+           push ebx, inc esi / cmp esi,ebx signed jle,
+           cmp si,1000 in the inlined GetSlotState).
+           highest, obj and ppool all carry the register
+           hint now (R58/R77); i is the one callee-saved
+           seat never hinted, declared plain inside the
+           for-init in every dose. The hint speaks to
+           that entry-time ESI seating/push placement;
+           loop bounds, signedness and body unchanged.
+           Semantics identical. */
+        for (register int i = 0; i <= highest; i++) {
             if (ppool->GetSlotState((unsigned short)i)) {
                 obj->Method0049DFC0(i);
             }

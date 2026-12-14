@@ -365,7 +365,7 @@ int Func00471C40(void * const amx, int *params)
        at the R75 size, the hint is ignored for
        address-taken locals and refuted.  Body, temps,
        cptr, tail and twin 0x004774c0 unchanged. */
-    register int len;
+    __declspec(align(4)) int len; /* B20R78: align-spec len (register hint R76 + &params R77 zero-gain; len still slot-shares dead amx [ebp+8], dropping orig push ecx len slot at +0x3, lea eax,[ebp-4] for &len, mov eax,[ebp-4] reload, lea esp,[ebp-0x10]/mov esp,ebp epilogue). R77 proved __declspec(align) on a local forces explicit ebp-anchored frame allocation (RunUpdateCycle); align(4) is len's natural alignment so no and esp,-8 should emit, but an align-specified local cannot coalesce into a parameter slot, aiming push ecx at +0x3 / size 130. Align-spec on len never tried (plain/volatile/array/ctor/functor/derived/block-scope/register all slot-shared). Twin 0x004774c0 untouched. */
     void *a = amx;
     register int *p = params;
     int addr = p[2];

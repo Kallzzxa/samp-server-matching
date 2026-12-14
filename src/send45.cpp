@@ -380,6 +380,26 @@ struct CUnk0045E610 {
 // ackBits volatile slot kept (orig slot traffic).
 // Expected: upstream allocation (ebx zero/i slot,
 // frame 0x2c) instead of the steered forms.
+#pragma optimize("x", on) /* B20R78: Pentium Pro
+   scheduling model scoped to Send (sole unit in
+   this TU, definition runs to EOF so no restore
+   needed). Orig asm func_0045e610.s shows dense
+   interleaved scheduling throughout (entry zero
+   stores interleaved with lea/call, mov ebx,0
+   sunk into the m_368 adc at 0x45e6ad, mov edi,0
+   sunk into the m_318 adc at 0x45ea84, loop-head
+   alignment pad at 0x45e7ea); obj sits a few
+   bytes short after R74-R77 (timeMs function-
+   scope, Pop if/else tail, maxBits/ackBits decl
+   swap, plain j). Every source axis is closed
+   (i/j zero provenance, volatile/register locals,
+   Size/Pop/Peek shape, guard/addr forms, decl
+   order; optimize a/w-off tried B18 in the old
+   shared TU, inert). "x" was never scoped to
+   Send; it flipped 0x40fda0 per-unit in this
+   project. Confirm: obj moves to 1595 / diff
+   past the ACK arms; refute: inert or overshoot
+   reshuffle, revert the one line. */
 int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                        unsigned char *isBuffered,
                        __int64 currentTime,

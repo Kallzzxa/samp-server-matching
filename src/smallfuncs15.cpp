@@ -830,7 +830,7 @@ void Func0046D2A0(char **out, int *rem,
         }
         n--;
     }
-    int *r = rem; /* B20R55: r born after scan, orig mov edi,[esp+0x14] clamp load; birth order p/pad/r */
+    register int *r = rem; /* R78: register r in the R77 seat-bound mutated-prec shape (r plain since B20R40, dropped in the old separate-pad shape; register r only ever tried pre-R31/pre-seat). Orig r=edi (push edi hoisted before jl strlen, mov edi,[esp+0x14] at clamp, pad loop mov eax,[edi]) while s=esi and out=ebx; twin 0x46d320 matched with register r. A register claimant for the edi value, numbered after p/prec, reorders the caller-saved queue the R77 SeatP/SeatPrec identities bind, so p should fall to ecx (mov ecx,[ebx]) and prec/pad keep edx. Confirm: size stays 126, entry push ebx/mov ecx,[ebx], prec test/scan/pad in edx; refute: exact-126 p=edx/prec=ecx swap persists or s/r seats flip (push esi/edi order changes). Same value/tests/order. */
     if (n > *r) {
         n = *r;
     }
@@ -1227,7 +1227,7 @@ int Func004715D0(void *amx, int *volatile params)
        address-taken at call (orig register push + dead
        home spill, never reloaded; z-plain R48 was inert
        only in the old decl order). Same values/order. */
-    volatile int z; /* B20R73: z volatile like x/y (R72 z-plain/x-y-volatile decl order obj104 vs orig121). Orig z traffic is a forced home store: mov edx,[edx+0x10] / mov eax,edx / push eax / mov [esp+0x14],edx dead spill to the params slot, x/y dword homes [esp+4]/[esp] with reload pushes, slot temp push/pop esi, fstp result to params slot + eax reload. Plain z folds into a direct register push and loses the spill/home bytes; volatile z declared first should claim the params-slot home and materialise the orig store sequence. Same values/order. */
+    int z; /* R78: z plain in the R76/R77 shared-home shape (z volatile since B20R73, when y was still volatile with separate fDistance home; z-plain B20R48/B20R72 were old decl order / pre-shared-home, obj104). Orig z is register traffic, not a sequenced home access: mov edx,[edx+0x10] / mov eax,edx / push eax / mov [esp+0x14],edx dead spill to the params slot AFTER the push, never reloaded -- the address-taken-local home store the compiler sinks past the arg push, while x=[esp+4] and y/zero=[esp] are the only frame homes (sub esp,8) and the result fstp lands in the same params slot. With y now plain (R77) and its home shared with the zero/fail home, plain z (address taken via *(float*)&z at the call) should materialise register push + sunk dead spill; volatile z forces a sequenced store at the assignment point, blocking that schedule. Confirm: frame stays sub esp,8, z spill after push eax, size toward 121; refute: z folds to direct push with no spill (size drops) or frame grows. Same values/order of observable accesses. B20R73: z volatile like x/y (R72 z-plain/x-y-volatile decl order obj104 vs orig121). Orig z traffic is a forced home store: mov edx,[edx+0x10] / mov eax,edx / push eax / mov [esp+0x14],edx dead spill to the params slot, x/y dword homes [esp+4]/[esp] with reload pushes, slot temp push/pop esi, fstp result to params slot + eax reload. Plain z folds into a direct register push and loses the spill/home bytes; volatile z declared first should claim the params-slot home and materialise the orig store sequence. Same values/order. */
     volatile int x;
     /* B20R76: y home doubles as the fDistance zero home
        (obj 124 vs orig 121, frame sub esp,0xc vs orig

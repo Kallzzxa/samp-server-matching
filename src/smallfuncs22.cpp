@@ -1744,7 +1744,21 @@ void CUnk00487730::Wrap()
            Confirm: fb/f3/f7 loads in orig order at
            +0x49..+0x5a; refute: store stays second. */
         z = m_2ff3.m_8;
-        m_84.m_8 = (x = m_2ff3.m_0, y = m_2ff3.m_4, z);
+        /* R78: chained z-pair assignment (orig z stores
+           contiguous [esi+0x8c]/[esi+0x2d05] from ECX, then
+           push 0/mov ecx,esi, then x/y dest-grouped; B20R76
+           split the pair across two statements with the
+           comma x/y loads inside the first, leaving the
+           scheduler free to interleave push 0 or an x/y
+           store between the pair). One chained-assignment
+           node makes both z stores a single sequenced unit
+           (inner m_84 first = orig order), so ecx dies only
+           after the second store and the push 0/mov ecx,esi
+           arg setup should seat immediately after the pair.
+           Chained pairs were only tried for x/y (Batch 18
+           R6) and as comma-arg (B20R14), never for the z
+           pair on the decl y/z/x + comma-load base. */
+        m_2cfd.m_8 = m_84.m_8 = (x = m_2ff3.m_0, y = m_2ff3.m_4, z);
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -1758,7 +1772,7 @@ void CUnk00487730::Wrap()
         // register) and force both stores ahead of
         // the push 0, leaving edx/eax for x/y).
         /* B20R30: z pair as separate stores, plain call, reference locals kept (obj 180 vs orig 166, +0xd orig 93 obj a1; the reference locals B20R15 were layered on the comma-arg z stores B20R14 and the pair ballooned +14 over the prior exact-size shapes). Reference locals alone, with the z stores sequenced ahead of a plain Method00484290(0), are untried: dropping the comma/assignment arg expression removes the extra materialisation while the reference claimants still defer z/x/y loads to first store use, z first, seating z=ecx/x=edx/y=eax and restoring 166. */
-        m_2cfd.m_8 = z; /* B20R76: second z store, first above */
+        /* R78: second z store chained into the first, above */
         /* B20R52: Method00484290(0) resequenced to its
            orig call point after m_3022/m_2cf9 below
            (orig loads z/x/y into ECX/EDX/EAX, z pair,
@@ -2442,7 +2456,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
        deref from pinning push ecx ahead of mov
        ecx,pool). Site 2 comma unchanged. */
     {
-        unsigned short pid = PidRef00483AA0();
+        /* R78: pid local dropped, field passed direct below */
         /* R77W25: callee this re-dereferenced through the
            global (orig xor ecx/mov cx,pid/push ecx/
            mov ecx,ebp/push ebx at +0x8b; obj pushes ebx
@@ -2457,7 +2471,19 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            and CSE should fold the load to the ebp pool
            home, seating mov ecx,ebp between the pushes
            with no extra code. Same callee/args. */
-        g_pNet00483AA0->m_c->Method00467860U(id, pid);
+        /* R78: field-form pid arg on the R77 global-deref
+           callee (orig xor ecx,ecx/mov cx,[esi+0x2d53]/
+           push ecx/mov ecx,ebp/push ebx; the B20R76
+           short-lived pid local + R77W25 global callee
+           still pushes ebx ahead of mov ecx,pool, exact
+           224). Field-form pid was only tried with the
+           local pool callee (pre-R77); with the pid load
+           inside right-to-left arg evaluation and the
+           g->m_c load node in the callee expression, the
+           xor/mov16 load and push ecx should materialise
+           ahead of mov ecx,ebp with push ebx after, as
+           orig. Same callee/args. */
+        g_pNet00483AA0->m_c->Method00467860U(id, m_2d53);
     }
     m_53d[uid]++;
     m_2cc9++;
@@ -2562,7 +2588,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            are taken; reloading the field as orig
            lets pid die at site 1 and drops the frame. */
         {
-            unsigned short pid = m_2d53; /* B20R76: as site 1 */
+            /* R78: pid local dropped, field passed direct below */
             /* R77W25: as site 1, this re-dereferenced
                through the global (orig movzx eax,pid/
                push eax/mov ecx,ebx/push edi at +0xd1;
@@ -2573,8 +2599,13 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
                ebx subA home, seating mov ecx,ebx
                between the pushes. Same callee/args;
                subA local still guards the branch. */
+            /* R78: as site 1 (orig movzx eax,[esi+0x2d53]/
+               push eax/mov ecx,ebx/push edi; field-form pid
+               on the R77 global-deref callee is untried --
+               the pid local let the scheduler push edi
+               ahead of mov ecx,ebx). */
             ((CSub00483AA0A *)g_pNet00483AA0->m_0)
-                ->Method0046ECA0U((unsigned short)uid, pid);
+                ->Method0046ECA0U((unsigned short)uid, m_2d53);
         }
     }
 }
@@ -4438,11 +4469,24 @@ CUnk00487E90::AddAt00487E90(
     // saved regs, direct param stores let it interleave
     // h/f/g loads as orig: load h, store e, load f,
     // store h, load g, store -1, store f/g).
-    m_elem[id].m_14 = e;
-    m_elem[id].m_18 = h;
-    m_elem[id].m_19 = -1;
-    m_elem[id].m_1d = f;
-    m_elem[id].m_1f = g;
+    /* R78: remaining tail stores via late idx, completing
+       the R77 idx unification (orig: one movzx ebp,si after
+       calloc, one imul ecx,ebp,0x21 elem address in ECX used
+       for every store +0x4..+0x1f, ebp reused for the
+       [ebx+ebp*4+0x8400]=1 flag store, ebp/edi shrink-wrapped
+       past the scan/early return). The e/h/-1/f/g stores
+       still index by ushort id, inviting a second widening/
+       elem-address temp claimant in the tail; indexing them
+       by the already-live widened idx keeps a single
+       widened-id live range (ebp) and single elem CSE temp
+       (ecx) across the whole tail. Confirm: 208 with
+       push ebp/edi only after the id==1024 return;
+       refute: inert (copy-prop) or ebp returns to +0x1. */
+    m_elem[idx].m_14 = e;
+    m_elem[idx].m_18 = h;
+    m_elem[idx].m_19 = -1;
+    m_elem[idx].m_1d = f;
+    m_elem[idx].m_1f = g;
     m_8400[idx] = 1; /* B20R76: via late idx above; B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
     Method00487CE0(id); // B20R39: member
     /* B20R37: no return value, Wrap returns id. */

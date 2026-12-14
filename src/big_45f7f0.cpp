@@ -1510,7 +1510,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                     while (heap->m_0 > 0) {
                         if (heap->m_4)
                             heap->m_8 = heap->m_4;
-                        bool indexFound; // B20R10F
+                        unsigned char indexFound; // B20R10F
                         int count;       // B20R10F
                         int size;        // B20R10F
                         /* B20R40: drain-head statement order

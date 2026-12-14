@@ -361,9 +361,9 @@ struct CHuffman {
 };
 
 // ---- SHA1 context (RakNet security handshake) ----
-struct CSha1 {
-    CSha1();                                   // 0x00462940
-    virtual ~CSha1();                          // 0x00462950
+struct CUnk00462950 {
+    CUnk00462950();                            // 0x00462940
+    virtual ~CUnk00462950();                   // 0x00462950
     void Init();                               // 0x00460b10
     void Update(const unsigned char *data,
                 unsigned int len);             // 0x00462760
@@ -784,7 +784,7 @@ bool CRakPeer::RunUpdateCycle()
        missing +30; orig likewise keeps i in a fixed
        slot ([esp+0x24]) reloaded at the loop head.
        Values and control flow unchanged. */
-    volatile unsigned int i;  // B20R23: see above
+    unsigned int i;  // B20R78: plain, orig slot-shared spill [esp+0x24]
     // B19R1 (one hypothesis; B18R15 socket-local
     // revert above kept, expected back to ~4789 vs
     // orig 4780, +9): data/bits hoisted to the top
@@ -1680,7 +1680,7 @@ bool CRakPeer::RunUpdateCycle()
             if (((unsigned char)data[0]) == 0x10 && bytes == 0x35) {
                 // Security handshake: SHA1 of address + key must
                 // match, then RSA-decrypt the session key.
-                CSha1 sha;
+                CUnk00462950 sha;
                 sha.Init();
                 sha.Update((unsigned char *)&id.m_0, 4);
                 sha.Update((unsigned char *)&id.m_4, 2);
@@ -1718,7 +1718,7 @@ bool CRakPeer::RunUpdateCycle()
             if (((unsigned char)data[0]) == 0x22 && bytes == 13) {
                 // Connection request.
                 bool allow = remote->m_cb0 == 5 || remote->m_cb0 == 4 || m_dc4; /* B20R54: volatile allow (obj 4778 vs orig 4780, -2; R50/R51 pong-index axes inert, R52 volatile condition1 regressed, R53 revert restored 4778). Orig 0x22 materialises allow in cl (cmp edx,5/4, mov cl,[ebp+0xdc4], mov cl,1/xor cl,cl at 0x4597b1) and tests it only after isState5's setz bl + slot spill mov [esp+0x3b],bl (test cl,cl 0x4597bd) -- allow survives across the isState5 materialisation in a register a plain bool need not keep, exactly the slot-home shape volatile isState5 (R49, +4) proved for its sibling bool. Volatile was tried on condition1/isState5/bits/bitSize/ping/lastPing/i/socket/numberOfBitsUsed/pingShort, never on allow; allow is written once and read once (!allow), so volatile forces one byte slot store plus one reload, a smaller dose than isState5's two reads, targeting the missing +2 without moving any declaration seat or EH scope. Semantics identical; address never taken. */
-                volatile unsigned char isState5 = (remote->m_cb0 == 5); /* B20R72: 0x22 bool pair back to orig shape + uchar isState5 (obj 4782 vs orig 4780, +2; R54 volatile allow +8, R55 plain isState5 -4). Orig 0x4597a7..0x4597bf: allow materialises register-only in cl (mov cl,[ebp+0xdc4]/test cl/mov cl,1/xor cl,cl), isState5 setz bl then byte-slot spill mov [esp+0x3b],bl after test cl,cl, reload at second use -- allow has NO frame slot, isState5 owns the byte slot. Volatile allow (current) inverts that: artificial allow slot store+reload, isState5 register-only. Plain allow + volatile bool isState5 measured 4778 (-2, R49/R53); restoring that pair and widening isState5 bool->volatile unsigned char targets +2 (byte-slot compare/reload shape at the two !isState5 tests 0x459832 test bl / 0x459964 mov al,[esp+0x3b]) while returning scalar layout to orig, which also keeps bs/sha EH-object offsets (ebp-0x128..-0x890 funclets) unshifted by an artificial allow slot. Semantics identical; address never taken. */ /* B20R55: plain isState5, keep volatile allow (obj 4786 vs orig 4780, +6; R54 volatile allow overshot +8 from 4778, so the allow slot-home dose is real but too large alone -- swap the sibling dose out: volatile isState5 added +4 in the plain-allow context R49, and with allow now slot-resident the pair's combined slot pressure should shed ~6). Orig 0x22: allow materialises in cl (cmp edx,5/4, mov cl,[ebp+0xdc4], mov cl,1/xor cl,cl 0x4597b1), isState5 setz bl 0x4597ba, test cl,cl 0x4597bd, then plain spill mov [esp+0x3b],bl 0x4597bf after the allow test -- isState5's slot store is a post-test spill of a register bool, not a volatile store-before-test, while allow is the value held across the isState5 materialisation. Semantics identical; address never taken. */ /* B20R49: volatile isState5 (obj 4774 vs orig 4780, -6; R48 plain lastPing overshot -16 from 4790). Orig 0x22 keeps isState5 slot-resident: cmp edx,5/setz bl 0x4597b7, mov [esp+0x3b],bl spill 0x4597bf, test bl at first use 0x459832, reload mov al,[esp+0x3b]/test al at second use 0x459964 -- a named slot home plain bool need not claim (can ride bl and rematerialise). Volatile was tried on bits/bitSize/ping/lastPing/i/socket/numberOfBitsUsed/pingShort, never on isState5/allow; volatile forces the slot store plus a reload at each of the two !isState5 tests, targeting roughly +6 without moving any declaration seat or EH scope. Semantics identical; address never taken. */
+                unsigned char isState5 = (remote->m_cb0 == 5); /* B20R72: 0x22 bool pair back to orig shape + uchar isState5 (obj 4782 vs orig 4780, +2; R54 volatile allow +8, R55 plain isState5 -4). Orig 0x4597a7..0x4597bf: allow materialises register-only in cl (mov cl,[ebp+0xdc4]/test cl/mov cl,1/xor cl,cl), isState5 setz bl then byte-slot spill mov [esp+0x3b],bl after test cl,cl, reload at second use -- allow has NO frame slot, isState5 owns the byte slot. Volatile allow (current) inverts that: artificial allow slot store+reload, isState5 register-only. Plain allow + volatile bool isState5 measured 4778 (-2, R49/R53); restoring that pair and widening isState5 bool->volatile unsigned char targets +2 (byte-slot compare/reload shape at the two !isState5 tests 0x459832 test bl / 0x459964 mov al,[esp+0x3b]) while returning scalar layout to orig, which also keeps bs/sha EH-object offsets (ebp-0x128..-0x890 funclets) unshifted by an artificial allow slot. Semantics identical; address never taken. */ /* B20R55: plain isState5, keep volatile allow (obj 4786 vs orig 4780, +6; R54 volatile allow overshot +8 from 4778, so the allow slot-home dose is real but too large alone -- swap the sibling dose out: volatile isState5 added +4 in the plain-allow context R49, and with allow now slot-resident the pair's combined slot pressure should shed ~6). Orig 0x22: allow materialises in cl (cmp edx,5/4, mov cl,[ebp+0xdc4], mov cl,1/xor cl,cl 0x4597b1), isState5 setz bl 0x4597ba, test cl,cl 0x4597bd, then plain spill mov [esp+0x3b],bl 0x4597bf after the allow test -- isState5's slot store is a post-test spill of a register bool, not a volatile store-before-test, while allow is the value held across the isState5 materialisation. Semantics identical; address never taken. */ /* B20R49: volatile isState5 (obj 4774 vs orig 4780, -6; R48 plain lastPing overshot -16 from 4790). Orig 0x22 keeps isState5 slot-resident: cmp edx,5/setz bl 0x4597b7, mov [esp+0x3b],bl spill 0x4597bf, test bl at first use 0x459832, reload mov al,[esp+0x3b]/test al at second use 0x459964 -- a named slot home plain bool need not claim (can ride bl and rematerialise). Volatile was tried on bits/bitSize/ping/lastPing/i/socket/numberOfBitsUsed/pingShort, never on isState5/allow; volatile forces the slot store plus a reload at each of the two !isState5 tests, targeting roughly +6 without moving any declaration seat or EH scope. Semantics identical; address never taken. */
                 if (!allow) {
                     Method00455B00(id, 1, 0);
                     goto free_data;

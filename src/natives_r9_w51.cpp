@@ -793,6 +793,20 @@ int Func0047B180(void *amx, int *params)
        shape; regalloc lever is the register net
        local above, not this guard. */
     /* B20R72: direct cast, see player guard above. */
+    /* B20R78: __assume extends playerPool live range to
+       the vehicle guard (obj exact 486, only pool regalloc
+       bytes obj edx/eax vs orig ecx/edx; r20-r76 hints/decl/
+       guard forms all inert, live-range length of playerPool
+       itself never varied). Orig seats playerPool ecx (also
+       the GetSlotState this/slot base) and vehiclePool edx;
+       obj gives the longer-lived vehiclePool eax (coalesced
+       with dying net) and pushes shorter-lived playerPool
+       to edx. Referencing playerPool here makes its range
+       span both slot guards like vehiclePool's, so the
+       this-preference can claim ecx at its load and
+       vehiclePool takes edx. __assume emits no code and the
+       fact is already proven by the condition declaration. */
+    __assume(playerPool != 0);
     if ((unsigned short)p[2] >= 2000 ||
         !vehiclePool->m_2014[(unsigned short)p[2]]) {
         return 0;

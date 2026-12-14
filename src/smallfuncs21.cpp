@@ -1473,8 +1473,7 @@ __forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B
        Clear sole callers are Clear/Wrap in this file,
        grep-verified. */
     register int zero2 = zero;
-    register int *c = b - 2004000;
-    register int *a = b - 2000;
+
     /* B20R32: d = b + 2000 claimant, m_b store via
        d[-2000] (pre-R31 obj 91 vs orig 92, ebp never
        claimed, pushes ebx/esi/edi only; orig zero=ebx,
@@ -1484,7 +1483,7 @@ __forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B
        the fourth callee-saved seat (push/pop ebp net
        +1 after pad shrink = 92) while IV folds d[-2000]
        back to orig [esi]. Same address/value stored. */
-    register int *d = b + 2000;
+
     /* B20R18: outer stores in orig a/b/c order with
        p/q born only after them (obj 91 vs orig 92
        after R17 moved a/c before Inner; b-store first

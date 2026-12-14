@@ -1899,8 +1899,26 @@ static void *Func004A974D(
        452B with mov ebx,ecx first (match or diff past
        +0xd); refute: 452B same +0xd rotation (inert)
        or any size change (hint forced slot traffic). */
-    register void *pCatch = pCatchIn; /* B20R74: shadow order swapped, pCatch born first (R73 introduced shadows pExcept-first; orig homing order is mov edi,[ebp+0xc] pCatch then mov esi,[ebp+8] pExcept, after mov ebx,ecx). Declaration order seats claimants in this file's history, so birthing pCatch first mirrors orig edi-before-esi and may reseat the pair behind the ebx claim. Slots/values/mangling/EH unchanged. */
-    register CExcept36 *pExcept = pExceptIn;
+    /* B20R78: volatile slot reads in the shadow
+       initializers (R77 shadows-before-flag inert,
+       same +0xd rotation: obj mov edi,[ebp+0xc] /
+       mov esi,[ebp+8] ahead of orig mov ebx,ecx /
+       mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov
+       [ebp-0x20],ebx / and dword [ebp-0x48],0, asm
+       func_004a974d.s 452B). est is a volatile
+       param, so result=est is a volatile read;
+       making the two shadow initializers volatile
+       reads of the plain param slots sequences
+       them after that read, while the encodings
+       stay mov edi,[ebp+0xc] / mov esi,[ebp+8].
+       Unlike B18R3 volatile params (mangling +
+       param-home change, 457B), params/mangling/
+       slots/EH are untouched here. Confirm: 452B
+       mov ebx,ecx first; refute: same rotation
+       (coalesced/inert) or any size change. */
+    register void *pCatch = *(void *volatile *)&pCatchIn;
+    register CExcept36 *pExcept =
+        *(CExcept36 *volatile *)&pExceptIn;
     int flag = (int)result & 0;
     CFrameInfo974D frameBuf;
     /* B20R44: split R43's two changes. R43 made both

@@ -296,8 +296,16 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
                     i = 0;
                 }
             } while (*++p); /* B20R14: pre-increment in loop-tail test, both walks (obj 343 vs orig 333, printvalue reloc +0xed vs orig +0xea; separate p++/cells++ statements emit inc + reload/test pairs at both loop tails, orig ebp/esi walks inc-and-test the next cell in one form. Merging the increment into the while condition is untried -- prior axes were decl order, slot/register homes for count/state/ch and switch shape) */
-            if (i) { /* B20R20: test form (obj 334 vs orig 333;
-                        i>=0 always, cmp i,0 imm8 is the +1) */
+            if (i > 0) { /* B20R78: signed >0 flush test restored
+               in current short shape (obj 328 vs orig 333 pre-R77
+               volatile-amx cast; R20 if(i) shed the cmp byte when
+               obj was +1 at 334). Orig 00403e63 cmp eax,ebx
+               (ebx=0 from entry xor) / jle 00403e7d -- signed
+               compare against the zero register, not test/jz.
+               i>=0 always, semantics identical. Confirm: size
+               +1..2 toward 333 with cmp/jle at flush tail;
+               refute: inert (VC folds to test) or overshoot if
+               R77 already closed the -5 gap. */
                 buf[i] = 0;
                 Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
             }
@@ -1257,8 +1265,22 @@ int Func004066C037B(register void *amx /* B20R74: register amx in current plain-
                save. Confirm: size down toward 386, esi=src
                ptr across the done/dst call; refute: inert or
                growth. Semantics identical. */
-            { char *sp = Helper0040617037B(start, (char *)src);
-              *Helper0040617037B(done, (char *)dst) = *sp; }
+            *Helper0040617037B(done, (char *)dst) =
+                *Helper0040617037B(start, (char *)src);
+            /* B20R78: fused align copy restored, superseding the
+               R76 named-sp split, in the R77 register amx+params+
+               start / plain done shape (obj 396 vs orig 386
+               pre-R77; fused form was size-exact 386 in the R52
+               shape before the triple-register rotation, and
+               fused+register-params is untried). Orig align loop
+               004067c7: eax=start call Helper00406170 (edx=src),
+               result seated esi across the done/dst call, byte
+               copied cl->[eax] -- no named temp claimant; sp is
+               an extra live local in an already +10 function.
+               Confirm: size down toward 386, src call first with
+               esi=src ptr; refute: VC evaluates LHS first
+               (done/dst call first) or inert/growth. Semantics
+               identical. (R76 comment block above becomes stale.) */
             start++;
             done++;
             count--;
@@ -3075,7 +3097,7 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
        at [esp+1c] as orig; freeing ebp from the
        self-store seat may also let mutex reuse ebp
        via add.  Volatile tick / self reloads kept. */
-    struct { volatile int tick; CUnk004519C0 *volatile self; } slot; /* B20R52: self member volatile too (obj 382 vs orig 386, -4; R51 per-arm vec[i] revert grew 372->382 toward orig, continuing slot-reload direction). Orig reloads self from its frame slot at both uses: mov eax,[esp+0x1c] after Lock (00451a2b, count/vec loads) and mov ecx,[esp+0x1c] before Push (00451b21), frame sub 0x10 holding vec/mutex/tick/self with ebx=name/ebp=cur/edi=i/esi=elem. Plain self member can cache this in a register across the strcmp loop, shrinking both setups; volatile self forces the two orig slot reloads, growing toward 386. Semantics identical: self value never changes. */ /* B20R32: tick member first again with self assigned first below (obj 390 vs orig 386, prefix +0xc orig 0x1c vs obj 0x14). Orig slots ascending: vec [esp+0x10], mutex [esp+0x14], tick [esp+0x18], self [esp+0x1c] -- tick BELOW self, so tick-first struct layout; B20R18 tick-first kept tick assigned before self, B20R21 flipped members. Tick-first layout plus self-first assignment (next patch) is the untried combination matching both slot order and store order. */ /* B20R21:
+    struct { int tick; CUnk004519C0 *volatile self; } slot; /* B20R78: plain tick member, volatile self kept (obj 402 vs orig 386 pre-R76 register-cur/plain-mutex + R77 register-elem; volatile tick predates nameReg decl-first/split-init, plain mutex and the cur/elem register seats). Orig tick is a plain frame slot [esp+0x18]: stored AFTER the ebx=name arg-slot load (004519d2 mov ebx,[esp+0x24]; 004519d6 mov [esp+0x18],eax) and reloaded once per expiry site (00451adf hit, 00451afe tail). With ebx=name, ebp=mutex/cur, esi=elem, edi=i taking all callee-saved seats and calls intervening, plain tick still homes in its slot and reloads at both sites; the volatile qualifier only pins the tick store ahead of the nameReg load in source order and bars the scheduler from reproducing the orig store order, contributing to the overshoot. Semantics identical: tick written once, read at the two expiry sites; slot layout and mangling unchanged. Confirm: size down toward 386, tick store scheduled after ebx=name load; refute: inert, growth, or tick claiming a callee-saved seat and rotating push order. */ /* B20R52: self member volatile too (obj 382 vs orig 386, -4; R51 per-arm vec[i] revert grew 372->382 toward orig, continuing slot-reload direction). Orig reloads self from its frame slot at both uses: mov eax,[esp+0x1c] after Lock (00451a2b, count/vec loads) and mov ecx,[esp+0x1c] before Push (00451b21), frame sub 0x10 holding vec/mutex/tick/self with ebx=name/ebp=cur/edi=i/esi=elem. Plain self member can cache this in a register across the strcmp loop, shrinking both setups; volatile self forces the two orig slot reloads, growing toward 386. Semantics identical: self value never changes. */ /* B20R32: tick member first again with self assigned first below (obj 390 vs orig 386, prefix +0xc orig 0x1c vs obj 0x14). Orig slots ascending: vec [esp+0x10], mutex [esp+0x14], tick [esp+0x18], self [esp+0x1c] -- tick BELOW self, so tick-first struct layout; B20R18 tick-first kept tick assigned before self, B20R21 flipped members. Tick-first layout plus self-first assignment (next patch) is the untried combination matching both slot order and store order. */ /* B20R21:
        struct members flipped, self first (CI +0xc orig 1c vs
        obj 18, +0x19 orig 18 vs obj 1c: tick store sits at
        [esp+18] in obj but [esp+1c] in orig, self store the

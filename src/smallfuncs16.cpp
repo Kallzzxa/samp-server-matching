@@ -1816,7 +1816,8 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        stays >>228 (then &offset forced a frame/home slot
        and whole-__int64 equality is the fallback). */
     if (cachedLo == (int)off &&
-        ((int *)&pp->m_18)[1] == ((int *)&offset)[1] && off) {
+        ((int *)&pp->m_18)[1] == ((int *)&offset)[1] &&
+        (cachedLo | ((int *)&offset)[1])) {
         node = pp->m_20;
     } else {
     register __int64 pos = 0;

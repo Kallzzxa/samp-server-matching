@@ -1528,10 +1528,10 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        (slot collapse) or value stores emit before m_10f. */
     value.m_0 = (int)m_c;
     value.m_4 = node;
+    node->m_10f = cc; /* B20R78: m_10f written before zero stores in current plain-m_10f/plain-pair/value-assigns-early set (orig xor eax/add esp,0x10/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx/zero stores m_113,m_10b,m_117; zeros-before-m_10f was R55 in the volatile-m_10f set, m_10f-first was R44 also volatile -- plain m_10f R77 + orig written order is the untried combination. Written order now matches orig store sequence, plain stores can still sink past cleanup/lea as orig) */
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
-    node->m_10f = cc;
     // Round 4: value assigned after the zero stores and
     // passed by reference with &result as the out arg
     // (orig eax=m_c, lea/push &value, value stores right
@@ -2245,7 +2245,7 @@ CUnk00453A50::Helper(CId00453A50 id, int a, int b)
     return Helper00453A50Sink(this, id.m_0, id.m_w4, a, b);
 }
 
-void *CUnk00453A50::Wrap(register int a, register unsigned short b) /* B20R76: register on b in the definition. Orig loop mov dx,[ecx]/cmp dx,0xffff (5-byte form)/movzx edx,dx/cmp edx,esi, b also loaded into DX for the id.m_w4 store; obj 102 vs 103 through R73 b-reuse/R74 register item/R75 register a -- the missing byte is the loop w seating in AX (cmp ax,0xffff 4-byte form), i.e. b's two live ranges (id store, loop w) are not coalescing into one DX home. A register claim on b itself spans both ranges and should seat b in DX throughout, restoring the 5-byte cmp. Mangling HG unchanged. Confirm: size 103 / first diff in prologue only. Refute: still 102 (hint inert for ushort param). B20R75: register on the DEFINITION parameter (B20R4 put it only on the declaration at the struct, which has no codegen effect; every round since ran with a plain param). Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late; obj preloads eax=a/dx=b ahead of the pushes. A register claim on a in the definition should seat a in EDX, freeing EAX for the esp temp and delaying the b reload past the pushes. Mangling HG unchanged. */
+void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R78: register dropped from b (R76 added it to coalesce b into loop DX home, but R77 switched loop w reuse from b to a, so b is now dead after id.m_w4 store; register claim on b only forces early DX preload ahead of pushes vs orig mov edx,[esp+4]=a/push ebx,esi,edi/push 1,1/sub esp,8/mov eax,esp/mov [eax],edx/mov dx,[esp+0x24]=b late. Plain b can reload late into DX, freeing EDX for a first and EAX for id temp; loop w=a keeps DX via a's EDX home. Mangling HG unchanged, matches struct declaration) */ /* B20R76: register on b in the definition. Orig loop mov dx,[ecx]/cmp dx,0xffff (5-byte form)/movzx edx,dx/cmp edx,esi, b also loaded into DX for the id.m_w4 store; obj 102 vs 103 through R73 b-reuse/R74 register item/R75 register a -- the missing byte is the loop w seating in AX (cmp ax,0xffff 4-byte form), i.e. b's two live ranges (id store, loop w) are not coalescing into one DX home. A register claim on b itself spans both ranges and should seat b in DX throughout, restoring the 5-byte cmp. Mangling HG unchanged. Confirm: size 103 / first diff in prologue only. Refute: still 102 (hint inert for ushort param). B20R75: register on the DEFINITION parameter (B20R4 put it only on the declaration at the struct, which has no codegen effect; every round since ran with a plain param). Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late; obj preloads eax=a/dx=b ahead of the pushes. A register claim on a in the definition should seat a in EDX, freeing EAX for the esp temp and delaying the b reload past the pushes. Mangling HG unchanged. */
 {
     // Orig: id temp at esp (mov eax,esp), no EBP frame, loop
     // walks items in ECX with w in DX, best in ESI, result in

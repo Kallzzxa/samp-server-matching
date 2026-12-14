@@ -577,9 +577,24 @@ struct CStr46 {
 // pulled every later local off its orig offset; obj was
 // 1553 vs orig 1646.  CBit46s stays a separate type so
 // matched BroadcastSync's CBit46 is untouched.
-struct CBit46s {
+/* B20R78: align(8) + tail pad on CBit46s (funclets
+   0x4b1cc0/1ccb/1cd6/1cf8, parent 0x49cea0). Orig
+   prolog and esp,-8, sub esp,0x748; bsIn esp+0x58,
+   bsOut esp+0x170, name esp+0x2a8 = 0x118 stride for
+   the 0x114 object, funclets lea [ebp-0x708] /
+   [ebp-0x5f0], s1/s lea [ebp-0x724] flag [ebp-0x730].
+   Plain CBit46s gives 0x114 member stride in
+   CFrame46s and no aligned local to force the
+   ebp-anchored frame -- the exact pair of defects
+   the round-77 CBitStreamL align(8) dose fixed for
+   RunUpdateCycle. sizeof 0x114 -> 0x118; CBit46s is
+   used only by Func0049CEA0 types (CBsPair46/
+   CFrame46s), matched TU-mates Update/BroadcastSync
+   use CBit46 and are untouched. */
+__declspec(align(8)) struct CBit46s {
     int m_0;
     char _pad[0x114 - 0x4];
+    char _padTail[4];
     CBit46s();                                   // 0x0044d8a0
     CBit46s(char *data, unsigned int bytes,
             unsigned char copy);                 // 0x0044d930
@@ -2556,27 +2571,40 @@ int Func0049E480(unsigned int ip,
         /* B20R31: orig total = langLen+gameLen+hostLen+0x1c
            (add edx,ebp / lea eax,[edx+esi+0x1c], esi=hostLen). */
         frame.total = frame.langLen + gameLen + hostLen + 0x1c;
-        buf = (char *)Helper0049F654_46(frame.total);
-        memcpy(buf, dataCopy, 11);
-        ptr = buf + 11;
-        *ptr++ = password; // B20R10
-        *(unsigned short *)ptr = (unsigned short)playersI;
-        ptr += 2;
-        *(unsigned short *)ptr = (unsigned short)maxPlayers;
-        ptr += 2;
-        *(int *)ptr = hostLen;
-        ptr += 4;
-        memcpy(ptr, frame.hostname, hostLen);
-        ptr += hostLen;
-        *(int *)ptr = gameLen;
-        ptr += 4;
-        memcpy(ptr, frame.gamemode, gameLen);
-        ptr += gameLen;
-        *(int *)ptr = frame.langLen;
-        ptr += 4;
-        memcpy(ptr, frame.language, frame.langLen);
-        Helper004B2264_46(sock, buf, frame.total, 0, &g_0051C190_46, 16);
-        Helper0049F666_46(buf);
+        /* B20R78: 'i'-case buf/ptr are plain case locals,
+           not the function-scope register buf/ptr: orig
+           homes buf in its frame slot in 'i' (mov
+           [esp+0x14],eax at 0x49e6ab under the malloc
+           push, reloads for sendto 0x49e728 / free
+           0x49e739) with ptr riding eax (add eax,0xb at
+           0x49e6af), while 'c'/'d' home buf in edi with
+           the ip-slot store (mov [esp+0x38],edi at
+           0x49e7e0/0x49e8f7) and ptr in ebp.  One
+           register pair for all cases forces a single
+           home; case-local plain bufI/ptrI let 'i' take
+           the slot/eax shape and leave edi/ebp to
+           'c'/'d'. */
+        char *bufI = (char *)Helper0049F654_46(frame.total);
+        memcpy(bufI, dataCopy, 11);
+        char *ptrI = bufI + 11;
+        *ptrI++ = password; // B20R10
+        *(unsigned short *)ptrI = (unsigned short)playersI;
+        ptrI += 2;
+        *(unsigned short *)ptrI = (unsigned short)maxPlayers;
+        ptrI += 2;
+        *(int *)ptrI = hostLen;
+        ptrI += 4;
+        memcpy(ptrI, frame.hostname, hostLen);
+        ptrI += hostLen;
+        *(int *)ptrI = gameLen;
+        ptrI += 4;
+        memcpy(ptrI, frame.gamemode, gameLen);
+        ptrI += gameLen;
+        *(int *)ptrI = frame.langLen;
+        ptrI += 4;
+        memcpy(ptrI, frame.language, frame.langLen);
+        Helper004B2264_46(sock, bufI, frame.total, 0, &g_0051C190_46, 16);
+        Helper0049F666_46(bufI);
         /* B20R34: return 1, not break (obj 1970 vs
            orig 1986, -16; volatile password B20R33
            inert).  Orig 'i' case ends in its own

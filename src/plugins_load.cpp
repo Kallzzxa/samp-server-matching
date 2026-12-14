@@ -473,7 +473,22 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                CI confirm: all four diff bytes clear,
                size stays 360. Refute: any seat
                unchanged or size moves. */
-            HMODULE hAmxModule = pPluginData->hModule;
+            /* B20R78: register hint on hAmxModule (exact-size
+               360 shape; only diffs are the AmxLoad/AmxUnload
+               hModule reload seats, orig edx/eax at
+               0x46a69e/0x46a6ab vs obj eax/ecx through R77
+               initialized+reused temp). Orig reload seats:
+               Unload ecx, Supports edx, AmxLoad edx,
+               AmxUnload eax, ProcessTick ecx -- the Amx pair
+               is coloured as a real reused variable, not
+               folded direct member-arg reloads. A register
+               hint makes hAmxModule a distinct allocator
+               identity across both resolutions (register was
+               tried only on szPluginPath/pPluginData in the
+               old 345B shape, never on this temp), reseating
+               the first reload edx and the second eax.
+               Same values/order; no frame slot expected. */
+            register HMODULE hAmxModule = pPluginData->hModule;
             pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(hAmxModule, "AmxLoad");
             hAmxModule = pPluginData->hModule;
             pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hAmxModule, "AmxUnload");

@@ -824,7 +824,7 @@ void __stdcall ProcessNetworkPacket(
            Hinting it reshuffles coloring against the
            pending/first/node trio (R42) and targets the 2B
            pad excess; semantics/EH unchanged. */
-        register bool found = false;
+        register unsigned char found = 0;
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {

@@ -1947,7 +1947,21 @@ int Func0047D7A0(void *amx,
        in the prologue while the params load still sinks past
        the pool test as orig. Pool claimant stays after bs. */
     CBit0047D7A0 bs; /* B20R77: bs declared before the p claimant (register const p before bs since B20R56, through register-const pool B20R75 + flat guard B20R76: push esi still shrink-wrapped past lea ecx,bs at +0x1c, size exact; bs-first was only tried B20R47 in the claimant-zoo p-reference shape). Orig emission is push ebx/push esi/lea ecx,[esp+0xc]/call bs ctor, pool=ebx after the ctor, mov esi,[esp+0x134] only after the pool je. Declaring bs first mirrors that emission order, with the register p claimant born after bs, which may claim the esi save in the prologue while the params load still sinks past the pool test. Semantics identical. Confirm: +0x1c becomes 56 8d 4c 24; refute: diff stays at +0x1c..1f. */
-    register const CParams0047D7A0 *p = params;
+    /* B20R78: p as register const-pointee const-pointer
+       (bs-first R77 + register-const p + register
+       const-pointer pool R75 + flat guard R76: push esi
+       still shrink-wrapped past lea ecx,bs at +0x1c,
+       size exact 250; orig push ebx/push esi/lea
+       ecx,[esp+0xc]/call ctor, pool=ebx after ctor, mov
+       esi,[esp+0x134] only after pool je). Pool got the
+       const-pointer qualifier at R75 but p never has:
+       p is loaded once and never reassigned, so making
+       it a fully invariant claimant (matching pool's
+       form) may claim the esi save in the prologue
+       while the params load still sinks past the pool
+       test. Semantics identical. Confirm: +0x1c becomes
+       56 8d 4c 24; refute: diff stays at +0x1c..1f. */
+    register const CParams0047D7A0 * const p = params;
     /* B20R75: pool as register const-pointer initialized
        in its declaration after bs (uninit-decl + assign
        since B20R46/R47: push esi shrink-wrapped past
@@ -3127,7 +3141,22 @@ int __fastcall Func0048966F(register CUnk0048966F *self,
                in ebx, e in eax, bx reuses ebx: register present
                claims ebx at the head and may shift allocation/
                head alignment onto the 2-byte pad (+1 -> 96). */
-            register void *present = pool->m_pp[idx];
+            /* B20R78: present as register const-pointer
+               (register const idx R77, register const
+               highest R76, register present/e/state,
+               ushort i, switch, guard, goto all obj 95
+               vs orig 96, only delta loop-head pad orig
+               mov edi,edi head +0x11 vs obj nop head
+               +0x10). Orig present=ebx, e=eax, bx reuses
+               ebx: present is the ebx claimant, loaded
+               once per iteration and never reassigned,
+               but never const-qualified. Register+const
+               on the callee-saved claimant itself may
+               raise its allocator priority and shift
+               loop-head alignment onto the 2-byte pad
+               (+1 -> 96). CI confirms at size 96 head
+               +0x11, refutes if still 95. */
+            register void * const present = pool->m_pp[idx];
             if (!present) {
                 continue;
             }
@@ -3393,6 +3422,18 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        esi is pushed, jz/jnz to pop esi) and changes block
        ordering/live ranges, which may recolor this=edi,
        slot=esi. Branch polarities and semantics identical. */
+    /* B20R78: register slot declared before the guard,
+       assigned at the lea below (register-const slot R76 +
+       register-const idx R77 + guard flattening R75: size
+       exact 261, only this=esi/slot=edi swapped +0x28/
+       +0x4a vs orig push edi/mov edi,ecx between bx
+       compares, push esi/lea esi,[ecx+edi+0xb7]).
+       Slot-at-top was only tried with m/self claimants
+       present (B19R6/B20R45); on the current minimal set
+       the slot claimant born before the guard may take
+       esi allocation priority ahead of implicit this=edi,
+       push esi shrink-wrapped to the assignment. */
+    register unsigned char *slot;
     if ((unsigned short)model < 0x3e8 ||
         (unsigned short)model > 0x4a9)
         return;
@@ -3506,8 +3547,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            slot=esi ahead of implicit this=edi. CI confirms
            if +0x28 becomes 57 and +0x4a 56, refutes if the
            swap persists. */
-        register unsigned char * const slot =
-            &m_b7[g_table0048A230[idx]];
+        slot = &m_b7[g_table0048A230[idx]];  /* B20R78: see above */
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx

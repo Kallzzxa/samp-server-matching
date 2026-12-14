@@ -2030,8 +2030,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
                 /* B20R48: 1-byte memcpy intrinsic store + separate j++ (natural for-loop B20R47 inert: obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; post-inc subscript B20R46 also 94, separate j++ was the 93-byte form; every direct/helper addressing node inert). Orig store mov [eax+esi],cl seats induction j=eax as SIB base with dst=esi index, like matched load s[i]=[edx+ebx]. A memcpy intrinsic expansion is a distinct addressing path from subscript/deref nodes: dest written (char *)(j + d) names j first, aiming to encode [eax+esi]; source s + i reuses the matched [edx+ebx] load already in cl for the range test. */
-                ((char *)d)[j] = c; /* B20R53: direct subscript store, separate j++ below as orig mov [eax+esi],cl / inc eax */
-                j++;
+                ((char *)d)[j++] = c; /* B20R78: post-inc subscript index under natural-for + arm-local d (separate j++ form: SIB [esi+eax] vs orig [eax+esi] at +0x3f, obj 94 vs orig 93 per R76 note; post-inc subscript was only tried in goto-loop form R46 obj 94 and CJ-class form R34 regressed 93->97, never with compiler-rotated for + arm-local d + memset empty arm). Orig seats induction j=eax as SIB base with dst=esi index, mirroring matched load s[i]=[edx+ebx] seating subscript i as base; a side-effecting subscript index is the authentic dst[j++]=c shape and may make VC7.1 seat j as base operand. Terminator/empty stores unchanged. */
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).

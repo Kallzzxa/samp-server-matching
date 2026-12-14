@@ -622,7 +622,7 @@ struct CElem00465EA0 {
        uid in EAX as index, deleting mov ecx,eax
        (-2).  Sole caller tests !GetFlag(uid),
        semantics identical. */
-    unsigned char GetFlag(int id)
+    unsigned char __fastcall GetFlag(int id)
     {
         // R9: int id param + plain subscript (orig e in
         // ECX as base, cmp si,0x3e8, eax=movzx id, dl=
@@ -641,7 +641,8 @@ struct CElem00465EA0 {
            Removing it keeps e as this for GetFlag+
            Helper (the B20R26 seat lever) while deleting
            the duplicated cmp/jae/movzx, 103 -> ~93. */
-        return m_flag[(unsigned short)id];
+        return (unsigned short)id < 1000 &&
+               m_flag[(unsigned short)id];
     }
     void Helper(int id);
 };
@@ -1005,7 +1006,9 @@ void CUnk00465EA0::Wrap(int id)
                        inert) or grows (callee-saved seat). */
                     register CElem00465EA0 *e = m_pp2[i];
                     if (e) {
-                        e->CallIfFlag(pid);
+                        if (e->GetFlag(pid)) {
+                            e->Helper(pid);
+                        }
                             /* B20R53: idx full-width unsigned
                                int (obj 95 vs orig 93, excess
                                mov ecx,eax, e2=EAX; orig ecx=
@@ -1450,7 +1453,7 @@ static __forceinline unsigned char Flag00463F80(
 // cast thiscall materialise push ebx / mov ecx,eax
 // (+2).  Int-e was never combined with the dummy
 // boundary.  Expect 95 -> 97.
-static __forceinline void Call00463F80(int e, unsigned short id,
+static __forceinline void Call00463F80(unsigned short id, int e,
                                        int id2)
 {
     if ((unsigned short)id < 1024 &&
@@ -1894,7 +1897,7 @@ void __stdcall Func00463F80(int id)
                    push = orig Helper push, body
                    materialises mov ecx,eax (+2). */
                 if (e) {
-                    Call00463F80((int)e, fidx, pid);
+                    Call00463F80(fidx, (int)e, pid);
                     /* B20R53: separate full-width flag index
                        fidx (obj 95 vs orig 97, e=ECX, no mov;
                        orig eax=m_pp2[i] overwriting dead

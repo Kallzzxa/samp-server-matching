@@ -2095,7 +2095,28 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                                 GetPrice1(p, EW(p, 0x32588 +
                                                            stateNext *
                                                                2));
-                            EXTEND_OPTIMUM(cur + len + 1 + len2);
+                            /* B20R78: single volatile read of len2 at
+                               the main-match EXTEND target (obj 4545
+                               vs orig 4548, -3, /Ob1; R74 i read,
+                               R76 rep+lit len2 read, R77 matchByte
+                               read already in tree). Asm: main-match
+                               len2 is slot-resident at [esp+0x3c] --
+                               stored 0x48d716 after the scan,
+                               reloaded 0x48d7fa mov eax,[esp+0x40]
+                               (one arg push pending) for the EXTEND
+                               target and again 0x48d847 for the
+                               GetRepLenPrice arg, not carried in a
+                               callee-saved register across the
+                               GetMatchedLiteralPrice call. This len2
+                               (match+lit+rep phase) was never dosed;
+                               R76 dosed only the rep+lit twin. One
+                               volatile read here (EXTEND binds target
+                               once) forces the slot home + reload,
+                               expected +3..+5 bracketing 4548; other
+                               len2 mentions plain. Semantics
+                               identical. */
+                            EXTEND_OPTIMUM(cur + len + 1 +
+                                           *(volatile unsigned int *)&len2);
                             price3 += GetRepLenPrice(
                                 0, p, stateNext, len2, posStateNext);
                         }

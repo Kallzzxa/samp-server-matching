@@ -2177,7 +2177,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     }
     return result; /* B20R57: nested-block tail, mov eax,esi epilogue. */
     }
-    return 0; /* B20R57: len==0 xor eax,eax early epilogue. */
+    return result; /* R78: len==0 exit returns result (still 0 there), extending result's live range to the third epilogue so it out-claims bOld for esi; VC7.1 const-propagates result==0 on this path, keeping orig xor eax,eax. */
 }
 
 // 0x00409d30 (fill buf from import chunks: 16, then 4, 4, 8)

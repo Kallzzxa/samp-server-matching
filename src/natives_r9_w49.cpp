@@ -130,12 +130,16 @@ struct CVehiclePoolW49 {
     CVehicleW49 *m_3f54[2000];
     // B20R10: bound+load inside inline getter (like
     // GetPlayer) to flip Write temp value edx->eax.
+    // B20R78: bound polarity flipped to the matched
+    // w09 Get form (id >= 2000 return 0) so the
+    // inlined jae folds straight to the fail
+    // epilogue as orig 0x47a153, no xor/test pair.
     CVehicleW49 *GetVehicleW49(unsigned short id)
     {
-        if (id < 2000) {
-            return m_3f54[id];
+        if (id >= 2000) {
+            return 0;
         }
-        return 0;
+        return m_3f54[id];
     }
 };
 
@@ -266,8 +270,6 @@ int Func00479F10(void *amx, int *params)
        claimants R57/R59 removed). Semantics same. */
     if (CElemW49 *elem =
             g_004FC444->Method00496EE0(params[1])) {
-        extern int Helper00403100(void *amx, int addr,
-                                  int **out);
         /* B20R50: asm evidence: orig has exactly one
            frame slot (push ecx at entry) and GetAddr
            loads ecx=[edi+8] addr, edx=amx, lea
@@ -349,7 +351,7 @@ int Func00479F10(void *amx, int *params)
            wrapper parameters are (out, addr, amx):
            reverse of the call, untried (R56 was
            load order). Semantics identical. */
-        Helper00403100(amx, params[2], (int **)&dest); /* B20R77: direct GetAddr call, template/reverse wrapper removed at this call site only (obj still rotated edx/eax/ecx vs orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx at 0x479f34-42, through R73 reverse wrapper + R75 dest-after-guard + R76 template wrapper, all inert). Direct call was last tried pre-R72/R75 skeleton (elem-in-condition + dest declared after g guard); direct + current skeleton is untried, and matched twin w19 Func00473140 uses exactly Helper00403100(amx, params[1], (int *)&cell) direct with int* cell cast. SetStrW49 reverse wrapper kept (SetString side not in the 4 rotated bytes). Confirm: 4 bytes at +0x25/+0x28/+0x2c/+0x2f flip to ecx/edx/eax, size 95; refute: same rotation. Semantics identical. */
+        Helper00403100(amx, params[2], (int *)&dest); /* B20R78: orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx; obj rotated edx/eax/ecx. R77 intended this exact matched-w19 shape (Func00473140: Helper00403100(amx, params[1], (int *)&cell), int* cell) but the function-local extern int** decl shadowed the file-scope overload set, host compile failed, and f7fc7c8 "fixed" it to (int **)&dest -- so the int*-overload claimant was never CI-judged on this skeleton. Removing the local extern decl + (int *) cast routes to the file-scope int* overload (line 8), reseeding &dest claimant type. Confirm: rotated bytes flip to ecx/edx/eax, size 95; refute: same rotation (overload type inert). Semantics identical. */
         SetStrW49(params[3], elem->m_d, dest); /* B20R74: orig SetString loads eax=params[3] first, ecx=dest slot reload, name add esi at push; direct call seats len/dest rotated. Reverse-order wrapper (len,name,dest) mirrors R73 GetAddr claimant creation so len seats eax, dest ecx. Semantics identical. */
         return 1;
     }
@@ -568,7 +570,7 @@ int Func00479F70(void *amx, int *params)
            size 98; refute: same rotation persists. */
         int *&destRef = dest;
         Helper00403100(amx, params[2], &destRef);
-        SetStrW49(params[3], elem->m_112, dest); /* B20R74: orig SetString loads eax=params[3] first, ecx=dest slot reload, name add esi at push; direct call seats len/dest rotated. Reverse-order wrapper (len,name,dest) mirrors R73 GetAddr claimant creation so len seats eax, dest ecx. Semantics identical. */
+        Helper00403250(dest, elem->m_112, 0, 0, params[3]); /* B20R78: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, SetString eax=params[3] first, ecx=dest reload, add esi,0x112 at push; obj GetAddr rotated edx/eax/ecx through R21-R77 (incl. destRef R77). Untried combination: direct SetString call (original-source shape, last tried pre-R72/R75/R77 skeleton) with current dest-after-guard + elem-in-condition + destRef skeleton -- the SetStrW49 reverse-wrapper parameter homes (len/name/dest) are claimants in the same allocator colouring as the GetAddr loads, so dropping them reseeds the whole function. Confirm: GetAddr bytes flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
         return 1;
     }
     return 0;
@@ -712,10 +714,33 @@ int Func0047A120(void *amx, int *params)
        Semantics identical (address binding only).
        Confirm: obj 263 with a1 at +0xe; refute:
        still 264 / 8b 0d. */
-    CVehiclePoolW49 &pool = *g_004FC438->m_c;
-    CVehicleW49 *veh;
-    if ((unsigned short)params[1] < 2000 &&
-        (veh = pool.m_3f54[(unsigned short)params[1]])) {
+    /* B20R78: asm evidence: orig mov eax,ds:g (a1
+       moffs) / mov ecx,[eax+0xc] pool before sub
+       esp, cmp ax,2000 jae fail, movzx edx,ax,
+       eax=slot [ecx+edx*4+0x3f54], test eax je
+       fail. Obj stays 264 (8b 0d mov ecx,ds:g,
+       g coalesced into pool ecx) through direct
+       deref (R74/R75), pool local + direct array
+       (R76) and pool reference (R77): in all of
+       them pool is only an array base, never a
+       this-claimant. Matched twin 0x4718b0
+       (DestroyVehicle, same a1/ecx entry, same
+       cmp/jae/movzx/slot/test) is pool local +
+       pool->Get(id) inline getter with >= bound
+       polarity; matched 0x47d9d0 likewise tests
+       pool. Getter form here was last tried
+       R39-R47 saddled with net local + register
+       p + template Write and the < polarity;
+       pool-ptr + >= getter + plain params +
+       R73 Write homes is untried. Confirm: obj
+       263, a1 at +0xe, jae/je both to fail
+       epilogue; refute: still 264 / 8b 0d, or
+       xor/test materialisation at the guard.
+       Semantics identical. */
+    CVehiclePoolW49 *pool = g_004FC438->m_c;
+    CVehicleW49 *veh =
+        pool->GetVehicleW49((unsigned short)params[1]);
+    if (veh) {
         veh->m_a2 = params[2];
         CBitW49 bs;
         /* B20R56: asm evidence: orig xor eax,eax /

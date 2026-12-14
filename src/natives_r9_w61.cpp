@@ -400,8 +400,32 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
        the par esi save must dominate the pool branch
        while par[1] stays in the taken arm after it.
        Getter/body/send/else-if tail unchanged. */
-    if (g_004FC438->m_8 ?
-            g_004FC438->m_8->GetSlotStateW61(par[1])
+    /* B20R78: pool bound to a named local between the
+       g check and the ternary guard (asm: pool load/test,
+       push esi BETWEEN test and je 0x480d98-9e, mov
+       esi,params only after the je 0x480da4; direct
+       g->m_8 ternary R54/R77, pool assigned in-chain
+       flat R37 and assignment-in-condition nested R38
+       all sank push esi below the je, sole diff
+       +0x2d..0x30, size exact 345). Matched
+       EditAttachedObject binds the pool to a scratch
+       register (ecx) before its test and VC7.1 places
+       both callee-saved pushes in the test/je gap
+       0x480ef3-f7; here the pool is reloaded from
+       g->m_8 inside the ternary, so no claimant region
+       starts at the pool test and the esi save
+       shrink-wraps into the fallthrough. A plain pool
+       local born after the g-null je (so g-null still
+       skips push/pop, orig 0x480d90-92) with the
+       ternary/shared pop-esi fail tail and R77 par
+       placement kept should start the save region at
+       the pool test while mov esi,params stays
+       dominated by the je. Confirm: push esi at +0x2d,
+       size stays 345. Refute: push still sinks or pool
+       local claims a callee-saved register/size moves. */
+    CPlayerPoolW61 *pool = g_004FC438->m_8;
+    if (pool ?
+            pool->GetSlotStateW61(par[1])
                          : 0) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
@@ -790,7 +814,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            R45 keeps the deficit. Early register claimant
            region mirrors the ebp save placement ahead of
            the ctor while assignment stays after writes. */
-        int highest; /* B20R74: plain highest split-decl, register hint dropped (asm push ebp before bs ctor, ebp=highest assigned after writes; obj 484 vs orig 486 missing push/pop pair with register par/actor/playerPool/pp/highest all hinted saturating priority). Plain highest split-decl + register pp combo untried; ebp seat forced by loop liveness across Send. */
+        register int highest; /* B20R78: register hint restored on split-declared highest (asm push ebp 0x4810a8 immediately before bs ctor, ebp assigned only 0x48112b after WriteT calls, cmp esi,ebp in loop; obj 484 vs orig 486 through R77). Plain highest R74 was chosen when register par/actor/playerPool/pp/highest plus the GetActorW61 getter's register temp saturated claimant priority; R77 removed that getter claimant (direct m_1f40 twin guard) but kept plain highest, and register highest has not been retried in the post-getter shape (register i/par/actor/playerPool, plain i/pp, array vec). With one fewer artificial claimant, the explicit register hint on the split declaration should let highest claim the ebp save ahead of the ctor while pp stays the scratch eax reload 0x481123-28, restoring the missing pair. Confirm: obj 486, push ebp at +0xb8. Refute: obj stays 484 (hint still saturated/inert) or drops. */ /* B20R74: plain highest split-decl, register hint dropped (asm push ebp before bs ctor, ebp=highest assigned after writes; obj 484 vs orig 486 missing push/pop pair with register par/actor/playerPool/pp/highest all hinted saturating priority). Plain highest split-decl + register pp combo untried; ebp seat forced by loop liveness across Send. */
         /* B20R53: register pp declared before bs,
            assigned after writes (asm push ebp
            0x4810a8 before bs ctor, pool reload in

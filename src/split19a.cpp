@@ -463,9 +463,10 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
            ca assignment kept in the condition for the
            ebx/bl claimant (push ebx first). Semantics
            identical incl. empty sub. */
-        while (*s && (char)Helper00468C60_19(*s) !=
-                   (char)Helper00468C60_19((unsigned char)*sub))
-            s++;
+        while ((char)Helper00468C60_19(*s) !=
+                   (char)Helper00468C60_19((unsigned char)*sub) &&
+               *++s)
+            ;
         /* B20R76: post-scan exit as goto ret0, not return 0
            (obj 154 vs orig 152, first diff entry je disp
            +0xd: orig 0x7c, obj 0x29). Orig has ONE ret0

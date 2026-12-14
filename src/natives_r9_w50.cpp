@@ -692,7 +692,20 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
        and GetPlayer; obj -1 = one a1 seat. Claim
        order: pool ecx first, net callee-saved esi). */
     /* B20R52: pid first, pool=g->m_8, register net=g (asm mov ax,[ebx+4] / cmp ax,1000 / push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained, push edi / jae; obj -1 = one a1 seat, net dies at pool=net->m_8 so VC seats the g load eax a1 despite R51 getter expression CSE'd to pool. Pid ax claims eax first, pool destination ecx forces the unnamed g temp into a callee-saved seat, register net=g CSEs onto that temp kept live by the R51 net->m_8 getter -- matched sibling A9B0 pool-first/plain-net form adapted to orig ax-before-net order). */
-    unsigned short pid = (unsigned short)params[1];
+    /* B20R78: register pid claimant (asm mov ax,[ebx+4] /
+       cmp ax,1000 / push esi / mov esi,ds:g 8b35 / mov
+       ecx,[esi+8] pool retained, ax still live for
+       movzx edx,ax slot load; obj 425 vs orig 426 = one
+       a1 seat after R74 volatile Send + R75 register
+       pool + R76 register tid + R77 guard-via-pool, none
+       matched. Plain pid lets VC schedule the net g
+       load into eax via a1 5B around the ax guard;
+       register pid claims the ax/eax seat orig shows
+       across the net load, forcing net esi 8b35 6B.
+       Register-pid untried -- prior pid axes were decl
+       order only, cf. R76 register tid. Confirm: obj
+       426; refute: still 425 or push/pop +2). */
+    register unsigned short pid = (unsigned short)params[1];
     /* B20R57: register net local, dead after pool load,
        guard/getter stay via pool (asm mov ax,[ebx+4] /
        cmp ax,1000 / push esi / mov esi,ds:g 8b35 /
@@ -1137,11 +1150,25 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
            overshot, Write16 param home forces xor+mov16
            materialisation as in matched spectate
            siblings while b temp keeps orig byte form). */
+        /* B20R78: Write8 by-value, explicit b dropped
+           (asm bs lea ecx,[esp+0xc] frame+8 / Write16
+           temp lea eax,[esp+0x10] frame+0 xor edx,edx /
+           mov dx,[esi+4] / Write8 temp lea edx,[esp+0xc]
+           frame+0, mov cl,[esi+8] / byte store -- both
+           Write temps share the single frame+0 slot
+           below bs, the by-value parameter-home layout,
+           not two distinct named slots. Obj ~290 vs
+           orig 289 after R74/R75 idx/e plain + R76
+           guard-via-net/getter-via-pool + R77 Send-via-
+           net; explicit b is a second named claimant
+           for that slot and the remaining +1 candidate.
+           Both-by-value was R47 obj 292, but that
+           predates int-idx, plain idx/e, guard/getter
+           split and Send-via-net. Confirm: obj 289,
+           dtor +0xe9; refute: back to 292). */
         CBitW50 bs;
-        CByteW50 b;
         bs.Write((unsigned short)params[1]);
-        b.m_0 = (unsigned char)params[2];
-        bs.Write((char *)&b, 8, 1);
+        bs.Write((unsigned char)params[2]);
         /* B20R49: Send this from volatile g read (asm
            mov ecx,ds:g 8b0d / push 2 / push 0xffff / lea
            eax bs / push eax / push rpc; obj +1 with dtor

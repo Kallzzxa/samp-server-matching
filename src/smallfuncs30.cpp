@@ -1978,7 +1978,23 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                Semantics identical (found==0 here). */
             /* B20R48: explicit byte-offset walk seeded from volatile found (R47 else found=i-i inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; indexed entry R42 made the edx zero a compiler induction init hoistable above the guard for compare reuse; off=found was only tried R35 under the volatile merged tail whose zero also fed edx, tail is plain immediate since R39). Orig is an explicit edx offset: xor edx inside out branch, eax=[ecx+0x33c]+edx per iteration, add edx,0xcb8 at tail. found is volatile and 0 here, so off=found is a slot read the compiler cannot const-propagate/hoist: no zero live across guard, test eax,eax/je as orig; mov edx,[found] +2 vs xor edx offsets -2 prefix. */
             /* R77W27: plain off, register hint dropped (plain count R76 + signed guard R75 still hoist xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 test eax,eax/je, size 213; register off added B20R25/R41 in the volatile-found context and never dropped since). Orig zeroes edx only inside the out branch after the m_8 pre-check (xor edx,edx at +0x3a, then eax=[ecx+0x33c]+edx walk, add edx,0xcb8 tail) with no zero live across the m_33c guard. The register hint makes off a named claimant for the edx seat whose provably-zero seed (count==0) the allocator materialises in edx ahead of the guard for cmp reuse; plain off keeps the same edx induction walk at lower claimant weight, so its xor should stay in-branch and the guard become test eax,eax/je, size kept. Semantics identical. */
-            int off = count;
+            /* R78: unsigned off (plain off R77 + plain count
+               R76 + signed guard (int)m_33c==0 R75 all still
+               hoist xor edx,edx/cmp eax,edx at +0x6 vs orig
+               85 c0 test eax,eax/je, size 213). Orig edx is a
+               pure byte-offset walk: xor edx,edx inside the
+               out branch after the m_8 pre-check, eax=
+               [ecx+0x33c]+edx per iteration, add edx,0xcb8
+               at the tail, never compared signed. The signed
+               guard zero is CSE-shared with the signed off/
+               count zero seed, so the allocator materialises
+               it in edx ahead of the guard; an unsigned off
+               induction zero is a distinct value from the
+               signed guard zero, completing the R75 split --
+               guard should test eax,eax/je in place and xor
+               edx stay in-branch, size kept. Semantics
+               identical (off >= 0, m_33c already unsigned). */
+            unsigned int off = count;
             do {
                 CEntry0044FF40 *entry = (CEntry0044FF40 *)(m_33c + off);
                 /* B20R16: nested-positive entry tests
@@ -2701,9 +2717,24 @@ struct CUnk00451910 {
    weight together in the current idd/idw body,
    claiming the missing seat (+2).  Top-level cv is
    unmangled; declaration already spells both. */
+/* R78: plain a6/a7 parameters in the definition
+   (volatile both added B20R43 in the idd/idw/t11
+   claimant body to claim a missing seat at obj 172;
+   idd/idw dropped R75, t11 dropped R76, else direct-
+   this R77, still obj 175 vs orig 174, +0x7 push ebp
+   vs orig push esi -- one excess callee-saved seat).
+   Orig seats exactly ebx=a6/bx=a7-word, esi=vtable
+   (else esi=a6/si word), edi=shuttle. With the named
+   claimants gone, the volatile a6/a7 home slots are
+   the remaining excess claimant weight forcing the
+   ebp seat; plain params keep a6's ctor-slot read
+   into ebx/esi and a7's explicit volatile-ushort
+   cast word read late in bx/si, aiming push
+   ebx/esi/edi and size 174. Top-level cv unmangled;
+   declaration spelling unchanged. */
 unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
-                                   int a5, volatile unsigned int a6,
-                                   volatile int a7, int a8, int a9,
+                                   int a5, unsigned int a6,
+                                   int a7, int a8, int a9,
                                    int a10, int a11, int a12)
 {
     // Orig id dword is a5 (ebx/esi), id word is (unsigned
