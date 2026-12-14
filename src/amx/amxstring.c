@@ -59,6 +59,74 @@
  * len      the number of characters (bytes) to copy
  * offs     the offset in dest, in characters (bytes)
  */
+#ifdef SAMP_STRPACK /* unit 0x00405f60: older packed, unaligned branch, read from the listing */
+static int amx_StrPack(cell *dest,cell *source,int len,int offs)
+{
+  int i;
+
+  if ((ucell)*source>UNPACKEDMAX && offs%sizeof(cell)==0) {
+    /* source string is already packed and the destination is cell-aligned */
+    unsigned char* pdest=(unsigned char*)dest+offs;
+    i=(len+sizeof(cell)-1)/sizeof(cell);
+    memmove(pdest,source,i*sizeof(cell));
+    /* zero-terminate */
+    #if BYTE_ORDER==BIG_ENDIAN
+      pdest+=len;
+      for (i=len; i==len || i%sizeof(cell)!=0; i++)
+        *pdest++='\0';
+    #else
+      i=(len/sizeof(cell))*sizeof(cell);
+      pdest+=i;
+      len=(len==i) ? sizeof(cell) : sizeof(cell)-(len-i);
+      assert(len>0 && len<=sizeof(cell));
+      for (i=0; i<len; i++)
+        *pdest++='\0';
+    #endif
+  } else if ((ucell)*source>UNPACKEDMAX) {
+    /* source string is packed, destination is not aligned */
+    cell mask,c;
+    dest+=offs/sizeof(cell);    /* increment whole number of cells */
+    offs%=sizeof(cell);         /* get remainder */
+    mask=(~(ucell)0) >> (offs*CHARBITS);
+    c=*dest & ~mask;
+    for (i=0; i<len; i+=sizeof(cell)) {
+      *dest=c | ((*source >> (offs*CHARBITS)) & mask);
+      c=(*source << ((sizeof(cell)-offs)*CHARBITS)) & ~mask;
+      dest++;
+      source++;
+    } /* for */
+    if ((char)*(dest-1)!=0)
+      *dest=c & ~0xff;
+  } else {
+    /* source string is unpacked: pack string, from top-down */
+    cell c=0;
+    if (offs!=0) {
+      /* get the last cell in "dest" and mask of the characters that must be changed */
+      cell mask;
+      dest+=offs/sizeof(cell);  /* increment whole number of cells */
+      offs%=sizeof(cell);       /* get remainder */
+      mask=(~(ucell)0) >> (offs*CHARBITS);
+      c=(*dest & ~mask) >> ((sizeof(cell)-offs)*CHARBITS);
+    } /* if */
+    /* for proper alignement, add the offset to both the starting and the ending
+     * criterion (so that the number of iterations stays the same)
+     */
+    assert(offs>=0 && offs<sizeof(cell));
+    for (i=offs; i<len+offs; i++) {
+      c=(c<<CHARBITS) | (*source++ & 0xff);
+      if (i%sizeof(cell)==sizeof(cell)-1) {
+        *dest++=c;
+        c=0;
+      } /* if */
+    } /* for */
+    if (i%sizeof(cell) != 0)    /* store remaining packed characters */
+      *dest=c << (sizeof(cell)-i%sizeof(cell))*CHARBITS;
+    else
+      *dest=0;                  /* store full cell of zeros */
+  } /* if */
+  return AMX_ERR_NONE;
+}
+#else
 static int amx_StrPack(cell *dest,cell *source,int len,int offs)
 {
   int i;
@@ -126,6 +194,7 @@ static int amx_StrPack(cell *dest,cell *source,int len,int offs)
   } /* if */
   return AMX_ERR_NONE;
 }
+#endif
 
 static int amx_StrUnpack(cell *dest,cell *source,int len)
 {

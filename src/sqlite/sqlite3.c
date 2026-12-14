@@ -71393,6 +71393,72 @@ exit_begin_add_column:
 ** with the named table are deleted. If zWhere==0, then code is generated
 ** to delete all stat table entries.
 */
+#ifdef SQ_DOSE_OPENSTAT /* only unit 0x00420800: decl order db,i,aCreateTbl,v,aRoot,pDb */
+static void openStatTable(
+  Parse *pParse,          /* Parsing context */
+  int iDb,                /* The database we are looking in */
+  int iStatCur,           /* Open the sqlite_stat1 table on this cursor */
+  const char *zWhere      /* Delete entries associated with this table */
+){
+  static const struct {
+    const char *zName;
+    const char *zCols;
+  } aTable[] = {
+    { "sqlite_stat1", "tbl,idx,stat" },
+#ifdef SQLITE_ENABLE_STAT2
+    { "sqlite_stat2", "tbl,idx,sampleno,sample" },
+#endif
+  };
+
+  sqlite3 *db = pParse->db;
+  int i;
+  u8 aCreateTbl[] = {0, 0};
+  Vdbe *v = sqlite3GetVdbe(pParse);
+  int aRoot[] = {0, 0};
+  Db *pDb;
+  if( v==0 ) return;
+  assert( sqlite3BtreeHoldsAllMutexes(db) );
+  assert( sqlite3VdbeDb(v)==db );
+  pDb = &db->aDb[iDb];
+
+  for(i=0; i<ArraySize(aTable); i++){
+    const char *zTab = aTable[i].zName;
+    Table *pStat;
+    if( (pStat = sqlite3FindTable(db, zTab, pDb->zName))==0 ){
+      /* The sqlite_stat[12] table does not exist. Create it. Note that a 
+      ** side-effect of the CREATE TABLE statement is to leave the rootpage 
+      ** of the new table in register pParse->regRoot. This is important 
+      ** because the OpenWrite opcode below will be needing it. */
+      sqlite3NestedParse(pParse,
+          "CREATE TABLE %Q.%s(%s)", pDb->zName, zTab, aTable[i].zCols
+      );
+      aRoot[i] = pParse->regRoot;
+      aCreateTbl[i] = 1;
+    }else{
+      /* The table already exists. If zWhere is not NULL, delete all entries 
+      ** associated with the table zWhere. If zWhere is NULL, delete the
+      ** entire contents of the table. */
+      aRoot[i] = pStat->tnum;
+      sqlite3TableLock(pParse, iDb, aRoot[i], 1, zTab);
+      if( zWhere ){
+        sqlite3NestedParse(pParse,
+           "DELETE FROM %Q.%s WHERE tbl=%Q", pDb->zName, zTab, zWhere
+        );
+      }else{
+        /* The sqlite_stat[12] table already exists.  Delete all rows. */
+        sqlite3VdbeAddOp2(v, OP_Clear, aRoot[i], iDb);
+      }
+    }
+  }
+
+  /* Open the sqlite_stat[12] tables for writing. */
+  for(i=0; i<ArraySize(aTable); i++){ Vdbe *vv = v; int dbIdx = iDb; /* B20R11 dbIdx copy after vv: sequence v reload before iDb reload */
+    sqlite3VdbeAddOp3(vv, OP_OpenWrite, iStatCur+i, *(aRoot+i), dbIdx), /* dose: pointer-deref form */
+      sqlite3VdbeChangeP4(v, -1, (char *)3, P4_INT32),
+      sqlite3VdbeChangeP5(v, *(aCreateTbl+i));
+  }
+}
+#else
 static void openStatTable(
   Parse *pParse,          /* Parsing context */
   int iDb,                /* The database we are looking in */
@@ -71458,6 +71524,8 @@ static void openStatTable(
       sqlite3VdbeChangeP5(v, *(aCreateTbl+i));
   }
 }
+#endif
+#line 71461 /* keep __LINE__ of the upstream text (SQLITE_CORRUPT_BKPT) */
 
 /*
 ** Generate code to do an analysis of all indices associated with

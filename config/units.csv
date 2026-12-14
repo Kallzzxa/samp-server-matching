@@ -3094,7 +3094,7 @@ samp-server,0x004103a0,?Inc004103A0@@YAXPAUCUnk004103A0@@@Z,src/smallfuncs30.cpp
 samp-server,0x00414fb0,_freeP4,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00415e40,?Func00415E40@@YAHPAUCUnk00415E40@@@Z,src/smallfuncs30.cpp,
 samp-server,0x004177f0,_yy_destructor,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420800,_openStatTable,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x00420800,_openStatTable,src/sqlite/sqlite3.c,/Ob1 /DSQ_DOSE_OPENSTAT
 samp-server,0x0044da70,?ReadBits@CUnk0044DA70@@QAEEPAEHE@Z,src/smallfuncs30.cpp,
 samp-server,0x0044db30,?ReadCompressed@CUnk0044DB30@@QAEEPAEHE@Z,src/smallfuncs30.cpp,
 samp-server,0x0044dd20,?WriteBits@CUnk0044DD20@@QAEXPAU1@H@Z,src/smallfuncs30.cpp,
@@ -3382,7 +3382,7 @@ samp-server,0x00404200,_n_getvalue,src/amx/amxcons.c,/O2 /Ob0 /DNDEBUG /DWIN32 /
 samp-server,0x00404ef0,_fgets_cell,src/amx/amxfile.c,/Ox /DNDEBUG /DWIN32 /DPAWN_CELL_SIZE=32
 samp-server,0x00405120,?Func00405120@@YAHPAHPAXH@Z,src/smallfuncs37.cpp,
 samp-server,0x004053d0,?Func004053D037B@@YAPADPAD0I@Z,src/smallfuncs37.cpp,
-samp-server,0x00405f60,?Func00405F6037B@@YAHPAH0HH@Z,src/smallfuncs37.cpp,
+samp-server,0x00405f60,_amx_StrPack,src/amx/amxstring.c,/O2 /Ob0 /DNDEBUG /DAMX_ANSIONLY /DWIN32 /DPAWN_CELL_SIZE=32 /DSAMP_STRPACK
 samp-server,0x004063a0,_n_strcat,src/amx/amxstring.c,/O2 /Ob0 /DNDEBUG /DAMX_ANSIONLY /DWIN32 /DPAWN_CELL_SIZE=32
 samp-server,0x004066c0,?Func004066C037B@@YAHPAXPAUCUnk004066C0@@@Z,src/smallfuncs37.cpp,
 samp-server,0x00406930,_n_strins,src/amx/amxstring.c,/O2 /Ob0 /DNDEBUG /DAMX_ANSIONLY /DWIN32 /DPAWN_CELL_SIZE=32
