@@ -455,6 +455,7 @@ struct CBit0045BE90 {
     {
         WriteCompressed((char *)&v, 16, 1);
     }
+};
 
 struct CUnk0045BE90 {
     char _pad[0x420];

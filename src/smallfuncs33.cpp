@@ -959,8 +959,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        after bs at bs-8): the dead wv home now claims the orig
        w slot, so the inlined temp should pack into wv at bs-4
        with y distinct at bs-8, frame 0x11c unchanged. */
-    bs.Write16(params->m_4, (void *)&y);  /* B20R57: &y escape, see Write16 */
-    bs.Write16(params->m_8, (void *)&y);
+    bs.Write16(params->m_4);  /* B20R57: &y escape, see Write16 */
+    bs.Write16(params->m_8);
     /* B20R29: yr widened to a local 8-byte struct and the dead
        claimant dropped (layout axis: temp packs into 4-byte yr
        at bs-8, orig w slot bs-4 stays a hole, disp -4 at
@@ -1010,9 +1010,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     /* B20R44: byte assign via non-volatile alias so load/store
        sink to orig mov cl,[esi+c] / push 1/8 / lea edx,slot /
        mov [slot],cl sequence. */
-    CByte0047B650 &yr = (CByte0047B650 &)y;
-    yr.m_0 = params->m_c;
-    bs.Write0047B650_0044DF40((char *)&yr.m_0, 8, 1);
+    bs.Write8((unsigned char)params->m_c); /* B20R71: y removed in R59, Write8 param home */
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
     // ecx,[4fc438] BEFORE push 3 / push 0xffff / lea
@@ -1451,8 +1449,8 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        at bs-8) claimed both slots. Temp should pack into dead
        wv at bs-4, y distinct at bs-8, frame 0x11c unchanged;
        Send id xor eax/mov ax,[esi+4] untouched. */
-    bs.Write16(params->m_8, (void *)&y);  /* B20R57: &y escape, see Write16 */
-    bs.Write16(params->m_c, (void *)&y);
+    bs.Write16(params->m_8);  /* B20R57: &y escape, see Write16 */
+    bs.Write16(params->m_c);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -1492,9 +1490,7 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     /* B20R32: yr dropped, Write8 temp below. */
     /* B20R44: byte assign via non-volatile alias, twin of
        47b650, for orig mov cl,[esi+0x10]/pushes/lea/mov store. */
-    CByte0047B730 &yr = (CByte0047B730 &)y;
-    yr.m_0 = params->m_10;
-    bs.Write0047B730_0044DF40((char *)&yr.m_0, 8, 1);
+    bs.Write8((unsigned char)params->m_10); /* B20R71: y removed in R59, Write8 param home */
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
     // local after bs R3 and inline params->m_4 R5 both

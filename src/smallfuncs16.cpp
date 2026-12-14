@@ -1422,14 +1422,14 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        note below; orig edx=p for the whole selection,
        ecx=cachedLo, eax=dest, ebp/esi=offset,
        edi=remaining homed). */
-    /* B20R59: clean form, remaining=len first (orig edi homed before selection) */
-    int remaining = len;
+    /* B20R71: R59 early remaining/node decls duplicated later ones and dropped pp/cachedLo still used below; restored pp/cachedLo, remaining/node keep later decls */
+    CUnk0040E190 *pp = p;
     /* B20R47: register cachedLo (orig ecx=cachedLo
        cmp ecx,ebp, eax=dest; obj seats swapped
        eax/ecx). Short-lived register claimant born
        first, before node/dest2/remaining. */
     /* B20R53: plain cachedLo, register hint dropped (orig mov ecx,[edx+0x18] short-lived cmp ecx,ebp operand, eax=dest next; CI +0x6 obj 42 vs orig 4a = register claimant seats cachedLo in eax, dest in ecx). Plain local in current plain-dest2/volatile-dest-read combo asks ecx for the cmp temp and eax for dest. */
-    CNode0040E190 *node;
+    int cachedLo = *(volatile int *)&pp->m_18;
     /* B20R37: plain remaining, register hint dropped.
        Orig prologue: mov ecx,[edx+0x18] cachedLo,
        mov eax,[esp+0xc] dest, push ebx/ebp,
@@ -1800,7 +1800,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        orig join call +0x66) and selection loads through
        pp (orig edx=p, [edx+0x1c]/[edx+0x20]/[edx+0x4]). */
     if (cachedLo == (int)off && /* B20R47: plain casts */
-        pp->m_1c == (int)(off >> 32) && off) {
+        (int)(pp->m_18 >> 32) == (int)(off >> 32) && off) {
         node = pp->m_20;
     } else {
     register __int64 pos = 0;
