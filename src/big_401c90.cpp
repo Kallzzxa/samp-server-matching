@@ -615,7 +615,7 @@ enum OPCODE {
 #ifdef __cplusplus
 extern "C"
 #endif
-int amx_Exec(register AMX *amx, cell *retval, register int index)
+int amx_Exec(register AMX *amx, cell *retval, int index) /* B20R74: register index dropped for /TC (C forbids &register at the volatile index read); orig C source could not have it either */
 {
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates
@@ -729,7 +729,7 @@ int amx_Exec(register AMX *amx, cell *retval, register int index)
     // Reverted to plain pri, zeroed with alt/frm below
     // in upstream order; fresh lever is the upstream
     // entry statement order at hdr setup below.
-    register cell pri;
+    cell pri; /* B20R74: register pri dropped for /TC (&pri passed to callback; C forbids &register, orig C source likewise) */
     register cell *cip; /* B20R11F: cip register hint (obj 5172 vs orig 5176; register index inert, volatile stk read inert, reset_stk expanded-assign inert). Orig cip lives in callee-saved EBP (index coalesces into it at 0x401cfe) while obj allocation swaps cod/index; cip is the last unhinted long-lived local, so its storage-class flag is a fresh allocator-priority input that may seat cip in EBP and cascade entry schedule +4. Risk inert if VC7.1 ignores hint. */
 
     if (amx->callback == 0)
