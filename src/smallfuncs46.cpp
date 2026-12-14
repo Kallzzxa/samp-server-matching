@@ -874,7 +874,7 @@ void Func0049CEA0(CPacket46 *packet)
     // stores pool/challenge/EH-state zeroes and pushes
     // the bsIn copy flag. Direct field tests gave
     // test esi,esi / test eax,eax and imm32 zero stores.
-    int dataLen = packet->m_4;
+    register int dataLen = packet->m_4; /* B20R90: register dataLen (orig frame sub esp,0x748, packet ecx from [ebp+8], data=edi live across bs ctors, name/gpci/auth slots esp+0x2a8/0x3b0/0x4b8; obj vs orig 1646 through separate arrays R88 and auth-before-gpci decl R89). DataLen was always plain while register went to data/playerId/playerIdInt; a claimant on the length, live into bsIn ctor dataLen/8, reorders colouring against data and the array frame allocation. Confirm: frame/slot leas toward orig at 1646; refute: inert or dataLen homed extra. Same value, not mangled. */
     register char *data = packet->m_0; // B20R4: register data (register playerId R3, obj 1632/1646; orig edi=data live across bs ctors, claimant for missing callee-saved traffic)
     if (!data || !dataLen)
         return;
@@ -2686,7 +2686,7 @@ int Func0049E480(unsigned int ip,
            free); a plain case local can ride a
            dead callee-saved register across the memcpys and
            drop that slot store/reload pair. */
-        char *volatile bufI = (char *)Helper0049F654_46(frame.total);
+        char *bufI = (char *)Helper0049F654_46(frame.total); /* B20R90: plain bufI, volatile ptrI kept (orig 1957, i-case buf homed frame+0x14 store under malloc push, reloads for sendto/free, ptr riding eax add eax,0xb then homed slot with reloads across memcpy calls; volatile bufI R88 plus volatile ptrI R89 both slot-forcing). Volatile ptrI was only tried with volatile bufI; plain bufI with volatile ptrI is the untried combination, letting buf ride a register to the ptrI bind while ptrI keeps orig slot traffic. Confirm: size toward 1957 with ptr slot reloads and no buf slot pair; refute: inert or buf homes anyway. Same writes/order, not mangled. */
         memcpy(bufI, dataCopy, 11);
         char *volatile ptrI = bufI + 11; /* B20R89: volatile ptrI in i-case (orig 1957, ptr homed in frame slot with reloads across memcpy calls; bufI made volatile R88, ptrI plain case local can ride a dead register across the memcpy sequence. Volatile ptrI forces orig slot homing/reload pattern. Same writes/order) */
         *ptrI++ = password; // B20R10

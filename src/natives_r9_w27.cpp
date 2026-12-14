@@ -330,7 +330,7 @@ int Func00474B40(void *amx, int *params)
         if (!ppool) {
             return 0;
         }
-        register int highest = ppool->m_30d50;
+        enum EHighest00474B40 { EHighest00474B40_ }; register EHighest00474B40 highest = (EHighest00474B40)ppool->m_30d50; /* B20R90: highest local enum type (still mismatched thru R89 direct bound + volatile slot; register highest since R58, register obj/ppool R77, register i R78, int dword copies R88, highest type class never varied). Orig seats highest in EBX: push ebx at 0x474bd6, mov ebx,[edi+0x30d50], xor esi, test ebx,ebx / jl skip, loop tail cmp esi,ebx / jle. Int highest can coalesce with the int i and obj claimant chain and rotate that callee-saved seating; an enum highest is a distinct claimant that may claim ebx at birth as orig. Loop compare i <= highest promotes highest to int, signed bound and values identical. Confirm: 221 with ebx highest and jl/jle shape. Refute: unchanged mismatch. */
         /* B20R78: register hint on the loop index i
            (R76 entry declarations + early-return guard
            and R77 register obj/ppool both still

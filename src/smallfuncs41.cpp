@@ -259,7 +259,8 @@ zero241g:
     str2 = 0;
 done241g:; // B20R11F: done label
     if (!str1r || !str2) goto ret041g; /* B20R84: flat goto guards + obj assignment as statement (orig test ebx/jz ret0, test edi/jz ret0, pool reload ecx, xor eax/mov ax, Get call, test eax/jz ret0, body fallthrough, return 1, ret0 tail; && condition with obj assigned inside nests return-1 block and may reseat obj eax/branch layout. Control-flow/scope axis only, no new locals/frame/EH) */
-    obj = (*(CPool28A41 *volatile *)&pool)->Get0046FE10((unsigned short)params[1]);
+    CPool28A41 *poolr41 = *(CPool28A41 *volatile *)&pool; /* B20R90: sequenced pool reload before Get id conversion (asm 4799cc mov ecx,[ebp-0x10] pool slot, 4799cf xor eax, 4799d1 mov ax,[esi+4], push eax, call Get0046FE10; orig 351. Tried before: R84 flat guards with volatile pool deref as receiver in one expression, R87 volatile cell reloads, R88 volatile g pool-init, R89 par8/par9 pre-call locals -- none sequenced the pool reload against the id conversion, and receiver/arg evaluation in one expression is unsequenced so xor/mov ax can emit ahead of the ecx reload. Split statement sequences the volatile pool reload first and the volatile ushort id read second, volatile accesses keep program order; poolr41 plain short-lived ecx claimant, no home slot expected, frame stays 0x10, no decl-order/EH change. Confirm: 8b 4d f0 33 c0 66 8b 46 04 50 ahead of the Get call, size toward 351; refute: load order unchanged or already orig, or poolr41 gains a slot and frame grows) */
+    obj = poolr41->Get0046FE10(*(volatile unsigned short *)&params[1]);
     if (!obj) goto ret041g;
     int a841 = *(volatile int *)&params[8]; /* B20R89: par8/par9 pre-call locals in orig load order (asm 4799df edx=params[8] load, 4799e2 ecx=params[9] load, push ecx, then ecx=params[7] -- both loads precede every push; orig 351, obj post-R88 unknown. Volatile reads inside the arg list evaluate right-to-left, so par9 can load before par8 despite R85 IntA41 drop. Plain short-lived locals force both loads before arg pushes begin; eax=obj, ebx=str1, esi=params, edi=str2 leave only ecx/edx free, so a841 seats edx and a941 ecx as orig, no frame slot expected. Confirm: edx par8 load before ecx par9 load+push, frame stays 0x10; refute: load order unchanged or a home slot grows frame) */
     int a941 = *(volatile int *)&params[9];
@@ -318,7 +319,7 @@ int Func0047A230(void *amx, int *params)
     Write32A41(&bs, *(volatile int *)&fr41.y); // B20R82: by-value y/z/w temps coalesce dead x slot, late store after lea/push interleave (47a2e1 ecx=y reload, lea edx temp, mov [temp],ecx); explicit volatile copy pinned store before pushes
     Write32A41(&bs, *(volatile int *)&fr41.z); // B20R82: eax=z reload, late temp store (47a2fb)
     Write32A41(&bs, *(volatile int *)&fr41.w); // B20R82: edx=w reload, late temp store (47a315)
-    int pid41 = U16_A41((unsigned short)params[1]); /* B20R89: send id via pid41 int claimant + int-id Send decl, twin transplant from 0x48065a B20R85 (asm 47a32f xor ecx,ecx / mov cx,[esi+4] id conversion BEFORE push 2, lea edx bs, push ecx, mov ecx,[g], push edx, push rpc; orig 332, obj 333 at R76 pre-R87/R88 volatile-g doses. Ushort arg conversion inside the arg list evaluates after the type arg, so push 2 can precede xor/mov cx; pid41 statement forces conversion first and seats ecx as in the twin, plain short-lived local takes no EH home slot. Confirm: xor ecx/mov cx ahead of push 2, frame stays 0x128, funclet intact; refute: push order unchanged or frame grows) */
+    const int pid41 = U16_A41((unsigned short)params[1]); /* B20R90: const pid41 ecx claimant (asm 47a32f xor ecx,ecx, 47a331 mov cx,[esi+4], push 2, lea edx bs, push ecx, 47a33c mov ecx,[0x4fc438] this-load, push edx, push rpc, call Send; orig 332 -- id sits in ecx and is pushed before the this-load clobbers ecx. Tried before: R85 volatile guard-id read, R87 volatile g guard load, R88 volatile g Send receiver, R89 plain pid41 statement forcing conversion ahead of push 2; plain pid41 live across the volatile receiver can reseat or spill so mov ecx,[g] hoists ahead of the id push. Const single-def claimant pins the ecx seat, no EH home slot expected, forcing push ecx before the this-load; no decl-order/frame/EH change, bs stays esp+0x18, frame 0x128. Confirm: xor ecx/mov cx/push 2/lea edx/push ecx/mov ecx,[g] tail sequence, size toward 332, funclets 0x4b1690 and 0x4b16f0 intact; refute: tail order unchanged or already orig, or pid41 gains a home slot and frame grows) */ /* B20R89: send id via pid41 int claimant + int-id Send decl, twin transplant from 0x48065a B20R85 (asm 47a32f xor ecx,ecx / mov cx,[esi+4] id conversion BEFORE push 2, lea edx bs, push ecx, mov ecx,[g], push edx, push rpc; orig 332, obj 333 at R76 pre-R87/R88 volatile-g doses. Ushort arg conversion inside the arg list evaluates after the type arg, so push 2 can precede xor/mov cx; pid41 statement forces conversion first and seats ecx as in the twin, plain short-lived local takes no EH home slot. Confirm: xor ecx/mov cx ahead of push 2, frame stays 0x128, funclet intact; refute: push order unchanged or frame grows) */
     (*(CNetA41 *volatile *)&g_004FC438_A41) /* B20R88: volatile g Send receiver pins ecx=[g] between id/bs pushes; plain can hoist. Confirm tail, funclet intact; refute hoist */
         ->Send00493C10(g_sz004BE884_A41, &bs, pid41, 2);
     return 1;
@@ -393,7 +394,7 @@ ok141h:;
     // call (orig test bl/jz store-0, call, test eax,
     // mov byte [params+3],1, jz skip store-0).
     if ((unsigned char)slen) { // B20R81: test bl,bl // B20R11F: shared store-0 tail (orig test bl/jz store0, call, test eax, mov byte [ebp+0xf],1, jz done, fallthrough shared mov byte,0; B20R11 ternary obj +20)
-        int found = g_004FC438_A41->m_8->Method00465DE0(str);
+        int found = (*(CNetA41 *volatile *)&g_004FC438_A41)->m_8->Method00465DE0(str); /* B20R90: volatile g receiver at success-check call pins orig 47a593 a1 mov eax,[g] / 47a598 mov ecx,[eax+8] / push esi / call 0x465de0 after test bl,jz, then test eax / mov byte[ebp+0xf],1 / jz; plain g deref can take 8b 0d mov ecx,[g] +1 form or hoist pool load above test bl. Prior volatile doses in this unit were extraction R87, cell R88, success byte R84, never this receiver; mirror volatile-g pool load 0x47b4f0 R88 guard. Load-form/order axis only, no decl/frame/EH change, bs stays ebp-0x14c. Confirm: a1 g-load then 8b 48 08 after test bl, size toward 530, funclet 0x4b1610 intact; refute: unchanged already a1 form, load hoists above test bl, or funclet lost to TU coupling */
         *(volatile unsigned char *)((unsigned char *)&params + 3) = 1;
         if (!found)
             goto succ41h;
@@ -443,7 +444,7 @@ int Func0047B370(void *amx, int *params) // Round 5: plain params (mangling PAH)
     // id0/id1 single reads (orig mov ax,[edi+4]/[edi+8] cmp ax,
     // movzx, par edi, pool ecx across all four checks).
     int cell; // B20R81: explicit cell coalesces into dead params home slot ebp+0xc (orig edi=params whole function incl send-id dx=[edi+4] at 47b49b, cell/id-temp/slen-byte all in ebp+0xc/+0xf; params-as-cell forced R80 par copy claimant, explicit cell lets params stay edi with no par claimant, mirror 0x47b810 explicit-cell)
-    if (g_004FC438_A41->m_8->EntryA41((unsigned short)params[1]) &&
+    if ((*(CNetA41 *volatile *)&g_004FC438_A41)->m_8->EntryA41((unsigned short)params[1]) && /* B20R90: volatile g guard receiver pins orig 47b38e a1 mov eax,[g] / 47b393 mov ecx,[eax+8] pool in ecx across both Entry checks, push ebx/esi/edi, edi=params, mov ax,[edi+4]; plain g deref can take 8b 0d mov ecx,[g] +1 form, proven plain +1 at twin 0x47b4f0 R88 guard dose. Prior volatile doses in this unit were extraction R85, cell R87/R88, send receiver R89, never the guard; second Entry stays plain so pool CSE in ecx is preserved. Load-form axis only, no decl/frame/EH change, bs stays ebp-0x124. Confirm: a1 g-load plus 8b 48 08 at entry, single pool load, size toward 373; refute: unchanged already a1 form, second g reload appears, or funclet lost to TU coupling */
         g_004FC438_A41->m_8->EntryA41((unsigned short)params[2])) {
     Helper00403100(*(void *volatile *)&amx, *(volatile int *)&params[3], &cell); // B20R85: volatile params[3]+amx reads pin orig load order edx=[edi+0xc] before eax=[ebp+8], lea ecx,[ebp+0xc] cell, then pushes (47b3dc-47b3e7); plain reads may load amx first or sink params[3] into push sequence. Load-order axis only, no decl/frame/EH change, bs stays ebp-0x124
     Helper004031D0(*(volatile int *)&cell, &len); /* B20R88: volatile cell StrLen reload orig mov edx,[ebp+0xc]; R87 GetString only. Confirm size->373; refute unchanged */
@@ -509,7 +510,7 @@ int Func0047B4F0(void *amx, int *params) // Round 5: plain params (mangling PAH)
     Write16A41(&bs, U16_A41((unsigned short)par[1])); // B20R84: by-value id temp coalesces params home slot ebp+0xc, late store after push1/16, lea ecx,[ebp+0xc]/push, lea ecx,bs, EH state store (47b5ac-47b5c7); explicit params assignment pins store before pushes. No decl/frame change, bs stays ebp-0x124, Write8 temp still params+3
     Write8A41(&bs, (unsigned char)slen); // B20R82: by-value slen temp coalesces params+3, bl late store after lea/push interleave (47b5cf-47b5e0), mirror 0x47b370
     bs.Write2(str, (unsigned char)slen); // B20R76: movzx eax,bl
-    ((CNetA41u *)g_004FC438_A41)
+    (*(CNetA41u *volatile *)&g_004FC438_A41) /* B20R90: volatile g SendAll receiver pins orig 47b5f5 push 3, 47b5f7 push 0xffff, 47b5fc lea ecx,bs ebp-0x124, push ecx, 47b603 mov ecx,[0x4fc438], push rpc 0x4be8e0, call (orig 341); plain g this-load is only needed at the call and ecx is free through the push sequence, so it can hoist ahead of push 3 or sink after the rpc push. Prior tried thru R89: R88 volatile g at the guard only, R85/R87/R89 volatile extraction par[2] and cell reads, R82/R84 by-value Write temps, R81 par copy, R76 Write2 cast -- never the send receiver; twins 0x47b370 R89 and 0x47b810 R89 both took this dose, this unit missed it. Load-order axis only, no decl/frame/EH change, bs stays ebp-0x124, frame sub 0x118. Confirm: 8b 0d 38 c4 4f 00 between push ecx (bs) and push rpc, size toward 341; refute: unchanged, g load hoisted ahead of push 3, or funclet 0x4b1690/0x4b16f0 lost to TU coupling */
         ->SendAll00493960(g_sz004BE8E0_A41, &bs, 0xffff, 3);
     return 1;
     } // B20R10: inner bs block close
@@ -554,7 +555,7 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
        as in orig. Same values/order. */
     int time; /* B20R77: plain time, volatile dropped (asm 47b888 eax=[ebx+8], 47b88e mov [ebp-0x10],eax single store, 47b8dc edx=[ebp-0x10] reload at Write, temp lea ebp+0xc params slot, frame sub 0x11c, bs lea ebp-0x128; obj 346 vs orig 340, funclet 0x4b1650 lost R76 to TU coupling. Address never taken, value live across bs ctor/style Write with ebx=style/esi=str/edi=slen, so plain time must slot -0x10 and reload as orig, exactly plain time41 in twin 0x47b970 B20R72; volatile can block Write32 temp coalescing into dead params slot. Decl order time/len unchanged. Confirm: size drops toward 340, sub 0x11c, bs ebp-0x128; refute: time reload gone or bs displaced) */ /* B20R72: par copy dropped, params direct + time/len decl order (asm time [ebp-0x10], len lea ebp-0x14, bs lea ebp-0x128, frame sub 0x11c, ebx=params, cell lea ebp+0xc in params home slot; CI frame 0x120/bs displaced, funclet 0x4b1650 lost -- plain par copy R59 is the extra home slot below len pushing bs down 4, and len-before-time decl swapped their slots. With &params taken as cell the compiler must keep params itself in ebx across the Helper writes to its home slot to preserve params[2]/params[3] reads after, exactly orig; decl order time then len seats -0x10/-0x14. R57 params-direct was with explicit cell slot, never &params without a par copy) */ /* B20R59: plain par copy + params home slot as cell, explicit cell dropped (asm 47b82e mov edx,[ebp+8] amx, push ebx, 47b832 mov ebx,[ebp+0xc] params, 47b835 mov ecx,[ebx+4], lea eax,[ebp+0xc] cell in params home slot, 47b845 mov ecx,[ebp+0xc] cell reload, 47b872 mov edx,[ebp+0xc] cell at Helper00403350, len [ebp-0x14], time [ebp-0x10], frame sub 0x11c; CI R57 explicit cell took its own slot [ebp-0x14] pushing len to -0x18/bs to -0x12c, frame 0x120 -- explicit cell did NOT coalesce. Plain par copy live across the Helper calls enregisters ebx like plain str/style, freeing the params home slot to be the cell via &params exactly as addressed in orig, no cell slot; plain str from R57 kept) */
     int len; // B20R72: len slot -0x14 below time
-    Helper00403100(*(void *volatile *)&amx, params[1], (int *)&params); // B20R82: volatile amx read pins orig edx=[ebp+8] load before push ebx/ebx=params (47b82e-47b832); plain amx may load after the ebx seat. No decl/frame change, bs stays ebp-0x128
+    Helper00403100(*(void *volatile *)&amx, *(volatile int *)&params[1], (int *)&params); /* B20R90: volatile params[1] read pins orig 47b82e mov edx,[ebp+8] amx, push ebx, 47b832 mov ebx,[ebp+0xc] params, 47b835 mov ecx,[ebx+4], push esi, push edi, lea eax,[ebp+0xc] cell, push eax/ecx/edx (orig 340); plain params[1] can fold to push dword ptr [ebx+4] memory form, 1 byte shorter, or sink after the esi/edi callee-save pushes since ecx is only consumed at the push sequence. Prior tried thru R89: R82 volatile amx at this same call, R84/R87 volatile cell reads, R88 volatile time, R89 volatile g send receiver, R81/R85 timev split and fallback-test order -- never the params[1] read itself; mirror volatile extraction-arg doses 0x47b370 R85 and 0x47b4f0 R85. Load-form axis only, no decl/frame/EH change, bs stays ebp-0x128, frame sub 0x11c. Confirm: 8b 4b 04 ahead of push esi/push edi with push ecx in the arg sequence, size toward 340; refute: unchanged (already mov+push in orig order) or funclet 0x4b1690/0x4b16f0 lost to TU coupling */ // B20R82: volatile amx read pins orig edx=[ebp+8] load before push ebx/ebx=params (47b82e-47b832); plain amx may load after the ebx seat. No decl/frame change, bs stays ebp-0x128
     Helper004031D0(*(volatile int *)&params, &len); // B20R84: volatile cell reload pins orig ecx=[ebp+0xc] before lea eax,[ebp-0x14]/push eax/push ecx (47b845-47b84c); plain (int)params reload can sink after the lea/push. No decl/frame/EH change, bs stays ebp-0x128
     char *str; /* B20R57: plain str, esi claimant no home slot */
     /* B20R45: len1 local eliminated, ++len in the alloca
@@ -862,10 +863,10 @@ int Func0047D495(void *amx, int *params)
         // B18R14: sequential len1a/bool assignment order
         // (orig setnz stores b5/b6/b7/b8 in slot order).
         len1a = par[4];
-        b5 = BoolA41(par[5]); // B20R81: register load+test+setnz (asm 47d5d2 eax=[esi+0x14]/test eax/setnz [ebp+0x57], likewise par6/par7/par8; direct !=0 allows cmp dword[esi+off],0 memory form 1B shorter each, cf. BoolA41 B20R39 at 0x4798d0)
-        b6 = BoolA41(par[6]); // B20R81: edx=[esi+0x18]/test edx/setnz [ebp+0x5f]
-        b7 = BoolA41(par[7]); // B20R81: ecx=[esi+0x1c]/test ecx/setnz [ebp+0x5e]
-        b8 = BoolA41(par[8]); // B20R81: eax=[esi+0x20]/test eax/setnz [ebp+0x5d]
+        b5 = BoolA41(*(volatile int *)&par[5]); /* B20R90: volatile-source bool reads (orig 47d5d2 mov eax,[esi+0x14]/test eax/setnz [ebp+0x57], edx/[esi+0x18] to [ebp+0x5f], ecx/[esi+0x1c] to [ebp+0x5e], eax/[esi+0x20] to [ebp+0x5d] -- register load+test+setnz all four; plain BoolA41 R81 copy-propagates to cmp dword[esi+off],0 memory form, proven inert for this helper at sibling 0x4798d0 B20R40 in this TU, 1 byte shorter each. Volatile source reads cannot fold to memory cmp, forcing mov reg,[esi+off] + test reg. No decl/frame/EH change, bool slots/order unchanged. Confirm: four mov/test/setnz triples and obj grows up to 4 toward orig 778, funclet 0x4b1690 intact; refute: obj unchanged, R81 already emitted register form, or volatile read order breaks the par4/par9/par10 interleave worse than the cmp form) */
+        b6 = BoolA41(*(volatile int *)&par[6]); // B20R90: edx=[esi+0x18]/test edx/setnz [ebp+0x5f]
+        b7 = BoolA41(*(volatile int *)&par[7]); // B20R90: ecx=[esi+0x1c]/test ecx/setnz [ebp+0x5e]
+        b8 = BoolA41(*(volatile int *)&par[8]); // B20R90: eax=[esi+0x20]/test eax/setnz [ebp+0x5d]
         cell2 = par[9];
         p10 = par[10];
         // Round 11 (b18): direct U16 from params word
@@ -1219,9 +1220,9 @@ done41ef2:;
     }
     params = (int *)color;
     bs.Write((char *)&params, 32, 1);
-    g_004FC438_B41 /* B20R87: int-id send via U16_A41, CNetB41u ushort form dropped (orig 47f21a xor ecx,ecx / 47f21c mov cx,word[edi+4] / push 2 / lea edx,bs / push ecx / mov ecx,g / push edx -- xor+word-load id conversion, the proven U16_A41 shape of 0x4807f5 B20R76 in this TU; ushort-parameter conversion can emit movzx ecx,word[edi+4], 1 byte shorter. Call-form axis only, no decl/frame/scope/EH change. Confirm: 33 c9 66 8b 4f 04 at send and obj grows 1 toward orig 847, funclet 0x4b1690 intact; refute: obj unchanged, conversion already word-form, or funclet lost to TU coupling) */
-        ->Send00493C10(g_004BE96C_B41, &bs,
-                       U16_A41((unsigned short)par[1]), 2);
+    int pid41 = U16_A41((unsigned short)par[1]); /* B20R90: pid41 int claimant before send, twin transplant from sibling 0x47a32f B20R89 in this TU (orig 47f21a xor ecx,ecx / 47f21c mov cx,word[edi+4] conversion BEFORE push 2, then lea edx,bs / push ecx / mov ecx,[g] / push edx / push rpc; R87 U16_A41 inside the arg list evaluates after the type arg in right-to-left order, so push 2 can precede xor/mov cx. Separate pid41 statement forces conversion first and seats ecx, plain short-lived local inside the existing bs block, no frame/EH scope change, bs stays ebp-0xd8. Confirm: 33 c9 66 8b 4f 04 ahead of push 2 and obj moves toward orig 847, funclet 0x4b1690 intact; refute: push order unchanged, pid41 takes a home slot growing the frame, or funclet lost to TU coupling) */
+    g_004FC438_B41
+        ->Send00493C10(g_004BE96C_B41, &bs, pid41, 2);
     return 1;
     } // B20R10: inner bs block close
     } // B20R6: nested guard close
@@ -1271,7 +1272,7 @@ int Func0047F275(void *amx, int *params)
     if (!tdpool) // B20R10: tdpool plain return inside nested guard (orig je far tail; R6 goto tail dtor, obj +15)
         return 0;
     *(unsigned short *)&params = (unsigned short)par[2];
-    Helper00403100(amx, par[3], &addr1);
+    Helper00403100(*(void *volatile *)&amx, *(volatile int *)&par[3], &addr1); // B20R90: volatile par[3]+amx extraction loads (orig 47f2d1 mov eax,[esi+0xc] par[3] before lea edx,[ebp+0x50] addr1 and push edx, cx tdid store interleaved, 47f2dc mov ecx,[ebp+0x78] amx, push eax, push ecx; plain args can fold to push dword ptr [esi+0xc] and push dword ptr [ebp+0x78] memory forms, 1 byte shorter each, or load amx first. Prior doses in this unit were pool and par de-register R76, lenr plain R78, volatile str1 store R81, v1 load order R84, clen pre-inc R85, str2 alloca-test form R87, send U16 R88, by-value Write16 R89 -- never the extraction arg loads; mirror proven volatile-extraction doses in siblings 0x47b370 R85 and 0x4802d5 R50. Confirm: mov eax,[esi+0xc] and mov ecx,[ebp+0x78] with register pushes at both extractions, size moves toward orig 860, funclet 0x4b1690 intact; refute: codegen unchanged, already register form)
     Helper004031D0(addr1, &len1);
     int len1r = len1; // B20R78: plain len1r ebx claimant, inc in place kept
     if (len1r <= 0)
@@ -1289,7 +1290,7 @@ int Func0047F275(void *amx, int *params)
         return 0;
     b1 = (unsigned char)par[4];
     b2 = (unsigned char)par[5];
-    Helper00403100(amx, par[6], &addr2);
+    Helper00403100(*(void *volatile *)&amx, *(volatile int *)&par[6], &addr2); // B20R90: volatile par[6]+amx loads, second extraction (orig 47f368 mov edx,[esi+0x18] par[6], push ecx addr2, b2 store interleaved, 47f36f mov eax,[ebp+0x78] amx, push edx, push eax; same axis as first extraction above)
     Helper004031D0(addr2, &len2);
     int len2r = len2; // B20R78: plain len2r ebx claimant mirroring len1r
     if (len2r <= 0)
@@ -1448,7 +1449,7 @@ done41v:;
     CBitB41 bs;
     // B18R14: revert R13 temp-id-slot/direct Writes
     // (503->483) to by-value temps.
-    Write16B41(&bs, U16_A41((unsigned short)par[1])); // B20R11F: by-value id temp (orig xor ecx,ecx/mov cx,[esi+4], push1/16, lea edx,[ebp+0x54], late store ecx; direct len assignment emits movzx ecx,word [esi+4] 1B short, obj -1)
+    len = U16_A41((unsigned short)par[1]); bs.Write((char *)&len, 16, 1); // B20R90: direct len-slot Write16 (orig 4803e1 xor ecx,ecx, 4803e3 mov cx,word [esi+4], push 1, push 0x10, lea edx,[ebp+0x54] len slot, push edx, EH state store 0, 4803f6 mov [ebp+0x54],ecx late restore store, lea ecx,bs, call -- the by-value temp coalesces into the dead len slot ebp+0x54; the R11F by-value Write16B41 temp need not coalesce there and can take another slot, changing the lea and store target. len is dead after the lenr copy, so overwriting it with the same U16 id value and Writing 16 bits from its address is semantics-identical; direct-slot form proven in sibling B20R85 len4 dose. Prior doses here were guard and id-read form R36 and R50, frame-struct volatile members, lenr and alloca-test form R76 to R85, direct v stores R84, assignment-in-arg v1, v2 and c Writes R88, send pid41 plus volatile g R89 -- never the id Write16 slot target. Confirm: lea edx,[ebp+0x54] with mov [ebp+0x54],ecx after the EH state store, size moves toward orig 506, funclets intact; refute: store sinks before the pushes, lea targets a different slot, or codegen unchanged because the temp already coalesced into len) // B20R11F: by-value id temp (orig xor ecx,ecx/mov cx,[esi+4], push1/16, lea edx,[ebp+0x54], late store ecx; direct len assignment emits movzx ecx,word [esi+4] 1B short, obj -1)
     bs.Write((char *)(int *)&(v1 = v1), 32, 1); /* B20R88: v1/v2/c assignment-in-arg sinks stores after pushes+lea bs; Confirm size->506; refute early */ // B19R11
     bs.Write((char *)(int *)&(v2 = v2), 32, 1); // B20R88: v2 late // B19R11
     Write32B41(&bs, v3); /* B20R57: by-value v3 Write, v1/v2 stay direct volatile (asm 480436 ecx=[ebp+0x50] v3, push 1/0x20, lea edx,[ebp+0x50], 480440 mov [ebp+0x50],ecx restore BEFORE push edx, lea ecx,bs, call -- by-value temp coalescing into v3 slot with late store, unlike v1/v2 at 480404/48041d where restore store lands after lea ecx,bs. Direct volatile self-assign for all three R5/R10 obj 502 vs orig 506) */
@@ -1503,8 +1504,7 @@ int Func004804D0(void *amx, int *params)
     a = 0; // B20R76: xor ebp,ebp zero claimant
     CPlayerPoolB41 *pool;
     if (g_004FC438_B41 && (pool = g_004FC438_B41->m_8) && // B19R11: nested positive guard (orig je far to dtor tail)
-        (unsigned short)par[1] < 1000 &&
-        pool->m_24de4[(unsigned short)par[1]] &&
+        pool->EntryB41((unsigned short)par[1]) && /* B20R90: inline EntryB41 ushort-param guard for player id only, tdid direct form kept (orig 480527 mov ax,word[ebx+4] / cmp ax,0x3e8 / jnc tail / movzx edx,ax / cmp dword[ecx+edx*4+0x24de4],ebp with ecx=pool retained to Method00463D80 call; direct cast-compare plus cast-index reads par[1] twice and integer promotion lets VC7.1 emit movzx eax,word[ebx+4] / cmp eax,1000 dword form, 2 bytes shorter, entry indexed by eax. Prior axes in this unit: a=0 ebp zero claimant R76, int tdid word-cmp R81, player bare block R84, player pid41 R85, volatile v R88, int vehid R89 -- guard entry form for par[1] never dosed; EntryB41 is proven shape of sibling 0x4807f0 R46 in this TU. Semantics identical bound-plus-entry test, par read once, no decl/frame/scope/EH change, bs/gap/v slots untouched. Confirm: 66 8b 43 04 66 3d e8 03 then 0f b7 d0 at guard, size moves toward orig 799, funclets 0x4b1690/0x4b16f0 intact; refute: obj unchanged, dword cmp already word-form, or pool leaves ecx) */
         (unsigned short)(tdid = (unsigned short)par[2]) < 1000 &&
         pool->m_24de4[(unsigned short)tdid]) { // B20R81: word cmp di,0x3e8/jnc + movzx eax,di entry index kept with int tdid
     {
@@ -1640,9 +1640,9 @@ int Func004807F5(void *amx, int *params)
     len = v3; bs.Write((char *)&len, 32, 1); // B20R85: v3 via len slot direct Write
     len = addr; bs.Write((char *)&len, 32, 1); // B20R85: addr via len slot direct Write
     Write8B41(&bs, b); // B19R12: by-value volatile b (orig mov dl,[b] reload+restore own slot; R11 direct lea only)
+    int pid41 = U16_A41((unsigned short)par[1]); /* B20R90: send id via pid41 int claimant statement before send (orig 48098c xor ecx,ecx / 48098e mov cx,word[esi+4] / push 2 / lea edx,bs / push ecx / mov ecx,g / push edx / push rpc -- conversion completes ahead of every push; U16 conversion inside arg list R76 evaluates in right-to-left arg order, so push 2 can precede xor/mov cx and conversion can seat another register. Prior axes: EntryB41 guard R46, volatile v/addr members R48/R49, int-id U16 send form R76, len-slot direct Writes R85, plain v/addr stores R87, volatile GetAddr args R88, plain b/c stores R89 -- send-id claimant statement never dosed in this unit; mirror sibling 0x4802d5 R89 and 0x4804d0 player R85. Plain short-lived local, no decl-order/frame/scope/EH change. Confirm: 33 c9 66 8b 4e 04 ahead of push 2, size moves toward orig 497, funclets 0x4b1690/0x4b16f0 intact; refute: order unchanged, already orig sequence, or pid41 home slot grows frame) */
     g_004FC438_B41 /* B20R76: int-id send via U16_A41, CNetB41u ushort form dropped (asm 48098c xor ecx,ecx / 48098e mov cx,word[esi+4] / push 2 / lea edx,bs / push ecx / mov ecx,g -- xor+word-load id conversion, the proven U16_A41 shape; ushort-parameter conversion can emit movzx ecx,word[esi+4], 3 bytes shorter, obj 492 vs orig 497. Confirm: size grows toward 497 with xor/mov cx at send; refute: size unchanged, conversion already word-form) */
-        ->Send00493C10(g_004B704C_B41, &bs,
-                       U16_A41((unsigned short)par[1]), 2);
+        ->Send00493C10(g_004B704C_B41, &bs, pid41, 2);
     return 1;
     }
     return 0; // B19R10: return-0 tail after nested guard body
@@ -1687,7 +1687,7 @@ int Func004809F5(void *amx, int *params)
     int &len1 = fr41.len1;
     unsigned short &playerid = fr41.playerid; // B20R6: ushort ref
     if (g_004FC438_B41->m_8) { // B19R11: pool test first (orig ecx=pool test je tail, then esi=params xor eax/mov ax store playerid)
-    playerid = (unsigned short)par[1]; // B20R6: word load/store playerid (orig xor eax/mov ax/cmp ax)
+    *(int *)&playerid = (unsigned short)par[1]; /* B20R90: dword-width playerid slot store (orig 480a38 xor eax,eax / 480a3a mov ax,word[esi+4] / 480a3e cmp ax,0x3e8 / 480a42 mov dword[ebp+0x3c],eax / 480a45 jae -- zero-extended value stored as a full dword, pad half zeroed, and 480ce1 mov esi,dword[ebp+0x3c] later reads that dword as the send id; the B20R6 ushort-ref assignment can emit a word store 66 89 45 3c leaving the pad half unwritten, 1 byte longer and wrong store width, and no prior dose pinned the store width at this site. Casting through int pointer keeps the ushort member/ref decl and the cmp ax guard form untouched. Confirm: 89 45 3c dword store after xor eax/mov ax, size holds or shrinks 1 toward orig 894, funclets 0x4b1690/0x4b16f0 intact; refute: word store already absent and bytes unchanged, or the guard cmp widens to eax) */
     if (playerid < 1000 &&
         g_004FC438_B41->m_8->m_24de4[playerid]) { // B19R11: nested id/entry guard
     tdid = (unsigned short)par[2];
@@ -2018,8 +2018,7 @@ body41c:
     if ((count = e->m_4) <= 0) // B20R76: test eax, store count, jle notfound
         goto notfound41c;
     {
-        arr = e->m_8; // B19R9: plain e read (orig ecx=[ecx+8] after jle)
-        register char **pp = arr; // B19R10: register pp (orig edx walking ptr, no pp slot; frame -4)
+        register char **pp = (arr = e->m_8); /* B20R90: arr store value reused as pp initializer (orig 481d1a mov ecx,dword[ecx+8] / 481d1d mov dword[ebp-0x18],ecx arr store / 481d20 mov edx,ecx pp -- one ecx value feeds the slot store and the walking pointer with no arr slot reload; the separate arr assignment plus pp copy from arr lets VC7.1 reload dword[ebp-0x18] into edx, 1 byte longer and wrong bytes vs orig 393. B19R10 register pp and the B20R76 goto rotation never fused this store/copy pair; the assignment-expression initializer is the plausible original decl form. No new decl, frame, scope or EH change, so TU funclet coupling is untouched. Confirm: mov [ebp-0x18],ecx then mov edx,ecx with no arr reload, size holds or shrinks toward 393; refute: reload already absent and bytes unchanged, or pp spills to a home slot) */
         int cntL41c;
         /* B20R76: explicit goto rotation (asm 481d22 jmp 481d27
            over the back-edge reload, 481d24 mov ebx,[ebp-8] str
@@ -2161,7 +2160,7 @@ body41e:;
        test eax to the e->m_4 load with the volatile count
        store sequenced after it, as orig) */
     if ((count = e->m_4) <= 0) // B20R73: test eax, store count, jle
-        return 0;
+        goto tail41e; /* B20R90: count guard to shared early tail (orig 481e9f test eax / 481ea1 mov [ebp-8],eax / 481ea4 7e 8d jle 481e33 backward short to the early xor tail; plain return 0 here lets VC target the nearest merged xor epilogue, the loop-end one at orig 481eef, short forward, same size wrong target bytes, obj 330 vs orig 331. B20R73 dosed test/store order at this guard and B20R81 converted only the found-block jl/jge/jz to goto tail41e, never this count jle; twin 0x481f40 already gotos its tail here. Confirm: 7e xx backward jle to early tail, size holds or moves to 331, funclet 0x4b1690 intact; refute: bytes unchanged (already targets early tail), near-jle grows size, or funclet lost to TU coupling) */
     {
         arr = e->m_8; // B19R9: plain e read (ecx CSE, after guard as orig 481ea6)
         register char **p; // B19R10: register p (no slot, frame -4)
@@ -2276,7 +2275,7 @@ body41f:
     {
     // B20R3: f zero moved above guard
     Helper00403100(amx, *(volatile int *)&params[2], (int *)&params); /* B20R89: volatile params[2] extraction read, mirror twin 0x481df0 B20R87 (orig 481f96 mov ecx,[edx+8] with edx=params live from entry, before 481f99 mov edx,[ebp+8] amx / 481f9c lea eax,[ebp+0xc] cell, push eax/ecx/edx; plain params[2] arg here can fold to push dword[edx+8] memory form, 1 byte shorter, or load amx first. Prior doses here were volatile log-flag R88 and Helper00403350 cell R87, never extraction; obj short of orig 339. Confirm: obj +1 toward 339, extraction bytes 8b 4a 08 8b 55 08 8d 45 0c 50 51 52; refute: unchanged (already mov+push) or funclet 0x4b1690 lost) */
-    Helper004031D0((int)params, &len);
+    Helper004031D0(*(volatile int *)&params, &len); /* B20R90: volatile cell StrLen read, mirror twin 0x481df0 B20R88 and sibling 0x481c60 B20R88 (orig 481fa7 mov ecx,[ebp+0xc] before 481faa lea eax,[ebp-0x14] / push eax / push ecx; plain (int)params arg can fold to push dword ptr [ebp+0xc] memory form, 1 byte shorter, or sink the load after the lea. Prior volatile doses here were GetString cell B20R87, log flag B20R88, extraction params[2] B20R89, never the StrLen cell; obj short of orig 339. Confirm: obj +1 toward 339, StrLen bytes 8b 4d 0c 8d 45 ec 50 51; refute: unchanged (already mov+push in orig order) or funclet 0x4b1690 lost to TU coupling) */
     register char *strr; // B19R10: strr ebx claimant (orig str in ebx)
     register int len1; // B20R79: len1=len+1 esi claimant, mirror 0x481df0 B20R32 (asm 481fbe lea esi,[eax+1], push esi at Helper00403350; len+1 recomputed here merges/shortens)
     if (len > 0 && (*(char *volatile *)&str = strr = (char *)_alloca(len1 = len + 1)) != 0) { // B20R79: volatile str store before jz (asm 481fd2 mov [ebp-8],ebx / 481feb store in fail block, mirror 0x481df0 B20R35)
@@ -2865,10 +2864,7 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
     } else {
         format = 0;
     }
-    if (format)
-        fmtlen = (int)strlen(format);
-    else
-        fmtlen = 0;
+    fmtlen = format ? (int)strlen(format) : 0; /* B20R90: ternary single-assignment fmtlen (asm 483081 mov eax,[ebp-4] format, inline strlen result in eax, 483099 mov [ebp+0x10],eax single fmtlen store, 48309c test eax,eax, 48309e mov [ebp+8],0 count, 4830a5 jz tail; null-format path 4830ba xor eax,eax joins at 48309c with eax as the fmtlen value, no second store site and no fmtlen slot reload for the test. The if/else two-assignment form gives VC7.1 two store sites plus a reloadable slot test. Prior: R88/R89 volatile reads, R87 count store-form, R84 bytes41 variable, R81 reference aliases, R76 plain out, R10 count-slot len; ternary assignment form at this site never dosed. Semantics identical, no decl/frame/EH change. Confirm: one mov [ebp+0x10],eax plus test eax before the count zeroing, size toward orig 744; refute: obj unchanged, or a second fmtlen store/reload appears) */
     count = 0;
     if (fmtlen) {
         int *out = arr; // B20R76: plain out, register dropped (asm lea ebx,[ebp-0x428] arr, ebx walking out; same home-slot hypothesis as rself/rtimer above, frame 0x430 vs orig 0x428)
@@ -3239,8 +3235,10 @@ void CUnk00483320::Wrap(int elapsed)
                 Helper00401C90(p, &local, *(volatile int *)&out); // B20R88: volatile out
             }
         }
-        if (node41->m_10->m_107) // B20R10: timer tail via node (orig [ebp+10] reload)
-            node41->m_10->m_103 = node41->m_10->m_ff;
+        if (node41->m_10->m_107) { // B20R10: timer tail via node (orig [ebp+10] reload)
+            CObjD41 *timer41 = node41->m_10; /* B20R90: scoped timer base local in the repeat branch only (asm 4833ff mov eax,[ebp+0x10] timer, 483402 mov ecx,[eax+0x107] repeat test via eax, then 48340c mov ebp,eax, 48340e mov eax,[ebp+0xff], 483414 mov [ebp+0x103],eax -- the timer base is deliberately moved into ebp, the node register, which is dead on this branch since node m_c is only read in the else branch; a plain field-to-field copy through eax needs no ebp move at all. A named timer local whose lifetime starts after the m_107 test gives the allocator a callee-saved claimant that can take ebp exactly there, while the m_107 test itself stays via node41 per R10. Prior: R87/R89 load forms, R88 volatile arg reads, R85 args inside guard, R84 volatile m_103 test, R81 selfslot, R79 de-registered claimants, R76 out/local lifetimes; scoped timer base in this branch never dosed. Semantics identical, node41 untouched on the else path, no decl/frame/EH change beyond the scoped local. Confirm: mov ebp,eax plus [ebp+0xff] load and [ebp+0x103] store, size toward orig 317; refute: timer41 seats eax with no ebp move, or a home slot grows the frame) */
+            timer41->m_103 = timer41->m_ff;
+        }
         else {
             Method482540(node41->m_10); // B20R10: timer arg via node
             Method4832C0(node41->m_c); // B20R10: node m_c
@@ -3310,7 +3308,7 @@ void CUnk004838C0::Wrap(CPktD41 *pkt)
         vec41.z = m_119.z;
         veh->Method489560((int)m_2d53, &quat, 1000.0f, 0xffff, 1, /* B20R88: int-cast id xor edx/mov dx held; plain movzx. Confirm size->296; refute movzx */
                           vec41); // B20R6: vec via temp
-        { CVecD41 *dst41 = (CVecD41 *)((char *)veh + 0x4c); dst41->x = m_135.x; dst41->y = m_135.y; dst41->z = m_135.z; } // B20R85: field-wise veh+0x4c copy (orig 48397b lea eax,[ebx+0x135], mov ecx,[eax], add esi,0x4c, mov [esi],ecx, mov edx,[eax+4]/[esi+4], mov eax,[eax+8]/[esi+8] -- interleaved x/y/z load-store through base regs; whole-struct assign may batch loads or use a temp)
+        { int x41 = *(int *)&m_135.x; CVecD41 *dst41 = (CVecD41 *)((char *)veh + 0x4c); *(int *)&dst41->x = x41; dst41->y = m_135.y; dst41->z = m_135.z; } // B20R90: int x temp loaded before dst41 addr (orig 48397b lea eax,[ebx+0x135], 483981 mov ecx,[eax] x, 483983 add esi,0x4c, 483986 mov [esi],ecx -- x dword load precedes the veh+0x4c add and its store follows it; B20R85 field-wise copy lets VC7.1 compute add esi,0x4c first or batch the x/y/z loads, and a float temp could sit in x87 instead of ecx. Int pun keeps bit-exact x in a GPR live across the add. Confirm: lea eax,[ebx+0x135]/mov ecx,[eax]/add esi,0x4c/mov [esi],ecx sequence, frame stays 0x40, size toward 296. Refute: add esi still first, x41 spills to a frame slot, or fld/fstp appears // B20R85: field-wise veh+0x4c copy (orig 48397b lea eax,[ebx+0x135], mov ecx,[eax], add esi,0x4c, mov [esi],ecx, mov edx,[eax+4]/[esi+4], mov eax,[eax+8]/[esi+8] -- interleaved x/y/z load-store through base regs; whole-struct assign may batch loads or use a temp)
         // Round 7 (b18): nested sub-check ifs (orig m_4/m_0
         // tests first, each jz to the exit).
         // Round 9 (b18): nested sub-check ifs (orig m_4 test,
@@ -3420,7 +3418,7 @@ unsigned char CUnk004842C0::Wrap(CPkt2D41 *pkt)
     // guard delays ebx/ebp pushes to orig positions.
     {
     unsigned char type = rpkt->m_0; /* B20R76: plain type/net, register keyword dropped on both (asm 4842c0 push ecx self slot / push esi / esi=pkt / guard, only then 4842e2 push ebx, bl=[esi], cmp bl,1, 4842e8 push ebp, ebp=[g], 4842ef push edi -- callee saves are staggered at first use; CI obj 499 vs orig 463 with first byte 55 push ebp, i.e. the register net/type claimants (B19R4/R8, added when obj was near size, before self41 B20R11) now force ebp/ebx allocation in the prologue and defeat save-sinking past the guard. Plain type/net live across the Method calls still enregister bl/ebp; confirm if first bytes become 51 56 and size drops toward 463, refute if push ebp stays first) */
-    CNetD41 *net = g_004FC438_D41; // B20R84: net claimant before self41 (orig push ebx/bl/cmp bl,1 then push ebp/ebp=[g] then push edi at 4842e2-e f; self41 edx claimant declared between type and net may perturb ebp/edi save-sinking order)
+    CNetD41 *net = *(CNetD41 *volatile *)&g_004FC438_D41; // B20R90: volatile g read for net (orig 4842e2 push ebx, 4842e3 mov bl,[esi], 4842e5 cmp bl,1, 4842e8 push ebp, 4842e9 mov ebp,[g], 4842ef push edi, 4842f0 jnz -- ebp load sunk past the m_27 guard and interleaved with the ebx/edi saves; a plain g read is speculatable and can hoist the ebp push/load into the prologue above the guard, the historical 55 push-ebp-first obj. Register net was dropped B20R76, plain net reordered before self41 B20R84, register rpkt added B20R89 -- none pins the load point; a volatile read cannot execute on the guard return path, so it stays at this decl without a register claimant. Confirm: 51 56 prologue, push ebx/bl/cmp bl,1/push ebp/mov ebp,[g]/push edi, size toward 463. Refute: ebp load still hoists, extra g reload at the net tests, or size grows // B20R84: net claimant before self41 (orig push ebx/bl/cmp bl,1 then push ebp/ebp=[g] then push edi at 4842e2-e f; self41 edx claimant declared between type and net may perturb ebp/edi save-sinking order)
     CUnk004842C0 *self41 = this; // B20R11: self41 home edx, reloaded from slot after type blocks (orig mov edx,[esp+0x10] at 4348/4382)
     // Round 9 (b18): sequential type ifs (orig cmp bl,1 jnz
     // to the type-2 test after the type-1 block).
@@ -3540,12 +3538,11 @@ void CUnk00484600::Wrap()
         // B19R9: natural ushort stores did NOT merge (11 word
         // stores, obj +68); explicit dword pair stores
         // eax=0x03e703e7 x5 + last word ax (orig).
-        int *dp41 = (int *)m_2fcf;
-        dp41[0] = 0x03e703e7;
-        dp41[1] = 0x03e703e7;
-        dp41[2] = 0x03e703e7;
-        dp41[3] = 0x03e703e7;
-        dp41[4] = 0x03e703e7;
+        *(int *)&m_2fcf[0] = 0x03e703e7; /* B20R90: direct member-address dword pair stores, no dp41 pointer local (asm 484731 mov eax,0x3e703e7, then five mov dword ptr [esi+0x2fcf..0x2fdf],eax disp32 stores and mov word ptr [esi+0x2fe3],ax, with no lea base register anywhere; the dp41 local is a base claimant that can seat lea reg,[esi+0x2fcf] plus disp8 stores, shorter and wrong-formed. Tried before: B19R9 natural ushort stores did not merge (obj +68), B19R9/B20R10 explicit dp41 pairs plus const word store; direct disp32 member stores were never tried, cf. B20R81 removing the zp claimant for m_307f. Same bytes written, no decl/frame/EH change beyond dropping the dead local. Confirm: no lea before the stores, five [esi+disp32] stores from eax, size toward orig 1008; refute: CSE still materialises a base lea, or size unchanged/grows) */
+        *(int *)&m_2fcf[2] = 0x03e703e7;
+        *(int *)&m_2fcf[4] = 0x03e703e7;
+        *(int *)&m_2fcf[6] = 0x03e703e7;
+        *(int *)&m_2fcf[8] = 0x03e703e7;
         m_2fcf[10] = (unsigned short)0x03e703e7; // B20R10: word store from const eax (orig mov word [esi+0x2fe3],ax; dp41[0] reload obj +23)
     }
     memset((char *)this + 0x155, 0, 0x3e8);
@@ -3669,7 +3666,7 @@ void CUnk00484C20::Wrap()
     --count;
     Write8D41(&bs, 0xd0);
     Write32D41(&bs, count);
-    float dist = g_004FC438_D41->m_7a;
+    float dist = (*(CNetD41 *volatile *)&g_004FC438_D41)->m_7a; /* B20R90: volatile g read at the dist load (asm 484ced mov edx,dword ptr [0x4fc438], 484cf3 fld float ptr [edx+0x7a], 484cf6 mov eax,dword ptr [ebx+0x30d50] highest, cmp eax,ebp, fld st/fmul -- g is loaded in the 8b15 register form into edx, leaving eax free for the highest load immediately after the fld; plain g->m_7a can fold to the a1 mov eax,[g] short form plus fld [eax+0x7a], colliding with the highest eax claimant and forcing a copy or reload around the fld. Tried before: B20R4 highest guard/plain highest slot, B20R81 dist2 computed before the guard; the g-load form at this site was never dosed, cf. B20R87 volatile g receiver at this same function tail. No decl/frame/scope/EH change, dist value identical. Confirm: mov edx,[g] / fld [edx+0x7a] / mov eax,highest sequence, size toward orig 654; refute: g still seats eax, extra copy appears, or size grows) */
     int highest = pool->m_30d50; // B20R4: plain highest slot + guard restored, dist2 inside guard (obj +6, guard-drop inert; orig fld dist mov eax,highest cmp eax,0 fld/fmul store highest slot fstp dist2 jl skip)
     float dist2 = dist * dist; /* B20R81: dist2 computed BEFORE the highest guard (asm 484cf3 fld dist, 484cf6 eax=highest, cmp eax,0, fld st/fmul, i+highest slot stores, fstp dist2 at 484d0a, only then jl skip-loop at 484d10 -- dist2 is unconditional; the inside-guard decl lets obj sink fmul/fstp below the jl and lose the i/highest store interleave) */
     if (highest >= 0) { // B20R4: highest guard
@@ -3764,7 +3761,7 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
                 pool41->Method465D60(id41, i) <= dist)
                 g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, i, 3);
         } while (++i, pp41++, (unsigned short)i != 1000); /* B20R85: comma increments in orig tail order inc esi, add edi,4, cmp si,0x3e8 jnz */
-        (*(CNetD41 *volatile *)&g_004FC438_D41)->Wrap493C10(g_004BE8E0_D41, &bs, m_2d53, 3); /* B20R88: volatile g receiver pins ecx=[g] between pushes; Confirm; refute hoist */
+        (*(CNetD41 *volatile *)&g_004FC438_D41)->Wrap493C10(g_004BE8E0_D41, &bs, (int)m_2d53, 3); /* B20R90: int-cast final id (asm 484faf xor ecx,ecx, 484fb1 mov cx,word[ebp+0x2d53], push 3, lea edx,bs, push ecx, mov ecx,[g], push edx, call 493c10 -- id materialised as a zero-extended int in ecx before the push, not a bare mov cx or movzx; plain ushort arg can emit mov cx only, 2 bytes short, since callee reads low word. Prior R88 volatile g receiver pinned the ecx reload between pushes but left id type plain; R84 id41 was loop-local only. Cast is value-identical after conversion back to the ushort parameter, no decl/frame/scope change. Confirm: xor ecx/mov cx/push ecx/mov ecx,[g] tail and size toward orig 359; refute: movzx ecx,word form, unchanged bytes, or size grows) */ /* B20R88: volatile g receiver pins ecx=[g] between pushes; Confirm; refute hoist */
     } else {
         g_004FC438_D41->Wrap493960(g_004BE8E0_D41, &bs, 0xffff, 3);
     }
@@ -3786,7 +3783,7 @@ void CUnk00485020::Wrap(unsigned char a, unsigned short b) // B19R5: volatile b 
     if (g_004FC438_D41->m_0)
         g_004FC438_D41->m_0->Method46DD10(self->m_2d53, rb, ra); // B20R5: ra arg
     Write16UD41(&bs, self->m_2d53); // B19R9: direct ushort temp gave xor ecx/mov cx + push-2 scheduling (obj +10); Write16U by-value temp (orig mov ax, push 1/0x10, lea temp, dword store)
-    g_004FC438_D41->Wrap493960(g_004BEF50_D41, &bs, self->m_2d53, 2); // B19R7: self home
+    g_004FC438_D41->Wrap493960(g_004BEF50_D41, &bs, (int)self->m_2d53, 2); /* B20R90: int-cast Wrap id (asm 4850c1 mov ecx,[g], 4850c7 xor edx,edx, 4850c9 mov dx,word[esi+0x2d53], push 2, lea eax,bs, push edx, push eax, push fmt, call 493960 -- id built as zero-extended int in edx; plain ushort arg can emit bare mov dx, 2 bytes short, or movzx edx,word. Prior B19R7 self home only, no dose touched this id type; R87/R89 were name ternaries and pool sharing. Cast converts back to ushort parameter unchanged, no decl/frame/scope change. Confirm: xor edx/mov dx,[esi+0x2d53]/push edx sequence, size toward orig 432; refute: movzx or bare mov dx remains, unchanged, or size grows) */ // B19R7: self home
     if (g_004FC43C_D41 && g_004FC43C_D41->GetIntVariable(g_004BE8B0_D41)) {
         // B20R10F: no pool local, inline g->m_8 GetName CSE (orig ecx=g, edx=pool in else, ecx=pool in if-branch, no pool slot; pool41 local obj -1)
         unsigned short selfid41 = self->m_2d53; /* B20R51: self id hoisted before rb branch (asm 485102 cmp bp,0xffff, 485107 mov ax,word[esi+0x2d53], 485114 jnz else, cmp ax,0x3e8 in BOTH branches at 485116/485150 -- one ax load shared; GetName(self->m_2d53) inside each branch duplicates the 7-byte mov ax load, obj 442 vs orig 432) */

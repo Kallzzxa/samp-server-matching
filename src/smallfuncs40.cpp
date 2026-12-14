@@ -304,7 +304,7 @@ void CUnk00466880::Wrap(int to)
                 /* B20R74: name via flat pointer arithmetic. Asm: orig imul esi,esi,0x19 / lea esi,[esi+ebx+0x26d24] (i movzx in ESI scaled by 25, this=EBX base); row decay m_26d24[i] lets compiler form row pointer differently. (char*)m_26d24 + i*25 mirrors imul+lea. */
                 /* B20R75: register name. Asm: orig imul esi,esi,0x19 / lea esi,[esi+ebx+0x26d24], name=ESI preserved across strlen loop and three Write calls for push esi Write2; plain name R74 flat-arithmetic form may seat name in a caller-saved reg / spill. Register hint pins ESI seat. */
                 /* B20R77: plain name, plain len (R76) kept. Asm: orig imul esi,esi,0x19 / lea esi,[esi+ebx+0x26d24] name=ESI reusing the dead i-index register, len=EBX reusing dead this, v=EDI reusing pool, i=EBP. Obj +6 in every hinted combination: plain name+register len (R74), register name+register len (R75), register name+plain len (R76, still in pool); flat-arithmetic name with NO register hint on name or len is untried (pre-R74 plain/plain used row-decay m_26d24[i]). Either hint apparently claims a distinct callee-saved seat and forces the extra spill/reload pair; with no hints the allocator is free to reuse ESI/EBX/EDI as orig. Confirm: obj 417->411; refute: still +6 or name/len slots. */
-                register char *name = (char *)m_26d24 + i * 25; /* R83: triple register v/name/len, see len */
+                register char *name = (char *)this + i * 25 + 0x26d24; /* B20R90: name formed from explicit this base plus scaled i plus member offset. Asm: orig imul esi,esi,0x19 then lea esi,[esi+ebx+0x26d24] -- this=EBX is the lea base, i-index=ESI scaled in place, 0x26d24 is a pure displacement, no separate row-base lea; this then dies and EBX reseats as len. The decay form (char*)m_26d24 + i*25 (kept since R74 through every register-hint rotation R75-R89, obj stuck +6 vs orig 411) lets the compiler materialize the member base as its own value competing for a seat; row decay m_26d24[i] was the pre-R74 form. Explicit this+i*25+offset mirrors the lea operand structure and ties name formation to the EBX this seat. Confirm: imul esi,0x19 / lea esi,[esi+ebx+0x26d24] with no extra base lea or spill, obj 417->411; refute: still +6 or name/this seats rotate. */
                 // B18R14: int len (orig len=EBX full
                 // strlen, byte store bl, movzx eax,bl for
                 // Write2; unsigned-char len B18R8 forced
@@ -1415,8 +1415,7 @@ void CUnk00468540::Process()
                     } else {
                         szTmp[0] = 0;
                     }
-                    iContentLen = Helper0049F7F0_40b(szTmp);
-                    if (iContentLen > 0x100000) {
+                    if ((iContentLen = Helper0049F7F0_40b(szTmp)) > 0x100000) { /* B20R90: atoi assignment inside the bound test. Asm: orig call atoi / cmp eax,0x100000 / mov [esp+0x18],eax / jg fail -- the result is compared in EAX before the iContentLen slot store is committed, and the slot is only reloaded later at the check_len compare (mov eax,[esp+0x18]). The separate assignment statement (kept through R83 memcpy-dst, R84 flag-store, R85-R88 register/plain rotations and R89 m_721f store position, obj ~865 vs orig 863) lets the scheduler commit the slot store ahead of the cmp. Assignment-in-condition at this site is untried (R78 used the form at the realloc test, different statement). Confirm: cmp eax,0x100000 before mov [esp+0x18],eax, size toward 863; refute: store still ahead of cmp (inert) or size unchanged. */
                         Method00468360();
                         m_4 = 5;
                         return;
@@ -1684,10 +1683,38 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
            mov edi,eax, size 1148. Refute: x2 load sinks
            into the s0 chain, w[i-15] reloads for x15,
            or size grows. */
-        register unsigned int s40b =
-            ROTR40B(*(volatile unsigned int *)&w[i - 15], 18);
-        x2 = *(volatile unsigned int *)&w[i - 2];
-        x15 = w[i - 15];
+        /* B20R90: w[i-15]/w[i-2] bound through plain
+           reference aliases declared in orig load order,
+           volatile reads dropped. Asm: orig
+           lea edx,[esp+ecx*4+0x1c] p=&w[i-2], then
+           mov eax,[edx-0x34] w[i-15] FIRST, mov ecx,[edx]
+           w[i-2], mov edi,eax (s0 seated EDI). Every
+           direct-index shape R77-R89 emitted the x2 load
+           first: plain x15/x2 locals (R77-R82), x2 deferred
+           after s0 (R83) or mid-s0-chain (R86), adjacent
+           volatile decls (R87), comma-sequenced volatile
+           reads (R88), and the R89 volatile seed of s40b
+           itself -- volatile sequencing and statement order
+           both failed to hold the x15 load in the first
+           slot. Reference aliases are untried for w elements
+           (only ctx aliases were dosed, in Func00469670):
+           each alias initialization is an address DAG node
+           (r15 = edx-0x34, r2 = edx) the loads hang off, so
+           declaring r15 before r2 gives the scheduler an
+           address-computation order to follow instead of two
+           free-standing load statements it swaps, while the
+           plain (non-volatile) alias lets the seed load CSE
+           into x15 exactly as orig reuses EAX. Confirm:
+           mov eax,[edx-0x34] before mov ecx,[edx], then
+           mov edi,eax, lea disp 0x1c, size 1148. Refute:
+           loads still swapped, alias addresses materialize
+           as extra lea/mov (size grows), or w[i-15] reloads
+           for x15. */
+        unsigned int &r15_40b = w[i - 15];
+        unsigned int &r2_40b = w[i - 2];
+        register unsigned int s40b = ROTR40B(r15_40b, 18);
+        x2 = r2_40b;
+        x15 = r15_40b;
         /* B20R78: s40b as compound-assignment accumulator.
            Asm: orig lea edx,[esp+ecx*4+0x1c] (w base
            esp+0x24), mov eax,[edx-0x34] w[i-15],
@@ -2173,7 +2200,28 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
            sub/shl ecx shift computation, size 298.
            Refute: inert at 299, lea materializes the
            address, or cmp sinks below the store. */
-        out[27 + ++j] = (unsigned char)(c40b.m_4c[7] >> sh40b);
+        /* B20R90: post-increment in the last store index
+           (28 + j++), sh40b named local (R88) kept. Asm:
+           orig mov edx,[esi+0x68]/shr edx,cl/inc eax/
+           cmp eax,4/mov [edi+eax+0x1b],dl/jc head -- inc/cmp
+           between the m_4c[6] and m_4c[7] stores, last disp
+           0x1b off the incremented j, obj 299 vs orig 298.
+           Explicit ++j statement before the store (R84,
+           kept R88) and pre-increment inside the index
+           27 + ++j (R89) both left obj at 299: in both forms
+           the incremented j is the address addend, so the
+           inc is a free node the scheduler can duplicate or
+           sink around the store/cmp. Post-increment makes
+           the address depend on the OLD j (28 + j_old =
+           27 + j_new) while the inc itself only feeds the
+           while cmp, so folding the disp to 0x1b forces the
+           single inc eax ahead of the store into the orig
+           inc/cmp/store slot. Confirm: inc eax/cmp eax,4
+           before mov [edi+eax+0x1b],dl, single sub/shl ecx
+           shift computation, size 298. Refute: inert at 299,
+           disp stays 0x1c with inc below the store, or cmp
+           sinks below the store. */
+        out[28 + j++] = (unsigned char)(c40b.m_4c[7] >> sh40b);
     } while (j < 4);
 }
 
@@ -3023,18 +3071,20 @@ int Func0046D680(char *out, int size, int *fmt,
             // width=EBX, push ebx at b/f/s/q/x/d calls,
             // slot -0x10 only the */numeric spill;
             // frame member reloads the slot per call).
+            /* B20R90: flag char loaded before the zeropad/width/prec slot stores, carried in fc across iterations. Asm: orig mov al,[ecx+4]/add ecx,4/test al at 0x46d6c7, then zeropad/width/prec stores 0x46d6d8-0x46d6de, then cmp al,0x30 flag chain with tail mov al,[ecx+4] reload -- AL is loaded before the stores and carried, never reloaded after them. Source loads fc inside the loop after the three slot stores (R81 shape, kept through head-zero-seat R85/R86, shared trail R87, shared dec R88, star-width split R89), so the stores may alias the fmt cell and force a reload plus a different AL seat. Hoisting the load above the stores and carrying fc mirrors orig live range. Confirm: single mov al load before zeropad store, cmp al chain, size drops toward orig 1010; refute: unchanged (loads already CSEd into AL) or grows. */
+            char fc = (char)*fmt;
             frame40c.zeropad = width40c;
             frame40c.width = width40c;
             frame40c.prec = -1;
             /* B20R81: flag loop in orig single-load AL-carry shape. Asm: orig cmp al,0x30/jz set-zeropad, cmp al,0x2d/jnz exit, then mov al,[ecx+4]/add ecx,4/test al/jnz back to the cmp -- one load per flag char, AL carried across iterations, NUL test at the tail. The while form reloads (char)*fmt up to three times per iteration and the frame40c.zeropad=1 slot store may alias *fmt, forcing a reload after the store. Caching the char in fc and testing the next char at the tail mirrors the orig block structure. Confirm: cmp al chain with single mov al,[ecx+4] tail load, size drops toward 1010; refute: unchanged (compiler already CSEd the loads into AL) or grows. */
             for (;;) {
-                char fc = (char)*fmt;
                 if (fc == '0')
                     frame40c.zeropad = 1;
                 else if (fc != '-')
                     break;
                 fmt++;
-                if (!(char)*fmt)
+                fc = (char)*fmt;
+                if (!fc)
                     break;
             }
             if ((char)*fmt == '*') {
@@ -3457,8 +3507,9 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
         /* B20R41: plain s in inner body helper. Asm: orig vec loads eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi at +0x11; obj 326 vs 324 push edi at +0x8 ahead of loads (R40 plain int id inert). Register s kept since R24 through body-helper shape; dropping inner hint may sink EDI save below vec loads. */
         /* B20R47: volatile s in inner body helper. Asm: orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi, all s field loads plain movs in that sequence; obj 325 vs 324 vy second despite volatile-cast loads x/y/z R46. Volatile pointee makes every s access sequenced (encodings unchanged), untried axis. */
         /* B20R88: plain s in inner body helper, volatile pointee dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y then push edi, every s field load a plain mov with no sequencing between the vec loads and the create/door arg loads; obj 325 vs 324 vy load second at +0xc. Volatile s (R47, inert then) has been kept through the ref-helper, comma-copy R84, param-rotate R86 and all-plain-temps R87 shapes: the volatile pointee sequences every s access -- vec ref derefs plus m_4/m_14/m_18/m_1c create-arg loads -- into one DAG chain, which can pin the vy load second. Plain inner s was only tried at R41 in the register-s era, pre-comma/pre-rotate. Confirm: prefix x,z,y loads + push edi, size 324; refute: vy still second/325 (volatile s was inert). */
+        /* B20R90: dead amx parameter dropped from inner body helper. Asm: orig never loads amx -- s alone is loaded mov esi,[esp+0x18] after sub esp,0xc/push esi, then vec loads mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y and push edi; obj 325 vs 324 vy load second through comma-copy R84, param-rotate R86, all-plain temps R87, plain inner s R88 and plain int id R89. The body helper has carried the unused amx as first parameter since R33 through every temp/volatile/ref/store axis; as first symbol of the inline instance it can claim the first DAG/allocation seat ahead of s and the vec temps, letting vy issue second. Outer signature and mangling unchanged. Confirm: prefix x,z,y loads + push edi, size 324; refute: vy still second/325 (dead param was already eliminated inertly). */
         static __forceinline unsigned short Go(
-            void *amx, CObjArg40c *s)
+            CObjArg40c *s)
         {
     // B18R3: vec declared before id (orig vec at
     // esp+0, id=EDI, movzx eax,di at return).
@@ -3881,7 +3932,7 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     return (unsigned short)id;
         }
     };
-    return Body40c::Go(amx, s);
+    return Body40c::Go(s);
 }
 
 // ---- 0x004701c0 (create object, param timeout, attach if big) ----
@@ -4322,7 +4373,8 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
                                             (m4_40d = s->m_1c, m4_40d), -1);
     }
     if (s->m_4 == 0x219) { /* R81: m_1c via dead m4_40d temp in first 0x239 call too (R78-R80 did the three 0x23a calls; orig mov+push m_1c, obj 395 vs 396 push-mem coalesce) */
-        g_004FC438_40c->m_c->Method00467530(0x239, (int)&vec, s->m_14, s->m_18,
+        /* B20R90: m_18 via dead m18_40d temp in first 0x239 call (orig mov eax,[esi+0x18]/push eax at 0x4702d4/0x4702e3; obj 395 vs 396 one short, m_1c all six door calls R78-R83 and m_18/m_14 all three 0x23a calls R84-R89 inert, so the remaining plain push-mem coalesce candidates are the m_14/m_18 args of the 0x239 calls; assignment to the dead register temp forces load+push +1, inert if already load+push. Confirm size 396; refute still 395) */
+        g_004FC438_40c->m_c->Method00467530(0x239, (int)&vec, s->m_14, (m18_40d = s->m_18, m18_40d),
                                             (m4_40d = s->m_1c, m4_40d), -1);
         /* B20R82: m_1c via dead m4_40d temp in second 0x239 call too. Asm: orig mov ecx,[esi+0x1c]/push ecx; obj 395 vs 396 one short, R78-R81 dosed first four door calls inert. Assignment forces load+push over push-mem coalesce. Confirm: size 396; refute: still 395 or 397. */
         g_004FC438_40c->m_c->Method00467530(0x239, (int)&vec, s->m_14, s->m_18,
@@ -4430,8 +4482,9 @@ int Func00474420(void *amx, int *params) /* R83: plain amx, register hint droppe
         int count;
         int addr;
         CUnk0046F910 *target;
-    } frame40c;
-    int big40c[0x100];
+    };
+    int big40c[0x100]; /* B20R90: big40c declared before the frame40c instance (orig sub esp,0x440 exactly = big[0x100] at ebp-0x440 plus 16 scalar slots ebp-0x40..-0x4, addrPtr=EBX lea ebx,[ebp-0x440] never home-stored; obj 959 vs 935 frame 0x444 through plain params/amx/str/c/addrPtr R82-R86, memcpy sizeof R87, const str R88 and const c R89, no register hints left. Big-after-frame-struct is the B21 shape and big-inside-struct gave sub 0x444; big-declared-first with the frame struct was never tried -- reverse-order local allocation may seat big at the frame base with the scalar struct directly above it, dropping the extra slot. Confirm: frame 0x440/size drops toward 935; refute: frame stays 0x444 or scalar disps rotate) */
+    Frame40c frame40c;
 #define target frame40c.target
 #define addr frame40c.addr
 #define count frame40c.count
@@ -5200,8 +5253,9 @@ int countReg40d; /* R80 plain */
     // esi=count, load big[esi-1] / dec esi / call /
     // test esi, slot never rewritten; slot decrement
     // form stored count back every iteration).
+    /* B20R90: tail post-decrement index. Asm: orig tail test esi,esi / jz exit, then mov eax,[ebp+esi*4-0x434] (big[count-1] loaded with count still in ESI) / dec esi / push eax / call 0x4031b0 / test esi,esi / jnz -- the load precedes the decrement, count never stored to a slot, frame sub esp,0x430; obj 828 vs 827 frame 0x434 one spill home through plain/register/alias countReg, formatLen, iReg, c and str doses R43-R89 plus name/format ternary fetches R88/R89. The pre-decrement index form (kept since B18R10 made count a register local) forces dec-before-address-calc, the reverse of orig order, and was never varied; post-decrement mirrors orig load-then-dec exactly with identical semantics. Confirm: tail emits load-then-dec with scaled index, size 827 / frame 0x430; refute: tail sequence or frame unchanged, or size grows. */
     while (countReg40d) {
-        Helper40d_004031B0(amx, big40d[--countReg40d]);
+        Helper40d_004031B0(amx, big40d[countReg40d-- - 1]);
     }
     return retval;
 }
@@ -5370,14 +5424,10 @@ int Func00474E80_40d(void *amx, int *params) /* R83 plain outer params, inner Bo
     register char *str2;
     Helper40d_00403100(amx, params[5], &frame40d.cell2);
     Helper40d_004031D0(frame40d.cell2, &frame40d.len2);
-    if (frame40d.len2 > 0) {
-        str2 = (char *)_alloca(frame40d.len2 + 1);
-        if (str2) {
-            Helper40d_00403350(str2, frame40d.cell2, 0, frame40d.len2 + 1);
-        } else {
-            /* B20R76: twin of str1 above -- alloca-null str2 also empty string. Asm: orig len2<=0 jle 0x474f68 and alloca-null jz 0x474f68 both reach mov ebx,0x4fc400; no xor ebx,ebx anywhere. Current str2=0 adds the separate zeroing orig lacks. */
-            str2 = g_004FC400_40d;
-        }
+    /* B20R90: single ternary str2 fetch, one empty arm. Asm: orig len2 test jle 0x474f68 and alloca-null test ebx,ebx / jz 0x474f68 both reach the single mov ebx,0x4fc400 join, copy call on fallthrough only, str2=EBX, frame sub esp,0x28; obj 513 vs 507. Nested if/else with two empty-string arms (both-empty corrected R76) kept through register str2 R74, strlen-store drop R77, tc split R78, pool-test placement R79, Body40d helper R82, plain head hints R83-R85, register playerPool R86, named a40d R87 and plain tc40d/a40d R88/R89; ternary one-arm fetch untried for str2 here (axis used at 0x4747d0 name/format R88/R89) and may collapse the duplicate empty load accounting for the +6. Confirm: single mov ebx,0x4fc400 join, size toward 507, frame 0x28; refute: duplicate empty load remains or size unchanged/grows. */
+    str2 = frame40d.len2 > 0 ? (char *)_alloca(frame40d.len2 + 1) : 0;
+    if (str2) {
+        Helper40d_00403350(str2, frame40d.cell2, 0, frame40d.len2 + 1);
     } else {
         str2 = g_004FC400_40d;
     }
@@ -5944,7 +5994,24 @@ int Func00477ED0_40d(void *amx, int *params)
        ebx before mov ebx,amx, dropping +5. Confirm:
        579, push ebx at +0x9, lea esi,[eax+1] twice;
        refute: still 584 or frame >0x310. */
-    char *str2 =
+    /* B20R90: register str2 alongside register sz40d.
+       Asm: orig push ebx at +0x9 / mov ebx,[ebp+8] /
+       push esi / push edi / mov edi,[ebp+0xc], params
+       in EDI then str2 inherits EDI (mov edi,esp at
+       0x477f6e, xor edi,edi fallback 0x477f86), sz in
+       ESI at both fetches; obj 584 vs 579, amx mov
+       ahead of push ebx. Register str2 was dropped
+       B20R80, before plain outer amx R82, plain
+       params[1] R83, wrapper removal R84, ternary
+       str2/str1 R85/R86, named sz R87, sz reuse R88
+       and register sz R89; the hinted str2+sz pair
+       (EDI and ESI seats) in this plain-amx/params,
+       no-wrapper shape is untried and may reseat
+       push ebx before mov ebx,amx, dropping +5.
+       Confirm: 579, push ebx at +0x9, str2=EDI,
+       sz=ESI; refute: still 584, or str2 takes a
+       frame slot (frame > 0x310). */
+    register char *str2 =
         frame40d.len2 > 0 ? (char *)_alloca(sz40d = frame40d.len2 + 1) : 0;
     if (str2) {
         Helper40d_00403350(str2, frame40d.cell2, 0, sz40d);
@@ -6446,8 +6513,26 @@ int Func004784B0_40d(register void *amx, int *params) /* B20R80: plain params pa
                str3 at 0x4793f0 is untried here. Confirm:
                303 with single fallback join; refute:
                still 302 or >303. */
+            /* B20R90: str2 fetch size reuses register
+               sz40d from the str1 fetch. Asm: orig
+               lea edi,[eax+1] at 0x478584, mov
+               eax,edi for alloca, push edi as copy
+               size at 0x47859d -- the str2 size is a
+               named callee-saved EDI range (amx dead,
+               str1=EBX, str2=ESI); obj 302 vs 303.
+               R87 named sz40d for str1 only, str2
+               still recomputes len+1 at the alloca
+               and copy sites; assigning sz40d in the
+               ternary arm (dead after first copy,
+               overwritten only when len > 0, copy
+               runs only on that arm) lets the copy
+               len+1 CSE onto the seated size register.
+               Confirm: 303 with lea edi,[eax+1] and
+               push edi at the second copy; refute:
+               still 302 (size already seated) or
+               >303. */
             register char *str2 =
-                len > 0 ? (char *)_alloca(len + 1) : 0;
+                len > 0 ? (char *)_alloca(sz40d = len + 1) : 0;
             if (str2) {
                 /* B20R89: cell through a born-at-call
                    volatile-load register temp at the
@@ -6862,7 +6947,7 @@ int Func004793F0_40d(void *amx, register int *params)
            fetch. Pinning it in the ternary shape may
            restore the missing byte. */
         Helper40d_00403100(amx, *(volatile int *)&params[4], &cell); /* R86: volatile params[4] read; orig mov eax,[esi+0x10]/push eax load-then-push at second fetch, obj 382 vs 383 with params[3] already volatile (R83) -- plain params[4] can fold into push dword[esi+0x10] 1B short, volatile load cannot. Confirm: 383; refute: inert or grows */
-        Helper40d_004031D0(cell, &len);
+        Helper40d_004031D0(*(volatile int *)&cell, &len); /* B20R90: volatile cell load at second 004031D0 site. Asm: orig mov edx,[ebp-4]/lea ecx,[ebp-0x10]/push ecx/push edx at 0x479481-0x479489, load-then-push for cell exactly as at the first site; obj 382 vs orig 383 after volatile params[3]/[4]/[5] (R83/R86/R87), volatile tail temps (R39/R81/R82), volatile str1 slot (R88) and volatile cell at the first 004031D0 site only (R89) -- the second and third cell args stayed plain, so this one can still fold into push dword ptr [ebp-4] one byte short. Volatile load cannot fold. Confirm: 383 with mov edx,[ebp-4]/push edx at the second fetch; refute: inert (fold is at the third site or elsewhere) or grows. */
         /* R77: register str2 born at its assignment, mirroring str3 below. Asm: orig amx=EBX through the second fetch (push ebx), str2 is born only after the len test -- mov ebx,esp for the alloca, xor ebx,ebx at the fallback join, push ebx at the tail; no str2 claimant exists during the fetch calls. The separate register declaration ahead of the fetch (R75, kept through plain inner amx R76) coincided with obj 382->399 vs orig 383: a register claimant declared before Helper40d_00403100/004031D0 competes with amx for EBX across both calls, forcing extra callee-saved seating/spills. Born-at-assignment register str2 in the ternary shape is untried (str3 already has this form); it lets amx hold EBX through the fetch and str2 take EBX at birth, as orig. Confirm: size drops from the R75/R76 shape toward 383 with push ebx in the second fetch and xor ebx,ebx only at the str2 fallback; refute: size unchanged (declaration point inert) or grows. */
         register char *str2 = len > 0 ? (char *)_alloca(len + 1) : 0;
         if (str2)

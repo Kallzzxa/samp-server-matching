@@ -711,7 +711,7 @@ static __forceinline void __fastcall CallIf00465EA0(
 struct CUnk00465EA0 {
     char _pad[0x24de4];
     void *m_pp[1000];
-    CElem00465EA0 *m_pp2[1000];
+    CElem00465EA0 * volatile m_pp2[1000]; /* B20R90: volatile-qualified m_pp2 element (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig single load ecx=m_pp2[i] at 0x465ec8 overwriting dead ECX m_pp test, test ecx,ecx, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no reload and no mov). Volatile was only ever tried on the e local/parameter (inert), never on the pool slot itself; plain m_pp2[i] is a rematerialisable load whose value homes in EAX (R75 even saw anonymous reloads), while a volatile slot must materialise exactly once into a pinned value whose sole consumers are the null test, flag base and Helper this, both ECX, so the load may overwrite dead ECX and free EAX for movzx eax,si, deleting mov ecx,eax (-2). Confirm: obj 93, mov ecx,eax gone, single ECX load; refute: obj stays 95 with e=EAX. Layout, offsets and semantics unchanged (one read per iteration, as orig). */
     char _pad3[0x30d50 - 0x25d84 - 4000];
     int m_highest;
     // B20R10F: inline pool getter (see Wrap).
@@ -1863,8 +1863,8 @@ void __stdcall Func00463F80(int id)
                current pid/for/fidx/dummy combo may keep
                e in EAX, fidx in ECX, materialising mov
                ecx,eax (+2). */
-            if ((unsigned short)i < 1000 && /* B20R84: named p claimant removed, direct m_pp test under current register-pid/for/fidx/void*-e/e-first-dummy shape (orig ecx=m_pp[i] test overwriting dead index, eax=m_pp2[i], movzx ecx,bx, dl flag, push ebx, mov ecx,eax; obj 95 vs 97 e=ECX no mov; p assignment is a typed claimant never used after test, direct test as in matched twin 0x463ff0 leaves ECX for fidx movzx and e in EAX load home, materialising mov ecx,eax +2) */
-                pool->m_pp[(unsigned short)i]) {
+            if ((unsigned short)i < 1000) {
+                void *e = pool->m_pp2[(unsigned short)i]; /* B20R90: e load born BEFORE the m_pp test, test folded into the e guard below (obj 95 vs orig 97, e=ECX, movzx edx,bx, al flag, no mov; orig ecx=m_pp[i] test at 0x463f9f, eax=m_pp2[i] at 0x463faa overwriting dead index, cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax, call). Every prior dose -- typed/void-ptr/int/const/register e, Get return, guard and nested shapes, flag/call dummies incl fastcall R87 and pid-direct R89 -- born e only after the m_pp test value was dead, so the allocator reuses that dead ECX test register for e's thiscall claim and deletes the mov. Born here, e's live range overlaps the m_pp test value, forcing distinct registers: test in ECX, e in its EAX load home, scheduler free to still emit orig load order, movzx reusing ECX, dl flag, mov ecx,eax materialised (+2). In-bounds plain array read, call still gated by m_pp and e below, semantics unchanged. Confirm: obj 97 with ecx=m_pp test, eax=m_pp2, movzx ecx,bx, dl flag, push ebx, mov ecx,eax. Refute: obj stays 95 with e=ECX, or e load emitted before the m_pp test changing byte order. */
                 /* B20R51: const dropped from e under the
                    R50 idx-reuse shape (obj 95 vs orig 97,
                    e=ECX, no mov; orig eax=m_pp2[i]
@@ -1911,7 +1911,7 @@ void __stdcall Func00463F80(int id)
                    word; Helper still receives full pid.
                    Refuted if obj stays 95 or cmp widens. */
                 /* B20R89: fidx pre-materialisation dropped, pid passed straight to the fastcall Flag dummy below (obj 95 vs orig 97, e=ECX, no mov; orig eax=m_pp2[i] overwriting dead index, cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax, call). R87 fastcall dummy and R88 const fidx both kept fidx born before the e load, letting the allocator seat fidx in EDX and e in ECX; with pid as dummy arg1 the movzx index is born inside the dummy expansion as the ECX claimant, arg2 e conflicts with flag-byte DL and falls back to its EAX load home, so the direct Helper thiscall materialises mov ecx,eax (+2). */ /* B20R88: const fidx (obj 95 vs orig 97, e=ECX, no mov; orig eax=m_pp2[i] overwriting dead index, cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax, call). Register/uint/ushort fidx and const/void-ptr/typed e all inert; a const fidx born before the e load is a distinct enregister-priority claimant for the ECX movzx seat (also Flag dummy arg1), leaving e in its EAX load home so the direct Helper thiscall materialises mov ecx,eax (+2). */
-                void *e = pool->m_pp2[(unsigned short)i]; /* R86: subscript m_pp2 load (raw-offset R80) under register-pid/for/fidx/split-Flag shape; orig eax=[edi+eax*4+0x25d84] overwriting dead index, movzx ecx,bx, dl flag, push ebx, mov ecx,eax -- subscript is the twin 0x463ff0 load form, raw arithmetic seats e=ECX */
+                if (pool->m_pp[(unsigned short)i] && e) {
                 /* R75W25: bound+flag+call via existing
                    Call00463F80(int e,int id,int id2)
                    register-arg dummy under current
@@ -1927,7 +1927,6 @@ void __stdcall Func00463F80(int id)
                    pid ECX movzx index, arg3 stack
                    push = orig Helper push, body
                    materialises mov ecx,eax (+2). */
-                if (e) {
                     if (Flag00463F80(pid, (CElem00463F80 *)e)) { /* R85W29: split flag-test dummy + direct Helper call in caller, replacing bound+flag+Helper Call dummy (obj 95 vs orig 97, e=ECX no mov; orig eax=m_pp2[i], cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax, call). Flag dummy (id,volatile e) register-arg seats id ECX movzx / e EAX flag base, then direct thiscall Helper in caller materialises mov ecx,eax (+2); split-call form never tried under register-pid/for/fidx/void*-e shape. */
                         ((CElem00463F80 *)e)->Helper(pid);
                     }

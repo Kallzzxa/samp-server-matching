@@ -646,7 +646,38 @@ double GetElapsedTime()
            tail node tried, so the init continuation should
            emit in full instead of cross-jumping (+8).
            Body/values/order unchanged. */
-        __forceinline double __fastcall operator()(double cur) volatile
+        /* B20R90: volatile by-value cur parameter
+           (R88 thiscall functor and R89 fastcall functor
+           both merged init/steady x87 tails, obj 264 vs
+           orig 272; volatile member t, volatile ctor,
+           conversion and operator= accesses, volatile
+           static object, volatile this and volatile
+           cur_sec load all tried, but the tail call
+           argument itself was never volatile-qualified).
+           Orig duplicates the tail in full: init
+           fld st0 / fld st1 / fsubrp / fxch /
+           fstp prev_time at 0x492240 and steady
+           fld prev_time / fld st1 / fsubrp / fxch /
+           fstp prev_time at 0x49225a, i.e. cur is
+           materialised again via fld st1 under prev
+           and kept live under the result for the fxch
+           store on both guard paths. A volatile
+           parameter is a distinct object whose two
+           reads (the prev_time store and the
+           subtraction) are observable accesses, so cur
+           cannot coalesce with prev or result across
+           the static-init guard; the post-guard call
+           continuation should emit in full on both
+           paths instead of cross-jumping into one
+           store-then-reload tail (+8 to 272). CI
+           confirms if obj reaches 272 with both
+           duplicated tails; inert 264 refutes it
+           (volatile parameter homed and coalesced
+           anyway), and a frame-slot fld reload form
+           or size over 272 refutes it as a spill.
+           Same values and order; perf branch and TU
+           mates untouched. */
+        __forceinline double __fastcall operator()(volatile double cur) volatile
         {
             double prev = const_cast<const volatile double&>(t);
             const_cast<volatile double&>(t) = cur;

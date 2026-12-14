@@ -309,7 +309,7 @@ int Func0047EDF0(void *amx, register int * const params) /* B20R87: const-qualif
        re-check (R33 form, 293 config); plain pool
        (transient eax, no retained claimant) is the
        untried -1 axis on top of R73/R74. */
-    CPlayerPoolW59 * const pool = net->m_8; /* B20R84 const pool: orig mov edx,[esp+8]/mov ecx,[g] before SEH pushes/mov eax,[ecx+8] pool transient eax, ecx=net retained to [ecx+0x14]; obj sinks ecx=[g] past SEH pushes (+0xa). Register pool dropped R76, plain pool since; const write-once pool claimant untried, heads net->pool chain in prologue gap */
+    register CPlayerPoolW59 * const pool = net->m_8; /* B20R90: register+const pool. Orig mov edx,[esp+8] params 0x47edf6, mov ecx,[g] net 0x47edfa, both before SEH pushes 0x47ee00, mov eax,[ecx+8] pool 0x47ee0f transient eax, ecx=net retained to mov eax,[ecx+0x14] 0x47ee44. Tried register pool alone dropped R76, plain pool, const-only pool since R84, Send-through-net R85, register-const net R86, const-register params R87, explicit objectid check R88/R89; register+const pool never combined. Write-once eax claimant second link net-to-pool chain should pull mov ecx,[g] into prologue gap ahead of SEH pushes instead of sinking past. Same value/checks/order, top-level register/const unmangled. Confirm: 8b542408 8b0d38c44f00 before 6aff at +0x6 size 292; refute: ecx load after SEH or pool spills. B20R84 const pool: orig mov edx,[esp+8]/mov ecx,[g] before SEH pushes/mov eax,[ecx+8] pool transient eax, ecx=net retained to [ecx+0x14]; obj sinks ecx=[g] past SEH pushes (+0xa). Register pool dropped R76, plain pool since; const write-once pool claimant untried, heads net->pool chain in prologue gap */
     /* B20R59: register playerid (esi claimant). Asm:
        mov si,[edx+4]/cmp si,0x3e8/movzx edi,si slot
        index, re-cmp si,0x3e8, Send push esi. Obj +1
@@ -790,6 +790,10 @@ int Func0047F7E0(void *amx, register int * const params) /* B20R89: const-qualif
        register+const on pool pins the third claimant
        in orig order. Same pool/checks/order. */
     register CPlayerPoolW59 * const pool = net->m_8;
+    /* B20R90: explicit playerid bound check after pool decl (twin EDF0 R89, never F7E0). Orig mov ax,[esi+8] 0x47f82c, cmp ax,0x3e8 0x47f830, mov ecx,[edx+8] pool 0x47f834 interleaved cmp and jae 0x47f837, movzx edx,ax, eax=[ecx+edx*4+0x25d84] slot test. Tried De Morgan R20, pool-at-load R40, split guard R41, ushort-lvalue ids R79, pool-via-net R85, register-const pool R87, const-register params R89; bound cmp only inside inlined GetPlayer after pool load. Explicit check after decl frees scheduler interleave cmp/load/jae as orig; getter re-check CSEs away id below 1000, slot test return 0 unchanged. Confirm: 66 3d e8 03 8b 4a 08 0f 83 order size 481; refute: duplicate cmp ax, pool load before cmp or after jae, size moves */
+    if (*(unsigned short *)&params[2] >= 1000) {
+        return 0;
+    }
     if (!pool->GetPlayer(*(unsigned short *)&params[2])) {
         return 0;
     }
@@ -1588,8 +1592,33 @@ int Func0047F9D0(void *amx, register int * const params)
            (typed-field load, cf. twin params
            uchar field mov cl,[esi+c]) should
            seat al + lea ecx,temp. Same byte. */
-        bs.Method0044DF40(
-            *(unsigned char *)&params[2]);
+        /* B20R90: Write8 via const-reference value
+           binding (RakNet Write template takes const T
+           ref in real header; every F9D0 Write8 form
+           R33-R89 passed byte BY VALUE, all seat dl
+           value, eax temp lea). Orig 230B: mov
+           al,[esi+8] at 0047fa2d FIRST, push 1, push 8,
+           lea ecx,[esp+0xc] temp, push ecx, lea ecx,bs,
+           SEH state 0, mov [esp+0x10],al -- byte
+           temporary materialised (al) before address
+           claimed (ecx), exactly const-ref temporary
+           binding, not by-value param home address lea
+           claims eax first. Cast rvalue forces temporary
+           (lvalue would bind params cell). Local struct
+           keeps dose inside function: no TU-shared
+           overload, no mangling, same byte/order/bits.
+           Confirm: 8a4608 then 6a01 6a08 8d4c240c 51
+           8d4c2414 and 88442410 size 230; refute:
+           dl/eax seating persists. */
+        struct W8Ref90 {
+            static __forceinline void Write(
+                CBitW59 *bs, const unsigned char &v)
+            {
+                bs->Method0044DF40((char *)&v, 8, 1);
+            }
+        };
+        W8Ref90::Write(&bs,
+                       (unsigned char)params[2]);
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
            FC10/EDF0 siblings all direct). Asm: mov
@@ -1743,9 +1772,30 @@ int Func0047FAC0(void *amx, register int * const params)
        claimants (+1 at the bl load vs orig 3-byte
        mov bl,[esi+8]); typed lvalues mirror the
        orig partial loads exactly. Same values. */
-    register const unsigned char style =
+    // B20R90: plain register style and playerid, const
+    // dropped (one dose, two sites). Orig mov
+    // bl,[esi+8] at 0x47faef before mov di,[esi+4]
+    // at 0x47faf3, six cmp bl,je style tests, cmp
+    // di,0x3e8, movzx ecx,di index retained through
+    // slot and player loads, lea ecx,bs then mov
+    // [eax+0x3020],bl before ctor call, Write16 mov
+    // [temp],edi dword store, Write8 mov [temp],bl --
+    // bl and di long-lived retained claimants.
+    // Tried register style/playerid R56, typed lvalue
+    // const R78, setter R79, shared fail R83, negated
+    // guard R85, switch R86, const params R87,
+    // style-first setter R88, plain register pool R89
+    // layered without revisiting const on these two;
+    // const-drop untried cell (twin R89 pool drop).
+    // Plain register may seat bl/di behind pool ahead
+    // of bs/temp homes as orig, removing +2. Same
+    // loads/values/checks/store/bits, neither written
+    // after init. Confirm: lea ecx,bs plus byte store
+    // before ctor, size 333. Refute: size/seating
+    // unchanged 335, or loads widen movzx.
+    register unsigned char style =
         *(unsigned char *)&params[2];
-    register const unsigned short playerid =
+    register unsigned short playerid =
         *(unsigned short *)&params[1];
     /* B20R37: playerid widened to unsigned int (value
        still truncated via the ushort cast).  Asm: mov

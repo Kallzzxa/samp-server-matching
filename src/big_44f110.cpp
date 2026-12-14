@@ -1726,7 +1726,38 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                Value/load/push/vararg slot identical,
                size should stay 2341. Risk: canonicalizes
                to the R77 form (cluster unchanged). */
-            (unsigned int)(((const int *)s)[0x42] +
+            /* B20R90: long-typed inline array-overlay queue
+               load. Asm: sole cluster +0x380 orig mov
+               edi,[esi+0x108] (queue load, 0x44f490, held in
+               edi to push edi at 0x44f4e3) BEFORE mov
+               [esp+0x78],ecx (reliableMessageDataBitsResent
+               low spill, 0x44f496) and received-kbits fmul
+               0.001 at 0x44f49a; obj emits spill first, queue
+               load one slot late. Prior tries on this load:
+               inline member form R31, unsigned cast R35,
+               identity add R73, cast-outside-add R74,
+               volatile inline R76, volatile array overlay
+               R77, volatile dropped R83, plus const-field
+               walk R86/R87/R89 and explicit-unsigned
+               competitor R88, all inert at this cluster.
+               Long was dosed only on the pre-call queue
+               LOCAL (R17, load sank to its push); the inline
+               overlay element type has only ever been int
+               (const or volatile const), so a const long
+               element makes the load, the identity add and
+               the node under the unsigned conversion all
+               long-typed -- a fresh IL type flag at exactly
+               the swap, type/qualifier flags being proven
+               scheduler tie-break input here (B18R14).
+               long is 32-bit on this target: same
+               [esi+0x108] load, same value, push and vararg
+               slot bit-identical, size should stay 2341.
+               Confirm: cluster +0x380 flips (queue load
+               before spill) or first diff moves past it.
+               Refute: identical diff (type canonicalizes to
+               int) or size change (conversion materialises,
+               revert to const int overlay). */
+            (unsigned int)(((const long *)s)[0x42] +
                            0),
             instKbits,
             elapsedSeconds,

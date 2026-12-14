@@ -1445,7 +1445,22 @@ void CUnk0045D840::Wrap()
                order should seat the edi=i / ebx=pp
                succession instead of folding pp into i's
                rotation. Semantics identical. */
-            i = 0;
+            /* B20R90: duplicate inner i=0 dropped (orig
+               251: single xor edi,edi at 0x45d8d7 right
+               after the cnt load, before inc edx/test/jle,
+               lea ebx,[esi+0xd0] pp only on the entered
+               path; R87 added the outer i=0 under cnt but
+               the R77 inner i=0 stayed, R88 else-if and
+               R89 register cnt still mismatch). The inner
+               re-zero re-births the i claimant inside the
+               guard, competing with the pp=ebx succession
+               orig shows; removing it leaves i born once
+               at the orig xor point, ahead of pp. Semantics
+               identical: i is already 0, nothing reads or
+               writes it between the two stores, and the pp
+               init does not read i. Confirm: single xor
+               edi,edi before the cnt test, size toward 251;
+               refute: inert (copy-prop) or i reseats. */
             /* B20R86: byte-pointer pp walk (void** R59/R77, indexing R54/R55 mismatch; orig lea ebx,[esi+0xd0]/add ebx,4) */
             register unsigned char *pp =
                 (unsigned char *)e + 0xd0;
@@ -2373,11 +2388,12 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
             return 0;
         }
     }
+    /* B20R90: address-of-subscript source in both copy arms (orig 254B, asm func_00463c60.s: cmp edi,ebx / jnz memcpy arm; memmove arm lea eax,[esi+edi+2] push eax push ebx call Helper004A0850, memcpy arm lea esi,[esi+edi+2] then rep movsd/movsb -- pad in esi is the index, src in edi the base, in both arms). Prior: subscript form was only dosed on the loop call (R84, Method004639C0(&src[i], &src[i+4])); the tail arms kept pointer-add src+pad+2 through R85 folded store, R86 register d, R87 register o, R88 named n, R89 register n, all still mismatch. Subscript addressing in the tail mirrors the orig index+base lea shape and may reseat the lea/push order and the esi succession out of pad. Semantics identical. Confirm: lea [esi+edi+2] in both arms, size toward 254; refute: same bytes/size as R89 (inert) or any size growth. */
     if (src == d) {
-        Helper004A0850(d, src + pad + 2, *o);
+        Helper004A0850(d, &src[pad + 2], *o);
         return 1;
     }
-    memcpy(d, src + pad + 2, *o);
+    memcpy(d, &src[pad + 2], *o);
     return 1;
     }
     return 0;

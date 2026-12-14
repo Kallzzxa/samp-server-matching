@@ -1927,8 +1927,28 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         /* B20R40: d loaded via union char* member (signed j B20R39 inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats subscript i; every form kept d pointer-derived from dst, so VC7.1 canonicalised d as base. Routing dst through union storage (u.cp=dst; d=u.i in both arms, next patches) breaks pointer provenance: d becomes a plain int and subscript j should seat as base, dst index esi/ecx, same size/homes. */
         /* B20R45: union provenance dropped (B20R40 inert for SIB, and with o-pointer stores B20R41-R44 obj 94 push esi first vs orig push ebx; orig has no frame/local storage -- dst loaded straight from arg slot mov esi,[esp+0x10] non-empty / mov ecx,[esp+0xc] empty). Direct int cast in both arms below removes the union claimant. */
         if (i != len) {
-            int d = (int)dst; /* B20R76: arm-local d, orig mov esi,[esp+0x10] */
-            char (&a)[1][1][1] = *(char (*)[1][1][1])(char *)d; /* R85W30: array-ref restored (R84 pointer form regressed obj 93->94, SIB still [esi+eax]); new axis is long j below */
+            /* B20R90: array-ref bound directly to dst, int d
+               intermediate dropped in both arms (array-ref forms
+               R79-R89 always bound via (char *)d; union provenance
+               break R40, direct int cast R45, long d R49, char* d
+               pre-array-ref, and first-dimension j subscript R89
+               all inert at 93, SIB [esi+eax]/[ecx+eax] vs orig
+               [eax+esi]/[eax+ecx]). Orig loads dst straight from
+               the arg slot once per arm (mov esi,[esp+0x10]
+               non-empty, mov ecx,[esp+0xc] empty) and seats
+               j=eax as SIB base, exactly as the matched load
+               s[i]=[edx+ebx] seats subscript i as base with the
+               direct pointer s as index. The current provenance
+               chain dst to int d to (char *)d to array-ref gives
+               VC7.1 an integer-derived claimant it canonicalises
+               as SIB base; binding a directly to the volatile
+               dst (one read per arm, same as the d init) makes
+               the store base a direct pointer claimant like s,
+               aiming to seat subscript j as base. Stores, homes
+               and size unchanged. Confirm: 93 B with SIB
+               0x30/0x30/0x08; refute: 93 B with 0x06/0x01 (inert)
+               or any size change (dst reloaded per store). */
+            char (&a)[1][1][1] = *(char (*)[1][1][1])dst;
             /* B20R53: o induction pointer dropped (R52 obj 1B short: jz disp +0x23 obj 2b vs orig 2c, SIB still [esi+eax]); direct dst load in esi as orig mov esi,[esp+0x10] */
             /* B20R47: natural for-loop instead of hand-rotated goto loop (R46 post-inc subscript in goto form obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; every addressing node/helper/o-pointer form inert or worse). Orig is a rotated natural loop: 7-byte lea esp,[esp] pad at 16-aligned head 0x60, bottom inc edx/cmp edx,edi/jne, j=eax induction value seated as SIB base with dst=esi index. A compiler-rotated for loop gives VC7.1 induction-variable recognition for i/j that the goto form bypasses, aiming to seat j as base and drop the extra byte. i/j zeroing and arm structure unchanged. */
             for (; i != len; ++i) {
@@ -2050,8 +2070,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             a[j][0][0] = 0; /* B20R89: first-dimension j subscript, terminator */
             return (int)j;
         } else {
-            int d = (int)dst; /* B20R76: arm-local d, orig mov ecx,[esp+0xc] */
-            char (&a)[1][1][1] = *(char (*)[1][1][1])(char *)d; /* R85W30: empty arm ref restored */
+            char (&a)[1][1][1] = *(char (*)[1][1][1])dst; /* B20R90: direct dst binding, empty arm, orig mov ecx,[esp+0xc] / mov [eax+ecx],0; see non-empty arm */
             a[j][0][0] = 0; /* B20R89: first-dimension j subscript, empty terminator */
             return (int)j;
         }

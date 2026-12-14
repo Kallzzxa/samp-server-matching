@@ -235,7 +235,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
            mov ecx,ebx preset are the missing +2;
            hashBytes was last judged without the
            R33 cyclic local, flag never named). */
-        register unsigned int total; /* R83 register late total */
+        unsigned int total; /* B20R90: plain late total, register hint dropped (late declaration R76 kept). Asm: orig only four callee-saved regs -- edi=dictSize then total born as lea edi,[ecx+eax] at 0x48abeb reusing dictSize's edi after its last use in the m_50 store, ebp=a4 then hashBytes, esi=p, ebx=alloc/m_44/history; obj 376 vs orig 374 with push ebp first instead of push edi=dictSize. Register total (R83) predates the split aab0-fail exit (R87), asm-order pool accumulation (R88) and in-place hashSizeSum mutation (R89); its hint may claim total a distinct callee-saved seat (ebp, hence the push-ebp-first prefix and extra push/pop) instead of letting total reuse edi once dictSize dies. Plain total in this exact context is untried. Confirm: 374 with push edi first and total=edi via lea edi,[ecx+eax]; refute: still 376/push ebp (extra seat is historySize/alloc2 or elsewhere) or total slots. */
         {
             unsigned int hashBytes = EU424(p, 0x54);
             unsigned char flag = EB424(p, 0x1d);
@@ -826,16 +826,38 @@ __declspec(noinline) unsigned int *Func0048AEB0(
            size/prefix unchanged, VC already hoisted
            the volatile reload). */
         unsigned int oldMatchPos = matchPos;
+        /* B20R90: len0/len1 volatile spill stores in the
+           decide branches, twin 0x48b030 B20R57/R78
+           transplant (orig len0/len1 are register+slot:
+           entry zero stores mov [esp+0x18],ecx and
+           mov [esp+0x1c],ebx, min from the ecx/ebx
+           register pair cmp ecx,ebx at 0x48af37 with no
+           slot read, then pb<cur branch ebx=len, reload
+           mov ecx,[esp+0x18] len0 at 0x48afe4, store
+           mov [esp+0x1c],ebx len1 at 0x48afec; else
+           branch reload mov ebx,[esp+0x1c] len1 at
+           0x48aff6, store mov [esp+0x18],ecx len0 at
+           0x48b006.  Plain len0/len1 here were never
+           address-taken, so VC can keep them register-
+           only and fold the entry/decide slot traffic.
+           Address-taken spill-store form forces the
+           frame homes and decide reloads without
+           volatile reads at the min, mirroring orig.
+           Confirm: len slot stores at entry and decide,
+           len0/len1 slot reloads in the branches, size
+           toward orig 373; refute: size/prefix unchanged
+           (already slot-homed under pressure) or min
+           gains slot reads and overshoots). */
         if (pb[len] < cur[len]) {
             *ptr0 = oldMatchPos;
             ptr0 = &pp->hi;
             newMatchPos = pp->hi;
-            len1 = len;
+            *(volatile unsigned int *)&len1 = len;
         } else {
             *ptr1 = oldMatchPos;
             ptr1 = &pp->lo;
             newMatchPos = pp->lo;
-            len0 = len;
+            *(volatile unsigned int *)&len0 = len;
         }
         /* B20R74: delta recomputed at the loop tail
            (obj 346 vs orig 373; asm 0x48b00a mov edx,
@@ -924,7 +946,27 @@ __declspec(noinline) void Func0048B030(
        copy at entry, pair lea per iteration.
        Mangling PAI->RAI) */
     unsigned int * volatile son, unsigned int cyclicBufferPos,
-    unsigned int cyclicBufferSize,
+    /* B20R90: volatile cyclicBufferSize parameter
+       (obj 276 vs orig 301 at R87, volatile lenLimit
+       R88 and volatile matchPos R89 since; asm size
+       is never register-resident across iterations:
+       mov edi,[esp+0x38] reload at the loop head
+       0x48b075, cmp eax,edi delta test, and edx,edi
+       mask term, then edi overwritten by the pair lea
+       lea edi,[ecx+edx*8] at 0x48b08f, so the slot is
+       re-read every iteration.  Plain cyclicBufferSize
+       is read twice per iteration and can claim a
+       callee-saved seat across the loop, deleting the
+       head reload and rotating the pair/len seats.
+       Volatile size was last judged in the Batch-18
+       all-volatile set, pre-B20R31 loop shape and
+       pre-volatile cur/son/lenLimit/matchPos; scalar
+       volatile is unmangled, row unchanged.  Confirm:
+       head slot reload into edi with pair lea
+       overwriting it, size toward orig 301; refute:
+       inert (already slot-reloaded under pressure)
+       or overshoot). */
+    volatile unsigned int cyclicBufferSize,
     /* B20R35: volatile cutValue parameter (obj 293
        vs orig 301 at /Ob2; asm dec dword ptr
        [esp+0x3c] cutValue parameter slot at the
@@ -1396,6 +1438,20 @@ unsigned int Func0048B210(CMf424 *p, register unsigned int *distances) /* B20R89
         unsigned int c0 = cur[0];
         unsigned int c1 = cur[1];
         unsigned int mask = p->m_2c;
+        /* B20R90: cur[2] shift named and born before
+           hashValue (orig xor edx,edx / mov dh,[eax+2]
+           at 0x48b245, edx=cur[2]<<8 held across xor
+           ecx,edi crc fold and and edi,0x3ff, consumed
+           by xor edx,ecx at 0x48b254 -- the inline
+           cur[2]<<8 at the xor point lets VC sink the
+           byte load past the hash2 masking. c0/c1 byte
+           temps R79 and mask birth R72 dosed, register
+           distances R89 inert; the third byte temp
+           completing the asm load order is untried.
+           Confirm xor edx,edx/mov dh before the crc
+           xor, size toward 396; refute inert or the
+           temp takes a slot home) */
+        unsigned int c2shift = (unsigned int)cur[2] << 8;
         hashValue = p->m_60[c0] ^ c1;
         hash2Value = hashValue & 0x3ff;
         // B19R7: hash2Value spill restored on top of
@@ -1426,7 +1482,7 @@ unsigned int Func0048B210(CMf424 *p, register unsigned int *distances) /* B20R89
         // the delta load and hash store; plain hash2
         // stayed in a register, -2 bytes).
         // B18R12: no hash2Value spill, hashValue spill kept.
-        hashValue ^= (unsigned int)cur[2] << 8;
+        hashValue ^= c2shift; /* B20R90: xor edx,ecx at 0x48b254 */
         hash = p->m_24; /* R81: mov ecx,[esi+0x24] at 0x48b256, between xor edx,ecx and and edx,ebx */
         hashValue &= mask; /* B20R72: and edx,ebx */
         /* B20R51: hashValue volatile spill store (obj378 vs orig396; asm ebp=hashValue mov [esp+0x14],ebp 0x48b260 before matchPos load, reload mov edi,[esp+0x14] 0x48b273 for hash store, negDelta reuses same slot 0x48b2aa -- plain hashValue + negDelta alias R46 keeps value register-only, slot store/reload pair missing; spill doses on pre-alias shapes inert, untried with alias+field tail+both-register R50 inert). */
@@ -2018,8 +2074,30 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
            condition form folds the pair, -2). */
         {
             unsigned char *end = cur + lenLimitReg;
-            while (pp != end && pp[negDelta] == *pp)
-                ++pp;
+            /* B20R90: guarded do-while pp loop, twin
+               0x48b210 R87 form (orig cmp eax,edx /
+               jz 0x48b4c4 entry guard at 0x48b4a9, loop
+               head mov ebx,[esp+0x1c] negDelta reload /
+               mov bl,[eax+ebx] / cmp bl,[eax] / jnz
+               exit at 0x48b4b0-0x48b4b9, then inc eax /
+               cmp eax,edx / jnz loop at 0x48b4bb --
+               end test only at entry and after inc,
+               never at the loop head; the while form
+               here since R38 puts the end test in the
+               head condition. negDelta alias B20R40,
+               named end B20R38, volatile cur len-calc
+               R83 and register hash R89 all kept;
+               loop-condition shape itself never dosed
+               in this unit. Confirm entry-guard jz +
+               head without end cmp, size toward 446;
+               refute inert) */
+            if (pp != end) {
+                do {
+                    if (pp[negDelta] != *pp)
+                        break;
+                    pp++;
+                } while (pp != end);
+            }
         }
         /* R83: volatile cur read at len calc (orig mov ebx,[esp+0x24] cur slot reload at 0x48b4c0 before sub eax,ebx; plain cur can stay register-resident through pp loop and miss reload; cur volatile axis untried, only plain/alias forms). */
         len = (unsigned int)(pp - *(unsigned char *volatile *)&cur);
@@ -2127,7 +2205,7 @@ advance:
    (register distances R40 inert; asm mov ebp,[esp+0x28]
    distances between the hash stores, ebp kept -- the
    copy load position, not a parameter hint). */
-unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
+unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90: register p parameter (orig sub esp,0x10 / push esi / mov esi,[esp+0x18] at 0x48b560-64, esi=p retained for every field load and the helper arg through the advance tail, pop esi last before add esp,0x10; frame slots only delta3/lenLimit/matchPos/hash2 with cur in the dead p slot). Tried: register q copy of p + cur alias R41 (extra claimant value, shrank to 419), plain p/no-q R54, register distances parameter R40, register dist local R87, const hash R89, register len/count R36/R39 -- a register hint on the p parameter itself was never judged, only on its copy. Seating p in esi at entry as the first claimant should anchor the allocator order the copy could not, letting cur reuse the p slot and the remaining homes fall as orig. Confirm: push esi/mov esi,[esp+0x18] prefix, frame 0x10, size toward orig 425; refute: inert (esi already seated by live range) or frame grows past 0x10. Same values/tests/order, mangling unchanged. */
 {
     /* B20R41: register q copy of p, cur aliased onto the dead p parameter slot (obj 426 vs orig 425, frame sub 0x14 vs orig 0x10 at +0x2; asm esi=p throughout, cur stored to [esp+0x24] which is p's parameter slot, frame slots only delta3/lenLimit/matchPos/hash2 -- plain cur local is the fifth frame home. All field/helper uses go through q so overwriting p's slot with cur is safe; register len/count/distances R36/R39/R40 all inert at frame 0x14). */
     /* B20R54: no q copy, p used directly (obj433 frame0x14 vs orig425/0x10, prefix+0x2 orig10 obj14; asm esi=p single home throughout, cur stored to p parameter slot [esp+0x24], frame slots only delta3/lenLimit/matchPos/hash2 -- q copy R41/R53 is a fifth value competing for a frame home; plain q R53 inert at 433, removing q entirely untried) */

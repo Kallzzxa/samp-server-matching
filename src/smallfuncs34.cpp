@@ -694,7 +694,8 @@ static void Func0048C020(unsigned int *prices)
            ebx,[edx+edi*4] exactly as orig. Same
            math/values; signature/mangling/anchor
            unchanged. */
-        unsigned int idx = (pr[symbol >> 8] >> 4) ^ term;
+        unsigned int idx = pr[symbol >> 8]; /* B20R90: idx born at probability load, shift split out (orig movzx edi,word[esi+edi*2], shr edi,4, xor edi,ebx, mov ebx,[edx+edi*4], edi one continuous prob-shift-xor-index chain, ebx bit-term reused for addend; obj 64 exact xor/index ModRM reversed through register symbol R89, fused idx init R88 born as xor result, R83 born after prob shift). Naming idx at load extends live range over shift, coalescing with edi prob chain, term/addend ebx. Confirm xor edi,ebx plus indexed load ebx; refute reversed pair or extra move. Same math/order. */
+        idx = (idx >> 4) ^ term;
         /* B20R87: xor split out of the index expression,
            term-reuse kept (orig 0x48c09c xor edi,ebx
            with idx as destination, then 0x48c09e mov
@@ -1077,7 +1078,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     register unsigned int c = prices[p1 >> 4];
     b += t;
     c += t;
-    unsigned int i;
+    register unsigned int i; /* B20R90: register hint on i (orig mov edx,probs before push ebx,ebp,esi, xor ebx,ebx after b store, ebx=i across all three loops/calls; obj +2 over orig 261 pushes first through register a R89/c R88/ushort p1 R87/xor intermediates R86/prices R84/probs R80; i only loop claimant never register-hinted, plain since R31, while prices esi/p1 edi/c ebp claimed). Claiming ebx home completes orig claimant set, may schedule probs load ahead of pushes dropping +2. Confirm 261 mov edx before pushes; refute 263 pushes-first or growth. */
     for (i = 0; i < 8; i++) {
         if (i >= num) {
             return;
@@ -1405,7 +1406,7 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
                          CEnc34 * volatile enc,
                          unsigned int *out)
 {
-    register CEnc34 *e = enc; /* R86: register claim on alias e (orig enc=ecx unsaved, add eax,ecx + align nop; obj 206 vs orig 209, plain alias since B19R11 never register-claimed). Expected ecx home restoring base materialisation + nop. Mangling unchanged. */
+    register CEnc34 * const e = enc; /* B20R90: const alias e (orig enc ecx unsaved whole fn, lea/shl base, mov edx,[eax+ecx+0x54c], mov ebp,[eax+ecx+0x550], add eax,ecx dead base, push edi, mov [ecx+0x18],esi, nop loop head; obj 206 vs orig 209 missing add eax,ecx plus nop through register next R89/m4off R88/e R86/const opt R85/volatile opt R82; const on opt element but never on e itself, e never reassigned). Immutable register ecx-base claimant may force opt base materialise add eax,ecx +3 to 209. Confirm 209 add/nop enc ecx unsaved; refute 206 folded or spill growth. */ /* R86: register claim on alias e (orig enc=ecx unsaved, add eax,ecx + align nop; obj 206 vs orig 209, plain alias since B19R11 never register-claimed). Expected ecx home restoring base materialisation + nop. Mangling unchanged. */
     /* R34: initial element base local (orig lea
        eax,[esi+esi*2]/shl eax,4/mov edx,[eax+ecx+
        0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx/
@@ -2265,7 +2266,7 @@ static __forceinline void Tail0048F000(float y, float z,
        load at their store points and pair late as orig.
        Same values/order/stores, signature unchanged. */
     /* R85: p21/p12 bound in one comma declaration statement (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj same size 205 hoists m21 load into +0xa0 fstp slot, compound s21 R84 inert). Separate declaration statements let the scheduler split the volatile reads; a single declaration statement sequences both slot reads as one orig-order block after the doubling, expected paired loads late at +0xb8. Same values/order/stores, signature unchanged. */
-    float * const p21 = m21, * const p12 = m12; /* B20R88: const-qualified p21/p12 inside tail helper (orig fstp st0 at +0xa0, yz/wx products, fld st0 wx dup/fadd st2/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj same size 205 hoists m21 load into +0xa0 fstp slot, plain yz/wx R86/comma decl R85/compound s21 R84 inert). Const was tried on tail products/sums but never on the pointer locals themselves; immutable pointer claimants sequenced after both sums may keep the volatile slot reads paired late as orig with no schedulable fstp slot. Same values/order/stores, signature/mangling unchanged. */
+    float *volatile p21 = m21, *volatile p12 = m12; /* B20R90: volatile p21/p12 inside tail helper (orig fstp st0 +0xa0, yz/wx, doubling +0xb2, only then paired mov ecx,m21/mov edx,m12 +0xb8; obj 205 hoists m21 into +0xa0, const p21/p12 R88/plain R81/register R77 inside helper inert, volatile only pre-helper R15). Volatile local inits are sequenced stores after both sums, pinning param-slot reads late. Confirm 205, fstp st0 +0xa0, paired loads +0xb8; refute growth or hoist unchanged. */ /* B20R88: const-qualified p21/p12 inside tail helper (orig fstp st0 at +0xa0, yz/wx products, fld st0 wx dup/fadd st2/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj same size 205 hoists m21 load into +0xa0 fstp slot, plain yz/wx R86/comma decl R85/compound s21 R84 inert). Const was tried on tail products/sums but never on the pointer locals themselves; immutable pointer claimants sequenced after both sums may keep the volatile slot reads paired late as orig with no schedulable fstp slot. Same values/order/stores, signature/mangling unchanged. */
     *p21 = s21;
     /* R83: s12 recomputed inline at its store inside the tail helper, named const s12 left dead (orig fstp [ecx]=m21 at +0xc0, only then fxch/fsub yz-wx/fadd st0,st0/fstp [edx]=m12 from retained wx/yz; named const s12 computed before the p21/p12 loads R79-R82 keeps a second x87 live range across the volatile slot reads, and the m21 load still hoists into the +0xa0 fstp slot). Evaluating yz-wx at the second store mirrors orig order exactly and drops the extra live range across the paired loads, expected paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] late at +0xb8. Same values/order/stores, signature unchanged. */
     *p12 = (yz - wx) + (yz - wx);
@@ -3065,8 +3066,8 @@ void CUnk0048F600::Method()
            full-dword store interleaved after the pushes as
            orig, expected +2 toward 268. Same address/value,
            EH scope of bs unchanged. */
-        bs.Method0044DF40((x.w.z = 0, x.w.s = m_d5,
-                           (char *)&x.w.s), 0x10, 1); /* B20R88: x-halves comma fill hi-first (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx; R86 lo-first comma fill inert, hi-first only tried standalone R83). Zeroing hi before the volatile lo load mirrors orig zero-whole-register-then-cx-load sequencing, expected halves merge to xor+mov cx+dword store interleaved after pushes, +2 toward 268. Same slot/value, EH scope of bs unchanged. */
+        bs.Method0044DF40((x.i = (x.w.s = m_d5),
+                           (char *)&x.w.s), 0x10, 1); /* B20R90: chained x dword assign from ushort-half assign (orig xor ecx,ecx/mov cx,[ebp+0xd5]/pushes/lea x/mov [x],ecx full-dword; obj 266 vs orig 268 movzx fold, halves comma hi-first R88/lo-first R86/volatile lo R89/pointer-cast R72/union/aggregate forms inert or overshoot). Dword store consuming zero-extended ushort assignment value should materialise xor+mov cx with single dword store after pushes, +2. Confirm 268 xor+mov cx no word store; refute movzx 266 or extra store. x.i equals m_d5, hi zeroed by dword assign. */ /* B20R88: x-halves comma fill hi-first (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx; R86 lo-first comma fill inert, hi-first only tried standalone R83). Zeroing hi before the volatile lo load mirrors orig zero-whole-register-then-cx-load sequencing, expected halves merge to xor+mov cx+dword store interleaved after pushes, +2 toward 268. Same slot/value, EH scope of bs unchanged. */
         {
             // B18R11: count declared at its load point
             // inside the EH scope (orig push ebx only

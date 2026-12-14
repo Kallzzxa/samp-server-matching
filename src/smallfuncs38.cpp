@@ -1659,7 +1659,7 @@ unsigned char CRak38::Method00451FD0(register char *data, int len,
        uchar range, leaving edi to the long-lived data
        param. Minimal non-EH/non-frame type axis.
        Confirm: +0x24 mov edi,[data]; refute: inert). */
-    register bool onStack;
+    register bool onStack = false; /* B20R90: onStack initialized at declaration, late assignment removed below (orig mov edi,[data] 451ff6, cmp byte [edi],0x28, idx bl cmp bl,0xff, xor bl,bl 4520c5 after diff sar, mov edi,eax fn, test bl,bl; obj seats data ebx at +0x24 because onStack first def was the late onStack = 0 after diff, so its bl range starts after data early subrange dies at the '(' cmp and ebx is shared. Register shuffles B20R43-R89, bool type R85, param-as-fn R81, self R88, buf R89 all kept that late first def. A false init here is live entry-to-test on the heap arm, unlike dead idx = 0 init B20R44, so VC must sink xor bl,bl past idx last use to the orig spot while the range claims ebx ahead of data, leaving edi to data/fn. Confirm: +0x24 mov edi,[data], xor bl,bl stays after sar; refute: xor hoisted to prologue or data stays ebx) */
     register CRak38 *self = this; /* B20R88: register self claimant for this/esi chain (orig mov esi,ecx at bs ctor, rpc.m_e store esi, add esi,0x80c for both m_80c calls, buf reuses esi; claimants tried idx/onStack/buf/fn/data-param/lenCopy B20R43-R87, this itself never named -- explicit register self declared after idx/onStack should claim esi in allocator order, leaving ebx to idx/onStack bl and edi to long-lived data/fn. Minimal non-EH, no frame/signature change. Confirm +0x24 mov edi,[data], self/buf esi; refute data stays ebx or self takes ebx/slot) */
     register char *buf; /* B20R89: register buf in current shape (register buf B20R46/B20R74 and plain buf R83 all predated register data param R86, register lenCopy R87 and register self R88; data still splits into ebx at +0x24 vs orig mov edi,[data]). Orig push ebx/esi/edi, mov edi,[data], idx/onStack bl, this/self esi then buf reusing esi after the m_80c calls, fn mov edi,eax. A register buf claimant coalescing with register self on the esi chain, declared after idx/onStack/self, completes the ebx/esi claimant set ahead of the long-lived data range and should leave edi to data/fn. Minimal non-EH, no frame/signature change. Confirm: +0x24 mov edi,[data], buf/self esi; refute: data stays ebx or buf takes a slot. */ /* R83: plain buf in R81 data-param-as-fn shape (register buf B20R46/B20R74 and plain buf B20R52 all predated param reassignment, when a separate fn local split data into ebx at +0x24). Orig push ebx/esi/edi, mov edi,[data], idx/onStack bl, buf esi after this+0x80c dies, fn mov edi,eax. Dropping buf's register claim on the esi chain leaves allocator priority to idx/onStack (ebx) and the long-lived data param (edi), buf still coalescing into esi. Minimal non-EH axis. Confirm: +0x24 mov edi,[data], buf in esi; refute: data stays ebx or buf takes a slot. */
     /* B20R79: register fn in last position (R78 trio-first
@@ -1725,8 +1725,7 @@ unsigned char CRak38::Method00451FD0(register char *data, int len,
        into ebx ahead of idx's birth -- one byte variable
        with the extra xor/mov/test uses should claim bl
        first and push data to edi, fn reusing edi). */
-    onStack = 0;
-    /* B20R50: onStack separate register byte, see above */
+    /* B20R90: late onStack = 0 removed, false init at declaration above */
     if (diff < 0x100000) {
         buf = (char *)_alloca(diff);
         onStack = 1;
@@ -1951,7 +1950,8 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             return 0;
     }
     for (i = 0; i < f.count; i++) {
-        if (m_c10) {
+        register unsigned char c10 = m_c10; /* B20R90: m_c10 byte test claimed in a register local (obj 771 vs orig 772; orig 453b80 mov al,[esi+0xc10] 6 bytes, test al,al, jz -- direct if (m_c10) can fold to cmp byte ptr [esi+0xc10],0, 7 bytes, exactly the missing byte. Every Send/Encode/Helper claimant B20R72-R89 inert; the m_c10 load+test pair was never claimed. Minimal non-EH, no frame or decl reorder. Confirm: obj 772 with mov al,[esi+0xc10] and test al,al; refute: stays 771 folded, or c10 lands in cl) */
+        if (c10) {
             for (unsigned int j = 0; j < bytes; j++)
                 m_3c4.m_18[(unsigned char)data[j]]++;
             m_3c4.m_420 += bytes;
@@ -2334,7 +2334,20 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
            stayed mismatched either way. m_8==0 still
            returns 0 via the !f.count check below. */
         for (unsigned int j = 0; j < m_8; j++) {
-            if (m_33c[j].m_0 &&
+            /* B20R90: bool cast on scan m_0 byte test (obj
+               ~705 vs orig 731; orig 455350 mov eax,[esi+33c],
+               mov cl,[eax+ebx], add eax,ebx, test cl,cl,
+               jz tail, then lea ecx,[eax+1] for NotEqual --
+               active byte materializes in cl tested
+               in-register, plain byte-member test can
+               collapse to cmp byte [eax+ebx],0. Scan loop
+               form/bound R75/R76, m_8 guard reverted R78,
+               m_0 test never claimed; bool cast is R80
+               pattern for broadcast/flag. No new local/EH/
+               frame, ebx offset walk untouched. Confirm:
+               obj +1 toward 731 mov cl/test cl, walk intact;
+               refute: unchanged or imul appears). */
+            if ((bool)m_33c[j].m_0 &&
                 m_33c[j].m_1.NotEqual(&id)) {
                 f.indices[f.count] = j;
                 f.count++;
@@ -2734,8 +2747,20 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        grows with slot traffic). */
     /* B20R88: pre-increment through signed-char pointer deref of f.len, cast to unsigned char (orig sub eax,ecx/inc al/push 1/mov bl,al 4559f8-4559fe, movzx edx,bl; obj 569 vs orig 570 inc eax vs inc al. Unsigned deref B20R87, signed local/member B20R49/R73/R74 kept inc eax; signed-deref combo untried, byte RMW converted to unsigned char may narrow inc al before bl. No new local/frame/EH. Confirm 570 inc al; refute 569). */
     /* B20R89: register int len initialized from byte cast of strlen+1 sum, f.len member store dropped (orig sub eax,ecx/inc al/push 1/mov bl,al 4559f8-4559fe, byte store bl, movzx edx,bl Write2; obj 569 vs orig 570 inc eax vs inc al. Byte/signed/member len in all increment forms B20R46-R88 kept inc eax; int len was only tried with byte casts at uses B20R47, never born from a byte-cast sum -- proven 0..255 range lets VC seat len in bl and movzx at Write2, while truncation of the sum makes only low byte of +1 observable so it may narrow to inc al. No frame/EH change, f layout unchanged. Confirm 570 inc al/mov bl,al/movzx edx,bl; refute 569 inc eax or movzx ebx,al growth). */
-    register int len =
-        (unsigned char)(strlen(f.name) + 1);
+    /* B20R90: two-step int len, re-truncated after +1
+       (obj 569 vs orig 570; orig 4559f8 sub eax,ecx,
+       inc al, push 1, mov bl,al, byte store of bl,
+       movzx edx,bl for Write2 -- +1 is byte-width
+       inc al on truncated length before bl caching.
+       Byte/signed/member len all increment forms
+       B20R46-R88 and int len byte-cast sum B20R89
+       kept inc eax; int len never truncated first
+       and re-truncated after increment. Same local,
+       no frame/EH/layout change. Confirm: obj 570
+       inc al, mov bl,al; refute: stays 569 inc eax,
+       or grows via movzx ebx,al, inc bl). */
+    register int len = (unsigned char)strlen(f.name);
+    len = (unsigned char)(len + 1);
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
@@ -3229,7 +3254,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                else lea eax; refute: still one merged
                site or bsp spills). */
             register CRakBase38 *self = this;
-            register CBit38 *bsp = &bs;
+            /* B20R90: plain &bs in eq arm, register bsp claimant dropped (orig eq arm lea ecx,[bs], push ecx at 456347-45634b as last arg push, then mov ecx,esi, call [eax+0x30]; else arm lea eax,[bs], push eax, vtable edx. Plain &bs only in merged-arm R78/R80 and self-only R81, never beside fake-vtable eq call R87/R88 with plain else arm R89; register bsp born before call can seat lea early callee-saved, plain &bs as final stack arg should schedule lea ecx,[bs], push ecx at call point as orig, suffix identity broken by volatile fn-ptr slot. Confirm: two V12 sites, eq lea ecx,[bs], push ecx, mov ecx,esi, call [eax+0x30], obj ~367; refute: arms merge ~323 or lea seats elsewhere). */
             /* R86: explicit CId38(id) copy-temp in eq arm only
                (orig duplicates whole V12 per arm, eq lea ecx,[bs]/
                vtable eax jmp dtor, else lea eax,[bs]/vtable edx
@@ -3263,7 +3288,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                     int, CId38, unsigned char);
             };
             register CVt38 *vt = *(CVt38 **)self;
-            vt->m_30(self, (int)id.m_0, bsp, 0, 8, 0,
+            vt->m_30(self, (int)id.m_0, &bs, 0, 8, 0,
                      CId38(id), 1);
             goto done;
         } else {
@@ -3768,10 +3793,10 @@ drain:
            list-pointer do-while combination. Confirm:
            obj 362 two Head sites; refute: still 350). */
         /* R85: drainNode plain, register dropped (orig node edi range across both Head sites, second Head before Push lea; register void* R84 kept merged single Head obj 350 vs orig 362 -- plain local lets VC rotation choose edi itself). */
-        register void *drainNode = list->Head(); /* B20R89: register drainNode in mixed-addressing shape (register R84/plain R85 both predate mixed Head R86/Next R87/Push R88, obj 350 merged vs orig 362 two Head sites). Orig node edi range across both Head sites, second Head before Push lea; register claimant beside distinct member this ranges may block un-rotation. Confirm 362 two Head sites; refute 350. Coordinator dose, worker 429. */
+        register void **drainNode = (void **)list->Head(); /* B20R90: register void-star-star drainNode in mixed-addressing shape (orig node one edi range: initial Head mov edi,eax, test edi, jz skip, body mov eax,[edi], store p, Next, second Head mov edi,eax before lea/push &p, Push, test edi, jnz body -- two Head sites, orig 362 vs merged obj 350. Register void-star-star only pre-mixed R83, plain void-star R84/R85 and register void-star R89 kept merged single Head; typed node range direct deref different aliasing context beside distinct member this ranges R86-R88 may block un-rotation keeping edi. Confirm: obj 362, two Head sites, second Head before Push lea; refute: still 350 merged). */ /* B20R89: register drainNode in mixed-addressing shape (register R84/plain R85 both predate mixed Head R86/Next R87/Push R88, obj 350 merged vs orig 362 two Head sites). Orig node edi range across both Head sites, second Head before Push lea; register claimant beside distinct member this ranges may block un-rotation. Confirm 362 two Head sites; refute 350. Coordinator dose, worker 429. */
         if (drainNode) {
             do {
-                p = *(void **)drainNode;
+                p = *drainNode;
                 /* B20R87: Next via member m_dd0 (orig mov ecx,ebx/call Next 457cf5 between p store and second Head 457d00, second Head before Push lea 457d07; R86 mixed only second Head, merged one Head obj 350 vs orig 362; Next addressing never mixed B20R39-R86, distinct this range may block un-rotation, CSE seats ecx=ebx. Confirm 362 two Head sites; refute 350 or lea overshoot. */
                 m_dd0.Next();
                 /* R86: second Head via member m_dd0, initial
@@ -3787,7 +3812,7 @@ drain:
                    Confirm: obj 362, two Head sites, second
                    before Push lea; refute: still 350 merged,
                    or lea ecx,[esi+0xdd0] overshoot. */
-                drainNode = m_dd0.Head();
+                drainNode = (void **)m_dd0.Head();
                 /* B20R88: Push via member m_de8 (orig lea
                    ebp,[esi+0xde8]/lea ebx,[esi+0xdd0] once,
                    second Head 457d02 before lea/push &p
@@ -4058,7 +4083,8 @@ void CRak38::Method004583F0(CRemote38 * const remote, char *packet) /* B20R89: t
        alignment pad shrinking 1, net +1. Confirm: obj
        1024 with lea edx id; refute: inert 1023 or
        overshoot 1025). */
-    if (m_d95 == 1 && !m_d94) if (
+        /* B20R90: m_d94 tested through volatile byte view (obj 1023 vs orig 1024, lea-esp pad short; guard layouts, decl placement, j-loop, copy shapes, id signedness R84, Clear/store order R85/R86, random signedness R87, preincrement j R88, const remote R89 inert, m_d94 test never claimed). Orig 4584e6 cmp byte [eax+0xd95],1, jnz, then 4584f3 mov cl,[eax+0xd94], test cl,cl, jnz -- 8-byte load+test where plain !m_d94 can collapse to 7-byte cmp byte [eax+0xd94],0, exactly missing byte, before XOR loop explaining short pad. Volatile view forces load+test, short-circuit preserved, no new local/EH/frame, shared type untouched TU-safe. Confirm: obj 1024, mov cl,[eax+0xd94], test cl,cl, 7-byte lea esp pad; refute: inert 1023 or overshoot. */
+    if (m_d95 == 1 && !*(volatile unsigned char *)&m_d94) if (
         (memcmp(&id, &m_d70, sizeof(id)) != 0 ||
          memcmp(m_d74, &in, sizeof(in)) != 0)) { /* R81: orig 45850f mov ecx,8/lea edi,[eax+0xd74]/lea esi,[esp+0x1b8]/xor edx,edx/repe cmpsd -- memcmp intrinsic loads EDI=first arg, so member m_d74 is first arg and in second; source order was reversed, swapping lea EDI/ESI encodings */
         CPacket38 *p = (CPacket38 *)Helper0044FD50(1);

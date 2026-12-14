@@ -658,9 +658,28 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
     length). Top-level consts dropped (R81/R83 inert, and K&R
     decls must match the prototype); register amx kept.
     Risk: canonicalizes inert (swap persists) or cascade, revert. */
-    AMX *amx_;
+    int index; /* B20R90: K&R parameter declarations reversed
+    (param-home order axis; R85 K&R form in natural order, R86
+    register alias first, R87 param-home entry checks, R88
+    register alias last, R89 plain alias last all left the +0x4
+    seat swap: orig 0x401c94 push edi / 0x401c95 mov edi,
+    [esp+0x3c] amx=EDI, callback [edi+8] 0x401c99, data=ESI
+    claimed 0x401cd4 push esi / 0x401cd5 mov esi,[eax+0x10] dat;
+    obj amx=ESI, data=EDI). The alias coalesces with amx_, so
+    the parameter is the seated claimant and alias position/
+    storage class cannot reorder it; the C front end builds
+    its parameter claimant list from these separate K&R
+    declarations, whose order was never varied. Declaring
+    index/retval before amx_ may color amx_ last among the
+    parameters, letting the data local take ESI and amx fall
+    to EDI as in orig, size-neutral (esi/edi equal length),
+    locals and frame slots untouched. Confirm: entry push
+    edi, amx=EDI, data=ESI, size unchanged; refute: swap
+    persists (front end canonicalizes to list order, inert)
+    or index/retval claim a callee-saved seat and cascade,
+    then revert. Semantics identical. */
     cell *retval;
-    int index;
+    AMX *amx_;
 {
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates

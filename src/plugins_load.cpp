@@ -614,10 +614,34 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                alias. Confirm: 4 diff bytes +0xcf/+0xd5/
                +0xdc/+0xe2 clear, size stays 360. Refute:
                seats unchanged or size moves. */
-            pPluginData->AmxLoad =
+            /* B20R90: volatile Amx result stores (exact
+               360; Amx hModule reload seats orig edx/eax
+               0x46a69e/0x46a6ab vs obj eax/ecx through
+               R89 separate volatile aliases). Orig stores
+               each GPA result straight from eax, mov
+               [esi+0x18],eax then mov [esi+0x1c],eax,
+               with the reload seated edx then eax.
+               Captures, hModule temps, register hint,
+               chain order and plain/volatile aliases
+               R72-R89 all fold or stay inert; volatile
+               was tried on the else-arm NULL stores
+               (R54), the pointee (R47, old 341B shape)
+               and hModule reads/aliases (R39/R88/R89),
+               never on these two result stores in the
+               exact-size shape. A volatile store makes
+               each result store observable and gives
+               the eax result its own live range ending
+               at the store, perturbing allocator
+               coloring of the preceding hModule reload
+               toward edx then eax; same spelling as
+               the else-arm volatile stores below.
+               Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/
+               +0xe2 clear, size stays 360. Refute:
+               seats unchanged or size moves. */
+            *(AmxLoad_t volatile *)&pPluginData->AmxLoad =
                 (AmxLoad_t)GetProcAddress(hAmxLoadModule, "AmxLoad");
             HMODULE volatile &hAmxUnloadModule = pPluginData->hModule;
-            pPluginData->AmxUnload =
+            *(AmxUnload_t volatile *)&pPluginData->AmxUnload =
                 (AmxUnload_t)GetProcAddress(hAmxUnloadModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig

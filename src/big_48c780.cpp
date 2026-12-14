@@ -1698,8 +1698,30 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
            identical (unsigned compares both sides). */
         /* B20R88: short-rep guard nested ifs + plain matchByte read (obj 4552 vs orig 4548 +4; R87 positive && (B||C) cost +7 over 4545 negated base). Orig 0x48d023-0x48d050 plain branch tree: curByte dl=[esp+0x80], matchByte cl=[esp+0x13] cmp/jnz out, PosPrev cmp [ebx+0x57c],cur / jnc body, BackPrev test [ebx+0x580] / jz out, no materialized condition, matchByte plain slot byte. Nested ifs hand VC that tree; dropping R77 volatile read removes forced reload. Expected -4..-7 bracketing 4548; semantics identical. */
         if (matchByte == curByte) {
-          if (p->optimum[cur + 1].PosPrev >= cur ||
-              p->optimum[cur + 1].BackPrev != 0) {
+          /* B20R90: inner short-rep guard back to negated
+             conjunction, keeping R88 nested outer if, plain
+             matchByte read and R89 const price2 (obj 4552 vs
+             orig 4548, +4). Orig 0x48d03c-0x48d050 tests both
+             fields as disp32 off the single EBX base
+             (cmp [ebx+0x57c],edx / jnc body, mov ecx,[ebx+0x580]
+             / test / jz out): one shared optimum[cur+1] address.
+             R87 positive disjunction cost +7 over the 4545
+             negated base and R88 nesting plus plain read and
+             R89 const were both inert at 4552, so the positive
+             form itself is the bloat: VC7.1 materialises the
+             optimum[cur+1] address again on the BackPrev
+             fallthrough path instead of sharing it across an
+             inverted conjunction. This exact combination
+             (nested outer, plain read, const price2, negated
+             inner) was never measured; the pre-R87 negated form
+             had a flat conjunction outer and volatile matchByte
+             read. Expected -4..-7 from 4552, bracketing 4548.
+             Confirm: size drops to 4545-4548. Refute: inert at
+             4552, meaning the +7 is branch-layout padding, not
+             address sharing. Semantics identical by De Morgan
+             on unsigned compares. */
+          if (!(p->optimum[cur + 1].PosPrev < cur &&
+                p->optimum[cur + 1].BackPrev == 0)) {
             const unsigned int price2 = /* B20R89: const price2 (R88 nested-if guard obj 4552 vs orig 4548 +4; price2 plain single-assignment local untried as const claimant; orig price2 compared then stored with no rematerialization. Const may drop a copy/remat in short-rep block, -4 toward 4548. Confirm 4548; refute inert) */
                 repMatchPrice + GetShortRepPrice(state, p, posState);
             if (price2 <= p->optimum[cur + 1].Price) {

@@ -1807,7 +1807,7 @@ char *Func004056E0(int amx, register CUnk004056E0 *bParam) /* R83: register bPar
     // ahead of result (R8's lever, untested at full
     // size) should seat edi=bOld / esi=result.
     // Mangling unchanged.
-    int &amxOld = amx;
+    const int &amxOld = amx; /* B20R90: const reference amxOld alias (orig mov edx,[ebp+8] amx first, push esi, push edi, mov edi,[ebp+0xc] bOld, mov ecx,[edi+8], lea eax,[ebp+0xc], xor esi,esi result; R80-R89 type, hint, scheduling, alloca, m_4 and volatile-slot axes still seat bOld=esi and result=edi with the bParam load hoisted first. amxOld was always a plain mutable reference alias, read once as the first Helper00403100 argument and never written; const-pointee was tried on bOld at R86 but a const reference alias was never tried here. The const alias is a distinct value-numbering class from the mutable bParam and result claimants while still reserving the amx slot against len merging, so the amx load should materialise straight into edx first, leaving esi=result and edi=bOld. Same value, order and semantics) */
     // B19R10: amxArg copy taken first + result declared
     // before bOld below (R9 alias + bOld-before-result:
     // same size, bOld=esi/result=edi swapped and b load

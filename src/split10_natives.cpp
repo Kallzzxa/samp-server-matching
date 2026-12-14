@@ -478,16 +478,44 @@ int Func00471C40(const SAmx00471C40 amx, int *params)
        mov ecx,[ebp+0xc] reload; p by value keeps ebx and
        ecx=[ebx+8].  StrLen-only functor forms B20R24-26
        never carried amx into the same inline frame. */
+    /* B20R90: both-helper wrapper returns len by value,
+       outer len assigned from the call (orig 130B: push
+       ecx len slot at 0x471c43, lea eax,[ebp-4] at
+       0x471c5e, mov eax,[ebp-4] reload at 0x471c68,
+       lea esp,[ebp-0x10] plus mov esp,ebp epilogue; obj
+       127, len coalesces into the dead amx home [ebp+8]).
+       Already rejected through R89: every len home kind
+       (plain, volatile, array, ctor, functor, derived,
+       block-scope, align, register), amx volatile, const,
+       aggregate and const-aggregate homes, params const
+       and volatile, a/p/addr/cptr temps and direct
+       &params, nested-if and goto shapes, member and free
+       tails, comma and same-arm-ternary amx liveness, and
+       the void both-helper wrapper R89. Return-by-value
+       was only tried as the StrLen-only stateful functor,
+       which overshot on the temporary copy, and
+       by-reference; a both-helper inline wrapper
+       returning the already-homed len was never tried.
+       The return load is exactly orig mov eax,[ebp-4]
+       feeding test eax,eax and lea edi,[eax+1], the outer
+       store should eliminate, and len interval now
+       spans the wrapper boundary as a returned value,
+       which may claim its own [ebp-4] slot instead of
+       reusing [ebp+8]. Confirm: push ecx at +0x3, size
+       130. Refute: inert at 127, or an emitted outer
+       store overshoots. Semantics and mangling unchanged,
+       twin 0x004774c0 untouched. */
     struct SGet00471C40 {
-        static __forceinline void Run(const SAmx00471C40 amx,
+        static __forceinline int Run(const SAmx00471C40 amx,
                                       int *p, int *&params,
                                       int &len)
         {
             Helper00403100(amx.p, p[2], (int *)&params);
             Helper004031D0((int)params, &len);
+            return len;
         }
     };
-    SGet00471C40::Run(amx, p, params, len);
+    len = SGet00471C40::Run(amx, p, params, len);
     /* B20R87: explicit goto fail/done shape under the
        current aggregate-amx + align-len + register-p
        shape (nested if/else cross-jump in all recent

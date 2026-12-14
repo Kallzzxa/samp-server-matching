@@ -608,7 +608,8 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                        Confirm: obj 262 with pad; refute:
                        still 254 (pad not the deficit) or
                        265 (tails fail to merge, R19R9). */
-                    if (check) {
+                    /* B20R90: check tested through volatile byte view (claimants on i/aa/idd/highest/i16/pl/idu and iarg copy B20R87, check never claimed). Orig 493dc1 mov al,[esp+0x30], test al,al, jz else-arm -- load+test where plain if (check) uchar param can collapse to cmp byte [esp+0x30],0, one byte shorter. Volatile view forces al load+test in orig position after m_155 flag test, read once per iteration, no new local/EH/frame. Confirm: mov al,[check slot], test al,al, jz obj +1 toward 262; refute: identical or check home moves. */
+                    if (*(volatile unsigned char *)&check) {
                         /* B20R87: asm evidence: orig mov
                            eax,[esp+0x10] (i dword slot) /
                            push eax / push ebx / call
@@ -1092,7 +1093,8 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                uling priority span the Method004876A0 call
                argument setup, possibly pinning shrink-wrapped
                push ebp ahead of buf lea; loads unchanged. */
-            player->Method004876A0(buf);
+            char *bufp90 = buf; /* B20R90: orig push ebp at +0x91 first insn of player block, then lea edx,[esp+0x14] buf arg, ebp load sunk past call; obj same size 274, lea scheduled ahead of ebp save. Gm decl position, register, const, for-init, self-assign comma, condition sequencing, scope removal, return axes R72-R89 inert, buf lea always bare array-decay arg. Named bufp90 born after gm declaration makes lea sequenced local init following gm birth, may pin shrink-wrapped push ebp ahead of lea; gm load and call unchanged. Confirm push ebp at +0x91 size 274; refute identical diff or bufp90 callee-saved */
+            player->Method004876A0(bufp90);
             if (m_4 && gm) {
                 if (!m_4->Method0046BF30(packet->m_0) ||
                     !gm->Method0046EB60(packet->m_0)) {
@@ -1570,7 +1572,8 @@ void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add 
        address is a value argument, may materialize
        orig add eax,8 before edi/bx loads (all copy/
        assign/address forms R35-R87 folded +8, 270/273) */
-    register char *src89 = (char *)arg + 8; /* B20R89: named register src born before memcpy (R88 inline char-plus-8 arg folded add eax,8, obj 270 vs orig 273; named src locals R76/R82 were copy-init forms, register src feeding intrinsic memcpy untried. A register claimant holding arg+8 must materialize add eax,8 ahead of edi/bx loads. Confirm obj 273 add before loads; refute folds 270) */
+    register char *src89 = (char *)arg; /* B20R90: orig mov eax,arg, push ebx, push esi, add eax,8, push edi, mov edi,[eax] lo, mov bx,[eax+4] hi before bs ctor, esi pool after ctor; obj 270 vs orig 273 add folded into displacements. Copy-init src R76/R82, inline memcpy arg R88, register src plus-8 init R89 folded. Cursor mutation plus-equals 8 forced add in R44 struct-copy context, never paired with intrinsic memcpy under pool-ref-before-pid seating. Two-step cursor born at arg then mutated may materialize add eax,8 ahead of edi/bx loads seating unchanged. Confirm obj 273 add before pair loads; refute folds 270 or lo reseats */
+    src89 += 8;
     memcpy(&pid, src89, sizeof(pid));
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
@@ -2596,8 +2599,18 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        entry after the jl, quot lea via edi. Refute:
        src/dst stay walking registers with [src] loads
        or diff still folds (<243). */
-    register unsigned int *src49 = &tmp.m_0[i]; /* B20R89: register walking src/dst pair (R87 plain both-walking inert folded diff, obj 235 vs orig 243; register hints on the walking pointers untried. Orig edi=this-tmp diff at loop entry, esi counter, tmp load esp-indexed; register IV claimants may force IV collapse into edi diff plus indexed load. Confirm obj 243 diff at entry; refute folded) */
-    register unsigned int *dst49 = &m_0[i];
+    /* B20R90: orig loop entry mov edi,edx(this),
+       lea eax,[esp+0x10](&tmp), sub edi,eax byte-diff
+       in edi, per iter tmp load [esp+esi*4+0x14] and
+       quot lea via edi diff; obj 235 vs orig 243,
+       diff folded walking src/dst R87-R89 and natural
+       indexed forms, all predate copy-init same-type
+       tmp (R86) plus guarded do-while (R85) pairing.
+       Natural indexed load and quot under that pairing
+       untried: IV optimization may anchor quot at tmp
+       stack base and hoist this-tmp diff into edi at
+       loop entry. Confirm: obj 243, diff at entry,
+       quot lea via edi. Refute: still folded (235). */
     if (i >= 0) do { // R85: guarded do-while loop form (orig jl entry test + dec esi/jns bottom); for-form IV folded edi diff in R84 array-ref step shape
         /* B20R40: asm evidence: orig loop entry
            mov edi,edx (this)/lea eax,[esp+0x10]
@@ -2751,16 +2764,8 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                invariant this-tmp diff into edi at loop
                entry. Confirm: obj 243, diff at entry.
                Refute: still folded (<243). */
-            Helper0049B1E0(carry, *src49, divisor,
-                           (unsigned int *)((char *)src49 +
-                                            ((char *)m_0 -
-                                             (char *)tmp.m_0)),
-                           &carry); /* B20R88: quot = walking
-               src + invariant byte-diff, dst49 dead;
-               LICM may hoist diff to edi at loop entry
-               as orig (indexed inline-diff R43/R75 and
-               both-walking R87 folded it, 235/243) */
-            src49--;
+            Helper0049B1E0(carry, tmp.m_0[i], divisor,
+                           &m_0[i], &carry); // B20R90: natural indexed, see above
         }
     } while (--i >= 0); // R85 close guarded do-while
     if (rem) {
@@ -3024,7 +3029,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        201/202; refute: stays ~185. */
     while (1) {
         tmpObj.Method0049B4C0(b, &rem); // B20R87: ebx=base, see guard
-        int ch = rem + '0';
+        register int ch = rem + '0'; /* B20R90: orig lea edx,[eax+0x30], jc, lea edx,[eax+0x37], ch held edx across both data evals then push edx insert; obj 201 vs orig 202 one pad byte short, register bufp/b/s (R86-R88) and copy-init tmpObj (R89) inert. Register ch untried: edx claimant born at lea may shift allocation restore full loop/scan align pads. Confirm: obj 202, both pads, edx=ch. Refute: inert 201 or ch spills. */
         if (rem >= 10) {
             ch = rem + 0x37;
         }
@@ -3283,8 +3288,20 @@ struct CStr0049B860 {
        zero spans s init/fill/Assign pos/return slot
        in ebx. Confirm: push ebx/xor ebx,ebx, push
        ebx pos, obj 140; refute: inert 144. */
-    unsigned int Tidy() throw() { // B20R87
-        unsigned int z = 0;
+    /* B20R90: orig xor ebx,ebx once, ebx to alloc temp,
+       s size and buf, EH state, push ebx Assign pos,
+       return-slot size and buf; obj 144 vs orig 140, one
+       imm-zero store rematerialised. Plain-inline family
+       R84-R89 and shared Tidy R76 inert; since R81
+       default ctor duplicates Tidy stores with
+       z=al.m_0 while only copy ctor calls Tidy, two
+       inits no longer share one body. Tidy takes zero
+       as parameter: default feeds al.m_0, copy feeds
+       0, one inline body and one zero value spanning
+       fill call and Assign pos may claim ebx. Confirm:
+       push ebx, xor ebx,ebx, push ebx pos, obj 140.
+       Refute: inert 144 or al.m_0 load survives. */
+    unsigned int Tidy(unsigned int z) throw() { // B20R90
         m_cap = 15;
         m_size = z;
         m_buf[0] = (char)z;
@@ -3320,10 +3337,7 @@ struct CStr0049B860 {
        of al.m_0 survives / inert. */
     CStr0049B860( // R86: plain inline default ctor, symmetric with R84 copy ctor (orig both inits identical _Tidy stores sharing xor ebx,ebx zero; __forceinline here obj 144/140)
         const CAlloc0049B860 &al = CAlloc0049B860()) throw() {
-        unsigned int z = (unsigned int)al.m_0; // R81
-        m_cap = 15;
-        m_size = z;
-        m_buf[0] = (char)z;
+        Tidy((unsigned int)al.m_0); // B20R90: shared Tidy body
     }
     // R4: throw() restored on the copy ctor (R3 removing
     // it cost +16: EH state stores around the inline
@@ -3354,7 +3368,7 @@ struct CStr0049B860 {
            instead of push ebx. Default/pointer ctors use
            z temp for the ebx zero, copy ctor (which builds
            return slot) still uses literals; mirror z form. */
-        unsigned int z = Tidy(); // B20R77: zero value, see above
+        unsigned int z = Tidy(0); // B20R90: shared Tidy body
         Assign(other, z, (unsigned int)-1);
     }
     // R8: assign-ctor form for the return temporary (orig
@@ -3877,7 +3891,24 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        the implicit-this homing copy. Confirm: prefix
        53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d.
        Refute: prologue unchanged (this=ebx/idx=ebp). */
-    register int idx = m_c1; /* B20R88: do-while(0)+break guard, idx claimant vs implicit this */
+        /* B20R90: orig push ebx, push esi, mov esi,ecx,
+       mov ebx,[esi+0xc1], cmp ebx,0x10, jge exit; idx
+       ebx, this esi, ebp element, edi name, tail
+       reloads m_c1. Obj this=ebx, idx=ebp through
+       decl-order, register, self-ref, loop-form,
+       volatile, const, tail-increment R73-R89, all
+       idx plain local born member load. idx born
+       inline getter call result, this passed as
+       argument, untried claimant class: argument
+       materialisation plus return-value idx may seat
+       idx ebx and home this esi. Confirm: prefix
+       53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d,
+       obj 257. Refute: prologue unchanged or real
+       call survives. */
+    struct IdxSrc90 {
+        static int Get(CUnk0049D770 *p) { return p->m_c1; }
+    };
+    register int idx = IdxSrc90::Get(this); /* B20R90: call-result idx */
     do {
     if (idx >= 0x10) {
         break;

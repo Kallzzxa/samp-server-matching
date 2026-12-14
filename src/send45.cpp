@@ -78,7 +78,27 @@ struct CQueue45 {
     // eax=ebp with lea+mov array reloads).  The
     // this=q member boundary is the upstream shape
     // and may reseat queue/packet allocation.
-    unsigned int Size() const /* B20R88: const Size/Peek, see Peek above */
+    /* B20R90: forceinline Size (obj ~1593 vs orig
+       1595; inlining axis was varied only for Pop
+       R85, rejected, and const Size/Peek R88 plus
+       explicit m_368 add R89 left obj short; Size
+       and Peek were never forceinlined). Orig
+       duplicates the full plain/wrapped Size arms
+       at every inline site: resend 0x45e6e7 and
+       priority 0x45e970 both emit edx=head,
+       ecx=tail, cmp edx,ecx, ja wrapped, plain
+       sub ecx,edx fallthrough, wrapped cap-head
+       plus tail, with no shared tail between
+       sites. Plain implicit in-class inline under
+       Ob2 lets VC7.1 apply its expansion heuristic
+       to Size at its four sites; forceinline
+       removes that heuristic for exactly the
+       helper whose duplicated-arm layout orig
+       shows, without touching Peek, Pop or any
+       statement. Confirm: obj moves to 1595 with
+       Size arms duplicated at all sites. Refute:
+       inert or overshoot. */
+    __forceinline unsigned int Size() const /* B20R88: const Size/Peek, see Peek above */
     {
         /* B20R16: upstream DS_Queue::Size() CFG --
            wrapped arm first under tail<head

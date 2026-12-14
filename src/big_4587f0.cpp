@@ -428,11 +428,43 @@ struct CUnk00462950 { /* R81: drop align(8) on sha (R80); CBitStreamL align(8) R
 typedef CUnk00462950 CShaL; /* B20R85: alias, not derived (see _padL above) */
 
 /* B20R88: decrypted/keystream/sha/cipher as one aggregate EH local, sizeof 0x108: orig low frame contiguous decrypted esp+0x70 / keystream esp+0x80 / sha esp+0xa0 (funclet 0x4b0ff7 lea ecx,[ebp-0x890]) / cipher esp+0x158 / Huffman bs esp+0x178, member order below sha at +0x30. Separate plain-array locals (R82 order, R83 scope, R86 align(8) cipher) and sha sizeof inflation (R84/R85) inert because arrays never join EH claim; one aggregate claims whole 0x70..0x178 extent under Huffman. Implicit dtor destroys only sha, dtor identity/state 5 kept. */
+/* B20R90: cipher member moved below sha inside the
+   aggregate, sha offset +0x30 -> +0x50, sizeof still
+   0x108. Orig evidence: sha esp+0xa0, funclet 0x4b0ff7
+   lea ecx,[ebp-0x890] jmp 0x462950, ctor lea ecx,
+   [esp+0xa0] call 0x462940 at 0x459590, EH state 5 at
+   [esp+0x92c], dtor lea ecx,[esp+0xa0] at 0x45975d;
+   decrypted esp+0x70, keystream esp+0x80, cipher
+   esp+0x158, Huffman bs esp+0x178. Every R77-R89 dose
+   varied only the external frame claim around sha and
+   none credited 0x4b0ff7: align(8) bs wrapper R77
+   (credited the 7 bs funclets), plain/volatile scalar
+   seats R78/R79, align(8) sha on/off R80/R81, cipher
+   decl order R82, keystream/decrypted scope hoist R83,
+   derived/base sha 0x20 tail pad R84/R85, align(8)
+   cipher R86, dead-scalar Write temps R87, aggregate
+   EH local plus rel removal R88, narrow rel R89 (obj
+   back to ~4802 vs orig 4780). The R88 aggregate was
+   size-inert and still uncredited, so the block base
+   is evidently not top-anchored under the Huffman bs
+   at esp+0x70 as assumed; the one frame axis never
+   varied is sha offset within the aggregate. If the
+   block base sits 0x20 low at esp+0x50, sha at +0x50
+   lands exactly esp+0xa0 / ebp-0x890 and 0x4b0ff7
+   credits with no size change. Confirm: funclet
+   window lea ecx,[ebp-0x890] plus jmp ~CUnk00462950
+   appears, bs funclets retained. Refute: sha lea
+   moves to ebp-0x870 (base was esp+0x70 after all) or
+   stays uncredited at a third offset, killing the
+   base-anchor hypothesis and pointing at funclet form
+   or allocator name ordering next. Semantics identical:
+   all accesses are member accesses, buffers stay
+   distinct, ctor/dtor/EH state 5 unchanged. */
 __declspec(align(8)) struct CShaBlockL {
     char decrypted[16];
     char keystream[32];
-    CShaL sha;
     char cipher[32];
+    CShaL sha;
 };
 
 // ---- RSA key object (RakPeer + 0xc3c) ----

@@ -185,7 +185,7 @@ extern char g_sz004BE9A8[];
 extern char g_sz004BEAFC[];
 
 // 0x00480d70 (PAWN native: RemoveBuildingForPlayer)
-int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check (see below) */
+int Func00480D70(void *amx, int * const params) /* B20R90: top-level const params home (orig g test/je no-pop, pool load/test, push esi between test and je to pop-esi tail, mov esi,params after je, esi read through model/floats/Send; size exact 345 sole diff push esi sunk below pool je through guard shapes, par birth points, register param R51/R74, inline guards R82-R88, params-direct R89). Write-once const home makes esi claimant live across pool branch from entry while first read stays dominated, save should sit in test/je gap, load still sinks. Confirm push esi +0x2d size 345; refute push sinks or load hoists. Top-level const not mangled. */ /* B20R75: split-decl par after g check (see below) */
 {
     // B20R10F: guard via __forceinline GetSlotState
     // (proven axis).  Flat inline-cast guard (fix3)
@@ -738,7 +738,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
        Confirm: obj 486, saves at +0x23/+0x42/+0x7b/
        +0xb8, id still ax. Refute: stays 484, drops,
        or id claims a callee-saved seat. */
-    register unsigned short id = (unsigned short)par[1];
+    register const unsigned short id = (unsigned short)par[1]; /* B20R90: register const id, const added to R89 register id (orig mov ax,[ebx+4]/cmp ax,0x3e8/jae/movzx edx,ax/slot load, id init-once read twice dead at slot, never stack-homed, saves esi=i, ebx=par, edi=playerPool, ebp=highest shrink-wrapped; obj 484 vs orig 486 one missing push/pop through register pool R88/plain register id R89, const only on highest R86/R87). Const-init removes mutable stack-home claimant profile, reseeding allocation ahead of vec/playerPool/highest. Confirm 486 saves +0x23/+0x42/+0x7b/+0xb8 guard mov ax; refute 484 or id stack/callee-saved. */
     if (id < 1000 &&
         (actor = pool->m_1f40[id]) != 0) {
         /* B20R29: vec built field-by-field into an

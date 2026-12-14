@@ -1287,7 +1287,7 @@ struct CUnk0040E190 {
 // dest slot traffic and flip node/remaining seats.
 // Mangling PAD->RAD (coordinator row).  Predict -3
 // from the 231 hoisted form toward orig 228.
-int Func0040E190(CUnk0040E190 *p, char *dest, int len,
+int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: register hint on the len parameter itself (obj 233 vs orig 228 through R89 const pp; orig push ebx, push ebp with ebp=offset-lo and cmp ecx,ebp, push esi=offset-hi, push edi last with edi=len then remaining homed in the push-ecx slot, len reloaded from its arg slot only at the tail sum. Register hints were tried on remaining/node/rem/off/pos/src/cachedLo/pp locals and volatile on the dest parameter, but never a register hint on a parameter of this unit. Hinting len asks VC7.1 to seat len in edi as the last callee-saved claimant, coalescing remaining=len there and freeing ebp/esi for the offset pair in orig staggered prologue order, shedding the extra homing traffic. Same values, order and semantics) */
                  __int64 offset)
 {
     // Orig: node in ebx, remaining in edi, offset lo/hi in

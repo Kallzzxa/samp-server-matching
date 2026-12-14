@@ -1069,7 +1069,7 @@ int Func004732A0(void *amx, int *params)
                 ang -= g_004BB338;
             }
             register int *out = cell;
-            register int bits = *(int *)&ang;
+            enum EBits004732A0 { EBits004732A0_ }; register EBits004732A0 bits = (EBits004732A0)*(int *)&ang; /* B20R90: bits local enum type (still mismatched thru R89 branch-local ang; register int bits angle arm R82/R83, register out zero arm R87, volatile cell R78/R86, decl-order swaps R85/R88 all inert, bits type class never varied). Orig angle-arm store: mov eax,[esp+8] cell reload first, mov ecx,[esp+4] ang bits second, mov [eax],ecx, no copy between. Int bits can coalesce with the out pointer and int store chain, rotating the eax/ecx seating; an enum bits is a distinct allocator claimant that may seat ecx while out keeps eax as orig. Store promotes bits back to int identically, bit pattern and order unchanged. Confirm: 237 with eax cell / ecx bits store. Refute: unchanged mismatch. */
             *out = bits;
             return 1;
         } else {

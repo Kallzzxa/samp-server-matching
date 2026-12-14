@@ -543,7 +543,31 @@ int Func00476F10(void *amx, int *params)
                    kept GetPlayer(id)); word load
                    CSEs to retained ax as in the
                    siblings. Same values/order. */
-                CPlayerW39 *player =
+                /* B20R90: register player local in the
+                   R82-R89 helper layout (player plain
+                   through every helper dose; register
+                   pool/player/sub links only tried
+                   pre-helper in R34). Orig is one ecx
+                   chain: mov ecx,[g] 0x476f10, pool
+                   mov ecx,[ecx+8] 0x476f34, player
+                   mov ecx,[ecx+eax*4+0x25d84]
+                   0x476f54, sub mov ecx,[ecx+0x2d4b]
+                   and test ecx,ecx 0x476f5e, thiscall
+                   ecx=sub 0x476faa, params edx from
+                   0x476f22. R89 seated sub as the
+                   helper fastcall first claimant, but
+                   the caller player link feeding it is
+                   still unhinted against params, live
+                   through the helper call. Register
+                   priority on player claims the ecx
+                   chain at its middle link so g loads
+                   ecx and params falls to edx. Same
+                   loads/order/values. Confirm: size
+                   176, mov ecx,[g] prefix, ecx chain
+                   through sub test; refute: same diff
+                   (hint inert in helper layout) or
+                   size moves. */
+                register CPlayerW39 *player =
                     g_004FC438->m_8->GetPlayer(params[1]);
                 /* B20R76: a-d moved up inside if(g),
                    before the id load (see there). */

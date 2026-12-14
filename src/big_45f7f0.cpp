@@ -554,9 +554,33 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
 
     Method0045B2D0();
 
-    if (m_484.Enabled()) {
-        if (!m_484.Decrypt((unsigned char *)data, length,
-                           (unsigned char *)data, &length)) {
+    /* B20R90: single crypt pointer identity (obj 2614
+       vs orig 2613, +1, reloc shift at +0x33e, i.e.
+       excess at/before the first-DeserializePacket
+       cleanup; R81/R82 stats order, R86 i-reset, R87
+       seq condition, R88 ack do-while and R89 time
+       declaration all inert). Orig homes the decrypt
+       object pointer once in callee-saved edi:
+       lea edi,[esi+0x484] at 0x45f865, mov ecx,edi
+       at 0x45f86b for Enabled, mov ecx,edi again at
+       0x45f888 for Decrypt -- one identity, 2-byte
+       register moves at both calls. Source wrote two
+       separate m_484 member expressions, inviting VC
+       to recompute lea ecx,[esi+0x484] (6 bytes) at
+       the Decrypt call and reshuffle this early pad.
+       A named pointer local mirrors the orig single
+       edi identity; this site was never dosed (R75
+       touched only the nearby bits-received form).
+       Confirm: 2614 -> 2613 and the +0x33e reloc
+       shift clears. Refute: still 2614 (VC already
+       CSEs the lea into edi) or frame grows if the
+       pointer is slot-homed. Same object, calls,
+       args and order; semantics identical, EH and
+       slots otherwise untouched. */
+    CCrypt0045F7F0 *crypt = &m_484;
+    if (crypt->Enabled()) {
+        if (!crypt->Decrypt((unsigned char *)data, length,
+                            (unsigned char *)data, &length)) {
             /* B20R81: decrypt-fail stats order (obj 2614
                vs orig 2613, +1, excess at/before the
                +0x33e cleanup reloc). Orig 0x45f893-

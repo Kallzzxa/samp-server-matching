@@ -1514,7 +1514,7 @@ struct CUnk0044FF40 {
 /* B20R88: size-favour scheduling for Method only (orig test eax,eax/je tail at +0x6, cmp byte [ecx+4],1/je, xor edx only inside out branch; obj 213 still hoists xor edx,edx/cmp eax,edx at +0x6 through every guard/zero/claimant dose R18-R87 under default /O2, no optimize pragma ever applied in this file). Optimize-s re-prices the shared-zero materialisation ahead of the guard, aiming test eax in place, edx zeroed in-branch, size kept. Restored after Method below. */
 #pragma optimize("s", on)
 unsigned char CUnk0044FF40::Method(register CId30 *out,
-                                   unsigned short *count)
+                                   register unsigned short *count) /* B20R90: register count parameter (orig test eax,eax/je tail +0x6, cmp byte [ecx+4],1/je, xor edx only inside out branch, ebp=count between push ebx and push esi; obj 213 hoists xor edx,edx/cmp eax,edx +0x6 through guard/zero R18-R86, register out R87, optimize-s R88, register entry R89, count param always plain, only cnt copy register R86). Claiming ebp seat from parameter list reseeds entry claimants behind shared-zero materialisation. Confirm +0x6 85 c0 size 213; refute xor edx persists or size moves. Register not mangled. */
 {
     // B19R8: upstream RakPeer::GetConnectionList mirror
     // (src/raknet/Source/RakPeer.cpp): count/index declared
@@ -3387,7 +3387,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    ((f0 = *(volatile int *)a2),
                     (f3 = *(volatile int *)((char *)a2 + 0xc)),
                     *(volatile int *)&a8),
-                   *(volatile int *)&a9,
+                   a9, /* B20R90: plain a9 read at tail slot (orig push a10, mov edx,[eax], push a9 via edi shuttle, mov eax,[eax+0xc], push a8, seats ebx/esi/edi only; obj 175 vs orig 174 push ebp +0x7 vs push esi through claimant R21-R76, f0/f3 comma-birth R81-R89, plain a7 R85/R86, tail args a8-a12 volatile home-slot reads since B18R6). Volatile a9 read after f0/f3 birth at a8 is claimant spanning their live range; plain same-slot read keeps edi shuttle dropping that weight, aiming drop ebp push/pop. Confirm push esi +0x7 size 174 a9 via edi; refute 175 or push-from-memory below 174. */
                    *(volatile int *)&a10,
                    *(volatile int *)&a11, /* B20R56: t11 assigned at its own slot */
                    *(volatile int *)&a12);

@@ -1498,7 +1498,9 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
 
 /* R84: Pentium Pro scheduling for this Wrap only (orig loads z/x/y into ECX/EDX/EAX in that order, z pair, push 0/mov ecx,esi, x/y dest-grouped, m_3022/m_2cf9, call 484290; obj exact 166 but load/push scheduling still rotated through decl-order/volatile/comma/barrier/call-resequence R83 forms). Optimize x is the untried scheduling-model axis; restored after Wrap below. */
 /* B20R89: size-favour scheduling replaces optimize-x for this Wrap only (orig loads z/x/y into ECX/EDX/EAX in that order at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, x/y dest-grouped; obj exact 166 but load/push scheduling still rotated through barrier-free R87 and dest-grouped R88 on the optimize-x R84 base). Optimize s is the untried cost-model axis here (/O2 default is t; x was inert); restored after Wrap below. Confirm: 166 with orig load order/colors and push between pairs; refute: rotation persists. */
+/* B20R90: assume-no-aliasing added for this Wrap only (orig loads z/x/y into ECX/EDX/EAX in that order at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, x/y dest-grouped; obj exact 166 but load/push scheduling still rotated on the barrier-free R87, dest-grouped R88 and optimize-s B20R89 base, optimize-x R84 inert). Aliasing model never changed for this unit: no-alias frees the m_2ff3 loads and m_84/m_2cfd stores from assumed aliasing with each other and the dummy call between the pairs, so loads should seat z/x/y in ecx/edx/eax with push 0 between pairs. Restored by existing optimize("",on) after Wrap. Confirm: 166 with orig load order/colors and push between pairs; refute: rotation persists or size changes. */
 #pragma optimize("s", on)
+#pragma optimize("a", on)
 void CUnk00487730::Wrap()
 {
     if (m_301b) {
@@ -2101,6 +2103,8 @@ struct CUnk00483AA0 {
 /* B20R89: assume-no-aliasing added for this Wrap only (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94 and movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1; obj pushes id/uid ahead of mov ecx, exact 224, on optimize-s/register-id/fastcall-this+dummy/field-pid base, optimize-x R84 and optimize-s R86 inert). Aliasing model never changed for this unit: no-alias frees the pid field load and this-object copy from the intervening stack pushes, so push pid should seat ahead of mov ecx,this with push id/uid after. Restored by existing optimize("",on) after Wrap. */
 #pragma optimize("s", on)
 #pragma optimize("a", on)
+/* B20R90: assume-no-aliasing-across-calls added for this Wrap only (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94 and movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1; obj pushes id/uid ahead of mov ecx,this at both sites, exact 224, on optimize-s plus no-alias B20R89 base, optimize-x R84 and every pid/helper/arg form inert). The across-call aliasing model is untried here: it frees the pid field loads and this-object copies from assumed clobbering by the notify calls, so push pid should seat ahead of mov ecx,this with push id/uid after. Restored by existing optimize("",on) after Wrap. Confirm: 224 with push/mov/push at both sites; refute: push order unchanged or size changes. */
+#pragma optimize("w", on)
 void CUnk00483AA0::Wrap(register int id, unsigned char flag)
 {
     // Round 9: pool/subA as references (orig mov ecx,ebp /
@@ -4582,6 +4586,22 @@ CUnk00487E90::AddAt00487E90(
 #pragma optimize("s", on)
 /* B20R88: assume-no-aliasing added for Wrap only (orig push ebx/esi only, push ebp/edi at +0x36 past scan/1024-return; obj 209 vs orig 208, ebp at +0x1, optimize-x R86 and optimize-s R87 inert). Aliasing model never changed for this unit; no-alias should free the tail-store/param-load scheduling so ebp/edi shrink-wrap past the -1 return. Restored by the existing optimize("",on) after Wrap. */
 #pragma optimize("a", on)
+/* B20R90: assume-no-aliasing-across-calls added for
+   Wrap only (orig push ebx/esi only, push ebp/edi at
+   +0x36 past scan/1024-return, param loads interleaved
+   with tail stores after the copy, flag store after
+   push esi before the Method call; obj 209 vs orig
+   208, ebp at +0x1, optimize-x R86, optimize-s R87,
+   no-alias R88 and assume R89 all inert). The w model
+   is the untried aliasing axis: calloc/strcpy/Method
+   calls are the barriers that can pin the ebp/edi
+   claimants at entry, and w should free the tail
+   scheduling so both pushes shrink-wrap past the
+   -1 return. Restored by the existing optimize("",on)
+   after Wrap. Confirm: 208, push ebp/edi only after
+   the 1024 test; refute: inert at 209 or tail loads
+   reschedule. */
+#pragma optimize("w", on)
 unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
                                   int c, int d,
                                   int e, unsigned short f,
