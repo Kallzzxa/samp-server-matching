@@ -1936,7 +1936,6 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        should claim esi and bOld edi, letting the
        amx edx load lead before push esi/push edi
        as orig. Mangling unchanged. */
-    register char *result = 0; /* B20R47: result zero-initialised AT declaration, separate result=0 assignment below dropped (B20R46 int-cast bOld: obj 145 vs orig 143, prefix +0x5 obj 45 mov eax,[ebp+0xc] b-load first vs orig 55 mov edx,[ebp+8] amx first/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]/push eax,ecx,edx/xor esi,esi). Orig xor esi sits after the arg pushes: result is born at its declaration (first callee-saved claimant, esi) and the zeroing schedules late, while the separate assignment statement born just before bOld makes bOld the first claimant seating esi via mov eax,[ebp+0xc]/mov esi,eax (+2) hoisted ahead of the amx edx load. Init-at-declaration beside plain-cast bOld + cell temp untried (assignment form in every recent round). Mangling unchanged. */
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge
@@ -1945,9 +1944,21 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // epilogues; a struct local cannot share a scalar
     // slot. Struct len was only tried before pamx
     // reserved the amx slot (R7/R8 merged then).
+    // R79: len declared BEFORE result (result-first
+    // dates from B20R47, before the R75 bOld hint drop,
+    // R76 alias-read, R77 direct call and R78 return-
+    // result exit). Orig push ecx (len home) leads the
+    // prologue, then mov edx,[ebp+8] / push esi / push
+    // edi / mov edi,[ebp+0xc]: len is the first frame
+    // local and result the first callee-saved claimant
+    // (esi, xor after the pushes), bOld second (edi).
+    // Declaring len first, result second mirrors that
+    // frame/claimant order in the current combo.
+    // Mangling unchanged (local order only).
     struct CLen004056E0 {
         int m_0;
     } len;
+    register char *result = 0;
     // B18R14: plen named local dropped, &len.m_0
     // passed directly (B18R13 b seeded before bOld:
     // obj 144 vs orig 143). plen dates from B18R2,
@@ -2139,15 +2150,12 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        forcing edx=amx at the wrapper boundary should seat
        the amx load first and shed the bOld eax detour.
        Mangling unchanged (local wrapper only). */
-    struct CCall004056E0 {
-        static __forceinline void __fastcall Go(short dummy, void *a,
-                                                CUnk004056E0 *b,
-                                                int *out)
-        {
-            Helper00403100(a, b->m_8, out);
-        }
-    };
-    short dummy;
+    /* R79: dead R72 fastcall wrapper + short dummy local
+       removed (bypassed at R77, left declared). The unused
+       dummy is an extra local in allocator ordering right
+       at the direct call where bOld claims esi ahead of
+       result; orig has no such local (push ecx len home is
+       the only frame slot). Mangling unchanged. */
     Helper00403100(amxOld, (bOld = bParam)->m_8, (int *)&bParam); /* R77W24: direct cdecl call, fastcall wrapper bypassed (orig is a plain cdecl site: mov edx,[ebp+8] amx / push esi / push edi / mov edi,[ebp+0xc] bOld / mov ecx,[edi+8] m_8 / lea eax,[ebp+0xc] / push eax,ecx,edx / xor esi,esi result; the R72 short-dummy __fastcall wrapper was added to force edx=amx but every wrapper round R72-R76 still loads bParam first with bOld=esi/result=edi swapped, so the dummy/wrapper value node is pure cost in the current combo). Direct call was last tried at B20R42 (obj 145), before init-at-declaration result (R47), bOld register-hint drop (R75) and amxOld alias-read (R76); direct + those three seat/load levers is untried. Wrapper struct/dummy left declared but dead. Mangling unchanged. */
     Helper004031D0(bParam, &len.m_0);
     if (len.m_0) { /* B20R56: nested if(len) CFG, early return dropped (R55 m8-before-amxArg inert obj145/143 prefix+0x5 obj45 mov eax,[ebp+0xc] vs orig55 mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]). Orig xor esi,esi before first call + len==0 xor eax,eax early epilogue + final mov eax,esi: result zeroed once and returned at single tail, len==0 folded to xor eax -- nested-if shape, not early-return-result; CFG change reseats result=esi/bOld=edi claimants. */

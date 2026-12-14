@@ -352,7 +352,7 @@ int Func00479F10(void *amx, int *params)
            reverse of the call, untried (R56 was
            load order). Semantics identical. */
         Helper00403100(amx, params[2], (int *)&dest); /* B20R78: orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx; obj rotated edx/eax/ecx. R77 intended this exact matched-w19 shape (Func00473140: Helper00403100(amx, params[1], (int *)&cell), int* cell) but the function-local extern int** decl shadowed the file-scope overload set, host compile failed, and f7fc7c8 "fixed" it to (int **)&dest -- so the int*-overload claimant was never CI-judged on this skeleton. Removing the local extern decl + (int *) cast routes to the file-scope int* overload (line 8), reseeding &dest claimant type. Confirm: rotated bytes flip to ecx/edx/eax, size 95; refute: same rotation (overload type inert). Semantics identical. */
-        SetStrW49(params[3], elem->m_d, dest); /* B20R74: orig SetString loads eax=params[3] first, ecx=dest slot reload, name add esi at push; direct call seats len/dest rotated. Reverse-order wrapper (len,name,dest) mirrors R73 GetAddr claimant creation so len seats eax, dest ecx. Semantics identical. */
+        Helper00403250(dest, elem->m_d, 0, 0, params[3]); /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, SetString eax=params[3] first, ecx=dest reload, add esi,0xd at push; obj GetAddr rotated edx/eax/ecx through R21-R78 incl. direct (int *)&dest. Drop SetStrW49 reverse wrapper: its len/name/dest parameter homes are claimants in the same colouring; direct+direct original-source shape on current skeleton unjudged. Confirm: flip to ecx/edx/eax, size 95; refute: same rotation. Semantics identical. */
         return 1;
     }
     return 0;
@@ -568,9 +568,8 @@ int Func00479F70(void *amx, int *params)
            Direct Helper call restored; semantics
            identical. Confirm: 4 rotated bytes flip,
            size 98; refute: same rotation persists. */
-        int *&destRef = dest;
-        Helper00403100(amx, params[2], &destRef);
-        Helper00403250(dest, elem->m_112, 0, 0, params[3]); /* B20R78: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, SetString eax=params[3] first, ecx=dest reload, add esi,0x112 at push; obj GetAddr rotated edx/eax/ecx through R21-R77 (incl. destRef R77). Untried combination: direct SetString call (original-source shape, last tried pre-R72/R75/R77 skeleton) with current dest-after-guard + elem-in-condition + destRef skeleton -- the SetStrW49 reverse-wrapper parameter homes (len/name/dest) are claimants in the same allocator colouring as the GetAddr loads, so dropping them reseeds the whole function. Confirm: GetAddr bytes flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
+        GetAddrW49(&dest, params[2], amx); /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx, name add esi,0x112 at push; obj rotated edx/eax/ecx through R21-R78. Template wrapper judged R76 only with SetStrW49 wrapper homes in the colouring, direct SetString R78 only with destRef reference claimant; template GetAddrW49 + direct SetString + plain &dest is unjudged. Confirm: flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
+        Helper00403250(dest, elem->m_112, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -737,9 +736,25 @@ int Func0047A120(void *amx, int *params)
        epilogue; refute: still 264 / 8b 0d, or
        xor/test materialisation at the guard.
        Semantics identical. */
+    /* B20R79: asm evidence: orig mov eax,ds:g (a1
+       moffs) / mov ecx,[eax+0xc] pool before sub
+       esp, mov ax,[esi+4] id overwriting eax,
+       cmp ax,2000 jae fail, movzx edx,ax, slot
+       eax=[ecx+edx*4+0x3f54]. Obj stays 264
+       (8b 0d mov ecx,ds:g) through direct deref,
+       pool local/reference and the R78 >= getter:
+       the inline cast argument is not a claimant
+       that seats ax. Matched twin 0x4718b0 has a
+       named unsigned short id local between pool
+       and getter, seating id in ax over the dead
+       g load and forcing g eax / pool ecx. Id is
+       getter-only; Write/Send keep fresh casts
+       for the orig reloads. Confirm: obj 263, a1
+       at +0xe; refute: still 264 / 8b 0d.
+       Semantics identical. */
     CVehiclePoolW49 *pool = g_004FC438->m_c;
-    CVehicleW49 *veh =
-        pool->GetVehicleW49((unsigned short)params[1]);
+    unsigned short id = (unsigned short)params[1];
+    CVehicleW49 *veh = pool->GetVehicleW49(id);
     if (veh) {
         veh->m_a2 = params[2];
         CBitW49 bs;

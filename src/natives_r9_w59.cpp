@@ -385,7 +385,12 @@ int Func0047EDF0(void *amx, register int *params)
            the value equal and CSE'd away orig re-cmp
            si,0x3e8/jae, obj 282 vs 292; fresh cast is
            the R33 form that kept the re-check). */
-        CObjW59 *obj = objPool->GetPlayer(
+        /* B20R79: register obj (ecx claimant). Asm:
+           index in ecx, mov ecx,[eax+ecx*4] object,
+           mov al,[ecx+0x96] test/and/store. Register
+           hints tried on params/net/pool/playerid/
+           objectid, never obj. Same getter/checks. */
+        register CObjW59 *obj = objPool->GetPlayer(
             (unsigned short)params[1], objectid);
         if (obj) {
             /* B20R44: bitfield clone + member Write16.
@@ -644,11 +649,19 @@ int Func0047F7E0(void *amx, register int *params)
        vs orig 481 with single De Morgan guard + pool
        assignment inside it (R40); split early returns
        mirror orig load placement/fail layout. */
-    if (!GetObjectW59(objPool, params[1])) {
+    /* B20R79: guard ids via ushort lvalues (twin of
+       R78 Send dose). Asm: mov ax,[esi+4]/cmp
+       ax,0x7d0/movzx eax,ax slot, mov ax,[esi+8]/
+       cmp ax,0x3e8/movzx edx,ax slot. Int-cell args
+       widen via movzx; typed ushort lvalue at
+       [esi+4]/[esi+8] forces ax load/cmp form.
+       Same ids/checks/order. */
+    if (!GetObjectW59(objPool,
+                      *(unsigned short *)&params[1])) {
         return 0;
     }
     CPlayerPoolW59 *pool = g_004FC438->m_8; /* B20R46: CSE'd g in edx, pool ecx */
-    if (!pool->GetPlayer(params[2])) {
+    if (!pool->GetPlayer(*(unsigned short *)&params[2])) {
         return 0;
     }
     {
@@ -1112,9 +1125,21 @@ int Func0047F9D0(void *amx, register int *params)
        R51/R52/R56) predates the R73 param-home
        write; nested ifs keep jae/je fail layout.
        Same checks/store/order. */
-    if ((unsigned short)params[1] < 1000) {
-      CPlayerW59 *player =
-          pool->m_25d84[(unsigned short)params[1]];
+    {
+      /* B20R79: inline GetPlayer getter restored.
+         Asm: ax=[esi+4]/cmp ax,0x3e8/jae/movzx
+         edx,ax/eax=[ecx+edx*4+0x25d84]/test eax/je,
+         cl store, ctor, al reload, lea ecx,temp/
+         push ecx/lea ecx,bs/mov [temp],al. Manual
+         double cast bound+index + named player
+         (R74) is an extra claimant ahead of the
+         Write8 temp/value; getter ushort param is
+         the sole ax claimant, pool ecx transient,
+         player eax, freeing al/ecx seating. Getter
+         last tried R44/R51, before R75 direct-g
+         Send and R77/R78 typed lvalues. Same
+         checks/store/bits/order. */
+      CPlayerW59 *player = pool->GetPlayer(params[1]);
       if (player) {
         /* B20R78: store via genuine byte lvalue,
            twin of the R77 Write8 dose below. Asm:
@@ -1540,8 +1565,20 @@ valid:
            a named eax claimant before bs. Obj +2 under
            ushort playerid (R51 inert) with chained
            net->m_8->m_25d84[playerid]-> store. */
-        CPlayerW59 *player = net->m_8->m_25d84[playerid];
-        player->m_3020 = style;
+        /* B20R79: inline SetStyleW59 setter, named
+           player local dropped. Asm: eax=[edx+8]/
+           eax=[eax+ecx*4+0x25d84]/lea ecx,bs/mov
+           [eax+0x3020],bl/call ctor -- player is
+           transient eax, ecx index retained, bl
+           style store, bs claimed before store.
+           Named player (R52) is an extra claimant
+           ahead of bs/write temp homes (+2 config);
+           setter ushort/uchar params mirror di/bl
+           claimants and transient player. Untried
+           with R56/R59 registers, R76 uint Write16,
+           R77 ushort playerid, R78 typed inits.
+           Same reload/index/store/bits/order. */
+        net->m_8->SetStyleW59(playerid, style);
         CBitW59 bs;
         /* B20R38: Write16 via member by-value overload.
            Asm: push 1, push 0x10, lea eax,temp, push eax,

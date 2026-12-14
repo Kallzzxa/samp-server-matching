@@ -384,7 +384,16 @@ int Func00476F10(void *amx, int *params)
                refute: back to ~157 (sunk) or stores
                still ahead of the ax load. Same values/
                semantics, bit-exact. */
-            union RotBits { float f; int i; };
+            /* B20R79: volatile float union member --
+               R78 split assignments at orig points
+               (a after player, b-d after sub) but
+               plain members sink into the call
+               branch; volatile f makes the four
+               frame stores observable/unsinkable,
+               targeting orig sub esp,0x10, stores
+               [esp+0x10..0x4] before sub-null je,
+               reload-pushes d,c,b,a. */
+            union RotBits { volatile float f; int i; };
             RotBits a;
             RotBits b;
             RotBits c;

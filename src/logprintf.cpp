@@ -590,10 +590,10 @@ double GetElapsedTime()
            the ctor, so its inlined body should
            duplicate across the guard instead of
            tail-merging (+8).  Same values/order. */
-        __forceinline double Finish(double cur)
+        __forceinline double Finish(const double& cur)
         {
-            double r = cur - t;
-            t = cur;
+            double r = cur - const_cast<const volatile double&>(t);
+            const_cast<volatile double&>(t) = cur;
             return r;
         }
     };
@@ -1016,9 +1016,7 @@ double GetElapsedTime()
     /* B20R59: prev read/store via conversion/assignment
        operators (see SPrevTime above); R58 Get/Set nodes
        inert at obj 264 vs orig 272, merged x87 tails. */
-    double result = cur_sec - prev_time;
-    prev_time = cur_sec;
-    return result;
+    return prev_time.Finish(cur_sec);
     }
 #if 0
     double result = cur_sec - prev_time.Get();

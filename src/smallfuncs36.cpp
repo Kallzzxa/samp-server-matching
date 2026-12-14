@@ -1916,9 +1916,28 @@ static void *Func004A974D(
        slots/EH are untouched here. Confirm: 452B
        mov ebx,ecx first; refute: same rotation
        (coalesced/inert) or any size change. */
-    register void *pCatch = *(void *volatile *)&pCatchIn;
-    register CExcept36 *pExcept =
-        *(CExcept36 *volatile *)&pExceptIn;
+    /* B20R79: plain shadow locals before the flag
+       initializer, dropping the R76 register hints
+       and R78 volatile slot reads in combination.
+       Plain shadows were only compiled after flag
+       (R73, inert +0xd rotation: obj mov
+       edi,[ebp+0xc] / mov esi,[ebp+8] ahead of orig
+       mov ebx,ecx / mov edi,[ebp+0xc] / mov
+       esi,[ebp+8] / mov [ebp-0x20],ebx / and dword
+       [ebp-0x48],0, asm func_004a974d.s 452B);
+       before-flag shadows were only compiled with
+       register hints (R77) and register+volatile
+       reads (R78), both inert. The hints boost the
+       edi/esi claims into entry-scheduled homes and
+       the volatile reads are observable-access prep
+       hoisted above the ebx claim; plain copy-init
+       locals sequenced after result=est and before
+       flag mirror orig birth order ebx/edi/esi/flag
+       with no boost. Params/mangling/slots/EH/values
+       unchanged. Confirm: 452B mov ebx,ecx first;
+       refute: same rotation or any size change. */
+    void *pCatch = pCatchIn;
+    CExcept36 *pExcept = pExceptIn;
     int flag = (int)result & 0;
     CFrameInfo974D frameBuf;
     /* B20R44: split R43's two changes. R43 made both

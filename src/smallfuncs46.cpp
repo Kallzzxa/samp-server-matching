@@ -648,7 +648,19 @@ struct CBig46 {
     // the three 0x108 arrays below (+0x18 total), so
     // big/frame-top stay put while name/gpci/auth/big
     // land on orig offsets 0x2a8/0x3b0/0x4b8/0x5c0.
-    char _pad[0x1a0];
+    /* B20R79: pad +0x20 (0x1a0 -> 0x1c0), intermediate
+       frame-anchor dose. Orig bsIn->name span 0x250
+       (esp+0x58->0x2a8; funclets bsIn ebp-0x708, bsOut
+       ebp-0x5f0, s ebp-0x724, flag ebp-0x730); obj after
+       B20R78 align(8) has in+out stride 0x230 with
+       name/big top-anchored, so the EH objects sit 0x20
+       too high in ebp terms and no funclet credited
+       (parent obj 1633 vs orig 1646). Growing the
+       topmost local's pad shifts ebp offsets down 0x20
+       onto the funclet offsets, esp-relative body
+       offsets unchanged; opposite sign to the held
+       shrink dose. */
+    char _pad[0x1c0];
     /* B20R28: explicit inline destructor for big
        (obj 1620 vs orig 1646, -26, after the
        CFrame46s dtor B20R27 grew 1597 -> 1620).

@@ -244,17 +244,33 @@ struct CPlayerPoolW8 {
        claimant while pool/params/id stay live and the
        early-born player reserves its seat. Only
        0x4714c0/0x471550 use these. */
+    /* B20R79: exact matched w04 template pair --
+       plain int bounds + register e with explicit
+       0/1 return (ushort bounds B20R32 and
+       return (int)e R56/R57/R78 inert, obj
+       138/116 vs orig 144/121). Orig cmp
+       cx,0x3e8/jae, push esi/mov
+       esi,[eax+ecx*4+0x24de4]/test esi,esi/pop
+       esi/je, player [eax+ecx*4+0x25d84]: the
+       0/1 result materialisation makes the slot
+       value the helper-local dying temp needing
+       esi while pool=eax/params=edx/id=ecx live,
+       as in matched w04 0x00470bc0. Only
+       0x4714c0/0x471550 use these. */
     __forceinline int GetSlotState(unsigned short id)
     {
-        if (id >= (unsigned short)1000) {
+        if (id >= 1000) {
             return 0;
         }
         register void *e = m_24de4[id];
-        return (int)e;
+        if (!e) {
+            return 0;
+        }
+        return 1;
     }
     __forceinline CPlayerW8 *GetPlayerW8(unsigned short id)
     {
-        if (id >= (unsigned short)1000) {
+        if (id >= 1000) {
             return 0;
         }
         return m_25d84[id];

@@ -581,7 +581,6 @@ int Func004732A0(void *amx, int *params)
            direct member cost the reload pair back).
            Semantics identical. */
         Frame004732A0 frame;
-        float &ang = frame.angle;
         /* B20R49: explicit addr temp for the amx_GetAddr
            second argument (obj 241 vs orig 237, jae disp
            be vs c2: guard byte-exact, +4 excess in body;
@@ -1005,6 +1004,12 @@ int Func004732A0(void *amx, int *params)
                separate+compound through the volatile
                pack(1) alias is the twin's exact form,
                untried in this frame context. */
+            /* B20R79: ang alias declared inside the
+               angle branch (twin 0x467860 shape), not
+               live across the Helper00403100 call, the
+               zero checks or the zero arm; final store
+               reads frame.angle directly. */
+            float &ang = frame.angle;
             ang = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
             if (ang < g_004B2700) {
@@ -1016,7 +1021,7 @@ int Func004732A0(void *amx, int *params)
             *frame.cell = *(int *)&veh->m_92;
             return 1;
         }
-        *frame.cell = *(int *)&ang;
+        *frame.cell = *(int *)&frame.angle;
         return 1;
     }
 }

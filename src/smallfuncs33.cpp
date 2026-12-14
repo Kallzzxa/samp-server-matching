@@ -1961,19 +1961,23 @@ int Func0047D7A0(void *amx,
        while the params load still sinks past the pool
        test. Semantics identical. Confirm: +0x1c becomes
        56 8d 4c 24; refute: diff stays at +0x1c..1f. */
-    register const CParams0047D7A0 * const p = params;
-    /* B20R75: pool as register const-pointer initialized
-       in its declaration after bs (uninit-decl + assign
-       since B20R46/R47: push esi shrink-wrapped past
-       lea ecx,bs at +0x1c, orig push ebx/push esi/lea
-       ecx,[esp+0xc]/ctor, ebx=pool after ctor, esi=params
-       only after pool je). A const-initialized pool
-       claimant born after the ctor mirrors orig ebx
-       lifetime exactly (loaded once, never reassigned)
-       and may claim both callee-saved saves in the
-       prologue while the esi load sinks past pool test. */
+    /* B20R79: pool claimant declared before p (p-then-pool
+       through R78 const-pointer p: push esi shrink-wrapped
+       past lea ecx,bs at +0x1c, size exact 250; orig push
+       ebx/push esi/lea ecx,[esp+0xc]/call ctor, ebx=pool
+       after ctor, mov esi,[esp+0x134] only after pool je).
+       Decl order pool(ebx)-then-p(esi) mirrors orig save
+       and emission order; pool-before-p was only tried
+       B20R47 in the claimant-zoo p-reference shape, never
+       on the current bs-first/const-pointer/flat-guard/
+       int-cell/param-home base. Inits are independent, so
+       semantics identical; may claim both callee-saved
+       saves in the prologue while the params load still
+       sinks past the pool test. Confirm: +0x1c becomes
+       56 8d 4c 24; refute: diff stays at +0x1c..1f. */
     register CPool0047D7A0 * const pool =
         g_p0047D7A0_004FC438->m_8;
+    register const CParams0047D7A0 * const p = params;
     /* B20R76: flat pool && bounds && present guard on the
        current base (nested if(pool){if(...)} through R75
        register-const pool + R74 late flag + R73 param-home
@@ -3172,7 +3176,21 @@ int __fastcall Func0048966F(register CUnk0048966F *self,
                 // claimant not yet tried and may
                 // shift allocation/head alignment
                 // onto the 2-byte pad (+1 -> 96).
-                register CElem0048966F *e =
+                /* B20R79: e as register const-pointer
+                   (register const present R78, register
+                   const idx R77, register const highest
+                   R76, register e/state, ushort i, switch,
+                   guard, goto all obj 95 vs orig 96, only
+                   delta loop-head pad orig mov edi,edi head
+                   +0x11 vs obj nop head +0x10). Orig e=eax,
+                   loaded once per iteration and never
+                   reassigned, but never const-qualified;
+                   register+const on the eax claimant itself
+                   may raise its allocator priority and shift
+                   loop-head alignment onto the 2-byte pad
+                   (+1 -> 96). CI confirms at size 96 head
+                   +0x11, refutes if still 95. */
+                register CElem0048966F * const e =
                     pool->m_pp2[idx];
                 if (!e) {
                     continue;
@@ -3567,14 +3585,15 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
             return;
         if (*slot - 1 != idx)  /* B20R75: guard clause, see above */
             return;
+            register CUnk0048A230 *self = this;  /* R79: see rationale */
             CBit0048A230 bs;
-            unsigned short w = m_64;  /* B20R73 */
+            unsigned short w = self->m_64;
             bs.Method0044DF40((char *)&w, 16, 1);
             *(int *)&w = model;
             bs.Method0044DF40((char *)&w, 16, 1);
             /* B20R52: a local dropped, a1 direct at Send (with t revert above restoring 261; orig mov eax,[esp+0x134] a1 loaded late, push 2/push eax/lea edx,bs/push ecx id -- a1 is a late transient, the named a claimant born after the writes was never dropped in plain body and may affect this=edi/slot=esi coloring). */
             g_pNetGame0048A230->Send00493B20(
-                g_sz0048A230, &bs, m_64, a1, 2);  /* B20R73 */
+                g_sz0048A230, &bs, self->m_64, a1, 2);
             *slot = 0;  /* B20R41: pointer slot, see above */
 }
 

@@ -1637,7 +1637,13 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     register unsigned char idx;
     register unsigned char onStack;
     register char *buf;
-    char *fn = data;
+    /* B20R79: register fn in last position (R78 trio-first
+       with plain fn still seated data in ebx at +0x24;
+       trio claims ebx/esi in declaration order, register
+       fn then claims edi for the coalesced data/fn range,
+       orig mov edi,[data] / mov edi,eax. Confirm: +0x24
+       becomes mov edi,[data]; refute: data stays ebx). */
+    register char *fn = data;
     CBit38 bs(fn, lenCopy, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
@@ -1925,9 +1931,20 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                already materialized the eax load the same
                way, bsdata should materialize edx). */
             register char *bsdata = bs.m_c;
+            /* B20R79: m_c0c claimed in a register local in
+               the Huffman arm (obj 771 vs orig 772; orig
+               mov edx,[esi+0xc0c] / push edx, 7 bytes,
+               where the direct member arg collapses to
+               push dword [esi+0xc0c], 6 bytes -- the
+               missing byte. The B20R76 claimant covered
+               only the else arm; ch/pr/rl/b/dt/bt and
+               bsdata/Encode claimants all inert. Confirm:
+               obj 772; refute: stays 771, collapse is in
+               the time halves or channel/prio/rel loads). */
+            register int hb = m_c0c;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 bsdata, bsbits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */, true,
-                m_c0c, time); /* B20R41: clone Send, see above */
+                hb, time); /* B20R41: clone Send, see above */
         } else {
             /* B20R36: explicit if/else useData (orig
                test a/test flag/cmp i+1,count then
@@ -2145,13 +2162,13 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             if (!m_c28)
                 return 0;
             f.usePlugin = 1;
-            /* B20R59: indices[0]=(int)m_c28 in plugin arm
-               (orig 455314 mov eax,[esi+0xc28]/test eax/
-               jz return/mov byte [ebp+0x37],1/jmp 45524b
-               mov [edi],eax -- eax was overwritten by the
-               m_c28 load, so the shared tail stores the
-               plugin pointer, not idx; R53 stored idx) */
-            f.indices[0] = (int)m_c28;
+            /* R79W37: no indices[0] store in plugin arm
+               (orig 45531e mov byte [ebp+0x37],1 /
+               jmp 45524b count=1, skipping 455249
+               mov [edi],eax which is valid-arm only;
+               indices[0] is never read when usePlugin.
+               Frame-neutral: bs slot/funclet 0x4b0e30
+               untouched, guard revert kept). */
             // B20R10F: count=1 in the plugin arm too
             // (obj -2; orig plugin arm jmps to the
             // shared count=1 store -- missing it left
@@ -2468,7 +2485,9 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        Confirm: obj 570 with inc al, no len slot
        traffic; refute: obj grows with [esp+0x11]
        load/store pair or stays 569/inc eax). */
-    f.len = (unsigned char)(strlen(f.name) + 1);
+    /* R79W37: two-step member len (see above) */
+    f.len = (unsigned char)strlen(f.name);
+    f.len = (unsigned char)(f.len + 1);
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = f.len;
@@ -2851,12 +2870,24 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                arg -- asymmetry in now evaluation should
                break suffix identity and restore the
                duplicated GetTime+push sequence) */
-            unsigned int now = (unsigned int)Helper0044E910();
+            /* R79: named now local moved to the else arm,
+               inline GetTime in the eq arm (orig eq arm
+               is fallthrough 4562d5 call GetTime/push 0/
+               eax/0/1 into shared tail 4562e1, else arm
+               cold 45630c call GetTime/push 0/eax/0/0 jmp
+               tail; named-now-in-eq-arm B20R53 puts the
+               evaluation asymmetry opposite orig layout
+               -- swapping keeps the suffix-identity break
+               with the fallthrough arm in plain inline
+               shape. Confirm: eq fallthrough push 1, else
+               cold push 0/jmp tail, obj ~367, two GetTime
+               sites; refute: arms merge or layout same) */
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
-                           now);
-        } else {
-            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
                            (unsigned int)Helper0044E910());
+        } else {
+            unsigned int now = (unsigned int)Helper0044E910();
+            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
+                           now);
         }
         /* B20R34: explicit bs dtor before the broadcast
            return (obj -9 across eq/register/volatile/
@@ -3177,14 +3208,20 @@ void *CRak38::Method00457CA0()
     register void *packet;
     unsigned int i;
     register CQueue38 *queue;
-    register CList38 *list;
+    /* R79: dead register list claimant removed (R78
+       member-addressed drain left list=&m_dd0 unused;
+       a dead register decl before the V10 check can
+       still claim ebx ahead of packet/i/queue and
+       perturb drain rotation -- orig lea ebp,[esi+
+       0xde8]/lea ebx,[esi+0xdd0] once, two Head sites,
+       second Head before Push lea. Confirm: obj 362,
+       two Head sites; refute: still 350 merged) */
     if (!V10())
         return 0;
     for (i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
     queue = &m_de8;
 drain:
-    list = &m_dd0;
     /* B20R39: drain as for loop with Head() increment
        (orig two Head call sites: initial mov ecx,ebx/
        call Head/test edi/jz, body p=*node, Next,
@@ -3603,8 +3640,20 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        inert -- the hybrid branch layout is untried and
        its extra branch target may restore the lea-esp
        pad byte the other two layouts miss) */
+    /* B20R79: id guard as 4-byte memcmp (obj 1023 vs
+       orig 1024, lea-esp pad short; orig 458501 lea
+       edx,[esp+0x14] / mov ecx,[edx] / cmp
+       ecx,[eax+0xd70] materializes &id at the guard,
+       2 bytes over a plain id load, and R78's later
+       memcpy(&keyObj,&id) left the unit mismatched --
+       a 4-byte memcmp intrinsic should expand to the
+       lea+mov+cmp form, +2 at the guard, XOR-loop
+       alignment pad shrinking 1, net +1. Confirm: obj
+       1024 with lea edx id; refute: inert 1023 or
+       overshoot 1025). */
     if (m_d95 == 1 && !m_d94) if (
-        (id != m_d70 || memcmp(&in, m_d74, sizeof(in)) != 0)) {
+        (memcmp(&id, &m_d70, sizeof(id)) != 0 ||
+         memcmp(&in, m_d74, sizeof(in)) != 0)) {
         CPacket38 *p = (CPacket38 *)Helper0044FD50(1);
         p->m_10[0] = 0x23;
         p->m_c = 8;

@@ -488,10 +488,10 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                old 345B shape, never on this temp), reseating
                the first reload edx and the second eax.
                Same values/order; no frame slot expected. */
-            register HMODULE hAmxModule = pPluginData->hModule;
-            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(hAmxModule, "AmxLoad");
-            hAmxModule = pPluginData->hModule;
-            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hAmxModule, "AmxUnload");
+            /* B20R79: capture AmxLoad result (Supports edx-seat shape), AmxUnload direct. */
+            AmxLoad_t pfnAmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
+            pPluginData->AmxLoad = pfnAmxLoad;
+            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig
                0x46a6ba/0x46a6c1/0x46a6e0: imm mov dword

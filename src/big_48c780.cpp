@@ -1737,7 +1737,22 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                     // reverted, see isMatchProb decl).
                     litPrice;
                 EXTEND_OPTIMUM(cur + 1 + len);
-                price2 += GetRepLenPrice(0, p, stateNext, len,
+                /* B20R79: single volatile read of len at the
+                   GetRepLenPrice arg (obj 4545 vs orig 4548,
+                   -3; R78 main-match len2 read in tree).
+                   Asm: lit+short-rep len is slot-resident at
+                   [esp+0x44] -- stored 0x48d111 after the
+                   scan, reloaded 0x48d1af mov edi,[esp+0x44]
+                   after the EXTEND loop and pushed 0x48d1b4
+                   for GetRepLenPrice, not carried in a
+                   register across EXTEND. This len was never
+                   dosed (R55 dosed main-match len; R76/R78
+                   the two len2 EXTEND targets). One volatile
+                   read here forces the slot home + reload,
+                   expected +3..+5 bracketing 4548; EXTEND
+                   target and opt index stay plain. */
+                price2 += GetRepLenPrice(0, p, stateNext,
+                                         *(volatile unsigned int *)&len,
                                          posStateNext);
                 {
                     COptimum *opt = &p->optimum[cur + 1 + len];

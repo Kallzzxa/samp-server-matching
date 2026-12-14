@@ -542,7 +542,21 @@ static void Func0048C020(unsigned int *prices)
        unsaved in edx and free edi for prob/idx (+1
        push edi to 64), bit=ebx, symbol=ecx. Same
        pointer value/order. */
-    unsigned short *const pr = probs;
+    /* R79: pointee-const pr alias (orig push ebx/xor
+       eax,eax/or ecx,0x100/push edi/lea ebx,[ebx]
+       align, esi=probs read-only unsaved, ecx=symbol,
+       edx=prices unsaved, ebx=bit-term-addend, edi=
+       idx-prob; obj 63 vs orig 64 only push ebx,
+       prices=edi/bit=ecx/prob-idx=ebx, single-expr
+       body R77 and const prices R78 inert). Top-level
+       const pr was tried B20R73, pointee-const never;
+       a read-only probs view mirrors the orig esi
+       home with no store-alias claimant competing
+       for a callee-saved seat, expected prices
+       unsaved in edx, edi freed for idx/prob (+1
+       push edi + align to 64). Same pointer value;
+       signature/mangling/anchor unchanged. */
+    const unsigned short *const pr = probs;
     /* B20R47: two locals only, bit/prob reused for
        every stage (orig exactly two loop claimants:
        ebx=bit -> neg/sar/and term -> mov ebx,
@@ -907,9 +921,22 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
             3, i, prices) + a;
     }
     if (i < 0x10) {
+        /* R79: base2 in orig add order (orig mov
+           eax,[posState]/mov edx,[probs]/shl eax,4/
+           add eax,edx/store [esp+0x10] into a's reused
+           slot, reloaded +0x104 each loop-2 iteration;
+           obj 263 vs orig 261 at R76 base, volatile
+           num R77/volatile posState R78 stacked). The
+           (char*)probs + (posState<<4) form invites a
+           lea SIB where orig has the 2-byte add
+           eax,edx; the integer-add form already used
+           for the loop-1 argument makes the shifted
+           posState the destination as orig, expected
+           -1 toward 261. Same value/slot; signature/
+           mangling and matched caller unchanged. */
         unsigned short *base2 =
-            (unsigned short *)((char *)probs +
-                               (posState << 4));
+            (unsigned short *)((posState << 4) +
+                               (unsigned int)probs);
         for (; i < 0x10; i++) {
             if (i >= num) {
                 return;
@@ -1259,7 +1286,7 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
         unsigned int m_54c;
         unsigned int m_550;
     };
-    COptInit34 *opt = (COptInit34 *)EP(e, index * 0x30);
+    register COptInit34 *opt = (COptInit34 *)EP(e, index * 0x30); /* R79: register opt in tail-direct/m4off/interleaved-store layout (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx base materialisation/push edi/mov [ecx+0x18],esi/nop align; obj 206 vs orig 209 at R76 base, m4off R77 and interleaved optimumEndIndex store R78 stacked since). Plain opt lets VC7.1 drop the dead add eax,ecx (2) + nop align (1); register opt was only judged pre-tail-direct (B20R38). Claiming the base home in the current layout should force the add eax,ecx materialisation and loop-head nop, +3 to 209. Same loads/order/values, mangling/anchor unchanged. */
     unsigned int next = opt->m_54c;
     /* R78: optimumEndIndex store interleaved between
        the two initial loads (orig lea eax,[esi+esi*2]/
@@ -1983,10 +2010,11 @@ static __forceinline void Tail0048F000(float y, float z,
        after the s21 doubling, should keep the paired
        volatile slot loads late at +0xb8 as orig.
        Same values/order/stores, signature unchanged. */
+    const float s12 = (yz - wx) + (yz - wx); /* R79: named const s12 inside tail helper before pointer loads (orig fstp st0 at +0xa0, yz/wx products, fld st0 wx dup/fadd st2/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx], fxch/fsub/double/fstp [edx]; obj same size 205 hoists m21 load into +0xa0 fstp slot, helper/ref/products-inside/register-p21-p12/const-s21 R73-R78 inert). Named s12 was only tried in the function body pre-helper (B19R12/B20R2); inline s12 in the second store leaves an x87 slot schedulable for the volatile m21 read. Both const sums live across the volatile reads raise x87 pressure through +0xa0, expected paired loads late at +0xb8. Same values/order/stores, signature unchanged. */
     register float *p21 = m21;
     register float *p12 = m12;
     *p21 = s21;
-    *p12 = (yz - wx) + (yz - wx);
+    *p12 = s12;
 }
 
 // B19R1: register float parameters (orig fld w /
@@ -3037,7 +3065,18 @@ void CUnk0048F600::Method()
                 if (!flag) {
                     continue;
                 }
-                g_004FC438->Send00493C10(g_sz004BF210, &bs, i, 2);
+                /* R79: named net local for the Send
+                   this-pointer (orig mov ecx,[g_004FC438]
+                   before push 2/push esi/lea edx,bs/push
+                   edx/push str/call 0x493c10; direct-global
+                   call in every prior form, x/flag/id/
+                   player/count claimant axes stacked to
+                   near-268). Binding g to a local at the
+                   call point materialises the ecx load
+                   ahead of the arg pushes as orig, same
+                   size/value, EH scope of bs unchanged. */
+                CNet34 *net = g_004FC438;
+                net->Send00493C10(g_sz004BF210, &bs, i, 2);
                 }
             } while (++i <= count);
         }

@@ -246,8 +246,20 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                ternary in the total expression regressed
                372 -> 376, claiming an extra callee-saved
                seat; R35 if-assign local was 370). */
-            total += flag ? historySize + historySize
-                          : historySize;
+            /* R79: preset/if-double cyclic, summed
+               cyclic-first (orig mov ecx,ebx preset,
+               jz / lea ecx,[ebx+ebx], lea edi,
+               [ecx+eax] -- R35 if-assign cyclic was
+               judged pre-R78 total/aa70/aab0 form;
+               total += ternary keeps total as the
+               mutated home and reverses the lea
+               operand order). */
+            {
+                unsigned int cyclic = historySize;
+                if (flag)
+                    cyclic = historySize + historySize;
+                total = cyclic + total;
+            }
         }
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             /* B20R74: buf assigned/tested through the
@@ -636,12 +648,18 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                 // skeleton was the emulation form).
                 *distances++ = len;
                 *distances++ = delta - 1;
+                /* R79: matchMinLen assigned before the
+                   lenLimit check (orig cmp len,lenLimit
+                   0x48af9c, mov [matchMinLen slot],ecx
+                   0x48af9e, mov [distances slot],edi
+                   0x48afa2, jnz 0x48afa6 -- both slot
+                   stores precede the return branch). */
+                matchMinLen = len;
                 if (len == lenLimit) {
                     *ptr0 = pair[0];
                     *ptr1 = pair[1];
                     return distances;
                 }
-                matchMinLen = len;
             }
         }
         // B20R11fix: ptr0/ptr1 swapped in branches
@@ -807,7 +825,15 @@ __declspec(noinline) void Func0048B030(
        matchPos -- initializing matchPosReg at declaration
        loads matchPos into eax before the ptr0 lea, giving
        the 44 prefix; pair-struct index R44 inert). */
-    unsigned int matchPosReg;
+    /* R79: register matchPosReg (asm push ebp /
+       mov ebp,[matchPos] at 0x48b042 before push
+       esi and the ptr1 slot store, ebp=matchPos
+       register-only for the whole body -- hints
+       tried on the matchPos parameter and on
+       ptr1/len0/len1/delta, never on this local;
+       seating ebp at entry should pull the load
+       behind push ebp past the +0x13 prefix). */
+    register unsigned int matchPosReg;
     register unsigned int delta; /* B20R74: born in entry block below */
     unsigned int *&ptr0 = *(unsigned int **)&matchPos;
     /* B20R38: cyclicBufferPos evaluated first (obj
@@ -1165,8 +1191,17 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
            on pre-spill/pre-alias shapes at -4; untried
            with hashValue spill R51 + negDelta alias +
            lenLimitReg/field-copy tail). */
+        /* R79: cur bytes named before mask (asm
+           movzx edx,cur[0] / movzx ecx,cur[1] at
+           0x48b234 before push ebx / mov ebx,mask
+           and the crc load edi=[esi+edx*4+0x60] --
+           mask-first lets VC load mask/crc ahead
+           of the cur bytes; c0/c1 copies mirror
+           the asm load order, dead after hash). */
+        unsigned int c0 = cur[0];
+        unsigned int c1 = cur[1];
         unsigned int mask = p->m_2c;
-        hashValue = p->m_60[cur[0]] ^ cur[1];
+        hashValue = p->m_60[c0] ^ c1;
         hash2Value = hashValue & 0x3ff;
         // B19R7: hash2Value spill restored on top of
         // the register mask + hashValue spill (orig
@@ -1615,6 +1650,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         /* B20R49: R48 hash2 self-assign spill removed (regressed obj444->458 vs orig446); slot store moved to hash2Value birth below instead. */
         delta2 = pos - hash[hash2Value];
         delta3 = pos - hash[0x400 + hash3Value];
+        *(volatile unsigned int *)&delta3 = delta3; /* R79: mov [esp+0x10],ebp at 0x48b419, before matchPos load */
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
         matchPos = hash[0x10400 + hashValue];
         /* B20R43: volatile hash2 read at hash store only (R42 mask temps inert obj444 vs orig446; full volatile hash2 R39 overshot 448. Asm store ebp,[esp+0x1c] hash2 slot, delta2 sub uses ebp directly, reload ebp,[esp+0x1c] before hash[hash2]=pos store -- half dose: slot reload at store, plain at delta2). */
@@ -1892,14 +1928,17 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        443, R44 early mask 419; asm ebx copy masked
        and ebx,0xffff after delta2 sub is hash3Value
        itself, extra copy home inflates frame). */
-    hash3Value = hashValue & 0xffff;
-    /* B20R74: mask local born after hash3Value, twin
-       0x48b3a0 R54 form (asm mov edx,[esi+0x2c] mask
-       before shl ecx,5 / xor ecx,eax / and ecx,edx --
-       direct &= p->m_2c folds to and-mem and loses
-       the edx mask home; early mask here was the
-       419 shape, mask at this birth point untried). */
+    /* R79: mask born before hash3Value, twin 0x48b3a0
+       R75 form (asm mov edx,[esi+0x2c] mask at
+       0x48b5ac before shl ecx,5 / xor ecx,eax /
+       and ecx,edx and before mov ebx,eax hash3 copy
+       at 0x48b5bc -- R74 mask-after-hash3 is the
+       only head asymmetry vs the byte-identical
+       twin head; mask-before-hash3 on the current
+       plain-cur/field-copy/sunk-lenLimitReg
+       skeleton untried). */
     unsigned int mask = p->m_2c;
+    hash3Value = hashValue & 0xffff;
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= mask;
     unsigned int *dist;

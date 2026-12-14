@@ -1225,9 +1225,29 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 m_3b4++;
                 if (packet->m_1c > 0) {
                     InsertSplitPacket(packet, time);
-                    packet = BuildSplitPacket(packet->m_14,
-                                              time);
-                    if (!packet)
+                    /* B20R79: sequenced built-packet temp
+                       (obj 2614 vs orig 2613, +1). Orig
+                       keeps the BuildSplitPacket result
+                       in eax here (test eax,eax / mov
+                       [esp+0x14],eax / jz / mov
+                       dx,[eax+0x12] / movzx eax,byte
+                       [eax+0x10], 0x4600c2-0x4600d2),
+                       never moving it to packet's ebp
+                       home as the non-sequenced split
+                       arm does (mov ebp,eax 0x45ff35).
+                       Assigning through the packet slot
+                       alias and reading packet-> fields
+                       invites that ebp move; a distinct
+                       built identity for the test and
+                       both reads mirrors the orig eax
+                       home. packet=built keeps the slot
+                       store and Push(&packet); semantics
+                       identical. */
+                    CPacket0045F7F0 *built =
+                        BuildSplitPacket(packet->m_14,
+                                         time);
+                    packet = built;
+                    if (!built)
                         goto nextPacket;
                     /* B20R48: sequenced next-index load
                        order (obj 2614 vs orig 2613, +1;
@@ -1253,8 +1273,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                        value-first order in both arms;
                        semantics identical. */
                     unsigned short nextSeq =
-                        packet->m_12 + 1;
-                    m_294[packet->m_10] = nextSeq;
+                        built->m_12 + 1;
+                    m_294[built->m_10] = nextSeq;
                     m_c.Push(&packet);
                 } else {
                     unsigned short nextSeq =

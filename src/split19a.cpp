@@ -571,12 +571,14 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                     (unsigned char)*
                         (volatile const char *)sub)) {
                 for (;;) {
-                    if (!*++b)
+                    char cb = b[1];
+                    ++b;
+                    if (!cb)
                         goto found;
                     ca = (unsigned char)Helper00468C60_19(
                         (unsigned char)s[b - sub]);
                     if (ca !=
-                        (unsigned char)Helper00468C60_19(*b))
+                        (unsigned char)Helper00468C60_19(cb))
                         break;
                 }
             }

@@ -224,8 +224,16 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
     // pre-switch, obj +19 then; in the current shape the
     // byte accesses should trim the excess).
     int ch; /* B20R32: ch as int local (CI frame sub 0x78 vs orig 0x7c, push ebp early vs orig push esi/edi). Orig slot map: sign/fill bytes packed at E+0xe/0xf, count E+0x10, state E+0x14, ch byte store/load at E+0x18 in its OWN dword slot, width E+0x1c, prec E+0x20, buf E+0x24. Three plain chars pack into one dword, losing 4 frame bytes; an int ch (only sign/fill addresses escape, ch accesses stay byte via cl/al) restores the dword slot and exact ascending order. Semantics identical: ch holds sign-extended char. */
-    char fill; // B20R5: fill/sign decl swapped (orig slots
-    char sign; // sign below fill, count below state; current
+    char sign; /* R79: sign/fill decl order restored, printvalue
+       reads fill below (matched 0x403d30: *fill = sign char
+       0/' ', *sign = decpoint '.'/','; orig 00403e97 push
+       &fill-slot, 00403ea5 lea ebx,decpoint-slot, 00403edd
+       mov bl,[fill-slot]). B20R5 decl swap seated sign at the
+       fill slot: load disp matched, push/lea disps swapped.
+       Sign-then-fill decl + passing fill fixes all three
+       disps, same size. Confirm: push/lea/bl disps orig;
+       refute: inert or size change. */
+    char fill;
     // sign-before-fill + count-before-state decl pairs seat
     // the byte/dword slots in reverse orig order, obj +26
     // class excess. Pair swaps only, assignments unchanged)
@@ -393,7 +401,7 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
                    of paying a separate tail store, shedding the
                    extra byte. */
                 { int addr = params[count];
-                  count = count + Func00403AA0(addr, ch, sign,
+                  count = count + Func00403AA0(addr, ch, fill, /* R79: fill holds the sign char, see decl */
                       *(void *volatile *)&amx, width); /* B20R77: volatile-cast read of the amx arg slot at
                    both call sites (obj 328 vs orig 333, -5 at
                    R76 register-p dose; plain amx/cells restored
@@ -1265,8 +1273,16 @@ int Func004066C037B(register void *amx /* B20R74: register amx in current plain-
                save. Confirm: size down toward 386, esi=src
                ptr across the done/dst call; refute: inert or
                growth. Semantics identical. */
-            *Helper0040617037B(done, (char *)dst) =
-                *Helper0040617037B(start, (char *)src);
+            { char c79 = *Helper0040617037B(start, (char *)src);
+              /* R79: char-temp align copy (orig 004067c7 src
+                 call first, esi=src ptr across done/dst call,
+                 mov cl,[esi]/mov [eax],cl; fused form leaves
+                 call order unspecified, R76 pointer temp was
+                 an extra claimant at +10). Byte temp forces
+                 src-first with cl as only live value.
+                 Confirm: src call first, size toward 386;
+                 refute: slot spill or growth. */
+              *Helper0040617037B(done, (char *)dst) = c79; }
             /* B20R78: fused align copy restored, superseding the
                R76 named-sp split, in the R77 register amx+params+
                start / plain done shape (obj 396 vs orig 386
@@ -3060,7 +3076,7 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
     // ebp=i, edi=cur). B18R14 cur walk / vec[i] stores kept.
     // B19R9: i declared before cur (orig edi=i, ebp=cur in
     // loop, mutex ebp+slot; obj ebp=i, edi=cur, esi=mutex)
-    unsigned int i; /* B20R46: plain i in current shape (obj 391 vs orig 386, frame sub 0x14 vs orig 0x10; R45 plain cur inert, R44 plain name inert). Orig edi=i (xor edi before Lock 00451a20, inc edi/cmp edi,edx loop) with frame only vec/mutex/tick/self and ebx=name/ebp=cur; register i hint B20R22 predates count-in-condition R40, copy elimination R35, vec[i] stores R34, plain name R44 and plain cur R45, and a register hint claims ebx first callee-saved seat forcing the fifth frame spill. Plain i born before cur should seat edi naturally. Semantics identical. */ /* B20R22: register hint on i
+    register unsigned int i; /* R79: register i completing the four callee-saved seats (ebx=nameReg, ebp=cur/mutex, esi=elem, edi=i) in current R76-R78 shape; plain i B20R46 predates register cur/elem, register i last tried B20R22 pre-count-in-condition. Orig xor edi,edi before Lock, inc edi/cmp edi,edx loop, frame only vec/mutex/tick/self. Semantics identical. */ /* B20R46: plain i in current shape (obj 391 vs orig 386, frame sub 0x14 vs orig 0x10; R45 plain cur inert, R44 plain name inert). Orig edi=i (xor edi before Lock 00451a20, inc edi/cmp edi,edx loop) with frame only vec/mutex/tick/self and ebx=name/ebp=cur; register i hint B20R22 predates count-in-condition R40, copy elimination R35, vec[i] stores R34, plain name R44 and plain cur R45, and a register hint claims ebx first callee-saved seat forcing the fifth frame spill. Plain i born before cur should seat edi naturally. Semantics identical. */ /* B20R22: register hint on i
        (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot
        displacements off at +0xc/+0x15/+0x19: one local too
        many spills). Decl-order permutations of i/cur/mutex/

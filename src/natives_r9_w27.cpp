@@ -40,12 +40,18 @@ struct CPlayerPoolW27 {
     void *m_24de4[1000]; // slot state
     char _pad2[0x30d50 - (0x24de4 + 1000 * 4)];
     int m_30d50;         // highest player id
-    int GetSlotState(unsigned short id)
+    /* B20R79: pointer-return slot accessor. Orig
+       mov edx,[edi+eax*4+0x24de4] / test edx,edx;
+       the int-return form folds to cmp dword
+       [edi+eax*4+0x24de4],0 (-1B, cf. w28 B20R11F).
+       Returning the slot pointer forces the load
+       to materialise for the caller test. */
+    void *GetSlotState(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
         }
-        return (int)m_24de4[id];
+        return m_24de4[id];
     }
 };
 

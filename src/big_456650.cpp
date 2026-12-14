@@ -659,7 +659,20 @@ void __stdcall ProcessNetworkPacket(
     // buffer 0x1c frame 0x360 (R5 2996) and buffer[8] alias
     // regressed. A struct {char[7]; bool;} forces adjacency.
     struct { char buffer[7]; bool flag; } bf;
-    unsigned int ba;
+    /* B20R79: register hint on ba, now that bf is declared
+       first (obj 2991 vs orig 2989, +2; R76 bf-before-ba,
+       R77 rss register and R78 found unsigned char all
+       inert). Orig seats ba in callee-saved edi from the
+       prologue (0x456681 mov edi,[esp+0x37c], cookie xor
+       0x456bd6 mov edx,edi) with no home slot. The hint
+       was only tried on the pre-R76 declaration order
+       (B20R12 split form on the flipped 3003 base, dropped
+       B20R14); with bf declared first protecting the
+       packed buffer+flag slot, hinting ba mirrors orig
+       edi seating and targets the 2B pad excess.
+       Semantics/EH unchanged, funclets 4b0ea6/4b18db/
+       4b1d10 untouched. */
+    register unsigned int ba;
     /* B20R15: statement-order dose -- ba assignment and
      * the systemAddress stores hoisted above
      * bf.flag=false (flag is not read until the Handle

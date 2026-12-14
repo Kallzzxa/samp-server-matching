@@ -1004,7 +1004,22 @@ void CUnk00465EA0::Wrap(int id)
                        movzx eax,si and deleting mov ecx,eax
                        (-2).  Refuted if obj stays 95 (hint
                        inert) or grows (callee-saved seat). */
-                    register CElem00465EA0 *e = m_pp2[i];
+                    /* R79W6: plain e, register hint dropped
+                       under R78 __fastcall-GetFlag shape
+                       (obj 95 vs orig 93, excess mov
+                       ecx,eax, e=EAX; orig ecx=m_pp2[i]
+                       overwriting dead ECX m_pp test, cmp
+                       si,0x3e8, movzx eax,si, dl=[eax+ecx+
+                       0x155], push esi, call, no mov).
+                       Register-e was dosed under the
+                       CallIfFlag shape (B20R76); now e's
+                       sole uses are GetFlag+Helper thiscalls
+                       (both ECX), so the register claim may
+                       pin e to its EAX load home.  Plain e
+                       may seat ECX at the load, freeing EAX
+                       for movzx eax,si, deleting mov
+                       ecx,eax (-2). */
+                    CElem00465EA0 *e = m_pp2[i];
                     if (e) {
                         if (e->GetFlag(pid)) {
                             e->Helper(pid);
@@ -1832,8 +1847,20 @@ void __stdcall Func00463F80(int id)
                second home is ECX, leaving e in its EAX
                load home and materialising mov ecx,eax (+2).
                Bound cmp stays on bx before the reassignment. */
-            unsigned short idx = (unsigned short)i;
-            if (idx < 1000 && pool->m_pp[idx]) {
+            /* R79W6: idx local dropped, inline ushort-i
+               subscripts as matched twin 0x00463ff0
+               (obj 95 vs orig 97, e=ECX, no mov; orig
+               cmp si,0x3e8, movzx eax,si, ecx=m_pp[i],
+               eax=m_pp2[i] overwriting dead index, cmp
+               bx,0x400, movzx ecx,bx, dl=[ecx+eax+
+               0x14dd], push ebx, mov ecx,eax, call).
+               Named idx (B20R50) is a live claimant
+               across both loads; removing it under the
+               current pid/for/fidx/dummy combo may keep
+               e in EAX, fidx in ECX, materialising mov
+               ecx,eax (+2). */
+            if ((unsigned short)i < 1000 &&
+                pool->m_pp[(unsigned short)i]) {
                 /* B20R51: const dropped from e under the
                    R50 idx-reuse shape (obj 95 vs orig 97,
                    e=ECX, no mov; orig eax=m_pp2[i]
@@ -1880,7 +1907,7 @@ void __stdcall Func00463F80(int id)
                    word; Helper still receives full pid.
                    Refuted if obj stays 95 or cmp widens. */
                 unsigned short fidx = (unsigned short)pid;
-                void *e = pool->m_pp2[idx];
+                void *e = pool->m_pp2[(unsigned short)i];
                 /* R75W25: bound+flag+call via existing
                    Call00463F80(int e,int id,int id2)
                    register-arg dummy under current

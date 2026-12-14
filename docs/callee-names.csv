@@ -95,3 +95,9 @@ address,symbol,source_of_caller,flags,defined_in_that_tu,call_sites
 0x004ac853,?Helper004AC853@@YAHHPADHPAGHHH@Z,src/smallfuncs26.cpp,,0,1
 0x004aee74,?Helper004AEE74@@YAHHHPBDHPADHHH@Z,src/smallfuncs47.cpp,,0,2
 0x004afd16,?Helper004AFD16@@YAXH@Z,src/smallfuncs13.cpp,,0,1
+0x0045be90,?WriteToBitStreamFromInternalPacket@ReliabilityLayer@RakNet@@AAEHPAVBitStream@2@QBUInternalPacket@2@@Z,src/raknet/Source/ReliabilityLayer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include,1,2
+0x0045bfb0,?CreateInternalPacketFromBitStream@ReliabilityLayer@RakNet@@AAEPAUInternalPacket@2@PAVBitStream@2@_J@Z,src/raknet/Source/ReliabilityLayer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include,1,2
+0x0045c120,?SplitPacket@ReliabilityLayer@RakNet@@AAEXPAUInternalPacket@2@H@Z,src/raknet/Source/ReliabilityLayer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include,1,1
+0x0045d290,?Send@ReliabilityLayer@RakNet@@QAE_NPADHW4PacketPriority@2@W4PacketReliability@2@E_NH_J@Z,src/raknet/Source/ReliabilityLayer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include,1,2
+0x0045ecc0,?InsertIntoSplitPacketList@ReliabilityLayer@RakNet@@AAEXPAUInternalPacket@2@_J@Z,src/raknet/Source/ReliabilityLayer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include,1,2
+0x0045eee0,?BuildPacketFromSplitPacketList@ReliabilityLayer@RakNet@@AAEPAUInternalPacket@2@G_J@Z,src/raknet/Source/ReliabilityLayer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include,1,2

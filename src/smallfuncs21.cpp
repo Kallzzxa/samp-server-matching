@@ -1093,8 +1093,7 @@ struct CUnk00465320 {
        stores/counts. */
     static void Clear00465320(CUnk00465320 *self, int *b, /* B20R48: orig birth order self/b/i/zero/j */
                              int i, int zero); /* B20R74: j param dropped, see Inner */
-    static void Inner00465320(int zero, int zero2, int *p,
-                              int *q); /* B20R74: j param dropped (j was threaded Wrap->ClearAll->Clear->Inner as a constant 1000 then rebound j=1000 inside Inner since R41, so two dead parameter homes sat in the claimant order; orig edi=1000 is born at the inner head mov edi,0x3e8. Removing both homes, j a register local in Inner, aims to free the fourth callee-saved seat for i=ebp, push/pop net +1 to 92. Same stores/counts. */
+    static void Inner00465320(int zero, int *p); /* R79W13: single-cursor, see def */
     /* B20R37: ClearAll static like Clear/Inner R30
        (obj 91 vs orig 92, ebp never claimed). Orig has
        exactly one this value: mov eax,ecx then lea
@@ -1345,9 +1344,7 @@ struct CUnk00465320 {
    ebx/ebp/esi/edi as orig.  Same stores/counts. */
 /* B20R31: plain single-cursor inner loop (see body) */
 __forceinline void CUnk00465320::Inner00465320(register int zero,
-                                                register int zero2,
-                                                register int *p,
-                                                register int *q) /* B20R74: j local below */
+                                                register int *p) /* R79W13: zero2/q dropped, orig [edx]/[edx+0x7a3140] single cursor; ctor reserves eax so ebp-forcing claimants now overshoot 102 vs orig 92 */
 {
     /* B20R15: inner stores through volatile int casts
        (obj 69 vs orig 92; nested forceinline Inner call
@@ -1431,9 +1428,8 @@ __forceinline void CUnk00465320::Inner00465320(register int zero,
     register int j = 1000; /* B20R74: born at inner head, orig mov edi,0x3e8 */
     do {
         *(volatile int *)p = zero;
-        *(volatile int *)q = zero2;
+        *(volatile int *)(p + 2002000) = zero;
         p += 2000;
-        q = p + 2002000;
     } while (--j);
 }
 
@@ -1472,7 +1468,7 @@ __forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B
        value (0) stored to the same addresses; Inner/
        Clear sole callers are Clear/Wrap in this file,
        grep-verified. */
-    register int zero2 = zero;
+    /* R79W13: zero2 claimant removed (see Inner) */
 
     /* B20R32: d = b + 2000 claimant, m_b store via
        d[-2000] (pre-R31 obj 91 vs orig 92, ebp never
@@ -1573,7 +1569,7 @@ __forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B
        &m_v[0][i] == &m_w[0][i] + 2002000. */
     /* B20R59: restore i-indexed p (R58 b-derived p collapsed obj 91->76, as R42/R45 b-derived forms collapsed to 74; i-indexed held the 91-byte coloring). Keep R58 q=p+2002000 recompute, mirroring orig single cursor edx with second store [edx+0x7a3140] and no independent q stride, now atop the restored coloring to claim ebp. Same address: &m_w[0][i] == b-4004000 for column i. */
     register int *p = &self->m_w[0][i];
-    Inner00465320(zero, zero2, p, p + 2002000); /* B20R74 */
+    Inner00465320(zero, p); /* R79W13 */
 }
 
 /* B20R34: outer loop in its own forceinline member

@@ -1928,6 +1928,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         /* B20R45: union provenance dropped (B20R40 inert for SIB, and with o-pointer stores B20R41-R44 obj 94 push esi first vs orig push ebx; orig has no frame/local storage -- dst loaded straight from arg slot mov esi,[esp+0x10] non-empty / mov ecx,[esp+0xc] empty). Direct int cast in both arms below removes the union claimant. */
         if (i != len) {
             int d = (int)dst; /* B20R76: arm-local d, orig mov esi,[esp+0x10] */
+            char (&a)[1] = *(char (*)[1])(char *)d; /* R79W8: array-ref alias, a[j] stores below */
             /* B20R53: o induction pointer dropped (R52 obj 1B short: jz disp +0x23 obj 2b vs orig 2c, SIB still [esi+eax]); direct dst load in esi as orig mov esi,[esp+0x10] */
             /* B20R47: natural for-loop instead of hand-rotated goto loop (R46 post-inc subscript in goto form obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; every addressing node/helper/o-pointer form inert or worse). Orig is a rotated natural loop: 7-byte lea esp,[esp] pad at 16-aligned head 0x60, bottom inc edx/cmp edx,edi/jne, j=eax induction value seated as SIB base with dst=esi index. A compiler-rotated for loop gives VC7.1 induction-variable recognition for i/j that the goto form bypasses, aiming to seat j as base and drop the extra byte. i/j zeroing and arm structure unchanged. */
             for (; i != len; ++i) {
@@ -2030,7 +2031,8 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
                 /* B20R48: 1-byte memcpy intrinsic store + separate j++ (natural for-loop B20R47 inert: obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; post-inc subscript B20R46 also 94, separate j++ was the 93-byte form; every direct/helper addressing node inert). Orig store mov [eax+esi],cl seats induction j=eax as SIB base with dst=esi index, like matched load s[i]=[edx+ebx]. A memcpy intrinsic expansion is a distinct addressing path from subscript/deref nodes: dest written (char *)(j + d) names j first, aiming to encode [eax+esi]; source s + i reuses the matched [edx+ebx] load already in cl for the range test. */
-                ((char *)d)[j++] = c; /* B20R78: post-inc subscript index under natural-for + arm-local d (separate j++ form: SIB [esi+eax] vs orig [eax+esi] at +0x3f, obj 94 vs orig 93 per R76 note; post-inc subscript was only tried in goto-loop form R46 obj 94 and CJ-class form R34 regressed 93->97, never with compiler-rotated for + arm-local d + memset empty arm). Orig seats induction j=eax as SIB base with dst=esi index, mirroring matched load s[i]=[edx+ebx] seating subscript i as base; a side-effecting subscript index is the authentic dst[j++]=c shape and may make VC7.1 seat j as base operand. Terminator/empty stores unchanged. */
+                a[j] = c; /* R79W8: array-ref subscript, separate j++ (93B form) */
+                j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -2045,11 +2047,11 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             }
             } /* B20R47: close natural for-loop; ++i/cmp/jne now compiler-generated at loop bottom as orig inc edx/cmp edx,edi/jne */
             /* B20R43: source-duplicated terminator/return per arm (orig duplicated epilogues: non-empty mov [eax+esi],0/pop esi/edi/ebx/ret, empty mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0/ret; shared *o terminator R41 obj 91 merged epilogue, shared subscript terminator R42 obj 94). Loop-arm terminator via o with return o-d; empty arm subscript with j=0 copy retained for mov eax,edx zeroing. */
-            ((char *)d)[j] = 0; /* B20R54: direct subscript terminator (R53 memset form obj 94 vs orig 93); orig c6 04 30 00 mov [eax+esi],0 */
+            a[j] = 0; /* R79W8: array-ref terminator, orig c6 04 30 00 mov [eax+esi],0 */
             return (int)j;
         } else {
             int d = (int)dst; /* B20R76: arm-local d, orig mov ecx,[esp+0xc] */
-            memset((char *)(j + d), 0, 1); /* B20R48: memset intrinsic empty terminator, orig mov [eax+ecx],0 with j=eax base, dst=ecx index */
+            ((char *)d)[j] = 0; /* R79W8: subscript empty terminator (memset dropped), orig mov [eax+ecx],0 */
             return (int)j;
         }
     }

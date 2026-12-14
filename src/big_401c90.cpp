@@ -631,7 +631,19 @@ extern "C"
  * Risk: inert like R49 (swap persists, then the
  * sibling amx.c flag set /Ob1 is the remaining axis)
  * or amx loses its register (cascade, revert). */
-int amx_Exec(AMX *amx, cell *retval, int index) /* B20R74: register index dropped for /TC (C forbids &register at the volatile index read); orig C source could not have it either */
+/* B20R79: register restored on the amx parameter under
+ * /TC /Ob1. Plain amx (R75-R78, incl. R78 sibling /Ob1
+ * flags) and register amx under C++ (R49) / /TC pre-/Ob1
+ * (R74, register cip, pre-R77 decl order) all left the
+ * +0x4 seat swap: orig push edi/amx=EDI, data=ESI claimed
+ * at 0x401cd4; obj amx=ESI, data=EDI. Register amx +
+ * /Ob1 + R77 cip-before-pri order is untested; if the C
+ * allocator seats a register parameter in the later
+ * callee-saved seat, the pair rotates to orig EDI/ESI,
+ * size-neutral. &amx never taken, C89-legal, semantics
+ * identical. Risk: inert, or amx seats ESI harder /
+ * cascade, then revert. */
+int amx_Exec(register AMX *amx, cell *retval, int index) /* B20R74: register index dropped for /TC (C forbids &register at the volatile index read); orig C source could not have it either */
 {
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates

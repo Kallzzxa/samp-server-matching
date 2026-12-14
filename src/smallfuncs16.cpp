@@ -1817,7 +1817,11 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        and whole-__int64 equality is the fallback). */
     if (cachedLo == (int)off &&
         ((int *)&pp->m_18)[1] == ((int *)&offset)[1] &&
-        (cachedLo | ((int *)&offset)[1])) {
+        /* R79W10: or-operand is offset-lo, not cachedLo
+           (orig mov ecx,ebp / or ecx,esi / jz walk,
+           cachedLo in ecx dead; R78 cachedLo|hi lets VC
+           or in place and drop the mov). */
+        ((int)off | ((int *)&offset)[1])) {
         node = pp->m_20;
     } else {
     register __int64 pos = 0;
@@ -1944,8 +1948,11 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            remaining<avail ternary polarity (orig cmp
            edi,edx / mov eax,edi / jl / mov eax,edx). */
         /* B20R52: cached remaining read for ternary (orig cmp edi,edx / mov eax,edi single edi value) */
-        int &curRem = remaining; /* R77W24: curRem a reference alias of remaining, not a copy (orig has ONE remaining value: edi=len homed in the push-ecx slot [esp+0x10], cmp edi,edx / mov eax,edi for the n ternary, reloaded edi after rep movs, sub edi,edx stored back to [esp+0x10], js/test on that same edi; the curRem copy dates from B20R52 under volatile remaining, since dropped, and R75 eliminated its sibling newRem for exactly this second-claimant/home cost while keeping curRem). Alias keeps the ternary and remaining=curRem-avail reading the one homed remaining slot, no second value node. Mangling unchanged (local alias only). */
-        register int n = curRem < avail ? curRem : avail;
+        /* R79W10: curRem alias eliminated (orig one
+           remaining value: edi homed [esp+0x10],
+           cmp edi,edx / mov eax,edi, sub edi,edx;
+           R77 copy->alias, alias->none untried). */
+        register int n = remaining < avail ? remaining : avail;
         /* B20R23: named register src local for the
            memcpy source (obj 225 vs orig 228, need
            +3; register n B20R22 inert). Register/
@@ -2032,7 +2039,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            second claimant/home the orig never pays;
            R74 only made it unborn. curRem cache for
            the ternary kept. */
-        remaining = curRem - avail;
+        remaining -= avail; /* R79W10: see curRem note above */
         rem = 0;
         if (remaining < 0)
             break;

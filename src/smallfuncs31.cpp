@@ -1352,10 +1352,19 @@ void CUnk0045D840::Wrap()
            R49 put the jumped-to arms first in source,
            inverting both layouts vs orig (three short
            jmps = 6 missing bytes). Semantics identical. */
-        if (head <= tail)
-            size = tail - head;
-        else
-            size = cap - head + tail;
+        /* B20R79: ternary size selection (if/else
+           assignment arm forms R49/R51 inert, still
+           mismatch vs orig 251). Orig: cmp ebx,ecx /
+           ja cap-arm, fallthrough mov eax,ecx / sub
+           eax,ebx / jmp test, cap-arm mov eax,ebp /
+           sub eax,ebx / add eax,ecx, test eax,eax --
+           one selected value in eax, as from inlined
+           Size()'s return. A ternary mirrors that
+           single-value shape instead of two assignment
+           statements the allocator can merge.
+           Semantics identical. */
+        size = head <= tail ? tail - head
+                            : cap - head + tail;
         if (!size)
             break;
         ++head;
@@ -2269,12 +2278,20 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        return 0 after it mirrors orig block layout
        and short-circuit load order. Semantics
        identical. */
-    if (src && len >= 8 && len % 8 == 0) { i = 0;
-    if (len > i) {
-        do {
-            Method004639C0(src + i, src + i + 4); /* B20R76 */
-            i += 8;
-        } while (i < len);
+    if (src && len >= 8 && len % 8 == 0) {
+    /* B20R79: plain for loop (hand-rotated if/do-while
+       with i born in the guard, R76-R78, still mismatch
+       vs orig 254, load hoisting between entry pushes).
+       Orig: push ebx/ebp/esi/edi, mov edi,src / xor
+       esi,esi / cmp edi,esi / mov ebx,ecx / mov
+       [ctx.m_8],esi, guard jz/jl/jnz to fail block,
+       cmp ebp,esi / jle skip, body lea/push/call,
+       add esi,8 / cmp esi,ebp / jl -- a rotated for
+       with i=0 hoisted ahead of the guard. Writing
+       the for plainly lets VC7.1 do that hoist and
+       rotation itself. Semantics identical. */
+    for (i = 0; i < len; i += 8) {
+        Method004639C0(src + i, src + i + 4);
     }
     /* B20R75: hdr born at its assignment after the loop
        (obj below orig 254; early hdr declaration R54-R74

@@ -893,7 +893,22 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                prior volatile forms were inline getter
                without the register tpool local). */
             /* B20R54: tpool plain, register hint dropped (asm mov ax,[ebx+8] / cmp ax,1000 / mov edx,ds:g 8b15 / mov ecx,[edx+8] / jb / movzx eax,ax / mov esi,[ecx+eax*4+0x25d84] -- tpool is caller-saved ecx dying at the getter load, orig pushes only ebx/esi/edi; obj 428 vs orig 426 = one extra push/pop pair, and with register net now kept live through both guards (R53) the register tpool claimant is the remaining hint that can force a callee-saved seat for a value orig keeps in ecx. Plain tpool destination ecx still forces the volatile g temp into edx 8b15; R45 plain tpool predates the R52/R53 net-live form). */
-            CPlayerPoolW50 *tpool =
+            /* B20R79: register tpool claimant, volatile
+               g init kept (asm mov ax,[ebx+8] / cmp
+               ax,1000 / mov edx,ds:g 8b15 / mov
+               ecx,[edx+8] / jb over xor esi, target esi;
+               obj 425 vs orig 426 = one a1 seat, remaining
+               candidate the tpool fresh-g load. Register
+               tpool claims ecx destination, register tid
+               claims ax, forcing unnamed volatile g temp
+               into edx 8b15; register tpool dropped R54
+               under net-live-through-guards pressure, but
+               R77 guard-via-pool kills net at the pool
+               load so no extra push/pop pair. Combo
+               register-tpool+volatile-g+register-tid
+               untried. Confirm: obj 426; refute: still
+               425 or +2). */
+            register CPlayerPoolW50 *tpool =
                 (*(CNetW50 *volatile *)&g_004FC438)->m_8;
             register CPlayerW50 *target =
                 ((CPlayerPoolW50Neg *)tpool)->GetPlayer(tid);
@@ -1118,8 +1133,23 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
        inverse predates both. Confirm: obj 289/290
        with dtor back at +0xe9; refute: dying pair
        collapses to ~286). */
+    /* B20R79: clone guard via retained pool, not
+       net->m_8 (asm mov edx,ds:g 8b15 / mov
+       ecx,[edx+8] pool / test ecx / ax guard / push
+       ebx / push edi dying clone idx/e / pop edi /
+       test ebx / pop ebx / getter cmp ax,jb via
+       retained ecx, no reload / Send mov ecx,ds:g
+       8b0d; obj ~290 vs orig 289 after R76/R77/R78.
+       R77 Send-via-net already keeps net edx live
+       across the guard, forcing the ebx/edi dying
+       pair, so the net->m_8 guard expression is a
+       redundant second claimant for the ecx seat;
+       guard via pool casts the retained ecx directly.
+       Combo guard-pool/getter-pool/Send-net untried.
+       Confirm: obj 289 dtor +0xe9; refute: dying
+       pair collapses). */
     if (pool &&
-        ((CPlayerPoolW50Team *)net->m_8)
+        ((CPlayerPoolW50Team *)pool)
             ->GetSlotState((unsigned short)params[1])) {
         /* B20R51: player getter via retained pool, not net->m_8 (asm evidence: orig mov edx,ds:g / mov ecx,[edx+8] pool / test ecx / ax guard with dying ebx/edi temps / getter cmp ax,1000 / jb / xor eax / movzx eax,ax / load [ecx+eax*4+0x25d84] -- pool ecx retained, NO [edx+8] reload, net edx dead after the pool load; obj +3 = exactly one 3-byte mov ecx,[edx+8] reload invited by the net->m_8 getter expression, shifting the dtor call at the SEH tail. Getter via pool local removes the reload; register params esi + clone register idx/e keep the ebx/edi dying-temp seat, cf. R38 getter-via-pool which predated register params and pool-first form). */
         /* B20R55: player getter via net->m_8, not pool (asm mov edx,ds:g 8b15 before SEH / mov ecx,[edx+8] pool / test ecx / push esi params / mov ax,[esi+4] / cmp ax,1000 / jae / push ebx / push edi / movzx edi,ax / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx / je / getter cmp ax,1000 / jb / movzx eax,ax / mov eax,[ecx+eax*4+0x25d84] via retained ecx, no reload -- net edx stays occupied through the clone guard so idx/e take dying ebx/edi, and pool ecx CSEs for the getter; obj 286 vs orig 289 = one missing dying push/pop pair plus a1 seat, R54 register net inert because net still dies at the guard expression freeing edx inside the accessor. Getter expression net->m_8 keeps register net live past the guard, forcing ebx/edi; combo with R54 register net + R53 int idx untried, R51 getter-via-pool predates both). */

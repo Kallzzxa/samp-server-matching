@@ -491,7 +491,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
        maxBits compares, adding reload bytes and
        packet register pressure toward orig EBP/EDI
        seating. Same values, same compares. */
-    int size; /* B20R32: plain size -- orig nextPacketBitLength lives only in EAX (GetPacketSize ret + m_30 + bits, cmp [esp+0x24] maxBits) in BOTH loops, no size slot traffic; volatile B20R27 overshot 1572->1610 */
+    register int size; /* B20R79: register size -- orig nextPacketBitLength lives only in EAX in the resend loop (0x45e7a1 call GetPacketSize, 0x45e7a6 mov ebx,[ebp+0x30], add eax,ebx / add eax,edx bits, cmp eax,ecx maxBits slot), packet in EBP, no size slot traffic. Plain size since B20R32; volatile size overshot B20R27 (1572->1610), and register hints were only tried on i/mtuSize/packet/j (j reverted plain R77), never on size itself in the current R74-R78 allocation. The hint claims the EAX home orig shows and may reseat packet to EBP through the resend loop. Same values, same compares. */
     // B19R12: i zero-initialized at declaration and
     // the priority for-init dropped (R11 register
     // packet obj 1586 vs orig 1595, frame now 0x2c

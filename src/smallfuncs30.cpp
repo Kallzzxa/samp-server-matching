@@ -1994,9 +1994,9 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                guard should test eax,eax/je in place and xor
                edx stay in-branch, size kept. Semantics
                identical (off >= 0, m_33c already unsigned). */
-            unsigned int off = count;
             do {
-                CEntry0044FF40 *entry = (CEntry0044FF40 *)(m_33c + off);
+                CEntry0044FF40 *entry =
+                    (CEntry0044FF40 *)m_33c + index;
                 /* B20R16: nested-positive entry tests
                    in the out branch (obj 212 vs orig
                    213; R15 nested only the else branch,
@@ -2031,7 +2031,6 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                         ++out;
                     }
                 }
-                off += 0xcb8; /* B20R48: orig add edx,0xcb8 before inc edi/cmp/jl tail */
             } while (++index < m_8);
         }
         *cnt = (unsigned short)count;
@@ -3447,7 +3446,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            callee-saved seat (+2 over the 172
            both-inline baseline) without touching
            the if branch's edi/ebx/esi set. */
-        /* B20R53: plain self in else branch (late idw R52 inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi; register else-self added in 172 context). Orig else seats only esi=a6/si word, edx=vtable, eax shuttle, ebx/edi pushes unused; callee-saved union is function-wide, so register else-self is excess claimant forcing ebp seat. Plain self stays ecx until mov edx,[ecx]. */ CUnk00451910 *self = this;
+        /* B20R53: plain self in else branch (late idw R52 inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi; register else-self added in 172 context). Orig else seats only esi=a6/si word, edx=vtable, eax shuttle, ebx/edi pushes unused; callee-saved union is function-wide, so register else-self is excess claimant forcing ebp seat. Plain self stays ecx until mov edx,[ecx]. */
         /* B20R39: register idd in else too, assigned at
            ctor slot (orig mov esi,a6 after the a11 push,
            held across remaining pushes to mov [eax],esi

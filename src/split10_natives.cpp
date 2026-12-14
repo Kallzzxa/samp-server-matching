@@ -366,10 +366,13 @@ int Func00471C40(void * const amx, int *params)
        address-taken locals and refuted.  Body, temps,
        cptr, tail and twin 0x004774c0 unchanged. */
     __declspec(align(4)) int len; /* B20R78: align-spec len (register hint R76 + &params R77 zero-gain; len still slot-shares dead amx [ebp+8], dropping orig push ecx len slot at +0x3, lea eax,[ebp-4] for &len, mov eax,[ebp-4] reload, lea esp,[ebp-0x10]/mov esp,ebp epilogue). R77 proved __declspec(align) on a local forces explicit ebp-anchored frame allocation (RunUpdateCycle); align(4) is len's natural alignment so no and esp,-8 should emit, but an align-specified local cannot coalesce into a parameter slot, aiming push ecx at +0x3 / size 130. Align-spec on len never tried (plain/volatile/array/ctor/functor/derived/block-scope/register all slot-shared). Twin 0x004774c0 untouched. */
-    void *a = amx;
+    /* R79: direct amx/p[2] in the GetAddr call, a/addr/
+       cptr temps dropped (matched 0x00473090/0x00477550
+       shape; temps killed amx early so align-len still
+       slot-shared [ebp+8], dropping orig push ecx len
+       slot; unreferenced cptr also colored the frame).
+       register p retained for tail [ebx+4]. */
     register int *p = params;
-    int addr = p[2];
-    int *cptr;
     /* R33: authentic amx_StrParam macro shape --
        do { cell *amx_cstr_; int amx_length_; ... }
        while (0) with cptr/len declared inside the
@@ -423,7 +426,7 @@ int Func00471C40(void * const amx, int *params)
        dead amx; here cptr local let len pack into [ebp+8]).
        Orig lea eax,[ebp+0xc], mov ecx/edx,[ebp+0xc]; p copy
        keeps tail [ebx+4].  cptr decl above now unreferenced. */
-    Helper00403100(a, addr, (int *)&params);
+    Helper00403100(amx, p[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         int n = len + 1;

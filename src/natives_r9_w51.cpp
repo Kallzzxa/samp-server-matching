@@ -421,7 +421,31 @@ int Func0047B180(void *amx, int *params)
        coalescing into the dying eax net. Assignment
        point unchanged, so the esi load stays after
        both pool tests as orig; same loads/values. */
-    register int *p;
+    /* B20R79: p initialized at its first declaration,
+       before net and both pool condition locals (R75
+       split-declared register p first, zero gain -- a
+       declaration with no live range does not enter
+       the coloring pass; R74 born register p after
+       the pools, R76 const condition pools, R78
+       __assume(playerPool) all inert, same 4 bytes
+       obj playerPool=edx/vehiclePool=eax vs orig
+       ecx/edx). Orig: mov eax,[g] / mov ecx,[eax+8] /
+       test ecx / je pool-fail / mov edx,[eax+0xc] /
+       test edx / je pool-fail / push esi / mov esi,
+       [esp+0x134] / mov ax,[esi+4] -- esi=params is
+       claimed in the same coloring pass as eax=net/
+       ecx=playerPool/edx=vehiclePool. Initializing p
+       here makes that esi home live across both pool
+       loads/tests, adding a real interference
+       claimant while the pools are seated, instead
+       of p being born after vehiclePool has already
+       coalesced into the dying eax net and pushed
+       playerPool to edx. The pool tests never read
+       p, so the esi load still sinks to after both
+       tests as orig, and the redundant p = params;
+       below anchors that point and emits no code.
+       Same loads/tests/order/values/epilogues. */
+    register int *p = params;
     CNetW51 * const net = g_004FC438;
     /* B20R50: const-qualified playerPool local (R49 sole
        register vehiclePool inert, same 4 regalloc bytes obj

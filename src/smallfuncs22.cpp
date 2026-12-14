@@ -14,6 +14,8 @@
 #pragma intrinsic(memset)
 #pragma intrinsic(strlen)
 #pragma intrinsic(memcmp)
+extern "C" void _ReadWriteBarrier(void); /* R79: shared barrier decl, doses below */
+#pragma intrinsic(_ReadWriteBarrier)
 
 void *operator new(unsigned int size);
 // Batch 18 R9: operator delete is throw() (orig 481510 keeps
@@ -1744,6 +1746,7 @@ void CUnk00487730::Wrap()
            Confirm: fb/f3/f7 loads in orig order at
            +0x49..+0x5a; refute: store stays second. */
         z = m_2ff3.m_8;
+        _ReadWriteBarrier(); /* R79: pin z load first, see above */
         /* R78: chained z-pair assignment (orig z stores
            contiguous [esi+0x8c]/[esi+0x2d05] from ECX, then
            push 0/mov ecx,esi, then x/y dest-grouped; B20R76
@@ -1759,6 +1762,7 @@ void CUnk00487730::Wrap()
            R6) and as comma-arg (B20R14), never for the z
            pair on the decl y/z/x + comma-load base. */
         m_2cfd.m_8 = m_84.m_8 = (x = m_2ff3.m_0, y = m_2ff3.m_4, z);
+        _ReadWriteBarrier(); /* R79: pin z pair ahead of x/y stores */
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -2483,7 +2487,8 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            xor/mov16 load and push ecx should materialise
            ahead of mov ecx,ebp with push ebx after, as
            orig. Same callee/args. */
-        g_pNet00483AA0->m_c->Method00467860U(id, m_2d53);
+        g_pNet00483AA0->m_c->Method00467860U(
+            (_ReadWriteBarrier(), id), m_2d53); /* R79: barrier in last-evaluated arg */
     }
     m_53d[uid]++;
     m_2cc9++;
@@ -2605,7 +2610,9 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
                the pid local let the scheduler push edi
                ahead of mov ecx,ebx). */
             ((CSub00483AA0A *)g_pNet00483AA0->m_0)
-                ->Method0046ECA0U((unsigned short)uid, m_2d53);
+                ->Method0046ECA0U(
+                    (_ReadWriteBarrier(), (unsigned short)uid),
+                    m_2d53); /* R79: as site 1 */
         }
     }
 }
@@ -4319,7 +4326,19 @@ CUnk00487E90::AddAt00487E90(
        pushes past the -1 return and dropping the
        extra prologue push/pop byte. */
     /* R75: no named buf/idx/elem locals (orig 208, obj 209, id=ebp/elem=esi/idx=edi vs orig id=esi, widened-id temp=ebp, s/buf=edi, elem CSE temp=ecx, ebp/edi shrink-wrapped past scan; named elem reference is a callee-saved claimant stealing esi and forcing the rotation, register buf/idx B20R72/73 + plain s B20R74 inert). Direct m_elem[id] stores + direct calloc assignment + strcpy(m_elem[id].m_0,s) make elem/widened-id compiler temps born after the calloc, seating id=esi and sinking ebp/edi past the -1 return. */
-    m_elem[id].m_0 = (char *)Helper004A1F7C(1, strlen(s) + 1);
+    /* R79: idx split-declared, assigned in the first
+       store's subscript (orig one movzx ebp,si after
+       calloc, one imul ecx,ebp,0x21 elem address for
+       all stores, ebp reused for the m_8400 flag;
+       R77/R78 unified strcpy/a-d/tail onto late idx
+       but this first store still indexed by ushort
+       id, a second widening temp). RHS calloc
+       evaluates before the LHS subscript, so movzx
+       should seat post-calloc with a single widened
+       claimant. Confirm 208, ebp/edi past scan;
+       refute inert or movzx hoisted pre-calloc. */
+    int idx;
+    m_elem[idx = id].m_0 = (char *)Helper004A1F7C(1, strlen(s) + 1);
     /* B20R76: one late plain widened idx local born
        after the calloc, flag store via idx below,
        direct m_elem[id] stores kept (orig 208:
@@ -4337,7 +4356,7 @@ CUnk00487E90::AddAt00487E90(
        named idx was only tried with those claimants
        present.  Confirm: 208 with ebp past scan;
        refute: stays 206 or ebp returns to +0x1. */
-    int idx = id;
+    /* R79: idx assigned in the calloc store above */
     /* B20R53: plain idx declared at its assignment after the calloc, predeclared register idx dropped (orig push ebx/esi only, ebp/edi pushed after scan/early-return, movzx ebp,si only after calloc; obj 211 vs 208 pushes ebp at +0x1, const-ref id B20R52 inert). The register claimant declared at helper entry is born before the scan in the inlined body and pulls push ebp into the prologue; a plain local born at the movzx point should shrink-wrap ebp/edi past the -1 return. */
     /* B20R73: register idx born after the calloc, on
        the register-s/register-buf/by-value-id base

@@ -916,8 +916,24 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            that tree is the fresh input; value and
            instruction multiset unchanged, size should
            stay 2341. Risk: hint canonicalizes. */
+        /* R79W81: implicit u64->double conversion for
+           receivedBits (drop explicit cast, matching
+           sentBits since B20R54). Asm: sole cluster
+           +0x380 orig mov edi,[esi+0x108] (queue load)
+           BEFORE mov [esp+0x78],ecx (reliableMessage-
+           DataBitsResent low spill), then received-kbits
+           fmul 0.001 at +0x38a; obj emits spill first,
+           queue load one slot late. This local's tree
+           brackets the swap: fmul st1 at +0x378 before,
+           * 0.001 tail at +0x38a after. Const/register
+           on the local, const on the field, merge and
+           volatile/array-overlay queue forms all inert;
+           the explicit cast is the last asymmetry vs
+           sentBits' implicit conversion. Value, fild
+           sequence and multiset unchanged, size should
+           stay 2341. Risk: conversion canonicalizes. */
         register const double receivedBits =
-                (double)s->actualBitsReceived,
+                s->actualBitsReceived,
             /* B20R54: implicit u64->double conversion for
                sentBits (drop explicit cast; receivedBits
                keeps its cast). Asm: cluster +0x36c orig

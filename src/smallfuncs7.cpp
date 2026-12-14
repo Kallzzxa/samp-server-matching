@@ -1526,8 +1526,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        must materialise both slots regardless. Confirm: first
        diff moves past +0x4d / match. Refute: size change
        (slot collapse) or value stores emit before m_10f. */
-    value.m_0 = (int)m_c;
-    value.m_4 = node;
+    value.m_4 = node; /* B20R79: value assigns split, m_4 early (cleanup boundary), m_0 after zero stores (see below) */
     node->m_10f = cc; /* B20R78: m_10f written before zero stores in current plain-m_10f/plain-pair/value-assigns-early set (orig xor eax/add esp,0x10/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx/zero stores m_113,m_10b,m_117; zeros-before-m_10f was R55 in the volatile-m_10f set, m_10f-first was R44 also volatile -- plain m_10f R77 + orig written order is the untried combination. Written order now matches orig store sequence, plain stores can still sink past cleanup/lea as orig) */
     node->m_113 = 0;
     node->m_10b = 0;
@@ -1577,6 +1576,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // value + explicit out rotated the lea/store order).
     /* B20R32: pair id reloaded from m_c as orig mov eax,[edi+0xc] / mov [esp+0x10],eax. */
     /* B20R42: named value local ctor-init, then Helper(value). Orig lea ecx,[esp+8]/push ecx (&value low slot), zero stores, mov eax,[edi+0xc], lea edx,[esp+0x14]/push edx (&result sret), mov ecx,edi, mov [esp+0x10],eax (value.m_0), mov [esp+0x14],esi (value.m_4), call. Temp-in-call through R37-R41 (init-list/body/mixed/forceinline/reversed) hoists m_4=esi store ahead of push edx (CI +0x71 orig 52 vs obj 89). A named value constructed as its own statement before the call is a distinct construction boundary; its slot is the low frame slot as orig and both stores should schedule after the sret push. */
+    value.m_0 = (int)m_c; /* B20R79: m_0 assign late, orig mov eax,[edi+0xc] after zero stores, before lea/push &result, mov [esp+0x10],eax after pushes */
     result = Helper(value); /* B20R74: assign into pre-declared result, see decl */
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain
@@ -2407,7 +2407,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R78: register d
        Semantics identical: b is dead after the id store. */
     do {
         a = item->m_w0;
-        if (a == 0xffff) {
+        if ((unsigned short)a == 0xffff) { /* B20R79: ushort-width sentinel cmp, orig cmp dx,0xffff 5-byte before movzx edx,dx */
             break;
         }
         if (a < best) {
