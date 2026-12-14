@@ -3316,3 +3316,22 @@ unjudged (funclet coupling). Remaining: 180 (175 units +
 5 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 91 (2026-12-15)
+
+96 workers over the whole 175-unit mismatch pool; doses
+applied across 45 files (facd1f7, recovered from the
+interrupted overnight run's working tree and pushed as-is).
+CI success run 49418437951: byte-match summary 3823/4152
+(+1 vs round 90), funclets 178/183, uncredited still
+0x4b0ff7 + Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8, zero
+losses. New match: unit 0x469140 (1148B SHA transform,
+src/smallfuncs40.cpp) -- x2 local eliminated, s1 reads the
+w[i-2] reference directly at its use sites (CSE load),
+matching orig's lea/mov w[i-15]-first, w[i-2] in ECX order.
+matched.txt updated from CI: samp-server **3561/3740
+(95.21%, bytes 557176/652768 = 85.36%)**, total **4000/5243
+(76.29%, bytes 68.18%)**. Remaining: 179 (174 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
