@@ -2822,3 +2822,28 @@ bytes 534062/652768 = 81.81%)**, total **3984/5243
 (75.99%, bytes 65.48%)**. Remaining: 195 (181 units + 14
 funclets). Plateau, satuan/round; 100% all-C++ not near,
 link step not done.
+
+## Batch 20 round 76 (2026-12-14)
+
+96 workers over the whole 181-unit mismatch pool (bf784b7;
+22 workers re-dispatched after inference 429s; 95 patches
+applied, w10 empty). CI success run 49201574668: +1 unit
+0x49dfc0 (pack(1) on the CLoop44C clone, enum m_c1 at
++0xc1 not +0xc4, w72), +2 funclets 0x4b1610 (SetPlayerName
+unsigned-short id, bs back at ebp-0x14c, w44) and 0x4b1690,
+-1 funclet 0x4b1650 (GameTextForAll, smallfuncs41 TU
+coupling; targeted revert of the w45 split-test dose
+71f2a15, CI run 49203310833, did not restore it, and
+reverting the whole file would lose the two gained
+funclets, so kept). units.csv symbol for 0x465320 fixed
+to the ctor symbol the source emits (was Wrap, dose never
+CI-judged; now judged: obj 102 vs orig 92). sqlite3VdbeExec
+isolated dose: diff collapsed to a single byte at +0x4be0
+(orig 88 obj 87), sqlite3_blob_open stays MATCH.
+RunUpdateCycle frame-alignment dose (CSha1 __int64 member)
+inert: prolog still bare SEH, 7 funclets still uncredited.
+Funclets 170/183. matched.txt rebuilt from CI: samp-server
+**3547/3740 (94.84%, bytes 534803/652768 = 81.93%)**,
+total **3986/5243 (76.03%, bytes 65.57%)**. Remaining:
+193 (180 units + 13 funclets). Plateau, satuan/round;
+100% all-C++ not near, link step not done.
