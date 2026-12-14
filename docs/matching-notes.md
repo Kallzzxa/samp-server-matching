@@ -3091,3 +3091,29 @@ this round. Remaining: 181 (176 units + 5 funclets).
 samp-npc/announce regression check: no losses (392/1373,
 47/130 unchanged). Plateau, satuan/round; 100% all-C++
 not near, link step not done.
+
+## Batch 20 round 84 (2026-12-14)
+
+96 workers over the whole 176-unit mismatch pool (190d834;
+all 96 reports received, 222 patch hunks applied across 45
+files, 0 skipped). CI success run 49224435767: byte-match
+summary 3822/4152 (+1 vs round 83), funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin
+0x4b1cc0/1ccb/1cd6/1cf8, zero losses (smallfuncs41/38
+minimal non-EH doses caused no funclet loss this round).
+Gain: unit 0x46d3a0 (smallfuncs40.cpp, 317B) via split
+dot-copy tail (buf[j] copy, size--, j++ with while(size)
+mirroring orig dec ebx/inc eax/test ebx/jnz). matched.txt
+rebuilt from CI output: samp-server **3560/3740 (95.19%,
+bytes 556028/652768 = 85.18%)**, total **3999/5243
+(76.27%, bytes 68.05%)**. Tried and rejected by CI
+byte-compare: RunUpdateCycle CShaL derived wrapper with
+0x20 tail pad (0x4b0ff7 still uncredited); Packet_ClientJoin
+split bsIn/bsOut EH locals (none of 4 funclets credited);
+amx_Exec split pri/alt/frm zero stores (entry seat swap
+persists); 0x47d7a0 reference-to-pointer p; 0x48c070 const
+term local; 0x471c40 free-helper tail; 0x48adc0 len2 scope
+move; 0x48aeb0 cyclicPos operand reorder. Remaining: 180
+(175 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
