@@ -148,10 +148,21 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
            seat a4/a5/alloc differently and claim the extra
            callee-saved seat; R84 named poolSize kept, only
            store/accumulation order changes) */
-        unsigned int poolSize = a3 + a4;
+            /* B20R88: pool accumulation split in asm operand
+               order (orig ecx=a3 at 0x48ab13 before push ebx,
+               lea edx m_40 value, ebp=a4, ecx+=ebp, store
+               m_40, edx=a5, ecx+=edx, lea ebx,[edx+ebp] m_44
+               with a5 as lea base; fused a3+a4 birth lets VC
+               seat a4/ebp ahead of the a3 load, behind the
+               extra callee-saved claim / push-ebp-first
+               prefix.  Confirm: a3 load before push ebx,
+               m_44 lea [a5+a4]; refute: still 376/push ebp,
+               pool birth order is not the extra seat). */
+        unsigned int poolSize = a3;
+        poolSize += a4;
         EU424(p, 0x40) = dictSize + a3 + 1;
         poolSize += a5;
-        EU424(p, 0x44) = a4 + a5;
+        EU424(p, 0x44) = a5 + a4;
         poolSize = (poolSize >> 1) + size + 0x80000;
         if (!Helper0048A7E0_424(p, poolSize, alloc))
             goto fail;
@@ -771,15 +782,28 @@ __declspec(noinline) unsigned int *Func0048AEB0(
            ptr0/ptr1.  Same addresses/values. */
         struct Pair424 { unsigned int lo; unsigned int hi; };
         Pair424 *pp = (Pair424 *)pair;
+            /* B20R88: new matchPos in a plain local, volatile
+               slot store once at the tail (orig eax=pp->hi
+               0x48afe0 / eax=pp->lo 0x48b004 carried in eax,
+               no in-branch matchPos slot store; tail edx=pos,
+               sub edx,eax, mov [matchPos slot],eax at
+               0x48b00a-0x48b010 before the cutValue test.
+               Volatile-param assignment in each branch forces
+               an in-branch slot store + volatile reload for
+               the delta sub that orig does not have.  Confirm:
+               one matchPos slot store, after the delta sub;
+               refute: size/prefix unchanged, VC already
+               coalesced the store/reload pair). */
+        unsigned int newMatchPos;
         if (pb[len] < cur[len]) {
             *ptr0 = matchPos;
             ptr0 = &pp->hi;
-            matchPos = pp->hi;
+            newMatchPos = pp->hi;
             len1 = len;
         } else {
             *ptr1 = matchPos;
             ptr1 = &pp->lo;
-            matchPos = pp->lo;
+            newMatchPos = pp->lo;
             len0 = len;
         }
         /* B20R74: delta recomputed at the loop tail
@@ -792,7 +816,8 @@ __declspec(noinline) unsigned int *Func0048AEB0(
            most of the -27.  Tail recompute was present
            on the pre-pair-struct while shape (370);
            restoring it on the current shape is untried). */
-        delta = pos - matchPos;
+        delta = pos - newMatchPos;
+        matchPos = newMatchPos;
     }
     *ptr0 = 0;
     *ptr1 = 0;
@@ -836,7 +861,20 @@ __declspec(noinline) unsigned int *Func0048AEB0(
 // top of register delta inflated frame sub 0x10
 // and ptr0 took ebp, +3 bytes).
 __declspec(noinline) void Func0048B030(
-    unsigned int lenLimit, unsigned int matchPos,
+    /* B20R88: volatile lenLimit parameter (obj 276 vs
+       orig 301 after volatile son R87; asm lenLimit
+       never register-resident: mov esi,[esp+0x20] at
+       0x48b0aa, cmp eax,esi 0x48b0af, cmp eax,
+       [esp+0x20] at 0x48b0cd and 0x48b0ea -- two
+       peeled len steps each re-reading the slot.
+       Plain lenLimit seats in a register, the peel
+       and slot reloads fold away, most of the -25.
+       Twin 0x48aeb0 carries volatile lenLimit
+       (B20R10) for the same peel; here it was last
+       judged B19R5 pre-register-homes and
+       pre-volatile cur/son. Scalar volatile is
+       unmangled, row unchanged) */
+    volatile unsigned int lenLimit, unsigned int matchPos,
     /* R86: volatile cur param (asm cur never register-resident: reloads 0x48b092/b0b3/b0f7; plain cur competes for callee-saved seat; volatile here only lenLimit/pos/cutValue/B18 set; twin aeb0 got volatile cur R85. Mangling PBE->RBE) */
     unsigned int pos, const unsigned char * volatile cur,
     /* B20R87: volatile son parameter (asm son never
@@ -1407,6 +1445,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // 0x48b3a0 (orig xor ebp,ebp for count, mov edi,2
     // for len; count-first swapped the pair, -2).
     count = 0; /* R82: xor ebp,ebp before cmp edx,ecx; len=2 split into both arms below (mov edi,2 between cmp and jnc) */
+    unsigned int lenLimitReg; /* B20R88: one lenLimit copy for both exits, born per-path below */
     if (delta2 < cycSize) {
         len = 2;
         if (cur[-(int)delta2] == cur[0]) {
@@ -1501,7 +1540,14 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
            lenLimit compare R55 leaves the reload
            out, volatile compare R54 overshot --
            pre-store copy is the R56 pattern). */
-        unsigned int lenLimitCmp =
+        /* B20R88: this reload is the shared lenLimitReg
+           (asm mov ecx,[esp+0x1c] 0x48b2d0, ecx held
+           through stores/cmp, pushed last at 0x48b301
+           or, via jnz 0x48b33e skipping the 0x48b33a
+           reload, at 0x48b35f -- one reload per path;
+           separate lenLimitCmp + unconditional
+           lenLimitReg reloads twice on this path) */
+        lenLimitReg =
             *(volatile unsigned int *)&lenLimit;
         delta2--;
         /* R84: dist stores in pointer-deref form
@@ -1519,7 +1565,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
            [esp+0x1c] at 0x48b2d0 is dosed at the
            second call below instead, where the same
            reload at 0x48b33a feeds push ecx). */
-        if (len == lenLimitCmp) {
+        if (len == lenLimitReg) { /* B20R88: cmp edi,ecx */
             /* B20R52: cur arg reloaded from p->m_0 (obj390 vs orig396; asm mov edx,[esi] m_0 reload at 0x48b2f4 before push edx for the 0x48b030 call -- cur local register-resident misses field reload; hashValue spill R51 moved 378->390, continue with remaining asm reloads). */
             /* B20R76: field-arg copies for the first
                call too, born in asm load order (obj
@@ -1544,7 +1590,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
             unsigned int *bSon = p->m_28;
             unsigned char *bCur = p->m_0;
             unsigned int bPos = p->m_4;
-            Func0048B030(lenLimitCmp, matchPos, bPos, bCur, bSon,
+            Func0048B030(lenLimitReg, matchPos, bPos, bCur, bSon, /* B20R88: push ecx last */
                          bCyc, bCycSize, bCut);
             /* B20R41: first advance tail in plain field-increment MovePos form (obj 376 vs orig 396, -20 = one tail cross-jumped; asm tail1 ebx=m_14/edi=m_0/edx=m_4/ecx=m_8 loads, inc ebx/edi/edx, stores m_14/m_0/m_4, mov eax,edx cmp eax,ecx, literal mov eax,2 return -- while tail2 ebp=m_14/ebx=m_0 with edi=result live. Spelled-locals tail1 + differentiated tail2 (decl/store reversal, volatile, fused, register, reference, diff-zero R20-R30) canonicalise identical and merge; field increments here were only ever paired with a plain tail2 (B17), never with the current differentiated tail2, so this suffix shape cannot cross-jump into it and both tails emit). */
             /* B20R47: spelled tail1 locals in asm load
@@ -1577,9 +1623,19 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
                for m_14 and the tails cross-jump). */
             return count;
         }
-        }
-    } else
+        } else
+            /* B20R88: lenLimit reload on the no-match
+               paths only (asm mov ecx,[esp+0x1c] at
+               0x48b33a, reached from jnc 0x48b292 and
+               first-byte jnz 0x48b2a0, never from the
+               match path) */
+            lenLimitReg =
+                *(volatile unsigned int *)&lenLimit;
+    } else {
         len = 2;
+        lenLimitReg =
+            *(volatile unsigned int *)&lenLimit; /* B20R88: same 0x48b33a reload site */
+    }
     // B20R10F: GetMatches result into len, not count
     // (literal return 2 B20R10 inert, obj 376 vs orig
     // 396, -20 = one advance tail cross-jumped: count
@@ -1610,8 +1666,9 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
        evaluates at its push point, forcing an
        extra copy; explicit pre-call copy mirrors
        reload-first/push-last order). */
-    unsigned int lenLimitReg =
-        *(volatile unsigned int *)&lenLimit;
+    /* B20R88: no unconditional reload here; lenLimitReg
+       already born on every path above, ecx pushed
+       last at 0x48b35f */
     /* B20R59: field-arg copies in orig load order
        (obj387 vs orig396; asm 0x48b33e-0x48b35e every
        field arg is mov reg,[esi+X] then push reg --
@@ -1776,8 +1833,16 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        overshot 448 and late self-assign R48 hit
        458, separate spill at birth untried here;
        hash2 already address-taken via negDelta). */
-    *(volatile unsigned int *)&hash2Value = (hash2Value &= 0x3ff);
+    /* B20R88: cur[2] xor before hash2 mask/spill, twin
+       0x48b560 R86 form (orig mov ebp,eax hash2 copy
+       0x48b3e8, xor eax,edx cur[2]<<8 at 0x48b3ea,
+       and ebp,0x3ff 0x48b3f2, slot store 0x48b401 --
+       unmasked hash2 copy held in ebp across the xor;
+       spill-before-xor here lets VC finalise ebp
+       early. R84 split mask to spill, R87 pos birth,
+       xor/spill order only dosed on twin R86). */
     hashValue ^= (unsigned int)cur[2] << 8;
+    *(volatile unsigned int *)&hash2Value = (hash2Value &= 0x3ff);
     /* B20R42: explicit mask/crc3 temps in asm birth
        order (obj 444 vs orig 446, R41 lenLimitReg
        inert; asm mov edx,[esi+0x2c] mask, shl ecx,5
@@ -2196,7 +2261,8 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        refute: inert or overshoot. Same values. */
     if (delta2 != *(volatile unsigned int *)&delta3 &&
         delta3 < p->m_18 &&
-        cur[-(int)delta3] == cur[0]) {
+        cur[-(int)delta3] ==
+            (*(unsigned char *volatile *)&cur)[0]) { /* B20R88: volatile cur read RHS compare, twin 0x48b3a0 R86 form (orig mov ebx,[esp+0x24] cur slot reload 0x48b63b before cmp cl,[ebx] 0x48b63f; plain cur[0] can stay register-resident and miss the reload) */
         /* R83: volatile delta3 read at dist store, twin 0x48b3a0 R82 form (orig second slot reload mov edx,[esp+0x10] at 0x48b643 feeding lea ecx,[edx-1]/store; R81 dosed only condition reload at 0x48b62a, plain delta3 here can stay register-resident). */
         dist[count + 1] =
             *(volatile unsigned int *)&delta3 - 1;

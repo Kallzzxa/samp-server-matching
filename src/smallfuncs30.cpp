@@ -1511,6 +1511,8 @@ struct CUnk0044FF40 {
    shared-zero hoist so the guard may test eax in place and
    edx zero in-branch, size kept. Confirm +0x6=85 c0; refute
    xor edx persists. */
+/* B20R88: size-favour scheduling for Method only (orig test eax,eax/je tail at +0x6, cmp byte [ecx+4],1/je, xor edx only inside out branch; obj 213 still hoists xor edx,edx/cmp eax,edx at +0x6 through every guard/zero/claimant dose R18-R87 under default /O2, no optimize pragma ever applied in this file). Optimize-s re-prices the shared-zero materialisation ahead of the guard, aiming test eax in place, edx zeroed in-branch, size kept. Restored after Method below. */
+#pragma optimize("s", on)
 unsigned char CUnk0044FF40::Method(register CId30 *out,
                                    unsigned short *count)
 {
@@ -2140,6 +2142,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
     *count = 0;
     return 0;
 }
+#pragma optimize("", on) /* B20R88: restore, see Method above */
 
 // ---- 0x004504d0: create Huffman object (virtual dispatch, EH) ----
 struct CNew30 {
@@ -3354,8 +3357,9 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         /* R81W22: plain f0/f3 field locals read before call (both-inline fields since B20R17 in 172 one-seat-short context; idd/idw dropped R75, t11 R76, else direct-this R77, plain a6/a7 R78, arg claimant removed R80, still obj 175 vs orig 174, +0x7 push ebp vs orig push esi). Orig loads eax=a2 at entry, edx=[eax]/eax=[eax+0xc] mid-push-sequence, a2 dead after, seats only ebx=a6/bx, esi=vtable, edi=shuttle. Inline volatile field reads keep a2 pointer live across a12..a3 argument pushes as excess callee-saved claimant forcing ebp; reading fields into plain locals first kills a2 early and f3/f0 can sit in eax/edx as orig, aiming push ebx/esi/edi, size 174. */
         /* R83W34: f3 declared before f0, assigned in orig order (R81 plain f0/f3 locals declared f0-first still obj 175 vs orig 174, push ebp vs orig push esi). Orig seats edx=[a2] (f0) loaded first and eax=[a2+0xc] (f3) second, both live across id build, with only ebx=a6/bx, esi=vtable, edi=shuttle callee-saved. Allocator claimant order follows declaration: f0-first gives f0 priority for eax and f3 the next seat, rotating the pair and forcing ebp shuttle; declaring f3 first seats f3=eax/f0=edx as orig while assignment order (f0 then f3) keeps orig load order and kills a2 early. */
         /* R84W34: f0/f3 assigned at their argument slots (R81 pre-call plain locals + R83 f3-first declaration still obj 175 vs orig 174, push ebp vs orig push esi). Orig loads edx=[a2] then eax=[a2+0xc] mid-push-sequence, f0/f3 live only from there across the id build, seats ebx=a6/bx, esi=vtable, edi=shuttle. Pre-call assignment makes both locals live across the whole a12..a8 tail-push sequence as excess callee-saved claimants forcing ebp; assigning in the RTL argument sequence (f0 slot evaluated before f3, matching orig load order) births them at their slots so they can seat edx/eax with no ebp seat. */
-        int f3;
+        /* B20R88: f0 declared before f3 (comma-birth R87 kept R83 f3-first decl from pre-call context; orig edx=[a2] born before eax=[a2+0xc], seats ebx/esi/edi only, obj 175 vs orig 174 push ebp) */
         int f0;
+        int f3;
         return this->V21(*(volatile int *)&a1, /* B20R73: direct this dispatch */
                    f3,
                    f0,

@@ -427,6 +427,14 @@ struct CUnk00462950 { /* R81: drop align(8) on sha (R80); CBitStreamL align(8) R
    base instead, shifting credited bs funclets. */
 typedef CUnk00462950 CShaL; /* B20R85: alias, not derived (see _padL above) */
 
+/* B20R88: decrypted/keystream/sha/cipher as one aggregate EH local, sizeof 0x108: orig low frame contiguous decrypted esp+0x70 / keystream esp+0x80 / sha esp+0xa0 (funclet 0x4b0ff7 lea ecx,[ebp-0x890]) / cipher esp+0x158 / Huffman bs esp+0x178, member order below sha at +0x30. Separate plain-array locals (R82 order, R83 scope, R86 align(8) cipher) and sha sizeof inflation (R84/R85) inert because arrays never join EH claim; one aggregate claims whole 0x70..0x178 extent under Huffman. Implicit dtor destroys only sha, dtor identity/state 5 kept. */
+__declspec(align(8)) struct CShaBlockL {
+    char decrypted[16];
+    char keystream[32];
+    CShaL sha;
+    char cipher[32];
+};
+
 // ---- RSA key object (RakPeer + 0xc3c) ----
 struct CBig4 {
     unsigned int m[4];
@@ -1216,23 +1224,23 @@ bool CRakPeer::RunUpdateCycle()
         // reshuffles pads the other way. EH funclets
         // 4b0fc0..4b100d/4b1c20 scope unchanged; no
         // units.csv change.
-        CReliability *rel = &remote->m_10;
+        /* B20R88: rel local removed, member form everywhere (obj 4802 vs orig 4780, +22 since R77 align(8) frame consumed ebp as anchor/this 4780->4806, plain bits -4). Orig has no reliability pointer live across dispatch: lea ecx,[edi+0x10] re-materialised at DF80 0x458bda, B060 0x458c21, Update 0x458c5d, B280 0x458c66, D440 0x458c82, D4E0 0x458c97, B060 0x459080, BE10 tail 0x4590c4, C520 0x45932f, B030 0x459865; ebx caches it only B270 0x458d1f -> BE10 entry 0x458e7d, then ebx=bytes (lea ebx,[esi+7] 0x458ff6, cmp ebx,imm per test), esi=bits, edi=remote. Adding rel inert pre-align (4789, ebp free); align-era pool ebx/esi/edi it plausibly evicts bytes to slot reloads. EH scopes/funclets untouched. */
 
         // Detect lost connections: no reliable data for 5 seconds
         // while connected and nothing in flight.
         if (currentTimeMS > (unsigned int)remote->m_780 &&
             currentTimeMS - remote->m_780 > 5000 &&
             remote->m_cb0 == 8) {
-            stats = rel->Method0045DF80(0); // B19R6: upstream rnss local
+            stats = remote->m_10.Method0045DF80(0); // B19R6: upstream rnss local
             if (!stats->m_a0) {
                 char c = 0x17;
                 Method00453AC0(&c, 8, 3, 8, 0, id, 0, 0, time);
-                remote->m_780 = rel->Method0045B060() +
+                remote->m_780 = remote->m_10.Method0045B060() +
                                 currentTimeMS;
             }
         }
 
-        rel->Update(m_c18, id, m_c0c, time, &m_3b8);
+        remote->m_10.Update(m_c18, id, m_c0c, time, &m_3b8);
 
         // B19R9: no state local in the remote head
         // either, direct remote->m_cb0 tests as
@@ -1245,11 +1253,11 @@ bool CRakPeer::RunUpdateCycle()
         // all read connectMode directly upstream).
         // Expect frame toward 0x914 and -3..-6;
         // EH scopes unchanged.
-        if (rel->Method0045B280() ||
+        if (remote->m_10.Method0045B280() ||
             ((remote->m_cb0 == 1 || remote->m_cb0 == 2) &&
-             !rel->Method0045D440()) ||
+             !remote->m_10.Method0045D440()) ||
             (remote->m_cb0 == 3 &&
-             !rel->Method0045D4E0()) ||
+             !remote->m_10.Method0045D4E0()) ||
             ((remote->m_cb0 == 4 || remote->m_cb0 == 5 ||
               remote->m_cb0 == 6 || remote->m_cb0 == 7) &&
              currentTimeMS > (unsigned int)remote->m_898 &&
@@ -1291,7 +1299,7 @@ bool CRakPeer::RunUpdateCycle()
             continue;
         }
 
-        if (rel->Method0045B270()) {
+        if (remote->m_10.Method0045B270()) {
             packet = Alloc0044FD50(1);
             packet->m_c = 8;
             packet->m_10[0] = 0x26;
@@ -1362,7 +1370,7 @@ bool CRakPeer::RunUpdateCycle()
          * the identical two sites, or label/goto
          * reshuffles alignment pads.  No units.csv
          * change. */
-        bits = rel->Method0045BE10(&data);
+        bits = remote->m_10.Method0045BE10(&data);
         while (bits > 0) {
             /* B20R40: plain bitSize snapshot serving
                only the three packet->m_c fills (obj
@@ -1494,7 +1502,7 @@ bool CRakPeer::RunUpdateCycle()
                     if (!Method00450820(data, bytes, id)) {
                         Method004564D0(id, 0, 1, 0);
                         V25(V46(id),
-                            rel->Method0045B060());
+                            remote->m_10.Method0045B060());
                     }
                 }
                 goto free_data;
@@ -1632,7 +1640,7 @@ bool CRakPeer::RunUpdateCycle()
                     if (remote->m_778 == 0xffff ||
                         remote->m_778 > (int)ping)
                         remote->m_778 = (unsigned short)ping;
-                    rel->Method0045C520((unsigned short)ping);
+                    remote->m_10.Method0045C520((unsigned short)ping);
                     /* B20R50: explicit next-index local (obj 4778 vs orig 4780, -2; R49 volatile isState5 moved +4, keep it). Orig pong tail 0x459337: mov ecx,[edi+0x774]/inc ecx/mov eax,ecx/cmp eax,5/mov [edi+0x774],ecx/jnz -- the incremented value is copied to a second register for the ==5 compare while the store back is delayed past the cmp, a 2-byte mov eax,ecx the plain m_774++/re-read spelling need not emit (single-register inc/store/cmp). Naming the next index as its own local, storing it, then comparing the local mirrors that two-register shape, targeting exactly +2. Semantics identical. */
                     int nextPingIndex = remote->m_774 + 1;
                     /* B20R51: fold the store into the ==5 test (obj 4778 vs orig 4780, -2; R50 plain local inert). Orig pong tail 0x459337: mov ecx,[edi+0x774]/inc ecx/mov eax,ecx/cmp eax,5/mov [edi+0x774],ecx/jnz -- the compare consumes a second-register copy of the incremented value while the member store is delayed past the cmp. Separate store+compare statements (R50) coalesce to one register; assignment-as-condition-value makes the stored value itself the compare operand, mirroring orig's copy-then-cmp-then-store shape, targeting the missing 2-byte mov. Semantics identical. */
@@ -1727,31 +1735,28 @@ bool CRakPeer::RunUpdateCycle()
                    remaining claim-order difference vs that
                    packed layout. EH state 5 / sha scope and
                    semantics unchanged. */
-                __declspec(align(8)) char cipher[32]; /* B20R86: aligned plain local joins the CBitStreamL/sha aligned pool and claims orig cipher slot esp+0x158 between Huffman bs esp+0x178 and sha esp+0xa0, putting sha base at funclet 0x4b0ff7's ebp-0x890; R82/R83 plain-array order/scope and R84/R85 sha sizeof inflation were all inert. */
-                CShaL sha; /* B20R84: wrapper, see CShaL above */
-                char keystream[32];
-                char decrypted[16];
-                sha.Init();
-                sha.Update((unsigned char *)&id.m_0, 4);
-                sha.Update((unsigned char *)&id.m_4, 2);
-                sha.Update((unsigned char *)m_d9c, 0x14);
-                sha.Final();
-                if (memcmp(data + 1, sha.GetDigest(), 20) != 0) {
-                    sha.Init();
-                    sha.Update((unsigned char *)&id.m_0, 4);
-                    sha.Update((unsigned char *)&id.m_4, 2);
-                    sha.Update((unsigned char *)m_db0, 0x14);
-                    sha.Final();
-                    if (memcmp(data + 1, sha.GetDigest(), 20) != 0)
+                CShaBlockL block; /* B20R88: aggregate EH local, see CShaBlockL above */
+                block.sha.Init();
+                block.sha.Update((unsigned char *)&id.m_0, 4);
+                block.sha.Update((unsigned char *)&id.m_4, 2);
+                block.sha.Update((unsigned char *)m_d9c, 0x14);
+                block.sha.Final();
+                if (memcmp(data + 1, block.sha.GetDigest(), 20) != 0) {
+                    block.sha.Init();
+                    block.sha.Update((unsigned char *)&id.m_0, 4);
+                    block.sha.Update((unsigned char *)&id.m_4, 2);
+                    block.sha.Update((unsigned char *)m_db0, 0x14);
+                    block.sha.Final();
+                    if (memcmp(data + 1, block.sha.GetDigest(), 20) != 0)
                         goto sha_done;
                 }
                 {
-                    memcpy(cipher, data + 0x15, 32);
-                    m_c3c.Wrap((int)cipher, (int)keystream);
+                    memcpy(block.cipher, data + 0x15, 32);
+                    m_c3c.Wrap((int)block.cipher, (int)block.keystream);
                     int j;
                     for (j = 0; j < 16; j++)
-                        decrypted[j] = keystream[j] ^ data[j + 1];
-                    Method004558C0(remote, (CBig4 *)decrypted, 1);
+                        block.decrypted[j] = block.keystream[j] ^ data[j + 1];
+                    Method004558C0(remote, (CBig4 *)block.decrypted, 1);
                 }
             sha_done:
                 Helper004A1368(data);
@@ -1782,7 +1787,7 @@ bool CRakPeer::RunUpdateCycle()
                 remote->m_7.m_4 = port;
                 remote->m_cb0 = 8;
                 if (!isState5)
-                    rel->Method0045B030(
+                    remote->m_10.Method0045B030(
                         remote->m_8ac ? remote->m_89c : 0);
                 packet = Alloc0044FD70(13, (int)data);
                 packet->m_c = 0x68;
@@ -1838,7 +1843,7 @@ bool CRakPeer::RunUpdateCycle()
             if (data)
                 Helper004A1368(data);
         next_packet: // B20R10: upstream tail Receive
-            bits = rel->Method0045BE10(&data);
+            bits = remote->m_10.Method0045BE10(&data);
         }
         } // B19R12: close upstream if(isActive) block
     }

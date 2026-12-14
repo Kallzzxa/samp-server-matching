@@ -96,7 +96,7 @@ struct CRak00493C10 {
 
 struct CPool004715D0 {
     char _pad[0x2014];
-    void *m_2014[2000];
+    int m_2014[2000]; /* B20R88: int occupied-flags array (void* since B20R10, int e via cast R84; orig plain dword mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi with pool=eax/params=edx/id=ecx live). Pointer provenance on the dying slot value may let VC7.1 fold it into a caller-saved seat; an int flag load is a plain integer claimant matching the helper int result, aiming to materialise push/pop esi. Same offsets/values/checks. */
     struct CObj004715D0 {
         float Wrap(float x, float y, float z);
     } * m_3f54[2000];
@@ -141,7 +141,7 @@ struct CPool004715D0 {
            dying value the helper result claimant needing
            esi, instead of a 0/1 select the compiler folds
            into a caller-saved seat. */
-        register int e = (int)m_2014[id]; /* R84: slot temp typed int at birth, not void* cast at return (orig push esi/mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi/jz with pool=eax/params=edx/id=ecx live; R83 register o in GetObject still mismatched, pointer-typed e since B20R56). An int register claimant matches the helper's int result type exactly, so the dying slot value should need callee-saved esi instead of folding into a caller-saved seat. Same value/checks/order. */
+        register int e = m_2014[id]; /* B20R88: cast dropped, see m_2014 decl */ /* R84: slot temp typed int at birth, not void* cast at return (orig push esi/mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi/jz with pool=eax/params=edx/id=ecx live; R83 register o in GetObject still mismatched, pointer-typed e since B20R56). An int register claimant matches the helper's int result type exactly, so the dying slot value should need callee-saved esi instead of folding into a caller-saved seat. Same value/checks/order. */
         return e;
     }
     __forceinline CObj004715D0 *GetObject(unsigned short id) /* B20R56: forceinline pair, orig obj load mov ecx,[eax+ecx*4+0x3f54] inline after slot test */
@@ -874,8 +874,9 @@ void Func0046D2A0(char **out, int *rem,
                store. Separate store-then-inc makes p
                plain counter claimant, p falls to ecx,
                prec/pad keep edx. Same values/order. */
-            *p = (char)*s++; /* B20R76: see p note above */
+            *p = (char)*s; /* B20R88: s increment split after p++ (R86 split only p, *s++ fused in all prior doses; orig mov al,[esi] / mov [ecx],al / inc ecx / add esi,4 -- p increments before s advances, so p is a plain counter claimant ahead of the esi walk and should fall to ecx, prec/pad keeping edx. Same values/order.) */
             p++;
+            s++;
         } while (--i);
     }
     if (prec > 0) {

@@ -1815,13 +1815,21 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        228 and the __allshr reloc disappears; refute: size
        stays >>228 (then &offset forced a frame/home slot
        and whole-__int64 equality is the fallback). */
+    /* B20R88: hi compare + zero test via register off pair
+       (orig mov eax,[edx+0x1c] / cmp eax,esi, then mov
+       ecx,ebp / or ecx,esi / jz walk -- hi and the or both
+       read esi/ebp registers, never the offset arg slot.
+       R76 int-view hi killed the __allshr shift form but
+       spells both hi reads as ((int *)&offset)[1] memory
+       operands; whole-__int64 equality behind the cachedLo
+       lo pre-test asks VC to CSE the proven lo cmp and emit
+       only cmp eax,esi for hi, and plain off asks for the
+       mov ecx,ebp / or ecx,esi pair, no __allshr. Whole
+       compare alone was pre-R29/R55 without the cachedLo
+       pre-test; this combination is untried. Same semantics. */
     if (cachedLo == (int)off &&
-        ((int *)&pp->m_18)[1] == ((int *)&offset)[1] &&
-        /* R79W10: or-operand is offset-lo, not cachedLo
-           (orig mov ecx,ebp / or ecx,esi / jz walk,
-           cachedLo in ecx dead; R78 cachedLo|hi lets VC
-           or in place and drop the mov). */
-        ((int)off | ((int *)&offset)[1])) {
+        pp->m_18 == off &&
+        off) {
         node = pp->m_20;
     } else {
     register __int64 pos = 0;

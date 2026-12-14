@@ -587,7 +587,21 @@ int Func004732A0(void *amx, int *params)
            inert, cell alias was the +4) or 241 (cell
            direct member cost the reload pair back).
            Semantics identical. */
-        float ang; /* R85: ang declared before frame (R84 plain-local-below-cell hybrid; decl order frame,ang never swapped in plain-local form); orig homes ang [esp+4] below cell [esp+8] with fst/fcomp/fld reload adjust and per-arm volatile cell reloads -- ang-first birth changes frame-slot claimant order so ang takes the lower home while cell stays memory-resident above it. Same values/order. */
+        /* B20R88: cell declared before ang (decl-order
+           swap in the R86 volatile-cell layout). Orig
+           homes ang in the lower frame slot (fst/fld
+           [esp+4], final mov ecx,[esp+4]) and cell
+           above it (lea ecx,[esp+8], per-arm reloads
+           mov edx,[esp+8] / mov eax,[esp+8]).
+           Cell-then-angle was only tried R75 with a
+           non-volatile cell (233, cell register-cached
+           across the zero checks); R85 swapped to
+           ang-first and R86 layered the volatile cell
+           over that order, so cell-first + volatile
+           cell + plain ang is untried. Descending
+           allocation seats first-declared cell in the
+           upper slot and ang below it, as orig.
+           Semantics identical. */
         int * volatile cell; /* R86: plain volatile cell
            local, frame struct dropped (R75 plain
            cell+angle overshot 233 -- plain cell cached
@@ -601,6 +615,7 @@ int Func004732A0(void *amx, int *params)
            plain local for the fst/fcomp/fld adjust.
            Decl order ang-then-cell keeps ang in the
            lower slot, cell above, as orig. */
+        float ang; /* R85: ang declared before frame (R84 plain-local-below-cell hybrid; decl order frame,ang never swapped in plain-local form); orig homes ang [esp+4] below cell [esp+8] with fst/fcomp/fld reload adjust and per-arm volatile cell reloads -- ang-first birth changes frame-slot claimant order so ang takes the lower home while cell stays memory-resident above it. Same values/order. */
         /* B20R49: explicit addr temp for the amx_GetAddr
            second argument (obj 241 vs orig 237, jae disp
            be vs c2: guard byte-exact, +4 excess in body;

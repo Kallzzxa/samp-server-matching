@@ -1819,9 +1819,21 @@ void CUnk00487730::Wrap()
         /* B20R37: x/y dest-grouped as orig
            (84/88/2cfd/2d01), see locals above. */
         /* R85: x/y stores source-grouped (x pair, then y pair) on the decl y/z/x + barrier + call-between-pairs + optimize-x base (orig loads z/x/y into ECX/EDX/EAX, z pair, push 0/mov ecx,esi, then dest-grouped 84/88/2cfd/2d01; dest-grouped source order on this base still leaves load/push scheduling rotated at exact 166, optimize-x R84 inert). Source-grouped was only tried on helper-param (B20R5) and unsigned-register (B20R13) bases; first-use x-then-y changes scheduler priority so the independent stores should reorder to orig dest-grouped while push 0/mov ecx,esi seats between the z pair and x/y stores. */
+        /* B20R88: x/y stores dest-grouped as orig
+           (84/88/2cfd/2d01), superseding source-grouped
+           R85 (orig loads z/x/y into ECX/EDX/EAX, z pair,
+           push 0/mov ecx,esi, then 84/88/2cfd/2d01;
+           source-grouped R85 was only tried with the
+           barrier present, and barrier-free R87 kept
+           source-grouped stores and still rotated at
+           exact 166). Dest-grouped on the barrier-free
+           decl-y/z/x + call-between-pairs + optimize-x
+           base is untried; x/y/x/y first-use order
+           should reseat the fb/f3/f7 load order and
+           push 0 between the pairs. */
         m_84.m_0 = x;
-        m_2cfd.m_0 = x;
         m_84.m_4 = y;
+        m_2cfd.m_0 = x;
         m_2cfd.m_4 = y;
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
@@ -2528,7 +2540,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            so mov ecx,ebp is a plain copy that should seat between the
            barrier-pinned pid push and push ebx. Local callee was only
            tried pre-barrier; same callee/args. */
-        Notify1_00483AA0::Call(&pool, id, id, PidRef00483AA0()); /* B20R87: this+dummy fastcall, see Notify1 above */
+        Notify1_00483AA0::Call(&pool, id, id, m_2d53); /* B20R88: plain field pid on this+dummy fastcall base, volatile-ref getter dropped (orig xor ecx/mov cx,[esi+0x2d53]/push ecx/mov ecx,ebp/push ebx; field pid only tried pre-fastcall R78, volatile getter B20R72/B20R73 was for plain-call bases and R87 still pushes ebx ahead of mov ecx) */
     }
     m_53d[uid]++;
     m_2cc9++;
@@ -2655,7 +2667,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
                subA is already the ebx home; no g->m_0 load node in the
                callee expression, so mov ecx,ebx should seat between the
                pid and uid pushes. Same callee/args. */
-            Notify2_00483AA0::Call(subA, uid, (unsigned short)uid, PidRef00483AA0()); /* B20R87: this+dummy fastcall, as site 1 */
+            Notify2_00483AA0::Call(subA, uid, (unsigned short)uid, m_2d53); /* B20R88: plain field pid, as site 1 (orig movzx eax,[esi+0x2d53]/push eax/mov ecx,ebx/push edi) */
         }
     }
 }
@@ -4565,6 +4577,8 @@ CUnk00487E90::AddAt00487E90(
    is the early ebp push/pop pair size-favour should
    shrink-wrap past the return. Restored after Wrap. */
 #pragma optimize("s", on)
+/* B20R88: assume-no-aliasing added for Wrap only (orig push ebx/esi only, push ebp/edi at +0x36 past scan/1024-return; obj 209 vs orig 208, ebp at +0x1, optimize-x R86 and optimize-s R87 inert). Aliasing model never changed for this unit; no-alias should free the tail-store/param-load scheduling so ebp/edi shrink-wrap past the -1 return. Restored by the existing optimize("",on) after Wrap. */
+#pragma optimize("a", on)
 unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
                                   int c, int d,
                                   int e, unsigned short f,

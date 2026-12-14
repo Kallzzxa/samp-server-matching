@@ -2180,8 +2180,7 @@ char *Func004056E0(int amx, register CUnk004056E0 *bParam) /* R83: register bPar
             return (char *)(result = Helper0049FC99((char *)result, bOld->m_4)); /* R84: assign-in-return (orig mov esi,eax then epilogue with eax unchanged, no mov eax,esi; separate assign+return result asks VC to reload esi into eax, +2) */ /* B20R57: literal three-exit CFG (R56 nested-if single tail: obj 139 vs orig 143, -4). Orig has three separate epilogues: len==0 xor eax,eax/lea esp,[ebp-0xc]/pop edi/pop esi/mov esp,ebp/pop ebp/ret; alloca arm mov esi,eax then its own identical epilogue (no jmp to tail, no mov eax,esi); else/buf-null tail mov eax,esi + epilogue. Single return result lets VC7.1 share/fold exits (-4); explicit return in the alloca arm, return result at the end of the nested len block, and return 0 outside it mirror the three orig exits exactly. Mangling unchanged. */
         }
     } else {
-        result = (char *)bOld->m_4;
-        result = Helper00405120(cell, (int *)result, 1); /* B20R43: eax=cell held from cmp, see above. */
+        result = Helper00405120(cell, (int *)bOld->m_4, 1); /* B20R88: m_4 direct as cells argument, intermediate result def dropped (orig else mov esi,[edi+4]/push 1/call 0x00405120/add esp,4/mov esi,eax with eax=cell held from cmp [eax],0xffffff; current result=bOld->m_4 then Helper(cell,result,1) makes result a separate node seating edi under the bOld=esi/result=edi swap R80-R87, copied into the dummy esi cells seat only for the call). B20R43 added cell and the result intermediate together; direct m_4 beside cell untried. Loading [edi+4] straight into the esi cells seat should coalesce with the mov esi,eax return write, seating result=esi/bOld=edi and freeing edx for mov edx,[ebp+8]. Mangling unchanged. */
     }
     return (char *)result; /* B20R57: nested-block tail, mov eax,esi epilogue. */
     }

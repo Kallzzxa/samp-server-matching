@@ -213,11 +213,24 @@ static __forceinline int __fastcall TrySetPreviewRotW39(
        edx). A-d-after-sub was only tried in the
        caller inside if(e) (R48-R77, copies sank,
        obj 157), never in this helper scope. */
+    /* B20R88: a-d declared before sub, assigned
+       after the sub load (orig sub esp,0x10 frame
+       reserved at entry, stores [esp+0x10..0x4]
+       after test ecx, je delayed past stores).
+       Frame locals as helper's first claimants,
+       init/store order unchanged. Confirm: frame
+       stores materialise pre-je at orig slots,
+       size 176; refute: copies sink (157) or
+       same diff (decl order inert in helper). */
+    float a;
+    float b;
+    float c;
+    float d;
     CSubW39 *sub = player->m_2d4b;
-    float a = *(float *)&params[3];
-    float b = *(float *)&params[4];
-    float c = *(float *)&params[5];
-    float d = *(float *)&params[6];
+    a = *(float *)&params[3];
+    b = *(float *)&params[4];
+    c = *(float *)&params[5];
+    d = *(float *)&params[6];
     /* B20R83: single-load td inside the R82 helper
        (orig dx=params[2] word once at 0x476f81,
        cmp dx,256, movzx eax,dx for m_pp index,

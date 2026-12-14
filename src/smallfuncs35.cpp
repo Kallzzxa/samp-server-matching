@@ -502,8 +502,21 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                   // movzx edx,bx, cmp byte [edx+eax+0x155]);
                   // R8 cast-in-condition scheduled movzx
                   // eax,bx first and put player in edx.
-                  unsigned int idu =
-                      (unsigned int)(unsigned short)idd;
+                  /* B20R88: asm evidence: orig cmp bx,0x3e8 /
+                     mov eax,[ecx+edi*4+0x25d84] speculative /
+                     jnc bottom / movzx edx,bx / cmp byte
+                     [edx+eax+0x155],0 -- word bound compare,
+                     widening only after the branch for the
+                     SIB base. Unsigned-int idu (B19R9 onward)
+                     lets VC materialize movzx edx,bx ahead of
+                     a dword cmp edx,0x3e8. Ushort idu keeps
+                     cmp bx,0x3e8 and defers movzx to the
+                     pointer cast in the subscript. Confirm:
+                     cmp bx,0x3e8 before player load, movzx
+                     edx,bx after jnc; refute: identical bytes
+                     (VC already word-compared) or idu claims
+                     a callee-saved reg. */
+                  unsigned short idu = (unsigned short)idd;
                   if (idu < 1000 &&
                     // B19R3: id as the pointer base, player
                     // as index (orig cmp byte [edx+eax+
@@ -985,7 +998,22 @@ void CUnk00495280::Wrap(CPacket35 *packet)
            Method004876A0 call may raise the shrink-
            wrapped save's scheduling priority ahead of
            the buf lea; value/load point unchanged. */
-        for (register CGameMode35 *const gm = m_0; player; ) {
+        /* B20R88: asm evidence: orig push ebp at +0x91
+           first insn of player block, before lea
+           edx,[esp+0x14] buf arg, ebp=[esi] load sunk
+           past Method004876A0 call; obj same size, lea
+           scheduled ahead of ebp save. Uninitialized gm
+           at if-block entry (B20R55/R72/R73) and gm
+           initialized in for-init (R82/R83) both inert.
+           Entry-initialized register gm in a plain
+           if-block (no for-loop entry region) is the
+           untried pairing: defined value live across
+           the call pins shrink-wrapped save to block
+           entry ahead of buf lea, load still sinks.
+           Confirm: push ebp at +0x91, size stays 274;
+           refute: identical first diff. */
+        if (player) {
+            register CGameMode35 *const gm = m_0;
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
                between test ecx (m_4) and its jz, test ebp,
@@ -1538,8 +1566,11 @@ void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add 
        273, add eax,8 before edi/bx loads. Refute: add
        still folds (270) or pid gains a stack home with
        slot reloads at V57/V32. */
-    CId35 pid;
-    pid = arg->m_8;
+    CId35 pid; /* B20R88: intrinsic memcpy copy; src
+       address is a value argument, may materialize
+       orig add eax,8 before edi/bx loads (all copy/
+       assign/address forms R35-R87 folded +8, 270/273) */
+    memcpy(&pid, (char *)arg + 8, sizeof(pid));
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2719,8 +2750,16 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                invariant this-tmp diff into edi at loop
                entry. Confirm: obj 243, diff at entry.
                Refute: still folded (<243). */
-            Helper0049B1E0(carry, *src49--, divisor, dst49--,
-                           &carry); // B20R87: both walking, see loop head
+            Helper0049B1E0(carry, *src49, divisor,
+                           (unsigned int *)((char *)src49 +
+                                            ((char *)m_0 -
+                                             (char *)tmp.m_0)),
+                           &carry); /* B20R88: quot = walking
+               src + invariant byte-diff, dst49 dead;
+               LICM may hoist diff to edi at loop entry
+               as orig (indexed inline-diff R43/R75 and
+               both-walking R87 folded it, 235/243) */
+            src49--;
         }
     } while (--i >= 0); // R85 close guarded do-while
     if (rem) {
@@ -2851,7 +2890,8 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        201/202 one pad byte short after loop/scan/ch form
        axes R73-R81). Confirm: obj 202, both align pads.
        Refute: still 201. */
-    register char *bufp = (char *)&str->m_bx; // R86: register home claim (orig edi=&buf held across erase/divide/insert calls, all _Myptr() evals anchored [edi]; plain bufp R9-R85 obj 201/202 one pad byte short)
+    register CStr0049B5C0 *s = str; /* B20R88: str born after tmp copy, orig mov esi,[str] post-rep-movsd */
+    register char *bufp = (char *)&s->m_bx; // R86: register home claim (orig edi=&buf held across erase/divide/insert calls, all _Myptr() evals anchored [edi]; plain bufp R9-R85 obj 201/202 one pad byte short)
     // R9: erase first/last via bufp ternaries (orig edi
     // =&buf for both _Myptr() evals, last in edx first,
     // first in ecx, cap CSE'd in ecx, _Ptr reloaded);
@@ -2869,8 +2909,8 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         // locals (R6-R10) left obj -19, one data() eval
         // merged. Right-to-left arg eval is the untried
         // pairing with dataFrom(bufp).
-        str->Method0049AE60(&it, str->dataFrom(bufp),
-                            str->dataFrom(bufp) + str->m_14);
+        s->Method0049AE60(&it, s->dataFrom(bufp),
+                            s->dataFrom(bufp) + s->m_14);
     }
     if (0) {
         // B19R6: last/first via if/else branch arms
@@ -3062,8 +3102,8 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
            store through the address-taken it slot still
            blocks the it==q proof, and identical bufp
            anchoring may restore the missing byte. */
-        it = str->dataFrom(bufp); // B20R72
-        char *q = str->data(); // R84: opposite mixed route (it=dataFrom, q=data); B20R59/R72 tried it=data/q=dataFrom and unified dataFrom, orig both evals anchored edi=&buf cap CSE'd in ecx, test eax/sub eax,ecx
+        it = s->dataFrom(bufp); // B20R72
+        char *q = s->data(); // R84: opposite mixed route (it=dataFrom, q=data); B20R59/R72 tried it=data/q=dataFrom and unified dataFrom, orig both evals anchored edi=&buf cap CSE'd in ecx, test eax/sub eax,ecx
         /* R83: pos as the ternary iterator-difference form
            (orig test eax,eax/jz straight to push edx with
            eax still 0, sub eax,ecx on the nonzero arm; obj
@@ -3077,7 +3117,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         unsigned int pos = it ? (unsigned int)(it - q) : 0; // R83
         // R9: ch passed without the char cast (orig push
         // edx straight from the lea ch computation).
-        str->Method0049AEC0(pos, 1, ch);
+        s->Method0049AEC0(pos, 1, ch);
     // R8: bottom scan as an index do-while (orig xor eax,
     // eax / lea ebx,[ebx] align / cmp tmp[eax],0 / jne
     // loop-top / inc eax / cmp eax,100 / jb scan); the
@@ -3351,7 +3391,7 @@ struct CStr0049B860 {
     // inline, obj +8 = the reset store); both-off
     // (R10-R11) and Assign-only/ctor-only throw()
     // pairings R6-R9 all kept +8. Dtor-off is untried.
-    __forceinline ~CStr0049B860() {
+    ~CStr0049B860() { /* B20R88: plain inline dtor, symmetric with R84/R86/R87 ctors/Tidy; orig xor ebx,ebx once spanning s init/EH state/Assign pos/return slot/inline free */
         if (m_cap >= 0x10) {
             Helper004A1368(m_ptr);
         }
@@ -3813,8 +3853,11 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        the implicit-this homing copy. Confirm: prefix
        53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d.
        Refute: prologue unchanged (this=ebx/idx=ebp). */
-    register int idx;
-    while ((idx = m_c1) < 0x10) {
+    register int idx = m_c1; /* B20R88: do-while(0)+break guard, idx claimant vs implicit this */
+    do {
+    if (idx >= 0x10) {
+        break;
+    }
     if (m_e35[idx]) {
         Helper0049F666(m_e35[idx]);
     }
@@ -4026,7 +4069,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     }
     self.m_c1++;
     break;
-    }
+    } while (0);
 }
 
 // ---- outlined __finally funclets ----

@@ -1569,7 +1569,9 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                input; add/shift/spill/slot bit-identical,
                size should stay 2341. Risk: c2
                canonicalizes add order (cluster stays). */
-            (s->reliableMessageDataBitsResent + 7ULL) >> 3,
+            /* B20R88: explicit unsigned conversion on competitor. Sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx resent low spill 0x44f496 and fmul 0.001 0x44f49a; obj spill first. Prior: const field R36, commuted +7 R39, 7ULL R47, un-commuted R72 inert; casts on queue arg R35/R73/R74 never competitor tree. Field uniquely signed const __int64, implicit conversion via 7ULL; explicit adds distinct IL conversion node above loads feeding spill, fresh scheduler tie-break. Bits/add/shift/spill unchanged, size stay 2341. Risk canonicalized inert. */
+            ((unsigned __int64)s->reliableMessageDataBitsResent +
+             7ULL) >> 3,
             ((s->reliableMessageTotalBitsResent -
               s->reliableMessageDataBitsResent) + 7) >> 3,
             (s->reliableMessageTotalBitsResent + 7) >> 3,

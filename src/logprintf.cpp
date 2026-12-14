@@ -634,7 +634,8 @@ double GetElapsedTime()
            sunk fstp and the subtraction on both guard
            paths, so both tails should duplicate in
            full instead of cross-jumping. Same values. */
-        __forceinline double Finish(double cur) volatile
+        /* B20R88: functor operator() tail call (named Finish R79/R81/R82/R84, Get/Set R58, conversion/assignment R59/R74/R75, subscript R83, arrow-decay R85/R87 all merged init/steady x87 tails obj 264 vs orig 272). Orig duplicates fld/fsubrp/fxch/fstp prev_time init 0x492240 and steady 0x49225a. Functor call through dereferenced element distinct post-guard call expression; inlined tail should emit both paths +8. Body/values/order unchanged. */
+        __forceinline double operator()(double cur) volatile
         {
             double prev = const_cast<const volatile double&>(t);
             const_cast<volatile double&>(t) = cur;
@@ -1084,7 +1085,7 @@ double GetElapsedTime()
        the init continuation should emit in full
        instead of cross-jumping to the steady tail.
        Same object/value/order. */
-    return prev_time->Finish(cur_sec);
+    return (*prev_time)(cur_sec);
     }
 #if 0
     double result = cur_sec - prev_time.Get();

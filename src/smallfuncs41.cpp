@@ -217,7 +217,7 @@ int Func004798D0(void *amx, int *params)
     int &cell = fr41.cell;
     int &len = fr41.len;
     CPool28A41 *&pool = fr41.pool;
-    pool = g_004FC438_A41->m_28;
+    pool = (*(CNetA41 *volatile *)&g_004FC438_A41)->m_28; /* B20R88: volatile g pool-init, orig mov eax,[g]/mov ecx,[eax+0x28]; plain mov ecx,[g] +1. Confirm size->351; refute unchanged */
     char *str1r; /* B20R76: plain str1r/par-drop/de-register below (asm frame sub 0x10, slots str1-4/cell-8/len-c/pool-10 only, ebx=str1/esi=params/edi=str2-or-len1; CI obj 362 vs orig 351, first diff +0x5 frame imm obj 0x18 vs orig 0x10 = two extra home slots. Register locals take home slots in this frame as proven in EH siblings 0x47b970 R37/0x47a490 R72, and the plain par copy is likewise a slot claimant (0x47b810 R72), so params is used directly and str1r/str2/obj/len1/len2 are plain -- each lives across calls or to the final call, so ebx/esi/edi/eax allocation is unchanged, only the home slots and their stores should drop. Volatile arg reads R40 kept: they supply the +6 register-load bytes) */
     // Round 12 (b18): pool loaded/tested before par (orig
     // ecx=pool, test/store slot, then esi=params).
@@ -316,7 +316,7 @@ int Func0047A230(void *amx, int *params)
     Write32A41(&bs, *(volatile int *)&fr41.y); // B20R82: by-value y/z/w temps coalesce dead x slot, late store after lea/push interleave (47a2e1 ecx=y reload, lea edx temp, mov [temp],ecx); explicit volatile copy pinned store before pushes
     Write32A41(&bs, *(volatile int *)&fr41.z); // B20R82: eax=z reload, late temp store (47a2fb)
     Write32A41(&bs, *(volatile int *)&fr41.w); // B20R82: edx=w reload, late temp store (47a315)
-    ((CNetA41u *)g_004FC438_A41)
+    (*(CNetA41u *volatile *)&g_004FC438_A41) /* B20R88: volatile g Send receiver pins ecx=[g] between id/bs pushes; plain can hoist. Confirm tail, funclet intact; refute hoist */
         ->Send00493C10(g_sz004BE884_A41, &bs,
                        (unsigned short)params[1], 2);
     return 1;
@@ -354,13 +354,13 @@ int Func0047A490(void *amx, int *params)
     // (orig mov ax,[ebx+4] cmp ax, movzx edx,ax, par ebx, pool ecx).
     if (g_004FC438_A41->m_8->EntryA41((unsigned short)params[1])) { // B20R72: inline pool ecx // B20R10: nested positive guard (orig jae/je far to xor tail; R6 goto tail emitted bs dtor on guard path, obj +12)
     Helper00403100(*(void *volatile *)&amx, *(volatile int *)&params[2], &cell); /* B20R87: volatile params[2]+amx reads pin orig load order ecx=[ebx+8] params[2] before edx=[ebp+8] amx, lea eax,[ebp-0x14] cell, then push eax/ecx/edx (47a4dc-47a4e7); plain args can load amx first or fold params[2] into push dword[ebx+8] memory form. Load-order axis only, mirror 0x47b370 B20R85 extraction dose; no decl/frame/EH change, bs stays ebp-0x14c. Confirm: extraction bytes 8b 4b 08 8b 55 08 8d 45 ec 50 51 52 and obj shrinks toward 530; refute: unchanged (already in orig order) or funclet 0x4b1610 lost */
-    Helper004031D0(cell, &len); // B19R10: plain len addr
+    Helper004031D0(*(volatile int *)&cell, &len); /* B20R88: volatile cell reloads StrLen+GetString, orig register loads before pushes; plain push-mem -1/site. Confirm size->530; refute unchanged */ // B19R10
     char *str; // B20R72: plain str esi claimant, no home slot
     // Round 5: && extraction, register ushort id (di), uchar
     // slen (bl cmp/test), direct success-byte write.
     int len1; // B20R72: plain len1 edi claimant (orig lea edi,[eax+1])
     if (len > 0 && (str = (char *)_alloca(len1 = len + 1)) != 0) {
-        Helper00403350(str, cell, 0, len1);
+        Helper00403350(str, *(volatile int *)&cell, 0, len1); // B20R88: volatile cell GetString
     } else {
         str = 0;
     }
@@ -445,7 +445,7 @@ int Func0047B370(void *amx, int *params) // Round 5: plain params (mangling PAH)
     if (g_004FC438_A41->m_8->EntryA41((unsigned short)params[1]) &&
         g_004FC438_A41->m_8->EntryA41((unsigned short)params[2])) {
     Helper00403100(*(void *volatile *)&amx, *(volatile int *)&params[3], &cell); // B20R85: volatile params[3]+amx reads pin orig load order edx=[edi+0xc] before eax=[ebp+8], lea ecx,[ebp+0xc] cell, then pushes (47b3dc-47b3e7); plain reads may load amx first or sink params[3] into push sequence. Load-order axis only, no decl/frame/EH change, bs stays ebp-0x124
-    Helper004031D0(cell, &len);
+    Helper004031D0(*(volatile int *)&cell, &len); /* B20R88: volatile cell StrLen reload orig mov edx,[ebp+0xc]; R87 GetString only. Confirm size->373; refute unchanged */
     char *str; // B20R76: plain str esi claimant, no home slot // B19R3: signed slen still -3; register str (orig esi)
     int len1 = len; // B20R76: plain len1 ebx claimant // B19R9: ++len stored back to slot (obj +3); len1 copy inc ebx no store (orig)
     // Round 5: && form with ++len (orig inc ebx), uchar slen.
@@ -489,7 +489,7 @@ int Func0047B4F0(void *amx, int *params) // Round 5: plain params (mangling PAH)
     // lea edi,&params[1], movzx eax,[edi] at Write; scoped plain
     // id0 (orig mov ax,[edi+4] cmp ax, params edi, pool ecx).
     int *par = params; // B20R81: plain par edi claimant mirror 0x47b370 B20R80 (orig edi=params whole function, params home slot ebp+0xc is cell/id temp; params=U16(par[1]) below must not kill the id read)
-    if (g_004FC438_A41->m_8->EntryA41((unsigned short)par[1])) { // B20R10F: inline pool entry // B20R6: nested positive guard (orig jae/je far to tail, params edi; R5 flat return short je xor/jmp, &params[1] edi cache)
+    if ((*(CNetA41 *volatile *)&g_004FC438_A41)->m_8->EntryA41((unsigned short)par[1])) { /* B20R88: volatile g guard, orig mov eax,[g]/mov ecx,[eax+8]; plain +1. Confirm guard; refute unchanged */ // B20R10F // B20R6
     Helper00403100(*(void *volatile *)&amx, *(volatile int *)&par[2], (int *)&params); // B20R85: volatile par[2]+amx reads pin orig load order ecx=[edi+8] before edx=[ebp+8], lea eax,[ebp+0xc] cell, then pushes (47b53c-47b547); plain reads may load amx first or sink par[2] into push sequence. Load-order axis only, no decl/frame/EH change, bs stays ebp-0x124
     Helper004031D0((int)params, &len);
     char *str; // B20R78: plain str esi claimant
@@ -594,7 +594,7 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
     CBitA41 bs;
     /* B20R30: GameTextForPlayer twin Write shape (obj +5: three explicit params-slot stores + lea params each; by-value Write32 temps store late into dead slot as in 0x47b970, slen via dead time slot like twin time=slen) */
     Write32A41(&bs, style);
-    Write32A41(&bs, time);
+    Write32A41(&bs, *(volatile int *)&time); /* B20R88: volatile time reload before pushes, orig mov edx,[ebp-0x10] late temp store. Confirm; refute unchanged */
     Write32A41(&bs, slen); // B20R77: edi slen temp into params slot (orig mov [ebp+0xc],edi) // B20R73: edi slen temp into params slot /* B20R46: by-value slen temp (asm 47b8f5 push1/0x20, lea ecx,[ebp+0xc] dead params slot, push ecx, lea ecx,bs, mov [ebp+0xc],edi late store, call -- slen temp coalesces params slot, NOT time slot [ebp-0x10] as twin 0x47b970; R30 time=slen+direct Write gave lea ebp-0x10 and volatile store pinned before pushes, obj +1 through R45 ++len. By-value temp as style/time Writes above) */
     bs.Write2(str, slen); // B20R77: push edi // B20R73: push edi
     ((CNetA41u *)g_004FC438_A41)
@@ -799,7 +799,7 @@ int Func0047D495(void *amx, int *params)
     bool b8; /* B20R76: bool b8 like b6, no uchar->bool normalisation at WriteBit (asm 47d68a mov al,byte[ebp+0x57]/test al,al, likewise +0x5f/+0x5e/+0x5d -- plain byte load+test, 5 bytes each; CI obj 789 vs orig 778 = +11. b5/b7/b8 were unsigned char while b6 was bool, so three WriteBit(bool) calls must normalise the uchar slot to a 0/1 bool parameter home before the register-char test, while the bool b6 call coalesces its slot directly. Uniform bool locals (setnz stores unchanged, same 1-byte slots/order) let all four parameter homes coalesce their slots as orig. Confirm: obj drops ~11 toward 778; refute: obj unchanged, normalisation was already folded) */ /* B20R44: uchar b8 converted to WriteBit(bool) below */ // B20R43: bool b8 packing order
     bool b7; /* B20R76: bool b7 like b6, no uchar->bool normalisation at WriteBit (asm 47d68a mov al,byte[ebp+0x57]/test al,al, likewise +0x5f/+0x5e/+0x5d -- plain byte load+test, 5 bytes each; CI obj 789 vs orig 778 = +11. b5/b7/b8 were unsigned char while b6 was bool, so three WriteBit(bool) calls must normalise the uchar slot to a 0/1 bool parameter home before the register-char test, while the bool b6 call coalesces its slot directly. Uniform bool locals (setnz stores unchanged, same 1-byte slots/order) let all four parameter homes coalesce their slots as orig. Confirm: obj drops ~11 toward 778; refute: obj unchanged, normalisation was already folded) */ /* B20R44: uchar b7 converted to WriteBit(bool) below */ // B20R43: bool b7
     bool b6; // B20R43: bool b6
-    volatile unsigned char b; // B19R2: par inert (-2); volatile b reload/restore at Writes
+    unsigned char b; /* B20R88: plain b so byte stores sink after lea ecx,bs orig; volatile pins before pushes. Confirm late stores; refute unchanged */ // B19R2
     // B19R7: still -2; x is the reused len2/Write-temp slot --
     // volatile x (declared in x's slot position via alias below
     // is not possible, so x itself becomes volatile) forces
@@ -1185,7 +1185,7 @@ done41ef2:;
     if (strlen(str2) > 0x20)
         return 0;
     color = par[7];
-    color = ((color & 0xff) << 16) | ((unsigned char *)&color)[2] | // B20R5: byteswap term order swap (obj -5; orig movzx esi,byte[color+2] first, ecx shl, or esi,ecx/eax scheduling)
+    color = ((color & 0xff) << 16) | *(volatile unsigned char *)((unsigned char *)&color + 2) | /* B20R88: volatile color+2 forces movzx slot reload; plain can forward shr/and. Confirm size->847; refute unchanged */ // B20R5
             (color & 0xff00ff00);
     if (!params)
         return 0;
@@ -1333,8 +1333,9 @@ int Func0047F275(void *amx, int *params)
     bs.Write((char *)&params + 3, 8, 1);
     { int clen41 = strlen(str1); // B20R85: pre-inc clen in arg position (orig 47f55d sub eax,ecx / push 0 / lea ecx,bs / push ecx / 47f568 inc eax / push eax / push edi -- inc lands after bs push in right-to-left arg eval; strlen+1 expression emits lea eax,[eax+1] before the pushes. Plain clen address never taken, enregisters eax, no frame/EH change)
       Helper00462DD0(str1, ++clen41, &bs, 0)->Method00463220(); }
-    ((CNetB41u *)g_004FC438_B41)
-        ->Send00493C10(g_004BE96C_B41, &bs, (unsigned short)par[1], 2); // B19R10: plain pid send reload
+    g_004FC438_B41 /* B20R88: int-id U16_A41 send orig xor edx/mov dx; Confirm size->860; refute unchanged */
+        ->Send00493C10(g_004BE96C_B41, &bs,
+                       U16_A41((unsigned short)par[1]), 2); // B19R10
     return 1;
     } // B20R10: inner bs block close
     } // B20R6: nested guard close
@@ -1442,15 +1443,12 @@ done41v:;
     // B18R14: revert R13 temp-id-slot/direct Writes
     // (503->483) to by-value temps.
     Write16B41(&bs, U16_A41((unsigned short)par[1])); // B20R11F: by-value id temp (orig xor ecx,ecx/mov cx,[esi+4], push1/16, lea edx,[ebp+0x54], late store ecx; direct len assignment emits movzx ecx,word [esi+4] 1B short, obj -1)
-    v1 = v1; // B20R10: volatile self-assign reload/restore own slot (orig mov eax,[+5c] store back; direct lea-only obj -17)
-    bs.Write((char *)(int *)&v1, 32, 1); // B19R11: direct volatile v1 slot +0x5c
-    v2 = v2; // B20R10: volatile v2 reload/restore
-    bs.Write((char *)(int *)&v2, 32, 1); // B19R11: direct volatile v2 slot +0x58
+    bs.Write((char *)(int *)&(v1 = v1), 32, 1); /* B20R88: v1/v2/c assignment-in-arg sinks stores after pushes+lea bs; Confirm size->506; refute early */ // B19R11
+    bs.Write((char *)(int *)&(v2 = v2), 32, 1); // B20R88: v2 late // B19R11
     Write32B41(&bs, v3); /* B20R57: by-value v3 Write, v1/v2 stay direct volatile (asm 480436 ecx=[ebp+0x50] v3, push 1/0x20, lea edx,[ebp+0x50], 480440 mov [ebp+0x50],ecx restore BEFORE push edx, lea ecx,bs, call -- by-value temp coalescing into v3 slot with late store, unlike v1/v2 at 480404/48041d where restore store lands after lea ecx,bs. Direct volatile self-assign for all three R5/R10 obj 502 vs orig 506) */
     // Round 11 (b18): c byte store at its Write (orig
     // mov byte [ebp+0x60],bl interleaved with the pushes).
-    c = (unsigned char)slen; // R34: volatile c store at Write (orig lea eax,[ebp+0x60]/push/lea ecx,bs/mov byte[ebp+0x60],bl)
-    bs.Write((char *)(unsigned char *)&c, 8, 1);
+    bs.Write((char *)(unsigned char *)&(c = (unsigned char)slen), 8, 1); // B20R88: c late store // R34
     /* R34: Write2 length from slen register (asm movzx ecx,bl
        at 0x480465, not the c slot; B20R17 c-slot read was a
        size-compensation byte, now paired with volatile c). */
@@ -1476,8 +1474,8 @@ int Func004804D0(void *amx, int *params)
     int a; // B20R78: plain a ebp zero claimant (a=0 below kept)
     volatile int gap41b; // B19R12: gap slot frame 0x120 (R11 frame 0x11c bs esp+0x14 vs orig +0x1c)
     CBitB41 bs; // B19R11: bs after par claimant
-    int v;
-    v = par[3]; // B19R11: v slot store
+    volatile int v; /* B20R88: volatile v entry store+reloads; Confirm; refute unchanged */
+    v = par[3]; // B19R11
     /* B20R76: a=0 before the guard, player Writes use a,
        veh block assigns a=m_82 (asm 480502 xor ebp,ebp
        right after the v slot store, then ebp is the zero
@@ -1598,7 +1596,7 @@ int Func004807F5(void *amx, int *params)
     CBitB41 bs;
     char *str; // B20R78: plain str esi claimant
     int len1; // B20R78: plain len1 ebx claimant
-    Helper00403100(amx, par[2], (int *)&addr); // B20R49: cast volatile addr
+    Helper00403100(*(void *volatile *)&amx, *(volatile int *)&par[2], (int *)&addr); /* B20R88: volatile arg loads; Confirm; refute unchanged */ // B20R49
     Helper004031D0(addr, &len);
     // Round 7 (b18): && extraction (orig jle/jz to the single
     // fallback block).
@@ -1687,7 +1685,7 @@ int Func004809F5(void *amx, int *params)
         g_004FC438_B41->m_8->m_24de4[playerid]) { // B19R11: nested id/entry guard
     tdid = (unsigned short)par[2];
     style = (unsigned char)par[3];
-    Helper00403100(amx, par[4], (int *)&str2);
+    Helper00403100(*(void *volatile *)&amx, *(volatile int *)&par[4], (int *)&str2); /* B20R88: volatile amx/par four GetAddr; Confirm size->894; refute unchanged */
     Helper004031D0((int)str2, &len);
     if (len > 0 && (str1 = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str1, (int)str2, 0, len + 1);
@@ -1695,7 +1693,7 @@ int Func004809F5(void *amx, int *params)
         str1 = g_004FC400_B41;
     }
     len1 = strlen(str1);
-    Helper00403100(amx, par[6], &addr);
+    Helper00403100(*(void *volatile *)&amx, *(volatile int *)&par[6], &addr); // B20R88: extraction2
     Helper004031D0(addr, &len);
     if (len > 0 && (str2 = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str2, addr, 0, len + 1);
@@ -1705,7 +1703,7 @@ int Func004809F5(void *amx, int *params)
     len = strlen(str2);
     char *str3; // B20R78: plain str3 claimant, no EH home slot
     int len3; // B20R78: plain len3 ebx claimant
-    Helper00403100(amx, par[7], &addr);
+    Helper00403100(*(void *volatile *)&amx, *(volatile int *)&par[7], &addr); // B20R88: extraction3
     Helper004031D0(addr, &len34);
     if ((len3 = len34) > 0 && (str3 = (char *)_alloca(++len3)) != 0) { // B20R81: len3=len34 test then ++len3 (orig 480b6a mov ebx,[ebp+0x48]/test ebx/jle/inc ebx/push ebx at GetString; len3=len34+1 form can lea ebx,[eax+1] off an eax len34 reload, +2)
         Helper00403350(str3, addr, 0, len3); // B20R11: push ebx length
@@ -1714,8 +1712,8 @@ int Func004809F5(void *amx, int *params)
     }
     len3 = strlen(str3); // B20R11: len3 ebx reused for strlen
     char *str4; // B20R78: plain str4 esi claimant
-    int &len4 = fr41.gap41w; // B20R11: len4 at gap slot +0x4c (orig inc eax, mov [ebp+0x4c],eax, reload for push; ++len34 stored +0x48)
-    Helper00403100(amx, par[5], &addr);
+    int &len4 = fr41.gap41w; // B20R11
+    Helper00403100(*(void *volatile *)&amx, *(volatile int *)&par[5], &addr); // B20R88: extraction4
     Helper004031D0(addr, &len34);
     if (len34 > 0 && (str4 = (char *)_alloca(len4 = len34 + 1)) != 0) { // B20R11: len4 slot store
         Helper00403350(str4, addr, 0, len4); // B20R11: reload len4 +0x4c
@@ -1988,13 +1986,13 @@ log41c:
 body41c:
     {
     Helper00403100(amx, *(volatile int *)&params[2], &addr); // B20R84: volatile params[2] read pins orig extraction load order ecx=[edx+8] (edx=params still live from entry) before edx=[ebp+8] amx / lea eax,[ebp-4] addr, push eax/ecx/edx (481cb3-481cbe); plain params[2] arg can fold to push dword[edx+8] or load amx first. Minimal non-EH load-form axis, mirror 0x481f40 extraction volatile dose; R83 volatile doses here were at the notfound/found Helper0046FCB0 args, never extraction
-    Helper004031D0(addr, (int *)&len);
+    Helper004031D0(*(volatile int *)&addr, (int *)&len); /* B20R88: volatile addr StrLen/GetString orig mov ecx/edx,[ebp-4]; plain push-mem -1ea. Confirm size->393; refute unchanged */
     // Round 5: && extraction + for loop (revert R4 while;
     // orig rotated loop, str reload on back edge).
     register char *strr; // B19R10: strr ebx claimant (orig mov ebx,esp test ebx store str slot; R9 eax=esp cmp edi)
     register int len1; // B20R79: len1=len+1 esi claimant, mirror 0x481df0 B20R32
     if (len > 0 && (*(char *volatile *)&str = strr = (char *)_alloca(len1 = len + 1)) != 0) { // B19R10: strr form; B20R76: volatile str store (asm 481cef mov [ebp-8],ebx before jz to fail block, 481d08 xor ebx / mov [ebp-8],ebx there; mirror 0x481df0 B20R35)
-        Helper00403350(strr, addr, 0, len1); // B20R79: push esi len1
+        Helper00403350(strr, *(volatile int *)&addr, 0, len1); // B20R88: volatile addr // B20R79
     } else {
         *(char *volatile *)&str = strr = 0; // B20R76: volatile str store
     }
@@ -2117,7 +2115,7 @@ tail41e: // B20R81: shared early return-0 tail (orig 481e33 xor epilogue)
     return 0;
 body41e:;
     Helper00403100(amx, *(volatile int *)&params[2], (int *)&params); /* B20R87: volatile params[2] read pins orig extraction load order ecx=[edx+8] (edx=params still live from entry) before edx=[ebp+8] amx / lea eax,[ebp+0xc] cell, push eax/ecx/edx (481e3f-481e4a); plain params[2] arg can fold to push dword[edx+8] memory form, 1 byte shorter (obj 330 vs orig 331), or load amx first. Minimal non-EH load-form axis, mirror sibling 0x481c60 B20R84; R83 volatile dose here was the log-flag read and R84 the Helper00403350 cell arg, never extraction. Confirm: obj +1 to 331, extraction bytes 8b 4a 08 8b 55 08 8d 45 0c 50 51 52; refute: unchanged (already mov+push) or funclet 0x4b1690 lost */
-    Helper004031D0((int)params, &len);
+    Helper004031D0(*(volatile int *)&params, &len); /* B20R88: volatile cell StrLen orig mov ecx,[ebp+0xc]; plain push-mem -1 obj330 vs331. Confirm; refute unchanged */
     register char *strr; // B19R10: strr ebx claimant (orig mov ebx,esp test ebx, str slot -4)
     register int len1; /* B20R32: len1=len+1 register claimant in && (asm 481e67 lea esi,[eax+1], alloca rounding from esi, 481e83 push esi at Helper; obj -2 recomputing len+1 at alloca+Helper sites merges/shortens, cf. str1 fix R30 in 0x47d495; prior axes here were register cnt/value/er claimants R27-R29, never extraction len1) */
     /* B20R35: volatile str stores on both extraction paths
@@ -2259,8 +2257,10 @@ int Func00481F40(void *amx, int *params)
     if ((e = (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1]) != 0) /* B20R81: e assignment-in-condition (asm 481f69 eax=[esi+eax*4], 481f6c test eax,eax, 481f6e mov [ebp-0x10],eax store AFTER test, 481f71 jnz body; separate assign+if can store e before the test / cmp [e],0. Same proven pattern as count assignment-in-condition B20R73/R79 in this family) */
         goto body41f;
 log41f:
-    if (g_004FC464_C41)
-        Helper00491FA0(g_sz004BECA4_C41, id41);
+    if (!*(volatile int *)&g_004FC464_C41) /* B20R88: inverted volatile log-flag; Confirm size->339; refute unchanged */
+        goto logtail41f;
+    Helper00491FA0(g_sz004BECA4_C41, id41);
+logtail41f:
     return 0;
 body41f:
     {
@@ -2843,7 +2843,7 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
     rtimer->m_107 = repeat; // B19R11: rtimer
     rtimer->m_10b = 0; // B19R11: rtimer
     rtimer->m_10f = amx; // B19R11: rtimer
-    Helper00403100(amx, params[4], &addr);
+    Helper00403100(amx, *(volatile int *)&params[4], &addr); /* B20R88: volatile param-cell reads five sites orig reg load before push; plain push-mem -1ea. Confirm size->744; refute unchanged */
     Helper004031D0(addr, (int *)&len);
     if (len > 0) {
         count = len + 1; // B20R10: len+1 into name/count slot (orig inc eax mov [ebp+8],eax, Helper size reload [ebp+8]; len slot inc obj +26)
@@ -2875,9 +2875,9 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
             int *&phys = *(int **)&params;
             phys = 0;
             if (ch == 'a') {
-                size = *(int *)Helper0046FCA0(amx, p[1]);
+                size = *(int *)Helper0046FCA0(amx, *(volatile int *)&p[1]); // B20R88: volatile p[1]
                 if (!Helper00403150(amx, size, out, &phys)) {
-                    int *src = (int *)Helper0046FCA0(amx, p[0]);
+                    int *src = (int *)Helper0046FCA0(amx, *(volatile int *)&p[0]); // B20R88: volatile p[0]
                     memcpy(phys, src, size << 2);
                     count = count + 1; /* B20R87: explicit load/inc/store (orig 483118 mov ecx,[ebp+8], 483121 inc ecx, 483122 mov [ebp+8],ecx; shared 's' tail 483244/48324a/48324b and default 48325f/483267/48326a same form, never inc dword[ebp+8]. count is a reference alias of the name param slot, so ++count can fold to a memory increment; store-form axis only, R85 was m_c, R84 bytes41. Confirm: FF 45 08 gone, load/inc/store appears; refute: obj unchanged) */
                     ++out;
@@ -2886,7 +2886,7 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
                 // Round 7 (b18): separate slen local (orig StrLen
                 // slot -0x20, size slot -0x18 for +1/strlen).
                 int slen;
-                Helper00403100(amx, p[0], &saddr);
+                Helper00403100(amx, *(volatile int *)&p[0], &saddr); // B20R88: volatile p[0]
                 Helper004031D0(saddr, &slen);
                 char *str = 0;
                 int r; // B18R14: declared before the goto
@@ -2928,7 +2928,7 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
                 }
             next41s:;
             } else {
-                *out = *(int *)Helper0046FCA0(amx, p[0]);
+                *out = *(int *)Helper0046FCA0(amx, *(volatile int *)&p[0]); // B20R88: volatile p[0]
                 count = count + 1; /* B20R87: same count load/inc/store form, orig 48325f/483267/48326a interleaved with mov [ebx],eax */
                 ++out;
             }
@@ -3221,12 +3221,12 @@ void CUnk00483320::Wrap(int elapsed)
                 if (cnt41 > 0) { // B20R11FIX: guarded do-while, node reload only on loop-ran path (orig test edi/jle skips mov ebp,[esp+0x10]; unconditional B20R11 reload obj +4, push ebp prologue)
                     int *args41 = node41->m_10->m_117; // B20R85: args loaded inside cnt>0 guard only (orig 4833bf edi=[eax+0x113], xor esi, test edi/jle 4833e8 with ebp still node, then 4833cb mov ebp,[eax+0x117] on loop path only; hoisted args decl loads m_117/clobbers ebp before the guard)
                     do
-                        Helper00401C50(p, args41[i]);
+                        Helper00401C50(p, *(volatile int *)&args41[i]); /* B20R88: volatile arg reads loop+Exec orig mov+push; plain push-mem -1ea. Confirm size->317; refute unchanged */
                     while (++i < cnt41);
                     node41 = it.m_0;
                 }
                 int local; // B20R76: local lifetime starts here
-                Helper00401C90(p, &local, out);
+                Helper00401C90(p, &local, *(volatile int *)&out); // B20R88: volatile out
             }
         }
         if (node41->m_10->m_107) // B20R10: timer tail via node (orig [ebp+10] reload)
@@ -3298,7 +3298,7 @@ void CUnk004838C0::Wrap(CPktD41 *pkt)
         vec41.y = m_119.y;
         vec41.x = m_119.x;
         vec41.z = m_119.z;
-        veh->Method489560(m_2d53, &quat, 1000.0f, 0xffff, 1,
+        veh->Method489560((int)m_2d53, &quat, 1000.0f, 0xffff, 1, /* B20R88: int-cast id xor edx/mov dx held; plain movzx. Confirm size->296; refute movzx */
                           vec41); // B20R6: vec via temp
         { CVecD41 *dst41 = (CVecD41 *)((char *)veh + 0x4c); dst41->x = m_135.x; dst41->y = m_135.y; dst41->z = m_135.z; } // B20R85: field-wise veh+0x4c copy (orig 48397b lea eax,[ebx+0x135], mov ecx,[eax], add esi,0x4c, mov [esi],ecx, mov edx,[eax+4]/[esi+4], mov eax,[eax+8]/[esi+8] -- interleaved x/y/z load-store through base regs; whole-struct assign may batch loads or use a temp)
         // Round 7 (b18): nested sub-check ifs (orig m_4/m_0
@@ -3415,9 +3415,10 @@ unsigned char CUnk004842C0::Wrap(CPkt2D41 *pkt)
     // Round 9 (b18): sequential type ifs (orig cmp bl,1 jnz
     // to the type-2 test after the type-1 block).
     if (type == 1) {
-        unsigned short id = rpkt->m_1; // B20R5: plain type-1 id (orig mov di,[esi+1] no xor edi, unlike type-2 xor/mov di; register id zero-extends)
-        if (id == this->m_2d53) {
-            Helper00491FA0(g_004BEED0_D41, (int)this->m_2d53);
+        unsigned short id = rpkt->m_1; // B20R5
+        unsigned short selfid41 = this->m_2d53; /* B20R88: ushort selfid ax claimant orig mov ax/cmp di,ax/movzx eax,ax; Confirm size->463; refute movzx-mem/slot */
+        if (id == selfid41) {
+            Helper00491FA0(g_004BEED0_D41, (int)selfid41);
             return 0;
         }
         if (net && net->m_8) {
@@ -3564,9 +3565,10 @@ void CUnk00484600::Wrap()
     m_2d4b = old41; // B20R87: member-pointer store after cx load, as orig 484856
     old41->m_d00 = id40; // B20R87: id store through eax-held pointer, as orig 48485c
     delete m_2d4f;
-    m_2d4f = new CNew2D41;
-    unsigned short id41 = m_2d53; // B20R6: explicit ushort id temp (orig mov cx,[esi+0x2d53] store [eax+0x9800],cx; direct gave dx)
-    m_2d4f->m_9800 = id41; // B20R6: id via temp
+    old41 = (CNew1D41 *)new CNew2D41; /* B20R88: second new in dead old41, member store after id load as R87 first; Confirm size->1008; refute slot/grow */
+    unsigned short id41 = m_2d53; // B20R6
+    m_2d4f = (CNew2D41 *)old41; // B20R88: store after cx
+    ((CNew2D41 *)old41)->m_9800 = id41; // B20R88: id via eax
     delete m_30cb;
     m_30cb = new CNew3D41;
     m_2d25 = 0;
@@ -3656,7 +3658,7 @@ void CUnk00484C20::Wrap()
     int highest = pool->m_30d50; // B20R4: plain highest slot + guard restored, dist2 inside guard (obj +6, guard-drop inert; orig fld dist mov eax,highest cmp eax,0 fld/fmul store highest slot fstp dist2 jl skip)
     float dist2 = dist * dist; /* B20R81: dist2 computed BEFORE the highest guard (asm 484cf3 fld dist, 484cf6 eax=highest, cmp eax,0, fld st/fmul, i+highest slot stores, fstp dist2 at 484d0a, only then jl skip-loop at 484d10 -- dist2 is unconditional; the inside-guard decl lets obj sink fmul/fstp below the jl and lose the i/highest store interleave) */
     if (highest >= 0) { // B20R4: highest guard
-        for (; (unsigned short)i41 <= highest; i41++) /* B20R52: movzx edi,bp cmp edi,highest, inc ebp */ { // B20R5: i41 pre-zeroed at decl
+        do { /* B20R88: do-while, orig jmp body no entry cmp bottom inc/movzx/cmp/jle; Confirm size->654; refute entry test */ // B20R5
             // Round 7 (b18): ushort casts in the guard (orig
             // cmp bp,word [player id] / cmp bp,0x3e8).
             if ((unsigned short)i41 != selfslot41->m_2d53 && /* B20R52: cmp bp,word[id] */
@@ -3688,7 +3690,7 @@ void CUnk00484C20::Wrap()
                     bs.Write0();
                 }
             }
-        }
+        } while ((unsigned short)++i41 <= highest); // B20R88: bottom test
     }
     (*(CNetD41 *volatile *)&g_004FC438_D41)->Wrap493CA0(&bs, selfslot41->m_2d53); /* B20R87: volatile g receiver pins ecx=[g] load between pushes (asm 484e67 xor ecx, 484e69 mov cx,[edi+0x2d53], 484e70 lea edx,[esp+0x30], 484e74 push ecx, 484e75 mov ecx,[0x4fc438], 484e7b push edx, 484e7c call 493ca0 -- id built in ecx and pushed before ecx is reloaded with g; plain g receiver lets obj load g into another reg before the id push or hoist it above xor/mov cx. Confirm: push ecx/mov ecx,[g]/push edx/call tail, size toward 654; refute: g load before xor ecx, extra copy, or size grows) */
 }
@@ -3747,7 +3749,7 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
                 pool41->Method465D60(id41, i) <= dist)
                 g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, i, 3);
         } while (++i, pp41++, (unsigned short)i != 1000); /* B20R85: comma increments in orig tail order inc esi, add edi,4, cmp si,0x3e8 jnz */
-        g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, m_2d53, 3);
+        (*(CNetD41 *volatile *)&g_004FC438_D41)->Wrap493C10(g_004BE8E0_D41, &bs, m_2d53, 3); /* B20R88: volatile g receiver pins ecx=[g] between pushes; Confirm; refute hoist */
     } else {
         g_004FC438_D41->Wrap493960(g_004BE8E0_D41, &bs, 0xffff, 3);
     }
@@ -3776,7 +3778,7 @@ void CUnk00485020::Wrap(unsigned char a, unsigned short b) // B19R5: volatile b 
         CNetD41 *net41 = g_004FC438_D41; /* B20R76: plain net41, no register hint (asm 48510e mov ecx,[g] caller-saved, pool from [ecx+8]/[edx+8] per branch, no callee-saved claimant: ebx=ra, ebp=rb/name1, esi=self, edi=movzx rb/name2 all taken; R52 register net41 may steal a callee register or slot, obj 437 vs orig 432. Confirm: g stays in ecx across the jne; refute: size unchanged.) */ /* B20R52: g hoisted once before rb branch (asm 485102 cmp bp,0xffff, 485107 mov ax,[esi+id], 48510e mov ecx,[g], jne else; pool loaded per-branch after cmp ax at 48511a/485154 -- g->m_8->GetName in each branch reloads g per branch, obj 442 vs orig 432; R51 selfid hoist inert) */
         if (rb == 0xffff) {
             Helper00491FA0(g_004BEF3C_D41,
-                           net41->m_8->GetName(selfid41), // B20R52: pool via hoisted g
+                           selfid41 < 1000 ? net41->m_8->m_names[selfid41] : 0, /* B20R88: manual ternary rb==0xffff orig jc compute/null inline; Confirm; refute jae */ // B20R52
                            ra); // B20R5: ra log arg
         } else {
             // Round 9 (b18): name locals, name2 computed first

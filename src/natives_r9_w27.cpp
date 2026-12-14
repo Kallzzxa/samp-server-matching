@@ -252,19 +252,32 @@ int Func00474B40(void *amx, int *params)
        param in every prior dose may reload from its
        stack slot amid the copies/push interleave. */
     register int *p = params;
-    L.pos[0] = *(float *)&p[2];
-    L.pos[1] = *(float *)&p[3];
-    L.pos[2] = *(float *)&p[4];
-    L.rot[0] = *(float *)&p[5];
-    L.rot[1] = *(float *)&p[6];
-    L.rot[2] = *(float *)&p[7];
+    /* B20R88: pos/rot/dist frame copies as int dword
+       copies, twin 0x474c20 form (int rot/offset
+       members, plain params[n] assigns). Orig copies
+       are GP dword moves interleaved with the
+       callee-saved pushes (mov edx,[eax+8] / mov
+       [esp+0x10],edx, push ebp amid the rot stores,
+       dist push edx / mov [frame],edx); the float
+       assigns kept in every prior dose make the
+       seven frame slots float claimants for the
+       scheduler. Int-bit copies reseat them as the
+       twin's int claimants; bit patterns, copy
+       order and the R85 direct dist arg unchanged.
+       Semantics identical. */
+    *(int *)&L.pos[0] = p[2];
+    *(int *)&L.pos[1] = p[3];
+    *(int *)&L.pos[2] = p[4];
+    *(int *)&L.rot[0] = p[5];
+    *(int *)&L.rot[1] = p[6];
+    *(int *)&L.rot[2] = p[7];
     /* R85: dist call arg loaded direct from p[8]
        (orig mov edx,[eax+0x20] / mov eax,[eax+4] /
        push edx / mov [frame],edx: dist pushed from
        the params load register, frame store after
        the push; L.dist arg form may reload-push
        from the frame slot instead). */
-    L.dist = *(float *)&p[8];
+    *(int *)&L.dist = p[8]; /* B20R88: int dword dist copy, twin form */
     id = pool->Method00465380(p[1], (void *)L.pos,
                               (void *)L.rot,
                               *(float *)&p[8]);

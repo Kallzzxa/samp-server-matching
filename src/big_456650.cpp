@@ -756,7 +756,8 @@ void __stdcall ProcessNetworkPacket(
             rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                  systemAddress);
         /* B20R44: revert B20R43 member-direct pending (obj 2991 -> 3039, +48 over orig 2989; allocation flip) restoring the pending local, plus register hints on first/node of this 0x19 branch. Orig seats first in ebx with a spill slot (0x4567e1 mov ebx,eax; 0x4567e5 mov [esp+0x20],ebx) and node in edi (0x4567e9 mov edi,ebx) across the EH bs block, while pending is rematerialized (lea ecx/esi,[ebp+0x3c4]); first/node here never carried hints (R42 hinted the 0x1d trio, inert). Semantics/EH unchanged. */
-        CPendingListB5 *pending = &rakPeer->m_3c4;
+        /* B20R88: register hint 0x19-branch pending (obj 2991 vs orig 2989 +2; R84-R86 comparison/type inert, R44 hinted first/node here left pending plain, R43 member-direct +48). Orig seats pending in esi both tail sites 0x456916/0x456947 lea esi,[ebp+0x3c4] mov ecx,esi; only unhinted pointer local left (0x1d sibling hinted R42). Targets 2B pad excess; semantics/EH unchanged. */
+        register CPendingListB5 *pending = &rakPeer->m_3c4;
         register CNodeB5 *first = pending->PopNode();
         register CNodeB5 *node = first;
         while (node) {

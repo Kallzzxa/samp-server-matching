@@ -2031,7 +2031,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
                 /* B20R48: 1-byte memcpy intrinsic store + separate j++ (natural for-loop B20R47 inert: obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; post-inc subscript B20R46 also 94, separate j++ was the 93-byte form; every direct/helper addressing node inert). Orig store mov [eax+esi],cl seats induction j=eax as SIB base with dst=esi index, like matched load s[i]=[edx+ebx]. A memcpy intrinsic expansion is a distinct addressing path from subscript/deref nodes: dest written (char *)(j + d) names j first, aiming to encode [eax+esi]; source s + i reuses the matched [edx+ebx] load already in cl for the range test. */
-                a[0][(int)j][0] = c; /* B20R86: (int)j narrowing subscript (bare long R85 inert 93, SIB vs orig); seat j=eax SIB base */
+                a[0][j][0] = c; /* B20R88: bare unsigned long j subscript (R87 unsigned long j kept R86 (int)j casts, inert 93, SIB [esi+eax] vs orig [eax+esi]; bare signed long R85 also inert). The (int) cast re-presents j as a signed subscript claimant; bare unsigned long matches the matched load s[i]=[edx+ebx] unsigned-subscript seating, aiming to flip SIB to [eax+esi] at identical size/homes. Terminators below same. */
                 j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
@@ -2047,12 +2047,12 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             }
             } /* B20R47: close natural for-loop; ++i/cmp/jne now compiler-generated at loop bottom as orig inc edx/cmp edx,edi/jne */
             /* B20R43: source-duplicated terminator/return per arm (orig duplicated epilogues: non-empty mov [eax+esi],0/pop esi/edi/ebx/ret, empty mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0/ret; shared *o terminator R41 obj 91 merged epilogue, shared subscript terminator R42 obj 94). Loop-arm terminator via o with return o-d; empty arm subscript with j=0 copy retained for mov eax,edx zeroing. */
-            a[0][(int)j][0] = 0; /* B20R86: (int)j narrowing subscript, terminator */
+            a[0][j][0] = 0; /* B20R88: bare unsigned long j subscript, terminator */
             return (int)j;
         } else {
             int d = (int)dst; /* B20R76: arm-local d, orig mov ecx,[esp+0xc] */
             char (&a)[1][1][1] = *(char (*)[1][1][1])(char *)d; /* R85W30: empty arm ref restored */
-            a[0][(int)j][0] = 0; /* B20R86: (int)j narrowing subscript, empty terminator */
+            a[0][j][0] = 0; /* B20R88: bare unsigned long j subscript, empty terminator */
             return (int)j;
         }
     }

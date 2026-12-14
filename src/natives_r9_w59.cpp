@@ -104,8 +104,8 @@ struct CPlayerPoolW59 {
     }
     // B20R10F: inline setter for FAC0 (see call site);
     // additive only, no other user in this TU.
-    __forceinline void SetStyleW59(unsigned short id,
-                                   unsigned char style)
+    __forceinline void SetStyleW59(unsigned char style,
+                                   unsigned short id)
     {
         m_25d84[id]->m_3020 = style;
     }
@@ -387,6 +387,9 @@ int Func0047EDF0(void *amx, register int * const params) /* B20R87: const-qualif
            and R59 register playerid. Same value. */
         register unsigned short objectid =
             *(unsigned short *)&params[2];
+        if (objectid >= 2000) { /* B20R88: explicit objectid bound check before objPool load. Orig mov di,[edx+8]/cmp di,0x7d0/mov eax,[ecx+0x14] objPool/jae fail/re-cmp si,0x3e8 -- one di cmp with objPool load interleaved between cmp and jae; bound cmp currently only inside inlined GetPlayer after objPool decl. Explicit check at objectid birth mirrors orig check order, getter oid re-check CSEs away (objectid proven <2000), playerid re-cmp kept via fresh cast below. Same checks/values, return 0 merges to shared fail epilogue (no bs yet). Confirm: cmp di,0x7d0 then mov eax,[ecx+0x14] then jae, size 292; refute: duplicate cmp di, objPool load still after jae, or size moves */
+            return 0;
+        }
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
            against GetSlotState via named playerid;
@@ -1167,9 +1170,21 @@ int Func0047F7E0(void *amx, register int *params)
         g_004FC438->Send00493A40(
             g_sz004BE974, &bs,
             Id54::Id(*(unsigned short *)&params[2]), 2);
+        /* B20R88: second Send id via cast of int cell,
+           first keeps Id54 helper + ushort lvalue
+           (FAC0 R84 asymmetry transplant; F7E0 Sends
+           symmetric R78/R82). Asm: SendA40 push 2 /
+           mov ecx,[g] / xor edx / mov dx,[esi+8];
+           SendC10 xor ecx / mov cx,[esi+8] / push 2 /
+           lea edx,bs / push ecx / mov ecx,[g] -- id
+           claimant ecx formed before the g reload
+           only at the second site. Identical helper
+           args let VC7.1 schedule both Sends the same
+           way; cast form on the second only mirrors
+           the orig claim order. Same value/order. */
         g_004FC438->Send00493C10(
             g_sz004BE974, &bs,
-            Id54::Id(*(unsigned short *)&params[2]), 2);
+            (unsigned short)params[2], 2);
     }
     return 0;
 }
@@ -1351,9 +1366,20 @@ int Func0047F9D0(void *amx, register int * const params)
          the player definition is the untried
          qualifier on this claimant. Same checks/
          store/order; top-level const unmangled. */
+      /* B20R88: guard id via explicit cast of int
+         cell (matched FC10 transplant: its
+         GetPlayer((unsigned short)params[1]) gives
+         mov ax,[esi+4]/cmp ax,0x3e8/jae/movzx
+         edx,ax). Asm here identical guard sequence
+         at 0047f9fb. F9D0 guard arg was implicit
+         int cell R79-R83, then ushort lvalue R84;
+         explicit cast never tried. Lvalue arg can
+         seat a movzx claimant ahead of pool/player
+         and shift Write8 al/ecx claim order; cast
+         form mirrors matched twin. Same id/checks. */
       if (register CPlayerW59 * const player =
               g_004FC438->m_8->GetPlayer(
-                  *(unsigned short *)&params[1])) {
+                  (unsigned short)params[1])) {
         /* B20R78: store via genuine byte lvalue,
            twin of the R77 Write8 dose below. Asm:
            mov cl,[esi+8] / mov [eax+0x301f],cl,
@@ -1874,7 +1900,7 @@ valid:
            with R56/R59 registers, R76 uint Write16,
            R77 ushort playerid, R78 typed inits.
            Same reload/index/store/bits/order. */
-        net->m_8->SetStyleW59(playerid, style);
+        net->m_8->SetStyleW59(style, playerid); /* B20R88: style-first setter params (asm mov bl,[esi+8] 0x47faef before mov di,[esi+4] 0x47faf3, ecx=movzx di retained through slot test to eax=[edx+8]/eax=[eax+ecx*4+0x25d84] player load, lea ecx,bs, mov [eax+0x3020],bl, call ctor; id-first setter params since R79 through switch R86/negated guard R85/send asymmetry R84). Style-first param homes mirror the bl-before-di claimant order so the index stays in ecx and the byte store seats before the ctor lea/call as in orig. Same reload/index/store/bits/order. Confirm: lea ecx,bs + mov [eax+0x3020],bl before ctor call, size 333. Refute: store sinks below ctor call or size moves. */
         CBitW59 bs;
         /* B20R38: Write16 via member by-value overload.
            Asm: push 1, push 0x10, lea eax,temp, push eax,

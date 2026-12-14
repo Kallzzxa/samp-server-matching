@@ -401,8 +401,9 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
                    extra byte. */
                 { /* R80 addr inlined */
                   int widthVal = width; /* B20R87: width materialised before countBefore (orig 00403ec7 mov edx,[esp+0x20] width slot is the FIRST case-1 setup load, ahead of amx/params arg slots, 00403ed9 esi=count slot, bl=fill, push edx/push eax, addr, cl=ch; width read inline as last call arg lets VC sink the load to the push. Prior axes: addr temp, countBefore, volatile-cast amx/cells, ch-store fold -- width temp untried. Semantics identical) */
+                  int *paramsVal = params; /* B20R88: params materialised between widthVal and countBefore (orig 00403ec7 width slot first, 00403ecb amx arg slot, 00403ed2 ecx=params arg slot, 00403ed9 esi=count slot, bl=fill, push width/amx, 00403ee3 eax=[ecx+esi*4] addr, cl=ch; inline params[countBefore] lets VC sink the volatile params load to the addr computation after the pushes. Prior axes widthVal R87/countBefore R82/addr temp/volatile-cast amx -- params temp untried. Semantics identical) */
                   int countBefore = count; /* R85: plain countBefore (born register R82, never plain; R83 cells-cast + R84 ch-store fold changed setup since). Orig 00403ed9 mov esi,[count slot] amid printvalue setup, params[esi], add esi,eax/store; hint may claim a callee-saved seat at block birth rotating setup, plain copy should seat esi at its use point. Semantics identical */ /* B20R82: count preloaded before printvalue call (orig 00403ed9 mov esi,[count slot] amid setup, params[esi] index, add esi,eax/store after call); fused count=count+call left read order unspecified and VC could load count post-call with no esi seat. Semantics identical: count unmodified by the call setup. */
-                  count = countBefore + Func00403AA0(params[countBefore], ch, fill, /* R79: fill holds the sign char, see decl */
+                  count = countBefore + Func00403AA0(paramsVal[countBefore], ch, fill, /* R79: fill holds the sign char, see decl */
                       *(void *volatile *)&amx, widthVal); /* B20R87: see widthVal birth above */ /* B20R77: volatile-cast read of the amx arg slot at
                    both call sites (obj 328 vs orig 333, -5 at
                    R76 register-p dose; plain amx/cells restored
@@ -1284,7 +1285,8 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
                  src-first with cl as only live value.
                  Confirm: src call first, size toward 386;
                  refute: slot spill or growth. */
-              *Helper0040617037B(done, (char *)dst) = c79; }
+              { char *d88 = (char *)dst; /* B20R88: dst pointer temp born after c79 char temp (orig 004067c7 start/src packed-ptr call, 004067ce mov edx,[dst slot] between calls, esi=src ptr, eax=done, 004067d6 done/dst call, mov cl,[esi]/mov [eax],cl; inline (char*)dst in the second call arg leaves the volatile dst slot load timing to VC arg setup. Prior axes sp split R76/char temp R79/fused copy R78/pack-call dst temps -- align-loop dst temp untried. Semantics identical) */
+                *Helper0040617037B(done, d88) = c79; } }
             /* B20R78: fused align copy restored, superseding the
                R76 named-sp split, in the R77 register amx+params+
                start / plain done shape (obj 396 vs orig 386
@@ -3240,11 +3242,12 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
        374 and volatile-elem 394 shapes, toward orig 386.
        Semantics identical: neither pointer value changes. */
     char *copy = (char *)operator new(0x10); /* R85: plain copy local restored in current register-elem/mutex shape (copy eliminated B20R35 pre-register seats; orig eax=copy held across timeout test, mov [esi],eax 00451aad, then edx=eax strcpy dst 00451b09 with no [esi] reload). Naming copy seats eax through the branch and feeds strcpy directly; semantics identical. */
+    int to = timeout; /* B20R88: named tail timeout local born before elem->m_0 store (orig mov ecx,[esp+0x30] 00451aa4 right after second operator new, test ecx, mov [esi],eax 00451aad, jnz tick arm; zero arm stores ecx itself 00451ab1, tick arm add edx,ecx 00451b02 -- one timeout load feeds test/zero/add and precedes the m_0 store; volatile B20R14/plain B20R49 timeout tried, named short-lived copy at this birth point untried). Pinning the load here should schedule it ahead of the m_0 store and CSE test+add onto ECX. Semantics identical; mangling unchanged. Confirm: single timeout load before [esi] store, size toward 386; refute: inert/extra slot/second reload. */
     elem->m_0 = copy;
     if (!timeout) /* B20R30: tail expiry as if/else mirroring the loop site's shape instead of the B20R12 ternary (obj 381 vs orig 386, -5). Prior axes were register name/i/cur/count, decl order, self/tick slot structs, volatile timeout/mutex/copy and vec elimination/restoration; since B20R12 the two expiry sites have had asymmetric shapes (loop if/else, tail ternary). Orig has code ours lacks at this size delta: the branchy form restores the separate test/store/add sequence at the tail site, growing toward orig. Semantics identical. */
         elem->m_4 = 0;
     else
-        elem->m_4 = tick + timeout;
+        elem->m_4 = tick + to;
     strcpy(copy, name);
     mutex->Lock();
     { CVec37E *vecObj = &this->m_3ac; vecObj->Push(elem); } /* R86: named vec pointer born after Lock (tail Push form never dosed; name/timeout/i/cur/mutex/vec/elem/slot/exempt/expiry axes rejected). Orig mov ecx,[self slot] after Lock, push esi, add ecx,0x3ac, call Push; vecObj forces post-Lock self reload and add scheduling at Push setup vs fused self->m_3ac.Push materialising early. Confirm reload+add order, size 386; refute inert/extra slot. */

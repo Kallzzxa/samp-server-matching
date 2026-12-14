@@ -1373,12 +1373,10 @@ void CUnk0045D840::Wrap()
             e = (CElem0045D840 *)*(void * volatile *)&q.m_0[cap - 1];
             head = 0;
             q.m_4 = head;
+        } else if (head == 0) { /* B20R88: flattened else-if pop chain (orig wrap fallthrough, test ebx/jnz head-1 arm, fallthrough duplicate cap-1 load; nested else/if form still mismatch vs orig 251) */
+            e = (CElem0045D840 *)q.m_0[cap - 1];
         } else {
-            if (head == 0) {
-                e = (CElem0045D840 *)q.m_0[cap - 1];
-            } else {
-                e = (CElem0045D840 *)q.m_0[head - 1];
-            }
+            e = (CElem0045D840 *)q.m_0[head - 1];
         }
         /* B20R75: inner loop as guarded do-while, cap/head
            reload only on the entered path (obj below orig
@@ -2364,9 +2362,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        (self/l/i/s) hoisted loads between the entry
        pushes, a late-born out alias was never tried.
        Semantics identical. */
+    int n = len - 2; /* B20R88: named outLen born before o alias (orig lea eax,[ebp-2] at 0x463ce0 precedes mov ebp,out at 0x463ce3, eax kept for lea ecx,[eax+esi+1] and mov [ebp],eax after pushes; named outLen only tried with pre-call store, folded store R85 only unnamed) */
     register int *o = out;
     /* R85W35: *out store folded into the call argument (outLen local + pre-call store in all prior doses; orig lea eax,[ebp-2] / lea ecx,[eax+esi+1] push / lea edx,[edi+1] push / lea ecx,ctx / mov [ebp],eax store only after the arg pushes, eax kept as outLen). Assignment-as-argument keeps the value in eax for the lea and lets the store schedule after the pushes as orig; tail *out reload unchanged. */
-    ctx.Method0044E170(src + 1, (*o = len - 2) + pad + 1);
+    ctx.Method0044E170(src + 1, (*o = n) + pad + 1);
     {
         unsigned char h = (unsigned char)ctx.m_8;
         h = (unsigned char)(h ^ (h << 4)); /* R82 w54: twin single-h form */

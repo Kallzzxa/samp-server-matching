@@ -626,7 +626,9 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
            channel order (R21), ackedHistogramCounter
            per-range hoist (R22), shadowed top decl (R23).
            bs/ackRanges EH scopes untouched. */
-        for (i = 0; i < ackRanges.Size(); i++) {
+        /* B20R88: ack loop guarded do-while (obj 2614 vs orig 2613 +1, reloc shift +0x33e; R81/R82 stats R85 temp R86 i-reset R87 seq inert). Orig entry 0x45f972 xor edi,edi / call Size / test eax,eax / jbe exit guard tests Size itself; tail 0x45fafd inc edi / call Size / cmp edi,eax / jc head. For-form invites entry cmp edi,eax 3B vs orig test 2B = +1. Guarded do-while mirrors both; Size calls/i sequence unchanged, body returns only. Distinct R37 plugin do-while, R20 heap countdown. */
+        i = 0;
+        if (ackRanges.Size()) do {
             if (ackRanges.At(i)->m_0 > ackRanges.At(i)->m_2)
                 return false;
             m_3d8 += ackRanges.At(i)->m_2 - ackRanges.At(i)->m_0;
@@ -759,7 +761,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 *isOfflineMessage = true;
                 return true;
             }
-        }
+            i++;
+        } while (i < ackRanges.Size());
     }
 
     {

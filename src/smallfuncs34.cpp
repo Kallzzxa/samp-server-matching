@@ -678,7 +678,23 @@ static void Func0048C020(unsigned int *prices)
            mangling/anchor unchanged. */
         unsigned int term =
             (unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) & 0x7f);
-        unsigned int idx = pr[symbol >> 8] >> 4;
+        /* B20R88: xor fused into idx initializer,
+           term-reuse kept (orig edi=prob chain
+           movzx edi,word[esi+edi*2]/shr edi,4, then
+           0x48c09c xor edi,ebx, 0x48c09e mov
+           ebx,[edx+edi*4]; B20R87 split idx ^= term
+           still seats idx=ebx/term=edi, reversed
+           xor/index ModRM pair at size 64). Fused
+           idx init was never tried with a named idx
+           local (R77 single-expression had no idx,
+           R83/B20R87 assign prob first then xor);
+           idx born as the xor result should coalesce
+           with the anonymous prob temp in edi, term
+           taking ebx, expected xor edi,ebx + mov
+           ebx,[edx+edi*4] exactly as orig. Same
+           math/values; signature/mangling/anchor
+           unchanged. */
+        unsigned int idx = (pr[symbol >> 8] >> 4) ^ term;
         /* B20R87: xor split out of the index expression,
            term-reuse kept (orig 0x48c09c xor edi,ebx
            with idx as destination, then 0x48c09e mov
@@ -694,7 +710,6 @@ static void Func0048C020(unsigned int *prices)
            orig chains, expected xor edi,ebx + mov
            ebx,[edx+edi*4]. Same math/values;
            signature/mangling/anchor unchanged. */
-        idx ^= term;
         term = prices[idx];
         price += term;
         /* R80: shift folded into loop condition (body
@@ -1045,7 +1060,21 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     unsigned int p0x = p0 ^ 0x7f0;
     b = prices[p1x >> 4];
     unsigned int t = prices[p0x >> 4];
-    unsigned int c = prices[p1 >> 4];
+    /* B20R88: register hint on c (orig sub esp,8 /
+       mov edx,[esp+0xc] probs load before push
+       ebx,ebp,esi, edi=p1, 0x48c35c mov ebp,
+       [esi+edi*4] c load / add ebp,eax, ebp later
+       reused as num for loop 3; obj +2 over orig
+       261, pushes first, through B20R87 register
+       unsigned short p1). Register claims so far
+       only on probs/prices/p1; c has been plain
+       since the B20R31 reconstruction. Claiming
+       the ebp home at c's birth mirrors both orig
+       ebp live ranges and may reschedule the edx
+       probs load ahead of the callee-save pushes,
+       dropping the +2. Register not mangled;
+       caller Func0048C430 unchanged. */
+    register unsigned int c = prices[p1 >> 4];
     b += t;
     c += t;
     unsigned int i;
@@ -1608,7 +1637,7 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
                the ebx live range across the imm stores
                as orig, expected +3 (lea/shl + nop align)
                to 209. Same test value/stores/order. */
-            unsigned int m4off = (index * 3 + 0x54) << 4;
+            register unsigned int m4off = (index * 3 + 0x54) << 4; /* B20R88: register m4off (orig lea ebx,[esi+esi*2+0x54]/shl ebx,4 interleaved between nxt stores, ebx held across imm -1/0 stores for cmp [ebx+ecx],0, push ebx first, nop align loop head; obj 206 vs orig 209 missing add eax,ecx+align nop, register e R86/const opt R85 inert). m4off has been plain since its introduction R77; claiming the ebx claimant home mirrors orig live range and may restore push-ebx seating/loop-head alignment toward 209. Same value/order/stores, signature/mangling unchanged. */
             nxt->m_550 = 0xffffffff;
             nxt->m_53c = 0;
             if (EU(e, m4off) != 0) {
@@ -2236,7 +2265,7 @@ static __forceinline void Tail0048F000(float y, float z,
        load at their store points and pair late as orig.
        Same values/order/stores, signature unchanged. */
     /* R85: p21/p12 bound in one comma declaration statement (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj same size 205 hoists m21 load into +0xa0 fstp slot, compound s21 R84 inert). Separate declaration statements let the scheduler split the volatile reads; a single declaration statement sequences both slot reads as one orig-order block after the doubling, expected paired loads late at +0xb8. Same values/order/stores, signature unchanged. */
-    float *p21 = m21, *p12 = m12;
+    float * const p21 = m21, * const p12 = m12; /* B20R88: const-qualified p21/p12 inside tail helper (orig fstp st0 at +0xa0, yz/wx products, fld st0 wx dup/fadd st2/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj same size 205 hoists m21 load into +0xa0 fstp slot, plain yz/wx R86/comma decl R85/compound s21 R84 inert). Const was tried on tail products/sums but never on the pointer locals themselves; immutable pointer claimants sequenced after both sums may keep the volatile slot reads paired late as orig with no schedulable fstp slot. Same values/order/stores, signature/mangling unchanged. */
     *p21 = s21;
     /* R83: s12 recomputed inline at its store inside the tail helper, named const s12 left dead (orig fstp [ecx]=m21 at +0xc0, only then fxch/fsub yz-wx/fadd st0,st0/fstp [edx]=m12 from retained wx/yz; named const s12 computed before the p21/p12 loads R79-R82 keeps a second x87 live range across the volatile slot reads, and the m21 load still hoists into the +0xa0 fstp slot). Evaluating yz-wx at the second store mirrors orig order exactly and drops the extra live range across the paired loads, expected paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] late at +0xb8. Same values/order/stores, signature unchanged. */
     *p12 = (yz - wx) + (yz - wx);
@@ -3035,8 +3064,8 @@ void CUnk0048F600::Method()
            full-dword store interleaved after the pushes as
            orig, expected +2 toward 268. Same address/value,
            EH scope of bs unchanged. */
-        bs.Method0044DF40((x.w.s = m_d5, x.w.z = 0,
-                           (char *)&x.w.s), 0x10, 1); /* R86: see fill note above */
+        bs.Method0044DF40((x.w.z = 0, x.w.s = m_d5,
+                           (char *)&x.w.s), 0x10, 1); /* B20R88: x-halves comma fill hi-first (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx; R86 lo-first comma fill inert, hi-first only tried standalone R83). Zeroing hi before the volatile lo load mirrors orig zero-whole-register-then-cx-load sequencing, expected halves merge to xor+mov cx+dword store interleaved after pushes, +2 toward 268. Same slot/value, EH scope of bs unchanged. */
         {
             // B18R11: count declared at its load point
             // inside the EH scope (orig push ebx only

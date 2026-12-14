@@ -438,7 +438,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                it. Birthing inside, first used by AmxLoad
                reload, mirrors orig. Confirm 4 diff bytes
                +0xcf/+0xd5/+0xdc/+0xe2 clear size 360. */
-            HMODULE &hAmxModule = pPluginData->hModule;
+            /* B20R88: volatile reference alias hModule (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx plain alias R86+direct assigns R87; captures/temps/register/chain R72-R84 inert). Orig reloads [esi] fresh before each Amx GetProcAddress, stores from eax. Volatile pointee makes each reload observable, own live range, reseating edx/eax. Volatile reads only arg casts old 345B R39, never volatile alias here. */
+            HMODULE volatile &hAmxModule = pPluginData->hModule;
             /* B20R72: capture AmxLoad result in a local
                (first diff +0xcf, reg byte of the hModule
                reload). Orig 0x46a69e: mov edx,[esi] /

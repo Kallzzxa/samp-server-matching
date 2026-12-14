@@ -1216,10 +1216,15 @@ void Func0049CEA0(CPacket46 *packet)
     // below keep orig memset size.
     CBit46s bsIn(data, dataLen / 8, 0); /* B20R84: separate EH local, state 0 */
     CBit46s bsOut; /* B20R84: separate EH local, state 1 */
-    CFrame46s frame;
-    char (&name)[0x108] = frame.name;
-    char (&gpci)[0x108] = frame.gpci;
-    char (&auth)[0x108] = frame.auth;
+    /* B20R88: name/gpci/auth as separate array locals, CFrame46s gap member dropped
+       (orig bsOut esp+0x170 ends esp+0x288, s2 temp dtor lea esp+0x28c, name esp+0x2a8,
+       gpci esp+0x3b0, auth esp+0x4b8, big esp+0x5c0; funclets bsIn ebp-0x708, bsOut
+       ebp-0x5f0, flag ebp-0x730, s1/s ebp-0x724; _gap reservation blocks temp from orig
+       home forcing second slot. Confirm: s2 dtor lea esp+0x28c, sub esp,0x748, funclet
+       leas on target; refute: name lands esp+0x288 or arrays reorder) */
+    char name[0x108];
+    char gpci[0x108];
+    char auth[0x108];
     CBig46 big;
     // Round 7: no function-scope CStr46 locals.  Orig
     // copy-initializes s1/s2/s from the by-value return
@@ -1779,14 +1784,20 @@ void Func0049CEA0(CPacket46 *packet)
                                             authStr, gpci,
                                             0) == 0;
         }
+            /* B20R88: swap the two addr arguments to orig:
+               failed arm closes addr2 (mov edi,[esp+0x28]
+               under sub esp,8 = frame+0x20, the
+               GetAddress sret slot), success arm reads the
+               remote from small.addr (mov esi,[esp+0x1c]
+               = frame+0x14, the packet addr slot).
+               Current source has them reversed; both slots
+               are disp8 loads, addr2 already live to the
+               reason arm just above, no EH/layout change. */
             if (failed) {
-                g_0051C18C_46->CloseConnection46(small.addr);
+                g_0051C18C_46->CloseConnection46(addr2);
             } else {
-                /* B20R31: plain remote: orig test eax,eax /
-                   mov byte [eax+0xcb6],1 straight from
-                   GetRemote return, no slot. */
                 char *remote =
-                    (char *)g_0051C18C_46->GetRemote46(addr2); // B20R11: orig addr2 slot
+                    (char *)g_0051C18C_46->GetRemote46(small.addr);
                 if (remote) {
                     remote[0xcb6] = 1;
                     g_004FC438_46->OnPlayerConnect46(playerId);
@@ -2669,7 +2680,13 @@ int Func0049E480(unsigned int ip,
            home; case-local plain bufI/ptrI let 'i' take
            the slot/eax shape and leave edi/ebp to
            'c'/'d'. */
-        char *bufI = (char *)Helper0049F654_46(frame.total);
+        /* B20R88: volatile bufI: orig homes the 'i'-case
+           buf in its frame+0x14 slot (store under
+           the malloc push, reloads for sendto and
+           free); a plain case local can ride a
+           dead callee-saved register across the memcpys and
+           drop that slot store/reload pair. */
+        char *volatile bufI = (char *)Helper0049F654_46(frame.total);
         memcpy(bufI, dataCopy, 11);
         char *ptrI = bufI + 11;
         *ptrI++ = password; // B20R10

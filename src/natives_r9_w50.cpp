@@ -812,7 +812,7 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                target were plain unlike sibling veh). */
             /* B20R51: player getter via net->m_8, net kept live (asm evidence: orig push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained through both guards and GetPlayer cmp ax,jb via kept ecx, no pool reload; obj -1 = one a1 seat, and with int tid claiming eax at the target getter the remaining a1 candidate is the net load -- net currently dies at pool=net->m_8 so VC can seat it eax a1 and load pid ax after. Getter expression net->m_8 keeps net live past the ax guard and both slot temps edx/edi, forcing the callee-saved esi seat 8b35, while pool ecx CSEs with no reload as orig). */
             /* B20R53: player getter via retained pool ecx, not net->m_8 (asm cmp ax,1000 / jb / movzx eax,ax / mov edi,[ecx+eax*4+0x25d84], no [esi+8] reload; obj 429 vs orig 426 = that 3-byte reload, dtor shifted +3 at seh tail). */
-            register CPlayerW50 *player =
+            register CPlayerW50 * const player = /* B20R88: const player claimant (asm player edi retained across target getter/teleports/state/Write/Send, m_30ad/m_30ac stores via edi, write-once; obj 425 vs orig 426 = one a1 seat after register/volatile/const tpool R87, bare scope R86, Send-via-net R84 all inert -- const tried on tpool/net only, never on the long-lived player seat; explicit const claim reseeds allocator so g loads take orig 8b35/8b15/8b0d non-eax seats. Confirm: obj 426; refute: still 425) */
                 ((CPlayerPoolW50Neg *)pool)->GetPlayer(params[1]);
             player->m_30ad =
                 *(volatile unsigned short *)&params[2];
@@ -1231,6 +1231,7 @@ int Func0047AD00(void *amx, int *params) /* B20R41: register params claimant, co
            predates int-idx, plain idx/e, guard/getter
            split and Send-via-net. Confirm: obj 289,
            dtor +0xe9; refute: back to 292). */
+        { /* B20R88: bare scope around bs/Writes/Send (asm bs lea ecx,[esp+0xc] / Write16 temp frame+0 xor edx,edx mov dx,[esi+4] / Write8 temp frame+0 mov cl,[esi+8] / Send mov ecx,ds:g 8b0d; obj ~290 vs orig 289 after const net R81, Write-lvalue R84, register player R85, guard-lvalue R86, register team R87 all inert -- bare scope tried in AB50 R86 only, never here; scope depth reseeds allocator claim order for bs/Send seats. Confirm: obj 289 dtor +0xe9; refute: still 290) */
         CBitW50 bs;
         bs.Write(*(unsigned short *)&params[1]); /* B20R84 Write arg lvalue-read form */
         bs.Write(*(unsigned char *)&params[2]);
@@ -1260,6 +1261,7 @@ int Func0047AD00(void *amx, int *params) /* B20R41: register params claimant, co
            Confirm: obj 289/290 with dying pair kept;
            refute: Send this seats mov ecx,edx -4). */
         net->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
+        } /* B20R88: bare-scope close, return outside scope */
         return 1;
     }
     return 0;

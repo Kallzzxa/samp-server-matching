@@ -1696,9 +1696,10 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
            the body where orig has none. Index form and
            the volatile matchByte read kept; semantics
            identical (unsigned compares both sides). */
-        if (*(volatile unsigned char *)&matchByte == curByte &&
-            (p->optimum[cur + 1].PosPrev >= cur ||
-             p->optimum[cur + 1].BackPrev != 0)) {
+        /* B20R88: short-rep guard nested ifs + plain matchByte read (obj 4552 vs orig 4548 +4; R87 positive && (B||C) cost +7 over 4545 negated base). Orig 0x48d023-0x48d050 plain branch tree: curByte dl=[esp+0x80], matchByte cl=[esp+0x13] cmp/jnz out, PosPrev cmp [ebx+0x57c],cur / jnc body, BackPrev test [ebx+0x580] / jz out, no materialized condition, matchByte plain slot byte. Nested ifs hand VC that tree; dropping R77 volatile read removes forced reload. Expected -4..-7 bracketing 4548; semantics identical. */
+        if (matchByte == curByte) {
+          if (p->optimum[cur + 1].PosPrev >= cur ||
+              p->optimum[cur + 1].BackPrev != 0) {
             unsigned int price2 =
                 repMatchPrice + GetShortRepPrice(state, p, posState);
             if (price2 <= p->optimum[cur + 1].Price) {
@@ -1708,6 +1709,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                 p->optimum[cur + 1].Prev1IsChar = 0;
                 newLen = 1;
             }
+          }
         }
 
         numAvailableBytes = EU(p, 0x28);
