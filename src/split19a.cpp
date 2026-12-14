@@ -466,8 +466,29 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
         while (*s && (char)Helper00468C60_19(*s) !=
                    (char)Helper00468C60_19((unsigned char)*sub))
             s++;
+        /* B20R76: post-scan exit as goto ret0, not return 0
+           (obj 154 vs orig 152, first diff entry je disp
+           +0xd: orig 0x7c, obj 0x29). Orig has ONE ret0
+           block at the very end (468d0a, before found):
+           entry je at 468c8c disp 0x7c and peel *s test
+           je at 468cbd disp 0x4b both target it. Obj entry
+           je disp 0x29 targets a block at +0x37, i.e. the
+           compiler merged the entry goto with the separate
+           post-scan return-0 epilogue and placed that
+           shared block mid-function (after the scan),
+           leaving the labelled ret0 as a second copy --
+           plausibly the 2 excess bytes. Only the entry
+           exit was converted to goto (R58); the post-scan
+           exit stayed a plain return in every dose since.
+           Making both exits goto the same end-of-function
+           label should force the single final ret0 layout
+           (entry disp back toward 0x7c, peel disp 0x4b).
+           Confirm: size 154->152 and +0xd becomes 0x7c.
+           Refute: disp stays 0x29 / size unchanged (block
+           placement is frequency-driven, not source-driven).
+           Semantics identical incl. empty sub. */
         if (!*s)
-            return 0;
+            goto ret0;
         {
             /* B20R50: inner ca as in-loop initializer +
                if-break, exact matched-twin 468d50 idiom

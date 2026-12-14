@@ -61576,9 +61576,9 @@ case OP_OpenWrite: {
       goto abort_due_to_error;
     }
   }
-#ifdef SQ_DOSE_VDBEEXEC /* only unit 0x0043b030: pKI decl before nf, enc before nf (orig order), p seat EAX */
-  if( pOp->p4type==P4_KEYINFO ){ u.aw.pKeyInfo = pOp->p4.pKeyInfo; u.aw.pKeyInfo->enc = ENC(p->db);
-    u.aw.nField = u.aw.pKeyInfo->nField+1; }else if( pOp->p4type==P4_INT32 ) u.aw.nField = pOp->p4.i;
+#ifdef SQ_DOSE_VDBEEXEC /* B20R76: p alias declared before p4type test so first-use order reloads EAX=p before ESI=pOp (orig +0x2292; obj swapped); confirm if diff moves past +0x2295, refute if unchanged. Isolated: only this unit defines SQ_DOSE_VDBEEXEC, blob_open unaffected */
+  { Vdbe *pp = p; if( pOp->p4type==P4_KEYINFO ){ u.aw.pKeyInfo = pOp->p4.pKeyInfo; u.aw.pKeyInfo->enc = ENC(pp->db);
+    u.aw.nField = u.aw.pKeyInfo->nField+1; }else if( pOp->p4type==P4_INT32 ) u.aw.nField = pOp->p4.i; }
 #else
   { int nf = 0; if( pOp->p4type==P4_KEYINFO ){ { KeyInfo *pKI = pOp->p4.pKeyInfo; u.aw.pKeyInfo = pKI;
     nf = pKI->nField+1; } u.aw.pKeyInfo->enc = ENC(p->db); }else if( pOp->p4type==P4_INT32 ){

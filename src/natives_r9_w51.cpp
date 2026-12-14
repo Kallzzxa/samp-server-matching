@@ -603,8 +603,31 @@ int Func0047B180(void *amx, int *params)
        locals whose vehiclePool coalesces into the dying
        eax net and pushes playerPool to edx. Same loads,
        tests, order, values, epilogues and bs scope. */
-    if (CPlayerPoolW51 *playerPool = net->m_8)
-    if (CVehiclePoolW51 *vehiclePool = net->m_c) {
+    /* B20R76: const-qualified nested condition pool
+       locals (R75 split-declared register p first was
+       zero gain; same 4 regalloc bytes obj playerPool=
+       edx/vehiclePool=eax vs orig ecx/edx at
+       +0x1b/+0x24/+0x2c/+0x2f. Const was tried only on
+       pre-declared locals -- playerPool R50, net R52,
+       vehiclePool ternary R53 -- and nested condition
+       declarations only plain in R57; the combination
+       was never tried). Asm: mov eax,[g] / mov ecx,
+       [eax+8] / test ecx,ecx / je pool-fail / mov edx,
+       [eax+0xc] / test edx,edx / je pool-fail, then
+       ecx/edx are the slot bases [ecx+eax*4+0x24de4]
+       and [edx+ecx*4+0x2014] -- both pools are
+       write-once values claimed in load order (ecx
+       then edx) while net stays in eax as base of
+       both loads. Making the condition locals const
+       gives each pool that write-once claim at its
+       own load/test, so vehiclePool cannot coalesce
+       into the dying eax net and push playerPool to
+       edx. Load/test order, values, epilogues and bs
+       scope unchanged. CI confirms if the four bytes
+       flip to 48/c9/50/d2 at exact size 486; refuted
+       if the same 4 bytes persist or size moves. */
+    if (CPlayerPoolW51 * const playerPool = net->m_8)
+    if (CVehiclePoolW51 * const vehiclePool = net->m_c) {
     /* B20R74: register params copy born after the
        pool tests (R73 Write16/Write8 parameter homes
        zero gain; pool regalloc obj playerPool=edx/

@@ -418,6 +418,28 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // sent and load/add/stored only in the reliable
     // priority arm (ackBits += packet->m_30 below):
     // a real dead accumulator local, not steering.
+    /* B20R76: maxBits declared before ackBits (obj
+       1589 vs orig 1595 after R74 function-scope
+       timeMs + R75 Pop if/else tail, -4 net from
+       the 1593 form; decl-order axes were only
+       inert in the pre-member-Size/Pop allocation).
+       Orig frame slots: packet [esp+0x14], sent
+       [0x18], maxBits [0x24], ackBits [0x28], i
+       [0x2c], timeMs [0x34] -- maxBits owns the
+       lower slot, but source declared ackBits
+       first, so VC7.1 slot coloring starts from
+       the opposite order and the induction-pointer
+       slots ([0x1c]/[0x20]/[0x30]) interleave
+       differently, plausibly folding ~6 bytes of
+       slot traffic. Swapping only these two
+       declarations (maxBits uninitialised, ackBits
+       init unchanged, entry store order in code
+       unchanged) mirrors the orig slot order.
+       Confirm: obj grows toward 1595 / maxBits
+       traffic via [esp+0x24] with ackBits at
+       [0x28]; refute: inert or shrink, then slot
+       order is coloring-driven, not decl-driven. */
+    int maxBits;
     /* B20R44: plain ackBits (obj 1610 vs orig 1595,
        __alldiv reloc +0x1e3 vs orig call +0x1cd; addr
        construction axes R42/R43 inert). Orig stores
@@ -433,7 +455,6 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
        ahead of the division. Entry zero and the
        reliable-arm += slot traffic stay as orig. */
     int ackBits = 0;
-    int maxBits;
     /* B20R27: volatile size (obj 1572 vs orig 1595,
        need +23; B20R25 volatile plugin base and
        B20R26 priority plugin while-form both inert

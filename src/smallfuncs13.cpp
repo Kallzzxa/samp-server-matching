@@ -1890,7 +1890,17 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx])
         // -- reverted to a plain char *d assigned in both
         // arms, new axis is the reversed subscript below.
-        register int d; /* R75W26: register hint on d (only s/j ever hinted); raising dst-copy claimant priority aims to flip SIB base/index to orig [eax+esi]/[eax+ecx], same size/homes. */
+        /* B20R76: d split per arm (declared inside each arm below,
+           register hint R75 dropped with it: current form is
+           obj 94 vs orig 93, SIB [esi+eax] at +0x3f). Every 93-byte form had ONE
+           shared d declared outside the if and assigned in both arms,
+           yet orig homes differ per arm (esi non-empty, ecx empty)
+           with no shared claimant live across the je. Two arm-local
+           d variables remove that shared live range, aiming to seat
+           j=eax as SIB base with d as index ([eax+esi]/[eax+ecx])
+           and restore 93 bytes. Confirm: size 93 and SIB 0x30/0x08;
+           refute: size 93 with SIB 0x06/0x01 (scope inert, like all
+           addressing nodes) or any size change. */
         enum E00496C30 { E00496C30_0 }; /* B20R50: enum type for j subscript below */
         /* B20R41: stores via incremented out-pointer o (union-provenance
            d B20R40 and every subscript/int/helper addressing node inert
@@ -1917,7 +1927,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         /* B20R40: d loaded via union char* member (signed j B20R39 inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats subscript i; every form kept d pointer-derived from dst, so VC7.1 canonicalised d as base. Routing dst through union storage (u.cp=dst; d=u.i in both arms, next patches) breaks pointer provenance: d becomes a plain int and subscript j should seat as base, dst index esi/ecx, same size/homes. */
         /* B20R45: union provenance dropped (B20R40 inert for SIB, and with o-pointer stores B20R41-R44 obj 94 push esi first vs orig push ebx; orig has no frame/local storage -- dst loaded straight from arg slot mov esi,[esp+0x10] non-empty / mov ecx,[esp+0xc] empty). Direct int cast in both arms below removes the union claimant. */
         if (i != len) {
-            d = (int)dst; /* R75W26: volatile dst reload, orig mov esi,[esp+0x10] */
+            int d = (int)dst; /* B20R76: arm-local d, orig mov esi,[esp+0x10] */
             /* B20R53: o induction pointer dropped (R52 obj 1B short: jz disp +0x23 obj 2b vs orig 2c, SIB still [esi+eax]); direct dst load in esi as orig mov esi,[esp+0x10] */
             /* B20R47: natural for-loop instead of hand-rotated goto loop (R46 post-inc subscript in goto form obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; every addressing node/helper/o-pointer form inert or worse). Orig is a rotated natural loop: 7-byte lea esp,[esp] pad at 16-aligned head 0x60, bottom inc edx/cmp edx,edi/jne, j=eax induction value seated as SIB base with dst=esi index. A compiler-rotated for loop gives VC7.1 induction-variable recognition for i/j that the goto form bypasses, aiming to seat j as base and drop the extra byte. i/j zeroing and arm structure unchanged. */
             for (; i != len; ++i) {
@@ -2039,7 +2049,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             ((char *)d)[j] = 0; /* B20R54: direct subscript terminator (R53 memset form obj 94 vs orig 93); orig c6 04 30 00 mov [eax+esi],0 */
             return (int)j;
         } else {
-            d = (int)dst; /* R75W26: volatile dst reload, orig mov ecx,[esp+0xc] */
+            int d = (int)dst; /* B20R76: arm-local d, orig mov ecx,[esp+0xc] */
             memset((char *)(j + d), 0, 1); /* B20R48: memset intrinsic empty terminator, orig mov [eax+ecx],0 with j=eax base, dst=ecx index */
             return (int)j;
         }

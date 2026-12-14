@@ -1889,12 +1889,28 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // *cnt) but forces the truncation/movzx on the
         // cached=++found mirror, targeting the missing
         // byte without touching the ebp/esi/edi seating).
-        register unsigned short cached;
-        volatile int found;
+        /* B20R76: plain int count, cached mirror dropped
+           (volatile found + ushort cached mirror since
+           B20R6/B20R12, three literal zeros R72 and signed
+           guard R75 all still hoist xor edx,edx/cmp eax,edx
+           at +0x6 vs orig test eax,eax/je, size 213).
+           Upstream RakPeer::GetConnectionList has only
+           int count,index: count=0/index=0 are the two
+           in-branch zeros (xor ebx/xor edi, mov slot,ebx),
+           and count spills to the dead count-param slot
+           because ebx is needed for the movzx *cnt bound
+           while eax=entry/edx=off/esi=out/edi=index/
+           ebp=cnt/ecx=this are all live.  The volatile+
+           mirror pair adds a third zero value that makes
+           one shared edx zero profitable across the guard.
+           Plain count should restore test eax,eax/je and
+           the slot cmp/inc traffic; refuted if CI shrinks
+           below 213 (count homed in ebx alone). */
+        int count;
         /* B20R52: cached zero derived from out (literal cached=0 R51 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx inside out branch after esi=out load, no zero live across guard). Sole literal zero in function is cached; deriving it from the already-loaded out pointer ties materialisation to in-branch esi, so guard should test eax in place. */
         /* B20R53: volatile found seeded first, cached/index derived from volatile read (cached=out-out R52 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx/mov [esp+0x18],ebx slot store, edi zero separate). A compiler-provable zero in cached is CSE-shared into edx above guard; volatile slot is orig's found home, seeding it first ties zero to ebx/slot store and cached/index loads cannot const-propagate across guard. */
         /* B20R54: single volatile found read seeding both cached and index (two separate volatile reads R53 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig has one ebx zero stored to found slot and edi zeroed separately in-branch, no second slot read). One chained read removes the extra claimant/zero value the allocator materialises in edx above guard. */
-        /* B20R72: three independent literal zeros, chain broken (chained cached->index/found R51-R54 and every guard/off/tail spelling still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, size 213; the explicit same-value chain invites one CSE zero in edx hoisted above guard, reused for compare+off). Orig zeroes each seat separately in-branch: xor ebx (cached), xor edi (index), cmp di,m_8, mov slot,ebx (found), xor edx (off) -- upstream count=0/index=0/induction-0 shape with no shared zero value. Independent literals in orig order should emit separate xors in-branch, test eax,eax/je at guard, size kept. */ cached = 0; index = 0; found = 0;
+        /* B20R72: three independent literal zeros, chain broken (chained cached->index/found R51-R54 and every guard/off/tail spelling still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, size 213; the explicit same-value chain invites one CSE zero in edx hoisted above guard, reused for compare+off). Orig zeroes each seat separately in-branch: xor ebx (cached), xor edi (index), cmp di,m_8, mov slot,ebx (found), xor edx (off) -- upstream count=0/index=0/induction-0 shape with no shared zero value. Independent literals in orig order should emit separate xors in-branch, test eax,eax/je at guard, size kept. */ count = 0; index = 0;
         // B20R10: guard + do-while instead of for (volatile
         // found + cached mirror R6 obj 212 vs orig 213).
         // Orig pre-check is cmp word [ecx+8],di / mov
@@ -1961,7 +1977,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                (xor+cmp -> test), size kept at 213.
                Semantics identical (found==0 here). */
             /* B20R48: explicit byte-offset walk seeded from volatile found (R47 else found=i-i inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; indexed entry R42 made the edx zero a compiler induction init hoistable above the guard for compare reuse; off=found was only tried R35 under the volatile merged tail whose zero also fed edx, tail is plain immediate since R39). Orig is an explicit edx offset: xor edx inside out branch, eax=[ecx+0x33c]+edx per iteration, add edx,0xcb8 at tail. found is volatile and 0 here, so off=found is a slot read the compiler cannot const-propagate/hoist: no zero live across guard, test eax,eax/je as orig; mov edx,[found] +2 vs xor edx offsets -2 prefix. */
-            register int off = found;
+            register int off = count;
             do {
                 CEntry0044FF40 *entry = (CEntry0044FF40 *)(m_33c + off);
                 /* B20R16: nested-positive entry tests
@@ -1991,17 +2007,17 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                            slot load before cmp with *cnt,
                            targeting the missing byte without
                            disturbing ebp/esi/edi seating. */
-                        if ((unsigned short)found < *cnt) {
+                        if (count < *cnt) {
                             *out = entry->m_id;
                         }
-                        cached = ++found;
+                        ++count;
                         ++out;
                     }
                 }
                 off += 0xcb8; /* B20R48: orig add edx,0xcb8 before inc edi/cmp/jl tail */
             } while (++index < m_8);
         }
-        *cnt = (unsigned short)cached;
+        *cnt = (unsigned short)count;
         return 0;
     } else {
         // B20R10F: else branch as countdown + walking
@@ -3194,7 +3210,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            a7 word.  A register idd assigned inside the
            ctor argument loads at exactly that RTL point
            and claims the ebx seat (+2 push/pop). */
-        /* B20R72: plain idd in if branch only, register hint dropped (late idw R52, plain else-self R53, plain arg R54, plain if-idw R55, late t11 R56 all inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi; register idd added R39 in 172 context before t11 claimant). Orig seats exactly ebx=a6/bx word, esi=vtable, edi=shuttle; register idd + t11 + shuttle + vtable is four claimants forcing ebp. Plain idd assigned at ctor slot still loads ebx=a6 across a10..a8 pushes at lower priority, aiming drop ebp push/pop -> 174. Else register idd kept (esi seat there). */ unsigned int idd;
+        /* B20R72: plain idd in if branch only, register hint dropped (late idw R52, plain else-self R53, plain arg R54, plain if-idw R55, late t11 R56 all inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi; register idd added R39 in 172 context before t11 claimant). Orig seats exactly ebx=a6/bx word, esi=vtable, edi=shuttle; register idd + t11 + shuttle + vtable is four claimants forcing ebp. Plain idd assigned at ctor slot still loads ebx=a6 across a10..a8 pushes at lower priority, aiming drop ebp push/pop -> 174. Else register idd kept (esi seat there). */
         /* B20R40: register idw for the a7 word, if
            branch (obj 172 vs orig 174, one callee-saved
            seat short; register arg/self/idd R35-R39
@@ -3217,7 +3233,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            argument sequence should claim the missing
            seat (+2 push/pop). */
         /* B20R52: idw uninitialised here, assigned at ctor slot below (preloaded idw R42 + t11 R51 obj 175 vs orig 174, push ebp at +0x7; orig mov bx,word a7 late at in-place id build after ebx=a6 store). Late idw removes long-lived claimant spanning tail pushes while t11 keeps missing seat, aiming drop ebp push/pop. */
-        /* B20R55: plain idw in if branch only, register hint dropped (late idw R52, plain else-self R53, plain arg R54 all inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi). Orig word reuses low half of ebx=a6 (mov bx,word a7 / mov [edi+4],bx after mov [edi],ebx), no separate callee-saved seat for idw; register hint makes idw a distinct claimant alongside t11/idd/shuttle/vtable forcing ebp. Plain idw can coalesce into bx, dropping ebp push/pop; else register idw kept (si reuses esi there, spare seats). */ unsigned short idw;
+        /* B20R55: plain idw in if branch only, register hint dropped (late idw R52, plain else-self R53, plain arg R54 all inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi). Orig word reuses low half of ebx=a6 (mov bx,word a7 / mov [edi+4],bx after mov [edi],ebx), no separate callee-saved seat for idw; register hint makes idw a distinct claimant alongside t11/idd/shuttle/vtable forcing ebp. Plain idw can coalesce into bx, dropping ebp push/pop; else register idw kept (si reuses esi there, spare seats). */
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at
@@ -3293,7 +3309,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         /* B20R47: plain t8 instead of t4 (t3/t4/t5 plain/register overshot 172->176 push ebp vs orig push esi; t12 inert, t1 175; tail-arg temp never tried). Orig pushes a8 via edi shuttle as last tail push before in-place id build, ebx=a6/bx word, esi=vtable, edi=shuttle. t8 live across a12..a9 pushes but dies at a8 slot before id build -- shorter than t3/t4/t5 which span id build -- aiming claim missing callee-saved seat (+2) without ebp displacement. */
         /* B20R48: plain t10 instead of t8 (t8 R47 obj 172->175 vs orig 174, prefix +0x7 push ebp vs orig push esi; t12 inert at 172, t3/t4/t5 176). Orig pushes a12..a8 via edi shuttle, ebx=a6/bx word, esi=vtable, edi=shuttle: exactly three callee-saved seats. t8 live across a12..a9 pushes claimed a seat but displaced shuttle to ebp (+3); t10 dies at its slot after only a12/a11 pushes, shorter live range aiming claim the missing seat (+2 -> 174) without ebp displacement. */
         /* B20R51: plain t11 instead of t10 (t10 R48-R50 obj 175 vs orig 174, push ebp vs orig push esi; t12 inert 172, t8 175, t3/t4/t5 176 -- t11 untried, dies after only a12 push, shortest live range that can claim missing seat) */
-        /* B20R56: t11 uninitialised here, assigned at its argument slot below (plain if-idw R55, plain arg R54, plain else-self R53, late idw R52 all inert at obj 175 vs orig 174, +0x7 push ebp vs orig push esi; t11 preloaded since R51 is the dose that overshot 172->175 and was never shortened). Orig loads a11 only at its push point (mov edi,[esp+0x3c] / push edi, second tail push) with exactly ebx=a6/bx word, esi=vtable, edi=shuttle -- no long-lived a11 claimant. Assigning t11 in the RTL sequence removes that excess claimant forcing ebp while keeping the volatile mov+push at the slot. */ int t11;
+        /* B20R56: t11 uninitialised here, assigned at its argument slot below (plain if-idw R55, plain arg R54, plain else-self R53, late idw R52 all inert at obj 175 vs orig 174, +0x7 push ebp vs orig push esi; t11 preloaded since R51 is the dose that overshot 172->175 and was never shortened). Orig loads a11 only at its push point (mov edi,[esp+0x3c] / push edi, second tail push) with exactly ebx=a6/bx word, esi=vtable, edi=shuttle -- no long-lived a11 claimant. Assigning t11 in the RTL sequence removes that excess claimant forcing ebp while keeping the volatile mov+push at the slot. */ /* B20R76: t11 claimant dropped, a11 read direct at its slot below (idd/idw claimants dropped R75 still obj 175 vs orig 174, push ebp vs orig push esi; orig seats only ebx=a6/bx, esi=vtable, edi=shuttle, a11 reloaded at its push. t11 added B20R51 in 172 context is now excess claimant forcing ebp. Confirm push esi +0x7 size 174; refuted if 172/173). Dead idd/idw decls also removed. */
         return this->V21(*(volatile int *)&a1, /* B20R73: direct this dispatch */
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
@@ -3306,7 +3322,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,
                    *(volatile int *)&a10,
-                   t11 = *(volatile int *)&a11, /* B20R56: t11 assigned at its own slot */
+                   *(volatile int *)&a11, /* B20R56: t11 assigned at its own slot */
                    *(volatile int *)&a12);
     } else {
         // B18R7: mapping re-derived counting pushes: id=
@@ -3416,7 +3432,6 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            claimants in the function-wide union forcing the
            ebp seat.  Plain idd/idw keep the a6/a7 loads at
            their ctor slots in esi/si as orig. */
-        unsigned int idd;
         /* B20R41: register idw in else too, assigned
            at ctor slot (obj 172 vs orig 174, one
            callee-saved seat short; idw claimant was
@@ -3432,7 +3447,6 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            and should claim the spare callee-saved
            seat (+2 push/pop -> 174) symmetric to
            the if branch. */
-        unsigned short idw;
         return self->V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,

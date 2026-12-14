@@ -1562,7 +1562,38 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
                the remaining permutation of cast/add depth
                at this swap. Value/load/push/slot identical,
                size should stay 2341. Risk: c1xx folds both. */
-            (unsigned int)(s->messagesInInternalOutputQueue + 0),
+            /* B20R76: volatile-qualified inline queue load.
+               Asm: sole cluster +0x380 orig mov
+               edi,[esi+0x108] (queue load, held in edi to
+               push edi at +0x3d3) BEFORE mov [esp+0x78],ecx
+               (reliableMessageDataBitsResent low spill,
+               ecx loaded [esi+0x90] at +0x33c), then
+               received-kbits fmul 0.001 at +0x38a; obj
+               emits the spill first, queue load one slot
+               late (R75 const on bitsPerSecondOverLastSecond
+               inert, same cluster). Volatile was dosed on a
+               pre-call local read (B19R12/B20R15, home slot
+               +8), on the field declaration (B20R37,
+               prologue flip +8) and on a getter (B20R28,
+               +8) -- every form made the loaded VALUE live
+               across the FP staging trees, hence the slot.
+               Never dosed as a qualifier on the inline
+               argument load itself (B20R31 form): here the
+               value is consumed by its own argument leaf,
+               so no home slot should materialise, but the
+               volatile access is an observable sequenced
+               node the scheduler cannot sink past the
+               spill store the way the plain load sinks one
+               slot late. Cast/add tree kept from B20R74 so
+               this is the single variable. Load, push and
+               vararg slot bit-identical, size should stay
+               2341. Confirm: cluster +0x380 flips or moves;
+               refute: identical diff (qualifier
+               canonicalized) or +8 slot (volatile pins
+               value live across staging anyway). */
+            (unsigned int)(((volatile const RakNetStatistics *)s)->
+                               messagesInInternalOutputQueue +
+                           0),
             instKbits,
             elapsedSeconds,
             kbitsPerSecondSent, /* B20R58: paired revert, see local */

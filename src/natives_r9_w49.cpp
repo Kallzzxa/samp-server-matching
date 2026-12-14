@@ -8,7 +8,25 @@
 extern int Helper00403100(void *amx, int addr, int *out); // amx_GetAddr
 extern int Helper00403100(void *amx, int addr, int **out);
 /* B20R73: reverse-order GetAddr wrapper (see twins). */
-static __forceinline void GetAddrW49(int **out, int addr, void *amx)
+/* B20R76: asm evidence: orig GetAddr loads ecx=[edi+8]
+   addr, edx=amx, lea eax=&dest, push eax/ecx/edx; obj
+   still rotated edx/eax/ecx (same 4 bytes +0x25/+0x28/
+   +0x2c/+0x2f) through every in-body claimant axis and
+   the non-template wrappers (load-order R56, __fastcall
+   R59, reverse-order R73, dest-after-guard R75). The
+   one claimant shape never tried here is a template
+   instantiation: elsewhere in this project template
+   parameter homes (Write<T>) seat claimants differently
+   from plain forceinline parameters. Making the wrapper
+   a template (T=int deduced at both twin call sites,
+   signature/order/body unchanged) reseeds the inlined
+   parameter homes, aiming &dest->eax, addr->ecx,
+   amx->edx as orig. CI confirms if the 4 rotated bytes
+   flip with size unchanged; refutes if the same 4-byte
+   rotation persists (template homes inert here too).
+   Semantics identical. */
+template <class T>
+static __forceinline void GetAddrW49(T **out, int addr, void *amx)
 {
     Helper00403100(amx, addr, out);
 }
@@ -331,7 +349,7 @@ int Func00479F10(void *amx, int *params)
            wrapper parameters are (out, addr, amx):
            reverse of the call, untried (R56 was
            load order). Semantics identical. */
-        GetAddrW49(&dest, params[2], amx);
+        GetAddrW49(&dest, params[2], amx); /* B20R76: template wrapper instantiation (see GetAddrW49). */
         SetStrW49(params[3], elem->m_d, dest); /* B20R74: orig SetString loads eax=params[3] first, ecx=dest slot reload, name add esi at push; direct call seats len/dest rotated. Reverse-order wrapper (len,name,dest) mirrors R73 GetAddr claimant creation so len seats eax, dest ecx. Semantics identical. */
         return 1;
     }
@@ -532,7 +550,7 @@ int Func00479F70(void *amx, int *params)
            wrapper (out, addr, amx) so claimant
            creation seats &dest eax, addr ecx, amx
            edx as orig. Semantics identical. */
-        GetAddrW49(&dest, params[2], amx);
+        GetAddrW49(&dest, params[2], amx); /* B20R76: exact twin of Func00479F10, template wrapper instantiation. */
         SetStrW49(params[3], elem->m_112, dest); /* B20R74: orig SetString loads eax=params[3] first, ecx=dest slot reload, name add esi at push; direct call seats len/dest rotated. Reverse-order wrapper (len,name,dest) mirrors R73 GetAddr claimant creation so len seats eax, dest ecx. Semantics identical. */
         return 1;
     }
@@ -647,10 +665,24 @@ int Func0047A120(void *amx, int *params)
        claimant can coalesce/rotate eax/ecx, direct
        global deref seats g in eax (moffs) and pool
        ecx as orig. Semantics identical. */
+    /* B20R76: asm evidence: orig mov eax,ds:g (a1
+       moffs, 5 bytes) / mov ecx,[eax+0xc] pool before
+       sub esp; obj is +1 (264 vs 263, SEH-tail reloc
+       shifted), consistent with the direct g->m_c
+       deref (R74/R75) coalescing g into ecx: mov
+       ecx,ds:g (8b 0d, 6 bytes) / mov ecx,[ecx+0xc].
+       A named pool local is a claimant distinct from
+       the g load, seating g in eax and pool in ecx
+       (matched sibling 0x47d9d0 pool-local shape).
+       Pool local was last present on the R48 skeleton
+       (template Write, no veh assignment); pool local
+       + veh assignment + R73 Write homes + plain
+       casts is untried. Confirm: obj 263 with a1
+       moffs at +0xe; refute: still 264 / 8b 0d. */
+    CVehiclePoolW49 *pool = g_004FC438->m_c;
     CVehicleW49 *veh;
     if ((unsigned short)params[1] < 2000 &&
-        (veh = g_004FC438->m_c->m_3f54[
-             (unsigned short)params[1]])) {
+        (veh = pool->m_3f54[(unsigned short)params[1]])) {
         veh->m_a2 = params[2];
         CBitW49 bs;
         /* B20R56: asm evidence: orig xor eax,eax /

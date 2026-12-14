@@ -518,8 +518,30 @@ int Func004732A0(void *amx, int *params)
            product stay on the x87 stack for fst/fcomp with
            the single fld reload feeding fadd/fcomp-360, and
            &cell is a direct lea. Semantics identical. */
-        int *cell;
-        float angle;
+        /* B20R76: restore ONE alias only -- frame struct
+           instantiation with the cell reference alias,
+           angle accessed as the direct frame.angle member
+           (obj 233 vs orig 237, -4: R75 plain cell+angle
+           locals overshot from 241, dropping 8 bytes when
+           both the cell alias and the ang alias went).
+           Orig reloads the cell pointer from its slot at
+           BOTH stores (zero arm mov edx,[esp+8] / mov
+           [edx],ecx; angle arm mov eax,[esp+8] / mov
+           ecx,[esp+4] / mov [eax],ecx), i.e. cell is
+           memory-resident, while the plain local lets
+           VC7.1 keep it in a register across the zero
+           checks and drop a 4-byte reload per arm. The
+           angle slot needs no alias: direct member access
+           keeps the fst/fcomp/fld-reload adjust shape.
+           Restoring only the cell alias is the untried
+           intermediate between the 241 both-alias form
+           (R74) and the 233 no-alias form (R75); +4 to
+           237 confirms the cell reload was the missing
+           half, staying 233 refutes it (alias inert) and
+           241 would mean the ang alias was inert instead.
+           Semantics identical. */
+        Frame004732A0 frame;
+        int *&cell = frame.cell;
         /* B20R49: explicit addr temp for the amx_GetAddr
            second argument (obj 241 vs orig 237, jae disp
            be vs c2: guard byte-exact, +4 excess in body;
@@ -943,18 +965,18 @@ int Func004732A0(void *amx, int *params)
                separate+compound through the volatile
                pack(1) alias is the twin's exact form,
                untried in this frame context. */
-            angle = (float)atan2(-veh->m_1c, veh->m_20) *
+            frame.angle = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
-            if (angle < g_004B2700) {
-                angle += g_004BB338;
-            } else if (angle >= g_004BB338) {
-                angle -= g_004BB338;
+            if (frame.angle < g_004B2700) {
+                frame.angle += g_004BB338;
+            } else if (frame.angle >= g_004BB338) {
+                frame.angle -= g_004BB338;
             }
         } else {
             *cell = *(int *)&veh->m_92;
             return 1;
         }
-        *cell = *(int *)&angle;
+        *cell = *(int *)&frame.angle;
         return 1;
     }
 }

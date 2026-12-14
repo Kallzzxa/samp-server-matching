@@ -155,7 +155,21 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
            ecx+eax total; only hashSizeSum/total/
            history/numHashBytes live, no extra homes
            behind obj 372 vs orig 374). */
-        unsigned int total;
+        /* B20R76: total declared late below, not
+           declared here (obj 376 vs orig 374, prefix push
+           ebp vs orig push edi=dictSize; asm total is
+           lea edi,[ecx+eax] at 0x48abeb reusing dictSize's
+           edi after its last use in the m_50 store, and
+           only four callee-saved regs are pushed.  An
+           early uninitialized total declaration lets the
+           allocator seat total in ebp from entry -- the
+           push-ebp-first prefix and the fifth seat behind
+           the +2.  Late birth after the m_50/m_58/m_18
+           should let total reuse edi and drop the
+           extra push/pop (declaration moved to just
+           before the hashBytes block, after hashSizeSum
+           is settled); if CI still shows 376/push ebp,
+           total's home is not the extra seat). */
         EU424(p, 0x20) = a4;
         EU424(p, 0x54) = 0;
         if (numHashBytes == 2) {
@@ -199,6 +213,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
            mov ecx,ebx preset are the missing +2;
            hashBytes was last judged without the
            R33 cyclic local, flag never named). */
+        unsigned int total;
         {
             unsigned int hashBytes = EU424(p, 0x54);
             unsigned char flag = EB424(p, 0x1d);
@@ -366,7 +381,21 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // exit cmp; plain lenLimit stays in a register
     // and the loop does not peel, obj -14.  Scalar
     // volatile is unmangled).
-    volatile unsigned int lenLimit, unsigned int matchPos,
+    volatile unsigned int lenLimit,
+    /* B20R76: register matchPos (obj 374 vs orig 373,
+       prefix +0xc orig 55 push ebp, obj 8b mov; asm
+       push ebx / push ebp / mov ebp,[matchPos slot] /
+       push esi / push edi at entry, ebp=matchPos for
+       the delta sub, slot store only at the loop tail
+       from eax.  Obj schedules a mov where orig pushes
+       ebp, i.e. matchPos's ebp home is claimed late.
+       Register matchPos was never tried (only volatile
+       matchPos in B18, dropped B19R12); the hint should
+       seat ebp at entry in orig push order and drop
+       the +1.  Top-level register is unmangled; if CI
+       stays 374/+0xc 8b, entry order is not matchPos
+       priority). */
+    register unsigned int matchPos,
     unsigned int pos, const unsigned char *cur,
     // B18R13: volatile son pointer parameter (orig
     // son reloaded from its slot for the pair lea;
@@ -772,9 +801,28 @@ __declspec(noinline) void Func0048B030(
            statements let the scheduler insert push ebp
            between the leas; chained assignment keeps
            both leas in one evaluation). */
+        /* B20R76: plain cyclicBufferPos copy born as
+           its own statement before the ptr leas (obj
+           305 vs orig 301, prefix +0x4 orig 4c mov
+           ecx,[cyclicBufferPos] obj 44 mov eax,[son];
+           asm mov ecx,[esp+0x24] cyclic first, mov
+           eax,[esp+0x20] son, push ebx, lea eax,
+           [eax+ecx*8] -- cyclic is the first-loaded
+           scaled index in ecx.  Expression-order
+           R38-R40 and register copies of both values
+           R41 were inert: allocator seats son in eax
+           first regardless of operand order.  A plain
+           copy statement sequenced before the lea
+           expression, used only for the ptr0 index
+           (loop keeps reading the parameter slot, as
+           orig reloads ecx,[esp+0x34] at the tail),
+           is untried; if CI prefix moves past +0x4
+           the copy seated ecx first, if still 44 the
+           scheduler hoists the son load over it). */
+        unsigned int cyclicReg = cyclicBufferPos;
         unsigned int *ptr0tmp;
         ptr1 = (ptr0tmp =
-            &((Pair424 *)son)[cyclicBufferPos].a) + 1;
+            &((Pair424 *)son)[cyclicReg].a) + 1;
         /* B20R55: matchPosReg read + ptr0 alias store
            delayed past the len0/len1 zeroing below
            (obj309 vs orig301, prefix+0xf orig8d lea
@@ -877,20 +925,26 @@ __declspec(noinline) void Func0048B030(
             }
         }
         if (pb[len] < cur[len]) {
-            /* R75W10: matchPos loaded before ptr reseat
-               (asm mov [edx],ebp / mov ebp,[edi+4] /
-               lea edx,[edi+4] / mov ebx,eax; else mov
-               [ecx],ebp / mov ebp,[edi] / ptr1 store --
-               ebp=pair[] precedes the ptr lea/store in
-               both branches, source reseated ptr first). */
+            /* B20R76: ptr reseat before matchPos load
+               again (R75W10 matchPos-first reorder was
+               the only B030 change in round 75 and size
+               went 301 -> 305 vs orig 301: keeping the
+               old ptr0 value live across the ebp=pair[1]
+               load costs a reload/copy per branch, +2
+               each.  Orig lea edx,[edi+4] after the ebp
+               load is scheduling, not statement order;
+               reseat-first was the 301 shape.  If CI
+               size returns to 301 the +4 was this
+               reorder; if it stays 305 the growth came
+               from TU coupling elsewhere). */
             *ptr0 = matchPosReg;
-            matchPosReg = pair[1];
             ptr0 = pair + 1;
+            matchPosReg = pair[1];
             *(volatile unsigned int *)&len1 = len; /* B20R57: mov [esp+0x18],ebx slot store, ebx=len kept */
         } else {
             *ptr1 = matchPosReg;
-            matchPosReg = pair[0];
             ptr1 = pair;
+            matchPosReg = pair[0];
             len0 = len;
         }
         /* B20R32: tail delta recompute (0x48b12e). */
@@ -1187,8 +1241,31 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
            reload at 0x48b33a feeds push ecx). */
         if (len == lenLimitCmp) {
             /* B20R52: cur arg reloaded from p->m_0 (obj390 vs orig396; asm mov edx,[esi] m_0 reload at 0x48b2f4 before push edx for the 0x48b030 call -- cur local register-resident misses field reload; hashValue spill R51 moved 378->390, continue with remaining asm reloads). */
-            Func0048B030(lenLimitCmp, matchPos, p->m_4, p->m_0, p->m_28,
-                         p->m_14, p->m_18, p->m_30);
+            /* B20R76: field-arg copies for the first
+               call too, born in asm load order (obj
+               390 vs orig 396, -6; asm 0x48b2e5-
+               0x48b301 every field arg is mov reg,
+               [esi+X] then push reg -- m_30/m_18/
+               m_14/m_28/m_0/m_4 load order, matchPos
+               slot and lenLimitCmp pushed last --
+               never push [esi+X] direct.  Passing
+               p-> fields direct here lets VC emit
+               3-byte push-mem where orig has 4-byte
+               mov+push, -1 per field x 6 fields =
+               exactly the -6.  R59 dosed the same
+               copies at the second call only; this
+               call was left direct.  If CI size
+               reaches 396 the push-mem account was
+               right; overshoot means copies took
+               slot homes instead). */
+            unsigned int bCut = p->m_30;
+            unsigned int bCycSize = p->m_18;
+            unsigned int bCyc = p->m_14;
+            unsigned int *bSon = p->m_28;
+            unsigned char *bCur = p->m_0;
+            unsigned int bPos = p->m_4;
+            Func0048B030(lenLimitCmp, matchPos, bPos, bCur, bSon,
+                         bCyc, bCycSize, bCut);
             /* B20R41: first advance tail in plain field-increment MovePos form (obj 376 vs orig 396, -20 = one tail cross-jumped; asm tail1 ebx=m_14/edi=m_0/edx=m_4/ecx=m_8 loads, inc ebx/edi/edx, stores m_14/m_0/m_4, mov eax,edx cmp eax,ecx, literal mov eax,2 return -- while tail2 ebp=m_14/ebx=m_0 with edi=result live. Spelled-locals tail1 + differentiated tail2 (decl/store reversal, volatile, fused, register, reference, diff-zero R20-R30) canonicalise identical and merge; field increments here were only ever paired with a plain tail2 (B17), never with the current differentiated tail2, so this suffix shape cannot cross-jump into it and both tails emit). */
             /* B20R47: spelled tail1 locals in asm load
                order + posCheck copy (obj378 vs orig396,
@@ -1340,7 +1417,22 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        displacements 0/0x1000/0x41000, neg-delta slot
        reuses the hash2 slot, clamp is cmp eax,3/jnc
        if-assign.  Decl order kept (ICE-prone head). */
-    unsigned char *&cur = *(unsigned char **)&p;
+    /* B20R76: plain cur local again, alias dropped
+       (obj426 vs orig446; asm cur stored to the p
+       parameter slot [esp+0x24] at 0x48b3d7 and
+       reloaded mov ebx,[esp+0x24] at 0x48b43a,
+       0x48b47b and 0x48b4c0 -- store + 3 reloads
+       = 16 bytes.  The R58 alias reference is
+       transparent to VC7.1: it keeps cur in a
+       register and deletes exactly that traffic,
+       which is the 444 -> 428 drop recorded at
+       R59.  Plain cur was the 444 shape; plain cur
+       combined with the R59 field-arg copies,
+       R74 hash2 spill and R75 mask birth has
+       never been tried.  If CI lands near 442-446
+       the slot-traffic accounting is confirmed;
+       staying near 426 refutes it). */
+    unsigned char *cur;
     unsigned int lenLimit = p->m_10;
     unsigned int hashValue;
     /* B20R40: plain hash2Value again (R39 volatile overshot obj444->448 vs orig446; asm delta2 sub uses ebp=hash2 directly with no slot reload, only the later hash[hash2] store reloads ebp from [esp+0x1c] -- volatile forces reload at every use, +4 not +2. Slot home forced via negDelta alias below instead). */
@@ -1603,7 +1695,20 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
 {
     /* B20R41: register q copy of p, cur aliased onto the dead p parameter slot (obj 426 vs orig 425, frame sub 0x14 vs orig 0x10 at +0x2; asm esi=p throughout, cur stored to [esp+0x24] which is p's parameter slot, frame slots only delta3/lenLimit/matchPos/hash2 -- plain cur local is the fifth frame home. All field/helper uses go through q so overwriting p's slot with cur is safe; register len/count/distances R36/R39/R40 all inert at frame 0x14). */
     /* B20R54: no q copy, p used directly (obj433 frame0x14 vs orig425/0x10, prefix+0x2 orig10 obj14; asm esi=p single home throughout, cur stored to p parameter slot [esp+0x24], frame slots only delta3/lenLimit/matchPos/hash2 -- q copy R41/R53 is a fifth value competing for a frame home; plain q R53 inert at 433, removing q entirely untried) */
-    unsigned char *&cur = *(unsigned char **)&p;
+    /* B20R76: plain cur local again, alias dropped,
+       twin of 0x48b3a0 above (obj406 vs orig425;
+       asm cur stored to [esp+0x24] at 0x48b597 and
+       reloaded mov ebx,[esp+0x24] at 0x48b5fa,
+       0x48b63b and 0x48b680 -- store + 3 reloads
+       = 16 of the 19 missing bytes.  The R41 alias
+       reference lets VC7.1 keep cur register-only
+       and delete that slot traffic.  Plain cur
+       combined with volatile matchPos, the R59
+       lenLimitReg reload, R74 mask birth and R75
+       field-arg copies has never been tried; the
+       pre-alias plain-cur shape was obj426 frame
+       0x14, so a fifth frame home is the risk). */
+    unsigned char *cur;
     /* B20R31: head made identical to twin 0x48b3a0,
        whose orig head is byte-identical to this one
        (frame sub 0x10, lenLimit frame slot [esp+8],

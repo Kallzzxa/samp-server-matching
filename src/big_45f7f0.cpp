@@ -692,7 +692,28 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                diff + eax-preserved timeMs. Same values,
                same unsigned compare; semantics identical,
                slots/EH untouched. */
-            if ((unsigned int)(timeMs - m_410) > 1000) {
+            /* B20R76: actually materialise the ack-window
+               elapsed temp described by B20R57 above -- that
+               round's code stayed the inline cast expression,
+               so the temp shape was never CI-tested (obj 2614
+               vs orig 2613, +1, cleanup reloc shifted at
+               +0x33e, i.e. excess is at/before this site).
+               Orig 0x45fab7-0x45facb: mov eax,[esp+0x34]
+               (timeMs) / mov ebp,[esi+0x410] / mov ecx,eax /
+               sub ecx,ebp / cmp ecx,0x3e8 / jbe, eax keeping
+               timeMs for the m_410 store at 0x45fad3.  A
+               copy-then-subtract unsigned temp mirrors the
+               ecx-home diff with eax-preserved timeMs; the
+               inline form lets VC compute in eax and reload
+               timeMs.  Confirm: size 2614 -> 2613 and the
+               +0x33e reloc shift clears.  Refute/inert:
+               still 2614 (VC already emitted ecx form).
+               Same unsigned compare/values, temp scoped to
+               this test, EH/slots untouched. */
+            unsigned int ackWindowElapsed =
+                (unsigned int)timeMs;
+            ackWindowElapsed -= (unsigned int)m_410;
+            if (ackWindowElapsed > 1000) {
                 /* B20R52: ack-window load order (obj 2614
                    vs orig 2613, +1; R51 half-revert restored
                    2598 -> 2614, R44-R50 axes inert/restored,

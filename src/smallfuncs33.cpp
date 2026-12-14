@@ -1960,7 +1960,24 @@ int Func0047D7A0(void *amx,
        prologue while the esi load sinks past pool test. */
     register CPool0047D7A0 * const pool =
         g_p0047D7A0_004FC438->m_8;
-    if (pool) {
+    /* B20R76: flat pool && bounds && present guard on the
+       current base (nested if(pool){if(...)} through R75
+       register-const pool + R74 late flag + R73 param-home
+       Write16 + R72 int-cell m_4: push esi still shrink-
+       wrapped past lea ecx,bs at +0x1c, orig push ebx/push
+       esi/lea ecx,[esp+0xc]/ctor, mov esi,[esp+0x134] only
+       after the pool je, then cmp ax,0x3e8 jnc / present
+       test jz, all three exits to the one dtor epilogue).
+       Flat-&& was last tried at B20R39 in the pre-R57
+       Is()-helper/ushort-m_4/member-w shape; putting p in
+       the same guard expression as pool on the current
+       direct-subscript base may claim the esi save in the
+       prologue while the params load still sinks past the
+       pool test. Semantics and branch targets identical;
+       CI confirms if +0x1c becomes 56 8d 4c 24, refutes
+       if the diff stays at +0x1c..1f. */
+    if (pool && (unsigned short)p->m_4 < 1000 &&
+        pool->m_24de4[(unsigned short)p->m_4]) {
         /* B20R57: direct pool subscript + explicit bounds test,
            Is()/At() helpers dropped (R56 register-const p before
            bs inert: push esi shrink-wrapped past lea ecx,bs at
@@ -1972,8 +1989,6 @@ int Func0047D7A0(void *amx,
            the helper layer changes the esi claimant context so
            its save may claim the prologue while the load still
            sinks past the pool test. Semantics identical. */
-        if ((unsigned short)p->m_4 < 1000 &&
-            pool->m_24de4[(unsigned short)p->m_4]) {
             /* B20R74: flag born inside the guard, just
                before the Write16 (orig push edi/mov
                edi,[esi+8] only after the pool/id/present
@@ -1993,7 +2008,6 @@ int Func0047D7A0(void *amx,
             g_p0047D7A0_004FC438->Send00493C10(
                 g_sz0047D7A0_004BE944, &bs,
                 (unsigned short)p->m_4, 2);
-        }
     }
     return 1;
 }
@@ -2963,7 +2977,19 @@ int __fastcall Func0048966F(register CUnk0048966F *self,
     // (head at +0x11, entry 0x48966f misaligned),
     // obj nop (head at +0x10) -- alignment wall
     // unless twin form shifts the head.
-    int highest = pool->m_highest;
+    /* B20R76: register const highest (plain highest in
+       twin form and register highest alone B18R14/B19R4
+       both obj 95 vs orig 96, only delta loop-head pad
+       orig mov edi,edi head +0x11 vs obj nop head +0x10;
+       R75 register fastcall params also inert). Orig
+       edi=[edx+0x30d50] once, test edi/jl guard, cmp
+       esi,edi at the bottom: highest is an invariant
+       edi claimant, and the const+register combination
+       (never tried here) may raise its allocator
+       priority enough to shift the loop head onto the
+       2-byte pad (+1 -> 96). CI confirms at size 96 with
+       head +0x11, refutes if still 95. */
+    register const int highest = pool->m_highest;
     // B18R10: unsigned short i (named present + nested
     // test R9 obj 95 vs orig 96; all loop forms 95).
     // Orig xor esi / cmp si,3e8 head / movzx eax,si
@@ -3467,7 +3493,21 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            only tried with a named self claimant
            present). Register claim on slot itself may
            seat slot=esi ahead of implicit this=edi. */
-        register unsigned char *slot = &m_b7[g_table0048A230[idx]];
+        /* B20R76: register const slot pointer (const slot
+           alone B20R49 and register slot alone B20R43/R74,
+           incl. on the R75 guard-clause base: size exact
+           261, only this=esi/slot=edi swapped at +0x28/
+           +0x2a/+0x4a/+0x4c vs orig push edi/mov edi,ecx
+           between the bx compares, push esi/lea esi,
+           [ecx+edi+0xb7]). Orig slot is never reseated and
+           lives across both writes and the Send to the
+           final mov byte [esi],0: the invariant register
+           claimant combination is untried and may seat
+           slot=esi ahead of implicit this=edi. CI confirms
+           if +0x28 becomes 57 and +0x4a 56, refutes if the
+           swap persists. */
+        register unsigned char * const slot =
+            &m_b7[g_table0048A230[idx]];
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx

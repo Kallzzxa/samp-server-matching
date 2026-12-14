@@ -429,9 +429,35 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                reload live range, edx seat) plus direct
                assign (orig eax->[esi+0x18] store) is the
                untried combination. Semantics identical. */
-            HMODULE hAmxModule = pPluginData->hModule;
+            /* B20R76: one reused hModule temp for BOTH
+               Amx resolutions, declared uninitialized
+               and assigned per call (R75 direct-GPA
+               shape: exact size, diffs only +0xcf
+               orig 16 mov edx,[esi] vs obj 06 mov
+               eax,[esi], +0xd5 push edx/eax, +0xdc
+               orig 06 mov eax,[esi] vs obj 0e mov
+               ecx,[esi], +0xe2 push eax/ecx -- the
+               AmxLoad/AmxUnload reload pair is seated
+               eax/ecx where orig seats edx/eax).
+               R74's single-use initialized temp folds
+               into a direct member-arg reload (eax
+               seat, like Load); a temp with two
+               assignments/uses in the branch is a
+               real variable identity for the allocator
+               (cf. pfnSupports variable shape seating
+               its reload edx at 0x46a649), which should
+               reseat the first reload edx and let the
+               second fall to eax. Reused temps were
+               only tried across all five GPA calls in
+               the old 341-345B shape (R45/R46), never
+               branch-local in the exact-size shape.
+               CI confirm: all four diff bytes clear;
+               refute: any seat unchanged/moved size. */
+            HMODULE hAmxModule;
+            hAmxModule = pPluginData->hModule;
             pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(hAmxModule, "AmxLoad");
-            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+            hAmxModule = pPluginData->hModule;
+            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hAmxModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig
                0x46a6ba/0x46a6c1/0x46a6e0: imm mov dword

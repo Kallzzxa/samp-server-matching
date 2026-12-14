@@ -413,6 +413,36 @@ double GetElapsedTime()
         {
             const_cast<volatile double&>(t) = v;
         }
+        /* B20R76: explicit copy ctor, paired with the
+           copy-initialised static below (every prior
+           ctor-static form direct-initialised
+           prev_time(cur_sec); volatile read/store in
+           the conversion/assignment operators R74/R75
+           still obj 264 vs orig 272, -8 merged
+           init/steady x87 tails). Orig init tail
+           fld st0/fld st1/fsubrp/fxch/fstp prev_time
+           and steady fld prev_time/fld st1/fsubrp/
+           fxch/fstp prev_time are duplicated in full:
+           the init continuation was not cross-jumped
+           into the steady tail. Copy-initialisation
+           from a temporary makes the init block a
+           distinct copy-construction sequence (temp
+           ctor + copy ctor call nodes sequenced at
+           the declaration) instead of a plain direct
+           construction the merger can sink, so the
+           continuation after the guard should emit
+           in full on both paths (+8 to 272) while
+           the inlined copy itself coalesces into
+           the fxch/fstp prev_time store orig shows.
+           CI confirms if obj reaches 272 with the
+           duplicated tails; inert 264 refutes it
+           (copy fully elided), >272 means the temp
+           got a frame home. Same value/order; perf
+           branch and TU mates untouched. */
+        __forceinline SPrevTime(const SPrevTime& o)
+        {
+            const_cast<volatile double&>(t) = o.t;
+        }
         // B20R10F: inline setter for the prev_time store
         // (separate store statement B20R10 obj 270 vs
         // orig 272, -2 = one fxch pair on a tail; orig
@@ -721,7 +751,9 @@ double GetElapsedTime()
        that overshot 273/274 carried volatile t and/or
        reference getter/setter. Same values/order. */
     double cur_sec = cur_raw * 0.001;
-    static SPrevTime prev_time(cur_sec);
+    /* B20R76: copy-initialised from a temporary
+       (see copy ctor above), was direct-init. */
+    static SPrevTime prev_time = SPrevTime(cur_sec);
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec

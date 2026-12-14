@@ -34,6 +34,17 @@ struct CBitW59 {
     {
         Method0044DF40((char *)&v, 32, 1);
     }
+    // B20R76: unsigned int overload, 16-bit sink (FAC0
+    // only; additive, exact-match for a uint argument,
+    // existing uchar/ushort/float calls unaffected).
+    // Orig FAC0 Write16 stores the full dword edi into
+    // the temp home (mov [temp],edi); a ushort param
+    // home can force a word store (66 89, +1). A uint
+    // by-value home is a dword slot stored as dword.
+    __forceinline void Method0044DF40(unsigned int v)
+    {
+        Method0044DF40((char *)&v, 16, 1);
+    }
 };
 
 // RakNet BitStream::Write<T> by-value temp shapes.
@@ -280,7 +291,16 @@ int Func0047EDF0(void *amx, register int *params)
        eax=[ecx+0x14]. Obj +2 (294 vs 292) with direct
        net->m_8->m_24de4 chain and no pool claimant;
        named pool (eax) + direct slot is untried combo. */
-    register CPlayerPoolW59 *pool = net->m_8;
+    /* B20R76: register hint dropped from pool. Asm:
+       eax=[ecx+8] pool is transient (slot test only,
+       ecx=net retained to [ecx+0x14]); obj 282 vs
+       orig 292 after R75 identity helper let VC7.1
+       CSE the getter re-cmp si,0x3e8 + jae (-11).
+       Fresh-cast getter arg below restores that
+       re-check (R33 form, 293 config); plain pool
+       (transient eax, no retained claimant) is the
+       untried -1 axis on top of R73/R74. */
+    CPlayerPoolW59 *pool = net->m_8;
     /* B20R59: register playerid (esi claimant). Asm:
        mov si,[edx+4]/cmp si,0x3e8/movzx edi,si slot
        index, re-cmp si,0x3e8, Send push esi. Obj +1
@@ -360,28 +380,13 @@ int Func0047EDF0(void *amx, register int *params)
            mirrors orig eax load/check interleave. Same
            pool/checks/index. */
         CObjPoolW59 *objPool = net->m_14;
-        /* B20R75: playerid via ushort identity helper.
-           Asm: cmp si,0x3e8 (outer), slot test, di load/
-           cmp, eax=[ecx+0x14], jae, RE-cmp si,0x3e8,
-           index from si -- no params[1] reload anywhere.
-           Obj +1 (293 vs 292) through R74: fresh cast
-           (ushort)params[1] (R33, to defeat cmp CSE)
-           can reload/truncate params[1] (+1) instead of
-           reusing si. Passing the live playerid local
-           through a by-value ushort identity (Id54
-           shape in F7E0) keeps si as the value while
-           the param-home boundary blocks CSE of the
-           getter's cmp si,0x3e8 against the outer cmp.
-           Same id/checks/index. */
-        struct Id75 {
-            static __forceinline unsigned short
-            Id(unsigned short v)
-            {
-                return v;
-            }
-        };
+        /* B20R76: fresh cast (ushort)params[1] restored
+           (R75 identity helper on live playerid proved
+           the value equal and CSE'd away orig re-cmp
+           si,0x3e8/jae, obj 282 vs 292; fresh cast is
+           the R33 form that kept the re-check). */
         CObjW59 *obj = objPool->GetPlayer(
-            Id75::Id(playerid), objectid);
+            (unsigned short)params[1], objectid);
         if (obj) {
             /* B20R44: bitfield clone + member Write16.
                Asm: mov al,[ecx+0x96] / test al,1 /
@@ -815,7 +820,17 @@ int Func0047F7E0(void *amx, register int *params)
                    forces xor+mov16 value formation from
                    [esi+4]/[esi+8] into fs.f3 slot/frame.
                    Same 16 bits/order. */
-                *(unsigned int *)dst = (unsigned short)v;
+                /* B20R76: named ushort local between int
+                   param and dword store. Asm: xor eax/
+                   mov ax,[esi+4]/mov [temp],eax, xor edx/
+                   mov dx,[esi+8] same temp. Obj 475 vs
+                   orig 481: R75 direct cast folded to
+                   movzx reg,word (2B shorter per write).
+                   A named WORD value local (RakNet
+                   Write<WORD> value) forces xor+mov16
+                   formation into the fs.f3 temp slot. */
+                unsigned short w = (unsigned short)v;
+                *(unsigned int *)dst = w;
                 return dst;
             }
             static __forceinline char *WriteOld53(char *dst,
@@ -1211,7 +1226,21 @@ int Func0047F9D0(void *amx, register int *params)
            R49, before R51/R52/R56/R59 guard claimant
            changes. Fresh cast reloads al as orig, param
            home seats lea ecx temp. Same byte/order. */
-        bs.Method0044DF40((unsigned char)params[2]);
+        /* B20R76: Write8 via static Write8W59 helper
+           under the current guard form. Asm: mov
+           al,[esi+8] first claimant, push 1/push 8/
+           lea ecx,temp/push ecx/lea ecx,bs/mov
+           [temp],al. Obj seats dl/eax (CI +0x5e
+           46/56, +0x65 4c/44, +0x68 51/50, +0x79
+           44/54) with the R73 member param home +
+           R74 named player + R75 direct-g Send; the
+           static helper (bs pointer + uchar value,
+           two param homes, EDF0 matched Write16
+           shape) was last tried at R40, before the
+           R51-R75 guard/claimant changes. Helper
+           evaluation order may seat the value in al
+           and the temp lea in ecx as orig. Same byte. */
+        Write8W59(&bs, (unsigned char)params[2]);
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
            FC10/EDF0 siblings all direct). Asm: mov
@@ -1516,7 +1545,19 @@ valid:
            register pool. Param homes should seat
            lea eax/lea ecx + dword edi/byte bl stores
            in distinct slots. Same bits/order. */
-        bs.Method0044DF40((unsigned short)playerid);
+        /* B20R76: Write16 via the new unsigned int
+           member overload, playerid passed uncast.
+           Asm: push 1/push 0x10/lea eax,temp/push
+           eax/lea ecx,bs/SEH=0/mov [temp],edi FULL
+           dword store. Obj +2 (335 vs 333) through
+           R75 uint playerid + explicit ushort cast
+           into the ushort param home: the cast can
+           keep a word home store (66 89, +1) and a
+           truncation temp. A uint by-value home is
+           stored mov [temp],edi exactly as orig;
+           Write8 style home below unchanged. Same
+           16 bits/order. */
+        bs.Method0044DF40(playerid);
         bs.Method0044DF40(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],

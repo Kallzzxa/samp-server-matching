@@ -189,49 +189,66 @@ int Func00474B40(void *amx, int *params)
     register int highest;
     CObjW27 *obj;
     CPlayerPoolW27 *ppool;
-    if (pool) {
-        L.pos[0] = params[2];
-        L.pos[1] = params[3];
-        L.pos[2] = params[4];
-        L.rot[0] = params[5];
-        L.rot[1] = params[6];
-        L.rot[2] = params[7];
-        L.dist = params[8];
-        id = pool->Method00465380(params[1], (void *)L.pos,
-                                  (void *)L.rot, L.dist);
-        if ((unsigned short)id != 0xffff) {
-            /* B20R74: net local dropped, direct g chain
-               (R58/R59 kept the named net claimant;
-               every R57-R59 dose varied guard/model/
-               zeroing, never this reload). Orig holds
-               the reload in eax across both uses:
-               mov eax,[g] / cmp cx,2000 / jb slot /
-               mov esi,[eax+0x14] / mov ebp,slot /
-               test ebp / mov edi,[eax+0x8] / je fail
-               -- no net home, obj born in ebp, ppool
-               in edi straight off eax. A named net
-               local is an extra claimant between id
-               (ecx) and obj/ppool; direct expressions
-               CSE onto the single eax reload as orig.
-               Same loads/order/values. */
-            if ((unsigned short)id < 2000) {
-                obj = g_004FC438->m_14->m_f46280[
-                    (unsigned short)id];
-            } else {
-                obj = 0;
-            }
-            ppool = g_004FC438->m_8;
-            if (!obj || !ppool) {
-                return 0;
-            }
-            highest = ppool->m_30d50;
-            for (int i = 0; i <= highest; i++) {
-                if (ppool->GetSlotState((unsigned short)i)) {
-                    obj->Method0049DFC0(i);
-                }
+    /* B20R76: early-return guard combined with the
+       R75 entry declarations. R57/R58 early returns
+       had the union declared after the guard (or a
+       net claimant) and VC shrink-wrapped sub esp
+       past the null test (218, cold bare xor/ret);
+       R75 hoisted declarations pinned the frame
+       before test ecx (prefix exact to +0xd) but
+       the if(pool) arm put the cold return-0 at
+       the end behind a near je (224 = orig 221 +3,
+       +0xd orig 75 obj 0f). Entry declarations +
+       if(!pool) return 0; is the untried middle,
+       exactly the matched twin 0x474c20 layout:
+       frame live before the test, jne short over
+       inline xor eax/add esp,0x1c/ret. Confirm:
+       221 with 75 06 at +0xd. Refute: 218 (frame
+       shrink-wrapped again) or 224 near je kept.
+       Body/values/order unchanged. */
+    if (!pool) {
+        return 0;
+    }
+    L.pos[0] = params[2];
+    L.pos[1] = params[3];
+    L.pos[2] = params[4];
+    L.rot[0] = params[5];
+    L.rot[1] = params[6];
+    L.rot[2] = params[7];
+    L.dist = params[8];
+    id = pool->Method00465380(params[1], (void *)L.pos,
+                              (void *)L.rot, L.dist);
+    if ((unsigned short)id != 0xffff) {
+        /* B20R74: net local dropped, direct g chain
+           (R58/R59 kept the named net claimant;
+           every R57-R59 dose varied guard/model/
+           zeroing, never this reload). Orig holds
+           the reload in eax across both uses:
+           mov eax,[g] / cmp cx,2000 / jb slot /
+           mov esi,[eax+0x14] / mov ebp,slot /
+           test ebp / mov edi,[eax+0x8] / je fail
+           -- no net home, obj born in ebp, ppool
+           in edi straight off eax. A named net
+           local is an extra claimant between id
+           (ecx) and obj/ppool; direct expressions
+           CSE onto the single eax reload as orig.
+           Same loads/order/values. */
+        if ((unsigned short)id < 2000) {
+            obj = g_004FC438->m_14->m_f46280[
+                (unsigned short)id];
+        } else {
+            obj = 0;
+        }
+        ppool = g_004FC438->m_8;
+        if (!obj || !ppool) {
+            return 0;
+        }
+        highest = ppool->m_30d50;
+        for (int i = 0; i <= highest; i++) {
+            if (ppool->GetSlotState((unsigned short)i)) {
+                obj->Method0049DFC0(i);
             }
         }
-        return (unsigned short)id;
     }
-    return 0;
+    return (unsigned short)id;
 }

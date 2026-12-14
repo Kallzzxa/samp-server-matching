@@ -321,6 +321,30 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
        esi -- should hoist the esi save between pool
        test and je while the par load stays dominated
        by the je. Guard/body otherwise unchanged. */
+    /* B20R76: register par INITIALIZED from params
+       before the g check, ternary guard kept (asm:
+       g test/je no-pop epilogue 0x480d90-92, pool
+       load/test, push esi BETWEEN test and je
+       0x480d98-9e to pop-esi tail, mov esi,params
+       only after the je 0x480da4; split-decl par
+       after g R75, split-decl before guard R49,
+       register-param R51/R74 and plain-param ternary
+       R54-R59 all sank push esi below the pool je,
+       sole diff +0x2d..0x30; par born+init before
+       guard R46 hoisted mov esi above the je, but
+       there par[1] was a getter-call argument
+       evaluated before the pool test inside the
+       getter). Here par's first read is in the
+       ternary taken arm, dominated by the pool
+       test, so VC7.1 can sink mov esi,params below
+       the pool je while the initialized claimant,
+       live on the shared pop-esi fail tail, forces
+       its save to dominate the pool branch -- and
+       the g-null je must still skip both, exactly
+       the orig placement. Confirm: push esi at
+       +0x2d, size stays 345. Refute: mov esi hoists
+       above the g/pool je or push still sinks. */
+    register int *par = params;
     if (!g_004FC438) {
         return 0;
     }
@@ -342,7 +366,6 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
        the taken arm, dominated by the pool je.
        Pre-guard sendId claimant and else-if(par) tail
        dropped; send id back to direct cast. */
-    register int *par;
     /* B20R54: pool/slot as ternary, not flat && (asm:
        g test je no-pop epilogue 0x480d90-92, pool
        load/test, push esi BETWEEN test and je
@@ -357,8 +380,7 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
        while par[1] stays in the taken arm after it.
        Getter/body/send/else-if tail unchanged. */
     if (g_004FC438->m_8 ?
-            (par = params,
-             g_004FC438->m_8->GetSlotStateW61(par[1]))
+            g_004FC438->m_8->GetSlotStateW61(par[1])
                          : 0) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
@@ -539,7 +561,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
        it can claim the edi save at 0x48106b and hand the
        register to playerPool, restoring the missing pair
        without displacing esi=i/ebx=par/ebp=highest. */
-    CActorW61 *actor; /* B20R75: plain actor, register hint dropped (asm: actor in scratch ecx 0x48104b-54 held across vec stores to Method this-call, push edi between vec stores 0x48106b is the playerPool save hoisted ahead of the call, edi loaded [g+8] after it 0x481087; obj 484 vs orig 486 = one missing push/pop pair, register actor R52 inert in older shape and now saturates claimant priority with register par/playerPool/pp). Plain actor stays in ecx as orig, leaving split-declared register playerPool sole edi claimant so its save lands at 0x48106b and the missing pair returns. Getter/vec/loop unchanged. */
+    register CActorW61 *actor; /* B20R76: register actor restored + plain split pp below (asm: four callee-saved saves esi=i 0x481013, ebx=par 0x481032, edi=playerPool push 0x48106b/load 0x481087, ebp=highest push 0x4810a8/assign 0x48112b, pp reload only in scratch eax 0x481123-28; plain actor R75 dropped obj 484->480 vs orig 486, so register actor was holding two push/pop pairs, not saturating). Restoring it returns to the known 484; the new lever is pp: split-declared PLAIN pp (register pp R53/R74 kept through R75) stops pp claiming ebp ahead of plain highest R74, so highest -- live across the loop/Send, cmp esi,ebp -- takes the ebp save before the bs ctor and pp stays the scratch reload, +2 to 486. Confirm: obj 486 with push ebp at +0xb8. Refute: obj stays 484 (pp was not the ebp claimant) or drops (claimant set still saturated). */ /* B20R75: plain actor, register hint dropped (asm: actor in scratch ecx 0x48104b-54 held across vec stores to Method this-call, push edi between vec stores 0x48106b is the playerPool save hoisted ahead of the call, edi loaded [g+8] after it 0x481087; obj 484 vs orig 486 = one missing push/pop pair, register actor R52 inert in older shape and now saturates claimant priority with register par/playerPool/pp). Plain actor stays in ecx as orig, leaving split-declared register playerPool sole edi claimant so its save lands at 0x48106b and the missing pair returns. Getter/vec/loop unchanged. */
     /* B20R54: guard via GetActorW61 inline getter
        (asm id bound+slot load+null test 0x48103a-54
        as one inlined getter; direct m_1f40 access in
@@ -742,7 +764,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            Split-declared register pp claimant
            region starts ahead of ctor like ebp
            save, assignment stays at orig reload. */
-        register CPlayerPoolW61 *pp;
+        CPlayerPoolW61 *pp; /* B20R76: plain split pp, see actor note above */
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
         bs.WriteT(*(float *)&vec[0]); /* B20R59: array vec */

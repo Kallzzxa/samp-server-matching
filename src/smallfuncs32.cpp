@@ -644,7 +644,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
         // same size).  Temp keeps count in EAX across
         // the bestdist store.
         int count = pool->m_30d50;
-        register int i; /* R75: for-loop form below (if+do-while in every dose, obj 246 vs orig 233 cold sank); orig count<0 JL + inc/movzx/cmp JLE is a rotated for(i=0;i<=count;i++) test, untried skeleton axis */ /* B20R52: register i (plain i in every dose; plain pool R51 inert 246 vs orig 233, cold sank). Orig PUSH EDI/XOR EDI,EDI only inside main after guard, EDI=i whole loop (CMP DI,1000/INC EDI/MOVZX EAX,DI/best=EDI store); register i born in main is the late EDI claimant after EBX/EBP/ESI entry seats, should keep cold OR AX,0xffff adjacent short jumps, -13. */
+        int i; /* B20R76: plain i, R75 for-loop kept (register i since B20R52 only ever paired with if+do-while; for-loop R75 only tried with register i, obj 243 vs orig 233, prefix +0x21 orig short JNC vs obj long JNC = cold sank). Orig PUSH EDI/XOR EDI,EDI inside main, EDI=i whole loop; i is now the last register claimant in the function (pool/oid/obj/bestdist all plain doses), and a surplus claimant born in main can rotate entry seats/sink the cold OR AX,0xffff block. Plain i live across the loop call should claim EDI naturally after EBX/EBP/ESI entry seats, cold adjacent short jumps. Confirm: size drops toward 233 and +0x21 becomes 73; refute if i splits/spills or size unchanged. */ /* R75: for-loop form below (if+do-while in every dose, obj 246 vs orig 233 cold sank); orig count<0 JL + inc/movzx/cmp JLE is a rotated for(i=0;i<=count;i++) test, untried skeleton axis */ /* B20R52: register i (plain i in every dose; plain pool R51 inert 246 vs orig 233, cold sank). Orig PUSH EDI/XOR EDI,EDI only inside main after guard, EDI=i whole loop (CMP DI,1000/INC EDI/MOVZX EAX,DI/best=EDI store); register i born in main is the late EDI claimant after EBX/EBP/ESI entry seats, should keep cold OR AX,0xffff adjacent short jumps, -13. */
         bestdist = 100000.0f; /* B20R74: plain local, see decl */
         L.count = count;
         for (i = 0; i <= L.count; i++) {
@@ -1434,7 +1434,6 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
        frame homes. et2 alone (must be read before
        the e slot is overwritten) should stay EAX
        transient, frame back to 0xc, -8. */
-    int et0 = e[0]; /* B20R72: et0 temp beside et1 below, L.e0 store from et0 (et1-only R52 size-match, diff +0x2d slot/load swap; et0+et1 pair never tried -- et2-only R50 frame 0x10, three temps homed). Orig ECX=e[0]/EDX=e[1]/EAX=e[2] loads grouped before e0 store [ESP+0x14], lea idx, pushes, ret, e1/e2 slot stores; direct L.e0=e[0] store interleaves into the load group swapping slot order at +0x2d. et0/et1 in ECX/EDX let e[2] load hoist as EAX third, then stores in orig order, frame stays 0xc. */ /* B20R51: no et2 temp; e[2] stored direct to dead f arg slot in comma below (R50 et2-only moved 223->219, frame still 0x10 vs orig 0xc). Orig EAX=e[2] transient then store to f slot, f0/f1/f2+this exactly fill EBX/EBP/EDI/ESI across lookup call; et2 live across call is 5th value forcing a frame home. Direct f-slot store (f loads already done, e ptr intact until last store) should restore sub 0xc, -4. */
     // B19R10: volatile ret store (R9 same size, only
     // diff = ret=1 store sank after the e1/e2 arg-slot
     // stores; orig lea/push idx, push name, push this,
@@ -1464,8 +1463,12 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // rotation of source ret/e1/e2, as with the
     // f/et decl rotations; rotating source by one
     // should land orig ret/e1/e2 after the pushes).
-    register int et1 = e[1]; /* R75: register et1/et2 only, et0 plain (plain et1/et2 R74 size-match slot/load swap; all-register et homed frame). Orig e1/e2 live across lookup call in dead e/f arg slots -- register claimants under full callee-saved pressure should home there, loads grouped ECX/EDX/EAX */ /* B20R52: et1 temp + plain L.ret store (R51 no-et moved to size-match, diff +0x2d/+0x30 e[1]/e[2] load order swapped, +0x3a ret store before PUSH imm). Orig ECX=e[0]/EDX=e[1]/EAX=e[2] loads in index order, e0 store, lookup pushes, then ret=1 and slot stores; comma f=e[2] before e=e[1] loads e[2] first, volatile ret forces store ahead of pushes. et1 captures e[1] in EDX before e[2] load, plain ret can sink after pushes. */
-    register int et2 = e[2]; /* R75: see et1 note */ /* B20R73: et2 temp beside et0/et1, comma store from et2 (et0+et1 R72 inert, diff +0x2d slot/load swap; e[2] read inside the volatile comma after the L.e0/ret stores in every size-match form). Orig ECX=e[0]/EDX=e[1]/EAX=e[2] loads grouped, then e0 store, lookup pushes, ret=1, e1/e2 arg-slot stores; the in-comma e[2] read lets the e0 store interleave into the load group at +0x2d. et2 dead after the comma store, pre-call like et0/et1, should stay EAX transient and group the three loads, frame 0xc. */
+    /* B20R72: et0 temp beside et1 below, L.e0 store from et0 (et1-only R52 size-match, diff +0x2d slot/load swap; et0+et1 pair never tried -- et2-only R50 frame 0x10, three temps homed). Orig ECX=e[0]/EDX=e[1]/EAX=e[2] loads grouped before e0 store [ESP+0x14], lea idx, pushes, ret, e1/e2 slot stores; direct L.e0=e[0] store interleaves into the load group swapping slot order at +0x2d. et0/et1 in ECX/EDX let e[2] load hoist as EAX third, then stores in orig order, frame stays 0xc. */ /* B20R51: no et2 temp; e[2] stored direct to dead f arg slot in comma below (R50 et2-only moved 223->219, frame still 0x10 vs orig 0xc). Orig EAX=e[2] transient then store to f slot, f0/f1/f2+this exactly fill EBX/EBP/EDI/ESI across lookup call; et2 live across call is 5th value forcing a frame home. Direct f-slot store (f loads already done, e ptr intact until last store) should restore sub 0xc, -4. */
+    /* R75: see et1 note */ /* B20R73: et2 temp beside et0/et1, comma store from et2 (et0+et1 R72 inert, diff +0x2d slot/load swap; e[2] read inside the volatile comma after the L.e0/ret stores in every size-match form). Orig ECX=e[0]/EDX=e[1]/EAX=e[2] loads grouped, then e0 store, lookup pushes, ret=1, e1/e2 arg-slot stores; the in-comma e[2] read lets the e0 store interleave into the load group at +0x2d. et2 dead after the comma store, pre-call like et0/et1, should stay EAX transient and group the three loads, frame 0xc. */
+    register int et2 = e[2]; /* B20R76: et decl-init order reversed et2/et1/et0 (source et0/et1/et2 in R75 register-et1/et2 shape; size-match, first diff +0x2a orig 08 8b 50 04 vs obj 48 08 8b 50 = obj loads ECX=e[2] 8b4808, EDX=e[1], then e[0] -- exact reverse of source order). Orig ECX=e[0]/EDX=e[1]/EAX=e[2] grouped before e0 store; reversing decl order should make the scheduler's reverse emission land orig load order, register/plain flags per-variable unchanged. Confirm: diff moves past +0x2a; refute if et1/et2 arg-slot homes swap (push reload offsets) or frame grows. */
+    /* R75: register et1/et2 only, et0 plain (plain et1/et2 R74 size-match slot/load swap; all-register et homed frame). Orig e1/e2 live across lookup call in dead e/f arg slots -- register claimants under full callee-saved pressure should home there, loads grouped ECX/EDX/EAX */ /* B20R52: et1 temp + plain L.ret store (R51 no-et moved to size-match, diff +0x2d/+0x30 e[1]/e[2] load order swapped, +0x3a ret store before PUSH imm). Orig ECX=e[0]/EDX=e[1]/EAX=e[2] loads in index order, e0 store, lookup pushes, then ret=1 and slot stores; comma f=e[2] before e=e[1] loads e[2] first, volatile ret forces store ahead of pushes. et1 captures e[1] in EDX before e[2] load, plain ret can sink after pushes. */
+    register int et1 = e[1]; /* B20R76: see et2 note */
+    int et0 = e[0]; /* B20R76: see et2 note; plain et0 dead after L.e0 store below */
     L.e0 = et0; /* B20R72: see et0 note */
     L.ret = 1;
     /* B20R74: no volatile arg-slot stores; et1/et2 plain locals pushed directly below (volatile comma stores in every size-match form, et2 temp R73 inert diff +0x2d slot/load swap). Orig e1/e2 stores to dead e/f arg slots then reloads at push time -- genuine plain et locals homed in dead param slots by allocator (param-home pattern); forced volatile stores interleave into load group. Plain et1/et2 should home in e/f slots, loads grouped ECX/EDX/EAX then e0 store, frame 0xc. */
@@ -1751,11 +1754,12 @@ int Func00470990(void *amx, register int *params) /* B20R54: register claimant s
        entry and dropping the extra entry MOV, -2. */
     struct { CId32 pid; int _pad; } pid; /* B20R35: int pad widens pid wrapper so frame cannot pack to 0xc; orig SUB ESP,0x10, pid [ebp-0x10], ip [ebp-8], len [ebp-4] distinct slots */
     CInAddr32 ip;
+    char *str; /* B20R76: str declared early again, name stays late (both-early 266, both-late R75 262 vs orig 264 -- overshoot -2, so exactly one of the two decls is early in the original). StrParam result vars are user-declared before the macro block, while name is born only at the tail ternary merge (XOR EBX/LEA EBX) reusing len+1's EBX; early str + late name is the untried intermediate and should restore +2 with PUSH EBX/ESI/EDI grouped before MOV EDI,params. Confirm: obj 264 and prefix matches; refute: back to 266 (str was the late one) or stays 262. */
     /* B20R42: no id local; guard reads (unsigned short)params[1] directly (id local since B20R26, no-slot R41 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig AX=[EDI+4] transient for CMP AX,1000 and MOVZX ECX,AX slot index, never homed; removing the named id claimant beside name/sz/str/params should group PUSH EBX/ESI/EDI at entry, -2. */
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]] != 0) {
     g_004FC438->m_40->GetId(&pid.pid, params[1]);
-    char *str; /* R75w36 late decl */
+    /* B20R76: str declared early above, see there */
     {
         // B18R12: ip store moved adjacent to the
         // StrParam call (orig MOV [ebp-8],EAX sunk
@@ -2009,7 +2013,7 @@ int Func004717E0(CDef004717E0 *s) /* B20R42: plain s in gid form (register s sin
        caller-saved, restoring push ebp second and
        dropping the extra bytes. Prior axes moved
        model/respawn/gid, never obj in the gid form. */
-    /* R75w36: obj declared late at getter below (early plain obj decl in every gid-form dose; obj 197 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI -- s seats second ahead of respawn). Orig obj is transient MOV ECX,EAX into Method00489A60, born only at getter; early obj decl is a surplus entry claimant rotating push order. Late decl-init should seat model EBX/respawn EBP/s ESI, -2. */
+    CObj32 *obj; /* B20R76: early plain obj decl restored (late decl-init R75 regressed obj 197->206 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI -- late obj was not the surplus claimant; early decl is the known 197 baseline for the tail dose below). */
     // B19R7: separate register id for the Create result
     // combined with the R6 goto-epilogue tail (separate
     // id alone was 194/195 in R8, same-local model=id
@@ -2194,24 +2198,24 @@ int Func004717E0(CDef004717E0 *s) /* B20R42: plain s in gid form (register s sin
            PUSH EBX and the MOVZX return. Same value/tests. */
         /* B20R41: plain unsigned short gid copy of Create result, tests/getter/return on gid (no gid since B20R31, register s R38/register n R39/plain vec stores R40 all inert 189 vs orig 195). Orig MOV EBX,EAX/TEST BX,BX/CMP BX,0xffff/PUSH EBX/MOVZX EAX,BX -- a ushort id value homed in EBX across getter+method; named gid should restore that copy/seat, +6. */
         unsigned short gid = (unsigned short)model;
-        if (gid == 0) {
-            goto done4717e0;
+        /* B20R76: single shared return, && guard (goto tail with
+           two returns in every gid-form dose, obj 197 vs orig 195,
+           prefix +4 orig PUSH EBP vs obj PUSH ESI). Orig has ONE
+           epilogue: TEST BX/JZ, CMP BX,0xffff/JZ, CMP EDI,9/JL,
+           TEST m_24/JZ all jump to the same MOVZX EAX,BX, and the
+           getter path falls through into it -- a single
+           if (gid && gid != 0xffff && n >= 9 && s->m_24) { ... }
+           return gid; shape, not goto+dual-return. The dual-return
+           form can keep a second return sequence alive and rotate
+           entry seats; single-return should drop -2 and seat
+           model EBX/respawn EBP/s ESI. Confirm: obj 195/prefix
+           PUSH EBP second; refute: stays 197 (tail shape inert). */
+        if (gid != 0 && gid != 0xffff && n >= 9 && s->m_24) {
+            obj = ((CPool004717E0 *)g_004FC438->m_c)->Get00467470(gid);
+            obj->Method00489A60();
         }
-        if (gid == 0xffff) {
-            goto done4717e0;
-        }
-        if (n < 9) {
-            goto done4717e0;
-        }
-        if (!s->m_24) {
-            goto done4717e0;
-        }
-        CObj32 *obj = ((CPool004717E0 *)g_004FC438->m_c)->Get00467470(gid); /* R75w36 late decl */
-        obj->Method00489A60();
         return gid;
     }
-done4717e0:
-    return (unsigned short)model;
 }
 
 // 0x00471a80 (PAWN native: player string)
@@ -2433,7 +2437,7 @@ int Func00473C80(void *amx, register int *params) /* B20R56: params-only registe
         int m_8;
         int m_c;
     };
-    int cell; /* R75W37: cell declared first at function scope, before len/str (block-scoped plain cell R74 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX/EBX/ESI/EDI grouped, cell home coalesced into params slot [EBP+0xc], len sole [EBP-4] local; declaring cell first sequences its slot claim at entry so EBX/ESI/EDI pushes group before MOV EDI,params, -1. */
+    volatile int cell; /* B20R76: volatile cell, decl-first kept (plain cell decl-first R75 obj 193 vs orig 195, overshoot -2; slot-direct form 196). Orig cell home is the dead params slot with explicit readbacks MOV ECX,[EBP+0xc] to GetLen and MOV EDX,[EBP+0xc] to GetString; a plain local lets VC7.1 cache cell in a register after the address-taken call, folding those two readbacks. Volatile forces both memory readbacks (+2) while keeping the entry push grouping. Confirm: size 195/prefix grouped; refute: still 193 or >195. */ /* R75W37: cell declared first at function scope, before len/str (block-scoped plain cell R74 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX/EBX/ESI/EDI grouped, cell home coalesced into params slot [EBP+0xc], len sole [EBP-4] local; declaring cell first sequences its slot claim at entry so EBX/ESI/EDI pushes group before MOV EDI,params, -1. */
     int len; /* B20R39: len declared before str in the current n-local/no-sz form (str-before-len since B20R37, n local added B20R38, obj 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX (len slot) first, then grouped PUSH EBX/ESI/EDI, MOV EDI,params, EAX=[EDI] count; decl order len/str/n mirrors that push order so EBX=len+1 and ESI=str seat after the len slot, dropping the extra entry MOV, -1. */
     /* B20R46: no sz local; len+1 inline at alloca+GetString (register sz R45/plain sz R44 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig EBX=len+1 born at LEA after TEST/JLE len, pushed at GetString -- no entry claimant; inline form (as matched twin 473d50) lets EBX claim at the LEA while str/params seat ESI/EDI, grouping PUSH ECX/EBX/ESI/EDI, -1. */
     char *str; /* B20R56: plain str, see params-only claimant note at signature */ /* B20R52: register str in current early-return/nested form (plain str R50, early returns R51 each inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV; register str only tried pre-nested/pre-early-return). Orig PUSH ECX/EBX/ESI/EDI grouped, ESI=str born at alloca/XOR else; register str claimant in this shape should seat ESI third grouping pushes, -1. */ /* B20R50: plain str in current else-if-guard/nested-StrParam/struct-tail form (register str since B20R47, else-if R48 + nested R49 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX/EBX/ESI/EDI grouped then MOV EDI,params, ESI=str born only at alloca/XOR ESI in the else arms; register str is a surplus entry claimant hoisting the params MOV ahead of EBX push. Plain str live across tail call should claim ESI naturally after grouped pushes, -1. Plain str was only tried pre-else-if/pre-nested forms. */
@@ -2922,7 +2926,8 @@ int Func004756B0(void *amx, register int *params) /* B20R43: register params in 
     if (id >= 1000) { /* R75W37: two separate early returns, pool assigned as own statement between them, in current id-local/plain-pool/plain-dist form (combined || since R59 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank to end; separate returns only tried pre-id-local R36). Orig CMP AX,1000/PUSH EDI/short JNC to adjacent cold, ECX=g/EDI=pool, slot TEST/short JNZ main, single shared cold XOR EAX epilogue between guard and main -- separate returns let VC7.1 merge the cold epilogue adjacent with short jumps, -7. */
         return 0;
     }
-    pool = g_004FC438->m_8;
+    CNet32 *net = g_004FC438; /* B20R76: net local spanning pool load and create receiver only (direct g_004FC438->m_8 / ->m_14 reads in every dose; obj 207 vs orig 200, prefix +0x10 orig PUSH EDI vs obj JB, cold sank). Orig loads ECX=g once after the id guard, EDI=[ECX+8] pool, slot test, then ECX=[ECX+0x14] in main -- g stays live in ECX across the slot test, and the tail reloads g fresh. A named net live range over exactly those two reads should seat ECX=g, keep PUSH EDI between CMP AX,1000 and the short JNC, and pull the shared cold epilogue adjacent, -7. Tail keeps direct g read as orig. Confirm: prefix PUSH EDI at +0x10 and size toward 200; refute: unchanged 207. */
+    pool = net->m_8;
     if (!pool->m_24de4[id]) {
         return 0;
     }
@@ -2972,7 +2977,7 @@ int Func004756B0(void *amx, register int *params) /* B20R43: register params in 
     // before the push and reloaded, +8).  Volatile
     // assignment as the call argument should emit
     // load/push/store in orig order, +4.
-    int oid = g_004FC438->m_14->Method00465460( /* B20R44: plain oid in register-params form (register oid R42 + register params R43 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig EDI=pool after CMP AX,1000 then EDI=oid disjoint reuse, cold adjacent short JNC/JNZ; register oid surplus claimant sinks cold, plain oid live across tail should reuse EDI naturally keeping cold adjacent, -7. (was B20R42: register oid (plain oid in every prior form, id-uninit R41/register pool R40 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig EDI=pool after CMP AX,1000 then EDI=oid reused across CMP DI tests and MOVZX EAX,DI epilogue; a register oid claimant disjoint from pool should seat EDI for both ranges and keep cold block adjacent with short JNC/JNZ, -7. */
+    int oid = net->m_14->Method00465460( /* B20R44: plain oid in register-params form (register oid R42 + register params R43 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig EDI=pool after CMP AX,1000 then EDI=oid disjoint reuse, cold adjacent short JNC/JNZ; register oid surplus claimant sinks cold, plain oid live across tail should reuse EDI naturally keeping cold adjacent, -7. (was B20R42: register oid (plain oid in every prior form, id-uninit R41/register pool R40 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig EDI=pool after CMP AX,1000 then EDI=oid reused across CMP DI tests and MOVZX EAX,DI epilogue; a register oid claimant disjoint from pool should seat EDI for both ranges and keep cold block adjacent with short JNC/JNZ, -7. */
             id, params[2], L.v1, L.v2, /* B20R55: create arg is id local (orig PUSH EAX, AX from entry load) */
             dist); /* B20R74: plain dist local, see decl */
     // Round 7: pid local loaded after the oid tests
@@ -3370,8 +3375,9 @@ int Func00475830(void *amx, register int *params)
         // restore the missing copy/push, +1; register
         // amx2 was only tried with plain vec).
         /* B20R24: amx2 decl moved above the vec call */
+        int p3 = params[3]; /* B20R76: params[3] in a named temp sequenced after the vec call, before the first Helper00403100 (params[3] read inside the call args in every dose; obj 196 vs orig 197). Orig order after the vec call is MOV ECX,[EBX+0xc] first, then MOV EDI,[ESP+0x10] amx and MOV ESI,EAX vec -- the params[3] load is sequenced ahead of the amx/vec register moves, while params[4]/[5] loads stay interleaved after their stores. A p3 live range born at that point should restore that load order and the folded copy byte, +1. Same value/order of side effects. Confirm: size 197; refute: still 196. */
         int *cell; /* B20R74: plain cell local, (int*)&amx slot reuse dropped (amx-slot form since B18R2/R31, obj 196 vs orig 197 folded copy missing; plain cell only tried R1 pre-register-claimant form). Orig LEA EAX,[ESP+0x14]=dead amx arg slot for cell, EDI=amx loaded late, cell readbacks from slot -- genuine plain local homed in param slot (param-home pattern). Plain cell should home there naturally, restoring PUSH EDI/MOV ESI,EAX/MOV EDI,[amx slot] sequence, +1. */
-        Helper00403100(amx, params[3], (int *)&cell);
+        Helper00403100(amx, p3, (int *)&cell);
         *cell = vec[0];
         Helper00403100(amx, params[4], (int *)&cell);
         *cell = vec[1];

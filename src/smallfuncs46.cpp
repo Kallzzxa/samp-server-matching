@@ -1427,7 +1427,21 @@ void Func0049CEA0(CPacket46 *packet)
        uses, toward the -9 gap.  Declared here, its
        slot can share the dead version/challenge
        region as orig's alive-flag slot does. */
-    volatile int findResult; /* B20R39: no init */
+    /* B20R76: plain findResult again (obj 1653 vs
+       orig 1646, +7, seh-tail reloc crossing at
+       +0x66c).  The volatile dose B20R73 was sized
+       for a -9 base; the gpciLenCopy (B20R74) and
+       nameLenByte (R75) copy doses have since
+       overshot by +7, and orig never touches a
+       findResult slot: the FindByName zero stays
+       in eax and is reused as push eax / push eax
+       / mov [out],eax (0x49d261-0x49d274).  Plain
+       lets VC fold toward push 0 / imm store,
+       shrinking the volatile store+three reloads
+       toward orig size; if CI instead drops well
+       below 1646, the volatile traffic was load-
+       bearing and this is refuted. */
+    int findResult; /* B20R39: no init */
     /* R75: nameLen bounds as a plain byte copy loaded
        at the bounds test.  Orig reloads the byte slot
        once for both bounds (mov al,[esp+0x1e] /
@@ -2308,7 +2322,23 @@ int Func0049E480(unsigned int ip,
     // ebp,eax / cmp ebp,0x1e / mov ebp,0x1e -- while
     // hostLen/langLen own frame slots; a plain int
     // competes for a slot like its neighbours).
-    int playersI;
+    /* B20R76: volatile playersI (obj 2002 vs orig
+       1986, but the switch jump-table displacement
+       at +0x9f puts the obj table 8 bytes BEFORE
+       orig's 0x49ec44, so the obj body is ~8 short
+       and the excess is tail/table accounting --
+       the body needs growing, not shrinking).
+       Orig stores the Count46 result to its slot
+       (mov [esp+0x1c],eax, 0x49e640, reusing the
+       hostname slot) and reloads it as a word for
+       the packet store (mov dx,[esp+0x1c],
+       0x49e6a6) after the malloc/memcpy; a plain
+       int can ride a register across those calls
+       and drop both.  Volatile forces the slot
+       store+reload pair orig keeps, sized to the
+       ~8-byte body gap; if the table displacement
+       moves to orig's, this is confirmed. */
+    volatile int playersI;
     // B18R13: register maxPlayers (size already =
     // orig; R12 register ptr inert).  Orig homes
     // maxPlayers in edi in the 'i' case (mov

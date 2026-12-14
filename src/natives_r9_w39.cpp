@@ -338,6 +338,34 @@ int Func00476F10(void *amx, int *params)
        guard = matched E90/Show shape in this file.
        Same loads/order/semantics, bit-exact. */
     if (g_004FC438) {
+        /* B20R76: float a-d initialised here, inside
+           the g guard but before the id load (obj 157
+           vs orig 176; R75 flat guard + R74 single-load
+           id/td inert, frame copies still sunk into
+           the sub/td branch and params[3..6] pushed
+           directly). Placement history: top-of-function
+           initialisers (R57) DID materialise the frame
+           (obj 177) but dereferenced params before the
+           g test, seating params in ecx / g in edx;
+           initialising inside if(e) (R48-R75) always
+           sinks one branch level into the call branch.
+           Inside-if(g)-before-id is the untried middle:
+           the g load/test stays first (orig mov
+           ecx,[g] prefix), while a-d now sit two branch
+           levels (id, e) above their only use, the
+           depth at which R57 showed VC7.1 stops sinking
+           the copies -- targeting orig sub esp,0x10,
+           unconditional stores to [esp+0x10..0x4] and
+           reload-pushes d,c,b,a. CI confirms if size
+           returns to ~176 with the ecx prefix intact;
+           refuted if still 157 (sunk anyway) or if the
+           stores land before the id word load (then
+           placement after the id guard is next).
+           Same loads/values/semantics, bit-exact. */
+        float a = *(float *)&params[3];
+        float b = *(float *)&params[4];
+        float c = *(float *)&params[5];
+        float d = *(float *)&params[6];
         unsigned short id = (unsigned short)params[1];
         if (id < 1000) {
             register void *e =
@@ -363,10 +391,8 @@ int Func00476F10(void *amx, int *params)
                    load count; same values/order. */
                 CPlayerW39 *player =
                     g_004FC438->m_8->GetPlayer(id);
-                float a = *(float *)&params[3];
-                float b = *(float *)&params[4];
-                float c = *(float *)&params[5];
-                float d = *(float *)&params[6];
+                /* B20R76: a-d moved up inside if(g),
+                   before the id load (see there). */
                 /* B20R50: a-d as ONE aggregate frame local
                    (fields declared d,c,b,a so a sits at the
                    highest slot [esp+0x10], d lowest

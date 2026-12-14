@@ -552,12 +552,25 @@ void Func00497EF0(register CRpc44A *arg) /* B20R72: register hint on the arg par
     memset(buf, 0, sizeof(buf));
     int v38;
     bsIn.ReadBits((char *)&v38, 32, 1);
-    CByte44A b27;
+    /* B20R76: b27/nameLen as bare unsigned char locals instead of
+       4-byte CByte44A homes (obj 1095 vs orig 1089, +6, seh-tail
+       relocation crosses; R75 name WriteByteName inert, and every
+       prior dose acted on reject sites/claimant clones, never on
+       these two read temps). Orig packs them as single bytes in
+       frame gaps (nameLen byte esp+0x1f, b27 byte esp+0x27, beside
+       sender/local/max slots), the shape of plain BYTE locals, not
+       dword-aligned struct homes; bare bytes reseat frame packing
+       ahead of the reject chain, which may let the name/version/
+       serial suffixes cross-jump into the one orig push tail and
+       remove the +6. ReadBits/Read lengths and comparisons promote
+       identically. CI confirms if size drops to 1089; refuted if
+       still 1095 or frame slots shift. */
+    unsigned char b27;
     bsIn.ReadBits((char *)&b27, 8, 1);
-    CByte44A nameLen;
+    unsigned char nameLen;
     bsIn.ReadBits((char *)&nameLen, 8, 1);
-    bsIn.Read(buf, nameLen.m_0);
-    buf[nameLen.m_0] = 0;
+    bsIn.Read(buf, nameLen);
+    buf[nameLen] = 0;
     bsIn.ReadBits((char *)&local.m_0, 32, 1);
     if (g_004EBDD444A.Equal44A((CId44A *)&local.m_0)) {
         Helper00491FA044A(g_sz004C017444A, sender.ToString44A(1));
@@ -674,7 +687,7 @@ void Func00497EF0(register CRpc44A *arg) /* B20R72: register hint on the arg par
             unsigned char reason = 1;
             bsOut.Write((char *)&reason, 8, 1);
         }
-    } else if (b27.m_0 != g_004FC43844A->m_6b) {
+    } else if (b27 != g_004FC43844A->m_6b) { /* B20R76: bare byte, see decl */
         // Batch 18 R11: serial branch member WriteByte
         // like version (orig serial byte esp+0x10 jmps
         // to the version lea ecx tail at 0x4981f2; R8
@@ -683,8 +696,8 @@ void Func00497EF0(register CRpc44A *arg) /* B20R72: register hint on the arg par
             unsigned char reason = 3;
             bsOut.Write((char *)&reason, 8, 1);
         }
-    } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
-               nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
+    } else if (Helper00468EE044A(buf) || nameLen < 3 ||
+               nameLen > 24 || pw.pool->Method00465DE0(buf)) { /* B20R76: bare byte, see decl */
         // Batch 18 R6: name branch plain Write own temp
         // (orig byte in dead slot esp+0x20, lea ecx then
         // jmp push tail; member helper shared the 0x10
@@ -1136,10 +1149,23 @@ void Func00498340(CRpc44A *arg) /* B20R73: drop register hint on arg (parent mis
        may seat game/filter in edi and pid in esi; the extra
        copy should fold to the single mov edi,[edi+4]. */
     u.net = (CNet44A *)u.pp[1];
+    /* B20R76: filter born directly into the register filter local,
+       dropping the R43 CFilterLocal00498340 clone temp filter44
+       (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4,
+       obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/
+       mov esi,eax; R75 player-after-bs, R73 plain arg, R72 plain
+       bs all left the swap, and the clone temp was never removed
+       on this baseline). Orig game->filter is one coalesced edi
+       live range (mov edi,[edi+4]) with no extra claimant born
+       after player; the filter44 temp is an extra callee-saved
+       claimant in allocator priority order, which may be what
+       seats pid in pool's dead edi and game in sender's dead esi.
+       Direct birth may restore game/filter=edi, pid=esi, keeping
+       bs at ebp-0x128 for funclet 0x4b1c20. Semantics unchanged.
+       CI confirms if +0x19a.. diffs vanish at exact size; refuted
+       if the same 4 reg bytes remain. */
     struct CFilterLocal00498340 : CFilter44A {}; /* B20R43: filter born through a local derived-class clone claimant (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si, later mov edi,[edi+4]; clone axes tried on pool here and bs/pool in 0x499090, filter was plain CFilter44A* with/without register hint). Orig game/filter share edi, one live range coalescing into pool's dead edi; a distinct derived type class for the filter birth claimant may seat that range in edi and leave pid in sender's dead esi. Layout/members inherited, semantics identical. */
-    CFilterLocal00498340 *filter44 =
-        (CFilterLocal00498340 *)u.net;
-    filter = filter44;
+    filter = (CFilter44A *)u.net; /* B20R76: direct filter birth, see above */
     /* B20R20: filter assigned BEFORE gamemode (exact
        size, diffs only game/pid reg bytes +0x19a..
        +0x1a4, obj game=esi/pid=edi vs orig game=edi/
@@ -1857,7 +1883,9 @@ void Func00499090(register CRpc44A *arg) /* B20R56: register hint on the arg par
                            ((long *)pool)[0x109d + (unsigned short)id] <
                        2000;
         }
-    } guard44;
+    };
+    struct CIdGuardLocal00499090 : CIdGuard44A {}; /* B20R76: guard object through a local derived-class clone type (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax; sender/bs/pool derived clones and every id/tick/highest/i claimant axis inert, but the guard this-object itself was always plain CIdGuard44A). Orig claimant order seats sender edi/bx, pool esi, then id in sender's dead ebx and tick/i in ebp; a distinct derived type class for the inlined Bad this-claimant, born between highest and the guard call, reseats allocator priority at that point and may leave ebx for id and ebp for tick/i. Empty layout, Bad/enum inherited, semantics unchanged; CI confirms if the four reg bytes flip to orig, refutes if diffs unchanged. */
+    CIdGuardLocal00499090 guard44;
     /* B20R16: guard and tick-test early returns merged
        into one || condition (obj id=ebp/tick-i=ebx vs orig
        id=ebx/tick-i=ebp at exact size, diffs only reg bytes
@@ -3264,6 +3292,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
            parameter rather than the plain edi local, so
            m_c1 should materialize in eax for cmp eax,edi
            (+2 = whole delta); loop order/semantics same. */
+#pragma pack(push, 1) /* B20R76: pack(1) layout clone, see m_c1 below */
         struct CLoop44C {
             /* B20R21: Run parameter order rotated
                (i, bs, self; obj 728 vs orig 730, guard
@@ -3392,8 +3421,9 @@ void CUnk0049DFC044C::Wrap(int playerid)
                 }
             }
             char _pad0049DFC0[0xc1]; /* B20R35: layout clone, m_c1 at +0xc1 */
-            ECnt0049DFC0 m_c1; /* B20R39: enum count member at +0xc1, see mp44 */
+            ECnt0049DFC0 m_c1; /* B20R39: enum count member at +0xc1, see mp44 */ /* B20R76: exact size, sole diff +0x285 orig=c1 obj=c4: the loop-bottom reload mov eax,[esi+0xc4] vs orig mov eax,[esi+0xc1] (guard now matches via R75 cnt44 param). CLoop44C was unpacked, so the 4-byte enum m_c1 after char[0xc1] aligned up to +0xc4, not +0xc1 as B20R35 intended; pack(1) around the clone puts m_c1 at +0xc1 exactly, changing only that displacement byte (disp32 either way, same size/encoding). CI confirms if Wrap matches outright; any new diff refutes. */
         };
+#pragma pack(pop) /* B20R76: end pack(1) layout clone */
         ((CLoop44C *)this)->Run(&bs, i, m_c1); /* B20R75: count argument, see Run decl */ /* B20R57: call site for swapped Run(bs, i) params, see decl */ /* B20R51: bs pointer param, see Run decl */ // B20R35: member Run, this=esi
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
@@ -4182,8 +4212,22 @@ void *Func004A103544C(void *p, unsigned int size)
         // (xor eax at loop head 0x4a11a6, no slot store), unlike
         // the crtheap branch's slot result; sharing the slot
         // variable cost the extra stores. Separate local.
+        /* B20R76: result2 hoisted before the else loop with a
+           register hint (obj 429 vs orig 412, prefix exact to
+           +0x14e jz disp orig 0x58 obj 0x56, i.e. the region
+           after that jz is 2 bytes short; R59 callnewh polarity
+           and R75 goto-fail both left the -2). Orig else loop
+           head is xor eax,eax (0x4a11a6, result in eax, no slot)
+           before cmp esi,-0x20/ja; a loop-scope plain result2
+           lets VC7.1 fold that zeroing into the ja path. A
+           register claimant born before the loop should force
+           the explicit xor eax,eax at the loop head (+2, jz disp
+           0x58, main body exact; remaining delta is the in-body
+           __finally tail). Refuted if prefix breaks before
+           +0x14e or size/disp unchanged. Semantics identical. */
+        register void *result2;
         for (;;) {
-            void *result2 = 0;
+            result2 = 0;
             if (size <= 0xffffffe0) {
                 if (!size) {
                     size = 1;
@@ -4331,10 +4375,19 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     // Batch 18 R14: named pwBytes (orig lea eax,
     // [esi+esi] feeding alloca and the memset push;
     // wlen*2 twice recomputed it beside the funclet).
-    register int pwBytes = wlen * 2; // B20R10F: register pwBytes (orig lea eax,[esi+esi] once for alloca+memset; obj +23 funclet wall, prefix shrink)
+    /* B20R76: no pwBytes claimant; wlen*2 written at both sites
+       (obj 457 = orig total incl. 23-byte handler gap, seh-tail
+       relocation crosses at +0x1b0; register pwBytes B20R10F claimed
+       orig lea once, but orig asm recomputes lea eax,[esi+esi] at
+       0x4af715 for alloca and again at 0x4af72b for the memset push,
+       so the cached claimant is an extra allocator claimant beside
+       the handler that can shift the tail). Inlining both products
+       should restore the lea pair and handler register restores
+       (xor edi/xor ebx/mov esi,wlen); if CI tail still crosses with
+       same size, pwBytes was inert and handler shape is the blocker. */
     __try {
-        pw = (unsigned short *)_alloca(pwBytes);
-        memset(pw, 0, pwBytes);
+        pw = (unsigned short *)_alloca(wlen * 2);
+        memset(pw, 0, wlen * 2);
     } __except (1) { // B20R6: revert B19R14 ternary filter (obj 473 vs orig 434; __except(1) was 457, body exact-size, remaining +23 outlined-funclet gap)
         Helper004AB99944D(); // B20R11F: reset before pw=0 (orig handler gap bytes: mov esp,[ebp-0x18]/call _resetstkoflw/xor edi/xor ebx/or state/mov esi,wlen; pw=0 first zeroed ebx before the call; smallfuncs47 __strlwr twin has reset-first order)
         pw = 0;
@@ -4554,9 +4607,18 @@ int Func004AFD1644D(int sig)
     // slot/handler, jmp global=1 tail at 0x4afda3,
     // handler slot store after the merge). Expected
     // back to <=377, frame 0x20.
-    register int zero = 0; /* B20R59: zero as a register variable used only in the parent body, finally below switched to literal 0 (obj 377 vs orig 356, prefix +0xc orig 0x33 xor ecx,ecx obj 0x83 and [global],0; enum zero B20R11F folds to literals, plain zero claimant B19R12 used in finally too and grew frame 0x20->0x24/377->385 because the funclet captured it into a home slot). Orig xor ecx,ecx/mov [ebp-0x1c],ecx, ecx zero kept for cmp edi,ecx, cmp [global],ecx, push ecx lock, mov [ebx+0x58],ecx, mov [esi],ecx, re-xored after calls; a register zero referenced only outside __finally needs no home slot, so it may materialise as that ecx zero without frame growth. Semantics identical. */
-    int global;
-    global = zero;
+    /* B20R76: global itself is the register claimant, no zero local
+       (obj 385 vs orig 356+13 funclet, prefix frame push 0x24 vs orig
+       0x20; R75 zero-in-finally gave zero a home slot and grew the
+       frame, R59 register zero + literal finally was 377/0x20).
+       Orig entry xor ecx,ecx / mov [ebp-0x1c],ecx keeps ecx as the
+       zero claimant for handler/global cmps, _lock push, EH state,
+       ptd/table/slot stores and the outlined finally cmp/push ecx.
+       A register global born 0 should emit that xor/store pair and
+       let literal-0 CSE keep ecx, with one fewer slot (frame 0x20);
+       if CI prefix returns to and [global],0, register-global was
+       inert and R59 form is the ceiling. */
+    register int global = 0;
     // Batch 17 R4: orig keeps a zero register in ecx from the
     // global init through the handler/global tests and the
     // _lock(0)/slot stores; the declaration initializer
@@ -4620,15 +4682,15 @@ globalTail:
 handlerTest:
     if (handler == (CSigHandler44D)1)
         return 0;
-    if (handler == (CSigHandler44D)zero) // B20R11F: orig cmp edi,ecx
+    if (handler == (CSigHandler44D)0) // B20R11F: orig cmp edi,ecx
         Helper004A296344D(3);
-    if (global != zero) { // B20R11F: orig cmp [global],ecx / push ecx
-        Helper004A3A6F44D(zero);
+    if (global != 0) { // B20R11F: orig cmp [global],ecx / push ecx
+        Helper004A3A6F44D(0);
     }
     __try {
         if (sig == 8 || sig == 11 || sig == 4) {
             saved58 = pv.ptd->m_58;
-            pv.ptd->m_58 = zero; // B20R11F: orig mov [ebx+0x58],ecx
+            pv.ptd->m_58 = 0; // B20R11F: orig mov [ebx+0x58],ecx
             if (sig == 8) {
                 saved5c = pv.ptd->m_5c;
                 pv.ptd->m_5c = 0x8c;
@@ -4648,15 +4710,15 @@ handlerTest:
             for (;;) {
                 if (i >= g_004EC83C44D + g_004EC83844D)
                     break;
-                pv.ptd->m_54[i * 3 + 2] = zero; // B20R11F: orig mov [esi+edx*4+8],ecx
+                pv.ptd->m_54[i * 3 + 2] = 0; // B20R11F: orig mov [esi+edx*4+8],ecx
                 i++;
             }
         } else {
-            *slot = (CSigHandler44D)zero; // B20R11F: orig mov [esi],ecx
+            *slot = (CSigHandler44D)0; // B20R11F: orig mov [esi],ecx
         }
     } __finally {
-        if (global != zero) /* R75W90: orig funclet 0x4afe51 cmp [ebp-0x1c],ecx / push ecx -- zero claimant referenced inside __finally; B20R59 literal finally likely emits cmp/push 0 in the in-body funclet. Register zero + finally reference untried (B19R12 zero was non-register, frame grew). */
-            Helper004A39BA44D(zero);
+        if (global != 0) /* R75W90: orig funclet 0x4afe51 cmp [ebp-0x1c],ecx / push ecx -- zero claimant referenced inside __finally; B20R59 literal finally likely emits cmp/push 0 in the in-body funclet. Register zero + finally reference untried (B19R12 zero was non-register, frame grew). */
+            Helper004A39BA44D(0);
     }
     if (sig == 8)
         ((CSigHandler2_44D)handler)(8, pv.ptd->m_5c);
@@ -4728,12 +4790,30 @@ int Func004AC85344D(int type, const char *src, int len,
         // pw=esi/wlen=edi/result/allocFlag all slot-
         // stored; separate locals split around the
         // __except(1) funclet, +29).
+        /* B20R76: pw split out of fr into a register local,
+           fr keeps only its home slot (obj 450 vs orig 421,
+           +29, seh-tail relocation crosses; fr-struct R14,
+           reset-first handler R75, register converted/one/
+           locale/cp all kept). Orig pw is esi (converted's
+           dead register): alloca result mov esi,esp plus one
+           home store mov [ebp-0x2c],esi, and the __except
+           handler at 0x4ac930 only xor esi,esi -- it never
+           stores 0 to the pw slot. fr.pw=0 in the handler
+           forces that extra slot store (and a slot reload
+           for the !pw test) that orig does not have. A
+           register pw with an explicit pwHome store after
+           _alloca reproduces the single home store while
+           the handler zero stays register-only, plausibly
+           shrinking the in-body funclet toward orig; if CI
+           size is unchanged the EH home-sync is forced by
+           the try itself, not by the struct member. */
         struct {
-            unsigned short *pw;
+            int pwHome;
             int wlen;
             int result;
             int allocFlag;
         } fr;
+        register unsigned short *pw; /* B20R76: see above */
         fr.result = 0;
         fr.allocFlag = 0;
         if (!cp)
@@ -4751,8 +4831,9 @@ int Func004AC85344D(int type, const char *src, int len,
         // (crt_big precedent; _exception_code compare
         // inflated the in-body funclet, +45).
         __try {
-            fr.pw = (unsigned short *)_alloca(pwBytes);
-            memset(fr.pw, 0, pwBytes);
+            pw = (unsigned short *)_alloca(pwBytes);
+            fr.pwHome = (int)pw; /* B20R76: orig mov [ebp-0x2c],esi home store */
+            memset(pw, 0, pwBytes);
         } __except (1) { // B19R10: R9 real filter grew obj to 466 (+45), seh-tail still mismatched; revert to __except(1) dose toward orig 421. Lib-adoption row proposed in report.
             // R75 w88: reset before pw=0 (orig handler gap
             // 0x4ac930: mov esp,[ebp-0x18]/call _resetstkoflw/
@@ -4761,11 +4842,11 @@ int Func004AC85344D(int type, const char *src, int len,
             // pw=0-first zeroed esi before the call; convertcp
             // twin B20R11F reset-first order applied here.
             Helper004AB99944D();
-            fr.pw = 0;
+            pw = 0; /* B20R76: orig handler xor esi,esi only, no slot store */
         }
-        if (!fr.pw) {
-            fr.pw = (unsigned short *)Helper004A1F7C44D(2, fr.wlen);
-            if (!fr.pw)
+        if (!pw) {
+            pw = (unsigned short *)Helper004A1F7C44D(2, fr.wlen);
+            if (!pw)
                 return 0;
             fr.allocFlag = 1;
         }
@@ -4776,10 +4857,10 @@ int Func004AC85344D(int type, const char *src, int len,
         // test eax/jz, push eax; named n took a slot
         // reload in the prefix).
         int n;
-        if ((n = Import004B205444D(cp, 1, src, len, fr.pw, fr.wlen)))
-            fr.result = Import004B217444D(type, fr.pw, n, out);
+        if ((n = Import004B205444D(cp, 1, src, len, pw, fr.wlen)))
+            fr.result = Import004B217444D(type, pw, n, out);
         if (fr.allocFlag)
-            Helper0049F66644D(fr.pw);
+            Helper0049F66644D(pw);
         return fr.result;
     }
     return 0;
@@ -5009,7 +5090,16 @@ ansiPath2:
         int ansiCp;
         int allocFlag;
         char *buf;
-        int mlen;
+        /* B20R76: register mlen (obj 954 vs orig 902+54 handler gaps,
+           seh-tail relocation mismatch at +0x2af convertcp call; buf2
+           register B20R11F kept, mlen was always plain). Orig mlen is
+           esi plus home slot [ebp-0x24]: mov esi,eax / mov [-0x24],esi
+           after LCMapStringA, push esi for alloca memset and second
+           LCMapStringA, slot reloaded for &mlen convertcp arg. The
+           register hint should seat that esi+slot claimant pair and
+           shift the ansi tail toward orig; if size/prefix unchanged,
+           mlen claimant was already seated and handler gaps block. */
+        register int mlen;
         int result;
         buf = 0;
         buf2 = 0;
@@ -5338,7 +5428,20 @@ manual:
     // +36 at the old baseline (R8 1159/+20) -- at the
     // new baseline it should land ~1144, near orig
     // 1139. Out stays plain (volatile-out was +54).
-    unsigned int *volatile count = countParam;
+    /* B20R76: count shadow back to plain (obj 1201 vs orig
+       1139, +62, prefix exact to +0x158 return-1 epilog call,
+       so the whole excess is in the manual loop; volatile
+       count B19R12 was dosed on the 1108 baseline and never
+       re-measured plain after the int-first/case-'t' doses).
+       Orig manual loop loads edi=count [ebp+0x18] and
+       esi=out [ebp+0x14] once at 0x4a2e85 and never reloads
+       either pointer in any COPYCHAR site (only cmp/dec
+       [edi], inc [esi]); the volatile shadow forces a count
+       pointer reload per site, which is the +62 traffic.
+       Plain shadow should drop toward 1139 with the prefix
+       to +0x158 unchanged. Refuted if size stays ~1201 or
+       prefix breaks. Semantics identical. */
+    unsigned int *count = countParam;
     char **out = outParam;
     while (*fv.format) {
         if (!*count)
@@ -5935,7 +6038,7 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                     state = 7;
                     break;
                 case '-':
-                    expSign = -1;
+                    expSign |= -1; /* B20R76: orig shared minus tail at 0x4adde4 is or dword [ebp-0x4c],-1 (4B), reached from both case-6 and case-11 minus; plain = -1 may emit mov dword [slot],-1 (7B) at one/both sites, the +1 obj excess (1029 vs 1028). Compound |= forces the or-mem encoding and lets both sites cross-jump to one tail; expSign is 1 here so result is -1 either way. |= was only tried on ld.m_a (B20R23), never on expSign. */
                     state = 7;
                     break;
                 case '0':
@@ -6010,7 +6113,7 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                     state = 7;
                     break;
                 case '-':
-                    expSign = -1;
+                    expSign |= -1; /* B20R76: orig shared minus tail at 0x4adde4 is or dword [ebp-0x4c],-1 (4B), reached from both case-6 and case-11 minus; plain = -1 may emit mov dword [slot],-1 (7B) at one/both sites, the +1 obj excess (1029 vs 1028). Compound |= forces the or-mem encoding and lets both sites cross-jump to one tail; expSign is 1 here so result is -1 either way. |= was only tried on ld.m_a (B20R23), never on expSign. */
                     state = 7;
                     break;
                 default:

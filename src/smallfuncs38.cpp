@@ -1192,8 +1192,17 @@ struct CQueue38 {
     }
     __forceinline void *Pop()
     {
-        m_4++;
-        if (m_4 == m_c)
+        /* B20R76: preincrement in the wrap test (Receive
+           obj 360 vs orig 362, -2; orig inc edi / mov
+           eax,edi / cmp eax,ecx / mov [ebp+4],edi --
+           the mov eax,edi copy is exactly the missing
+           2 bytes. Separate m_4++ then if (m_4 == m_c)
+           lets VC cmp the edi range directly and skip
+           materializing the incremented value in eax;
+           ++m_4 as the compared expression keeps both
+           ranges. Pop's only caller is Receive.
+           Confirm: obj 362; refute: still 360). */
+        if (++m_4 == m_c)
             m_4 = 0;
         // B19R11: wrap arm first (orig jne to the normal
         // m_0[m_4-1] arm, fallthrough m_0[m_c-1] with
@@ -1625,7 +1634,23 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     *(unsigned char *)&data = idx;
     if (!bs.ReadC(&rpc.m_4, 32, 1))
         return 0;
-    if (idx == 0xff)
+    /* B20R76: fn (still holding data) is re-tested
+       after idx is born (orig mov edi,[data], cmp
+       byte [edi],0x28, idx in bl, fn later mov
+       edi,eax; obj seats data in ebx at +0x24
+       because the data subrange dies at the '(' cmp
+       before idx claims bl, so they share ebx, and
+       every decl/register shuffle B20R43-R75 left
+       that split intact. A !fn test here extends
+       the data/fn live range across idx's birth,
+       so it cannot share ebx/bl and must color to
+       edi, esi being this/buf. VC should drop the
+       test itself -- fn[0] was already dereferenced
+       above -- so no bytes are added; if CI instead
+       grows the obj by a test/jz pair, or +0x24
+       still seats data in ebx, the hypothesis is
+       refuted). */
+    if (idx == 0xff || !fn)
         return 0;
     fn = (char *)m_80c.Method00460AB0(*(int *)&data); /* B20R36: fn declared at top */
     if (!fn)
@@ -1955,10 +1980,25 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                into eax there, a claimant may restore its
                load+push pair). */
             register int rl = rel;
+            /* B20R76: m_c0c claimed in a register local
+               in the else arm (obj 771 vs orig 772;
+               orig mov eax,[esi+0xc0c] scheduled ahead
+               of test bl,bl/setz cl, then push eax --
+               7 bytes where a direct member arg can
+               collapse to push dword [esi+0xc0c], 6
+               bytes, exactly the missing byte. The
+               ch/pr/rl claimants B20R72-R74 and the
+               Huffman-arm bsdata claimant B20R75 were
+               all inert, and m_c0c is the remaining
+               else-arm arg loaded early into eax; if
+               obj stays 771 the collapse is elsewhere,
+               if it becomes 772 with the load ahead of
+               the setz this confirms it). */
+            register int b = m_c0c;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 data, bits, pr, rl, ch,
                 !((unsigned char)a && !f.flag &&
-                  i + 1 == f.count), m_c0c, time);
+                  i + 1 == f.count), b, time);
             if ((unsigned char)a && !f.flag &&
                 i + 1 == f.count)
                 f.flag = true;
@@ -2081,25 +2121,29 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     } else {
         f.count = 0;
         f.usePlugin = 0;
-        /* R75W52: bound cached in register n and scan
-           index is a separate register j (orig movzx
-           ebx,[m_8] for alloca/test, xor edi scan i,
-           ebx byte-offset walk +=0xcb8 with m_8
-           reloaded movzx eax in the tail; struct-member
-           f.i scan forces slot traffic + imul 0xcb8
-           per access and no offset walk). Main-loop
-           f.i slot at ebp+0x28 is untouched. */
-        register unsigned int n = m_8;
-        f.indices = (int *)_alloca(n * 4);
-        if (n) {
-            register unsigned int j = 0;
-            do {
-                if (m_33c[j].m_0 &&
-                    m_33c[j].m_1.NotEqual(&id)) {
-                    f.indices[f.count] = j;
-                    f.count++;
-                }
-            } while (++j < m_8);
+        /* B20R76: plain for-loop scan bound directly on
+           m_8, no cached n, no register/do-while j
+           (obj 705 vs orig 731; orig movzx ebx,[m_8] /
+           lea eax,[ebx*4] alloca / test ebx,jbe return,
+           xor edi scan index, ebx byte-offset walk
+           +=0xcb8, tail movzx eax,[m_8] / inc edi /
+           cmp edi,eax,jc, then count test -- the bound
+           is the m_8 member reloaded per iteration, not
+           a cached local, and the plain counted loop is
+           the shape VC7.1 strength-reduces into the
+           offset walk; register n + register j do-while
+           R75W52 keeps a cached bound and a pre-tested
+           body, merging the n==0/count==0 exits orig
+           keeps separate. Confirm: obj grows toward
+           731 with movzx tail reload; refute: obj
+           shrinks or imul 0xcb8 appears in scan). */
+        f.indices = (int *)_alloca(m_8 * 4);
+        for (unsigned int j = 0; j < m_8; j++) {
+            if (m_33c[j].m_0 &&
+                m_33c[j].m_1.NotEqual(&id)) {
+                f.indices[f.count] = j;
+                f.count++;
+            }
         }
         // B19R11: !count return inside the broadcast arm
         // (orig test count at arm end, xor al/jmp
@@ -2335,8 +2379,22 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        register+unsigned combo untried, only low byte
        observable so +1 may narrow to inc al, bl home,
        movzx edx,bl at Write2 unchanged). */
+    /* B20R76: len truncated first, then compound += 1
+       (obj 569 vs orig 570; orig strlen loop sub
+       eax,ecx / inc al / push 1 / mov bl,al -- the +1
+       is byte-width on the already-truncated length
+       in al before bl caching. Single-expression
+       strlen+1 in every signedness/register combo
+       B20R46-R52/R73-R75 kept inc eax; a separate
+       compound assignment to the unsigned char len
+       makes the increment an operation on the byte
+       object itself, which may narrow to inc al
+       while len still sits in al. Confirm: obj 570
+       with inc al; refute: obj stays 569/inc eax or
+       grows with a slot round-trip). */
     register unsigned char len =
-        (unsigned char)(strlen(f.name) + 1);
+        (unsigned char)strlen(f.name);
+    len += 1;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
@@ -2758,7 +2816,21 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                the else arm's direct lea to eax, breaking
                the suffix merge). */
             register CBit38 *bsp = &bs;
-            V12(bsp, 0, 8, 0, id, 1);
+            /* B20R76: eq itself as the V12 broadcast flag
+               in the eq arm, plain 0 in the else arm
+               (obj 323 vs orig 367, -44 = V12 arms merged
+               into one call; register bsp B20R74 and plain
+               v R75 did not break the suffix merge, and
+               volatile broadcast B20R59 duplicated the
+               arms but overshot +1 with its byte load.
+               Equal returns a byte VC cannot prove is
+               exactly 1 in this arm, so passing eq forces
+               a load/push of the tested value and breaks
+               suffix identity with the push-0 else arm
+               without a volatile reload. Confirm: obj
+               jumps ~+44 toward 367 with two V12 sites;
+               refute: still 323, eq folded to push 1). */
+            V12(bsp, 0, 8, 0, id, eq);
             return;
         } else {
             // B20R4: volatile id copy in the else arm too,
@@ -3332,7 +3404,19 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        53*8 -- declared 0x48 forces slot-reuse overlap
        with in and may cost the pad byte; exact size
        is the untried axis) */
-    char buf[53];
+    /* B20R76: buf back to 0x48, keeping the R74 direct
+       payload stores (obj 1099 vs orig 1024, SEH prefix
+       81 vs orig 6a; the R74+R75 stack inflated +76
+       over the 1023 baseline recorded at R59, and the
+       exact-53 buf is the frame-layout change in that
+       stack -- a 53-byte slot breaks the slot-reuse
+       overlap with in that the 0x48 declaration gave,
+       shifting frame displacements throughout.
+       Restoring 0x48 while keeping R74 isolates the
+       culprit. Confirm: obj returns to ~1023, buf[53]
+       was the regression; refute: still ~1099, then
+       the R74 direct payload stores are). */
+    char buf[0x48];
     /* B20R14: random declared with the top locals
        (obj -1, lea-esp pad short; j register/signedness/
        bound/operand/indexing and dtor-shape doses all

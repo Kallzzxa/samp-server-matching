@@ -1065,8 +1065,8 @@ struct CPair00482F40 {
     // stores, eax=m_c, lea/push &value, value stores in place
     // before the call; plain members let the by-value temp
     // collapse to pushes, obj 129 vs 140).
-    volatile int m_0;
-    CNode00482F40 *volatile m_4;
+    int m_0; /* B20R76: plain pair members (see Wrap value assigns) */
+    CNode00482F40 *m_4;
     CPair00482F40() {}
     // B19R10: body-assign ctor (orig lea/push &value,
     // mov ecx,edi, then value.m_0=id / value.m_4=node
@@ -1507,12 +1507,31 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        volatile aa/bb/cc+m_ff/m_103/m_107 set. */
     CPair00482F40 result; /* B20R75: result declared before value. Orig lea ecx,[esp+8]/push ecx (&value, low slot), zero stores, eax=m_c, lea edx,[esp+0x14]/push edx (&result sret, slot 8 bytes above value), value stores [esp+0x10]/[esp+0x14]: result occupies the higher/earlier local slot, value the lower -- as if result is the named local and value a later temp. R74 value-then-result declaration allocates value to the higher slot, swapping both lea displacements. Declaring result first should seat result high/value low as orig; both still default-declared here, assignment at call elides into sret. Same values/order. */
     CPair00482F40 value;
+    /* B20R76: value field assigns written here, between the
+       m_103 store and the zero/m_10f stores, with plain pair
+       members. Orig xor eax/add esp,0x10 cleanup BEFORE
+       mov [esi+0x10f],edx, then lea/push &value, zero stores,
+       eax=m_c, lea/push &result, ecx=this, value stores, call;
+       obj (R75) xor eax, then m_10f store at +0x4a ahead of the
+       cleanup. The cleanup point in program order sits before
+       the first post-strncpy esp-relative op; with value
+       assigns written after m_10f, the volatile m_10f store
+       schedules ahead of it. Writing the esp-relative value
+       assigns before m_10f puts the cleanup point ahead of
+       m_10f in program order, while plain (non-volatile) pair
+       members let the value stores themselves sink to the call
+       site after both pushes as orig -- volatile members
+       (round 9, for the by-value-temp collapse) would pin the
+       stores here, but named result+value passed by const&
+       must materialise both slots regardless. Confirm: first
+       diff moves past +0x4d / match. Refute: size change
+       (slot collapse) or value stores emit before m_10f. */
+    value.m_0 = (int)m_c;
+    value.m_4 = node;
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
     node->m_10f = cc;
-    value.m_0 = (int)m_c;
-    value.m_4 = node;
     // Round 4: value assigned after the zero stores and
     // passed by reference with &result as the out arg
     // (orig eax=m_c, lea/push &value, value stores right
@@ -2226,7 +2245,7 @@ CUnk00453A50::Helper(CId00453A50 id, int a, int b)
     return Helper00453A50Sink(this, id.m_0, id.m_w4, a, b);
 }
 
-void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R75: register on the DEFINITION parameter (B20R4 put it only on the declaration at the struct, which has no codegen effect; every round since ran with a plain param). Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late; obj preloads eax=a/dx=b ahead of the pushes. A register claim on a in the definition should seat a in EDX, freeing EAX for the esp temp and delaying the b reload past the pushes. Mangling HG unchanged. */
+void *CUnk00453A50::Wrap(register int a, register unsigned short b) /* B20R76: register on b in the definition. Orig loop mov dx,[ecx]/cmp dx,0xffff (5-byte form)/movzx edx,dx/cmp edx,esi, b also loaded into DX for the id.m_w4 store; obj 102 vs 103 through R73 b-reuse/R74 register item/R75 register a -- the missing byte is the loop w seating in AX (cmp ax,0xffff 4-byte form), i.e. b's two live ranges (id store, loop w) are not coalescing into one DX home. A register claim on b itself spans both ranges and should seat b in DX throughout, restoring the 5-byte cmp. Mangling HG unchanged. Confirm: size 103 / first diff in prologue only. Refute: still 102 (hint inert for ushort param). B20R75: register on the DEFINITION parameter (B20R4 put it only on the declaration at the struct, which has no codegen effect; every round since ran with a plain param). Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late; obj preloads eax=a/dx=b ahead of the pushes. A register claim on a in the definition should seat a in EDX, freeing EAX for the esp temp and delaying the b reload past the pushes. Mangling HG unchanged. */
 {
     // Orig: id temp at esp (mov eax,esp), no EBP frame, loop
     // walks items in ECX with w in DX, best in ESI, result in

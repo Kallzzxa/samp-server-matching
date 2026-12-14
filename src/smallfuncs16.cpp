@@ -1798,8 +1798,25 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        selection branches, __allrem reloc at +0x73 vs
        orig join call +0x66) and selection loads through
        pp (orig edx=p, [edx+0x1c]/[edx+0x20]/[edx+0x4]). */
-    if (cachedLo == (int)off && /* B20R47: plain casts */
-        (int)(pp->m_18 >> 32) == (int)(off >> 32) && off) {
+    /* B20R76: hi-dword compare via int views, no __int64
+       shifts (obj 277 vs orig 228; CI shows an __allshr
+       reloc in obj -- VC7.1 does not fold (x >> 32) of the
+       register/memory __int64 pair here, it calls __allshr
+       twice, ~+49 with knock-on register pressure. Orig
+       has no such call: cmp ecx,ebp (lo), jnz walk, then
+       mov eax,[edx+0x1c] / cmp eax,esi (hi, esi = offset
+       hi loaded in the prologue), jnz walk, or ecx,esi /
+       jz walk. Int-view hi loads mirror that exactly:
+       ((int *)&pp->m_18)[1] is [edx+0x1c], short-circuited
+       behind the lo test as orig, and ((int *)&offset)[1]
+       is the offset-hi arg slot, asking for the prologue
+       esi load. cachedLo entry-order dose and the walk/
+       copy loop are untouched. Confirm: obj drops toward
+       228 and the __allshr reloc disappears; refute: size
+       stays >>228 (then &offset forced a frame/home slot
+       and whole-__int64 equality is the fallback). */
+    if (cachedLo == (int)off &&
+        ((int *)&pp->m_18)[1] == ((int *)&offset)[1] && off) {
         node = pp->m_20;
     } else {
     register __int64 pos = 0;

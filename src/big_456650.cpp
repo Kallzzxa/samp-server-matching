@@ -635,13 +635,31 @@ void __stdcall ProcessNetworkPacket(
      * edi=ba from use density alone without the
      * hint-driven slot/pad reshuffle.  EH scopes
      * untouched, funclets stay credited. */
-    unsigned int ba;
+    /* B20R76: declare the bf struct BEFORE ba (obj 2991 vs
+       orig 2989, +2; R73 found / R74 time hints and R75 rss
+       split all inert, register-hint axis exhausted). Orig
+       layout has bf in the 8-byte slot immediately after
+       systemAddress (buffer[esp+0x18..0x1e]+flag[0x1f],
+       frame 0x35c) and ba seated in edi from the prologue
+       (0x456681) with no home slot, while source has always
+       declared plain ba immediately before bf -- every prior
+       ba axis (B20R10F/R12/R14/R15) moved/split/unhinted ba
+       or its assignment, never bf's declaration position.
+       If plain ba claims a slot ahead of bf in slot
+       assignment, declaring bf first restores the orig
+       systemAddress->bf adjacency and targets the 2B pad
+       excess; assignments/statement order below unchanged.
+       CI size 2989/match confirms; 2991 refutes (decl order
+       inert, ba slotless already); any other size is a
+       coloring flip to revert. Semantics/EH unchanged,
+       funclets 4b0ea6/4b18db/4b1d10 untouched. */
     // Round 4: buffer+flag as one struct local. Orig packs
     // buffer[esp+0x18..0x1e]+flag[0x1f] in a single 8-byte
     // slot (frame 0x35c); separate locals gave flag 0x1a/
     // buffer 0x1c frame 0x360 (R5 2996) and buffer[8] alias
     // regressed. A struct {char[7]; bool;} forces adjacency.
     struct { char buffer[7]; bool flag; } bf;
+    unsigned int ba;
     /* B20R15: statement-order dose -- ba assignment and
      * the systemAddress stores hoisted above
      * bf.flag=false (flag is not read until the Handle

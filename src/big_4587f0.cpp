@@ -333,8 +333,37 @@ struct CSha1 {
     void Final();                              // 0x00462830
     void *GetDigest();                         // 0x00462930
     unsigned int m_4[5];
-    unsigned int m_18;
-    unsigned int m_1c;
+    /* B20R76: SHA1 bit count as one unsigned __int64
+       (obj same size 4780, first diff +0: orig prolog
+       55 8b ec 83 e4 f8 = push ebp/mov ebp,esp/and
+       esp,-8, obj starts 6a ff 64 a1 = bare SEH frame,
+       no ebp anchor, no stack alignment). Orig frame
+       is 8-aligned throughout: bs locals esp+0x178,
+       0x290, 0x3a8, 0x4c0, 0x5d8, 0x6f0, 0x808 (stride
+       0x118 for a 0x114 object), sha esp+0xa0, time
+       esp+0x28 -- every EH object 8-aligned, funclets
+       ebp-0x128..-0x7b8 stride 0x118, sha ebp-0x890.
+       A plain __int64 scalar does not force this (time
+       already is one; cf. send45 timeMs, no AND), but
+       an address-taken local struct with an __int64
+       member has alignment 8 the compiler must honour
+       by aligning the whole frame. The SHA1 count at
+       +0x18/+0x1c (zeroed as two dwords by Init
+       0x460b10) is naturally one 64-bit bit count, so
+       spelling it unsigned __int64 gives CSha1
+       alignment 8 with every member offset unchanged
+       (m_20/m_60/m_74 same; sizeof rounds 0xb4->0xb8,
+       orig sha slot esp+0xa0..0x178 has room). If CI
+       prolog gains push ebp/and esp,-8 and the bs/sha
+       funclets credit at stride 0x118, hypothesis
+       confirmed; if prolog unchanged, VC7.1 waives
+       struct alignment here too and this is inert
+       apart from the +4 sha slot. CSha1 is used only
+       by RunUpdateCycle in this TU, so no matched
+       neighbour's source or layout changes; risk is
+       frame cascade shifting the credited 0x4b0fe1
+       top-bs slot if allocation order changes. */
+    unsigned __int64 m_18;
     unsigned char m_20[0x40];
     unsigned char m_60[20];
     unsigned int m_74[16];                     // transform block

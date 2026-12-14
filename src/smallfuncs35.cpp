@@ -543,21 +543,36 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                     // kept both V58 tails apart (+3). pp
                     // select collapsed only in the old
                     // do-while / push-shared shapes.
-                    CId35 *pp;
+                    /* B20R76: asm evidence: orig jmp over an
+                       8-byte loop-align pad to the loop top,
+                       lea eax,[esp+0x18]/jmp common vs lea
+                       eax,[esp+0x1e] into the common V58/V7
+                       tail, distance jnz straight to the
+                       bottom inc. Obj is exactly 8 short
+                       (254 vs 262) = the align pad: the
+                       goto to the in-loop label breaks VC
+                       loop recognition/alignment. V7
+                       duplicated in both arms (untried in
+                       the R74 volatile-i/ii shape; +3 only
+                       in the old do-while/push-shared
+                       shapes) so suffix-merge leaves the
+                       lea arms, no goto, loop recognized.
+                       Confirm: obj 262 with pad; refute:
+                       still 254 (pad not the deficit) or
+                       265 (tails fail to merge, R19R9). */
                     if (check) {
-                        if (Method00493CF0(p->Method00465D60(
+                        if (!Method00493CF0(p->Method00465D60(
                                 idd, i))) { // R74: push [i slot]
-                            goto next493d40;
+                            m_40->V7(aa, 1, 7, 1,
+                                     *m_40->V58(&pids[0], ii),
+                                     0);
                         }
-                        pp = &pids[0];
                     } else {
-                        pp = &pids[1];
+                        m_40->V7(aa, 1, 7, 1,
+                                 *m_40->V58(&pids[1], ii), 0);
                     }
-                    m_40->V7(aa, 1, 7, 1,
-                             *m_40->V58(pp, ii), 0); // R74
                   }
                 }
-            next493d40:
                 if (++i > highest) { // R74: bottom slot inc
                     break;
                 }
@@ -828,7 +843,21 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        inside if(m_4). A gm whose scope spans the guard
        may shrink-wrap its ebp save to player-block
        entry while assignment remains in if(m_4). */
-    CGameMode35 *gm;
+    /* B20R76: asm evidence: orig push ebp at +0x91 as
+       first insn of the player block, before lea
+       edx,[esp+0x14] buf arg; obj same size, first diff
+       +0x91 lea edx,[esp+0x10] scheduled ahead of the
+       ebp save. Plain gm before the guard (R75) and
+       register gm at block entry (R72) both left the
+       save sunk past the lea; register gm declared
+       before the state guard is the untried pairing:
+       the register claimant spanning the guard may
+       raise the shrink-wrapped save's scheduling
+       priority ahead of the buf lea, while the ebp
+       load stays inside if(m_4) after the call.
+       Confirm: push ebp at +0x91, full match;
+       refute: identical first diff (scheduling inert). */
+    register CGameMode35 *gm;
     /* B20R54: asm evidence: orig lea ecx,[esp+0x24] (&bs)
        before jnz state, ecx reused as ReadBits this on
        fallthrough and dtor this on jnz edge (jnz target
@@ -1248,7 +1277,23 @@ void Func00497890(CArg00497890 *arg)
        must materialize in eax (add eax,8) for the
        ctor's o parameter, while member-wise copy
        keeps the R37 claimant order. */
-    CId00497890 pid = *(CId00497890 *)&arg->m_8;
+    /* B20R76: asm evidence: orig mov eax,arg/push ebx/
+       push esi/add eax,8/push edi/mov edi,[eax] lo/mov
+       bx,[eax+4] hi before bs ctor, esi=pool after ctor;
+       obj 270 vs orig 273 = exactly the folded add
+       eax,8 (user copy ctor R75 kept lo=edi/hi=bx/
+       pool=esi). Src-pointer copy (R46) did materialize
+       add eax,8 but lo took esi with pool bound after
+       bs; pool reference bound before pid (R72, current
+       shape) seats esi first. Combine: named src
+       pointer between pool binding and pid copy, so
+       &arg->m_8 is a value in eax (add eax,8) feeding
+       the copy ctor, claimant order pool/src/pid.
+       Confirm: obj 273 with add eax,8 before the pair
+       loads. Refute: src claims a callee-saved register
+       or the add folds again (270). */
+    CId00497890 *src = (CId00497890 *)&arg->m_8;
+    CId00497890 pid = *src;
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2146,7 +2191,23 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        folded further (obj 233). Tmp as distinct CBig type
        with for-loop natural quot=&m_0[i] below changes
        strength-reduction base choice to the edi diff. */
-    CBig0049B4C0 tmp;
+    /* B20R76: asm evidence: orig loop entry mov
+       edi,edx(this)/lea eax,[esp+0x10](&tmp)/sub
+       edi,eax byte-diff in edi, per iter tmp load
+       [esp+esi*4+0x14], lea edx,[edi+esi*4], lea
+       eax,[esp+edx+0x14] quot anchored at tmp base;
+       obj 233 vs orig 243. Same-type tmp (R39/R42/R45)
+       was only ever filled by memcpy, and struct
+       assignment tmp=*this (R51, plain &m_0[i] quot,
+       obj 235) only with the distinct CBig type; the
+       R75 inline-diff quot spelling regressed to 233.
+       Combine same-type tmp with struct assignment
+       below and plain &m_0[i] quot: tmp as a copy of
+       *this of the same class is the form whose IV
+       optimization anchors quot at the tmp base via
+       the edi diff. Confirm: obj 243, diff computed
+       at loop entry. Refute: still folded (235). */
+    CUnk0049B4C0 tmp;
     register int i;
     if (divisor == 0) {
         if (rem) {
@@ -2172,7 +2233,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        esi=this/edi=&tmp) makes tmp a copy of *this
        for IV optimization, plain &m_0[i] quot against
        tmp.m_0[i] load forms the edi diff. */
-    tmp = *(CBig0049B4C0 *)this;
+    tmp = *this; // B20R76: same-type copy, see decl
     memset(m_0, 0, 400);
     carry = 0;
     {
@@ -2316,8 +2377,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                untried spelling: LICM hoists the scaled
                diff to edi, quot anchored at tmp base. */
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &tmp.m_0[i] + (m_0 - tmp.m_0),
-                           &carry);
+                           &m_0[i], &carry); // B20R76
         }
     }
     if (rem) {
@@ -2528,7 +2588,18 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        (R5 predates it): IsZero's for-scan is orig's
        scan verbatim and the condition form changes
        loop-top pad generation. */
-    do {
+    /* B20R76: asm evidence: orig lea ecx,[ecx] pad before
+       loop top 0x620, bottom scan jnz straight back to
+       loop top, lea ebx,[ebx] pad before scan 0x670.
+       do-while(!IsZero()) (R75) regressed obj 201->185
+       vs orig 202: condition form folded/rotated the
+       scan. while(1) with the IsZero break at the bottom
+       is untried in the current it-slot/dataFrom shape
+       (B19R8 predates it); entry-jump loop form changes
+       loop-top pad generation while the inlined scan
+       keeps orig jnz-to-top shape. Confirm: obj back to
+       201/202; refute: stays ~185. */
+    while (1) {
         tmp->Method0049B4C0(base, &rem);
         int ch = rem < 10 ? rem + '0' : rem + 0x37;
         // Orig evaluates data() twice (eax and ecx, cap CSE'd)
@@ -2644,7 +2715,10 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         // for-loop (R4-R11) stayed -19 in every
         // erase/pos route pairing. Explicit scan may
         // restore both align pads and the scan shape.
-    } while (!tmp->IsZero()); // R75: see loop-top note
+        if (tmp->IsZero()) { // B20R76: bottom break, see above
+            break;
+        }
+    }
 }
 // part35c: samp-server 0x0049b860, 0x0049d770, 0x0049dbb0 and the
 // outlined __finally funclets at 0x0049f2ff..0x0049fc91.
@@ -2689,15 +2763,28 @@ struct CStr0049B860 {
     // around the return-slot Assign construction, s
     // freed inline. A nothrow return ctor should drop
     // one 8-byte state-reset store.
-    __forceinline CStr0049B860() throw() { // B20R2: throw() restored, see below
-        // B19R3: zero through a temp (orig xor ebx,ebx
-        // once, ebx stored to EH state/size/buf in both
-        // inits across the fill call); literal 0 stores
-        // emitted imm32 stores, +8.
+    /* B20R76: asm evidence: orig xor ebx,ebx once, ebx
+       stored to EH state, s size/buf before the fill
+       call and to return-slot size/buf after it, push
+       ebx as Assign pos; obj 156 vs orig 140 with plain
+       return s (R75), 144 with copy-ctor temporary
+       (R53-R74, mov imm instead of push ebx = one zero
+       store rematerialised, +4). Orig is std::string:
+       both inits are the same inlined _Tidy(). A shared
+       __forceinline Tidy() for default+copy ctor (the
+       two inits live in this function) makes the zero
+       one value spanning the fill call, claiming
+       callee-saved ebx; duplicated store blocks let VC
+       rematerialise it. Confirm: push ebx/xor ebx,ebx
+       and obj 140; refute: inert 144. */
+    __forceinline void Tidy() throw() { // B20R76
         unsigned int z = 0;
         m_cap = 15;
         m_size = z;
         m_buf[0] = (char)z;
+    }
+    __forceinline CStr0049B860() throw() { // B20R2: throw() restored, see below
+        Tidy(); // B20R76: shared _Tidy init, see above
     }
     // R4: throw() restored on the copy ctor (R3 removing
     // it cost +16: EH state stores around the inline
@@ -2710,10 +2797,7 @@ struct CStr0049B860 {
            instead of push ebx. Default/pointer ctors use
            z temp for the ebx zero, copy ctor (which builds
            return slot) still uses literals; mirror z form. */
-        unsigned int z = 0;
-        m_cap = 15;
-        m_size = z;
-        m_buf[0] = (char)z;
+        Tidy(); // B20R76: shared _Tidy init, see above
         Assign(other, 0, (unsigned int)-1);
     }
     // R8: assign-ctor form for the return temporary (orig
@@ -2969,7 +3053,10 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
        automatic s/direct &s/current throw() settings
        (copy ctor throw(), dtor/pointer ctor no throw,
        Assign throw()) untried. */
-    return s; // R75: copy ctor inline, see note above
+    // B20R76: copy-ctor temporary (144 baseline R53-R74;
+    // plain return s R75 regressed to 156) paired with
+    // the shared Tidy() zero above.
+    return CStr0049B860(s);
 }
 
 // ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----
@@ -3132,8 +3219,21 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        ref (R73) obj second push still not esi. Self
        reference declared first (longest live range,
        esi claimant), idx initialized through it. */
+    /* B20R76: asm evidence: orig push ebx/push esi/mov
+       esi,ecx/mov ebx,[esi+0xc1] (ebx=idx, esi=this,
+       ebp=element, edi=name); obj +0x1 8b vs orig 56:
+       push ebx/mov ebx,ecx/push ebp/mov ebp,[ebx+0xc1]
+       (this took ebx, idx ebp) in both decl orders
+       (R73 idx-first, R74 self-first, R75 e-pointer).
+       Register idx declared and loaded before the self
+       reference raises idx claimant priority above this
+       (register e jumped the queue in B20R35; register
+       idx was tried only with a self pointer local,
+       never with the reference form + e-pointer tail).
+       Confirm: prefix 53 56 8b f1 8b 9e; refute: idx
+       still ebp / prologue unchanged. */
+    register int idx = m_c1; // B20R76
     CUnk0049D770 &self = *this;
-    int idx = self.m_c1;
     if (idx >= 0x10) {
         return;
     }

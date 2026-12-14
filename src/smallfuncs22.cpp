@@ -1724,9 +1724,29 @@ void CUnk00487730::Wrap()
            (coloring y=eax/z=ecx/x=edx) should pin the
            full z/x/y load sequence; all-volatile was
            only tried on old decl-order bases B19R2. */
-        (z = *(volatile int *)&m_2ff3.m_8,
-         x = *(volatile int *)&m_2ff3.m_0,
-         y = *(volatile int *)&m_2ff3.m_4);
+        /* B20R76: plain loads with the first z store
+           interleaved between the z load and the x/y
+           loads (orig loads 2ffb/2ff3/2ff7 into
+           ECX/EDX/EAX in that order, z pair, push
+           0/mov ecx,esi, x/y dest-grouped; all-volatile
+           comma chain R75 rotated coloring to
+           z=eax/x=ecx/y=edx and stored x first at
+           +0x4a/+0x50/+0x56/+0x5d, exact size, while
+           plain comma chain B20R72 kept coloring
+           y=eax/z=ecx/x=edx but swapped the fb/f3 load
+           order).  Dropping volatile restores the
+           B20R72 coloring; sequencing m_84.m_8=z
+           immediately after the z load pins that load
+           first (its use follows at once), and the
+           independent x/y loads should hoist above
+           that store into edx/eax, with the second
+           z store below completing the orig z pair.
+           Confirm: fb/f3/f7 loads in orig order at
+           +0x49..+0x5a; refute: store stays second. */
+        z = m_2ff3.m_8;
+        m_84.m_8 = z;
+        x = m_2ff3.m_0;
+        y = m_2ff3.m_4;
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -1740,8 +1760,7 @@ void CUnk00487730::Wrap()
         // register) and force both stores ahead of
         // the push 0, leaving edx/eax for x/y).
         /* B20R30: z pair as separate stores, plain call, reference locals kept (obj 180 vs orig 166, +0xd orig 93 obj a1; the reference locals B20R15 were layered on the comma-arg z stores B20R14 and the pair ballooned +14 over the prior exact-size shapes). Reference locals alone, with the z stores sequenced ahead of a plain Method00484290(0), are untried: dropping the comma/assignment arg expression removes the extra materialisation while the reference claimants still defer z/x/y loads to first store use, z first, seating z=ecx/x=edx/y=eax and restoring 166. */
-        m_84.m_8 = z;
-        m_2cfd.m_8 = z;
+        m_2cfd.m_8 = z; /* B20R76: second z store, first above */
         /* B20R52: Method00484290(0) resequenced to its
            orig call point after m_3022/m_2cf9 below
            (orig loads z/x/y into ECX/EDX/EAX, z pair,
@@ -2204,7 +2223,23 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
        A register claimant born at the assignment in the
        arg should pin pid's load/push ahead of mov
        ecx,this at both sites. */
-    register unsigned short pid; // R33: assigned in the call below
+    /* B20R76: dead register pid declaration removed;
+       short-lived decl-init pid locals at the two
+       notify sites below instead (orig xor ecx/mov
+       cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94
+       and movzx eax,pid/push eax/mov ecx,ebx/push
+       edi at +0xd1; obj pushes ebx/edi ahead of
+       mov ecx at both sites, exact size, on the
+       register-id R75 + volatile-ref getter base).
+       A named pid born in a sequenced decl-init
+       immediately before each call, dying at that
+       call, is a claimant whose load/push must
+       materialise ahead of the this setup; decl-init
+       from the getter/field on this base is untried
+       (assignment-before-call B20R40 and register
+       pid forms predated register id + getter).
+       Confirm: push ecx/eax ahead of mov ecx,this;
+       refute: push order unchanged or frame slot. */
     // B20R12: direct dummy calls, swapped-param
     // helpers dropped at both sites (orig push pid /
     // mov ecx,pool / push id at +0x94, push pid / mov
@@ -2408,7 +2443,10 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
        inert pre-getter and may now block the getter
        deref from pinning push ecx ahead of mov
        ecx,pool). Site 2 comma unchanged. */
-    pool.Method00467860U(id, PidRef00483AA0());
+    {
+        unsigned short pid = PidRef00483AA0();
+        pool.Method00467860U(id, pid);
+    }
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2511,8 +2549,11 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            forces a stack home since esi/edi/ebp/ebx
            are taken; reloading the field as orig
            lets pid die at site 1 and drops the frame. */
-        (*subA, *subA).Method0046ECA0U((unsigned short)uid,
-                              m_2d53); /* B20R49: comma callee, as site 1 */
+        {
+            unsigned short pid = m_2d53; /* B20R76: as site 1 */
+            (*subA, *subA).Method0046ECA0U((unsigned short)uid,
+                                  pid); /* B20R49: comma callee */
+        }
     }
 }
 
@@ -4226,6 +4267,24 @@ CUnk00487E90::AddAt00487E90(
        extra prologue push/pop byte. */
     /* R75: no named buf/idx/elem locals (orig 208, obj 209, id=ebp/elem=esi/idx=edi vs orig id=esi, widened-id temp=ebp, s/buf=edi, elem CSE temp=ecx, ebp/edi shrink-wrapped past scan; named elem reference is a callee-saved claimant stealing esi and forcing the rotation, register buf/idx B20R72/73 + plain s B20R74 inert). Direct m_elem[id] stores + direct calloc assignment + strcpy(m_elem[id].m_0,s) make elem/widened-id compiler temps born after the calloc, seating id=esi and sinking ebp/edi past the -1 return. */
     m_elem[id].m_0 = (char *)Helper004A1F7C(1, strlen(s) + 1);
+    /* B20R76: one late plain widened idx local born
+       after the calloc, flag store via idx below,
+       direct m_elem[id] stores kept (orig 208:
+       push ebx/esi only, ebp/edi shrink-wrapped past
+       scan, movzx ebp,si after calloc, imul
+       ecx,ebp,0x21 elem address, ebp reused for
+       [ebx+ebp*4+0x8400]=1; R75 no-named-locals
+       direct stores overshot to obj 206 vs 208,
+       i.e. the ebp push/pop pair vanished with the
+       widened-id claimant).  A single plain idx
+       born at the movzx point should restore
+       exactly that pair (+2) and CSE into the elem
+       offset, without the elem-reference/buf
+       claimants that stole esi in pre-R75 shapes;
+       named idx was only tried with those claimants
+       present.  Confirm: 208 with ebp past scan;
+       refute: stays 206 or ebp returns to +0x1. */
+    int idx = id;
     /* B20R53: plain idx declared at its assignment after the calloc, predeclared register idx dropped (orig push ebx/esi only, ebp/edi pushed after scan/early-return, movzx ebp,si only after calloc; obj 211 vs 208 pushes ebp at +0x1, const-ref id B20R52 inert). The register claimant declared at helper entry is born before the scan in the inlined body and pulls push ebp into the prologue; a plain local born at the movzx point should shrink-wrap ebp/edi past the -1 return. */
     /* B20R73: register idx born after the calloc, on
        the register-s/register-buf/by-value-id base
@@ -4362,7 +4421,7 @@ CUnk00487E90::AddAt00487E90(
     m_elem[id].m_19 = -1;
     m_elem[id].m_1d = f;
     m_elem[id].m_1f = g;
-    m_8400[id] = 1; /* B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
+    m_8400[idx] = 1; /* B20R76: via late idx above; B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
     Method00487CE0(id); // B20R39: member
     /* B20R37: no return value, Wrap returns id. */
 }

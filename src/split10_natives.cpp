@@ -347,7 +347,25 @@ int Func00471C40(void * const amx, int *params)
     /* B20R29: lg via a derived struct (obj 129 vs orig 130, -1 = orig push ecx len slot; plain/volatile/array/SLen/functor/named-ctor-object len homes B19R10-B20R28 all slot-shared dead amx [ebp+8]). Inheritance layout never tried: lg is now a derived-class object whose ctor chain (derived + base SLenGet) is sequenced at the first declaration, and len binds to the inherited member lg.l at offset 0, so accesses encode identically. The base-subobject construction node may make VC7.1 home lg in its own [ebp-4] frame slot (push ecx at entry, lea eax,[ebp-4] for &len) instead of reusing the dead amx parameter slot, exactly +1 -> 130. Empty ctors emit no store; body/temps/tail unchanged, twin untouched. */
     struct SOuter00471C40 : SLenGet00471C40 { SOuter00471C40() {} };
     char *str;
-    int len;
+    /* B20R76: register len (R75 const-amx + exact twin
+       shape still zero-gain; every prior len home --
+       plain/volatile/array/ctor/functor/derived/block-
+       scope -- slot-shared the dead amx slot [ebp+8],
+       dropping orig push ecx len slot at +0x3, lea
+       eax,[ebp-4] for &len, mov eax,[ebp-4] reload and
+       the lea esp,[ebp-0x10]/mov esp,ebp epilogue).
+       A register-hinted local whose address is taken
+       for Helper004031D0 must be homed in memory, but
+       the hint marks it as an enregistered candidate
+       with its own frame slot in VC7.1's allocator,
+       unlike a plain address-taken local that coalesces
+       into a dead parameter slot; register len was
+       never tried in any prior shape.  If CI gains
+       push ecx at +0x3 / size 130, confirmed; if inert
+       at the R75 size, the hint is ignored for
+       address-taken locals and refuted.  Body, temps,
+       cptr, tail and twin 0x004774c0 unchanged. */
+    register int len;
     void *a = amx;
     register int *p = params;
     int addr = p[2];

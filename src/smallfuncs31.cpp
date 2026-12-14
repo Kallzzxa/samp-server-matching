@@ -1026,7 +1026,24 @@ struct CQueue0045D840 {
 
 struct CUnk0045D840 {
     char _pad[0x10];
-    char m_10[1];
+    /* B20R76: root is an embedded element member, not
+       a char array (obj 246 vs orig 251). Orig root
+       push destroys the self register in place: mov
+       esi,ecx / mov [esp+0x10],esi stack home / call
+       q ctor / add esi,0x10 / push esi, esi then
+       reused for e and Release ecx reloaded from the
+       stack slot, with ebx=head/pp, ebp=cap, edi=i.
+       The (char *)self + 0x10 cast form lets VC7.1
+       lea the root address into a scratch register
+       and keep self register-resident, merging
+       head/pp out of ebx and dropping the stack home.
+       An embedded CElem member pushed by address
+       (&self->m_10, cf. upstream q.Push(&root)) is
+       the plausible original shape and should force
+       the in-place add + stack home + ebx seat.
+       Layout/mangling unchanged; CElem size 0xd4 at
+       +0x10. Semantics identical. */
+    CElem0045D840 m_10;
     void Method0045C910(CElem0045D840 *e);
     void Wrap();
 };
@@ -1253,7 +1270,7 @@ void CUnk0045D840::Wrap()
        home before q ctor, Release ecx reloaded
        from that slot). */
     CUnk0045D840 *self = this;
-    q.Method0044E2A0((char *)self + 0x10);
+    q.Method0044E2A0(&self->m_10); /* B20R76: see m_10 note */
     /* B20R37: upstream while(q.Size())/e=q.Pop() loop
        in the current claimant context (obj 249 vs
        orig 251, missing push/pop ebx; fused manual
@@ -2169,7 +2186,22 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        jl back exactly. outLen local
        restored per R52 regression. Semantics
        identical. */
-    register CUnk00463C60 *self = this;
+    /* B20R76: register self alias dropped, implicit
+       this in the loop call (obj 255 vs orig 254,
+       prefix +0x5 orig push esi, obj mov -- a load
+       hoists between the entry pushes). B20R54's
+       stated intent was implicit this, but the alias
+       survived in the body: a register self born at
+       entry is a fourth claimant known up front, so
+       the allocator materialises this/src before
+       push esi/edi. Orig seats all four pushes
+       first, then mov edi,src / xor esi,esi / cmp
+       edi,esi / mov ebx,ecx -- this is only needed
+       for the Method004639C0 loop calls and ebx is
+       reused for dst after the loop, so implicit
+       this should be born at that same late point
+       and the pushes should seat first (-1 hoist).
+       Semantics identical. */
     CLocal00463B50 ctx;
     register int i = 0;
     /* B20R56: volatile hdr, memory-homed (obj 248 vs
@@ -2218,7 +2250,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     if (src && len >= 8 && len % 8 == 0) {
     if (len > i) {
         do {
-            self->Method004639C0(src + i, src + i + 4);
+            Method004639C0(src + i, src + i + 4); /* B20R76 */
             i += 8;
         } while (i < len);
     }

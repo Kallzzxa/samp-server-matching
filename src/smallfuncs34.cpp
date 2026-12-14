@@ -848,10 +848,24 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        its own load order/seating). b partial first, then
        t, then b+=t after c load mirrors orig ecx/eax/ebp
        chain; a/b frame slots unchanged, t register-only. */
+    /* B20R76: c load split from its add (orig
+       ecx=prices[(p1^0x7f0)>>4] / eax=prices[(p0^0x7f0)>>4]
+       / ebp=prices[p1>>4] / add ecx,eax / add ebp,eax /
+       store b; R75 fused c=load+t before b+=t, obj
+       263 vs orig 261, first diff the +0x56 jnc
+       displacement a5 vs orig a3, i.e. +2 between the
+       loop-1 test and the exit).  Three plain loads
+       first, then b+=t, then c+=t mirrors the orig
+       ecx/eax/ebp chain statement for statement and
+       should drop the extra copy/scheduling bytes
+       R75 introduced, back to 261 with the orig
+       prologue order.  Same values; a/b frame slots
+       and matched caller Func0048C430 unchanged. */
     b = prices[(p1 ^ 0x7f0) >> 4];
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
-    unsigned int c = prices[p1 >> 4] + t;
+    unsigned int c = prices[p1 >> 4];
     b += t;
+    c += t;
     unsigned int i;
     for (i = 0; i < 8; i++) {
         if (i >= num) {
@@ -1334,9 +1348,21 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
                 unsigned int m_54c;
                 unsigned int m_550;
             };
-            oldNext = next;
+            /* B20R76: tail base computed from next before
+               oldNext is bound (orig lea eax,[edx+edx*2]/shl
+               eax,4 tail base first, only then mov edi,edx
+               oldNext/test edi,edi, then indexed loads/stores
+               via eax+ecx; obj 206 vs orig 209, opt restore
+               B20R73/dead nn drop R75 left -3). Binding
+               oldNext first in every clean form lets VC7.1
+               CSE the edi copy into the base computation and
+               drop the separate lea/shl or align nop; orig
+               statement order keeps both live ranges distinct,
+               expected +3 (lea/shl + nop align) to 209.
+               Same loads/stores/order of values. */
             COptTail34 *tail = /* B20R52: plain tail, register hint dropped (orig tail base in caller-saved eax: lea eax,[edx+edx*2]/shl 4, edx=[eax+ecx+0x54c], ebp=[eax+ecx+0x550], stores via eax+ecx, push ebx,ebp,esi first; obj 210 vs orig 209 opening lea vs push ebx, plain opt B20R51 inert, tail struct view B20R50 overshot 208->210). Register tail claim materialises the base early in a callee-saved home; plain tail mirrors orig transient eax base (as plain opt now does for entry), expected push-first prologue and -1 to 209. Same loads/stores/order. */
-                (COptTail34 *)EP(e, oldNext * 0x30);
+                (COptTail34 *)EP(e, next * 0x30);
+            oldNext = next;
             /* B20R57: tail loads direct into next/nextBack with savedBack temp, nn/nnBack claimants dropped (orig tail mov edx,[eax+ecx+0x54c] nn straight into next=edx, mov ebx,ebp saving old nextBack, mov ebp,[eax+ecx+0x550] nnBack straight into nextBack=ebp, stores index then ebx; obj 210 vs orig 209 opening lea vs push ebx, opt-drop B20R56/plain cur/nxt/tail B20R52-B20R54 inert). Register nn/nnBack (B20R46) are extra claimants orig never has, materialising the entry lea before pushes; direct assignment plus the ebx savedBack temp mirrors orig tail exactly, expected push-first prologue -1 to 209. Same loads/stores/order. */
             next = tail->m_54c;
             {
@@ -1835,10 +1861,26 @@ static __forceinline float Sq0048F000(register float v)
    tie each volatile slot read to its use inside the
    helper, expected to keep the paired loads late.
    Same values/order/stores, signature unchanged. */
-static __forceinline void Tail0048F000(float yz, float wx,
+/* B20R76: yz/wx products computed inside the tail
+   helper (orig fstp st0 at +0xa0, fld y/fmul z, fld w/
+   fmul x, fld st0 wx dup/fadd st2/fadd st0,st0, only
+   then paired mov ecx,[esp+0x30]/mov edx,[esp+0x28];
+   obj same size hoists mov eax,[esp+0x30] into the
+   +0xa0 fstp slot, helper+ref+s21-first R73-R75 inert).
+   With yz/wx const locals in the body the volatile m21
+   read is schedulable across the whole product/sum
+   region; moving the products behind the helper
+   boundary sequences products, doubling and both
+   volatile reads as one orig-order block, expected
+   fstp at +0xa0 and paired loads late at +0xb8.
+   Same values/order/stores, signature unchanged. */
+static __forceinline void Tail0048F000(float y, float z,
+                                       float w, float x,
                                        float *volatile &m21,
                                        float *volatile &m12)
 {
+    const float yz = y * z;
+    const float wx = w * x;
     /* R75: s21 sum computed before the m21/m12 slot
        reads (orig fld st0 wx dup/fadd st2 yz/fadd
        st0,st0 doubling at +0xb2, only then paired
@@ -2122,8 +2164,7 @@ void Func0048F000(float w, float x, float y, float z,
        for the independent m21 load, pairing it late
        with m12 as orig. Same values/order/stores,
        signature/mangling unchanged. */
-    const float yz = y * z;
-    const float wx = w * x;
+    // B20R76: yz/wx now computed inside Tail0048F000.
     // B19R8: named s21 sum local computed before
     // the p21/p12 pointer locals are declared
     // (double-cast squares B19R7 fixed the square
@@ -2316,7 +2357,7 @@ void Func0048F000(float w, float x, float y, float z,
     /* B20R38: s21 store through a volatile float lvalue (orig fstp st0 at +0xa0, yz/wx, s21 doubled, only then paired mov ecx,m21/mov edx,m12 at +0xb8, fstp [ecx]; obj hoists mov eax,[m21] into the +0xa0 fstp slot). Volatile was tried on the m21/m12 parameters and tail locals, never on the store lvalue itself; a volatile store pins its address load to the store point after the doubling, while plain m12 load can still pair before it as orig. Same value/store. */
     /* B20R40: tail array dropped, stores direct through volatile m21/m12 params (orig no frame, fld/fstp only, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8 then fstp [ecx], fxch/fsub/double/fstp [edx]; volatile tail array B20R39 blew obj 205->225 with sub esp frame prefix 0x83 vs orig fld 0xd9). Direct deref of the volatile parameters in the current corrected-formula layout (s21=wx+yz doubled, s12=(yz-wx)*2) removes the stack array/frame, expected back toward 205 with late paired loads. Same stores/values. */
     /* B20R44: register p21/p12 locals declared after s21 in the current *2.0f/direct-volatile layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld st0 slot, s21 *2.0f B20R43 inert). Register tail locals were only tried with the (t)+(t) sum form (B19R11, hoist at +0xa0); claiming both pointer homes at this point, after the doubling expression, should sequence the paired loads late as orig. Same stores/values. */
-    Tail0048F000(yz, wx, m21, m12); /* B20R73: see helper note above. */
+    Tail0048F000(y, z, w, x, m21, m12); /* B20R73: see helper note above. */
     /* B20R35: s12 as (yz-wx)*2.0f, a different form
        from s21's (yz-wx)+(yz-wx) (obj 199 vs orig
        205: CSE merged s21/s12 into one computation
@@ -2488,7 +2529,21 @@ void CUnk0048F600::Method()
            the +5, expected toward 268. EH scope of
            bs unchanged, count trivial. */
         register int count; /* B20R59: register count in restored dword-x/inline-flag layout (orig push ebx before bs ctor, ebx=count loaded after Write16, test ebx,jl / cmp esi,ebx,jle loop tail, frame 0x118; obj 273 vs orig 268, register count only tried at the 273 plateau B20R43/B20R47, never in the 271 dword-x layout). Claiming ebx from decl point mirrors orig seat, expected -3 toward 268. EH scope unchanged. */ /* B20R47: register count restored with plain i (orig edi=pool/esi=i/ebx=count loaded after Write16/ebp=this, push ebx before bs ctor, frame 0x118, dtor 0x44d9b0 after rep stosd/stosw; obj 273 vs orig 268 dtor reloc late, plain i B20R46 and plain count B20R45 inert). Register count was only ever paired with register i (R9-B20R44 claimant stack); with i now plain, claiming ebx for count while pool keeps edi mirrors orig seats without the competing i claim behind the +5, expected toward 268. EH scope of bs unchanged, count trivial. */ /* B20R45: plain count, register hint dropped with register pool/struct-view layout kept (orig edi=pool across loop, esi=i, ebx=count loaded after Write16, ebp=this, frame 0x118, dtor call 0x44d9b0 after rep stosd/stosw zeroing; obj 273 vs orig 268, dtor reloc late, register pool+register count B20R44 inert). Plain count was only tried with plain pool (pre-B20R44); claiming both edi/ebx homes together is the current +5 claimant pair. Dropping count claim while pool keeps edi lets allocator seat count=ebx from its load point without competing demand, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, count trivial. */
-        unsigned int x; /* B20R59: dword x restored (orig xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx full-dword store; unsigned short x in round 58 hurt 271->273 vs orig 268, dword unsigned x B20R50 had gained 273->271). Same value, Write16 reads low 16 bits, EH scope unchanged. */ /* B20R51: signed int x in split-decl-before-bs position (orig bs ctor first, xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx dword x store, lea edx x for Write16, frame 0x118, dtor 0x44d9b0; obj 271 vs orig 268, dword unsigned x B20R50 moved 273->271). Continuing the x-width direction that gained: signed int x was only tried declared at/after bs (B18R2), never split-before-bs; signedness may change zero-extension/store scheduling toward 268. Same value (m_d5 ushort), EH scope unchanged. */ /* B20R50: dword x in the split-decl-before-bs position (orig bs ctor call first, then xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx full-dword x store interleaved in Write16 arg pushes, x slot 4 bytes below bs, lea edx x; obj 273 vs orig 268 dtor reloc late, ushort split decl B20R49 inert). Orig x is a dword local zero-extended from m_d5 (xor+mov cx, not movzx, not a word store); int x was only tried declared at/after bs (B18R2), never as unsigned int split-declared before bs. Dword x mirrors orig slot width/store shape, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, x trivial, Write16 reads same 16 bits. */ /* B20R49: x declared before bs, assigned after ctor below (orig lea ecx,[esp+0x14] bs ctor call 0x44d8a0 first, then xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx x dword store, lea edx x for Write16: x slot sits BELOW bs in orig frame; obj 273 vs orig 268 dtor reloc late, plain count+i B20R48 inert). Declaration order count/bs/x in every prior form puts x above bs; split decl before bs with assignment after the ctor mirrors orig slot order and ctor-then-load sequence, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, x trivial. */
+        /* B20R76: standalone unsigned-short x in the
+           volatile-m_d5 layout (orig xor ecx,ecx/mov cx,
+           [ebp+0xd5]/mov [esp+0x1c],ecx dword store, x
+           slot below bs, Write16 lea edx x; obj 266 vs
+           orig 268, volatile m_d5 R75 inert, plain dword
+           x folds to 2-byte-shorter movzx). Ushort x was
+           judged at the 271 plateau (hurt +2, round 58)
+           and as B19R14 address-taken form, never split-
+           declared before bs with volatile m_d5 at the
+           266 base; the address-taken ushort local is the
+           matched-natives form emitting xor/mov cx/dword
+           store, expected exactly +2 to 268. Write16
+           reads the same 16 bits via &x, EH scope of bs
+           unchanged, x trivial. */
+        unsigned short x; /* B20R59: dword x restored (orig xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx full-dword store; unsigned short x in round 58 hurt 271->273 vs orig 268, dword unsigned x B20R50 had gained 273->271). Same value, Write16 reads low 16 bits, EH scope unchanged. */ /* B20R51: signed int x in split-decl-before-bs position (orig bs ctor first, xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx dword x store, lea edx x for Write16, frame 0x118, dtor 0x44d9b0; obj 271 vs orig 268, dword unsigned x B20R50 moved 273->271). Continuing the x-width direction that gained: signed int x was only tried declared at/after bs (B18R2), never split-before-bs; signedness may change zero-extension/store scheduling toward 268. Same value (m_d5 ushort), EH scope unchanged. */ /* B20R50: dword x in the split-decl-before-bs position (orig bs ctor call first, then xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx full-dword x store interleaved in Write16 arg pushes, x slot 4 bytes below bs, lea edx x; obj 273 vs orig 268 dtor reloc late, ushort split decl B20R49 inert). Orig x is a dword local zero-extended from m_d5 (xor+mov cx, not movzx, not a word store); int x was only tried declared at/after bs (B18R2), never as unsigned int split-declared before bs. Dword x mirrors orig slot width/store shape, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, x trivial, Write16 reads same 16 bits. */ /* B20R49: x declared before bs, assigned after ctor below (orig lea ecx,[esp+0x14] bs ctor call 0x44d8a0 first, then xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx x dword store, lea edx x for Write16: x slot sits BELOW bs in orig frame; obj 273 vs orig 268 dtor reloc late, plain count+i B20R48 inert). Declaration order count/bs/x in every prior form puts x above bs; split decl before bs with assignment after the ctor mirrors orig slot order and ctor-then-load sequence, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, x trivial. */
         CBit34 bs;
         // R7: Write16U ushort local (orig xor ecx,ecx /
         // mov cx,[ebp+0xd5] / mov [x],ecx; R6 zero-int /
@@ -3052,9 +3107,28 @@ extern "C" int anchor34c(char *enc, unsigned int idx)
        convention inference).  Anchor not a matched unit;
        signature/mangling unchanged. */
     if (idx < 7) {
-        return (int)Func0048C070(
+        /* B20R76: probs used after the call, so it is
+           live across it in the anchor (orig caller
+           holds probs in callee-saved esi across both
+           0x48c070 calls and the static convention
+           seats arg1 probs in esi unsaved, symbol=ecx,
+           prices=edx; obj 63 vs orig 64, only push
+           ebx, prices=edi/bit=ecx/prob-idx=ebx, no
+           push edi/align lea).  Every prior anchor
+           shape left nothing live across the call
+           (straight-through/fastcall/named/inline/
+           conditional/else-return-idx), so the
+           inference was free to seat prices in edi.
+           A post-call probs[0] use forces the anchor
+           to keep probs in a callee-saved register
+           across the call as orig, steering arg1 to
+           esi and prices to unsaved edx, freeing edi
+           for prob/idx (+1 push edi to 64).  Anchor
+           is not a matched unit; signature/mangling
+           unchanged. */
+        return (int)(Func0048C070(
             probs, symbol,
-            (unsigned int *)(enc + 0x30d34));
+            (unsigned int *)(enc + 0x30d34)) + probs[0]);
     }
     /* B20R72: anchor else-branch returns idx, symbol
        no longer live across the call (orig push ebx/

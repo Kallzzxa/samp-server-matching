@@ -808,17 +808,20 @@ void Func0046D2A0(char **out, int *rem,
     int n = 0; /* B20R46: n plain, register hint dropped (R45 pad two-step inert, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx).  Orig n is the eax accumulator (xor eax,eax, scan inc eax/cmp eax,edx, clamp cmp eax,edx) with no callee-saved claim; register n is an untried claimant in the caller-saved queue that may be promoting p to edx ahead of prec.  Plain n should still take eax on its accumulator live range, leaving ecx for p (mov ecx,[ebx]) and edx for prec/pad. */
     if (!s)
         return;
-    /* B20R75: p local eliminated, loops use (*out)++
-       (exact 126 through R74, only p=edx/prec=ecx swapped
-       vs orig p=ecx/prec=edx; every hint/order/copy/helper
-       dose on a named p local inert). Orig p is the cached
-       *out value itself: mov ecx,[ebx] at entry, inc ecx in
-       both loops, mov [ebx],ecx final store -- no separate
-       local claimant. Spelling the loops through *out makes
-       the cached value a deref-derived temp with different
-       allocator priority than the named local, so it should
-       fall to ecx while mutated prec/pad keep edx. Same
-       values/tests/order. */
+    /* B20R76: p local restored (R75 p-elimination regressed
+       exact 126 -> obj 130, entry push edi vs orig push ebx)
+       but born through the SeatP __fastcall identity AFTER
+       the s null check, in the mutated-prec shape. SeatP
+       (R47) was only tried with a separate pad local and p
+       born at entry; late p (R74) only plain. Orig p=ecx
+       mov ecx,[ebx] through both loops + mov [ebx],ecx,
+       prec/pad=edx chain. The fastcall first-parameter seat
+       (ecx) combined with prec numbered/born before p in
+       the mutated-prec chain should seat p in ecx and leave
+       edx to prec/pad. Confirm: size back to 126 and entry
+       push ebx/mov ecx,[ebx]; refute: exact 126 with the
+       old p=edx/prec=ecx swap. Same values/tests/order. */
+    char *p = SeatP0046D2A0(*out);
     if (prec >= 0) { /* B20R72: prec param, orig test edx,edx/jl + cmp eax,edx */
         n = Scan0046D2A0(s, prec);
     } else {
@@ -851,7 +854,7 @@ void Func0046D2A0(char **out, int *rem,
     if (n != 0) {
         register int i = n;
         do
-            *(*out)++ = (char)*s++; /* B20R75: see p note above */
+            *p++ = (char)*s++; /* B20R76: see p note above */
         while (--i);
     }
     if (prec > 0) {
@@ -860,9 +863,10 @@ void Func0046D2A0(char **out, int *rem,
                 break;
             (*r)--;
             prec--;
-            *(*out)++ = ' ';
+            *p++ = ' ';
         } while (prec > 0);
     }
+    *out = p; /* B20R76: orig final mov [ebx],ecx */
 }
 
 // Func0046D320 moved to src/smallfuncs14b.cpp (batch 17 round 8
@@ -1224,8 +1228,22 @@ int Func004715D0(void *amx, int *volatile params)
        only in the old decl order). Same values/order. */
     volatile int z; /* B20R73: z volatile like x/y (R72 z-plain/x-y-volatile decl order obj104 vs orig121). Orig z traffic is a forced home store: mov edx,[edx+0x10] / mov eax,edx / push eax / mov [esp+0x14],edx dead spill to the params slot, x/y dword homes [esp+4]/[esp] with reload pushes, slot temp push/pop esi, fstp result to params slot + eax reload. Plain z folds into a direct register push and loses the spill/home bytes; volatile z declared first should claim the params-slot home and materialise the orig store sequence. Same values/order. */
     volatile int x;
-    volatile int y;
-    float fDistance = 0.0f; /* B20R41: float home restored, int home B20R40 regressed 116->114; orig fstp result to dead params slot + mov eax reload is the *(int*)&fDistance return conversion, fail tail mov eax,[esp] the zero home */
+    /* B20R76: y home doubles as the fDistance zero home
+       (obj 124 vs orig 121, frame sub esp,0xc vs orig
+       sub esp,8 at +0x2). Orig has only two frame slots:
+       x=[esp+4], y/fDistance=[esp] (mov [esp],0 before
+       the pool jz, y store overwrites it, fail tail
+       mov eax,[esp]), z spilling to the dead params
+       slot. Separate volatile z/x/y + float fDistance
+       homes force a third frame slot. Initialising y
+       to 0 and returning y on the fail path spells the
+       shared home directly and drops fDistance; the
+       zero store is the orig mov [esp],0. Confirm:
+       sub esp,8 and size toward 121; refute: frame
+       stays 0xc or the zero store duplicates. Same
+       values/order (y is 0 on every fail path). */
+    volatile int y = 0;
+    /* B20R76: fDistance local dropped, y home is the zero/fail home (see y decl). */
     /* B20R35: coord locals x/y/z DECLARED at top
        (uninitialised, assigned inside the obj branch;
        obj 115 vs orig 121, plain p B34).  Orig frame
@@ -1394,7 +1412,7 @@ int Func004715D0(void *amx, int *volatile params)
         }
       }
     }
-    return *(int *)&fDistance; /* B20R41: bit-cast return, orig fstp+mov eax reload / fail mov eax,[esp] */
+    return y; /* B20R76: fail tail mov eax,[esp], the y/zero home */
 }
 
 // 0x00472fb0 (PAWN native: player time to cells)

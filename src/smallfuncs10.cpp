@@ -971,7 +971,24 @@ void CUnk00465EA0::Wrap(int id)
                        Helper should stay seated ECX,
                        movzx idx in EAX inside member,
                        deleting mov ecx,eax (-2). */
-                    CElem00465EA0 *e = m_pp2[i];
+                    /* B20R76: register e (obj 95 vs orig 93,
+                       excess mov ecx,eax, e=EAX load home;
+                       orig ecx=m_pp2[i] overwriting dead ECX
+                       m_pp test, cmp si,0x3e8, movzx eax,si,
+                       dl=[eax+ecx+0x155], push esi, call, no
+                       mov).  Register hint was tried on pid
+                       (R74) and idx (R56) here, never on e
+                       itself under the named-e + CallIfFlag
+                       shape (R75).  E's sole use is the
+                       CallIfFlag thiscall (flag base + Helper
+                       this, both ECX); a register claim raises
+                       e's allocation priority so it takes the
+                       ECX this-seat at the load instead of the
+                       dead EAX index home, freeing EAX for
+                       movzx eax,si and deleting mov ecx,eax
+                       (-2).  Refuted if obj stays 95 (hint
+                       inert) or grows (callee-saved seat). */
+                    register CElem00465EA0 *e = m_pp2[i];
                     if (e) {
                         e->CallIfFlag(pid);
                             /* B20R53: idx full-width unsigned
@@ -1826,6 +1843,25 @@ void __stdcall Func00463F80(int id)
                    ecx,eax (+2).  void* was only tried
                    as p-reuse under dummy shapes
                    (B19R12), never here. */
+                /* B20R76: ushort fidx born BEFORE the e
+                   load, passed as the dummy's bound/flag
+                   index (obj 95 vs orig 97, e=ECX, no mov;
+                   orig eax=m_pp2[i] overwriting dead
+                   i-index, cmp bx,0x400, movzx ecx,bx,
+                   dl=[ecx+eax+0x14dd], push ebx, mov
+                   ecx,eax, call).  Every fidx dose here was
+                   born after e (R53/R56/R57, took EDX);
+                   in mirror 0x00465ea0 an idx born before
+                   the e load claimed ECX for the movzx
+                   index (B20R38/R39 analysis).  Fidx live
+                   across the e load should likewise claim
+                   ECX here, leaving e in its EAX load home
+                   and materialising mov ecx,eax (+2).
+                   Bound cmp stays cmp bx,0x400 via the
+                   ushort copy coalescing with pid's low
+                   word; Helper still receives full pid.
+                   Refuted if obj stays 95 or cmp widens. */
+                unsigned short fidx = (unsigned short)pid;
                 void *e = pool->m_pp2[idx];
                 /* R75W25: bound+flag+call via existing
                    Call00463F80(int e,int id,int id2)
@@ -1843,7 +1879,7 @@ void __stdcall Func00463F80(int id)
                    push = orig Helper push, body
                    materialises mov ecx,eax (+2). */
                 if (e) {
-                    Call00463F80((int)e, pid, pid);
+                    Call00463F80((int)e, fidx, pid);
                     /* B20R53: separate full-width flag index
                        fidx (obj 95 vs orig 97, e=ECX, no mov;
                        orig eax=m_pp2[i] overwriting dead

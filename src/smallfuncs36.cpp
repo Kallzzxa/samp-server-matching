@@ -1604,7 +1604,20 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    function; per-unit /G7 already flipped 0x40fda0
    in this project. EH shape/slots/mangling/values
    unchanged; x restored off after the function. */
-#pragma optimize("x", on)
+/* B20R76: revert the B20R75 optimize("x",on) layer.
+   CI judged it obj 456 vs orig 452 (seh-tail reloc at
+   +0x1c1 crosses the parent/tail boundary), regressing
+   the exact-size 452 form whose only diff was the
+   +0xd prolog rotation (obj mov edi,[ebp+0xc] / mov
+   esi,[ebp+8] ahead of orig mov ebx,ecx / mov
+   edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx
+   / and dword [ebp-0x48],0, asm func_004a974d.s).
+   The Pentium Pro scheduling model is therefore closed
+   for this function; x-off restores the inherited
+   scheduler environment. EH shape/slots/mangling
+   unchanged. Confirm: obj back to 452; refute: still
+   456, meaning the +4 came from elsewhere in the TU. */
+#pragma optimize("x", off)
 /* B20R51: drop __declspec(noinline) (R50 y-off inert, same
    +0xd rotation: obj mov edi,[ebp+0xc] / mov esi,[ebp+8]
    ahead of orig mov ebx,ecx / mov edi,[ebp+0xc] /
@@ -1848,8 +1861,29 @@ static void *Func004A974D(
        initializers sequenced after result=est they
        cannot hoist above the ebx claim. Param types
        unchanged, mangling/EH/values unchanged. */
-    void *pCatch = pCatchIn; /* B20R74: shadow order swapped, pCatch born first (R73 introduced shadows pExcept-first; orig homing order is mov edi,[ebp+0xc] pCatch then mov esi,[ebp+8] pExcept, after mov ebx,ecx). Declaration order seats claimants in this file's history, so birthing pCatch first mirrors orig edi-before-esi and may reseat the pair behind the ebx claim. Slots/values/mangling/EH unchanged. */
-    CExcept36 *pExcept = pExceptIn;
+    /* B20R76: register hints on the shadow locals.
+       R73/R74 plain shadows were inert at the +0xd
+       rotation (obj mov edi,[ebp+0xc] / mov esi,[ebp+8]
+       ahead of orig mov ebx,ecx / mov edi,[ebp+0xc] /
+       mov esi,[ebp+8] / mov [ebp-0x20],ebx / and dword
+       [ebp-0x48],0, asm func_004a974d.s, 452B), and
+       R75 optimize("x",on) regressed to 456 (reverted
+       above). Register hints were tried on the params
+       (B19R2/R54-R56) and on result (R47, dropped R72),
+       but never on the R73 shadow locals themselves:
+       the shadows are born after the result/flag
+       declaration initializers, so hinting them claims
+       edi/esi at their declaration point, sequenced
+       behind the ebx=result claim, instead of as
+       entry-scheduled param homes. Orig keeps pCatch
+       in edi and pExcept in esi through handler and
+       finally, i.e. exactly these register homes.
+       Slots/values/mangling/EH unchanged. Confirm:
+       452B with mov ebx,ecx first (match or diff past
+       +0xd); refute: 452B same +0xd rotation (inert)
+       or any size change (hint forced slot traffic). */
+    register void *pCatch = pCatchIn; /* B20R74: shadow order swapped, pCatch born first (R73 introduced shadows pExcept-first; orig homing order is mov edi,[ebp+0xc] pCatch then mov esi,[ebp+8] pExcept, after mov ebx,ecx). Declaration order seats claimants in this file's history, so birthing pCatch first mirrors orig edi-before-esi and may reseat the pair behind the ebx claim. Slots/values/mangling/EH unchanged. */
+    register CExcept36 *pExcept = pExceptIn;
     /* B20R44: split R43's two changes. R43 made both
        flag and the savedCatch load plain and obj went
        455 -> 449 (-6, orig 452): each plain form cost
