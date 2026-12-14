@@ -1680,16 +1680,6 @@ bool CRakPeer::RunUpdateCycle()
             if (((unsigned char)data[0]) == 0x10 && bytes == 0x35) {
                 // Security handshake: SHA1 of address + key must
                 // match, then RSA-decrypt the session key.
-                /* B20R82: cipher declared before sha -- orig low
-                   frame packs Huffman bs esp+0x178 / cipher
-                   esp+0x158 / sha esp+0xa0 (funclet ebp-0x890) /
-                   keystream esp+0x80 / decrypted esp+0x70, i.e.
-                   cipher claims its slot between Huffman bs and
-                   sha; declaring sha first (cipher nested after)
-                   puts obj sha directly under Huffman at
-                   ebp-0x870, leaving funclet 0x4b0ff7 uncredited
-                   while the 7 align(8) bs funclets credit. */
-                char cipher[32];
                 CUnk00462950 sha;
                 sha.Init();
                 sha.Update((unsigned char *)&id.m_0, 4);
@@ -1706,6 +1696,7 @@ bool CRakPeer::RunUpdateCycle()
                         goto sha_done;
                 }
                 {
+                    char cipher[32];
                     char keystream[32];
                     char decrypted[16];
                     memcpy(cipher, data + 0x15, 32);
