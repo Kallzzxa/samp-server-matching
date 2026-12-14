@@ -2267,7 +2267,7 @@ void CUnk00487A50::Wrap422(volatile float a)
             // (orig frame slots rem/y below bs, edi=t,
             // ebx=zero/rem; rem/y declared after t
             // rotated the slots, +2 inert R5/R6).
-            int &rem = zero; /* B20R72: rem as reference alias of zero (orig xor ebx,ebx zero for cmp/EH-state store, then mov ebx,edx remainder across first Write, edi=t, no ebp push/pop; obj 372 vs orig 370 +2 extra push/pop pair, plain/register rem and plain/register zero combos all kept zero and rem as separate callee-saved claimants -- aliasing rem onto zero forces one ebx claimant reused zero->remainder as orig, dropping the extra pair; zero has no source use after rem assignment, EH state store must issue from ebx before the remainder overwrite). */
+            /* B20R73: no rem local at all, zero itself reassigned the remainder below (orig xor ebx,ebx zero for cmp/EH-state store, then mov ebx,edx remainder across first Write, edi=t, no ebp push/pop; obj 372 vs orig 370 +2 extra push/pop pair, rem-as-reference-alias-of-zero B20R72 inert -- the alias still materializes zero's address as a separate claimant; writing t%60 straight into zero is one ebx claimant reused zero->remainder with no second name, dropping the extra pair; zero has no source use after the remainder assignment, EH state store must issue from ebx before the overwrite). */
             CByte422 y;
             // B19R9: volatile global store straight
             // from the member, before t (orig mov ecx,
@@ -2449,10 +2449,10 @@ void CUnk00487A50::Wrap422(volatile float a)
             // (orig ebx=zero reused for the remainder;
             // register rem plus plain zero over-pinned
             // the pair, +2 bytes).
-            rem = t % 60;
+            zero = t % 60; /* B20R73: see zero-reuse note above. */
             y.m_0 = (unsigned char)(t / 60);
             bs.Write422((char *)&y, 8, 1);
-            y.m_0 = (unsigned char)rem;
+            y.m_0 = (unsigned char)zero;
             bs.Write422((char *)&y, 8, 1);
             g422_004FC438->Send422(g422_004BEF64, &bs, m_2d53, 2);
         }
@@ -3027,10 +3027,11 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        alone materializes edx-first while m_4c/m_b7 memsets
        keep eax/ecx zero claimants) */
     memset(&m_4c, 0, 12);
+    int *p58 = (int *)&m_58; /* B20R73: m_58 stores through pointer p58 declared before z58, after the m_4c memset (orig xor edx,edx; xor eax,eax; lea ecx,[m_4c] eax stores; xor ecx,ecx; lea eax,[m_58] edx stores; lea edx,[m_b7] ecx stores; size matched, eax/edx zero claimants still swapped at +0xac after z58-after-memset B20R72 -- z58 alone outranks the memset zero for eax; a named p58 claimant born before z58 takes the lea eax seat as orig, demoting z58 to edx and leaving the m_4c memset zero in eax ahead of it; same zero stores/order). */
     register int z58 = 0; /* B20R72: z58 declared between the m_4c memset and the m_58 stores (orig xor edx,edx BEFORE xor eax,eax at +0xab/+0xac, lea ecx,[m_4c] eax stores, xor ecx,ecx, lea eax,[m_58] edx stores, lea edx,[m_b7] ecx stores; size matched but eax/edx zero claimants swapped at +0xac, z58-before-memset B20R59 seated z58 in eax as first-born zero claimant and pushed the memset zero to edx -- declaring z58 after the memset makes the m_4c memset zero first-born (eax) and z58 second-born (edx), rotating lea ecx/eax/edx to orig; same zero stores/order). */
-    *(int *)&m_58.x = z58;
-    *(int *)&m_58.y = z58;
-    *(int *)&m_58.z = z58;
+    p58[0] = z58;
+    p58[1] = z58;
+    p58[2] = z58;
     memset(m_b7, 0, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
@@ -3788,8 +3789,9 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
             p0->Method423_0046F150(m_64, tov.s);
         }
     }
+    union { int i; unsigned short s; } sv; sv.i = 0; sv.s = m_64; /* B20R73: send id through zeroed int/ushort union sv (orig xor ecx,ecx; mov cx,[m_64]; push 2; push ebp; lea edx,[bs]; push ecx at send, while both callbacks use movzx -- obj 380 vs orig 382 -2, plain m_64 arg widens via movzx ecx, 2 bytes short of orig xor/mov16; zeroing the int view then assigning the ushort view is exactly that materialization, as B20R72 wtmp in 0x485670 and B20R53 sv in 0x48a4c0, untried at this send; same value). */
     ((CNet423u *)g423_004FC438)
-        ->SendB423_00493B20(g423_sz004BF134, &bs, m_64, tov.i, 2); /* B20R47: full-width .i at send (orig push ebp). */
+        ->SendB423_00493B20(g423_sz004BF134, &bs, sv.i, tov.i, 2); /* B20R47: full-width .i at send (orig push ebp). */
 }
 
 // ---- 0x00489fc0 (attach object check + send) ----

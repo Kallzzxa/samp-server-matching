@@ -382,7 +382,27 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                the untried lever; hModule temps at
                every GPA (R41/R45/R46) and volatile
                hModule reads (R39) were old-shape. */
-            AmxLoad_t pfnAmxLoad = (AmxLoad_t)pfnGetProcAddress(pPluginData->hModule, "AmxLoad");
+            /* B20R73: explicit hModule temp for AmxLoad
+               only (R72 capture inert, first diff still
+               +0xcf: orig 16 = mov edx,[esi], obj 0e =
+               mov ecx,[esi]). Orig 0x46a69e loads hModule
+               into edx BEFORE push "AmxLoad" / push edx /
+               call edi, the same edx seat as the Supports
+               reload (0x46a649), while direct member-arg
+               reloads seat ecx (Unload, ProcessTick) or
+               eax (AmxUnload). R72's captured result local
+               dies at the member store, so VC folded it
+               back to the direct-assign ecx shape. A named
+               short-lived hModule temp born before the
+               call is a distinct live range for the reload
+               itself (not the result), mirroring orig's
+               load-before-push order; hModule temps were
+               only tried as five distinct (R41) or one
+               reused (R45/R46) temps in the old 341-345B
+               shape, never a single-site temp in the
+               current exact-size shape. R72 capture kept. */
+            HMODULE hAmxModule = pPluginData->hModule;
+            AmxLoad_t pfnAmxLoad = (AmxLoad_t)pfnGetProcAddress(hAmxModule, "AmxLoad");
             pPluginData->AmxLoad = pfnAmxLoad;
             pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {

@@ -1694,7 +1694,21 @@ void CUnk00487730::Wrap()
            single sequenced expression, so the three loads must
            materialise in z/x/y source order while decl order
            y/z/x keeps y=eax/z=ecx/x=edx coloring. */
-        (z = m_2ff3.m_8, x = m_2ff3.m_0, y = m_2ff3.m_4);
+        /* B20R73: z load volatile inside the comma
+           chain (orig loads 2ffb/2ff3/2ff7 into
+           ECX/EDX/EAX in that order; comma chain
+           B20R72 on decl y/z/x kept coloring/size but
+           still swapped the fb/f3 loads at +0x4b --
+           scheduler reorders the plain loads by
+           claimant order despite sequencing). A
+           volatile first access cannot be crossed by
+           the plain x/y loads in VC7.1 scheduling, so
+           z materialises first in ecx, x/y follow in
+           edx/eax; volatile was only tried on old
+           decl-order bases (B19R2-B19R4), never as a
+           single cast inside the comma chain. */
+        (z = *(volatile int *)&m_2ff3.m_8,
+         x = m_2ff3.m_0, y = m_2ff3.m_4);
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -1966,7 +1980,17 @@ struct CUnk00483AA0 {
        the xor/mov16 load and push ecx ahead of
        mov ecx,pool with push ebx after. Same field,
        same dummy signature; site 2 unchanged. */
-    __forceinline unsigned short &PidRef00483AA0()
+    /* B20R73: volatile reference return (orig xor
+       ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at
+       +0x94; plain reference-returning getter B20R72
+       still pushed ebx ahead of mov ecx, exact size).
+       The volatile-qualified deref is an access the
+       scheduler cannot sink past the this setup, so
+       the xor/mov16 load and push ecx pin ahead of
+       mov ecx,pool with push ebx after; volatile pid
+       was only tried as local/arg load, never in the
+       getter return type. Site 2 unchanged. */
+    __forceinline volatile unsigned short &PidRef00483AA0()
     {
         return m_2d53;
     }
@@ -4157,7 +4181,19 @@ CUnk00487E90::AddAt00487E90(
        extra prologue push/pop byte. */
     register char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
     /* B20R53: plain idx declared at its assignment after the calloc, predeclared register idx dropped (orig push ebx/esi only, ebp/edi pushed after scan/early-return, movzx ebp,si only after calloc; obj 211 vs 208 pushes ebp at +0x1, const-ref id B20R52 inert). The register claimant declared at helper entry is born before the scan in the inlined body and pulls push ebp into the prologue; a plain local born at the movzx point should shrink-wrap ebp/edi past the -1 return. */
-    int idx = id;
+    /* B20R73: register idx born after the calloc, on
+       the register-s/register-buf/by-value-id base
+       (orig push ebx/esi only, ebp/edi shrink-wrapped
+       past scan/early return, movzx ebp,si after
+       calloc; obj 209 vs orig 208, ebp at +0x1,
+       register buf B20R72 inert). Late register idx
+       was only tried single-body (B20R10) and
+       predeclared (B19R11); with buf/s now register
+       claimants born in the helper, a register idx
+       claimant born at the movzx point should seat
+       idx=ebp there and sink its push past the -1
+       return, dropping the extra byte. */
+    register int idx = id;
     // Batch 18 R9: explicit byte-offset element address
     // (orig movzx ebp,si after the calloc, mov ecx,ebp /
     // imul ecx,0x21 / add ecx,this once, ebp kept for

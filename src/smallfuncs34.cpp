@@ -528,7 +528,21 @@ static void Func0048C020(unsigned int *prices)
        in every prior form) is the new axis on top of
        the alias restore, expected edi for idx/prob
        (+1 push edi to 64), prices edx, symbol ecx. */
-    unsigned short *pr = probs;
+    /* B20R73: const pr alias (orig push ebx/xor eax,
+       eax/or ecx,0x100/push edi/lea ebx,[ebx] align,
+       esi=probs held immutable across loop, ecx=symbol,
+       edx=prices unsaved, ebx=bit-term-addend, edi=
+       idx-prob; obj 63 vs orig 64 only push ebx,
+       prices=edi/bit=ecx/prob-idx=ebx, anchor else-
+       return B20R72/plain probs B20R53/split-decl
+       B20R57 inert). Const was never tried on the pr
+       alias (plain since B20R25, register before that);
+       an immutable alias mirrors orig esi home with no
+       reassignment claimant, expected to seat prices
+       unsaved in edx and free edi for prob/idx (+1
+       push edi to 64), bit=ebx, symbol=ecx. Same
+       pointer value/order. */
+    unsigned short *const pr = probs;
     /* B20R47: two locals only, bit/prob reused for
        every stage (orig exactly two loop claimants:
        ebx=bit -> neg/sar/and term -> mov ebx,
@@ -1162,8 +1176,31 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        transiently in eax at the load points as orig, with
        cur/nxt/tail struct views retained, expected
        push-first prologue and -1 to 209. Same loads/order. */
-    unsigned int next = EU(e, index * 0x30 + 0x54c);
-    register unsigned int nextBack = EU(e, index * 0x30 + 0x550);
+    /* B20R73: opt struct-view initial loads restored
+       in the tail-direct layout (orig push ebx,ebp,esi/
+       mov esi,eax/lea eax,[esi+esi*2]/shl 4/mov edx,
+       [eax+ecx+0x54c] next/mov ebp,[eax+ecx+0x550]
+       nextBack/add eax,ecx base materialisation/push
+       edi/mov [ecx+0x18],esi/nop align loop head; obj
+       206 vs orig 209, register savedBack B20R59 inert
+       after tail-direct B20R57 overshot 210->206).
+       Indexed EU loads (B20R56) drop exactly the
+       add eax,ecx (2) + nop align (1) = 3 missing
+       bytes; a named opt element pointer with fields
+       at orig 0x54c/0x550 displacements forces the
+       held base materialisation as orig. Opt was only
+       judged with nn/nnBack tail claimants (210, lea
+       before pushes); with tail-direct/savedBack now
+       present this is the new combination, expected
+       +3 to 209 push-first. Same loads/order/values. */
+    struct COptInit34 {
+        char _pad[0x54c];
+        unsigned int m_54c;
+        unsigned int m_550;
+    };
+    COptInit34 *opt = (COptInit34 *)EP(e, index * 0x30);
+    unsigned int next = opt->m_54c;
+    register unsigned int nextBack = opt->m_550;
     EI(e, 0x18) = (int)index;
     /* B20R41: do-while(index) loop form (orig nop
        align at loop head 0x48c6c0, tail mov edi,edx
@@ -1751,6 +1788,32 @@ static __forceinline float Sq0048F000(register float v)
     return v;
 }
 
+/* B20R73: tail stores through a forceinline helper
+   (orig fstp st0 at +0xa0, fld y/fmul z=yz, fld w/
+   fmul x=wx, fld st0 wx dup/fadd st2 yz/fadd st0,st0
+   doubling at +0xb2, only then paired mov ecx,
+   [esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8,
+   fstp [ecx], fxch/fsub yz-wx/fadd st0,st0/fstp
+   [edx]; obj same size hoists the m21 load into the
+   +0xa0 fstp slot, const tail temps B20R72 inert).
+   Every in-body tail shape (plain/register/reference/
+   volatile/struct/array pointer locals, direct deref,
+   named/const/register/double-cast sums) left the
+   hoist; a helper boundary sequenced after the yz/wx
+   products, with the volatile m21/m12 slot reads
+   inside it, is the untried lever, expected to keep
+   the paired loads late at +0xb8 as orig. Same
+   values/order/stores, signature/mangling unchanged. */
+static __forceinline void Tail0048F000(float yz, float wx,
+                                       float *volatile m21,
+                                       float *volatile m12)
+{
+    float *p21 = m21;
+    float *p12 = m12;
+    *p21 = (wx + yz) + (wx + yz);
+    *p12 = (yz - wx) + (yz - wx);
+}
+
 // B19R1: register float parameters (orig fld w /
 // fld st(0) / fmulp per square; plain params +
 // const-ref helper obj fmul dword [esp+4] at +0x8,
@@ -2092,7 +2155,6 @@ void Func0048F000(float w, float x, float y, float z,
        used for s12) is one expression tree whose dup/fadd/
        fadd-doubling sequence should stay contiguous with
        paired loads late. Same value/order. */
-    const float s21 = wx + yz; /* B20R72: const, see yz/wx note above. */ /* B20R56: plain s21, register+double-cast dropped (orig fstp st0 at +0xa0, fld y/fmul z, fld w/fmul x, fld st0 wx dup/fadd st2 yz/fadd st0,st0, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8; obj 207 vs orig 205 hoisted mov eax,[esp+0x30] at +0xa0, plain s12 B20R55/s12 self-add B20R54/plain yz-wx B20R53 inert). Register s21 B20R51+double-cast B20R52 are the remaining non-orig claimants on the sum temp, leaving the fstp/dup slot schedulable for the m21 hoist and +2 bytes; plain float sum in the split sum/store layout (plain yz/wx+s12 self-add now present) mirrors orig transient x87 temp, expected -2 to 205 paired loads late. Same value/order. */
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to
@@ -2212,9 +2274,7 @@ void Func0048F000(float w, float x, float y, float z,
     /* B20R38: s21 store through a volatile float lvalue (orig fstp st0 at +0xa0, yz/wx, s21 doubled, only then paired mov ecx,m21/mov edx,m12 at +0xb8, fstp [ecx]; obj hoists mov eax,[m21] into the +0xa0 fstp slot). Volatile was tried on the m21/m12 parameters and tail locals, never on the store lvalue itself; a volatile store pins its address load to the store point after the doubling, while plain m12 load can still pair before it as orig. Same value/store. */
     /* B20R40: tail array dropped, stores direct through volatile m21/m12 params (orig no frame, fld/fstp only, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8 then fstp [ecx], fxch/fsub/double/fstp [edx]; volatile tail array B20R39 blew obj 205->225 with sub esp frame prefix 0x83 vs orig fld 0xd9). Direct deref of the volatile parameters in the current corrected-formula layout (s21=wx+yz doubled, s12=(yz-wx)*2) removes the stack array/frame, expected back toward 205 with late paired loads. Same stores/values. */
     /* B20R44: register p21/p12 locals declared after s21 in the current *2.0f/direct-volatile layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld st0 slot, s21 *2.0f B20R43 inert). Register tail locals were only tried with the (t)+(t) sum form (B19R11, hoist at +0xa0); claiming both pointer homes at this point, after the doubling expression, should sequence the paired loads late as orig. Same stores/values. */
-    float *p21 = m21; /* B20R49: plain p21/p12, register hints dropped (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into +0xb2 fld slot, plain yz/wx B20R48 inert). Register p21/p12 arrived B20R44 when yz/wx were register-claimed; with products now plain, the pointer register claims are the remaining claimants the scheduler materialises early into the dup slot. Plain locals sequenced after s21 mirror orig caller-saved ecx/edx homes with no claim, expected paired loads late at +0xb8, same size/value/order. */
-    float *p12 = m12;
-    *p21 = s21 + s21; /* B20R47: plain s21 store through register p21, volatile store lvalue dropped (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld slot, left-constant doubling B20R46 and plain s21 B20R45 inert). The volatile store lvalue (B20R38, direct-deref layout) pins the store but leaves its address load free to hoist into the dup slot; a plain store through the register p21/p12 pair declared after s21 ties both loads to the store sequence as orig, expected paired loads late at +0xb8, same size/value. */
+    Tail0048F000(yz, wx, m21, m12); /* B20R73: see helper note above. */
     /* B20R35: s12 as (yz-wx)*2.0f, a different form
        from s21's (yz-wx)+(yz-wx) (obj 199 vs orig
        205: CSE merged s21/s12 into one computation
@@ -2241,8 +2301,6 @@ void Func0048F000(float w, float x, float y, float z,
        form differs from s21's (t)+(t) so no CSE
        merge; true orig formulas restore the
        fld-dup/fadd and fxch/fsub shapes, +2 to 205. */
-    const float s12 /* B20R72: const, see yz/wx note above. */ /* B20R55: plain s12, register hint dropped (orig fstp st0 at +0xa0, yz/wx, fld st0/fadd st2/fadd st0,st0, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8, fstp [ecx], fxch/fsub/fadd st0,st0/fstp [edx]; obj 207 vs orig 205 hoisted mov eax,[esp+0x30] at +0xa0, s12 self-add B20R54/plain yz-wx B20R53 inert). Register s12 claim (retained through self-add change) gives scheduler an x87 live range to materialise around, freeing eax slot for m21 hoist; plain s12 mirrors orig transient fxch/fsub temp after m21 store, expected -2 to 205 paired loads late. Same value/order. */ = (yz - wx) + (yz - wx); /* B20R54: s12 self-add doubling (orig fxch/fsub st0,st1 yz-wx/fadd st0,st0/fstp [edx] at +0xc2, no constant multiply anywhere in tail; obj 207 vs orig 205, hoisted mov eax,[esp+0x30] at +0xa0 vs orig fstp st0, plain yz/wx B20R53/double-cast s21 B20R52 inert). The *2.0f tree (since B20R37, when s21 was one-expression) is the only non-orig doubling form left; self-add mirrors orig fadd st0,st0 exactly and s21 is now split sum/store so no CSE merge, expected -2 to 205. Same value/order. */
-    *p12 = s12; /* B20R44: store through register p12 declared with p21 above, orig edx=m12 paired load at +0xb8 held across fxch/fsub/doubling to fstp [edx] */
 }
 
 // ---- SA-MP member with EH frame ----

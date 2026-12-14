@@ -19,6 +19,33 @@ struct CBitW51 {
     {
         Method0044DF40((char *)&var, sizeof(T) * 8, 1);
     }
+    /* B20R73: explicit __forceinline Write16/Write8
+       parameter homes for Func0047B180 only (twin of
+       matched 47b650/47b730 R59/R71 and 485db0 R72;
+       obj pool regalloc still swapped at +0x1b/+0x24,
+       orig mov ecx,[eax+8]/test ecx,ecx vs obj
+       mov edx,[eax+8]/test edx,edx, after every pool/
+       guard/id-local dose R20-R72). Orig writes:
+       xor edx/mov dx,[esi+8]/push 1/16/lea eax,bs-4/
+       push eax/lea ecx,bs/mov [bs-4],edx, then
+       mov cl,[esi+0xc]/push 1/8/lea edx,bs-8/
+       mov [bs-8],cl/push edx/lea ecx,bs -- two by-value
+       parameter homes bs-4/bs-8, exactly the twin
+       shape. This function alone still routed them
+       through the generic non-forceinline Write<T>
+       template above; distinct forceinline member
+       helpers change the inlined claimant set the
+       global allocator colors (pool ecx/edx included)
+       without touching matched siblings, which keep
+       the template. Same values/order/bits. */
+    __forceinline void Write16(unsigned short v)
+    {
+        Method0044DF40((char *)&v, 16, 1);
+    }
+    __forceinline void Write8(unsigned char v)
+    {
+        Method0044DF40((char *)&v, 8, 1);
+    }
 };
 
 struct CVecW51 {
@@ -783,8 +810,8 @@ int Func0047B180(void *amx, int *params)
            store/byte-extract, targeting the remaining
            +4.  params is unchanged, values identical. */
         CBitW51 bs;
-        bs.Method0044DF40((unsigned short)params[2]);
-        bs.Method0044DF40((unsigned char)params[3]);
+        bs.Write16((unsigned short)params[2]);  /* B20R73 */
+        bs.Write8((unsigned char)params[3]);    /* B20R73 */
         register int vehicleid =
             (unsigned short)params[2];
         CNetW51 *net = g_004FC438;

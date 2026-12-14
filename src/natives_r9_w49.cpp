@@ -6,6 +6,12 @@
 // Placeholder names encode addresses. Static analysis only.
 
 extern int Helper00403100(void *amx, int addr, int *out); // amx_GetAddr
+extern int Helper00403100(void *amx, int addr, int **out);
+/* B20R73: reverse-order GetAddr wrapper (see twins). */
+static __forceinline void GetAddrW49(int **out, int addr, void *amx)
+{
+    Helper00403100(amx, addr, out);
+}
 extern int Helper00403250(int *cell, char *buf, int pack, int a, int size);
 
 struct CBitW49 {
@@ -23,6 +29,11 @@ struct CBitW49 {
     __forceinline void WriteW49(unsigned short v)
     {
         Method0044DF40((char *)&v, 16, 1);
+    }
+    /* B20R73: Write8 parameter home (see 47a120). */
+    __forceinline void Write8W49(unsigned char v)
+    {
+        Method0044DF40((char *)&v, 8, 1);
     }
 };
 
@@ -292,7 +303,19 @@ int Func00479F10(void *amx, int *params)
            wrapper (addr, amx, out) so the inlined
            parameter claimants keep ecx/edx preference
            and &dest lea takes eax. Semantics same. */
-        Helper00403100(amx, params[2], &dest);
+        /* B20R73: asm evidence: orig ecx=[edi+8] addr,
+           edx=amx, lea eax=&dest, push eax/ecx/edx;
+           obj rotated edx/eax/ecx (R21-R72 inert,
+           incl. cdecl wrapper in orig load order
+           addr/amx/out R56 and __fastcall R59).
+           Orig seats map to claimant creation in
+           exact reverse argument order (&dest first
+           -> eax, addr -> ecx, amx -> edx, the
+           allocator preference order), so the
+           wrapper parameters are (out, addr, amx):
+           reverse of the call, untried (R56 was
+           load order). Semantics identical. */
+        GetAddrW49(&dest, params[2], amx);
         Helper00403250(dest, elem->m_d, 0, 0, params[3]);
         return 1;
     }
@@ -474,7 +497,15 @@ int Func00479F70(void *amx, int *params)
            forceinline __fastcall wrapper (addr, amx,
            out) so inlined parameters keep ecx/edx
            preference, &dest lea eax. Semantics same. */
-        Helper00403100(amx, params[2], &dest);
+        /* B20R73: exact twin of Func00479F10: orig
+           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
+           push eax/ecx/edx, name add esi,0x112 at
+           push; obj rotated edx/eax/ecx (R21-R72
+           inert). Same reverse-argument-order
+           wrapper (out, addr, amx) so claimant
+           creation seats &dest eax, addr ecx, amx
+           edx as orig. Semantics identical. */
+        GetAddrW49(&dest, params[2], amx);
         Helper00403250(dest, elem->m_112, 0, 0, params[3]);
         return 1;
     }
@@ -634,10 +665,23 @@ int Func0047A120(void *amx, int *params)
            (xor/mov ax) whose dword store and &w lea
            are the orig temp store/lea, value in eax
            freeing ecx for the lea. Semantics same. */
-        int w = pv->id;
-        bs.Method0044DF40((char *)&w, 16, 1);
-        bs.Method0044DF40<unsigned char>(
-            (unsigned char)pv->interior),
+        /* B20R73: Write<T> parameter homes, twin of
+           matched 47b650/47b730 R59/R71 and 485db0
+           R72 (obj 261 vs orig 263: int w=pv->id is
+           movzx eax,word [esi+4], -2 vs orig xor
+           eax/mov ax,[esi+4], push 1/16, lea ecx
+           bs-4 temp, push ecx, lea ecx bs, SEH=0,
+           dword store [temp],eax; byte dl=[esi+8],
+           push 1/8, lea eax bs-8 temp, push eax,
+           lea ecx bs, byte store). By-value ushort/
+           uchar parameter homes are exactly the
+           bs-4/bs-8 slots with xor/mov ax value in
+           eax; WriteW49 alone was R50 on the pre-pv
+           skeleton, never paired with a Write8 home
+           on the pv/veh skeleton, and the comma
+           into Send is dropped as in the twins. */
+        bs.WriteW49(pv->id);
+        bs.Write8W49((unsigned char)pv->interior);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  pv->id,
                                  0xffff, 2);

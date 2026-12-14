@@ -1489,11 +1489,29 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     /* B20R43: zero stores written before m_10f. Orig xor eax/add esp,0x10 cleanup BEFORE mov [esi+0x10f],edx, then lea/push &value, zero stores m_113/m_10b/m_117. R42 named value moved diff to +0x4a: obj stores m_10f ahead of add-esp cleanup. Writing zeros first materialises xor eax early and ties cleanup ahead of the m_10f store; plain field stores can still schedule m_10f before zero stores as orig. */
     /* B20R44: m_10f written before zero stores, as orig (add esp cleanup, mov [esi+0x10f],edx, lea/push &value, m_113/m_10b/m_117 zero stores); volatile m_10f pins it after the cleanup, plain zero stores can still sink past lea/push. */
     /* B20R55: zero stores written before m_10f in current volatile set. Orig xor eax/add esp,0x10/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx/zero stores m_113,m_10b,m_117; obj m_10f store before xor through R53/R54 zero local. R43 tried this pre-volatile aa/bb/cc+m_ff/m_103/m_107 (R47-R50); now those volatile stores pin preceding order, plain zero stores can sink past volatile m_10f and lea/push while xor materialises at written point before m_10f. */
+    /* B20R73: value default-declared here, filled by field
+       assigns after m_10f. Orig xor eax/add esp,0x10 cleanup/
+       mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx &value/
+       zero stores/mov eax,[edi+0xc]/lea edx,[esp+0x14]/push
+       edx &result/mov ecx,edi/value stores/call; CI +0x4a
+       orig 83 add esp vs obj 89 store (zero/m_10f store emits
+       ahead of the strncpy cleanup through R55 zeros-before-
+       m_10f). Every ctor-init form ties value's birth to its
+       stores, so no esp-relative boundary exists between the
+       m_103 store and m_10f for the cleanup to emit at. A
+       default declaration at this point creates that boundary
+       (value slot is frame-resident from here) while the
+       volatile field assigns written after m_10f keep the
+       value stores late, after the &result push as orig;
+       named default+field-assign untried in the current
+       volatile aa/bb/cc+m_ff/m_103/m_107 set. */
+    CPair00482F40 value;
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
     node->m_10f = cc;
-    CPair00482F40 value(node, (int)m_c); /* B20R51: value constructed after m_10f */
+    value.m_0 = (int)m_c;
+    value.m_4 = node;
     // Round 4: value assigned after the zero stores and
     // passed by reference with &result as the out arg
     // (orig eax=m_c, lea/push &value, value stores right
@@ -2356,15 +2374,25 @@ void *CUnk00453A50::Wrap(int a, unsigned short b) /* B20R4: see decl */
        increment clause, reversing that order and
        seating w in AX (cmp ax,0xffff 4B) instead of
        DX (cmp dx,0xffff 5B) -- obj 102 vs 103. */
-    unsigned short w;
+    /* B20R73: param b reused as the loop w. Orig mov
+       dx,[ecx]/cmp dx,0xffff (5-byte form)/movzx edx,dx/
+       cmp edx,esi; obj 102 vs 103 through R54 plain-b
+       sequential id -- the missing byte is w seating in
+       AX (cmp ax,0xffff 4-byte form) as a fresh local.
+       b already homes in DX for the id.m_w4 store; reusing
+       the param itself as the loop variable coalesces w
+       into that DX home instead of a new AX claimant.
+       Param-reuse untried (w=b init R12 and register/
+       volatile w forms all kept a separate w local).
+       Semantics identical: b is dead after the id store. */
     do {
-        w = item->m_w0;
-        if (w == 0xffff) {
+        b = item->m_w0;
+        if (b == 0xffff) {
             break;
         }
-        if (w < best) {
+        if (b < best) {
             result = item->m_4;
-            best = w;
+            best = b;
         }
         i++;
         item++;

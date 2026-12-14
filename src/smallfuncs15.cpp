@@ -759,7 +759,7 @@ void Func0046D2A0(char **out, int *rem,
        load, no new instruction), claiming edx ahead
        of p so p falls to ecx; pad is overwritten by
        width-n before any use.  Same values/tests. */
-    char *p = SeatP0046D2A0(*out); /* B20R54: BOTH seats at once - p via fastcall SeatP (ecx) AND pad via SeatPrec (edx) below; SeatP alone R47 and SeatPrec alone R49/R52/R53 were each inert (exact126, p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] / prec=edx mov edx,[esp+0x1c]). Orig claims both caller-saved seats simultaneously, p holding ecx through copy mov [ecx],al, pad mov [ecx],0x20 and final mov [ebx],ecx while prec/pad share edx; seating only one claimant left the other free to take the first seat. Same value/order. */
+    char *p = *out; /* B20R73: plain p birth, SeatP fastcall scaffolding dropped (R72 register-prec-mutated chain still exact126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] / prec=edx mov edx,[esp+0x1c], pad coalescing edx). SeatP was added R47/R54 in the old pad-local shape and inert there; in the mutated-parameter shape its inlinee claimant is now the only extra seat claim on p and may be what keeps p in the first caller-saved seat edx ahead of the prec chain. Plain deref birth (orig mov ecx,[ebx] direct) should let prec/pad claim edx and p fall to ecx. Same value/order. */
     /* B20R72: prec parameter itself mutated as the pad
        chain, pad local + SeatPrec dropped (exact 126, only
        p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] /
@@ -1212,7 +1212,7 @@ int Func004715D0(void *amx, int *volatile params)
        address-taken at call (orig register push + dead
        home spill, never reloaded; z-plain R48 was inert
        only in the old decl order). Same values/order. */
-    int z;
+    volatile int z; /* B20R73: z volatile like x/y (R72 z-plain/x-y-volatile decl order obj104 vs orig121). Orig z traffic is a forced home store: mov edx,[edx+0x10] / mov eax,edx / push eax / mov [esp+0x14],edx dead spill to the params slot, x/y dword homes [esp+4]/[esp] with reload pushes, slot temp push/pop esi, fstp result to params slot + eax reload. Plain z folds into a direct register push and loses the spill/home bytes; volatile z declared first should claim the params-slot home and materialise the orig store sequence. Same values/order. */
     volatile int x;
     volatile int y;
     float fDistance = 0.0f; /* B20R41: float home restored, int home B20R40 regressed 116->114; orig fstp result to dead params slot + mov eax reload is the *(int*)&fDistance return conversion, fail tail mov eax,[esp] the zero home */

@@ -1589,7 +1589,16 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        variable live entry-to-exit overlaps idx/onStack
        (bl=ebx) and this/buf (esi), leaving only edi
        for both the data and fn values). */
-    register CRpcFn38 *fn = (CRpcFn38 *)data;
+    /* B20R73: fn plain, still the same variable as data
+       (orig push ebx/esi/edi, mov edi,[data], cmp byte
+       [edi],0x28, mov edi,eax for fn, idx/onStack bl,
+       buf esi; register fn B20R72 still mismatched at
+       +0x24 prologue -- the register keyword on the
+       coalesced data/fn range may claim ebx as first
+       allocatable ahead of idx, plain fn lets the
+       register byte idx/onStack claim ebx and the
+       long-lived data/fn range color to edi). */
+    CRpcFn38 *fn = (CRpcFn38 *)data;
     CBit38 bs((char *)fn, lenCopy, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
@@ -1905,8 +1914,18 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                byte; a register claimant restores the
                load+push pair). */
             register int ch = *(int *)&channel;
+            /* B20R73: prio also claimed in a register
+               local (obj 771 vs orig 772, ch claimant
+               B20R72 inert; orig test bl,bl / setz cl /
+               push ecx, then mov ecx,[prio] / push ecx
+               -- prio is the one arg whose load reuses
+               ecx right after the setz cl push, so VC
+               may collapse it to push [prio], the
+               missing byte; a register claimant should
+               restore the load+push pair). */
+            register int pr = prio;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
-                data, bits, prio, rel, ch,
+                data, bits, pr, rel, ch,
                 !((unsigned char)a && !f.flag &&
                   i + 1 == f.count), m_c0c, time);
             if ((unsigned char)a && !f.flag &&
@@ -2251,22 +2270,23 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        register len in every prior dose B20R46-R51
        still obj -1 = inc eax -- plain len lets the
        increment stay inc al before bl caching). */
-    unsigned char len =
-        (unsigned char)strlen(f.name);
-    /* B20R56: len += 1 before the 0xc Write (orig
-       strlen loop sub eax,ecx / inc al / push 1 /
-       mov bl,al, len byte-width in bl across both
-       Writes, movzx edx,bl for Write2; ++len after
-       the Write B20R55 inert obj -1, register/signed/
-       cast increment forms B20R46-R52 inert -- plain
-       uchar compound += before the Write is untried
-       and may keep the increment byte-width inc al) */
-    len += 1;
+    /* B20R73: len is signed char initialized with
+       strlen+1 in one expression, byte-cast at the
+       Write2 use (obj 569 vs orig 570; orig strlen
+       loop sub eax,ecx / inc al / push 1 / mov bl,al,
+       movzx edx,bl for Write2 -- signed char len was
+       only tried with a separate len++ B20R49 and
+       unsigned char single-expr B20R50, both obj -1 =
+       inc eax; conversion of the sum to signed char
+       makes only the low byte observable so the +1
+       may narrow to inc al, and the (unsigned char)
+       cast at Write2 keeps movzx edx,bl not movsx). */
+    signed char len = (signed char)(strlen(f.name) + 1);
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
     bs2.Write((char *)&f.c, 8, 1);
-    bs2.Write2(f.name, len); /* B20R50: movzx edx,bl promotion */
+    bs2.Write2(f.name, (unsigned char)len); /* B20R73: movzx edx,bl */
     /* B20R34: bsbits claimed before bsdata restored
        (R33 bsdata-first regressed -3 -> -10; orig
        mov ecx,[bs2.m_c] / mov ebx,[bs2.m_0] /

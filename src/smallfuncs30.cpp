@@ -1746,7 +1746,16 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     /* B20R46: explicit equality guards (negation/bool-true spelling R43-R45 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig cmp byte [ecx+4],1/je is an integer equality, and m_33c dword ==0 equality test need not share a materialised zero). */
     /* B20R49: guard-only volatile cast read of m_33c (R48 off=found inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 0f 84 test eax,eax/je; volatile member R30 regressed +13 from reloads everywhere, but a volatile cast at the guard alone was never tried). Orig mov eax,[ecx+0x33c]/test eax,eax/je tail, edx zeroed only inside out branch. A volatile guard load is a standalone side-effect read the allocator cannot CSE against the shared edx zero materialised for off/index, so it should test eax in place; loop reads of m_33c stay plain, size kept. */
     /* B20R50: plain m_33c guard again (B20R49 volatile cast regressed obj 213->219, prefix still xor edx at +0x6; orig eax=[ecx+0x33c] carried into else walk as entry base, volatile read broke reuse) */
-    if (m_33c == 0) goto tail0044FF40;
+    /* B20R73: relational guard m_33c < 1u (three independent
+       literal zeros R72 inert, still xor edx,edx/cmp eax,edx
+       at +0x6 vs orig test eax,eax/je, size 213; every
+       equality/negation/bool/helper/switch spelling invites
+       the shared CSE zero in edx for the ==0 compare, reused
+       as off).  A <1 unsigned compare needs no zero register
+       at all -- VC7.1 canonicalises it to test eax,eax/je on
+       the loaded dword -- so no zero is live across the guard
+       and edx is zeroed inside the out branch as orig.
+       Semantics identical for unsigned m_33c. */ if (m_33c < 1u) goto tail0044FF40;
     if (m_4 == 1) goto tail0044FF40;
     {
     // B19R9: register copy of count taken after the guard,
@@ -3155,7 +3164,18 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            keeps its spare seat, union exactly
            ebx/esi/edi as orig. */
         /* B20R49: plain self, register hint dropped in if branch (register self added R36 at obj 172 inert; t8/t10 claimants R47/R48 now overshoot obj 175 vs orig 174, prefix +0x7 push ebp vs orig push esi). Orig keeps ecx=this untouched through the edi shuttle pushes until mov esi,[ecx] late, seats exactly ebx=a6/bx word, esi=vtable, edi=shuttle. With t10 claiming the third seat, the register-self hint is the excess claimant displacing a seat to ebp; plain self can stay in ecx as orig, aiming 174 with push ebx/esi/edi. Else branch untouched. */
-        CUnk00451910 *self = this;
+        /* B20R73: if-branch self copy deleted, dispatch via
+           this directly (plain idd R72 and every plain-ify
+           R49-R56 inert, obj 175 vs orig 174, +0x7 push ebp
+           vs orig push esi; hints never mattered, values do).
+           Orig keeps ecx=this untouched through the edi
+           shuttle pushes until mov esi,[ecx] late, seats
+           exactly ebx=a6/bx word, esi=vtable, edi=shuttle.
+           The plain self copy is a fourth value live across
+           the pushes to the dispatch, seated ebp; deleting
+           it (only tried R30 in the 172 pre-t11 context)
+           leaves this in ecx as orig, aiming drop ebp
+           push/pop -> 174.  Else self kept (spare seat). */
         /* B20R39: register idd assigned at the ctor slot
            (obj 172 vs orig 174, one callee-saved seat
            short; register arg/self/volatile-a6 R35-R38
@@ -3265,7 +3285,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         /* B20R48: plain t10 instead of t8 (t8 R47 obj 172->175 vs orig 174, prefix +0x7 push ebp vs orig push esi; t12 inert at 172, t3/t4/t5 176). Orig pushes a12..a8 via edi shuttle, ebx=a6/bx word, esi=vtable, edi=shuttle: exactly three callee-saved seats. t8 live across a12..a9 pushes claimed a seat but displaced shuttle to ebp (+3); t10 dies at its slot after only a12/a11 pushes, shorter live range aiming claim the missing seat (+2 -> 174) without ebp displacement. */
         /* B20R51: plain t11 instead of t10 (t10 R48-R50 obj 175 vs orig 174, push ebp vs orig push esi; t12 inert 172, t8 175, t3/t4/t5 176 -- t11 untried, dies after only a12 push, shortest live range that can claim missing seat) */
         /* B20R56: t11 uninitialised here, assigned at its argument slot below (plain if-idw R55, plain arg R54, plain else-self R53, late idw R52 all inert at obj 175 vs orig 174, +0x7 push ebp vs orig push esi; t11 preloaded since R51 is the dose that overshot 172->175 and was never shortened). Orig loads a11 only at its push point (mov edi,[esp+0x3c] / push edi, second tail push) with exactly ebx=a6/bx word, esi=vtable, edi=shuttle -- no long-lived a11 claimant. Assigning t11 in the RTL sequence removes that excess claimant forcing ebp while keeping the volatile mov+push at the slot. */ int t11;
-        return self->V21(*(volatile int *)&a1,
+        return this->V21(*(volatile int *)&a1, /* B20R73: direct this dispatch */
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
                    *(volatile int *)&a3,

@@ -1597,10 +1597,19 @@ struct CBit0047D7A0 {
     // [esp+14] / push edx / lea ecx,bs / mov [esp+18],
     // eax: ecx=this is materialised after the temp
     // address push, flag kept in edi across the call.
+    /* B20R73: Write<T> parameter home, w local dropped
+       (obj 248 vs orig 250 after R72 int-cell casts; orig
+       push edi/mov edi,[esi+8]/push 1/16/lea edx,[esp+14]/
+       push edx/lea ecx,bs/mov [esp+18],eax -- dword temp
+       store of eax whose ax was loaded mov ax,[esi+4] over
+       the netgame ptr, i.e. the by-value ushort parameter
+       home dword-stored after the pushes, exactly the
+       matched 47b650/47b730 R59 + 485db0 R72 form; this
+       fn's Write16 still had the w-local form, param-home
+       untried here). */
     __forceinline void Write16(unsigned short v)
     {
-        unsigned short w = v;
-        Write((char *)&w, 16, 1);
+        Write((char *)&v, 16, 1);
     }
 };
 
@@ -3044,7 +3053,15 @@ int __fastcall Func0048966F(CUnk0048966F *self,
             // the inc block, as guard continues emit;
             // the changed block layout may shift the
             // head onto the 2-byte pad.  Expected 96.
-            unsigned short idx = (unsigned short)i;
+            /* B20R73: register idx (obj 95 vs orig 96, only
+               delta loop-head pad orig mov edi,edi head +0x11
+               vs obj nop head +0x10; register i/highest/
+               present/e/state, ushort i, switch, guard, goto
+               all 95, register on the idx claimant itself --
+               the si value at the head cmp si,3e8/movzx eax,si
+               -- untried). Formalising idx may shift head
+               allocation/alignment onto the 2-byte pad (+1). */
+            register unsigned short idx = (unsigned short)i;
             if (idx >= 1000) {
                 continue;
             }
@@ -3298,7 +3315,16 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        lea esi,[ecx+edi+b7]). A named self claimant born second
        (after m=ebx) mirrors orig save order ebx,edi,esi and may
        seat self=edi ahead of slot=esi; all this-uses via self. */
-    CUnk0048A230 &self = *this;
+    /* B20R73: self reference dropped, direct this (R72 m
+       dropped + plain self R53: this=esi/slot=edi swapped
+       +0x28/+0x4a, orig push edi/mov edi,ecx between bx
+       compares, push esi/lea esi,[ecx+edi+0xb7], m_64 via
+       edi). Direct this was only tried with m present
+       (R37); with m gone the claimant set is model/idx/
+       slot plus implicit this, mirroring orig where this
+       is no named local -- removing the self claimant may
+       drop this below slot in allocation priority, seating
+       slot=esi, this=edi. */
     if ((unsigned short)model >= 0x3e8 &&
         (unsigned short)model <= 0x4a9) {
         /* B20R37: self/slot/idx claimant zoo dropped, plain
@@ -3391,7 +3417,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            may recolor this=edi, slot=esi. Address-of-
            subscript was only tried in pre-R37 claimant-zoo
            shape (B20R20), never plain body. Semantics same. */
-        unsigned char *const slot = &self.m_b7[g_table0048A230[idx]];
+        unsigned char *const slot = &m_b7[g_table0048A230[idx]];  /* B20R73: direct this */
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx
@@ -3410,13 +3436,13 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
         if (*slot) {
         if (*slot - 1 == idx) {  /* B20R44: direct *slot tests, see above */
             CBit0048A230 bs;
-            unsigned short w = self.m_64;
+            unsigned short w = m_64;  /* B20R73 */
             bs.Method0044DF40((char *)&w, 16, 1);
             *(int *)&w = model;
             bs.Method0044DF40((char *)&w, 16, 1);
             /* B20R52: a local dropped, a1 direct at Send (with t revert above restoring 261; orig mov eax,[esp+0x134] a1 loaded late, push 2/push eax/lea edx,bs/push ecx id -- a1 is a late transient, the named a claimant born after the writes was never dropped in plain body and may affect this=edi/slot=esi coloring). */
             g_pNetGame0048A230->Send00493B20(
-                g_sz0048A230, &bs, self.m_64, a1, 2);
+                g_sz0048A230, &bs, m_64, a1, 2);  /* B20R73 */
             *slot = 0;  /* B20R41: pointer slot, see above */
         }
         }

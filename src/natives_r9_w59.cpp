@@ -432,15 +432,21 @@ int Func0047EDF0(void *amx, register int *params)
                    already uint, di load/cmp di via
                    getter trunc.) makes t=v a dword copy
                    stored as mov [temp],edi. Same bits. */
-                struct W16D55 {
-                    static __forceinline void
-                    Write(CBitW59 &b, unsigned int v)
-                    {
-                        unsigned int t = v;
-                        b.Method0044DF40((char *)&t, 16, 1);
-                    }
-                };
-                W16D55::Write(bs, objectid);
+                /* B20R73: Write<T> parameter home (twin of
+                   matched 47b650/47b730/485db0 R59/R71/R72:
+                   drop every named temp claimant, member
+                   by-value ushort home is the bs-4 slot).
+                   Asm: push 1/push 0x10/lea eax,[esp+0x10]
+                   temp/push eax/lea ecx,bs/SEH=0/mov
+                   [temp],edi dword store of di local.
+                   Obj +1 (293 vs 292) under R55 uint-param
+                   helper with named t claimant; member
+                   overload was last tried R49/R50, before
+                   R56 direct m_96, R57 late objPool and
+                   R59 register playerid/objectid claimants.
+                   Param home should seat lea eax + dword
+                   edi store with no t claimant. Same bits. */
+                bs.Method0044DF40((unsigned short)objectid);
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                          playerid, 2);
                 return 1;
@@ -1130,9 +1136,19 @@ int Func0047F9D0(void *amx, register int *params)
            value itself, declared between bs and the write
            so its load follows the ctor as in orig, was
            never tried. Same byte/order. */
-        register unsigned char level =
-            (unsigned char)params[2];
-        bs.Method0044DF40(level);
+        /* B20R73: Write<T> parameter home, register level
+           claimant dropped (twin of matched 47b650/
+           47b730/485db0: no named temp/value local, the
+           by-value uchar parameter home is the bs-4
+           slot). Asm: mov al,[esi+8] reload after ctor,
+           push 1/push 8/lea ecx,temp/push ecx/lea
+           ecx,bs/SEH=0/mov [temp],al. Obj +4 (234 vs
+           230) with R57 register level + R59 direct
+           array guard; member fresh-cast was last tried
+           R49, before R51/R52/R56/R59 guard claimant
+           changes. Fresh cast reloads al as orig, param
+           home seats lea ecx temp. Same byte/order. */
+        bs.Method0044DF40((unsigned char)params[2]);
         CNetW59 *net = g_004FC438;
         net->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
@@ -1388,15 +1404,21 @@ valid:
            home/store encoding (+1). Uint param makes
            t=v a dword copy stored mov [temp],edi exactly
            as orig (EDF0 R55 shape). Same 16 bits/order. */
-        struct W16D53 {
-            static __forceinline void
-            Write(CBitW59 &b, unsigned int v)
-            {
-                unsigned int t = v;
-                b.Method0044DF40((char *)&t, 16, 1);
-            }
-        };
-        W16D53::Write(bs, playerid);
+        /* B20R73: Write<T> parameter home (twin of
+           matched 47b650/47b730/485db0 R59/R71/R72:
+           drop named temp claimant, member by-value
+           ushort home is the bs-4 slot, Write8 home
+           bs-8 below it). Asm: Write16 push 1/push
+           0x10/lea eax,temp/push eax/lea ecx,bs/SEH=0/
+           mov [temp],edi; Write8 lea ecx,temp/mov
+           [temp],bl. Obj +2 (335 vs 333) under R57
+           uint-param helper with named t; member
+           overloads last tried R50, before R52 player
+           split, R56 register style/playerid and R59
+           register pool. Param homes should seat
+           lea eax/lea ecx + dword edi/byte bl stores
+           in distinct slots. Same bits/order. */
+        bs.Method0044DF40((unsigned short)playerid);
         bs.Method0044DF40(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],

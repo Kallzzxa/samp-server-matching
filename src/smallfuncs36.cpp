@@ -1657,8 +1657,8 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    RAX kept); EH/slots/values unchanged. */
 static void *Func004A974D(
     register void *volatile est, void *dummyEdx,
-    CExcept36 *pExcept,
-    void *pCatch, int a, void *b, void *c, int d)
+    CExcept36 *pExceptIn,
+    void *pCatchIn, int a, void *b, void *c, int d)
 {
     /* B20R59: drop the (void)dummyEdx; statement. It was
        the first statement in the body, ahead of the
@@ -1809,6 +1809,28 @@ static void *Func004A974D(
        Same slot/values/mangling/EH shape. */
     int flag = (int)result & 0;
     CFrameInfo974D frameBuf;
+    /* B20R73: plain shadow locals for pExcept/pCatch,
+       copy-initialized here -- after the result/flag
+       declaration initializers, before first use.
+       R72 (register-result hint drop) inert, same +0xd
+       rotation: obj mov edi,[ebp+0xc] / mov
+       esi,[ebp+8] ahead of orig mov ebx,ecx / mov
+       edi,[ebp+0xc] / mov esi,[ebp+8] / mov
+       [ebp-0x20],ebx / and dword [ebp-0x48],0 (asm
+       func_004a974d.s, 452B). Param homing loads are
+       entry-scheduled because pExcept/pCatch are
+       params used throughout; register/volatile-param
+       aliases (B18R3/B19R2) were inert under barrier/
+       volatile layers, but plain copy-initialized
+       locals in the current initializer-locals +
+       plain-flag + register-est environment were
+       never compiled. The copies should coalesce to
+       edi/esi with no frame slot, but as declaration
+       initializers sequenced after result=est they
+       cannot hoist above the ebx claim. Param types
+       unchanged, mangling/EH/values unchanged. */
+    CExcept36 *pExcept = pExceptIn;
+    void *pCatch = pCatchIn;
     /* B20R44: split R43's two changes. R43 made both
        flag and the savedCatch load plain and obj went
        455 -> 449 (-6, orig 452): each plain form cost

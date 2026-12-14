@@ -231,10 +231,20 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
            and separate pluginIndex, is the untried combo) */
         memset(m_3dc, 0, sizeof(unsigned int) * 256);
         register int zero = 0; /* B20R54: born after memset, see above */
-        m_7f0 = zero;
-        m_7ec = zero;
-        m_7e8 = zero;
-        m_7e4 = zero;
+        /* B20R73: upstream chained assignment
+           rawBytesSent=rawBytesReceived=compressedBytesSent=
+           compressedBytesReceived=0 (asm evidence: orig xor
+           EDI,EDI after rep stosd, then descending dword
+           stores [ESI+0x7f0]/0x7ec/0x7e8/0x7e4 all from EDI,
+           EDI live to cmp EBX,EDI and push EDI flags at
+           +0x1e4; obj re-xors at +0x1e4, first diff jump
+           disp +0x2f, with four separate descending zero
+           statements R45-R72. One chained expression makes
+           the four stores a single value node born at the
+           xor, so the allocator keeps that node in EDI
+           across the calls instead of rematerializing the
+           zero variable at the thread pushes) */
+        m_7e4 = m_7e8 = m_7ec = m_7f0 = zero;
         m_364 = (unsigned char)zero;
         m_4 = (unsigned char)zero;
         m_c14 = a3;
@@ -863,9 +873,20 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        push ESI at +0x7 = header-first decl R43/R45
        colored header=EBX/pkt=ESI. Pkt-first was only
        tried without slot locals declared first) */
-    register int header; /* B20R72: header claimant declared before pkt reference (asm evidence: orig push EBX/mov EBX,packet at +0x6, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX with pkt-reference declared first + register header second R50-R54. Header-first decl was tried only with pointer pkt R43/R45, never in reference-pkt context; declaring the longer-lived header claimant first should color header=ESI and pkt=EBX, assignments still in orig order) */
     register CPacket0045C120 &pkt = *packet; /* B20R50: pkt as reference (asm evidence: orig push EBX/mov EBX,packet at +0x6/+0x7, header=ESI mov ESI,EAX; obj push ESI/mov ESI,packet at +0x7 in every pointer decl-order/register/temp dose R33-R49. Reference claimant is a different allocator entity than pointer copy) */
     pkt.m_1c = 1;
+    /* B20R73: header decl-init at the call, no predeclared
+       header claimant (asm evidence: orig push EBX/mov
+       EBX,packet at +0x6, push ESI/push EDI/mov EDI,ECX,
+       header=ESI born mov ESI,EAX from the call result,
+       EBX reused for mtu after pkt's last use; obj push
+       ESI at +0x7 = pkt ESI/header EBX with header
+       predeclared before pkt R72 and in every predeclared
+       decl-order dose R33-R54. A header claimant born at
+       its decl-init after pkt's first use mirrors orig
+       birth order pkt=EBX first, header=ESI second, in
+       the slot-locals-first + reference-pkt + merged
+       maxDataSize context) */
     /* B20R49: header result in a temp, header computed
        after dataBytes (asm evidence: orig push EBX/mov
        EBX,packet at +0x6, push ESI/push EDI/mov EDI,ECX,
@@ -877,7 +898,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        R33-R47. Computing header only after pkt dies
        mirrors orig claimant birth order pkt=EBX first,
        header=ESI second) */
-    header = (Method0045B1F0(&pkt) + 7) >> 3; /* B20R51: header direct from call, headerTmp dropped, pkt reference kept (asm evidence: orig push EBX/mov EBX,packet +0x6, push ESI/push EDI/mov EDI,ECX, mov ESI,EAX header result then mov EAX,[EBX+0x30] pkt last use interleaved add ESI,7/sar; obj push ESI/mov ESI,packet at +0x7 with headerTmp split R49 + reference pkt R50, extra headerTmp claimant born at call competing for EBX. Direct header assignment in reference-pkt context untried) */
+    register int header = (Method0045B1F0(&pkt) + 7) >> 3; /* B20R73: decl-init, see above */ /* B20R51: header direct from call, headerTmp dropped, pkt reference kept (asm evidence: orig push EBX/mov EBX,packet +0x6, push ESI/push EDI/mov EDI,ECX, mov ESI,EAX header result then mov EAX,[EBX+0x30] pkt last use interleaved add ESI,7/sar; obj push ESI/mov ESI,packet at +0x7 with headerTmp split R49 + reference pkt R50, extra headerTmp claimant born at call competing for EBX. Direct header assignment in reference-pkt context untried) */
     dataBytes = (pkt.m_30 + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
     /* B20R52: maxDataSize merged into payload (asm evidence: orig
        EBX=mtu-0x1c, sub EBX,8 if encrypt, sub EBX,ESI header,
@@ -2226,8 +2247,14 @@ void CUnk0045DD40::Wrap()
         /* B20R55: m_440 assigned immediately after m_448, before m_28 copy and zero stores (asm evidence: orig mov [ESI+0x448],EAX/mov [ESI+0x44c],ECX/mov EAX,ECX/mov ECX,[ESI+0x400]/add EDX,0x3d090/adc EAX,EBX/mov [ESI+0x28],ECX -- histEnd computed in EDX:EAX right after hist stores, its stores delayed past zero stores by scheduler; computing hist+250000 only at the late store point after zero stores keeps hist live across them and costs the extra byte at obj 406. Direct assign here, no named histEnd claimant as in R33/R52) */
         m_440 = hist + 250000;
         m_28 = m_2e8.m_118;
-        m_2d5 = (bool)zero;
-    m_2d4 = (bool)zero;
+        /* B20R73: upstream chained deadConnection=cheater=
+           false (asm evidence: orig mov byte [ESI+0x2d5],BL
+           then mov byte [ESI+0x2d4],BL, rightmost cheater
+           stored first, zero=EBX; obj 406 vs 405 with two
+           separate (bool)zero stores, whose int-to-bool
+           conversions are separate value nodes. The chained
+           false form is one value node CSE'd with EBX) */
+        m_2d4 = m_2d5 = false;
     m_b8 = zero;
     m_bc = zero;
     /* B20R55: m_440 already assigned above right after m_448, orig compute point */

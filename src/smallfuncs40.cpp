@@ -1484,8 +1484,9 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
     /* B20R51: p derived from i, &w[i-2], not constant &w[14]. Asm: orig lea edx,[esp+ecx*4+0x1c] with ecx=i=16 (p=&w[i-2]), then mov eax,[edx-0x34] x15 first; obj rebased p to w base (lea disp 0x24) and loads x2 first mov ecx,[edx+0x38] at +0xa9, R50 pointer-induction otherwise same size. i-derived p mirrors orig lea/load order. */
     /* B20R52: p back to constant &w[14] with volatile-ordered x15/x2 loads. Asm: orig cmp ecx,0x40/jnc guard, mov esi,0x40, lea edx,[esp+ecx*4+0x1c], mov eax,[edx-0x34] x15 first, mov ecx,[edx] x2; R51 i-derived p dropped the guard/mov esi (mismatch moved to +0x9b lea vs orig jnc), R50 constant p kept guard but loaded x2 first [edx+0x38]. Volatile loads sequence x15 before x2 with identical dword mov encodings. */
     /* B20R72: p40b derived from i inside the loop body, i-indexed for kept. Asm: orig cmp ecx,0x40/jnc guard, mov esi,0x40, lea edx,[esp+ecx*4+0x1c] p=&w[i-2], sub esi,ecx countdown, mov eax,[edx-0x34] x15 first; obj mismatch +0xa4 in that lea (constant &w[14] R52 rebases p to w base). R51 derived p in the for-init and lost guard/countdown; body-local &w[i-2] keeps the i guard while strength reduction should form the orig lea/countdown. */
+    /* B20R73: p40b as (w - 2) + i, bias folded into the base. Asm: orig cmp ecx,0x40/jnc, mov esi,0x40, lea edx,[esp+ecx*4+0x1c] p=&w[i-2], sub esi,ecx, mov eax,[edx-0x34] x15 first; obj mismatch +0xa5, the lea disp byte (body-local &w[i-2] R72 rebases p to the w base, disp 0x24, shifting every [edx+disp] access). (w-2)+i keeps the -8 bias in the lea base itself (w base esp+0x24, disp 0x1c) while i guard/countdown stay; &w[i-2] and w+i-2 normalize the bias away. */
     for (; i < 64; ++i) {
-        unsigned int *p40b = &w[i - 2];
+        unsigned int *p40b = (w - 2) + i;
         register unsigned int x15 = *(volatile unsigned int *)&p40b[-13];
         register unsigned int x2 = *(volatile unsigned int *)&p40b[0];
         p40b[2] = (ROTR40B(x15, 18) ^ ROTR40B(x15, 7) ^
@@ -1648,7 +1649,8 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // shared store was only tried before the
     // asymmetric memset dst arms that now block
     // the guard/expansion merge).
-    ctx->m_0[i] = 0x80;
+    /* B20R73: 0x80 store via pointer deref *(ctx->m_0 + i). Asm: orig push esi/mov esi,[esp+8]/mov eax,[esi+0x40]/mov byte [eax+esi],0x80/cmp eax,0x38/inc eax/push edi, i=EAX as the scaled index; obj mismatch +0x6, push edi hoisted ahead of the i load, i=EDX with mov eax,edx copy through plain-i R52/alias-below R51. Index form m_0[i] seats ctx as base/i as EDX index; m_0+i makes i the addend the allocator seats in EAX ([eax+esi] encoding unchanged), sinking the EDI save below inc. */
+    *(ctx->m_0 + i) = 0x80;
     if (i < 0x38) {
         i++;
         if (i < 0x38) {
@@ -3140,10 +3142,11 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
        the derefs inside sequence against the dst
        stores in orig axis order, a shape untried here. */
     struct CCopy40c {
+        /* B20R73: helper params reordered (vx,vy,vz), call args follow, inner x/z/y load+store order kept. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y then push edi; obj 325 vs 324 vy load second at +0xc (orig 56 vs obj 4e) through ref-helper R59 and every temp/volatile/byte-offset axis. RTL evaluation of (vx,vz,vy) binds vy first, seating it second; (vx,vy,vz) binds vz first so the scheduler issues x,z,y. Param-order axis untried in this twin (only 0x4701c0 B20R20). */
         static __forceinline void Go(CVec40c *dst,
                                      const int &vx,
-                                     const int &vz,
-                                     const int &vy)
+                                     const int &vy,
+                                     const int &vz)
         {
             register int x = vx;
             register int z = vz;
@@ -3290,8 +3293,8 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     /* B20R57: vy loaded via byte-offset cast ((char *)s+0xc), vz restored to vec member. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y then push edi; obj 325 vs 324 vy second at +0xc (orig 56 vs obj 4e), byte-offset vz R56 inert -- hastening vz did nothing, so delay vy instead: distinct addressing node for the +0xc load lowers its DAG priority so vz issues second into EDX; encoding stays mov ecx,[esi+0xc]. */
     /* B20R59: vec copy via CCopy40c const-ref helper, register temps dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y all before push edi, stores interleaved with pushes; obj 325 vs 324 vy load second at +0xc (orig 56 vs obj 4e), byte-offset vy R57 inert like vz R56. Ref-param helper last tried B20R21 pre-body-helper/volatile-s; inside the inline instance x/z/y derefs sequence against dst stores in orig axis order. */
     CCopy40c::Go(&vec, *(const int *)&s->vec.m_0,
-                 *(const int *)&s->vec.m_8,
-                 *(const int *)((char *)s + 0xc));
+                 *(const int *)((char *)s + 0xc),
+                 *(const int *)&s->vec.m_8);
     /* B20R39: plain unsigned short id, register hint dropped. Asm: orig vec loads eax/edx/ecx then push edi at +0x11; obj push edi at +0x8 ahead of loads, +2. Register id (R27) + ushort (R29) + body helper (R33) + standalone struct copy (R38) never tried plain ushort in current shape; dropping hint may sink EDI save below loads. */
     /* B20R43: register int id in body-helper+standalone-struct-copy shape. Asm: orig vec loads eax/edx/ecx then push edi at +0x11, edi=eax full; obj 326 vs 324 push edi at +0x8 (R42 plain outer s inert, R39/R40 plain ushort/int id). Register id last tried R27 pre-helper; pinning EDI result may sink its save below vec loads. */
     register int id =
@@ -3360,7 +3363,8 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     // push ahead of the second load, same size).
     /* B20R54: size/timeout init-at-declaration in orig compute order, separate decl/assign dropped. Asm: orig sub esp,0xc/push ebx/push esi no ebp frame, eax=[esi]/cdq/and/add/mov ebx,eax/sar ebx,2 then eax=[esi+0x20]/cmp -1, size=EBX timeout=EAX transient; obj 397 vs 396 push ebp at +0x4 (R49 register size inert, R48 plain temps inert). Born-initialized size then timeout removes decl/assign home pressure that forces ebp frame. */
     register int size = s->m_0 / 4;
-    int timeout = s->m_20;
+    /* B20R73: register timeout. Asm: orig eax=[esi+0x20]/sar ebx,2/cmp eax,-1/push edi/jz/imul eax,0x3e8, timeout=EAX transient pushed as push eax after the vec loads; obj 395 vs 396, one byte short in current reuse-temp shape R59 (ebp frame gone). Timeout never carried a hint (size register since R54, plain temps R48); pinning it may un-coalesce one load/push pair for the missing byte without restoring the ebp frame. */
+    register int timeout = s->m_20;
     if (timeout != -1)
         timeout *= 1000;
     // B18R10: vec as int[3], vec[1]/vec[0]/vec[2]

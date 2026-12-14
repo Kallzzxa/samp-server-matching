@@ -819,7 +819,10 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         a = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x12);
-        if (player) {
+        if (!player) {
+            return;
+        }
+        {
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
                between test ecx (m_4) and its jz, test ebp,
@@ -859,7 +862,17 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                at block entry may pin the ebp save ahead
                of the buf lea while assignment/load stay
                inside if(m_4) after the call. */
-            register CGameMode35 *gm;
+            /* B20R73: asm evidence: orig test ebx(player)/
+               jz dtor-lea, push ebp at +0x91 as first insn
+               of player block before lea edx buf; register
+               gm at block entry (R72) still sunk ebp save
+               past lea. Early-return player guard (cf.
+               state guard R54, which pinned &bs lea ahead
+               of jnz) makes player block the fallthrough
+               path; plain gm declared at its entry so ebp
+               save shrink-wraps ahead of buf lea, load
+               stays inside if(m_4) after the call. */
+            CGameMode35 *gm;
             player->Method004876A0(buf);
             if (m_4) {
                 gm = m_0;
@@ -1177,8 +1190,18 @@ void Func00497890(CArg00497890 *arg)
        char*+8 struct copy (materialized add eax,8 in
        R51 but lo took esi with pool ref bound after bs)
        is the untried combination. */
+    /* B20R73: asm evidence: orig mov eax,arg/push ebx/
+       push esi/add eax,8/push edi/mov edi,[eax] lo/mov
+       bx,[eax+4] hi, esi=pool after bs ctor; obj 272 vs
+       orig 273 (pool ref before pid + char*+8 copy R72,
+       add still folded into [eax+8]). Mutated arg param
+       forces add eax,8 (R43/R54) but was only paired
+       with plain pool / pool ref bound after bs; combine
+       with pool reference bound before pid (R72 seating
+       esi ahead of lo=edi/hi=bx). */
     CPlayerPool35 &pool = *g_004FC438_35->m_8;
-    CId35 pid = *(CId35 *)((char *)arg + 8);
+    arg = (CArg00497890 *)((char *)arg + 8);
+    CId35 pid = *(CId35 *)arg;
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2425,7 +2448,15 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
     // before the loop top at b620, scan pad before
     // b670, obj -3 = one pad missing); do-while (R5)
     // and for(;;)+break (R3) each lost a pad.
-    while (1) {
+    /* B20R73: asm evidence: orig lea ecx,[ecx] 3-byte
+       align pad at +0x5d before loop top, lea ebx,[ebx]
+       pad in bottom scan; obj 201 vs orig 202 with
+       unified dataFrom evals (R72), one pad byte short.
+       do-while(1) loop form untried in current it-slot
+       shape (while(1) R8, do-while(!IsZero) R5, for(;;)
+       R3 all predate it); loop-entry pad generation
+       differs by loop form, body/breaks unchanged. */
+    do {
         tmp->Method0049B4C0(base, &rem);
         int ch = rem < 10 ? rem + '0' : rem + 0x37;
         // Orig evaluates data() twice (eax and ecx, cap CSE'd)
@@ -2554,7 +2585,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
             break;
         next49b5c0:;
         }
-    }
+    } while (1);
 }
 // part35c: samp-server 0x0049b860, 0x0049d770, 0x0049dbb0 and the
 // outlined __finally funclets at 0x0049f2ff..0x0049fc91.
@@ -3010,12 +3041,25 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        mov ebp,[ebx+0xc1]: self local took ebx, idx ebp.
        Drop self, natural member form idx=m_c1 leaves
        idx/this/e/name claimant order as orig. */
-    int idx = m_c1;
+    /* B20R73: asm evidence: orig push ebx/push esi/mov
+       esi,ecx/mov ebx,[esi+0xc1] idx, ebp=element base
+       and edi=name pushed later at their blocks; obj
+       first diff +0x1 prologue (natural member form
+       R38+, second push is not esi). Idx declared
+       first, self reference bound second, idx loaded
+       through self: claimant order idx/self seats
+       ebx/esi and the load schedules after mov esi,ecx
+       as orig; all member accesses via self below.
+       Plain self pointer (R35) / no-self (R37) tried,
+       reference form untried in this shape. */
+    int idx;
+    CUnk0049D770 &self = *this;
+    idx = self.m_c1;
     if (idx >= 0x10) {
         return;
     }
-    if (m_e35[idx]) {
-        Helper0049F666(m_e35[idx]);
+    if (self.m_e35[idx]) {
+        Helper0049F666(self.m_e35[idx]);
     }
     /* B20R36: asm evidence: orig push ebx/push esi/
        mov esi,ecx/mov ebx,[esi+0xc1], ebp=element base
@@ -3032,10 +3076,10 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        this to ebx, idx to ebp. Natural m_c5[idx]
        member accesses make element base a CSE temp
        (ebp, disp 0xc5+off) after idx/this/name. */
-    m_e35[idx] = 0;
-    memset(&m_c5[idx], 0, 0xd7);
+    self.m_e35[idx] = 0;
+    memset(&self.m_c5[idx], 0, 0xd7);
     /* B20R39: asm evidence: orig stores calloc result to
-       m_e35[idx] then mov ecx,edi/mov edi,edi before the
+       self.m_e35[idx] then mov ecx,edi/mov edi,edi before the
        strcpy loop (ecx=src copy, edi=name preserved);
        obj lea esp,[esp] pad only, loop mutates edi.
        Assignment-expression dst makes name dead at the
@@ -3051,14 +3095,14 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            do-while pointer copy with named src/dst
            cursors reproduces dl load/inc/store/inc. */
         char *dst = (char *)Helper004A1F7C(1, strlen(name) + 1);
-        m_e35[idx] = dst;
+        self.m_e35[idx] = dst;
         /* B20R45: asm evidence: orig add esp,8, store calloc
            result to m_e35[idx], mov ecx,edi, mov edi,edi pad,
            dl copy loop with dst in eax: the strcpy intrinsic
            expansion with dst taken from the stored slot.
            Manual cursor loops (R40-R44) all hoisted
            mov ecx,edi before add esp,8 at +0x72. */
-        strcpy((char *)m_e35[idx], name);
+        strcpy((char *)self.m_e35[idx], name);
         /* B20R41: asm evidence: orig add esp,8 / store
            calloc result / mov ecx,edi / mov edi,edi pad /
            dl copy loop; obj hoisted mov ecx,edi before
@@ -3091,10 +3135,10 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
         /* B20R45: manual copy loop removed; strcpy intrinsic
            above emits orig mov ecx,edi/mov edi,edi/dl loop. */
     }
-    m_c5[idx].m_1 = a1;
-    m_c5[idx].m_0 = 2;
-    m_c5[idx].m_8a = a3;
-    Helper004A1970(m_c5[idx].m_8b, a4, 0x40);
+    self.m_c5[idx].m_1 = a1;
+    self.m_c5[idx].m_0 = 2;
+    self.m_c5[idx].m_8a = a3;
+    Helper004A1970(self.m_c5[idx].m_8b, a4, 0x40);
     /* B20R46: asm evidence: orig after strncpy loads
        al=a6, dl=a5, ecx=a7, stores m_cd, loads al=a9,
        stores m_cc, loads edx=a8, stores m_d6/m_ce/m_d2:
@@ -3191,15 +3235,15 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
         unsigned char t6 = *(volatile unsigned char *)&a6;
         unsigned char t5 = *(volatile unsigned char *)&a5;
         int t7 = *(volatile int *)&a7;
-        m_c5[idx].m_cd = t6;
+        self.m_c5[idx].m_cd = t6;
         unsigned char t9 = *(volatile unsigned char *)&a9;
-        m_c5[idx].m_cc = t5;
+        self.m_c5[idx].m_cc = t5;
         int t8 = *(volatile int *)&a8;
-        m_c5[idx].m_d6 = t9;
-        m_c5[idx].m_ce = t7;
-        m_c5[idx].m_d2 = t8;
+        self.m_c5[idx].m_d6 = t9;
+        self.m_c5[idx].m_ce = t7;
+        self.m_c5[idx].m_d2 = t8;
     }
-    m_c1++;
+    self.m_c1++;
 }
 
 // ---- outlined __finally funclets ----

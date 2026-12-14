@@ -780,7 +780,21 @@ void __stdcall ProcessNetworkPacket(
         // exactly as the 2996 shape. Fresh -7 lever is
         // the single-loop plugins local in the 0x19
         // block above.
-        bool found = false;
+        /* B20R73: register hint on found (obj 2991 vs orig
+           2989, +2; R53-R57 parameter hints and R36-R52 local
+           hints all inert, found axes so far only alias to
+           buffer[0] R6/R7/R10/R11 and R45 statement order).
+           found is the last scalar claimant never hinted: it
+           is live across the PopNode/Equal/SetHead calls in
+           this branch (init before the walk, set inside,
+           tested after), address never taken, so it is a
+           callee-saved claimant in source form while orig
+           keeps it in the buffer[0] byte slot
+           (mov byte [esp+0x18],0/,1, mov al,[esp+0x18]).
+           Hinting it reshuffles coloring against the
+           pending/first/node trio (R42) and targets the 2B
+           pad excess; semantics/EH unchanged. */
+        register bool found = false;
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {

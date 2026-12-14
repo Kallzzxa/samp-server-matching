@@ -1395,7 +1395,20 @@ void Func0049CEA0(CPacket46 *packet)
        assigned on the short-circuit path that reaches
        FindByName, exactly as orig, and is 0 whenever
        control falls through to the auth block. */
-    register int findResult; /* B20R39: orig reuses FindByName eax zero, no init */
+    /* B20R73: volatile findResult (obj 1637 vs orig
+       1646, -9; volatile pool B20R72 inert).  Orig
+       reuses the FindByName eax zero three times at
+       the auth setup (push eax / push eax / mov
+       [out],eax, 0x49d261-0x49d274); a plain/register
+       findResult lets VC prove it is 0 on the
+       fall-through path and fold all three uses to
+       push 0 / imm32 store.  Volatile blocks that
+       proof, forcing the value through a slot store
+       at the assignment and reloads at the three
+       uses, toward the -9 gap.  Declared here, its
+       slot can share the dead version/challenge
+       region as orig's alive-flag slot does. */
+    volatile int findResult; /* B20R39: no init */
     if ((int)strlen(name) != small.nameLen ||
         Helper00468EE0_46(name) != 0 ||
         small.nameLen < 3 || small.nameLen > 0x14 ||
@@ -2664,7 +2677,21 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
             // locals (obj 1974 vs orig 1986) load movzx
             // straight to the int home and skip the
             // ax staging.
-            unsigned short passLen = *(unsigned short *)dataCopy;
+            /* B20R73: register passLen/cmdLen (obj
+               2002 vs orig 1986, byte mismatch +0x4:
+               push ebp missing after R72 p-removal).
+               Orig homes both lengths in ebp across
+               the malloc/memcpy/strcmp calls (movzx
+               ebp,ax at 0x49eaab, lea ecx,[ebp+1],
+               memcpy/pass[ebp]/add ebx,ebp; cmdLen
+               likewise), sharing ebp with ptr/gameLen
+               in c/d/i.  Register ptr/gameLen/buf
+               never claimed ebp; passLen/cmdLen are
+               the remaining orig-ebp locals never
+               hinted, and their live ranges cross the
+               most calls in this case. */
+            register unsigned short passLen =
+                *(unsigned short *)dataCopy;
             dataCopy += 2;
             // B18R4: named passEnd.  Orig stores
             // passLen+13 to a frame slot (mov [esp+0x28],
@@ -2684,7 +2711,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                                      "rcon_password")) == 0) {
                     int cmdOff = passEnd + 2;
                     if (lenCopy >= cmdOff) {
-                        unsigned short cmdLen =
+                        register unsigned short cmdLen = /* B20R73: see passLen */
                             *(unsigned short *)dataCopy;
                         dataCopy += 2;
                         if (lenCopy >= cmdOff + cmdLen) {

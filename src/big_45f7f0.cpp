@@ -1162,10 +1162,32 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
 
         if (packet->m_c == 10 || packet->m_c == 7) {
             // Sequenced.
-            if (packet->m_10 >= 0x20)
+            /* B20R73: single sequenced-channel identity
+               (obj 2614 vs orig 2613, +1). Orig loads the
+               channel once into al at the sequenced-arm
+               head (0x460070 mov al,[ebp+0x10] / cmp
+               al,0x20 / jnc freePacket) and reuses that
+               same al for the expected-index load
+               (0x46007b movzx ecx,al, 3 bytes). Source
+               read packet->m_10 twice (range check, then
+               m_294 index), inviting a 4-byte movzx
+               ecx,byte ptr [ebp+0x10] reload -- exactly
+               the +1 excess. One seqChannel identity for
+               check+index mirrors the orig single al
+               load; the split/no-split nextSeq arms below
+               keep reading packet->m_10 (orig reloads
+               movzx eax,byte [eax/ebp+0x10] there after
+               the calls, al long clobbered).
+               packet->m_10 is never written between the
+               two reads, semantics identical. Distinct
+               from R50/R51 (ordered arm, where the full
+               single identity collapsed the channel slot
+               traffic); sequenced arm has no slot store. */
+            unsigned char seqChannel = packet->m_10;
+            if (seqChannel >= 0x20)
                 goto freePacket;
             if (!IsGreaterThan(packet->m_12,
-                               m_294[packet->m_10])) {
+                               m_294[seqChannel])) {
                 m_3b4++;
                 if (packet->m_1c > 0) {
                     InsertSplitPacket(packet, time);

@@ -1509,7 +1509,30 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
                vararg slot stay bit-identical (%u argument);
                size should stay 2341.  Risk: cast canonicalizes
                away (cluster unchanged). */
-            (unsigned int)s->messagesInInternalOutputQueue,
+            /* B20R73: identity add on the queue argument.
+               Asm: sole cluster +0x380 orig mov
+               edi,[esi+0x108] (queue load) BEFORE mov
+               [esp+0x78],ecx (spill of reliableMessageData-
+               BitsResent low, loaded [esi+0x90] at +0x33c,
+               reloaded for its add-7 at +0x46e), then fmul
+               0.001; obj emits spill first, queue load one
+               slot late (B20R72 un-commute competitor add
+               inert, diff identical). Every prior dose
+               changed qualifiers/types/positions of the
+               queue local or field, the cast on this
+               argument (B20R35), or the competitor tree's
+               operand order/literal (B20R39/B20R47/B20R72);
+               none changed this tree's DEPTH. The +0u makes
+               the load feed an add node instead of being a
+               leaf argument: list-scheduler critical-path
+               priority for the load rises by one level
+               against the spill store, which is the
+               adjacent-swap tie-break at +0x380. Value,
+               load, push and vararg slot bit-identical,
+               size should stay 2341. Risk: c1xx folds the
+               identity add before c2 sees it (cluster
+               unchanged). */
+            (unsigned int)s->messagesInInternalOutputQueue + 0u,
             instKbits,
             elapsedSeconds,
             kbitsPerSecondSent, /* B20R58: paired revert, see local */

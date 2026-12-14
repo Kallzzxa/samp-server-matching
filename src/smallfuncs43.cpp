@@ -253,7 +253,7 @@ void Func0048E760(CEnc43a *enc) /* B20R51: plain enc in probInit/i-reuse/mask58 
             EI43a(enc, 0x44) = 0;
     }
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
-    register unsigned short *spec; /* B20R42: register spec in reuse-i context (asm spec=edi mov edi,[esi+0x60], push edi after [esi+0x44]=ebp store, zero=ebp/i=ebx; obj zero wins ebx, i=ebp, push edi hoisted). Plain spec R38 predates i-reuse R41 which was inert; spec is the edi claimant live across spec/probs fills, hinting it may reseat colouring so i claims ebx and zero ebp. Not mangled. */ /* B20R38: plain spec in register-enc/register-i/literal-zero context (asm push ebx/push ebp/xor ebp,ebp, enc=esi, [esi+0x44]=ebp before push edi, i=ebx mov ebx,12 after prob leas, spec=edi only at [esi+0x60] load; obj xor ebx,ebx zero CSE wins ebx, i=ebp, push edi hoisted above 0x44 store). Register spec was added R25 long before literal-zero R31/register-i R35/register-enc R36/i-born-first R37; its edi claimant may force the edi save hoist and reseat zero/i. Dropping it may sink push edi below the 0x44 store and seat i=ebx/zero=ebp. */
+    unsigned short *spec; /* B20R73: plain spec in plain-enc/no-probInit/single-i-birth context (asm zero=ebp xor at +0x3, i=ebx mov ebx,12 after prob leas, spec=edi, [esi+0x44]=ebp before push edi; obj zero CSE wins ebx, i=ebp, push edi hoisted, byte mismatch +0x3, R72 i-birth removal inert). Register spec R42 predates plain enc R51, no-probInit R55 and R72; spec is a register claimant declared before i is born, dropping its hint in current context may reorder colouring so i claims ebx and zero ebp, sinking push edi. Not mangled, same values. */ /* B20R42: register spec in reuse-i context (asm spec=edi mov edi,[esi+0x60], push edi after [esi+0x44]=ebp store, zero=ebp/i=ebx; obj zero wins ebx, i=ebp, push edi hoisted). Plain spec R38 predates i-reuse R41 which was inert; spec is the edi claimant live across spec/probs fills, hinting it may reseat colouring so i claims ebx and zero ebp. Not mangled. */ /* B20R38: plain spec in register-enc/register-i/literal-zero context (asm push ebx/push ebp/xor ebp,ebp, enc=esi, [esi+0x44]=ebp before push edi, i=ebx mov ebx,12 after prob leas, spec=edi only at [esi+0x60] load; obj xor ebx,ebx zero CSE wins ebx, i=ebp, push edi hoisted above 0x44 store). Register spec was added R25 long before literal-zero R31/register-i R35/register-enc R36/i-born-first R37; its edi claimant may force the edi save hoist and reseat zero/i. Dropping it may sink push edi below the 0x44 store and seat i=ebx/zero=ebp. */
     // B19R7: volatile count (guarded do-while spec
     // fill moved obj -6 to -5; volatile count slot
     // store+reload at guard/loop init may add ~+5
@@ -562,7 +562,7 @@ static __declspec(noinline) unsigned int Func0048D950(
     // (orig enc=ebx, bestBack homed; obj -26) and plain
     // mainDist (orig mainDist=esi, homed only at entry).
     register CEnc43a *enc = &encRef;
-    unsigned int *volatile backRes = &backResRef; /* B20R72: volatile backRes pointer local (asm backRes arg slot reloaded at every store: mov edx,[esp+0x24] for -1, mov ecx/edx/eax,[esp+0x28] at the four return stores; obj 750 vs orig 762, plain local keeps the pointer in a register and merges the reloads). Volatile params R3 pinned enc too and overshot in that old context; volatile on this pointer alone forces the per-site slot reloads orig pays, ~+12. Not mangled, same values. */
+    /* B20R73: backRes written directly through the reference param, no pointer local (asm arg slot reloaded at every store: mov edx,[esp+0x24] for -1, mov ecx/edx/eax,[esp+0x28] at return stores; obj 764 vs orig 762 after volatile pointer local R72 added per-site reloads plus its own slot traffic, plain local was 750). Direct reference writes should reload the arg slot per site as orig without the volatile local's slot store/reloads, trimming the +2. Not mangled, same values. */ /* B20R72: volatile backRes pointer local (asm backRes arg slot reloaded at every store: mov edx,[esp+0x24] for -1, mov ecx/edx/eax,[esp+0x28] at the four return stores; obj 750 vs orig 762, plain local keeps the pointer in a register and merges the reloads). Volatile params R3 pinned enc too and overshot in that old context; volatile on this pointer alone forces the per-site slot reloads orig pays, ~+12. Not mangled, same values. */
     // Batch 17 R5: locals in orig slot order (bestBack/p/len
     // homed, mainLen/best registers; orig enc=ebx, obj
     // enc=eax->esi with R4 order).
@@ -637,7 +637,7 @@ static __declspec(noinline) unsigned int Func0048D950(
         mainDist = EU43a(enc, 0x24);
     }
     len = EU43a(enc, 0x28);
-    *backRes = 0xffffffff;
+    backResRef = 0xffffffff;
     if (len < 2)
         return 1;
     if (len > 0x111)
@@ -673,7 +673,7 @@ static __declspec(noinline) unsigned int Func0048D950(
                     l++;
             }
             if (l >= EU43a(enc, 0x2c)) {
-                *backRes = i;
+                backResRef = i;
                 Helper43a0048C4D0(enc, l - 1);
                 return l;
             }
@@ -685,7 +685,7 @@ static __declspec(noinline) unsigned int Func0048D950(
         }
         mainLen = len;
         if (mainLen >= EU43a(enc, 0x2c)) {
-            *backRes = EU43a(enc, 0x30f30 + mainDist * 4) + 4;
+            backResRef = EU43a(enc, 0x30f30 + mainDist * 4) + 4;
             Helper43a0048C4D0(enc, mainLen - 1);
             return mainLen;
         }
@@ -719,7 +719,7 @@ static __declspec(noinline) unsigned int Func0048D950(
                 if (best + 2 < mainLen && price < 0x200)
                     goto useMain;
                 if (best + 3 >= mainLen || price < 0x8000) {
-                    *backRes = bestBack;
+                    backResRef = bestBack;
                     Helper43a0048C4D0(enc, best - 1);
                     return best;
                 }
@@ -784,7 +784,7 @@ static __declspec(noinline) unsigned int Func0048D950(
                         p++;
                     }
                 }
-                *backRes = mainDist + 4;
+                backResRef = mainDist + 4;
                 Helper43a0048C4D0(enc, mainLen - 2);
                 return mainLen;
             }
@@ -3881,7 +3881,7 @@ NETGAME43C(CUnk00494DC0)
 };
 #pragma pack(pop)
 
-void CUnk00494DC0::Wrap(register CPacket43c *packet) /* B20R40: register packet in register-player/register-gm/pool-restored context (asm push ebx/esi/edi, packet=edi mov edi,[esp+0x178], player=ebx, gm=ebp push ebp inside block, lea ecx,&bs before jne; obj push ebp at +0x1b, player=ebp). Both-register player+gm R39 inert; packet claimant was last tried R20-era before pool restore/state-after-bs/no-pid43. Seating packet=edi first may leave ebx to player and ebp to gm. Not mangled. */ // B20R20: plain packet param, exact sibling 0x494fd0/0x495140 shape (register packet claimant kept push -1 ahead of mov eax,fs:[0] at +0x0, orig 64 a1 first vs obj 6a ff 64 a1 same size; dropping the claimant may let SEH load hoist first)
+void CUnk00494DC0::Wrap(CPacket43c *packet) /* B20R73: plain packet in plain-player/gm-block-entry context (asm push ebx/esi/edi prologue, packet=edi mov edi,[esp+0x178], player=ebx, gm=ebp push ebp inside block; obj push ebp at +0x1b, player=ebp/gm=ebx). Register packet R40 predates plain player R52 and gm block-entry decl R55 (both inert); packet is the first register claimant in colouring, dropping its hint in current context may let player claim ebx and gm ebp with its push sinking inside the block. Not mangled, same values. */ /* B20R40: register packet in register-player/register-gm/pool-restored context (asm push ebx/esi/edi, packet=edi mov edi,[esp+0x178], player=ebx, gm=ebp push ebp inside block, lea ecx,&bs before jne; obj push ebp at +0x1b, player=ebp). Both-register player+gm R39 inert; packet claimant was last tried R20-era before pool restore/state-after-bs/no-pid43. Seating packet=edi first may leave ebx to player and ebp to gm. Not mangled. */ // B20R20: plain packet param, exact sibling 0x494fd0/0x495140 shape (register packet claimant kept push -1 ahead of mov eax,fs:[0] at +0x0, orig 64 a1 first vs obj 6a ff 64 a1 same size; dropping the claimant may let SEH load hoist first)
 {
     // B19R9: natural source order (orig player=
     // pool->Get before bs ctor, mov eax,fs:[0]
