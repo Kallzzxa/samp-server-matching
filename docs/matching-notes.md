@@ -2948,3 +2948,44 @@ upstream names added (83 total). Remaining: 183 (178
 units + 5 funclets). samp-npc/announce regression check:
 no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 80 (2026-12-14)
+
+96 workers over the whole 178-unit mismatch pool (40d182a;
+35 workers errored 429 on first fan-out, re-dispatched once
+staggered, all 96 reports received; ~235 patch hunks applied
+across 48 files by file-partitioned appliers, alternatives not
+stacked; sole workers on smallfuncs41.cpp, big_4587f0.cpp,
+smallfuncs46.cpp, big_401c90.cpp; 20 short worker reports were
+lost in handoff compaction, their doses re-derived orig-asm-
+guided by appliers avoiding in-source rejected axes). CI
+success run 49213219290: **+6 net, zero losses**.
+matched.txt rebuilt from CI output: samp-server
+**3563/3740 (95.27%, bytes 556361/652768 = 85.23%)**, total
+**4002/5243 (76.33%, bytes 68.09%)**. New units: 0x465320
+CUnk ctor (smallfuncs21), 0x471c40 native (split10, tail
+free-function -> member-call), 0x47d7a0 native (smallfuncs33,
+register const params), 0x48adc0 + 0x48aeb0 LZMA match-finder
+(lzma33 volatile pos load; lzma42 late alloc copy / volatile
+distances / delta3 spill), 0x48c070 (smallfuncs34, 64B).
+Funclets still 178/183; uncredited still 0x4b0ff7 +
+Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8 (no exact window;
+0x4b1cd6 no window of size). Tried and rejected by CI
+byte-compare: RunUpdateCycle __declspec(align(8)) on the SHA
+type (obj unchanged 4802 vs orig 4780, 0x4b0ff7 still
+uncredited, credited funclets retained); Packet_ClientJoin
+frame-geometry dose (0x20 moved from CBig46 pad into the
+out/name gap, parent obj unchanged 1633 vs orig 1646, none
+of 4 funclets credited -- next theory: orig EH state 2 =
+s1/s2 shared vs our nested scopes); amx_Exec upstream plain
+prototype (entry seat swap +0x4 persists); SendList 0x4551a0
+bool casts (obj 703 vs orig 731, funclet 0x4b0e30 retained);
+0x48f000 volatile-param drop + units.csv mangling update
+(byte mismatch now at +0x80 FPU load form). ___convertcp
+0x4af66d inventory defect fixed: asm listing was missing the
+23B __except filter/handler gap at 0x4af73f, restored from
+the original exe bytes; checker orig now 457, obj 460 (+3,
+seh-tail boundary) -- doseable next round. Remaining: 177
+(172 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
