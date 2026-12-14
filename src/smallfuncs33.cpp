@@ -1866,7 +1866,7 @@ int Func0047D7A0(void *amx,
                     register+goto+p-ref combo untried, hint may
                     claim esi save in prologue while load sinks.
                     Mangling unchanged. */
-                 register const CParams0047D7A0 *params)
+                 register const CParams0047D7A0 * const params) /* R80 */
 {
     /* B20R37: claimant zoo dropped, body in orig shape
        (pool/flag/id/pr/p register claimants + copy-init bs
@@ -3267,7 +3267,7 @@ int __fastcall Func0048966F(register CUnk0048966F *self,
                    byte is a distinct value in al, never named
                    as a claimant; naming it may shift loop-head
                    alignment onto the 2-byte pad (+1). */
-                register unsigned char state0048966F = e->m_2f95;  /* B20R52: register state (R50 plain state local inert obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs obj nop +0x10). Orig mov al,[eax+0x2f95]/cmp al,2/je/cmp al,3/je: register claim on the al claimant itself untried (register present/e/id/i/highest all tried), may shift head alignment onto 2-byte pad (+1). */
+                register const unsigned char state0048966F = e->m_2f95; /* R80 */  /* B20R52: register state (R50 plain state local inert obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs obj nop +0x10). Orig mov al,[eax+0x2f95]/cmp al,2/je/cmp al,3/je: register claim on the al claimant itself untried (register present/e/id/i/highest all tried), may shift head alignment onto 2-byte pad (+1). */
                 if (state0048966F != 2 && state0048966F != 3) {
                     continue;
                 }
@@ -3452,8 +3452,18 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        esi allocation priority ahead of implicit this=edi,
        push esi shrink-wrapped to the assignment. */
     register unsigned char *slot;
-    if ((unsigned short)model < 0x3e8 ||
-        (unsigned short)model > 0x4a9)
+    /* R80: range guard split into two guard clauses
+       (|| form through R79: size exact 261, only
+       this=esi/slot=edi swapped vs orig this=edi/
+       slot=esi, push edi/mov edi,ecx hoisted between
+       cmp bx,3e8 and jc, second cmp bx,4a9/ja).
+       Orig has two separate exit branches; two
+       independent return blocks change CFG/live-range
+       weighting of this vs slot and may recolor
+       this=edi, slot=esi. Semantics identical. */
+    if ((unsigned short)model < 0x3e8)
+        return;
+    if ((unsigned short)model > 0x4a9)
         return;
         /* B20R37: self/slot/idx claimant zoo dropped, plain
            slot pointer + direct this (register self ref +

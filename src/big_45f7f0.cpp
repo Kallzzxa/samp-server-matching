@@ -1528,8 +1528,22 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                     // Risk inert if already register/
                     // packet-slot homed in obj.
                     while (heap->m_0 > 0) {
-                        if (heap->m_4)
-                            heap->m_8 = heap->m_4;
+                        /* B20R80: single beginning-node identity
+                           (obj 2614 vs orig 2613, +1). Orig drain
+                           head 0x45ffc0-0x45ffc7 loads heap->m_4
+                           ONCE into eax, tests eax, and stores
+                           that same eax to heap->m_8 -- no second
+                           [edi+4] load. Source mentions heap->m_4
+                           twice (test + store), inviting a reload
+                           or a reshuffled load/test/store schedule
+                           at the loop head whose pads (mov edi,edi
+                           0x45ffbe, lea ebx,[ebx] 0x45ffda) are
+                           alignment-sensitive. One named temp
+                           mirrors the orig single-eax identity;
+                           semantics identical, slots/EH untouched. */
+                        CHeapNode0045F7F0 *beginning = heap->m_4;
+                        if (beginning)
+                            heap->m_8 = beginning;
                         unsigned char indexFound; // B20R10F
                         int count;       // B20R10F
                         int size;        // B20R10F

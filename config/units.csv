@@ -3285,7 +3285,7 @@ samp-server,0x0048e9c0,?Func0048E9C0@@YAHPAUCEnc34@@IIIII@Z,src/smallfuncs34.cpp
 samp-server,0x0048ea50,?Func0048EA50@@YAHPAUCEnc34@@PAUCStream34@@@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048eb80,?Func0048EB80@@YAHPAUCEnc34@@PAXPAI1IH111@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048ecc0,?Func0048ECC0@@YGHHHHHHHHHHHHHH@Z,src/smallfuncs34.cpp,/Ob1
-samp-server,0x0048f000,?Func0048F000@@YAXMMMMPAM0000RAM010@Z,src/smallfuncs34.cpp,
+samp-server,0x0048f000,?Func0048F000@@YAXMMMMPAM00000000@Z,src/smallfuncs34.cpp,
 samp-server,0x0048f600,?Method@CUnk0048F600@@QAEXXZ,src/smallfuncs34.cpp,/Ob1
 samp-server,0x00491132,?Func00491132@@YAXPAX@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x00493960,?Wrap@CUnk00493960@@QAEXHHGE@Z,src/smallfuncs35.cpp,

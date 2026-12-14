@@ -1010,8 +1010,8 @@ int Func004732A0(void *amx, int *params)
                zero checks or the zero arm; final store
                reads frame.angle directly. */
             float &ang = frame.angle;
-            ang = (float)atan2(-veh->m_1c, veh->m_20) *
-                    g_004BB33C;
+            ang = atan2(-veh->m_1c, veh->m_20) *
+                    g_004BB33C; /* B20R80 cast-free */
             if (ang < g_004B2700) {
                 ang += g_004BB338;
             } else if (ang >= g_004BB338) {

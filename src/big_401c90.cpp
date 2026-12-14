@@ -643,6 +643,7 @@ extern "C"
  * size-neutral. &amx never taken, C89-legal, semantics
  * identical. Risk: inert, or amx seats ESI harder /
  * cascade, then revert. */
+int amx_Exec(AMX *amx, cell *retval, int index);
 int amx_Exec(register AMX *amx, cell *retval, int index) /* B20R74: register index dropped for /TC (C forbids &register at the volatile index read); orig C source could not have it either */
 {
     /* Declaration order is chosen to mirror the original frame

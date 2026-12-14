@@ -398,6 +398,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        ebx=ca first. Inner compare cast to unsigned char
        keeps cmp bl,al byte form. Semantics identical. */
     register unsigned char ca;
+    char cb; /* R80 cb top decl */
     if (!*s)
         goto ret0;
     /* B20R43: do-while outer + && scan (see below). */
@@ -571,7 +572,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                     (unsigned char)*
                         (volatile const char *)sub)) {
                 for (;;) {
-                    char cb = b[1];
+                    cb = b[1]; /* R80 */
                     ++b;
                     if (!cb)
                         goto found;

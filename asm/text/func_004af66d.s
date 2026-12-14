@@ -75,6 +75,15 @@
 004af736  83 c4 0c                 ADD ESP,0xc
 004af739  83 4d fc ff              OR dword ptr [EBP + -0x4],0xffffffff
 004af73d  eb 17                    JMP 0x004af756
+004af73f  33 c0                    XOR EAX,EAX
+004af741  40                       INC EAX
+004af742  c3                       RET
+004af743  8b 65 e8                 MOV ESP,dword ptr [EBP + -0x18]
+004af746  e8 4e c2 ff ff           CALL 0x004ab999
+004af74b  33 ff                    XOR EDI,EDI
+004af74d  33 db                    XOR EBX,EBX
+004af74f  83 4d fc ff              OR dword ptr [EBP + -0x4],0xffffffff
+004af753  8b 75 c8                 MOV ESI,dword ptr [EBP + -0x38]
 004af756  3b df                    CMP EBX,EDI
 004af758  75 1e                    JNZ 0x004af778
 004af75a  56                       PUSH ESI

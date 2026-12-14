@@ -239,7 +239,7 @@ struct RakNetStatistics {
        fmul and vararg slots bit-identical, size should
        stay 2341. Risk: flag canonicalizes. */
     const double bitsPerSecondOverLastSecond;       // 0x110
-    unsigned int connectionStartTime;               // 0x118
+    const unsigned int connectionStartTime;         // 0x118 /* R80 */
 
     static void StatisticsToString(RakNetStatistics *s, char *buffer,
                                    int verbosityLevel);

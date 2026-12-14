@@ -1173,7 +1173,7 @@ struct CList38 {
     void Next();                                    // 0x00450e80
     void Clear();                                   // 0x00450ea0
     void *Alloc();                                  // 0x00450e00
-    void Push(void *p);                             // 0x00450e40
+    void Push();                                    // 0x00450e40 /* R80 no-arg */
 };
 
 struct CQueue38 {
@@ -1643,12 +1643,13 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        fn then claims edi for the coalesced data/fn range,
        orig mov edi,[data] / mov edi,eax. Confirm: +0x24
        becomes mov edi,[data]; refute: data stays ebx). */
-    register char *fn = data;
-    CBit38 bs(fn, lenCopy, 0);
+    union { char *p; CRpcFn38 *f; } fn; /* R80 union fn */
+    fn.p = data;
+    CBit38 bs(fn.p, lenCopy, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
-    if (fn[0] == '(')
+    if (fn.p[0] == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     idx = m_80c.Method00460AC0(len);
@@ -1671,14 +1672,14 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        grows the obj by a test/jz pair, or +0x24
        still seats data in ebx, the hypothesis is
        refuted). */
-    if (idx == 0xff || !fn)
+    if (idx == 0xff || !fn.p)
         return 0;
-    fn = (char *)m_80c.Method00460AB0(*(int *)&data); /* B20R36: fn declared at top */
-    if (!fn)
+    fn.f = (CRpcFn38 *)m_80c.Method00460AB0(*(int *)&data); /* R80 union fn */
+    if (!fn.f)
         return 0;
     if (!rpc.m_4) {
         rpc.m_0 = 0;
-        ((CRpcFn38 *)fn)->m_4(&rpc);
+        fn.f->m_4(&rpc);
         return 1;
     }
     int diff = bs.m_0 - bs.m_8;
@@ -1702,7 +1703,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     if (!bs.Read((unsigned short *)buf, rpc.m_4, 0))
         return 0;
     rpc.m_0 = buf;
-    ((CRpcFn38 *)fn)->m_4(&rpc);
+    fn.f->m_4(&rpc);
     if (!onStack && buf)
         Helper004A1368(buf); /* B20R50: onStack test bl,bl */
     return 1;
@@ -1942,8 +1943,11 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                obj 772; refute: stays 771, collapse is in
                the time halves or channel/prio/rel loads). */
             register int hb = m_c0c;
+            register int hch = *(int *)&channel; /* R80 */
+            register int hrl = rel;
+            register int hpr = prio;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
-                bsdata, bsbits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */, true,
+                bsdata, bsbits, hpr, hrl, hch, true,
                 hb, time); /* B20R41: clone Send, see above */
         } else {
             /* B20R36: explicit if/else useData (orig
@@ -2146,7 +2150,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     // immediate zero stores sit after the broadcast
     // test in each arm -- volatile stores there cannot
     // hoist into an early zero register).
-    if (!broadcast) {
+    if (!(bool)broadcast) { /* R80 */
         f.count = 0;
         f.usePlugin = 0;
         f.indices = (int *)_alloca(4);
@@ -2239,7 +2243,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
            can hoist/cache it across the loop -- a
            volatile byte reload per iteration restores
            slot traffic orig emits; same flag value) */
-        if (*(volatile unsigned char *)&flag) {
+        if ((bool)*(volatile unsigned char *)&flag) { /* R80 */
             *(unsigned char *)((char *)&broadcast + 3) = 0x28;
             bs.Write((char *)&broadcast + 3, 8, 1);
             *(int *)&broadcast = Helper0044E910();
@@ -2487,7 +2491,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        load/store pair or stays 569/inc eax). */
     /* R79W37: two-step member len (see above) */
     f.len = (unsigned char)strlen(f.name);
-    f.len = (unsigned char)(f.len + 1);
+    f.len++; /* R80 */
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = f.len;
@@ -2949,8 +2953,8 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                eq arm. Confirm: two V12 sites, eq arm lea ecx /
                else lea eax, obj stays ~367; refute: arms merge
                back to ~323, then bsp was load-bearing). */
-            V12(&bs, 0, 8, 0, id, eq);
-            return;
+            V12(&bs, 0, 8, 0, id, 1); /* R80 */
+            goto done; /* R80 */
         } else {
             // B20R4: volatile id copy in the else arm too,
             // symmetric with eq arm (obj -9, arm tails
@@ -3003,7 +3007,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                obj 367 with two V12 sites; refute: 368+
                (load not absorbed) or still ~323 merged). */
             V12(&bs, 0, 8, 0, id,
-                *(volatile unsigned char *)&broadcast);
+                0); /* R80 */
             // B19R14: explicit return in the else arm
             // too, symmetric with the eq arm (orig
             // duplicates the whole V12 call per arm,
@@ -3013,6 +3017,8 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
             return;
         }
     }
+done:
+    return; /* R80 */
 }
 
 // ---- 0x004564d0 (close connection) ----
@@ -3405,11 +3411,14 @@ drain:
            RakNet Receive drain shape. Confirm: obj 362,
            two Head sites, second before Push lea; refute:
            still 350 merged, or Head stays after Push). */
-        void **drainNode;
-        while ((drainNode = (void **)m_dd0.Head()) != 0) {
-            p = *drainNode;
-            m_dd0.Next();
-            m_de8.Push((void **)&p);
+        void **drainNode = (void **)m_dd0.Head(); /* R80 do-while drain */
+        if (drainNode) {
+            do {
+                p = *drainNode;
+                m_dd0.Next();
+                drainNode = (void **)m_dd0.Head();
+                m_de8.Push((void **)&p);
+            } while (drainNode);
         }
     }
     /* B20R33: named size local (obj -2; orig Size()
@@ -3661,7 +3670,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
         p->m_0 = (unsigned short)Method004538A0(remote->m_1, 1);
         void *node = m_dd0.Alloc();
         *(void **)node = p;
-        m_dd0.Push(node);
+        m_dd0.Push(); /* R80 */
         remote->m_cb0 = 2;
         return;
     }

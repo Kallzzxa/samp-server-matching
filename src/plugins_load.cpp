@@ -327,9 +327,31 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        flags assignment in the version condition so
        both values live in eax as in orig instead of
        member re-reads reseating registers. */
-    Supports_t pfnSupports =
+    /* B20R80: plain member Supports assign/test/call,
+       pfnSupports capture dropped (exact-size 360
+       shape; only diffs are the AmxLoad/AmxUnload
+       hModule reload seats, orig edx/eax at
+       0x46a69e/0x46a6ab vs obj eax/ecx through R79
+       AmxLoad capture). Orig Supports sequence
+       0x46a649-0x46a669 is mov edx,[esi] / push
+       "Supports" / push edx / call edi / mov
+       [esi+0x10],eax / mov ecx,[esi+8] / test ecx /
+       test eax / call eax -- result stored to the
+       member yet retained in eax across the Load
+       test, exactly what a direct member assign +
+       member test/call CSEs to. The pfnSupports
+       local is an R38 forcing device (obj 341 era)
+       never removed after the (void)memset ctor
+       pinned exact size; it is an extra artificial
+       live range in the allocator graph upstream of
+       the Amx pair. Removing it restores the plain
+       upstream shape for all three sites; AmxLoad
+       capture (R79) kept. Confirm: 4 diff bytes at
+       +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360.
+       Refute: Supports reloads from [esi+0x10]
+       (size grows) or seats unchanged. */
+    pPluginData->Supports =
         (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
-    pPluginData->Supports = pfnSupports;
     /* B20R43: orig block layout is goto-cleanup shaped,
        not nested-else (obj 341 vs orig 360, R42 polarity
        inert). Orig: version log then jmp 0x46a71d shared
@@ -345,8 +367,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        segments (pfnSupports in eax, load-first hModule
        temps, memset imm0 else stores, negative Load
        guard, duplicated Load-fail cleanup) retained. */
-    if (pPluginData->Load && pfnSupports) {
-        if ((int)((pPluginData->dwSupportFlags = pfnSupports()) &
+    if (pPluginData->Load && pPluginData->Supports) {
+        if ((int)((pPluginData->dwSupportFlags = pPluginData->Supports()) &
                   SUPPORTS_VERSION_MASK) > 0x220) {
             logprintf("  Unsupported version - This plugin requires version %x.",
                       pPluginData->dwSupportFlags &

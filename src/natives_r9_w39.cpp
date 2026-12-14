@@ -337,6 +337,10 @@ int Func00476F10(void *amx, int *params)
        g/pool/player/sub ecx chain. Direct nested
        guard = matched E90/Show shape in this file.
        Same loads/order/semantics, bit-exact. */
+    float a = *(float *)&params[3];
+    float b = *(float *)&params[4];
+    float c = *(float *)&params[5];
+    float d = *(float *)&params[6];
     if (g_004FC438) {
         /* B20R76: float a-d initialised here, inside
            the g guard but before the id load (obj 157
@@ -393,11 +397,7 @@ int Func00476F10(void *amx, int *params)
                targeting orig sub esp,0x10, stores
                [esp+0x10..0x4] before sub-null je,
                reload-pushes d,c,b,a. */
-            union RotBits { volatile float f; int i; };
-            RotBits a;
-            RotBits b;
-            RotBits c;
-            RotBits d;
+            /* R80 a-d top floats */
             register void *e =
                 g_004FC438->m_8->m_24de4[id];
             if (e) {
@@ -421,7 +421,7 @@ int Func00476F10(void *amx, int *params)
                    load count; same values/order. */
                 CPlayerW39 *player =
                     g_004FC438->m_8->GetPlayer(id);
-                a.f = *(float *)&params[3];
+                /* R80 a top */
                 /* B20R76: a-d moved up inside if(g),
                    before the id load (see there). */
                 /* B20R50: a-d as ONE aggregate frame local
@@ -525,9 +525,7 @@ int Func00476F10(void *amx, int *params)
                    and R51 single-load id/td kept. Same
                    values/order/semantics, bit-exact. */
                 CSubW39 *sub = player->m_2d4b;
-                b.f = *(float *)&params[4];
-                c.f = *(float *)&params[5];
-                d.f = *(float *)&params[6];
+                /* R80 b-d top */
                 /* B20R75: clone/forwarder removal in the
                    R59+R74 layout (no top copies,
                    single-load id/td). Orig 0x476f81-aa
@@ -556,7 +554,8 @@ int Func00476F10(void *amx, int *params)
                         (unsigned short)params[2];
                     if (td < 256 && sub->m_pp[td]) {
                         sub->Method0046FD60(
-                            td, a.i, b.i, c.i, d.i);
+                            td, *(int *)&a, *(int *)&b,
+                            *(int *)&c, *(int *)&d);
                         return 1;
                     }
                 }

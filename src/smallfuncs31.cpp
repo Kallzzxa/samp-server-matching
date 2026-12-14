@@ -1396,7 +1396,7 @@ void CUnk0045D840::Wrap()
            Semantics identical: skipped reload would copy
            q.m_c/q.m_4 over cap/head values already equal
            to them (no pushes happened). */
-        if (!e->m_0 && e->m_4 + 1 > 0) {
+        if (!e->m_0) { i = 0; if (e->m_4 + 1 > 0) {
             /* B20R56: plain for rotation, explicit guard
                dropped (obj 245 vs orig 251; R54 guard+for
                and R55 pointer-arith inert). Orig inner is
@@ -1445,7 +1445,7 @@ void CUnk0045D840::Wrap()
             } while (i < e->m_4 + 1);
             cap = q.m_c;
             head = q.m_4;
-        }
+        } }
         self->Method0045C910(e);
         *(int *)e = 0;
     }
@@ -2234,7 +2234,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        pushes (prefix +0x5); plain i, live across the
        loop calls, should still seat esi while letting
        all four pushes seat first. Semantics identical. */
-    int i;
+    /* R80 i for-init */
     /* B20R56: volatile hdr, memory-homed (obj 248 vs
        orig 254). Orig hdr lives in the reused src param
        slot across the ctx call: mov al,[ebx+1]... hdr
@@ -2290,7 +2290,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        with i=0 hoisted ahead of the guard. Writing
        the for plainly lets VC7.1 do that hoist and
        rotation itself. Semantics identical. */
-    for (i = 0; i < len; i += 8) {
+    for (int i = 0; i < len; i += 8) {
         Method004639C0(src + i, src + i + 4);
     }
     /* B20R75: hdr born at its assignment after the loop

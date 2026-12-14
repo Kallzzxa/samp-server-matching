@@ -626,8 +626,18 @@ static void Func0048C020(unsigned int *prices)
         price += prices[(pr[symbol >> 8] >> 4) ^
                         (unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) &
                                        0x7f)];
-        symbol <<= 1;
-    } while (symbol < 0x10000);
+        /* R80: shift folded into loop condition (body
+           shift in every form through R79, increment-
+           clause only B19R2 old shape overshoot 66; obj
+           63 vs orig 64 only push ebx, prices=edi/
+           bit=ecx/prob=ebx vs orig esi=probs/ecx=symbol/
+           edx=prices unsaved/ebx=bit/edi=prob, shl ecx,1
+           before add eax,ebx, cmp ecx,0x10000/jc).
+           Condition shift changes symbol live range/
+           rotation and may seat symbol=ecx, prices
+           unsaved edx, prob=edi (+1 push edi + align
+           lea to 64). Same values/order. */
+    } while ((symbol <<= 1) < 0x10000);
     return price;
 }
 
@@ -828,7 +838,7 @@ static void Func0048C270(unsigned short *probs, CRange34 *rc,
 // register-probs form was same-size 261).  Mangling
 // unchanged, matched caller Func0048C430 untouched.
 __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
-                  unsigned short *probs,
+                  register unsigned short *probs, /* R80 register probs */
                   volatile unsigned int posState,
                   /* R77: volatile num restored in the plain
                      reconstruction (orig cmp ebx,[esp+0x24]
@@ -1286,8 +1296,8 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
         unsigned int m_54c;
         unsigned int m_550;
     };
-    register COptInit34 *opt = (COptInit34 *)EP(e, index * 0x30); /* R79: register opt in tail-direct/m4off/interleaved-store layout (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx base materialisation/push edi/mov [ecx+0x18],esi/nop align; obj 206 vs orig 209 at R76 base, m4off R77 and interleaved optimumEndIndex store R78 stacked since). Plain opt lets VC7.1 drop the dead add eax,ecx (2) + nop align (1); register opt was only judged pre-tail-direct (B20R38). Claiming the base home in the current layout should force the add eax,ecx materialisation and loop-head nop, +3 to 209. Same loads/order/values, mangling/anchor unchanged. */
-    unsigned int next = opt->m_54c;
+    COptInit34 &opt = *(COptInit34 *)EP(e, index * 0x30); /* R80 opt ref */ /* R79: register opt in tail-direct/m4off/interleaved-store layout (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx base materialisation/push edi/mov [ecx+0x18],esi/nop align; obj 206 vs orig 209 at R76 base, m4off R77 and interleaved optimumEndIndex store R78 stacked since). Plain opt lets VC7.1 drop the dead add eax,ecx (2) + nop align (1); register opt was only judged pre-tail-direct (B20R38). Claiming the base home in the current layout should force the add eax,ecx materialisation and loop-head nop, +3 to 209. Same loads/order/values, mangling/anchor unchanged. */
+    unsigned int next = opt.m_54c;
     /* R78: optimumEndIndex store interleaved between
        the two initial loads (orig lea eax,[esi+esi*2]/
        shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+
@@ -1304,7 +1314,7 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        expected +2/+3 toward 209. Same values; store
        still before the loop as orig. */
     EI(e, 0x18) = (int)index;
-    register unsigned int nextBack = opt->m_550;
+    register unsigned int nextBack = opt.m_550;
     /* B20R41: do-while(index) loop form (orig nop
        align at loop head 0x48c6c0, tail mov edi,edx
        oldNext/test edi,edi early, indexed nn/nnBack
@@ -1964,8 +1974,8 @@ static __forceinline float Sq0048F000(register float v)
    Same values/order/stores, signature unchanged. */
 static __forceinline void Tail0048F000(float y, float z,
                                        float w, float x,
-                                       float *volatile &m21,
-                                       float *volatile &m12)
+                                       float *&m21,
+                                       float *&m12)
 {
     const float yz = y * z;
     const float wx = w * x;
@@ -2052,8 +2062,8 @@ static __forceinline void Tail0048F000(float y, float z,
 // in-TU caller, no TU-mate touched.
 void Func0048F000(float w, float x, float y, float z,
                   float *m00, float *m01, float *m02,
-                  float *m10, float *m11, float * volatile m12,
-                  float *m20, float * volatile m21, float *m22)
+                  float *m10, float *m11, float *m12,
+                  float *m20, float *m21, float *m22)
 {
     // R7 verdict: R5 self compound-assign at /Ob1 FAILED
     // (R6 baseline obj fmul [esp+4] etc, no fld st(0) /
@@ -2528,7 +2538,10 @@ extern char g_sz004BF210[];
 // 0x0048f600
 #pragma pack(push, 1)
 struct CUnk0048F600 {
-    char _pad[0xd5];
+    char _pad[0x21];
+    unsigned char m_21;
+    unsigned char m_22[0x23 * 4 + 2];
+    char _pad2[0xd5 - 0x22 - (0x23 * 4 + 2)];
     /* R75: volatile m_d5 (orig both loads are exact
        word loads: xor ecx,ecx/mov cx,[ebp+0xd5]/mov
        [x],ecx for x and mov cx,[ebp+0xd5]/cmp cx,1000/
@@ -3085,8 +3098,8 @@ void CUnk0048F600::Method()
            / xor eax / mov ecx,23 / lea edi,[ebp+22] /
            rep stosd / stosw). Separate byte store +
            memset at 0x22 may restore the +1 byte. */
-        EB(this, 0x21) = 0;
-        memset(EP(this, 0x22), 0, 0x23 * 4 + 2); /* B20R30: merged zeroing (obj 270 vs orig 268; byte store at 0x21 plus memset at 0x22 in every form, guard/claimant/struct-view axes inert). One memset from 0x21 length 0x8f zeroes exactly the same bytes 0x21..0xaf, dropping the separate byte-store instruction behind the +2 toward 268. EH scope unchanged. */
+        m_21 = 0; /* R80 member zeroing */
+        memset(m_22, 0, sizeof(m_22));
     }
 }
 

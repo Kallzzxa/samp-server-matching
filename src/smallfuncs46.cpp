@@ -660,7 +660,7 @@ struct CBig46 {
        onto the funclet offsets, esp-relative body
        offsets unchanged; opposite sign to the held
        shrink dose. */
-    char _pad[0x1c0];
+    char _pad[0x1a0]; /* B20R80: undo r79 +0x20 anchor pad (credited none); the 0x20 moves to the CFrame46s out->name gap, net frame size unchanged */
     /* B20R28: explicit inline destructor for big
        (obj 1620 vs orig 1646, -26, after the
        CFrame46s dtor B20R27 grew 1597 -> 1620).
@@ -725,6 +725,18 @@ struct CBig46 {
 struct CFrame46s {
     CBit46s in;
     CBit46s out;
+    /* B20R80: 0x20 gap member between out and name.
+       Orig bsOut esp+0x170 -> name esp+0x2a8 is a
+       0x138 stride (0x118 object + 0x20 gap housing
+       the s2 temp at esp+0x28c); the packed struct
+       put name at in+0x230 vs orig bsIn+0x250, so
+       name/gpci/auth/big sat 0x20 low relative to
+       bsIn (or bsIn/bsOut 0x20 high top-anchored)
+       and no funclet lea could land on ebp-0x708/
+       -0x5f0/-0x724.  The gap restores orig relative
+       geometry: name/gpci/auth/big at bsIn+0x250/
+       0x358/0x460/0x568. */
+    char _gap[0x20];
     char name[0x108];
     char gpci[0x108];
     char auth[0x108];
@@ -2314,7 +2326,10 @@ int Func0049E480(unsigned int ip,
         char *gamemode;
         char *language;
         /* B20R52: no hostLen member (see alias below) */
-        int langLen;
+        /* B20R80: no langLen member either (plain local
+           below): orig langLen owns esp+0x10, the same
+           slot pass reuses in the 'x' case, and struct
+           members cannot slot-share with it. */
         int total;   // B20R6: was plain local below
         // B20R10: password back to a plain local
         // below (R6 both-in-struct: obj frame 0x28
@@ -2331,6 +2346,7 @@ int Func0049E480(unsigned int ip,
     };
 #pragma pack(pop)
     CFrame46 frame;
+    int langLen; /* B20R80: plain local, orig esp+0x10 shared with pass */
     register int gameLen; /* orig ebp, no slot */
     /* B20R52: hostLen aliases the dead ip parameter slot.
        Orig stores hostLen at [esp+0x38] (0x49e5b1, clamp
@@ -2559,9 +2575,9 @@ int Func0049E480(unsigned int ip,
         if ((unsigned int)gameLen > 30)
             gameLen = 30;
         frame.language = g_004FC43C_46->GetString46("language");
-        frame.langLen = (int)strlen(frame.language);
-        if ((unsigned int)frame.langLen > 30)
-            frame.langLen = 30;
+        langLen = (int)strlen(frame.language);
+        if ((unsigned int)langLen > 30)
+            langLen = 30;
         /* B20R77: 'i'-case pool is a register local, not
            the len-slot alias: orig mov esi,[ecx+8] with
            no slot store in 'i' (Count/NpcCount through
@@ -2582,7 +2598,7 @@ int Func0049E480(unsigned int ip,
             g_004FC43C_46->GetString46("password")[0] != 0;
         /* B20R31: orig total = langLen+gameLen+hostLen+0x1c
            (add edx,ebp / lea eax,[edx+esi+0x1c], esi=hostLen). */
-        frame.total = frame.langLen + gameLen + hostLen + 0x1c;
+        frame.total = langLen + gameLen + hostLen + 0x1c;
         /* B20R78: 'i'-case buf/ptr are plain case locals,
            not the function-scope register buf/ptr: orig
            homes buf in its frame slot in 'i' (mov
@@ -2612,9 +2628,9 @@ int Func0049E480(unsigned int ip,
         ptrI += 4;
         memcpy(ptrI, frame.gamemode, gameLen);
         ptrI += gameLen;
-        *(int *)ptrI = frame.langLen;
+        *(int *)ptrI = langLen;
         ptrI += 4;
-        memcpy(ptrI, frame.language, frame.langLen);
+        memcpy(ptrI, frame.language, langLen);
         Helper004B2264_46(sock, bufI, frame.total, 0, &g_0051C190_46, 16);
         Helper0049F666_46(bufI);
         /* B20R34: return 1, not break (obj 1970 vs

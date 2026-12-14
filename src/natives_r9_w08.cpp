@@ -402,8 +402,8 @@ int Func004714C0(void *amx, int *params)
         /* B20R56: plain pool/p/id/player + dead register range/x/y/z locals dropped (R55 direct cell args left them unused) + explicit caller register e, mirroring twin 0x004715d0 R53-R55 allocator shape; this fn still had 8 register claimants saturating priority ahead of e. Orig pool=eax/params=edx/id=ecx live at slot test so dying slot value needs push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi (obj 138 vs orig 144, deficit 6); e sole register claimant claims esi, coords single-copy fld [edx+8..0x14] kept. Same values/order. */
         { /* B20R76: slot test inside GetPlayerW8 (see getter) */
         /* B20R52: register player (forceinline helper R51 inert, obj 138 vs orig 144). Orig player load mov eax,[eax+ecx*4+0x25d84] / test eax,eax, then eax stays live as member base across fld range/x/y/z [edx+8..0x14] and fld [eax+0x2d05]/fsubr [eax+0x2d01]/fld [eax+0x2cfd], while pool dies and params=edx. Player is the only plain live claimant (pool/id/range/x/y/z all register); register player claims that eax seat so the slot temp (pool eax/params edx/id ecx live at its test) needs push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi. Same value/checks. */
-        if (pool->GetSlotState(id)) { /* B20R78: pair getter, see GetSlotState */
-        player = pool->GetPlayerW8(id); /* B20R75: assign top-declared player */
+        player = pool->GetPlayerW8(id); /* B20R80 player load before slot test */
+        if (pool->GetSlotState(id)) {
         if (player) {
             /* B20R14: volatile float reads as the four
                arguments instead of CtofW8 ref calls.
@@ -698,7 +698,24 @@ int Func00471550(void *amx, int *params)
        [esp+0x14]; loads still x then y then z.
        Declaration x/y/z R36-R40 never swapped. */
     /* B20R50: x/y volatile homes in x,y declaration order, z register (decl-order swap R48 + register player R49 inert, obj 116 vs orig 121). Orig coord traffic is asymmetric: x mov eax,[edx+8]/mov [esp+4],eax and y mov eax,[edx+0xc]/mov [esp],eax are volatile stack homes reloaded for pushes, but z is mov edx,[edx+0x10] register-resident, pushed via mov eax,edx/push eax and only dead-spilled mov [esp+0x14],edx to the params slot, never reloaded. Volatile z forces a home reload orig lacks and folds the eax-copy push+spill; register z claims edx materialising that sequence while volatile x/y keep store/reload homes. Same values/order. */
-    volatile int z; /* B20R75: decl order z,x,y before fDistance, mirror twin 0x4715d0 R72/R73 (obj 116 vs orig 121; fDistance,x,y,z here never reordered). Orig homes z=dead params slot spill mov [esp+0x14],edx, x=[esp+4], y/fDistance=[esp]; descending decl order maps homes to that layout. Same values/order. */
+    int z; /* R80: plain z home (volatile z since
+       R39/R51, obj 116 vs orig 121; orig z is
+       register traffic mov edx,[edx+0x10] / mov
+       eax,edx / push eax / mov [esp+0x14],edx dead
+       spill to the params slot AFTER the push,
+       never reloaded -- a volatile home forces its
+       store sequenced at the assignment, blocking
+       that sink past the push; plain z, address
+       taken via *(float*)&z at the call, should
+       materialise register push + sunk dead spill
+       with frame still sub esp,8. Twin 0x4715d0
+       R78 form; untried here in the shared y/zero
+       home shape (register z R50 was a different
+       claimant and regressed to 104). Confirm:
+       spill after push eax, size toward 121;
+       refute: z folds to direct push with no spill
+       (size drops) or frame grows. Same values.
+       B20R75: decl order z,x,y before fDistance, mirror twin 0x4715d0 R72/R73 (obj 116 vs orig 121; fDistance,x,y,z here never reordered). Orig homes z=dead params slot spill mov [esp+0x14],edx, x=[esp+4], y/fDistance=[esp]; descending decl order maps homes to that layout. Same values/order. */
     volatile int x;
     /* B20R51: volatile int z restored (register z
        R50 regressed obj 116 -> 104 vs orig 121).

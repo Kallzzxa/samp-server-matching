@@ -1952,7 +1952,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            remaining value: edi homed [esp+0x10],
            cmp edi,edx / mov eax,edi, sub edi,edx;
            R77 copy->alias, alias->none untried). */
-        register int n = remaining < avail ? remaining : avail;
+        int n = remaining < avail ? remaining : avail; /* R80 plain n */
         /* B20R23: named register src local for the
            memcpy source (obj 225 vs orig 228, need
            +3; register n B20R22 inert). Register/

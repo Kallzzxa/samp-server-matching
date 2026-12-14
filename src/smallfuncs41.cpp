@@ -446,9 +446,10 @@ int Func0047B370(void *amx, int *params) // Round 5: plain params (mangling PAH)
     // slot (frame 0x11c vs orig 0x118, obj +11); scoped plain
     // id0/id1 single reads (orig mov ax,[edi+4]/[edi+8] cmp ax,
     // movzx, par edi, pool ecx across all four checks).
-    if (g_004FC438_A41->m_8->EntryA41((unsigned short)params[1]) && // B20R10F: inline pool entry1 // B20R6: nested positive guard (orig jae/je far to return-0 tail, par edi; R5 flat returns short je xor/jmp, &params[1] slot cache + &params[2] edi, frame +4)
-        g_004FC438_A41->m_8->EntryA41((unsigned short)params[2])) { // B20R10F: inline pool entry2 CSE
-    Helper00403100(amx, params[3], (int *)&params);
+    int *par = params; // B20R80: plain par edi claimant (orig edi=params whole function, params home slot ebp+0xc is cell/id temp; params=U16(par[2]) below must not kill the send-id read par[1])
+    if (g_004FC438_A41->m_8->EntryA41((unsigned short)par[1]) &&
+        g_004FC438_A41->m_8->EntryA41((unsigned short)par[2])) {
+    Helper00403100(amx, par[3], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str; // B20R76: plain str esi claimant, no home slot // B19R3: signed slen still -3; register str (orig esi)
     int len1 = len; // B20R76: plain len1 ebx claimant // B19R9: ++len stored back to slot (obj +3); len1 copy inc ebx no store (orig)
@@ -467,13 +468,13 @@ int Func0047B370(void *amx, int *params) // Round 5: plain params (mangling PAH)
     CBitA41 bs;
     // Round 9 (b18): params-slot Write temps (orig dword
     // [ebp+0xc]=id, byte [ebp+0xf]=slen; R8 by-value = +13).
-    params = (int *)U16_A41((unsigned short)params[2]); // B19R10: plain U16 reload (orig xor ecx/mov cx,[edi+8])
+    params = (int *)U16_A41((unsigned short)par[2]); // B20R80: cx=[edi+8] via par, temp into params home slot
     bs.Write((char *)&params, 16, 1);
     ((unsigned char *)&params)[3] = (unsigned char)slen; // B20R78: bl byte store from single ebx claimant
     bs.Write((char *)&params + 3, 8, 1);
     bs.Write2(str, (unsigned char)slen); // B20R78: movzx eax,bl
     g_004FC438_A41->Send00493C10(g_sz004BE8E0_A41, &bs,
-                       U16_A41((unsigned short)params[1]), 3); // B20R11F: int id via U16 (orig mov ecx,g first, xor edx/mov dx,[edi+4], push3/lea bs/push edx; ushort/uchar params obj +11, proven int-id lever 0x47dxxx)
+                       U16_A41((unsigned short)par[1]), 3); // B20R80: dx=[edi+4] send id via par (orig 47b49b, after params-slot temp overwrite)
     return 1;
     } // B20R10: inner bs block close
     } // B20R6: nested guard close
@@ -2242,13 +2243,19 @@ int Func00481F40(void *amx, int *params)
     // B19R4: same-size, e slot -0x14 vs orig -0x10 (extra
     // id slot); register id41 (orig ecx=id, no slot).
     register int id41 = params[1]; // B20R10F: register id ecx claimant with inline getter (orig edx=params, ecx=id, esi=m_count, push edi, f store, lea eax,[ecx-1]; len-slot alias obj -3)
+    register unsigned int cnt0_41 = // B20R80: m_count esi claimant, mirror 0x481c60 B20R79 / 0x481df0 R34 (orig esi=[0x4fc408], lea eax,[ecx-1], cmp eax,esi, push edi, mov [f],0, jnc log; inline Get41 can emit memory cmp / hoist the count load)
+        *(volatile unsigned int *)&g_004FC404_C41.m_count;
     *(int *)&f = 0; // B20R6: f zero before guard (orig cmp eax,esi mov [f],0 jae short log)
-    e = (CElemC41 *)g_004FC404_C41.Get41(id41); // B20R10: inline getter (orig entry store only in-range; R6 e=0 flat obj -3)
-    if (!e) { // B20R6: inline log+return
-        if (g_004FC464_C41)
-            Helper00491FA0(g_sz004BECA4_C41, id41);
-        return 0;
-    }
+    if ((unsigned int)(id41 - 1) >= cnt0_41)
+        goto log41f;
+    e = (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1];
+    if (e)
+        goto body41f;
+log41f:
+    if (g_004FC464_C41)
+        Helper00491FA0(g_sz004BECA4_C41, id41);
+    return 0;
+body41f:
     {
     // B20R3: f zero moved above guard
     Helper00403100(amx, params[2], (int *)&params);

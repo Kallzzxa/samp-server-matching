@@ -467,7 +467,20 @@ int Func00471C40(void * const amx, int *params)
        should remove exactly the test, seat
        esi=str / eax=p[1] / ecx=g_pNetGame, and let
        the functor slot claim push ecx at +0x3. */
-    Helper00495CC0(g_pNetGame, p[1], str);
+    /* R80: authentic member-call tail under the R79 shape
+       (align len + direct amx/p[2] + const amx + register p;
+       free-function tail still zero-gain, len slot-shares dead
+       amx [ebp+8], dropping orig push ecx len slot at +0x3 and
+       lea esp,[ebp-0x10]/mov esp,ebp epilogue). Orig tail is
+       thiscall-shaped: mov eax,[ebx+4] / mov ecx,[g_pNetGame] /
+       push esi / push eax / push ecx / call -- ecx=this loaded
+       before the arg pushes, unlike the free 3-arg form. The
+       this-pointer liveness/register pressure is the new lever
+       under this shape (member tail was only tried in the old
+       direct-params form, obj 127); CNet00471C40::Helper already
+       declared above. Twin 0x004774c0 untouched, no mangling /
+       units.csv change. */
+    ((CNet00471C40 *)g_pNetGame)->Helper(p[1], str);
     /* B20R14: amx liveness extended to the return
        expression (obj 129 vs orig 130 with the SLen
        aggregate inert: len still shares the dead amx

@@ -622,7 +622,7 @@ struct CElem00465EA0 {
        uid in EAX as index, deleting mov ecx,eax
        (-2).  Sole caller tests !GetFlag(uid),
        semantics identical. */
-    unsigned char __fastcall GetFlag(int id)
+    unsigned char GetFlag(int id) /* R80 */
     {
         // R9: int id param + plain subscript (orig e in
         // ECX as base, cmp si,0x3e8, eax=movzx id, dl=
@@ -1907,7 +1907,7 @@ void __stdcall Func00463F80(int id)
                    word; Helper still receives full pid.
                    Refuted if obj stays 95 or cmp widens. */
                 unsigned short fidx = (unsigned short)pid;
-                void *e = pool->m_pp2[(unsigned short)i];
+                void *e = *(void **)((char *)pool + (unsigned short)i * 4 + 0x25d84); /* R80 */
                 /* R75W25: bound+flag+call via existing
                    Call00463F80(int e,int id,int id2)
                    register-arg dummy under current

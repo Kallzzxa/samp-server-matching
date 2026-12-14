@@ -1745,8 +1745,7 @@ void CUnk00487730::Wrap()
            z store below completing the orig z pair.
            Confirm: fb/f3/f7 loads in orig order at
            +0x49..+0x5a; refute: store stays second. */
-        z = m_2ff3.m_8;
-        _ReadWriteBarrier(); /* R79: pin z load first, see above */
+        /* R80 z in comma below */
         /* R78: chained z-pair assignment (orig z stores
            contiguous [esi+0x8c]/[esi+0x2d05] from ECX, then
            push 0/mov ecx,esi, then x/y dest-grouped; B20R76
@@ -1761,7 +1760,7 @@ void CUnk00487730::Wrap()
            Chained pairs were only tried for x/y (Batch 18
            R6) and as comma-arg (B20R14), never for the z
            pair on the decl y/z/x + comma-load base. */
-        m_2cfd.m_8 = m_84.m_8 = (x = m_2ff3.m_0, y = m_2ff3.m_4, z);
+        m_2cfd.m_8 = m_84.m_8 = (z = m_2ff3.m_8, _ReadWriteBarrier(), x = m_2ff3.m_0, y = m_2ff3.m_4, z); /* R80 */
         _ReadWriteBarrier(); /* R79: pin z pair ahead of x/y stores */
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
@@ -2488,7 +2487,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            ahead of mov ecx,ebp with push ebx after, as
            orig. Same callee/args. */
         g_pNet00483AA0->m_c->Method00467860U(
-            (_ReadWriteBarrier(), id), m_2d53); /* R79: barrier in last-evaluated arg */
+            (_ReadWriteBarrier(), id), PidRef00483AA0()); /* R80 PidRef */
     }
     m_53d[uid]++;
     m_2cc9++;
@@ -2612,7 +2611,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
             ((CSub00483AA0A *)g_pNet00483AA0->m_0)
                 ->Method0046ECA0U(
                     (_ReadWriteBarrier(), (unsigned short)uid),
-                    m_2d53); /* R79: as site 1 */
+                    PidRef00483AA0()); /* R80 PidRef */
         }
     }
 }
@@ -4337,7 +4336,7 @@ CUnk00487E90::AddAt00487E90(
        should seat post-calloc with a single widened
        claimant. Confirm 208, ebp/edi past scan;
        refute inert or movzx hoisted pre-calloc. */
-    int idx;
+    register int idx; /* R80 */
     m_elem[idx = id].m_0 = (char *)Helper004A1F7C(1, strlen(s) + 1);
     /* B20R76: one late plain widened idx local born
        after the calloc, flag store via idx below,

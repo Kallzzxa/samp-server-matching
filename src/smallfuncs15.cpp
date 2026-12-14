@@ -822,7 +822,7 @@ void Func0046D2A0(char **out, int *rem,
        push ebx/mov ecx,[ebx]; refute: exact 126 with the
        old p=edx/prec=ecx swap. Same values/tests/order. */
     char *p = SeatP0046D2A0(*out);
-    prec = SeatPrec0046D2A0(0, prec); /* R77: prec also routed through the __fastcall second-arg identity (edx seat), combined with R76 SeatP first-arg identity (ecx seat) + late p + mutated-prec pad chain; SeatP/SeatPrec were only tried separately in the old separate-pad shape (R47/R49), never both seats bound at once. Orig p=ecx mov ecx,[ebx] through copy/pad/final mov [ebx],ecx, prec/pad=edx test edx,edx/jl, scan cmp eax,edx, pad mov edx,width/sub edx,eax. Binding both inlinee seats simultaneously should seat p=ecx and prec/pad=edx instead of the persistent exact-126 swap. Confirm: size stays 126, entry mov ecx,[ebx], prec test/scan/pad in edx; refute: swap persists or size moves. Same value/tests/order. */
+    /* R80 SeatPrec identity dropped */ /* R77: prec also routed through the __fastcall second-arg identity (edx seat), combined with R76 SeatP first-arg identity (ecx seat) + late p + mutated-prec pad chain; SeatP/SeatPrec were only tried separately in the old separate-pad shape (R47/R49), never both seats bound at once. Orig p=ecx mov ecx,[ebx] through copy/pad/final mov [ebx],ecx, prec/pad=edx test edx,edx/jl, scan cmp eax,edx, pad mov edx,width/sub edx,eax. Binding both inlinee seats simultaneously should seat p=ecx and prec/pad=edx instead of the persistent exact-126 swap. Confirm: size stays 126, entry mov ecx,[ebx], prec test/scan/pad in edx; refute: swap persists or size moves. Same value/tests/order. */
     if (prec >= 0) {
         n = Scan0046D2A0(s, prec);
     } else {
@@ -1186,7 +1186,7 @@ int Func004715D0(void *amx, int *volatile params)
        Register p gives the edx claimant equal
        priority so those orig bytes materialise.
        Same values/order. */
-    int *p = params; /* B20R55: plain p, orig params=edx by live range; register saturation kept slot temp out of esi */
+    register int *p = params; /* R80 register p */
     /* B20R41: register id + fDistance back to float
        (obj 114 vs orig 121; int fDistance B20R40
        regressed 116->114, so that axis is reversed

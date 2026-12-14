@@ -361,7 +361,7 @@ struct CHuffman {
 };
 
 // ---- SHA1 context (RakNet security handshake) ----
-struct CUnk00462950 {
+__declspec(align(8)) struct CUnk00462950 { /* B20R80 align8 sha like CBitStreamL R77 */
     CUnk00462950();                            // 0x00462940
     virtual ~CUnk00462950();                   // 0x00462950
     void Init();                               // 0x00460b10

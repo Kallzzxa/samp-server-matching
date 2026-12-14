@@ -307,10 +307,11 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                 /* R78: upstream SzFree/SzAlloc form --
                    aa70 void, aab0 two-arg (orig ecx=total,
                    edx=alloc, eax ignored), no alloc2 home. */
-                Helper0048AA70_424(alloc, p);
+                CAlloc424 *alloc2 = alloc; /* R80 late alloc copy */
+                Helper0048AA70_424(alloc2, p);
                 EU424(p, 0x460) = total;
                 EU424(p, 0x24) = (unsigned int)(unsigned long)
-                    Helper0048AAB0_424(alloc, total);
+                    Helper0048AAB0_424(alloc2, total);
             }
             if (!EU424(p, 0x24))
                 goto fail;
@@ -499,7 +500,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
        the pre-break-form skeletons, never with the
        break len loop.  Top-level volatile on the
        pointer parameter is unmangled). */
-    unsigned int *distances,
+    unsigned int * volatile distances, /* R80 volatile distances */
     // B20R2: plain matchMinLen (plain cutValue +
     // while form B19R14 obj 370 vs orig 373, -3;
     // orig cmp/store matchMinLen in its parameter
@@ -922,7 +923,7 @@ __declspec(noinline) void Func0048B030(
            still 44, entry load order is pure
            scheduler choice on this shape). */
         unsigned int *sonReg = son;
-        unsigned int *ptr0tmp;
+        register unsigned int *ptr0tmp; /* R80 */
         ptr1 = (ptr0tmp =
             &((Pair424 *)sonReg)[cyclicReg].a) + 1;
         /* B20R55: matchPosReg read + ptr0 alias store
@@ -1274,6 +1275,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // work is done, kept for both stores and the lea at
     // the GetMatches call; assigning before the hash
     // spilled/reloaded it, -2 bytes).
+    unsigned int cycSize = p->m_18; /* R80 cycSize copy */
     dist = distances;
     *(volatile unsigned int *)&matchPos = matchPos; /* B20R78: mov [esp+0x10],ebp at 0x48b285, ebp then freed for count */
     // Batch 18 R8: len set before count, as in
@@ -1281,7 +1283,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // for len; count-first swapped the pair, -2).
     len = 2;
     count = 0;
-    if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
+    if (delta2 < cycSize && cur[-(int)delta2] == cur[0]) { /* R80 */
         // Batch 17 R2: index len loop (original neg-delta
         // slot, [edi+neg] vs [edi]); R1 pointer loop gave
         // pb-pointer arithmetic and merged Advance tails.
@@ -1687,7 +1689,23 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         dist[1] = delta2 - 1;
         count = len;
     }
-    if (delta2 != delta3 && delta3 < p->m_18 &&
+    /* R80: volatile delta3 read at the condition
+       (R79 added only the spill store mov
+       [esp+0x10],ebp at 0x48b419; orig reloads the
+       slot mov ecx,[esp+0x10] at 0x48b46a before
+       cmp edx,ecx / cmp ecx,[esi+0x18] / sub
+       ebx,ecx, and again mov edx,[esp+0x10] at
+       0x48b483 for lea/store -- plain delta3 uses
+       can stay register-resident and miss the
+       reload; one volatile read forces the slot
+       home + first reload, later plain uses reload
+       under clobber as orig. Symmetric to hash2
+       volatile read R77. Confirm: mov ecx,[esp+0x10]
+       before the delta2 cmp, size toward 446;
+       refute: inert (reload already emitted) or
+       overshoot past 446. Same values/order. */
+    if (delta2 != *(volatile unsigned int *)&delta3 &&
+        delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         dist[count + 1] = delta3 - 1;
         /* B20R35: len/count before delta2=delta3
@@ -1946,7 +1964,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
         delta3 = pos - hash[0x400 + hash3Value];
-        /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
+        *(volatile unsigned int *)&delta3 = delta3; /* R80 delta3 spill */
         matchPos = hash[0x10400 + hashValue];
         /* B20R47: volatile hash2 read at hash store only
            (R44 form obj419 vs orig425 -6; asm hash2 ebp

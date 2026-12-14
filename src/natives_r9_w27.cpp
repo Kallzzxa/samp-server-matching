@@ -51,7 +51,7 @@ struct CPlayerPoolW27 {
         if (id >= 1000) {
             return 0;
         }
-        return m_24de4[id];
+        return *(void * volatile *)&m_24de4[id]; /* R80 volatile slot */
     }
 };
 

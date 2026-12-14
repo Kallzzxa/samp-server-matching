@@ -1153,7 +1153,7 @@ void __stdcall ProcessNetworkPacket(
             return;
         CBitB5 in(data, 5, 0);
         in.IgnoreBits(8);
-        unsigned int pingTime;
+        int pingTime; /* R80 signed pingTime */
         in.ReadBits((unsigned char *)&pingTime, 32, 1);
         /* B20R25: pingCopy restored as a split
            declaration placed BEFORE the out

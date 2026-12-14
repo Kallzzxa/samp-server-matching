@@ -768,7 +768,7 @@ double GetElapsedTime()
     /* B20R76: copy-initialised from a temporary
        (see copy ctor above), was direct-init. */
     static SPrevTime prev_time =
-        SPrevTime((double)*(volatile double *)&cur_sec); /* R77 fix: cast volatile load to double, const double& cannot bind volatile */
+        SPrevTime(cur_sec); /* B20R80 plain cur_sec arg */
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec

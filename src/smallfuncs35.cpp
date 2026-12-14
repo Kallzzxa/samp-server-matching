@@ -445,6 +445,17 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                volatile i at loop top, orig has no such
                load -- edx/edi carry i over the backedge). */
             register unsigned short ii = 0;
+            /* R80: asm evidence: orig cmp dx,1000/cmp dx,bx
+               (edx=i word compares) with edi=movzx i for
+               indexing/V58 push; single ii carrier gives
+               cmp di. Split compare carrier i16 (live only
+               loop-top to cmp dx,bx, dead across calls,
+               reborn at bottom from inc'd edx) from index
+               carrier ii=edi. Confirm: cmp dx,0x3e8 and
+               cmp dx,bx at top, edi indexing unchanged.
+               Refute: i16 claims a callee-saved reg or
+               bottom gains a movzx/copy (+bytes). */
+            register unsigned short i16 = 0;
             for (;;) {
                 // B18R14: pool reloaded into a loop-local
                 // (orig mov ecx,[esi+8] once per iteration,
@@ -463,8 +474,8 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 // index; every pointer[ int ] form gave
                 // SIB 11 and the compound && loaded the
                 // player after the bound branch (+3).
-                if (ii < 1000 && p->m_24de4[ii] &&
-                    ii != (unsigned short)idd) { // R74
+                if (i16 < 1000 && p->m_24de4[ii] &&
+                    i16 != (unsigned short)idd) { // R80
                   CPlayer35 *pl = p->m_25d84[ii]; // R74
                   // B19R9: idu widened in its own statement
                   // after the pl load (orig cmp bx,1000 /
@@ -603,7 +614,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                    break inverts to jg-exit. Explicit
                    continue mirrors orig branch polarity
                    in the R78 ii-carried shape. */
-                if ((ii = (unsigned short)++i) <= highest) {
+                if ((ii = i16 = (unsigned short)++i) <= highest) { // R80
                     continue;
                 }
                 break;
@@ -888,7 +899,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        load stays inside if(m_4) after the call.
        Confirm: push ebp at +0x91, full match;
        refute: identical first diff (scheduling inert). */
-    CGameMode35 *gm; // R78: plain + R77 comma self-assign
+    register CGameMode35 *gm; // R80 register gm
     /* B20R54: asm evidence: orig lea ecx,[esp+0x24] (&bs)
        before jnz state, ecx reused as ReadBits this on
        fallthrough and dtor this on jnz edge (jnz target
@@ -1380,8 +1391,19 @@ void Func00497890(CArg00497890 *arg)
        and only add eax,8 remains for the ctor loads.
        Confirm: obj 273, add eax,8 before edi/bx loads.
        Refute: arg-slot store survives or add folds. */
-    arg = (CArg00497890 *)((char *)arg + 8); // R79
-    CId00497890 pid((CId00497890 *)arg); // R79
+    /* R80: asm evidence: orig mov eax,arg/add eax,8/
+       push edi/mov edi,[eax] lo/mov bx,[eax+4] hi before
+       bs ctor, esi=pool after ctor; obj 270 vs orig 273
+       = folded add eax,8 in every reference-binding
+       form (R35-R78), mutated arg (R79) risks arg-slot
+       store/lo reseat. Sender address via integer
+       arithmetic is a value VC cannot fold into load
+       displacements, so add eax,8 materializes for the
+       pointer-ctor loads; pool-ref-before-pid seating
+       (esi/edi/bx) unchanged. Confirm: obj 273, add
+       eax,8 before edi/bx loads. Refute: lea eax,[eax+8]
+       (273, 2-byte diff) or add folds again (270). */
+    CId00497890 pid((CId00497890 *)((int)arg + 8)); // R80
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2220,6 +2242,24 @@ struct CUnk0049B4C0 {
     int Wrap(unsigned int divisor, unsigned int *rem);
 };
 
+/* R80: asm evidence: orig loop entry mov edi,edx(this)/
+   lea eax,[esp+0x10](&tmp)/sub edi,eax byte-diff in edi,
+   per iter mov ecx,[esp+esi*4+0x14] tmp limb, lea edx,
+   [edi+esi*4]/lea eax,[esp+edx+0x14] quot anchored at
+   tmp base; every direct quot spelling (R35-R79) folded
+   the 8-byte diff. Forceinline step helper taking dst/
+   src pointer params: IV optimization treats dst and
+   src as independent bases and hoists dst-src into edi
+   at loop entry, quot anchored at the src stack base.
+   Confirm: obj 243, diff at entry. Refute: still folded. */
+__forceinline void DivStep0049B4C0(unsigned int *dst,
+                                   unsigned int *src, int i,
+                                   unsigned int &carry,
+                                   unsigned int divisor)
+{
+    Helper0049B1E0(carry, src[i], divisor, dst + i, &carry);
+}
+
 int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
 {
     /* B20R35: asm evidence: loop entry mov edi,edx
@@ -2509,10 +2549,8 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                invariant this-tmp diff into edi at loop
                entry. Confirm: obj 243, diff at entry.
                Refute: still folded (<243). */
-            unsigned int limb =
-                ((volatile unsigned int *)tmp.m_0)[i]; // R79
-            Helper0049B1E0(carry, limb, divisor,
-                           m_0 + i, &carry); // R79
+            DivStep0049B4C0(m_0, tmp.m_0, i, carry,
+                             divisor); // R80
         }
     }
     if (rem) {
@@ -2689,7 +2727,12 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        generation while emitting the same jc/ja-to-
        epilogue tests. Confirm: obj 202, both pads.
        Refute: still 201. */
-    if (base >= 2 && base <= 16) {
+    if (base < 2) {
+        return;
+    }
+    if (base > 16) {
+        return;
+    }
     // R7: explicit bottom scan with goto (orig xor eax,
     // eax / lea ebx,[ebx] align / cmp tmp[eax],0 / jne
     // loop-top / inc eax / cmp 100 / jb scan, fall
@@ -2893,7 +2936,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         next49b5c0:;
         }
     }
-    } // R78: close base-range guard, see above
+    /* R80 guard closed above */
 }
 // part35c: samp-server 0x0049b860, 0x0049d770, 0x0049dbb0 and the
 // outlined __finally funclets at 0x0049f2ff..0x0049fc91.
@@ -2913,6 +2956,11 @@ extern void Helper0049F4CB(int idx, void *f);     // _unlock_file2
 
 // ---- 0x0049b860: member returning a VC7.1 SSO string by value ----
 // String layout: allocator pad, buf/ptr at +4, size +0x14, cap +0x18.
+struct CAlloc0049B860 {
+    int m_0;
+    __forceinline CAlloc0049B860() throw() : m_0(0) {}
+};
+
 struct CStr0049B860 {
     char _alloc;
     char _pad[3];
@@ -2984,12 +3032,9 @@ struct CStr0049B860 {
        stores nothing below the return slot).
        Confirm: push ebx/xor ebx,ebx, obj 140.
        Refute: duplicate store or inert 144. */
-    __forceinline CStr0049B860() throw() { // R79
-        unsigned int z = 0;
-        *(unsigned int *)((char *)this - 4) = z;
-        m_cap = 15;
-        m_size = z;
-        m_buf[0] = (char)z;
+    __forceinline CStr0049B860(
+        const CAlloc0049B860 &al = CAlloc0049B860()) throw() {
+        Tidy(); // R80 allocator temp
     }
     // R4: throw() restored on the copy ctor (R3 removing
     // it cost +16: EH state stores around the inline
@@ -3521,9 +3566,9 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        and every field store, makes e the ebp claimant
        in orig order idx/self/e/name and cuts self/idx
        tail uses to m_e35/m_c1 only. */
-    CElemView *e = (CElemView *)((char *)&self + idx * 0xd7);
+    /* R80: natural m_c5[idx] accesses below, no named e */
     self.m_e35[idx] = 0;
-    memset(&e->m_0, 0, 0xd7);
+    memset(&self.m_c5[idx], 0, 0xd7);
     /* B20R39: asm evidence: orig stores calloc result to
        self.m_e35[idx] then mov ecx,edi/mov edi,edi before the
        strcpy loop (ecx=src copy, edi=name preserved);
@@ -3581,10 +3626,10 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
         /* B20R45: manual copy loop removed; strcpy intrinsic
            above emits orig mov ecx,edi/mov edi,edi/dl loop. */
     }
-    e->m_1 = a1;
-    e->m_0 = 2;
-    e->m_8a = a3;
-    Helper004A1970(e->m_8b, a4, 0x40);
+    self.m_c5[idx].m_1 = a1;
+    self.m_c5[idx].m_0 = 2;
+    self.m_c5[idx].m_8a = a3;
+    Helper004A1970(self.m_c5[idx].m_8b, a4, 0x40);
     /* B20R46: asm evidence: orig after strncpy loads
        al=a6, dl=a5, ecx=a7, stores m_cd, loads al=a9,
        stores m_cc, loads edx=a8, stores m_d6/m_ce/m_d2:
@@ -3681,13 +3726,13 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
         unsigned char t6 = *(volatile unsigned char *)&a6;
         unsigned char t5 = *(volatile unsigned char *)&a5;
         int t7 = *(volatile int *)&a7;
-        e->m_cd = t6;
+        self.m_c5[idx].m_cd = t6;
         unsigned char t9 = *(volatile unsigned char *)&a9;
-        e->m_cc = t5;
+        self.m_c5[idx].m_cc = t5;
         int t8 = *(volatile int *)&a8;
-        e->m_d6 = t9;
-        e->m_ce = t7;
-        e->m_d2 = t8;
+        self.m_c5[idx].m_d6 = t9;
+        self.m_c5[idx].m_ce = t7;
+        self.m_c5[idx].m_d2 = t8;
     }
     self.m_c1++;
     }

@@ -1218,7 +1218,29 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                first Size were inert at 1577. Orig sum
                lives in EAX 0x45e9d7-0x45ea3c across the
                delete test; fused init was the 1593 form. */
-            int sizeP = GetPacketSize(packet) + packet->m_30;
+            /* B20R80: priority sum into the function-scope
+               register size, block-local sizeP dropped.
+               Orig both sums live only in EAX with no slot
+               traffic: resend 0x45e7a1 call GetPacketSize /
+               mov ebx,[ebp+0x30] / add eax,ebx / add
+               eax,edx / cmp eax,ecx; priority 0x45e9c5
+               push edi / call / mov ecx,[edi+0x30] / add
+               eax,ecx, held in EAX across the delete test
+               to add edx,eax at 0x45ea3c -- one upstream
+               nextPacketBitLength variable serving both
+               loops. sizeP is an R30 split artifact (plain
+               priority local vs then-volatile resend size,
+               obj 1610 era); size is now register (R79)
+               and the split was never undone in the
+               R74-R79 allocation. One variable identity
+               across both loops removes a block-local
+               claimant and mirrors the orig EAX-only
+               lifetime. size is reassigned before every
+               use in both loops, so semantics identical.
+               Confirm: obj moves toward 1595 / first diff
+               past the priority size site. Refute: inert
+               or shrink (allocator already merged them). */
+            size = GetPacketSize(packet) + packet->m_30;
             /* B20R45: delete-test spelled currentTime >
                sum (obj 1593 vs orig 1595 after R44 plain
                ackBits 1610->1593). Orig 0x45e9f9: mov
@@ -1240,7 +1262,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                 m_728.Release(packet);
                 continue;
             }
-            if (bitStream->m_0 + sizeP > maxBits) {
+            if (bitStream->m_0 + size > maxBits) {
                 m_68[i].Insert(&packet, 0); /* B20R31: direct index, orig Insert ecx=headptr-4 */
                 break;
             }

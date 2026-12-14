@@ -1568,7 +1568,7 @@ __forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B
        zero/i/b/j on ebx/ebp/esi/edi. Same addresses:
        &m_v[0][i] == &m_w[0][i] + 2002000. */
     /* B20R59: restore i-indexed p (R58 b-derived p collapsed obj 91->76, as R42/R45 b-derived forms collapsed to 74; i-indexed held the 91-byte coloring). Keep R58 q=p+2002000 recompute, mirroring orig single cursor edx with second store [edx+0x7a3140] and no independent q stride, now atop the restored coloring to claim ebp. Same address: &m_w[0][i] == b-4004000 for column i. */
-    register int *p = &self->m_w[0][i];
+    register int *p = b - 4004000; /* R80 b-derived */
     Inner00465320(zero, p); /* R79W13 */
 }
 

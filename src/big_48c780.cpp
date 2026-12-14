@@ -1823,7 +1823,22 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                 }
             }
             if (i == 0)
-                newLen = repLen + 1;
+                /* B20R80: single volatile read of repLen at
+                   the newLen assignment (obj 4545 vs orig
+                   4548, -3, /Ob1; R79 lit-rep len read, R78
+                   main-match len2 read, R77 matchByte read
+                   already in tree). repLen itself was never
+                   volatile-dosed in any phase. Orig scans it
+                   in ebx, preserves it in esi across the len
+                   loop (mov esi,ebx 0x48d2a1), and derives
+                   newLen via lea eax,[esi+1] / mov
+                   [esp+0x40],eax (0x48d31e-0x48d321), reusing
+                   esi for limit/len2 below. One volatile read
+                   here forces a slot home + reload for repLen
+                   at this single site, expected +3..+5
+                   bracketing 4548; all other repLen mentions
+                   stay plain. Semantics identical. */
+                newLen = *(volatile unsigned int *)&repLen + 1;
 
             // rep match + literal + rep match
             {

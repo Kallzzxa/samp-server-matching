@@ -307,8 +307,24 @@ int Func0047EDF0(void *amx, register int *params)
        (293 vs 292) through R57; register hints tried
        on params/net/pool, never on playerid/objectid
        (esi/edi) themselves. Same value/checks. */
+    /* B20R80: playerid/objectid inits via genuine
+       ushort lvalues (one dose, two sites; twin of
+       FAC0 R78 / F7E0 R79). Asm: mov si,[edx+4]/
+       cmp si,0x3e8, movzx edi,si slot index, later
+       mov di,[edx+8]/cmp di,0x7d0 -- partial-
+       register word field loads, upper esi/edi
+       untouched (edi upper zero from the earlier
+       movzx edi,si, which is what makes the
+       Write16 mov [temp],edi dword store exact).
+       Cast-of-int-cell inits are the constant in
+       every EDF0 form through R79 register obj;
+       they can emit movzx esi/edi,word wider
+       claimants and break the edi upper-zero
+       interlock. Typed lvalues mirror the orig
+       si/di loads and claim order exactly. Same
+       values/checks/bits. */
     register unsigned short playerid =
-        (unsigned short)params[1];
+        *(unsigned short *)&params[1];
     /* B20R41: direct slot test instead of GetSlotState.
        Asm: eax=[ecx+8] pool, si=params[1] cmp 0x3e8 jae,
        movzx edi,si, eax=[eax+edi*4+0x24de4], test eax --
@@ -361,7 +377,7 @@ int Func0047EDF0(void *amx, register int *params)
            before R56 direct m_96, R57 late objPool
            and R59 register playerid. Same value. */
         register unsigned short objectid =
-            (unsigned short)params[2];
+            *(unsigned short *)&params[2];
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
            against GetSlotState via named playerid;
@@ -891,9 +907,7 @@ int Func0047F7E0(void *amx, register int *params)
         bs.Method0044DF40(
             W16H51::Write((char *)&fs.f3, params[1]),
             16, 1);
-        bs.Method0044DF40(
-            W16H51::Write((char *)&fs.f3, params[2]),
-            16, 1);
+        bs.Method0044DF40((char *)&(*(int *)&fs.f3 = *(unsigned short *)&params[2]), 16, 1);
         fs.f3 = *(float *)&params[3];
         *(int *)&fs.f4 = params[4];
         *(int *)&fs.f6 = params[6];
@@ -1139,8 +1153,24 @@ int Func0047F9D0(void *amx, register int *params)
          last tried R44/R51, before R75 direct-g
          Send and R77/R78 typed lvalues. Same
          checks/store/bits/order. */
-      CPlayerW59 *player = pool->GetPlayer(params[1]);
-      if (player) {
+      /* B20R80: player declared in the if condition
+         under the R79 getter form. Asm: ax=[esi+4]/
+         cmp ax,0x3e8/jae/movzx edx,ax/eax=
+         [ecx+edx*4+0x25d84]/test eax/je, cl store,
+         ctor, al reload, lea ecx,temp/push ecx/lea
+         ecx,bs/mov [temp],al -- player is the sole
+         transient eax claimant, dead before bs, its
+         home packs into the Write8 temp slot below
+         bs (frame sub esp,0x118). R79 named player
+         in a bare block is an extra claimant ahead
+         of the Write8 temp/value (dl/eax seating,
+         CI +0x5e/+0x65 in every form R33-R76);
+         condition-declared player was last tried
+         R51/R52, before R73 param-home Write8, R75
+         direct-g Send and R77/R78 typed byte
+         lvalues. Same checks/store/bits/order. */
+      if (CPlayerW59 *player =
+              pool->GetPlayer(params[1])) {
         /* B20R78: store via genuine byte lvalue,
            twin of the R77 Write8 dose below. Asm:
            mov cl,[esi+8] / mov [eax+0x301f],cl,
@@ -1697,12 +1727,8 @@ valid:
            16 bits/order. */
         bs.Method0044DF40((unsigned int)playerid);
         bs.Method0044DF40(style);
-        g_004FC438->Send00493A40(g_sz004BE97C, &bs,
-                                 (unsigned short)params[1],
-                                 2);
-        g_004FC438->Send00493C10(g_sz004BE97C, &bs,
-                                 (unsigned short)params[1],
-                                 2);
+        g_004FC438->Send00493A40(g_sz004BE97C, &bs, *(unsigned short *)&params[1], 2);
+        g_004FC438->Send00493C10(g_sz004BE97C, &bs, *(unsigned short *)&params[1], 2);
     }
     return 1;
 }

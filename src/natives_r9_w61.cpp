@@ -113,12 +113,12 @@ struct CNetW61 {
        0x480ef3-f7), so the params claimant save hoists
        between test and je. Matched siblings never call
        it, codegen untouched. */
-    __forceinline void *IsConnectedW61(unsigned short id)
+    __forceinline void *IsConnectedW61(int *par)
     {
         if (!m_8) {
             return 0;
         }
-        return m_8->GetSlotStateW61(id);
+        return m_8->GetSlotStateW61(par[1]);
     }
 };
 
@@ -441,7 +441,7 @@ int Func00480D70(void *amx, int *params) /* B20R75: split-decl par after g check
        Confirm: push esi at +0x2d, size stays 345.
        Refute: mov esi hoists above pool je or push
        still sinks. */
-    if (g_004FC438->IsConnectedW61(par[1])) {
+    if (g_004FC438->IsConnectedW61(par)) { /* B20R80 par arg */
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -842,7 +842,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            Split-declared register pp claimant
            region starts ahead of ctor like ebp
            save, assignment stays at orig reload. */
-        register CPlayerPoolW61 *pp; /* B20R79: register pp restored, combined with register highest R78 + direct guard R77 (asm push ebp 0x4810a8 before bs ctor, pp reload scratch eax 0x481123-28, ebp=highest 0x48112b; obj 484 vs orig 486 missing push/pop pair. Register pp alone had plain highest + getter guard R53-R75; register highest alone plain pp R78; both register in post-getter shape untried). Split-decl claimant region starts ahead of ctor like ebp save. Confirm: obj 486, push ebp +0xb8. Refute: stays 484 or drops. */
+        /* B20R80 pp removed; was B20R79: register pp restored, combined with register highest R78 + direct guard R77 (asm push ebp 0x4810a8 before bs ctor, pp reload scratch eax 0x481123-28, ebp=highest 0x48112b; obj 484 vs orig 486 missing push/pop pair. Register pp alone had plain highest + getter guard R53-R75; register highest alone plain pp R78; both register in post-getter shape untried). Split-decl claimant region starts ahead of ctor like ebp save. Confirm: obj 486, push ebp +0xb8. Refute: stays 484 or drops. */
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
         bs.WriteT(*(float *)&vec[0]); /* B20R59: array vec */
@@ -882,8 +882,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            extra claimant competing for ebp. Direct
            load frees the callee-saved slot for the
            early-declared register highest. */
-        pp = g_004FC438->m_8; /* B20R53: pp reload at orig eax reload 0x481123-28 */
-        highest = pp->m_30d50;
+        highest = g_004FC438->m_8->m_30d50; /* B20R80 direct reload no pp */
         for (i = 0; i <= highest; i++) {
             /* B20R31: player local for the m_25d84 load
                (asm loop: one mov eax,[edi+i*4+0x25d84]

@@ -1938,7 +1938,7 @@ static void *Func004A974D(
        refute: same rotation or any size change. */
     void *pCatch = pCatchIn;
     CExcept36 *pExcept = pExceptIn;
-    int flag = (int)result & 0;
+    int flag = 0; // R80 plain flag
     CFrameInfo974D frameBuf;
     /* B20R44: split R43's two changes. R43 made both
        flag and the savedCatch load plain and obj went
