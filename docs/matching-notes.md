@@ -3021,3 +3021,44 @@ scope dose (none of 4 funclets credited). Remaining: 181
 (176 units + 5 funclets). samp-npc/announce regression
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 82 (2026-12-14)
+
+96 workers over the whole 176-unit mismatch pool (1aabe18;
+all 96 reports received, no 429s; 268 hunks applied across
+45 files by 12 file-partitioned appliers, alternatives not
+stacked; sole workers on smallfuncs41.cpp, big_4587f0.cpp,
+smallfuncs46.cpp). 5 doses changed definition mangling and
+their units.csv rows were updated to the actual symbols in
+the same commit (0x474420 RAH->PAH, 0x4056e0 int amx,
+0x4a974d volatile-est drop, 0x44ff40 const-method drop,
+0x48f000 volatile float* params) -- all five byte-compared
+in CI (MISMATCH, not MISSING SYM; no phantom matches).
+Compile fixes afcae17: __declspec(align(1)) on a function
+rejected by host compiler (dose dropped), volatile-load
+cast form in smallfuncs7. CI success run 49216878057:
+**+0 unit gains, -1 funclet** 0x4b0dd0 (lea ecx,[ebp-0xd0]
+BitStream dtor) lost to TU coupling. Bisected by file
+group across CI runs 49217200922/49217446790/49217741013/
+49217949695/49218312674/49218617339: culprit isolated to
+smallfuncs38.cpp doses; that file alone reverted to
+round-81 state, all other files' doses kept. Final CI
+success run 49218617339 (7511492): byte-match summary
+3821/4152, funclets 178/183, uncredited still 0x4b0ff7 +
+Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8, zero gains,
+zero losses. matched.txt rebuilt from CI output is
+identical to round 81: samp-server **3559/3740 (95.16%,
+bytes 555711/652768 = 85.13%)**, total **3998/5243
+(76.25%, bytes 68.01%)**. Tried and rejected by CI
+byte-compare: RunUpdateCycle cipher[32] decl hoist (obj
+unchanged 4802 vs orig 4780, 0x4b0ff7 still uncredited);
+Packet_ClientJoin nested-scope replacement (obj grew
+1633->1669 vs orig 1646, none of 4 funclets credited);
+0x47d7a0 inner EH scope (same 4-byte diff at +0x1c);
+0x48c070 (still 2-byte diff, now +0x20/+0x30); 0x471c40
+align(4) len reorder (obj 128 vs orig 130 unchanged);
+0x48aeb0 (obj 379->365 vs orig 373, overshot); amx_Exec
+(entry seat swap +0x4 persists). Remaining: 181
+(176 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
