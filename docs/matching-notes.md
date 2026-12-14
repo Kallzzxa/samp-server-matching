@@ -3283,3 +3283,36 @@ smallfuncs22; dead-decl removal smallfuncs43. Remaining:
 180 (175 units + 5 funclets). samp-npc/announce regression
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 90 (2026-12-14)
+
+96 workers (8 file-partitioned coordinators x 12; many
+workers hit inference 429, coordinators respawned/reassigned
+until covered) over the whole 175-unit mismatch pool
+(21201db; all 175 units dosed, 0 skipped, 188 B20R90 dose
+mentions across 45 files, no mangling changes). First CI
+success run 49320994225: byte-match summary 3822/4152 (same
+as round 89) but funclets 177/183 -- funclet 0x4b0dd0 lost
+to smallfuncs38.cpp TU coupling (same failure mode as round
+82). smallfuncs38.cpp alone reverted to round-89 state
+(578f01e); final CI success run 49321646184: 3822/4152,
+funclets 178/183, uncredited still 0x4b0ff7 +
+Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8, MATCH set
+identical to round 89 -- zero gains, zero losses.
+matched.txt unchanged: samp-server **3560/3740 (95.19%,
+bytes 556028/652768 = 85.18%)**, total **3999/5243
+(76.27%, bytes 68.05%)**. Tried and rejected by CI
+byte-compare: RunUpdateCycle cipher[32] moved below sha in
+CShaBlockL aggregate (sha offset +0x30->+0x50, 0x4b0ff7
+still uncredited); GetOptimum negated-conjunction guard
+with nested outer + const price2 (obj 4552 vs orig 4548
+unchanged class); amx_Exec K&R parameter declaration order
+reversed (entry seat swap persists); HandleSocketReceive
+single crypt pointer local; GetElapsedTime volatile double
+functor param; volatile/const/register claimant sweeps
+smallfuncs41/43/44 + natives; lzma enum-typed copies and
+volatile spill transplants; smallfuncs38 doses reverted
+unjudged (funclet coupling). Remaining: 180 (175 units +
+5 funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
