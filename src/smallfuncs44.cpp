@@ -999,7 +999,7 @@ void Func00498340(CRpc44A *arg) /* B20R73: drop register hint on arg (parent mis
     // (B19R3 pool-reuse alone also inert) -- pool's
     // established edi home should carry game/filter,
     // id falls to sender's dead esi as orig.
-    id = (int)sender.m_0;
+    id = (EId00498340)(int)sender.m_0;
     // B20R10F: fresh register pid (orig game=edi pool
     // home / pid=esi sender home; id-reuse + pool-reuse
     // + register pool all inert -- a fresh hinted pid
