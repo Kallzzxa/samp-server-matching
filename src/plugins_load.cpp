@@ -638,8 +638,32 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/
                +0xe2 clear, size stays 360. Refute:
                seats unchanged or size moves. */
+            /* B20R91: AmxLoad result cast through void
+               pointer, AmxUnload cast left direct (exact
+               360; Amx hModule reload seats orig edx/eax
+               0x46a69e/0x46a6ab vs obj eax/ecx through
+               R90 volatile result stores). Orig reload
+               seats differ per resolution shape: Unload
+               ecx, Supports edx, AmxLoad edx, AmxUnload
+               eax, ProcessTick ecx, each store straight
+               from eax (mov [esi+0x18],eax at 0x46a6a8).
+               Captures, hModule temps/aliases (plain and
+               volatile, shared and per-call), register
+               hint, chain order and volatile stores
+               R72-R90 all fold or stay inert, and every
+               resolution has always used the same direct
+               function-pointer cast of the GetProcAddress
+               result. An intermediate void pointer cast
+               on AmxLoad only gives its result a distinct
+               conversion node from AmxUnload, perturbing
+               allocator coloring of the preceding reload
+               toward the Supports-like edx seat, letting
+               AmxUnload fall to eax. Confirm: 4 diff
+               bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size
+               stays 360. Refute: seats unchanged or size
+               moves. Same call/store/order. */
             *(AmxLoad_t volatile *)&pPluginData->AmxLoad =
-                (AmxLoad_t)GetProcAddress(hAmxLoadModule, "AmxLoad");
+                (AmxLoad_t)(void *)GetProcAddress(hAmxLoadModule, "AmxLoad");
             HMODULE volatile &hAmxUnloadModule = pPluginData->hModule;
             *(AmxUnload_t volatile *)&pPluginData->AmxUnload =
                 (AmxUnload_t)GetProcAddress(hAmxUnloadModule, "AmxUnload");

@@ -1649,7 +1649,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // (-3 in every signed form). Unsigned j also
     // keeps the return value in eax on both exits.
     unsigned int len = strlen(s);
-    unsigned int i;
+    unsigned long i; /* B20R91: unsigned long i, same type as j (j type axis exhausted: unsigned int, signed int, signed long, unsigned long j R36/R39/R85-R87 all inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; i stayed unsigned int in every form). Orig seats both counters as SIB base: matched load s[i] is mov cl,[edx+ebx] at 0x496c60 with i=edx base, stores mov [eax+esi],cl at 0x496c6d and terminators [eax+esi]/[eax+ecx] with j=eax base, and j is born as a plain copy mov eax,edx at 0x496c50. Currently that copy crosses types, unsigned int i to unsigned long j, so j is a converted claimant unlike the proven load subscript; making i unsigned long gives j an identical-type copy source, aiming to seat j as base in all three stores at identical size/homes. i = 0, j = i, ++i, i != len and s[i] encodings unchanged. Confirm: 93 B, SIB 0x30/0x30/0x08; refute: 93 B, SIB 0x06/0x01 inert. */
     // B19R12: j is a char* offset pointer (R11 int d +
     // *(char *)(j + d) reached same size 93, only 3
     // bytes differ: SIB at +0x3f/+0x48 orig 0x30

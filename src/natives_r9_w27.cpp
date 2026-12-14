@@ -158,7 +158,7 @@ int Func00474B40(void *amx, int *params)
        id/dist overlay, obj/i zeroing, ternary pool2
        reload and loop unchanged. Semantics
        identical. */
-    CObjPoolW27 *pool = g_004FC438->m_14;
+    register CObjPoolW27 *pool = g_004FC438->m_14; /* B20R91: register pool (still mismatched thru R90 enum highest; register hints sit on obj/ppool R77, i R78, p R83, highest since R58, but pool stayed plain in every dose). Orig seats pool in ECX at entry: mov ecx,[eax+0x14] 0x474b45, test ecx,ecx, jne over the cold return, then ecx survives all seven pos/rot/dist dword copies and the callee-saved push interleave to become the Method00465380 this at the call 0x474b9c, dying there. Pool is the one long-lived entry value with no claimant hint, competing against register obj/i/ppool declared right after it; explicit register priority claims the ecx seat at birth as orig instead of letting the later register locals reseat the entry coloring. Same load/test/values/order. Confirm: 221 with ecx pool test and this; refute: unchanged mismatch or size moves. */
     /* B20R59: whole body in if(pool) arm with the
        R58 body shape -- no model claimant, no obj/i
        zeroing, net local, register highest (obj 218

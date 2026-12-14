@@ -470,7 +470,7 @@ int Func00476F10(void *amx, int *params)
            stores land before the id word load (then
            placement after the id guard is next).
            Same loads/values/semantics, bit-exact. */
-        unsigned short id = (unsigned short)params[1];
+        register unsigned short id = (unsigned short)params[1]; /* B20R91: register id in the R82-R90 helper layout (id plain through every helper dose; register e in the guard, register player R90, sub fastcall claimant R89, but id itself never hinted). Orig seats id in AX once: mov ax,[edx+0x4] 0x476f26, cmp ax,0x3e8 jae, movzx esi,ax for the m_24de4 index, ax retained across the edi occupancy load/test/pop, then cmp ax,0x3e8 again inside GetPlayer at 0x476f47 with movzx eax,ax for m_25d84 -- one word claimant live across the whole guard chain while g/pool/player/sub run the ecx chain and params holds edx. An unhinted id lets params (live to the helper call) out-claim that chain for ecx; register priority on id claims the ax seat at birth and reshuffles the coloring so g loads ecx and params falls to edx as orig. Same load/bound/index/values/order. Confirm: size 176, mov ecx,[g] prefix, ax retained to the GetPlayer recheck; refute: same diff or size moves. */
         if (id < 1000) {
             /* B20R77: float a-d moved below the id
                guard (R76 inside-if(g)-before-id still

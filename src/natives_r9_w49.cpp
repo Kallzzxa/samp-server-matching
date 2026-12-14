@@ -144,8 +144,26 @@ struct CVehiclePoolW49 {
        Explicit-arg pool is a plain parameter claimant,
        seating g eax (a1) and pool ecx as orig.
        Confirm: obj 263, a1 at +0xe; refute: 264/8b0d. */
+    /* B20R91: __fastcall getter parameter homes
+       (orig mov eax,ds:g a1, mov ecx,[eax+0xc] pool,
+       mov ax,[esi+4] id, cmp ax,2000 jae, movzx
+       edx,ax index, slot eax=[ecx+edx*4+0x3f54],
+       size 263; obj 264 with 8b0d mov ecx,ds:g
+       coalesced through direct/pool-local/reference/
+       member+static getter/named+const id/register
+       pool/volatile g+volatile m_c/template/chain/
+       const pool/helper-return g/condition-assign/
+       birth-order R74-R90). Orig pool seat ecx and
+       index seat edx are exactly the __fastcall
+       first/second parameter seats, never tried on
+       this getter: pool claimant takes ecx and id
+       edx, so the g load feeding pool must seat
+       eax (a1 moffs) as orig. Confirm: obj 263,
+       a1 at +0xe; refute: still 264 / 8b0d.
+       Semantics identical, internal symbol only. */
     template <class T>
-    static CVehicleW49 *GetVehicleW49(CVehiclePoolW49 *pool, T id)
+    static CVehicleW49 * __fastcall GetVehicleW49(
+        CVehiclePoolW49 *pool, T id)
     {
         if (id >= 2000) {
             return 0;
@@ -176,7 +194,7 @@ extern char g_sz004BE888[];
 // B20R10: sequential obj 93 vs 95; hybrid layout --
 // g guard early-return, elem nested-positive with
 // shared fail epilogue at end (orig block layout).
-int Func00479F10(void *amx, int *params)
+int Func00479F10(void * const amx, int *params) /* B20R91: top-level const amx only (orig edi=params live across both calls, amx reloaded mov edx,[esp+0x10] for GetAddr, addr mov ecx,[edi+8], lea eax,[esp+8] dest, push eax/ecx/edx, size 95; obj rotated edx/eax/ecx through R21-R90 incl volatile dest, member-fastcall wrapper, register wrapper params, reference out, const elem, wrapper return; const params tried only on twin 00479f70 R86, never here). Read-only amx home reseeds colouring priority of amx claimant aiming edx, addr ecx, dest lea eax. Mangling unchanged, top-level cv dropped. Confirm: rotation flips, size 95; refute: same rotation. Semantics identical. */
 {
     /* B20R21: single-live-local reduction (obj 90 vs
        orig 95).  Prior rounds stacked register
@@ -664,12 +682,28 @@ int Func00479F70(void * const amx, int * const params) /* B20R86: top-level cons
            to ecx/edx/eax, size 98; refute: same rotation persists.
            Semantics identical. */
         struct CDestOfW49 {
-            static __forceinline int **Of(CDestOpW49 &d)
+            /* B20R91: reference-return dest claimant
+               (orig ecx=[edi+8] addr, edx=amx,
+               lea eax,[esp+8] &dest, push eax/ecx/edx,
+               add esi,0x112, size 98; obj rotated
+               edx/eax/ecx through R21-R90 incl.
+               operator& holder R85, const params R86,
+               ctor R87, pointer-return Of R88, const
+               elem R89, phys elimination R90).
+               Reference alias R77 and reference
+               parameter (twin R88) tried, reference
+               return never: &Of(dest) is address of a
+               reference-return claimant, reseeding
+               colouring aiming &dest eax, addr ecx,
+               amx edx. Confirm: rotation flips, size
+               98; refute: same rotation. Semantics
+               identical, mangling unchanged. */
+            static __forceinline int *&Of(CDestOpW49 &d)
             {
-                return d.operator&();
+                return d.p;
             }
         };
-        Helper00403100(amx, params[2], CDestOfW49::Of(dest)); /* B20R88: orig mov ecx,[edi+8] addr/mov edx,[esp+0x10] amx/lea eax,[esp+8] &dest push eax/ecx/edx add esi,0x112; obj rotated edx/eax/ecx R21-R87 incl operator&/ctor holder, const params, cdecl/fastcall/stdcall/reverse/template wrappers. &dest never a helper return-value claimant (eax seat by convention, cf VidOfW49 R16); Of() return reseeds aiming &dest eax addr ecx amx edx. Confirm flip size 98; refute same rotation. Signature untouched. */ /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx, name add esi,0x112 at push; obj rotated edx/eax/ecx through R21-R78. Template wrapper judged R76 only with SetStrW49 wrapper homes in the colouring, direct SetString R78 only with destRef reference claimant; template GetAddrW49 + direct SetString + plain &dest is unjudged. Confirm: flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
+        Helper00403100(amx, params[2], &CDestOfW49::Of(dest)); /* B20R88: orig mov ecx,[edi+8] addr/mov edx,[esp+0x10] amx/lea eax,[esp+8] &dest push eax/ecx/edx add esi,0x112; obj rotated edx/eax/ecx R21-R87 incl operator&/ctor holder, const params, cdecl/fastcall/stdcall/reverse/template wrappers. &dest never a helper return-value claimant (eax seat by convention, cf VidOfW49 R16); Of() return reseeds aiming &dest eax addr ecx amx edx. Confirm flip size 98; refute same rotation. Signature untouched. */ /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx, name add esi,0x112 at push; obj rotated edx/eax/ecx through R21-R78. Template wrapper judged R76 only with SetStrW49 wrapper homes in the colouring, direct SetString R78 only with destRef reference claimant; template GetAddrW49 + direct SetString + plain &dest is unjudged. Confirm: flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
         Helper00403250(dest, elem->m_112, 0, 0, params[3]); /* B20R90: phys temp elimination (orig ecx=[edi+8] addr, edx=amx, lea eax=&dest, push eax/ecx/edx, dest reload ecx, add esi,0x112, size 98; obj rotated edx/eax/ecx through R21-R89 incl operator holder R85, const params R86, ctor R87, Of return R88, const elem R89, phys local since R81). Conversion claimant in argument position instead of named local reseeds colouring aiming addr ecx, amx edx, &dest eax. Confirm rotation flips size 98; refute same rotation. */
         }
         return 1;

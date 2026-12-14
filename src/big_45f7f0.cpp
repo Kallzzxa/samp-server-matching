@@ -1278,9 +1278,33 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             *isOfflineMessage = true;
             return true;
         }
-        if (m_424.m_c > 0x200 &&
-            m_424.m_c > m_424.Size() * 3)
-            m_424.Compact();
+        /* B20R91: single allocated identity at the
+           Compact check (obj 2614 vs orig 2613, +1;
+           R81-R90 stats/temp/i-reset/seq/ack-loop/
+           time/crypt doses all inert, this site never
+           dosed). Orig 0x45feab-0x45fed5 loads the
+           queue capacity once into callee-saved ebx
+           (mov ebx,[esi+0x430]), cmp ebx,0x200 / jbe,
+           then after the inline Size times three
+           (lea eax,[eax+eax*2]) cmp ebx,eax / jbe --
+           one ebx identity serving both compares.
+           Source read m_424.m_c twice, inviting a
+           reload for the second compare (cmp dword
+           [edi+0xc],eax, 3 bytes, vs orig cmp ebx,eax,
+           2 bytes: the +1 excess) since the inline
+           Size also reads m_c on its wrap arm. One
+           named allocated local mirrors the orig ebx
+           home; m_c is not written between the reads
+           and Size only reads, semantics identical,
+           slots/EH untouched. Confirm: 2614 to 2613.
+           Refute: still 2614 (VC already CSEs m_c
+           into ebx) or frame grows if slot-homed. */
+        {
+            unsigned int allocated = m_424.m_c;
+            if (allocated > 0x200 &&
+                allocated > m_424.Size() * 3)
+                m_424.Compact();
+        }
 
         if (packet->m_1c > 0)
             ExpireSplitPackets(time);

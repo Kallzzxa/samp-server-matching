@@ -460,7 +460,32 @@ typedef CUnk00462950 CShaL; /* B20R85: alias, not derived (see _padL above) */
    or allocator name ordering next. Semantics identical:
    all accesses are member accesses, buffers stay
    distinct, ctor/dtor/EH state 5 unchanged. */
-__declspec(align(8)) struct CShaBlockL {
+/* B20R91: drop align(8) from the aggregate itself.
+   The aggregate arrived in R88 bundled with align(8)
+   plus the rel-local removal, and R90 cipher reorder
+   kept it; align(8) was only ever isolated on the
+   separate sha type (R80/R81, inert) and on a separate
+   cipher array (R86, inert), never on this aggregate.
+   Orig low frame is packed with no alignment pad:
+   error dword [esp+0x6c] at recv 0x458826, decrypted
+   esp+0x70, keystream esp+0x80, sha esp+0xa0 (ctor
+   0x459590, dtor 0x45975d, funclet 0x4b0ff7 lea ecx,
+   [ebp-0x890]), cipher esp+0x158, Huffman bs esp+0x178
+   -- every boundary is exact member packing, and the
+   frame anchor already comes from CBitStreamL align(8)
+   (R77, credited the 7 bs funclets). A second align(8)
+   type can claim an alignment pad or an aligned-region
+   seat in the EH area that shifts the whole 0x108 block
+   (and sha at +0x50) off ebp-0x890 while the bs slots
+   stay credited; plain aggregate alignment (sha member
+   still carries its own __int64 alignment, member
+   offsets and sizeof 0x108 unchanged) removes that
+   claim. Confirm: 0x4b0ff7 credits, bs funclets kept.
+   Refute: obj inert, killing aggregate alignment as
+   the axis and pointing at scalar-area size below the
+   block next. Semantics, EH state 5, dtor identity
+   unchanged. */
+struct CShaBlockL {
     char decrypted[16];
     char keystream[32];
     char cipher[32];

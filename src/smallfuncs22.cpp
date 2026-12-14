@@ -1501,6 +1501,8 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
 /* B20R90: assume-no-aliasing added for this Wrap only (orig loads z/x/y into ECX/EDX/EAX in that order at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, x/y dest-grouped; obj exact 166 but load/push scheduling still rotated on the barrier-free R87, dest-grouped R88 and optimize-s B20R89 base, optimize-x R84 inert). Aliasing model never changed for this unit: no-alias frees the m_2ff3 loads and m_84/m_2cfd stores from assumed aliasing with each other and the dummy call between the pairs, so loads should seat z/x/y in ecx/edx/eax with push 0 between pairs. Restored by existing optimize("",on) after Wrap. Confirm: 166 with orig load order/colors and push between pairs; refute: rotation persists or size changes. */
 #pragma optimize("s", on)
 #pragma optimize("a", on)
+/* B20R91 0x00487730: assume-no-aliasing-across-calls added for this Wrap only (orig loads z/x/y into ECX/EDX/EAX at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, x/y dest-grouped after, call 484290 only after m_3022/m_2cf9; obj exact 166 but load/push scheduling still rotated on optimize-s B20R89 plus no-alias B20R90, optimize-x R84 inert). The across-call aliasing model is untried here: x/y values loaded before the sequenced dummy call and stored after it are freed from assumed clobbering by that call, so their loads should seat x=edx/y=eax beside z=ecx with push 0 between pairs instead of rotating around the call node. Restored by existing optimize("",on) after Wrap. Confirm: 166 with orig load order/colors and push between pairs; refute: rotation persists or size changes. */
+#pragma optimize("w", on)
 void CUnk00487730::Wrap()
 {
     if (m_301b) {
@@ -2105,6 +2107,8 @@ struct CUnk00483AA0 {
 #pragma optimize("a", on)
 /* B20R90: assume-no-aliasing-across-calls added for this Wrap only (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94 and movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1; obj pushes id/uid ahead of mov ecx,this at both sites, exact 224, on optimize-s plus no-alias B20R89 base, optimize-x R84 and every pid/helper/arg form inert). The across-call aliasing model is untried here: it frees the pid field loads and this-object copies from assumed clobbering by the notify calls, so push pid should seat ahead of mov ecx,this with push id/uid after. Restored by existing optimize("",on) after Wrap. Confirm: 224 with push/mov/push at both sites; refute: push order unchanged or size changes. */
 #pragma optimize("w", on)
+/* B20R91 0x00483aa0: global optimization added for this Wrap only (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94 and movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1, pool held in ebp from entry across both notify calls; obj pushes id/uid ahead of mov ecx,this at both sites, exact 224, on optimize-s plus no-alias B20R89 plus across-calls B20R90, optimize-x R84 inert). The global-optimization axis is untried here: global register allocation and CSE should treat ebp pool and ebx subA as long-lived homes and pid as a short-lived ecx/eax value, seating push pid ahead of mov ecx,this with push id/uid after at both sites. Restored by existing optimize("",on) after Wrap. Confirm: 224 with push/mov/push at both sites; refute: push order unchanged or size changes. */
+#pragma optimize("g", on)
 void CUnk00483AA0::Wrap(register int id, unsigned char flag)
 {
     // Round 9: pool/subA as references (orig mov ecx,ebp /
@@ -4305,6 +4309,8 @@ struct CUnk00487E90 {
    caller: Wrap below. */
 /* B20R49: plain __inline tail helper, __forceinline dropped (orig push ebx/esi only, ebp/edi shrink-wrapped past scan/early return, movzx ebp,si after calloc; obj 209 vs 208 pushes ebp at +0x1; register-id B20R48 and no-idx elem B20R47 inert on the forceinline-helper base). __forceinline was never relaxed since helper introduced R33; a plain inline hint lets the inliner/scheduler treat the tail body as a shrink-wrappable branch-local block, sinking ebp/edi past the -1 return. Sole caller Wrap below, still inlined at /Ob2. */
 /* B20R50: __forceinline restored (plain __inline B20R49 stopped inlining: obj 98 vs orig 208, Wrap is scan+call only; orig has the whole tail body inline with ebp/edi pushed after the scan). */
+/* B20R91 0x00487e90: same s, a, w optimize letters also scoped over the AddAt helper definition, restored right after it (orig push ebx, push esi only, push ebp and push edi at +0x36 past scan and the 1024 return, movzx ebp,si after calloc, s and buf in edi; obj 209 vs 208, ebp at +0x1, optimize s R87, a R88, assume R89 and w R90 all scoped over Wrap only and inert). The ebp idx and edi buf claimants are born in this helper body, whose definition sits outside every pragma tried so far; if VC7.1 keeps per-function optimize attributes on the inlined body, scoping the letters here should shrink-wrap both pushes past the -1 return. Sole caller Wrap below, TU mates restored. Confirm 208 with ebp and edi only after the 1024 test; refute inert at 209. */
+#pragma optimize("saw", on)
 __forceinline void
 CUnk00487E90::AddAt00487E90(
     /* B20R74: plain s parameter (orig push ebx/esi
@@ -4573,6 +4579,7 @@ CUnk00487E90::AddAt00487E90(
     Method00487CE0(idx); // B20R39: member
     /* B20R37: no return value, Wrap returns id. */
 }
+#pragma optimize("", on)
 
 /* R86: Pentium Pro scheduling for this Wrap only (orig push ebx/esi only, ebp/edi shrink-wrapped past scan/early return, h/f/g loads interleaved with tail stores; obj 209 vs orig 208, ebp at +0x1, every claimant/branch/helper axis inert). Optimize-x scheduling model never changed for this unit; restored after Wrap below. */
 /* B20R87: size-favour scheduling replaces optimize-x

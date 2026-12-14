@@ -411,7 +411,23 @@ int Func0047EDF0(void *amx, register int * const params) /* B20R87: const-qualif
            pool/playerid/objectid/obj/mf, never objPool;
            explicit eax claimant at its orig load point
            heads the getter index chain. Same pool/checks. */
-        register CObjPoolW59 *objPool = net->m_14;
+        /* B20R91: register const objPool (twin F7E0
+           R86, never EDF0: register-only objPool
+           since R83). Orig mov di,[edx+8] 0x47ee3b,
+           cmp di,0x7d0, mov eax,[ecx+0x14] objPool
+           0x47ee44, jae fail, re-cmp si,0x3e8, index
+           in ecx, mov ecx,[eax+ecx*4] object -- eax
+           objPool is a write-once transient, dead
+           after the object load, never modified.
+           Adding const under the R87 const params,
+           R88/R89 explicit check and R90 register
+           const pool context pins this last plain
+           register claimant in orig claim order
+           without touching values, checks or index.
+           Confirm: 66 81 ff d0 07 8b 41 14 0f 83
+           order and size 292; refute: objPool spills
+           to a frame slot or size moves. */
+        register CObjPoolW59 * const objPool = net->m_14;
         /* B20R89: R88 explicit objectid check moved
            after objPool decl (orig 292B: mov di,[edx+8]/
            cmp di,0x7d0/mov eax,[ecx+0x14] objPool/jae
@@ -1185,7 +1201,27 @@ int Func0047F7E0(void *amx, register int * const params) /* B20R89: const-qualif
            Helper by-value WORD param + typed lvalue
            arg is the untried combination forcing
            xor+mov16 formation. Same value/order. */
-        g_004FC438->Send00493A40(
+        /* B20R91: first Send through the register
+           const net local instead of a fresh g chain
+           (twin EDF0 R85, never F7E0: pool-via-net
+           R85 only, both Sends direct-g through
+           R90). Orig push 2, mov ecx,[g] 0x47f95b,
+           xor edx, mov dx,[esi+8], lea eax,bs, push
+           edx, push eax, push rpc, call A40, then
+           mov ecx,[g] again at the second Send --
+           net rematerialised from g at each Send,
+           esi=params the sole callee-saved claimant.
+           Net is currently dead after pool=net->m_8;
+           extending its live range to the first
+           Send only forces that same g rematerialise
+           into ecx and pins the edx net seating
+           against the historic net/objPool seat
+           swap, second Send left direct-g. Same
+           receiver, args and order. Confirm: push 2
+           then 8b 0d 38 c4 4f 00 before xor edx,
+           size 481, no extra push/pop; refute: net
+           takes a callee-saved seat or size moves. */
+        net->Send00493A40(
             g_sz004BE974, &bs,
             Id54::Id(*(unsigned short *)&params[2]), 2);
         /* B20R88: second Send id via cast of int cell,
@@ -1395,9 +1431,32 @@ int Func0047F9D0(void *amx, register int * const params)
          seat a movzx claimant ahead of pool/player
          and shift Write8 al/ecx claim order; cast
          form mirrors matched twin. Same id/checks. */
-      if (register CPlayerW59 *player = /* B20R89: plain register condition player under const register params, coordinator fill-in (orig 230; R85 register player predates R86 const params, R87 added const player and R88 explicit cast, dl and eax Write8 seating persists. Dropping player const is the untried cell in this context and may reorder claimants so value seats al and temp ecx. Confirm: mov al byte reload, lea ecx temp; refute: seating unchanged) */
-              g_004FC438->m_8->GetPlayer(
-                  (unsigned short)params[1])) {
+      /* B20R91: negated early-return guard, player
+         declared before the test, bs at bare-block
+         scope (twin of FAC0 R85 guard dose, never
+         dosed here: every F9D0 form R31-R90 kept the
+         positive-if with bs nested in the guard
+         scope and return 0 after it). Asm: cmp ax,
+         0x3e8 jae fail 0x47fa9e, test eax je fail,
+         body falls through store, ctor, Write8,
+         Send, dtor, mov eax,1, ret -- fail block
+         sits AFTER the success ret, guard is a
+         je-to-fail, not a je-over-body. Negated
+         return mirrors that layout and bs scope
+         depth, which can reseat the Write8 al/ecx
+         claimants (dl/eax through R90 const-ref).
+         Same checks/store/bits/order, no dtor on
+         fail. Confirm: je to shared fail epilogue
+         after success ret, mov al,[esi+8] then lea
+         ecx,temp, size 230; refute: dl/eax seating
+         or layout unchanged. */
+      register CPlayerW59 *player =
+          g_004FC438->m_8->GetPlayer(
+              (unsigned short)params[1]);
+      if (!player) {
+          return 0;
+      }
+      {
         /* B20R78: store via genuine byte lvalue,
            twin of the R77 Write8 dose below. Asm:
            mov cl,[esi+8] / mov [eax+0x301f],cl,
@@ -1654,7 +1713,6 @@ int Func0047F9D0(void *amx, register int * const params)
         return 1;
       }
     }
-    return 0;
 }
 
 // 0x0047fac0 (SetPlayerFightingStyle): pool null or a
@@ -2081,7 +2139,37 @@ valid:
            stored mov [temp],edi exactly as orig;
            Write8 style home below unchanged. Same
            16 bits/order. */
-        bs.Method0044DF40((unsigned int)playerid);
+        /* B20R91: Write16 via const-reference uint
+           temporary binding (twin of F9D0 R90 const-
+           ref dose, never dosed in FAC0: every Write16
+           form R38-R90 passed the value BY VALUE --
+           member ushort/uint overload, helper, named
+           temp, wrapper struct -- obj stuck 335 vs
+           orig 333). Asm: push 1, push 0x10, lea eax,
+           [esp+0x18] temp, push eax, lea ecx,bs, SEH
+           state 0, mov [esp+0x1c],edi FULL dword store
+           of the di local -- a dword temporary
+           materialised into its slot, address claimed
+           in eax (not ecx as Write8 below). Const-ref
+           binding of the uint rvalue forces exactly
+           that temporary: edi stored as dword before
+           the lea eax address claim, unlike the
+           by-value param home whose address lea can
+           claim first and shift seating (+2). Local
+           struct keeps dose in-function: no TU-shared
+           overload, no mangling change, same 16 bits
+           and order; Write8 member form untouched.
+           Confirm: lea eax,temp plus mov [temp],edi
+           dword store, size 333; refute: size/seating
+           unchanged 335 or word store appears. */
+        struct W16Ref91 {
+            static __forceinline void Write(
+                CBitW59 *bs, const unsigned int &v)
+            {
+                bs->Method0044DF40((char *)&v, 16, 1);
+            }
+        };
+        W16Ref91::Write(&bs, (unsigned int)playerid);
         bs.Method0044DF40(style);
         /* B20R84: second Send id via cast-of-int-cell,
            first keeps typed lvalue. Asm asymmetry:

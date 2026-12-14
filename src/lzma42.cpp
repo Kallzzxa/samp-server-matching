@@ -169,7 +169,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
     }
     {
         unsigned int numHashBytes = EU424(p, 0x48);
-        register unsigned int historySize = dictSize + 1; /* R81 register historySize */
+        unsigned int historySize = dictSize + 1; /* B20R91: plain historySize, register hint dropped (R81 register kept through R87 split aab0-fail exit, R88 asm-order pool accumulation, R89 in-place hashSizeSum, R90 plain total; obj 376 vs orig 374, push ebp first vs orig push edi=dictSize). Orig historySize is lea ebx,[edi+1] at 0x48ab59 reusing alloc/m_44 ebx after the a7e0 call, one of only four callee-saved regs (edi dictSize/total, ebp a4/hashBytes, esi p, ebx alloc/history). The register hint may claim historySize a distinct callee-saved seat in allocator order instead of coalescing into ebx, behind the extra push/pop +2 -- the refute path R90 itself named. Confirm: 374 push edi first, history lea ebx,[edi+1]; refute: still 376/push ebp, extra seat is alloc2 or elsewhere. R81: register historySize. */
         unsigned int hashSizeSum;
         /* B20R32: no hashBytes/cyclic locals (asm:
            ebp=[esi+0x54] added straight into eax,
@@ -508,7 +508,28 @@ __declspec(noinline) unsigned int *Func0048AEB0(
        skeleton); scalar volatile is unmangled, row
        unchanged. */
     volatile unsigned int matchPos,
-    unsigned int pos,
+    /* B20R91: volatile pos parameter (asm pos is
+       never register-resident: mov edx,[pos slot]
+       at entry 0x48aeb7 feeding sub edx,ebp delta,
+       then mov edx,[pos slot] again at the tail
+       0x48b00a feeding sub edx,eax new delta, with
+       edx overwritten by delta/matchPos traffic in
+       between.  Plain pos is read at entry and at
+       every tail recompute, so it can claim a
+       callee-saved seat across the loop and delete
+       the tail slot reload.  Volatile pos was last
+       judged in Batch 18 R6, pre-pair-struct,
+       pre-tail-recompute, pre-volatile cur/son/
+       distances/matchMinLen and pre-len spill
+       stores; on the current skeleton the source
+       reads pos exactly once per delta computation,
+       matching the orig load pattern.  Scalar
+       volatile is unmangled, row unchanged.
+       Confirm: pos slot loads at entry and tail
+       only, size toward orig 373; refute: inert
+       (already slot-reloaded under pressure) or
+       overshoot). */
+    volatile unsigned int pos,
     /* R85: volatile cur pointer parameter (obj 361 vs
        orig 373; asm cur is never register-resident:
        mov esi,[cur] 0x48af31 for pb, mov edi,[cur]
@@ -930,6 +951,30 @@ __declspec(noinline) void Func0048B030(
     volatile unsigned int lenLimit, volatile unsigned int matchPos, /* B20R89: volatile matchPos param (R88 volatile lenLimit, R87 volatile son, R86 volatile cur; matchPos remaining plain param read in delta computations, orig slot-resident params with reloads; top-level volatile unmangled, may restore slot reload traffic toward orig 301. Confirm size toward 301; refute inert/overshoot) */
     /* R86: volatile cur param (asm cur never register-resident: reloads 0x48b092/b0b3/b0f7; plain cur competes for callee-saved seat; volatile here only lenLimit/pos/cutValue/B18 set; twin aeb0 got volatile cur R85. Mangling PBE->RBE) */
     unsigned int pos, const unsigned char * volatile cur,
+    /* B20R91: volatile cyclicBufferPos parameter
+       (asm cyclicBufferPos is never callee-saved
+       resident: mov ecx,[cyclicBufferPos slot] at
+       entry 0x48b033 as the scaled ptr0 index, ecx
+       then overwritten by son at 0x48b08b and by
+       cur/pb traffic, and reloaded mov ecx,
+       [cyclicBufferPos slot] at the tail 0x48b13c
+       for the next iteration cmp ecx,eax mask
+       test.  Plain cyclicBufferPos is read at
+       entry and every iteration, so it can claim a
+       callee-saved seat across the loop against
+       matchPosReg/len0/len1/pair and delete the
+       tail slot reload.  Volatile cyclicBufferPos
+       was never dosed on this unit (volatile
+       lenLimit/matchPos/cur/son/cyclicBufferSize/
+       cutValue R86-R90 leave it the remaining
+       plain loop-read parameter; twin 0x48aeb0
+       judged it only in Batch 18 R8 on the old
+       skeleton).  Scalar volatile is unmangled,
+       row unchanged.  Confirm: entry and tail
+       slot loads into ecx, size toward orig 301;
+       refute: inert (already slot-reloaded under
+       pressure) or the pair expression emits a
+       duplicate slot load and overshoots). */
     /* B20R87: volatile son parameter (asm son never
        register-resident: entry mov eax,[esp+0x20] son
        at 0x48b037 feeding lea eax,[eax+ecx*8] ptr0,
@@ -945,7 +990,7 @@ __declspec(noinline) void Func0048B030(
        reads son exactly in the orig pattern: sonReg
        copy at entry, pair lea per iteration.
        Mangling PAI->RAI) */
-    unsigned int * volatile son, unsigned int cyclicBufferPos,
+    unsigned int * volatile son, volatile unsigned int cyclicBufferPos, /* B20R91: see above */
     /* B20R90: volatile cyclicBufferSize parameter
        (obj 276 vs orig 301 at R87, volatile lenLimit
        R88 and volatile matchPos R89 since; asm size
@@ -1582,7 +1627,21 @@ unsigned int Func0048B210(CMf424 *p, register unsigned int *distances) /* B20R89
                and call arg R55 overshot, end-pointer
                birth is the remaining asm reload point,
                value consumed immediately by the lea). */
-            unsigned char *end = cur +
+            /* B20R91: const-pointer end (orig lea
+               ebp,[eax+ecx] end at 0x48b2b5, ebp held
+               unrewritten for cmp edi,ebp at the entry
+               guard 0x48b2b8 and after inc edi at
+               0x48b2cc, while pp walks in edi -- end is
+               write-once, pp is the mutated pointer;
+               plain end and plain pp are equal pointer
+               claimants, so end can lose the ebp seat
+               to pp/count. c2shift byte temp R90,
+               register distances R89, shared lenLimitReg
+               R88, guarded loop R87 all kept; const on
+               end itself untried here. Confirm end=ebp
+               with pp=edi, size toward orig 396; refute
+               inert or homes rotate) */
+            unsigned char *const end = cur +
                 *(volatile unsigned int *)&lenLimit;
             /* B20R87: guarded do-while pp loop (asm
                cmp edi,ebp pp/end + jz 0x48b2d4 entry
@@ -1890,7 +1949,22 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     unsigned int delta2;
     unsigned int pos;
     unsigned int delta3;
-    unsigned int count;
+    /* B20R91: register count (orig xor edi,edi
+       count at 0x48b44a, mov edi,eax count=len at
+       0x48b468, add edi,2 at 0x48b493, test edi,edi
+       at 0x48b496, lea eax,[ebp+edi*4] dist+count
+       at 0x48b503 and sar edi,2 result at 0x48b52e
+       -- count is the edi callee-saved home live
+       across the pp loop and both calls, while len
+       stays eax and delta2 edx; register dist R85,
+       register hash R89 and guarded loop R90 kept,
+       count itself plain in every prior form of
+       this unit, register count dosed only on the
+       twins. Hint may anchor count in edi ahead of
+       pos/len claimants. Confirm edi home, size
+       toward orig 446; refute inert or frame grows
+       past 0x10) */
+    register unsigned int count;
     unsigned int len;
     if (lenLimit < 4) {
         Helper0048B160_424(p);
@@ -2251,7 +2325,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
     /* B20R50: plain matchPos, volatile hash2 birth kept (R49 volatile birth moved obj419->433 frame0x14 vs orig425/0x10, prefix +0x2 orig10 obj14; asm frame slots only delta3/lenLimit/matchPos/hash2, matchPos slot store [esp+0x18]/reloads under register pressure -- volatile matchPos R42 was inert on old frame but now is extra home inflating frame; plain should slot under pressure and restore 0x10). */
     volatile unsigned int matchPos; /* B20R51: volatile matchPos restored (R50 plain matchPos worsened obj433->435 frame0x14 vs orig425/0x10; asm matchPos slot-only store [esp+0x18] 0x48b5e4, reloads 0x48b694/0x48b6c7) */
     unsigned int delta2;
-    unsigned int pos;
+    register unsigned int pos; /* B20R91: register pos (orig mov edi,[esi+4] at 0x48b5a5, edi=pos held across hash2 mask/spill, final hash xor/and, delta2/delta3 subs and all three hash stores, then edi reused as count xor edi,edi at 0x48b60a; plain pos declared between delta2/delta3 in every form, register hints went to p R90/dist R87/len/count/distances, never pos itself. Claiming the callee-saved edi home for pos at declaration mirrors its orig live range and may anchor push edi / hash-store scheduling toward orig 425. Confirm: edi=pos from 0x48b5a5-equivalent through hash stores, size toward 425; refute: inert (edi already seated by live range) or frame grows. Same values/order, mangling unchanged) */
     unsigned int delta3;
     /* B20R39: register count (obj 426 vs orig 425, frame sub 0x14 vs orig 0x10 at +0x2; asm count in edi from xor edi,edi through add edi,2, test edi, lea [ebp+edi*4] and sar result into edi, frame slots only delta3/lenLimit/matchPos/hash2 -- plain count is the fifth home; register len B20R36 alone left frame 0x14, count itself never hinted here). */
     unsigned int count; /* B20R51: plain count (register count R39 added on frame0x14 shape, never dropped since cur-alias shrank frame; asm count edi natural home xor edi,edi/add edi,2, frame slots only delta3/lenLimit/matchPos/hash2 -- hint may force fifth spill home behind frame0x14) */

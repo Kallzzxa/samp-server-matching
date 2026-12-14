@@ -779,8 +779,30 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
        pure coloring coin-flip and declaration-order is the last axis) or
        data loses its register entirely and gains a slot (frame grows,
        cascade, revert). */
-    unsigned char *data;
-    unsigned char *volatile code;
+    /* B20R91: grouped comma declarator for data+code
+       (declaration-statement form axis; param-home,
+       register/plain alias and K&R order R85-R90 all
+       left the +0x4 seat swap: orig 0x401c94 push edi /
+       amx=EDI, data=ESI claimed 0x401cd4 push esi /
+       0x401cd5 mov esi,[eax+0x10] dat, code slot-only
+       stored 0x401cde [esp+0x28]; obj amx=ESI,
+       data=EDI). Upstream src/amx/amx.c declares the
+       pair in ONE declaration statement (unsigned char
+       code/data comma form); this file always split
+       them into two statements, and no local in the
+       function uses a comma declarator. Grouping data
+       with slot-only code changes how the C front end
+       builds the claimant list for data without
+       touching order, types, qualifiers or slots
+       (data still before code, volatile pointer kept),
+       which may rotate amx/data to orig EDI/ESI,
+       size-neutral (esi/edi equal length). Confirm:
+       entry push edi, amx=EDI, data=ESI, size
+       unchanged; refute: swap persists (front end
+       canonicalises declarator lists, inert) or slot
+       order flips and cascades, then revert.
+       Semantics identical. */
+    unsigned char *data, *volatile code;
     volatile cell hea;
     cell frm; /* B18R15: volatile frm +20 overshoot, reverted */
     cell reset_hea; /* B18R16: volatile reset_hea +172, reverted */

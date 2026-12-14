@@ -1701,12 +1701,40 @@ void Func0049CEA0(CPacket46 *packet)
                edge on orig's fail joins instead of a
                success-condition else arm; short-circuit
                B860 call order unchanged. */
-            if (small.out != 0 ||
+            /* B20R91: s1/s2 temporaries in a ternary
+               assignment with the fail-condition form.
+               Orig order is reason imm store first
+               (mov byte [esp+0x10],0 at 0x49d2ec on
+               fall-through, =1 at 0x49d2f7 on the fail
+               joins: out jnz 0x49d2f3, s1 cmp 0x28 ja
+               0x49d2f7, s2 cmp ebx jbe 0x49d2f3), THEN
+               the one alive-flag cleanup at 0x49d2fc
+               (test bl,2 / ~s2 lea esp+0x28c, state
+               dword =1, test bl,1 / ~s1 lea esp+0x3c),
+               all under EH state 2 stored once after
+               the first B860 (0x49d2b7, flag slot
+               esp+0x30 =1 then =3, no second state
+               store; funclet 0x4b1cd6 destructs s1
+               lea [ebp-0x724] only under flag bit0 at
+               [ebp-0x730]). Temporaries living past
+               the reason store is full-expression
+               assignment lifetime; temporaries in an
+               if condition (R83 if/else success form,
+               R85 if/else fail form, both credited no
+               funclet) destruct before the arm store.
+               Ternary was only tried with the success
+               condition (R82); ternary plus the orig
+               fail joins is the untried quadrant, and
+               the short-circuit B860 call order and
+               every comparison are unchanged. Confirm:
+               imm reason stores before flag cleanup,
+               state 2 funclet lea on s1/flag offsets;
+               refute: bool materialised into the
+               volatile byte or cleanup moved before
+               the store. */
+            small.reason = (small.out != 0 ||
                 big.Method0049B860(0x10).m_14 > 0x28 ||
-                big.Method0049B860(0x10).m_14 <= 1)
-                small.reason = 1;
-            else
-                small.reason = 0;
+                big.Method0049B860(0x10).m_14 <= 1) ? 1 : 0;
         /* R86: reason test via plain byte copy (orig mov al,[esp+0x10]/test al,al/jz AddPlayer 0x49d329 after s1/s2 cleanup; volatile member test promotes to movzx+dword test, same lever as gpciLenCopy/nameLenByte/authLenByte, untried at reason site). */
         unsigned char reasonByte = small.reason;
         if (reasonByte) {
@@ -2758,7 +2786,23 @@ int Func0049E480(unsigned int ip,
                 continue;
             if (!pool->Method00466020(i))
                 continue;
-            char *name = pool->GetName46(i);
+            /* B20R91: register name in the c/d loops
+               (orig 1957; name was always plain while
+               register went to buf/ptr/players/i/
+               poolI/passLen/cmdLen). Orig homes name
+               in esi in both loops: mov esi,eax after
+               GetName (0x49e814 c, 0x49e93e d), strlen
+               scan and rep movsb source through esi,
+               esi only reloaded with pool after the
+               Score call (0x49e84e) -- sharing esi
+               with players/ip, dead where name lives.
+               A plain name competes for a frame slot
+               beside pool and leaves the esi home
+               unclaimed in the loops. Confirm: push
+               esi retained with mov esi,eax name home
+               and no name slot; refute: inert or name
+               spills. Same value/order, not mangled. */
+            register char *name = pool->GetName46(i);
             unsigned char nameLen = (unsigned char)strlen(name);
             *ptr++ = nameLen;
             memcpy(ptr, name, nameLen);
@@ -2819,7 +2863,7 @@ int Func0049E480(unsigned int ip,
             if (!pool->Method00466020(i))
                 continue;
             *ptr++ = (char)i;
-            char *name = pool->GetName46(i);
+            register char *name = pool->GetName46(i); /* B20R91: see c loop, orig mov esi,eax at 0x49e93e */
             unsigned char nameLen = (unsigned char)strlen(name);
             *ptr++ = nameLen;
             memcpy(ptr, name, nameLen);

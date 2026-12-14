@@ -505,17 +505,34 @@ int Func00471C40(const SAmx00471C40 amx, int *params)
        130. Refute: inert at 127, or an emitted outer
        store overshoots. Semantics and mangling unchanged,
        twin 0x004774c0 untouched. */
+    /* B20R91: wrapper parameter order, len reference
+       first (R89 void wrapper and R90 return-by-value
+       wrapper both kept order amx, p, params, len and
+       stayed obj 127 vs orig 130, len coalescing into
+       dead amx home [ebp+8]). Orig claims the len home
+       before anything else: push ecx at 0x471c43, then
+       mov edx,[ebp+8] amx, ebx=params, ecx=[ebx+8],
+       lea eax,[ebp-4] for &len at 0x471c5e. Putting
+       the len reference first in the inline frame
+       mirrors that claim order: len interval opens
+       before the amx parameter claimant, so it should
+       take its own [ebp-4] slot via push ecx instead
+       of reusing [ebp+8], restoring the -0x10 frame
+       and mov esp,ebp epilogue. Body, return form,
+       homes and mangling unchanged; twin untouched.
+       Confirm: push ecx at +0x3, size 130. Refute:
+       inert at 127, parameter order canonicalised. */
     struct SGet00471C40 {
-        static __forceinline int Run(const SAmx00471C40 amx,
-                                      int *p, int *&params,
-                                      int &len)
+        static __forceinline int Run(int &len,
+                                      const SAmx00471C40 amx,
+                                      int *p, int *&params)
         {
             Helper00403100(amx.p, p[2], (int *)&params);
             Helper004031D0((int)params, &len);
             return len;
         }
     };
-    len = SGet00471C40::Run(amx, p, params, len);
+    len = SGet00471C40::Run(len, amx, p, params);
     /* B20R87: explicit goto fail/done shape under the
        current aggregate-amx + align-len + register-p
        shape (nested if/else cross-jump in all recent

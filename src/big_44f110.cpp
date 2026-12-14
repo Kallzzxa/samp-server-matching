@@ -169,7 +169,30 @@ struct RakNetStatistics {
     const unsigned __int64 actualBitsSent;          // 0xc0
     unsigned int sequencedMessagesOutOfOrder;       // 0xc8
     unsigned int sequencedMessagesInOrder;          // 0xcc
-    unsigned int orderedMessagesOutOfOrder;         // 0xd0
+    /* B20R91: const on orderedMessagesOutOfOrder. Asm:
+       sole cluster +0x380 orig mov edi,[esi+0x108]
+       (queue load, 0x44f490) BEFORE mov [esp+0x78],ecx
+       (reliableMessageDataBitsResent low spill, 0x44f496)
+       and received-kbits fmul 0.001 at 0x44f49a; obj
+       emits spill first, queue load one slot late (R90
+       long overlay, R89 const orderedMessagesInOrder,
+       R88 explicit-unsigned competitor, R87 const split
+       field, R86 const staging arrays all inert). Const
+       was dosed on fields 0x30/0x50/0x90/0x98/0xc0/0xd4/
+       0xe0/0xe8/0x104/0x108/0x110/0x118, the s parameter
+       and every FP local, but never on this field: in
+       orig reverse push order its load mov edi,[esi+0xd0]
+       at 0x44f4f2 immediately follows push edi
+       (orderedMessagesInOrder) at 0x44f4f1, the next
+       untried load node outward from the swap after
+       R89. Qualifier flags are proven scheduler
+       tie-break input at this slot (B18R14). Read-only
+       in TU; load/push/vararg slot bit-identical, size
+       should stay 2341 = orig. Confirm: cluster +0x380
+       flips or first diff moves past it. Refute:
+       identical diff (flag canonicalizes) or size
+       change. */
+    const unsigned int orderedMessagesOutOfOrder;   // 0xd0
     /* B20R89: const on orderedMessagesInOrder. Asm:
        sole cluster +0x380 orig mov edi,[esi+0x108]
        (queue load, 0x44f490) BEFORE mov [esp+0x78],ecx

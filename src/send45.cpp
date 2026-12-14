@@ -67,7 +67,27 @@ struct CQueue45 {
     // array[head]); orig second Peek() in the resend
     // loop reloads head+array+packet in full, obj CSEd
     // the direct m_0[m_4] spelling into a lea reuse.
-    CPacket45 *Peek() const /* B20R88: const Size/Peek upstream DS_Queue trait (Peek/Size const upstream, Pop non-const; mirror dropped const; orig reloads head/tail/array fresh at resend 0x45e6e7/0x45e709 and priority 0x45e970/0x45e750; const-this changes alias/CSE of those loads, obj ~1593 vs orig 1595) */ { return m_0[m_4]; }
+    /* B20R91: forceinline Peek (obj ~1593 vs orig
+       1595; inlining axis varied for Pop R85 and
+       Size R90, both rejected, and const Size/Peek
+       R88, volatile isBuffered R87, explicit m_368
+       add R89 left obj short -- Peek is the one
+       queue helper never forceinlined). Orig emits
+       the full Peek reload sequence at both resend
+       sites with site-specific load order: first
+       Peek 0x45e709 ecx=[edi] array / eax=[edi+4]
+       head / eax=[ecx+eax*4] / packet slot store,
+       second Peek 0x45e750 eax=[edi+4] head /
+       ecx=[edi] array / eax=[ecx+eax*4] feeding
+       the m_28 hi compare, no CSE sharing between
+       sites. Plain implicit in-class inline under
+       Ob2 lets VC7.1 apply its expansion heuristic
+       to Peek; forceinline removes that heuristic
+       for exactly this helper, without touching
+       Size, Pop or any statement. Confirm: obj
+       moves to 1595 with both Peek reloads in
+       orig order. Refute: inert or overshoot. */
+    __forceinline CPacket45 *Peek() const /* B20R88: const Size/Peek upstream DS_Queue trait (Peek/Size const upstream, Pop non-const; mirror dropped const; orig reloads head/tail/array fresh at resend 0x45e6e7/0x45e709 and priority 0x45e970/0x45e750; const-this changes alias/CSE of those loads, obj ~1593 vs orig 1595) */ { return m_0[m_4]; }
     // B19R10: upstream DS_Queue.h member Size()/Pop()
     // mirrored as members (was free QueueSize45/
     // QueuePop45 register-arg helpers; R9 obj 1577

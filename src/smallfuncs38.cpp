@@ -1507,7 +1507,22 @@ struct CRpc38 {
    ebx and this/buf esi. Minimal non-EH axis, mangling
    unchanged. Confirm: +0x24 mov edi,[data];
    refute: data stays ebx or a slot store appears). */
-unsigned char CRak38::Method00451FD0(register char *data, int len,
+/* B20R91: data parameter plain again, register
+   keyword dropped only (orig 451ff6 mov edi,[data]
+   after push ebx/esi/edi, cmp byte [edi],0x28,
+   idx/onStack bl, self/buf esi, fn mov edi,eax;
+   obj seats data ebx at +0x24). Plain data was
+   last tried R81-R85, before register lenCopy
+   R87, register self R88 and register buf R89
+   completed the ebx/esi claimant set; register
+   data R86 onward may itself claim ebx as first
+   allocatable ahead of idx/onStack. With those
+   three claimants kept, a plain param range
+   should color after them to edi. Single-token
+   change, no decl order/frame/EH/signature
+   change. Confirm: +0x24 mov edi,[data];
+   refute: data stays ebx). */
+unsigned char CRak38::Method00451FD0(char *data, int len,
                                      CId38 id)
 {
     /* B20R31: asm-faithful rewrite. Orig calls IgnoreBits(8)
@@ -1956,7 +1971,24 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                 m_3c4.m_18[(unsigned char)data[j]]++;
             m_3c4.m_420 += bytes;
         }
-        if (m_3c4.m_41c) {
+        /* B20R91: m_41c Huffman test through a
+           volatile int view (obj 771 vs orig 772;
+           orig 453bb3 mov eax,[esi+0x7e0] / test
+           eax,eax / jz else arm, then Encode
+           receiver reloads mov ecx,[esi+0x7e0] --
+           load+test is 8 bytes where a plain
+           member test can fold to cmp dword ptr
+           [esi+0x7e0],0, 7 bytes, exactly the
+           missing byte. Every Send/Encode/Helper
+           argument claimant B20R72-R89 and the
+           m_c10 claimant R90 were inert or
+           reverted; the m_41c test itself was
+           never claimed. No new local, no decl
+           reorder, no frame/EH change. Confirm:
+           obj 772 with mov eax,[esi+0x7e0] and
+           test eax,eax ahead of the bs ctor;
+           refute: stays 771 folded). */
+        if (*(volatile int *)&m_3c4.m_41c) {
             CBit38 bs(bytes);
             /* B20R89: Huffman Encode data claimed in a
                register local (obj 771 vs orig 772; orig
@@ -2452,6 +2484,23 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                plugin arm loads all three into eax -- an
                arm-local claimant breaks the shared arg-load
                pattern VC merges across arms). */
+            /* B20R91: remote index claimed in a register
+               local before pr/ch/rl (obj ~705 vs orig 731;
+               orig 4553f6 mov eax,[indices]/mov ecx,
+               [eax+ebx*4]/mov eax,[m_33c]/imul ecx,0xcb8/
+               lea ecx,[ecx+eax+1] id loads, only then
+               455421 channel/rel/prio loads -- indices[i]
+               materializes first in ecx for the imul.
+               Direct m_33c[f.indices[f.i]].m_1 as the V12
+               arg evaluates after pr/ch/rl claimant loads
+               and can fold into the imul memory operand;
+               pr/ch/rl claimed B20R74/R81/B20R87, the
+               index itself never claimed. Register local
+               inside the arm, no frame/EH/decl reorder
+               outside it. Confirm: ecx index load+imul
+               ahead of channel load, obj grows toward
+               731; refute: obj unchanged or ridx spills). */
+            register int ridx = f.indices[f.i];
             register int pr = prio;
             /* R81W37: channel claimed in a register local
                in the V12 arm only (orig 455421 mov eax,
@@ -2469,7 +2518,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             /* B20R87: rel register local V12 arm, completing pr/ch set (obj ~705 vs orig 731; orig 455421 mov eax,[channel]/mov ecx,[rel]/push eax/mov eax,[prio]/push ecx/push eax; pr B20R74 ch R81 left rel plain param collapsing push dword [rel] 3 vs load+push 4). Minimal non-EH no decl reorder. Confirm ecx rel load+push; refute unchanged/spill. */
             register int rl = rel;
             V12(&bs, pr, rl, ch,
-                m_33c[f.indices[f.i]].m_1, 0);
+                m_33c[ridx].m_1, 0);
         }
     }
     return 1;
@@ -2734,8 +2783,21 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        grows with slot traffic). */
     /* B20R88: pre-increment through signed-char pointer deref of f.len, cast to unsigned char (orig sub eax,ecx/inc al/push 1/mov bl,al 4559f8-4559fe, movzx edx,bl; obj 569 vs orig 570 inc eax vs inc al. Unsigned deref B20R87, signed local/member B20R49/R73/R74 kept inc eax; signed-deref combo untried, byte RMW converted to unsigned char may narrow inc al before bl. No new local/frame/EH. Confirm 570 inc al; refute 569). */
     /* B20R89: register int len initialized from byte cast of strlen+1 sum, f.len member store dropped (orig sub eax,ecx/inc al/push 1/mov bl,al 4559f8-4559fe, byte store bl, movzx edx,bl Write2; obj 569 vs orig 570 inc eax vs inc al. Byte/signed/member len in all increment forms B20R46-R88 kept inc eax; int len was only tried with byte casts at uses B20R47, never born from a byte-cast sum -- proven 0..255 range lets VC seat len in bl and movzx at Write2, while truncation of the sum makes only low byte of +1 observable so it may narrow to inc al. No frame/EH change, f layout unchanged. Confirm 570 inc al/mov bl,al/movzx edx,bl; refute 569 inc eax or movzx ebx,al growth). */
-    register int len =
-        (unsigned char)(strlen(f.name) + 1);
+    /* B20R91: len int two-step, byte-cast at both
+       steps (orig sub eax,ecx/inc al/push 1/mov bl,al
+       4559f8-4559fe, movzx edx,bl Write2; obj 569 vs
+       orig 570 inc eax vs inc al. Int len was only
+       single-expression B20R47/B20R89 and byte/member
+       len two-step in every increment form B20R46-R88
+       kept inc eax; int len born byte-cast then
+       reassigned from a byte-cast sum keeps the high
+       bytes dead across the +1, so it may narrow to
+       inc al before bl caching. Same decl position,
+       no frame/EH/layout change. Confirm: obj 570
+       inc al/mov bl,al; refute: stays 569 inc eax or
+       grows with movzx/and). */
+    register int len = (unsigned char)strlen(f.name);
+    len = (unsigned char)(len + 1);
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
@@ -3263,8 +3325,24 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                     int, CId38, unsigned char);
             };
             register CVt38 *vt = *(CVt38 **)self;
+            /* B20R91: plain id argument in fake-vtable eq
+               call, explicit CId38(id) copy-temp dropped
+               (orig eq arm mov edx,[id] 456323, mov
+               eax,[esi] vtable, push 1, sub esp,8, mov
+               ecx,esp, store edx, mov dx,[id+4], pushes,
+               lea ecx,[bs], mov ecx,esi, call [eax+0x30]
+               jmp dtor; else arm lea eax,[bs], vtable edx,
+               call [edx+0x30] fallthrough, orig 367.
+               Copy-temp R86 was added to break suffix merge
+               before fake-vtable R87 and volatile slot R88;
+               that distinct call now breaks identity alone,
+               temp range can only perturb id edx load seat.
+               Plain id beside fake-vtable untried. Confirm:
+               two V12 sites, eq edx id load and call
+               [eax+0x30], obj ~367; refute: arms merge
+               ~323 or obj unchanged). */
             vt->m_30(self, (int)id.m_0, bsp, 0, 8, 0,
-                     CId38(id), 1);
+                     id, 1);
             goto done;
         } else {
             // B20R4: volatile id copy in the else arm too,
@@ -3746,7 +3824,22 @@ drain:
            Head before Push and seat ebx/ebp as orig.
            Confirm: obj 362, two Head sites; refute:
            still 350 merged). */
-        register CList38 *list = &m_dd0;
+        /* B20R91: plain list pointer, register claimant
+           dropped in mixed-addressing drain (orig lea
+           ebp,[esi+0xde8], lea ebx,[esi+0xdd0] once,
+           mov ecx,ebx for initial Head, Next and second
+           Head, second Head 457d02 before lea/push &p,
+           mov ecx,ebp Push, test edi,jnz body -- two
+           Head sites, orig 362 vs merged obj 350.
+           Register list dates from pointer drain R81 and
+           was kept through mixed Head R86, Next R87, Push
+           R88 and register drainNode R89; claimant beside
+           drainNode may force un-rotation to one Head.
+           Plain list in this exact mixed shape untried,
+           VC can still seat ebx itself. Confirm: obj 362,
+           two Head sites, ebx list; refute: still 350
+           merged or lea overshoot). */
+        CList38 *list = &m_dd0;
         /* R83: register drainNode (orig node is one edi
            range across both Head sites and the Push call:
            mov edi,eax/test edi initial, second Head mov
@@ -3945,7 +4038,7 @@ struct CKeyObj53 {
     ~CKeyObj53() { *(unsigned char *)((char *)this + 0x80) = 0; }
 };
 
-void CRak38::Method004583F0(CRemote38 * const remote, char *packet) /* B20R89: top-level const remote param (plain in every dose; preincrement j R88 kept, obj 1023 vs orig 1024 lea-esp pad short). Orig remote ebx range whole function, write-once; const home reseeds frame/regalloc for pad byte, mangling unchanged. Confirm 1024 pad; refute 1023. Coordinator dose, worker 429. */
+void CRak38::Method004583F0(CRemote38 * const remote, register char *packet) /* B20R91: register packet param (plain in every dose; const remote R89 kept, obj 1023 vs orig 1024 lea-esp pad short before XOR loop head 458700). Orig packet is the ebx range: loaded 4584c7, id/in/guard base, XOR loop mov cl,[ebx+eax+1], inc ebx 45874b for payload; remote is ebp. A register claimant on packet itself was never tried (j/random/buf/id/decl-placement and const-remote axes only) and may reseed frame/regalloc for the 7-byte lea esp,[esp] pad at 4586f9. Definition-only, top-level register unmangled, no decl reorder/frame/EH change. Confirm: obj 1024 with pad; refute: inert 1023. */ /* B20R89: top-level const remote param (plain in every dose; preincrement j R88 kept, obj 1023 vs orig 1024 lea-esp pad short). Orig remote ebx range whole function, write-once; const home reseeds frame/regalloc for pad byte, mangling unchanged. Confirm 1024 pad; refute 1023. Coordinator dose, worker 429. */
 {
     // B20R10F: register j declared at the top, bound
     // back to j < 16 below (j != 16 B20R10 regressed

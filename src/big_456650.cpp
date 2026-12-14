@@ -839,7 +839,26 @@ void __stdcall ProcessNetworkPacket(
            Hinting it reshuffles coloring against the
            pending/first/node trio (R42) and targets the 2B
            pad excess; semantics/EH unchanged. */
-        register unsigned char found = 0;
+        /* B20R91: plain unsigned char found, register hint
+           dropped (obj 2991 vs orig 2989, +2 pad excess;
+           R88 pending hint and R89/R90 node/first unhints in
+           the 0x19 branch all inert). Orig keeps found
+           slot-resident, never in a callee-saved register:
+           0x45699f mov byte [esp+0x18],0 init, 0x4569cb mov
+           byte [esp+0x18],1 set, 0x456a12 mov al,[esp+0x18]
+           test -- the buffer[0] byte slot. Plain bool found
+           was the pre-R73 base, register bool R73 and
+           register unsigned char R78 were both inert, but
+           plain unsigned char was never tried: dropping the
+           hint while keeping the R78 type lets found take
+           the orig byte slot without competing as a register
+           claimant against the pending/first/node trio,
+           reshuffling coloring against the 2B pad. Confirm:
+           obj 2989 or byte-match gain; refute: obj stays
+           2991 (hint inert) or grows (revert).
+           Semantics/EH/mangling unchanged, funclets
+           4b0ea6/4b18db/4b1d10 untouched. */
+        unsigned char found = 0;
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {

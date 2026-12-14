@@ -473,7 +473,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 // (orig mov ecx,[esi+8] once per iteration,
                 // both arrays indexed off ecx, cf. 493e50
                 // R13); m_8-> per test was +4.
-                CPlayerPool35 *p; /* R84: assigned in the
+                register CPlayerPool35 *p; /* B20R91: register pool local (claimants tried on i/aa/idd/highest/i16/pl/idu/iarg/check R74-R90, p never claimed; orig mov ecx,[esi+8] once per iteration, ecx=pool held through m_24de4/m_25d84 loads and still ecx at the distance call 0x465d60 with no reload, push eax/push ebx only). Register hint may pin p retention in ecx across the flag test into the distance call instead of a pool reload. Confirm: no mov ecx,[esi+8] reload before distance call, size toward 262; refute: inert or p claims a callee-saved reg. */ /* R84: assigned in the
                    condition below, after the i16 bound
                    test (orig cmp dx,0x3e8/jnc bottom, then
                    mov ecx,[esi+8] pool load, then
@@ -1014,7 +1014,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
            Confirm: push ebp at +0x91, size stays 274;
            refute: identical first diff. */
         if (player) {
-            register CGameMode35 *gm = m_0; /* B20R89: plain register gm, const dropped (R88 register-const gm entry-init inert, obj same size lea edx buf ahead of push ebp at +0x91 vs orig push ebp first; const gm R84/R87/R88 all left save sunk, plain register entry-init untried pairing. Mutable claimant live across call may raise shrink-wrapped save priority ahead of lea. Confirm push ebp +0x91 size 274; refute identical diff) */
+            register int gm = (int)m_0; /* B20R91: int-typed gm (pointer-typed register/const/for-init/self-assign/condition/scope/return/bufp axes R72-R90 all left lea edx buf ahead of push ebp at +0x91; orig ebp is a raw dword, mov ebp,[esi] sunk past the call, test ebp, mov ecx,ebp for Method0046EB60). Raw-int claimant, cast back only at the call, may change shrink-wrapped ebp save scheduling ahead of the buf lea; value/load point unchanged. Confirm: push ebp at +0x91, size stays 274; refute: identical first diff. */ /* B20R89: plain register gm, const dropped (R88 register-const gm entry-init inert, obj same size lea edx buf ahead of push ebp at +0x91 vs orig push ebp first; const gm R84/R87/R88 all left save sunk, plain register entry-init untried pairing. Mutable claimant live across call may raise shrink-wrapped save priority ahead of lea. Confirm push ebp +0x91 size 274; refute identical diff) */
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
                between test ecx (m_4) and its jz, test ebp,
@@ -1097,7 +1097,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             player->Method004876A0(bufp90);
             if (m_4 && gm) {
                 if (!m_4->Method0046BF30(packet->m_0) ||
-                    !gm->Method0046EB60(packet->m_0)) {
+                    !((CGameMode35 *)gm)->Method0046EB60(packet->m_0)) {
                     if (m_8->Method00463DA0(packet->m_0)) {
                         player->m_2d55 = 0;
                     }
@@ -1574,7 +1574,18 @@ void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add 
        assign/address forms R35-R87 folded +8, 270/273) */
     register char *src89 = (char *)arg; /* B20R90: orig mov eax,arg, push ebx, push esi, add eax,8, push edi, mov edi,[eax] lo, mov bx,[eax+4] hi before bs ctor, esi pool after ctor; obj 270 vs orig 273 add folded into displacements. Copy-init src R76/R82, inline memcpy arg R88, register src plus-8 init R89 folded. Cursor mutation plus-equals 8 forced add in R44 struct-copy context, never paired with intrinsic memcpy under pool-ref-before-pid seating. Two-step cursor born at arg then mutated may materialize add eax,8 ahead of edi/bx loads seating unchanged. Confirm obj 273 add before pair loads; refute folds 270 or lo reseats */
     src89 += 8;
-    memcpy(&pid, src89, sizeof(pid));
+    /* B20R91: orig add eax,8 then edi=[eax] lo, bx=[eax+4]
+       hi; single 6-byte memcpy (R88/R90) folded +8 into
+       load displacements (270/273). Split into the two
+       orig loads: 4-byte lo memcpy plus 2-byte hi memcpy
+       at src89+4, so src89 is a value consumed by both
+       intrinsic expansions and the +8 cursor mutation may
+       materialize as add eax,8 ahead of edi/bx loads,
+       pool/pid seating unchanged. Confirm: obj 273, add
+       eax,8 before pair loads. Refute: still folded (270)
+       or pid gains stack stores/reloads at V57/V32. */
+    memcpy(&pid, src89, 4);
+    memcpy((char *)&pid + 4, src89 + 4, 2);
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2764,8 +2775,23 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                invariant this-tmp diff into edi at loop
                entry. Confirm: obj 243, diff at entry.
                Refute: still folded (<243). */
+            /* B20R91: orig loop entry mov edi,edx(this),
+               lea eax,[esp+0x10](&tmp), sub edi,eax byte-diff
+               in edi, per iter tmp load [esp+esi*4+0x14],
+               lea edx,[edi+esi*4], lea eax,[esp+edx+0x14]
+               quot anchored at tmp base; obj 235 vs orig 243,
+               diff folded in every quot spelling R35-R90
+               (indexed, m_0+i, named dst/src/self/quot,
+               inline diff, walking pointers, step helpers).
+               Commutative subscript quot &i[m_0] is untried:
+               index-first form makes esi the primary IV base
+               expression, so IV optimization may anchor quot
+               at the tmp stack base and hoist this-tmp diff
+               into edi at loop entry. Confirm: obj 243, diff
+               at entry, quot lea via edi. Refute: still
+               folded (235). */
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &m_0[i], &carry); // B20R90: natural indexed, see above
+                           &i[m_0], &carry);
         }
     } while (--i >= 0); // R85 close guarded do-while
     if (rem) {
@@ -3029,10 +3055,17 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        201/202; refute: stays ~185. */
     while (1) {
         tmpObj.Method0049B4C0(b, &rem); // B20R87: ebx=base, see guard
-        register int ch = rem + '0'; /* B20R90: orig lea edx,[eax+0x30], jc, lea edx,[eax+0x37], ch held edx across both data evals then push edx insert; obj 201 vs orig 202 one pad byte short, register bufp/b/s (R86-R88) and copy-init tmpObj (R89) inert. Register ch untried: edx claimant born at lea may shift allocation restore full loop/scan align pads. Confirm: obj 202, both pads, edx=ch. Refute: inert 201 or ch spills. */
-        if (rem >= 10) {
-            ch = rem + 0x37;
-        }
+        /* B20R91: orig cmp eax,0xa, lea edx,[eax+0x30]
+           speculative, jc skip, lea edx,[eax+0x37] -- a
+           single select expression, ch in edx across
+           both data evals then push edx; obj 201 vs
+           orig 202 one pad byte short, register ch
+           if-assign form (B20R90) inert. Ternary select
+           spelling untried (ternary only on pos/data
+           before): select scheduling may restore the
+           full loop/scan align pads. Confirm: obj 202,
+           both pads, cmp/lea/jc/lea; refute: inert 201. */
+        register int ch = rem < 10 ? rem + '0' : rem + 0x37;
         // Orig evaluates data() twice (eax and ecx, cap CSE'd)
         // and computes pos = p ? p - data() : 0 -- the inlined
         // insert(begin(), ...) iterator difference. Route p
@@ -3578,8 +3611,21 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
        ties its zero to the s init across the fill call.
        Confirm: mov [esp+8],ebx first, push ebx pos, obj 140.
        Refute: al.m_0 load survives / inert 144. */
-    CAlloc0049B860 al; // R82
-    CStr0049B860 s(al); // R82
+    /* B20R91: orig mov [esp+8],ebx zeroes the dword
+       temp below s first, then s cap=15/size=ebx/
+       buf=bl, ebx reused for EH state, Assign pos
+       push and return-slot size/buf; obj 144 vs orig
+       140, one imm-zero rematerialised. That temp is
+       the std::string default-arg allocator temporary,
+       not a named local: named al (R82) predates
+       Tidy(z) feeding al.m_0 as the init zero (R90),
+       which now ties the temp store to s size/buf so
+       it is no longer dead-eliminable as at R79-R81.
+       Default-arg s untried in this shape may seat
+       the single zero in ebx. Confirm: push ebx, xor
+       ebx,ebx, mov [esp+8],ebx first, push ebx pos,
+       obj 140; refute: inert 144 or temp eliminated. */
+    CStr0049B860 s; // B20R91: default-arg allocator temp
     /* R74: asm evidence: orig xor ebx,ebx once, ebx
        stored to EH state/s size/buf, push ebx as
        Assign pos, ebx to return-slot size/buf; obj
@@ -3956,7 +4002,19 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        tail uses to m_e35/m_c1 only. */
     /* R80: natural m_c5[idx] accesses below, no named e */
     self.m_e35[idx] = 0;
-    memset(&self.m_c5[idx], 0, 0xd7);
+    /* B20R91: orig ebp=this+idx*0xd7 (imul/lea after free),
+       memset lea edi,[ebp+0xc5] rep stosd 0x35, field stores
+       at [ebp+0xc5+off], idx=ebx/this=esi/edi=name. Natural
+       self.m_c5[idx] (R80) makes the element base a factored
+       this+0xc5+idx*0xd7 CSE claimant and obj seats
+       this=ebx/idx=ebp; named e-pointer (R75) added its own
+       claimant. Array-cast access ((CElemView *)this)[idx]
+       is the orig DAG with no named local: base CSE is
+       this+idx*0xd7 exactly, disp 0xc5+off, idx referenced
+       by every element access. Confirm: prefix 53 56 8b f1
+       8b 9e c1 00 00 00 83 fb 10 0f 8d, obj 257. Refute:
+       prologue unchanged (this=ebx/idx=ebp). */
+    memset(&((CElemView *)this)[idx].m_0, 0, 0xd7);
     /* B20R39: asm evidence: orig stores calloc result to
        self.m_e35[idx] then mov ecx,edi/mov edi,edi before the
        strcpy loop (ecx=src copy, edi=name preserved);
@@ -4014,10 +4072,10 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
         /* B20R45: manual copy loop removed; strcpy intrinsic
            above emits orig mov ecx,edi/mov edi,edi/dl loop. */
     }
-    self.m_c5[idx].m_1 = a1;
-    self.m_c5[idx].m_0 = 2;
-    self.m_c5[idx].m_8a = a3;
-    Helper004A1970(self.m_c5[idx].m_8b, a4, 0x40);
+    ((CElemView *)this)[idx].m_1 = a1;
+    ((CElemView *)this)[idx].m_0 = 2;
+    ((CElemView *)this)[idx].m_8a = a3;
+    Helper004A1970(((CElemView *)this)[idx].m_8b, a4, 0x40);
     /* B20R46: asm evidence: orig after strncpy loads
        al=a6, dl=a5, ecx=a7, stores m_cd, loads al=a9,
        stores m_cc, loads edx=a8, stores m_d6/m_ce/m_d2:
@@ -4114,13 +4172,13 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
         unsigned char t6 = *(volatile unsigned char *)&a6;
         unsigned char t5 = *(volatile unsigned char *)&a5;
         int t7 = *(volatile int *)&a7;
-        self.m_c5[idx].m_cd = t6;
+        ((CElemView *)this)[idx].m_cd = t6;
         unsigned char t9 = *(volatile unsigned char *)&a9;
-        self.m_c5[idx].m_cc = t5;
+        ((CElemView *)this)[idx].m_cc = t5;
         int t8 = *(volatile int *)&a8;
-        self.m_c5[idx].m_d6 = t9;
-        self.m_c5[idx].m_ce = t7;
-        self.m_c5[idx].m_d2 = t8;
+        ((CElemView *)this)[idx].m_d6 = t9;
+        ((CElemView *)this)[idx].m_ce = t7;
+        ((CElemView *)this)[idx].m_d2 = t8;
     }
     /* B20R89: orig 257B; obj prologue this=ebx/idx=ebp vs
        orig push ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1]

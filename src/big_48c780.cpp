@@ -2124,8 +2124,32 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                at the initial-rep site; a single read of matchPrice
                at this main-match site was never tried. Expected
                +3..+5 bracketing 4548. Semantics identical. */
-            price = *(volatile unsigned int *)&matchPrice +
-                    GetPrice(p, EW(p, 0x32588 + state * 2));
+            /* B20R91: main-match price derivation reuses the
+               matchPrice claimant instead of the volatile price
+               claimant (obj 4552 vs orig 4548, +4; guard flips
+               and const price2 rejected by CI). Orig stores
+               matchPrice to slot [esp+0x58] at 0x48d02c,
+               reloads it at 0x48d574, adds the IsRep price at
+               0x48d58a and stores the result back to that same
+               slot at 0x48d58c; the len loop then folds it as
+               a memory operand, add edx,[esp+0x58] at
+               0x48d648. There is no second price home in this
+               phase. Assigning the volatile price local here
+               forces a volatile store plus a volatile reload
+               at the price2 derivation in the loop, where a
+               plain matchPrice read can fold into the add as
+               orig does. The R53 volatile matchPrice read is
+               kept, so this is one claimant swap only.
+               Semantics identical: matchPrice is dead after
+               this derivation until it is reassigned in the
+               next iteration literal phase, and price is not
+               read again before the reconstruction reload.
+               Expected -3..-5 from 4552, bracketing 4548.
+               Confirm: size drops toward 4548. Refute: inert
+               at 4552, meaning VC already folded the volatile
+               price traffic into the same slot shape. */
+            matchPrice = *(volatile unsigned int *)&matchPrice +
+                         GetPrice(p, EW(p, 0x32588 + state * 2));
             EXTEND_OPTIMUM(cur + lenMain);
             /* B19R14: newLen volatile reads trimmed to
              * the len-init read only (R12 three volatile
@@ -2142,7 +2166,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             for (len = *(volatile unsigned int *)&newLen;; /* B19R12 */
                  len++) {
                 unsigned int price2 =
-                    price +
+                    matchPrice + /* B20R91: plain claimant read, folds as orig memory operand */
                     EU(p, 0x32e6c + (posState * 0x110 + len) * 4) +
                     /* B20R59: single volatile read of slot at its sole
                        read site (obj 4545 vs orig 4548, -3; R57 dist

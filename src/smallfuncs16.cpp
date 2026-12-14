@@ -1423,6 +1423,27 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
        ecx=cachedLo, eax=dest, ebp/esi=offset,
        edi=remaining homed). */
     /* B20R71: R59 early remaining/node decls duplicated later ones and dropped pp/cachedLo still used below; restored pp/cachedLo, remaining/node keep later decls */
+    /* B20R91: node declared first, ahead of pp/cachedLo
+       (obj 233 vs orig 228 through R90 register len).
+       Orig push ecx slot, edx=p, ecx=cachedLo, eax=dest,
+       then push ebx=node as the FIRST callee-saved
+       claimant, ebp=offset-lo with cmp ecx,ebp, esi=
+       offset-hi, edi=len last. Declaration-order doses
+       so far only swapped node against remaining (R8/R9,
+       B19R12, B20R38-R40); since B20R43 pp is born first
+       and node is declared after pp, cachedLo and the
+       dest2 alias, so the register-const pp claimant
+       outranks node in the allocation queue. Declaring
+       the uninitialised register node first (no code,
+       first assignment still in the selection) asks VC
+       to seat ebx=node ahead of pp, leaving pp/cachedLo
+       to caller-saved edx/ecx and ebp/esi/edi to
+       offset/remaining in orig staggered order.
+       Confirm: size drops toward 228, push ebx first
+       callee-saved. Refute: size/diff unchanged
+       (declaration order inert across register classes)
+       or entry p/cachedLo load order breaks. */
+    register CNode0040E190 *node;
     register CUnk0040E190 *const pp = p; /* B20R89: const-qualified register pp (obj 233 vs orig 228 through R81 register pp and R88 off-pair doses; orig edx=p whole selection, ecx=cachedLo, eax=dest. Write-once const claim on pp was never tried; it may pin the edx seat and entry load order. Same value/order) */ /* R81: register pp, first claimant (plain pp since B20R43; register tried on node/rem/off/pos/src/remaining/cachedLo, never pp). Orig edx=p for whole selection: mov edx,[esp+8]/mov ecx,[edx+0x18]/cmp ecx,ebp, hi [edx+0x1c], node [edx+0x20]/[edx+0x4], p reloaded only at tail. Register pp born first asks VC to seat pp in edx from entry instead of reloading p per selection access, freeing ecx=cachedLo/eax=dest prologue order. Same values/order. */
     /* B20R47: register cachedLo (orig ecx=cachedLo
        cmp ecx,ebp, eax=dest; obj seats swapped
@@ -1472,7 +1493,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
     /* B20R52: volatile dest read, plain dest2 (orig mov ecx,[edx+0x18] then mov eax,[esp+0xc] dest; CI seats swapped eax/ecx, plain dest load hoists over volatile cachedLo read). Volatile dest read pins order after cachedLo; plain dest2 keeps slot homing. */
     dest = *(char *volatile *)&dest;
     char *&dest2 = dest;
-    register CNode0040E190 *node;
+    /* B20R91: node declaration moved to function top (see there) */
     /* B20R39: register remaining, declared after node.
        Orig push order ebx(node), ebp(offset-lo, cmp
        ecx,ebp), esi(offset-hi), edi(len->remaining,

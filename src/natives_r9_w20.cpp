@@ -66,6 +66,29 @@ int Func00473280(void *amx, int *params)
 // falls through to the int-bit copy of m_92; otherwise
 // atan2(-m_1c, m_20) * (180/pi) normalised into [0, 360)
 // with the fst/fcomp/fld angle-slot pattern.
+/* B20R91: optimize("x",on) scoped to this unit
+   only, restored to command-line defaults after
+   (still mismatched thru R90 enum bits; every
+   source axis exhausted -- id load forms, pool
+   helper/local, register veh/p/out/bits, angle
+   alias/frame/volatile/decl-order, arg temps,
+   guard layout -- and no optimize pragma was
+   ever scoped to this unit or TU). Orig shows
+   dense Pentium-Pro-style interleaved scheduling
+   no source shape has reproduced: sub esp,8
+   sunk between the pool loads 0x4732a5-0x4732ab,
+   push esi between cmp ax,2000 and jae
+   0x4732bd-0x4732c2, mov edx,[edx+8] p[2] before
+   the amx reload 0x4732da, and add esp,0xc call
+   cleanup sunk between fld [esi+0x1c] and
+   fucompp 0x4732f3-0x4732f9. The "x" scheduling
+   model is the untried axis speaking to exactly
+   that interleave; it flipped a unit per-unit
+   elsewhere in this project. Confirm: 237 with
+   the sunk sub/push/add-esp scheduling. Refute:
+   inert or reshuffle; following units restored
+   to defaults either way. */
+#pragma optimize("x", on)
 int Func004732A0(void *amx, int *params)
 {
     // R9 fix2: early-return pool guard + nested-positive
@@ -1096,6 +1119,7 @@ int Func004732A0(void *amx, int *params)
     }
 }
 
+#pragma optimize("", on) /* B20R91: restore defaults, see above */
 // 0x00473390 (PAWN native: GetVehicleRotationQuat)
 // Orig: params in EDI, amx in ESI; 0x48f0d0 converts the
 // vehicle block at +0xc into the 4-float local, then four

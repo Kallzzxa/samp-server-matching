@@ -793,9 +793,22 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
         register unsigned short tguard =
             *(volatile unsigned short *)&params[2]; /* B20R83 volatile tguard read: orig mov dx,[ebx+8]/cmp dx,1000/jae/movzx edx,dx slot edi, distinct from ax pid and later ax tid reload; obj 425 vs 426 one a1 seat after R74-R82 register/volatile hints inert, plain-cast tguard can be CSE'd/hoisted freeing eax for a1 g load, volatile read sequences dx load at guard claiming dx and forcing g loads 8b35/8b15; volatile-tguard untried (R48 eager plain, R81 register only) */
         /* B20R53: target guard via net->m_8 keeps register net esi live through both guards (asm push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained, target slot edi via kept ecx, no pool reload), while player getter below goes via pool. */
-        register void *tslot;
-        if (tguard < 1000 &&
-            (tslot = pool->m_24de4[tguard])) {
+        /* B20R91: tslot local dropped, slot load inline in
+           guard (asm 0x47abb0 mov edi,[ecx+edx*4+0x24de4] /
+           test edi,edi / je fail, edi then overwritten by
+           player at 0x47abcc -- slot is a pure dying temp,
+           no named value survives the test; obj 425 vs orig
+           426 = one a1 seat after register/volatile/const
+           pid/tguard/tid/net/pool/tpool/player/target and
+           bare-scope/Send-via-net R74-R90 all inert, tslot
+           form never touched). The named register tslot is
+           an extra edi claimant orig lacks; inlining makes
+           the slot an unnamed dying temp exactly as orig,
+           reseeding edi claim order against net esi / pool
+           ecx so a g load takes its orig 8b35/8b15 seat
+           instead of a1. Confirm: obj 426; refute: still
+           425 or slot seats edx). */
+        if (tguard < 1000 && pool->m_24de4[tguard]) {
             /* B20R36: neg-form getter (orig cmp ax,1000 /
                jb / xor edi / jmp / movzx, pool ecx kept). */
             /* B20R37: getter raw params[1] not pid
@@ -1188,9 +1201,23 @@ int Func0047AD00(void *amx, int * const params) /* B20R89: top-level const param
         register CPlayerW50 *player = /* B20R85 register player claimant: orig getter load mov eax,[ecx+eax*4+0x25d84] then mov cl,[esi+8]/mov [eax+0x2fe9],cl, player dies at store while net edx/pool ecx/params esi seats force dying ebx/edi guard pair; register hints tried on net/params/idx/e, never player itself -- explicit claimant reshuffles global coloring seating net edx so clone idx/e take ebx/edi. Same getter/value. */
             ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
         /* B20R87: register team-byte claimant (asm 0x47ad6c mov cl,[esi+8]/mov [eax+0x2fe9],cl dies at store, reload 0x47ada5 Write8; obj ~290 vs orig 289 R81-R86 inert. Register hints net/params/idx/e/player, never team byte; explicit cl claimant reshuffles coloring. Volatile read kept. Confirm 289; refute 290/push-pop. */
-        register unsigned char team =
+        /* B20R91: team local dropped, volatile byte read
+           stored direct (asm 0x47ad6c mov cl,[esi+8] /
+           mov [eax+0x2fe9],cl, cl dies at the store and
+           the byte is reloaded at 0x47ada5 for Write8 --
+           pure dying temp, no named value; obj ~290 vs
+           orig 289 after const net R81, Write-lvalue R84,
+           register player R85, guard-lvalue R86, register
+           team R87, bare scope R88, const params R89,
+           const clone e R90 all inert, team-local form
+           itself never dropped). Removing the named
+           register claimant reseeds colouring of net edx /
+           pool ecx / clone ebx-edi, aiming to drop the
+           extra byte; volatile read kept so the cl load
+           stays sequenced at the store. Confirm: obj 289
+           dtor +0xe9; refute: still 290 or byte seats dl). */
+        player->m_2fe9 =
             *(volatile unsigned char *)&params[2];
-        player->m_2fe9 = team;
         /* B20R47: by-value Write overloads, x/b temps
            dropped (asm Write16 xor edx,edx / mov
            dx,[esi+4] / push 1 / push 16 / lea eax temp /

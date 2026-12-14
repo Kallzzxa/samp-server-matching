@@ -134,8 +134,34 @@ double GetElapsedTime()
         delta.QuadPart -= prev_counter.QuadPart;
         prev_counter = cur;
         return (double)delta.QuadPart / (double)perf_freq.QuadPart;
-    } else {
-    fallback: /* B20R47: QPF-failure entry, see above */
+    }
+    /* B20R91: fallback dedented out of the else block,
+       straight-line after the perf return (obj 264 vs
+       orig 272, merged init/steady x87 tails through
+       R90 volatile functor parameter). Orig layout:
+       perf block ends ret at 0x49220e, fallback entry
+       0x49220f is reached only by the two jumps (QPF
+       failure jz at 0x492187, has_perf_freq jz at
+       0x4921a9) -- there is no else arm, and the guard
+       byte at 0x51c068 is shared function-scope state
+       (bit0 prev_counter, bit1 prev_time). The R34
+       else wrapper was added in the scalar-static era
+       hoping block scope would duplicate the tail and
+       stayed 264; every form since (ctor/array/
+       volatile statics, Finish/functor tails R57-R90)
+       kept that wrapper, while the pre-else ctor form
+       B19R12 did duplicate the tails (274). Removing
+       the wrapper on the current base puts prev_time
+       at function scope as orig, so the post-guard
+       continuation should emit in full on both paths:
+       init fld st0/fld st1/fsubrp/fxch/fstp prev_time
+       at 0x492240 and steady fld prev_time/fld st1/
+       fsubrp/fxch/fstp prev_time at 0x49225a (+8 to
+       272). Confirm: obj 272 with both tails; refute:
+       inert 264 (wrapper truly scope-neutral) or
+       overshoot past 272. Same values/order; perf
+       branch and TU mates untouched. */
+fallback: /* B20R47: QPF-failure entry, see above */
     /* R34: fallback wrapped in an else block with a
        plain scalar static prev_time (obj 264 vs orig
        272, -8 = merged init/steady x87 tails; ctor-
@@ -1128,7 +1154,6 @@ double GetElapsedTime()
        instead of cross-jumping to the steady tail.
        Same object/value/order. */
     return (*prev_time)(cur_sec);
-    }
 #if 0
     double result = cur_sec - prev_time.Get();
     // B20R4: prev_time store comma-sequenced in the

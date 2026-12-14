@@ -676,8 +676,25 @@ static void Func0048C020(unsigned int *prices)
            term=ebx/idx=edi, xor edi,ebx + mov
            ebx,[edx+edi*4]. Same math/values; signature/
            mangling/anchor unchanged. */
-        unsigned int term =
-            (unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) & 0x7f);
+        /* B20R91: term split into bit birth, negated
+           after the prob load below (orig mov ebx,ecx /
+           shr ebx,7 / and ebx,1 at 0x48c080, then mov
+           edi,ecx / shr edi,8 / movzx edi,word[esi+edi*2]
+           prob load, only then neg ebx / sar ebx,4 /
+           and ebx,0x7f at 0x48c091 before shr edi,4 /
+           xor edi,ebx / mov ebx,[edx+edi*4]; obj 64 exact
+           with xor/index ModRM reversed through fused
+           term R86-R90 and register symbol R89. The fused
+           term is born complete before idx exists, so the
+           allocator seats the finished term in edi and
+           idx in ebx; birthing term as the bare bit first
+           and completing it after idx is born mirrors the
+           orig ebx bit chain interleaved with the edi
+           prob chain. Confirm: xor edi,ebx plus mov
+           ebx,[edx+edi*4] at size 64; refute: reversed
+           pair persists or size moves. Same math/values;
+           signature/mangling/anchor unchanged) */
+        unsigned int term = (symbol >> 7) & 1;
         /* B20R88: xor fused into idx initializer,
            term-reuse kept (orig edi=prob chain
            movzx edi,word[esi+edi*2]/shr edi,4, then
@@ -695,6 +712,7 @@ static void Func0048C020(unsigned int *prices)
            math/values; signature/mangling/anchor
            unchanged. */
         unsigned int idx = pr[symbol >> 8]; /* B20R90: idx born at probability load, shift split out (orig movzx edi,word[esi+edi*2], shr edi,4, xor edi,ebx, mov ebx,[edx+edi*4], edi one continuous prob-shift-xor-index chain, ebx bit-term reused for addend; obj 64 exact xor/index ModRM reversed through register symbol R89, fused idx init R88 born as xor result, R83 born after prob shift). Naming idx at load extends live range over shift, coalescing with edi prob chain, term/addend ebx. Confirm xor edi,ebx plus indexed load ebx; refute reversed pair or extra move. Same math/order. */
+        term = (unsigned int)((-(int)term >> 4) & 0x7f); /* B20R91: see above */
         idx = (idx >> 4) ^ term;
         /* B20R87: xor split out of the index expression,
            term-reuse kept (orig 0x48c09c xor edi,ebx
@@ -989,7 +1007,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        p0-before-prices was never tried (all prior doses
        kept prices alias first). a/b decl order and frame
        slots unchanged, values identical. */
-    unsigned short p0 = probs[0];  /* R85: p0 as unsigned short (R84 register prices, R83 loop-1 char* add, R82 register p1, R81 p0-before-prices: obj +2 over orig 261, pushes first vs orig sub esp,8/mov edx,[esp+0xc] probs before push ebx,ebp,esi, movzx eax,word[edx] p0, ecx=p0>>4 a load, xor eax,7f0/shr eax,4 t load). Orig p0 is a 16-bit load kept full-width in eax; a ushort p0 claimant (p1 already register unsigned int, ushort locals dropped in B20R31 plain reconstruction and never retried for p0 alone) changes claimant width/priority and may schedule the edx probs load ahead of the callee-save pushes, dropping the +2. Promotions at both uses keep values identical; mangling/caller unchanged. */
+    register unsigned short p0 = probs[0]; /* B20R91: register p0 (orig sub esp,8/mov edx,[probs] before push ebx,ebp,esi, movzx eax,word[edx] p0 held in eax, mov ecx,eax/shr ecx,4 a load, xor eax,0x7f0/shr eax,4 t load; obj +2 over orig 261 pushes first through register i R90/a R89/c R88/ushort p1 R87, p0 plain ushort since R85 while p1 register ushort). Claiming eax home for p0 at birth mirrors orig claimant and may schedule edx probs load ahead of callee-save pushes, dropping +2. Confirm 261 mov edx before pushes; refute 263 pushes-first or growth. Same values/order, mangling unchanged. */ /* R85: p0 as unsigned short (R84 register prices, R83 loop-1 char* add, R82 register p1, R81 p0-before-prices: obj +2 over orig 261, pushes first vs orig sub esp,8/mov edx,[esp+0xc] probs before push ebx,ebp,esi, movzx eax,word[edx] p0, ecx=p0>>4 a load, xor eax,7f0/shr eax,4 t load). Orig p0 is a 16-bit load kept full-width in eax; a ushort p0 claimant (p1 already register unsigned int, ushort locals dropped in B20R31 plain reconstruction and never retried for p0 alone) changes claimant width/priority and may schedule the edx probs load ahead of the callee-save pushes, dropping the +2. Promotions at both uses keep values identical; mangling/caller unchanged. */
     /* R84: register hint on the prices alias (orig
        mov edx,[probs] before push ebx,ebp,esi, then
        mov esi,eax prices held in esi across all
@@ -1588,7 +1606,7 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
             unsigned int m_544;
             unsigned int m_548;
         };
-        COptCur34 *cur = /* B20R54: plain cur, register hint dropped (orig push ebx,ebp,esi first, mov esi,eax, edx=next/ebp=nextBack, edi=cur base lea edi,[eax+ecx] at loop head, eax transient bases, nop align; obj 210 vs orig 209 opening lea at +0x0 vs orig push ebx, plain nxt B20R53/plain tail B20R52/plain opt B20R51 inert). Cur is the last register pointer claimant (since B20R44) materialising its base before the pushes; plain cur mirrors orig edi home taken at loop head only, expected push-first prologue and -1 to 209. Same loads/order/values. */
+        COptCur34 * const cur = /* B20R91: const cur pointer (orig lea eax,[esi+esi*2]/shl eax,4/lea edi,[eax+ecx] cur base in edi immutable across the if, test [edi+0x53c], loads [edi+0x544]/[edi+0x548] after next-element stores, nop align loop head; obj 206 vs orig 209 missing add eax,ecx+nop through const e R90/register next R89/m4off R88, const applied to e/opt but never cur, plain cur since R54). Immutable edi-base claimant may force base materialisation/alignment +3 to 209. Confirm 209 add eax,ecx+nop enc ecx unsaved; refute 206 folded or spill growth. Same loads/order, mangling unchanged. */ /* B20R54: plain cur, register hint dropped (orig push ebx,ebp,esi first, mov esi,eax, edx=next/ebp=nextBack, edi=cur base lea edi,[eax+ecx] at loop head, eax transient bases, nop align; obj 210 vs orig 209 opening lea at +0x0 vs orig push ebx, plain nxt B20R53/plain tail B20R52/plain opt B20R51 inert). Cur is the last register pointer claimant (since B20R44) materialising its base before the pushes; plain cur mirrors orig edi home taken at loop head only, expected push-first prologue and -1 to 209. Same loads/order/values. */
             (COptCur34 *)EP(e, index * 0x30);
         if (cur->m_53c != 0) {
             /* B20R48: next-element struct view local
@@ -2207,7 +2225,25 @@ static __forceinline void Tail0048F000(float y, float z,
        locals may keep the dup/fadd/doubling contiguous
        with no schedulable slot for the m21 load. Same
        values/order/stores, signature unchanged. */
-    float yz = y * z;
+    /* B20R91: yz via volatile read of y inside tail
+       helper (orig fstp st0 at +0xa0, fld y/fmul z,
+       fld w/fmul x, fld st0 wx dup/fadd st2/fadd
+       st0,st0 doubling at +0xb2, only then paired
+       mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12
+       at +0xb8; obj 205 hoists m21 load into +0xa0
+       fstp slot, volatile p21/p12 R90/const R88/
+       plain yz-wx R86/comma R85/compound s21 R84
+       inert, volatile operand reads only in body
+       pre-helper B20R41 where hoist moved later).
+       A volatile y read is a sequence point right
+       after the fstp that the volatile m21 slot
+       read cannot cross, pinning paired loads late
+       at +0xb8; z still folds into fmul dword mem
+       as orig. Confirm 205 fstp st0 at +0xa0 and
+       paired loads +0xb8; refute hoist unchanged
+       or size moves. Same values/order/stores,
+       signature/mangling unchanged. */
+    float yz = *(volatile float *)&y * z;
     float wx = w * x;
     /* R75: s21 sum computed before the m21/m12 slot
        reads (orig fld st0 wx dup/fadd st2 yz/fadd
@@ -2936,7 +2972,24 @@ void CUnk0048F600::Method()
            reads the same 16 bits via &x, EH scope of bs
            unchanged, x trivial. */
         /* B20R89: volatile lo half of x union (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx full-dword store; obj 266 vs orig 268 at R75 base, plain halves comma fills R86/R88 inert). A volatile ushort lo member cannot fold into the 2-byte-shorter movzx widening nor merge away: its exact-size word load/store sequencing against the plain hi zero should materialise xor+mov cx with the dword-width slot store interleaved after the pushes, +2 toward 268. Same slot/value, Write16 address unchanged, EH scope of bs unchanged. */
-        union { unsigned int i; struct { volatile unsigned short s; unsigned short z; } w; } x; /* R78: union-halves x in volatile-m_d5/ushort-x/plain-flag layout (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx x/push edx/EH-state store/mov [esp+0x1c],ecx full-dword store; obj 266 vs orig 268 at R75 base, R76 ushort x and R77 flag local stacked since). Halves form z=0 then s=m_d5 on the slot itself (smallfuncs42 fr.u.w twin) forces xor+mov cx+dword-store materialisation instead of movzx widening or word store, +1 toward 268. Union-dword-zero B19R12 hurt in old layout; halves + current pool/count/flag seating untried. Same slot below bs, EH scope unchanged. */ /* B20R51: signed int x in split-decl-before-bs position (orig bs ctor first, xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx dword x store, lea edx x for Write16, frame 0x118, dtor 0x44d9b0; obj 271 vs orig 268, dword unsigned x B20R50 moved 273->271). Continuing the x-width direction that gained: signed int x was only tried declared at/after bs (B18R2), never split-before-bs; signedness may change zero-extension/store scheduling toward 268. Same value (m_d5 ushort), EH scope unchanged. */ /* B20R50: dword x in the split-decl-before-bs position (orig bs ctor call first, then xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx full-dword x store interleaved in Write16 arg pushes, x slot 4 bytes below bs, lea edx x; obj 273 vs orig 268 dtor reloc late, ushort split decl B20R49 inert). Orig x is a dword local zero-extended from m_d5 (xor+mov cx, not movzx, not a word store); int x was only tried declared at/after bs (B18R2), never as unsigned int split-declared before bs. Dword x mirrors orig slot width/store shape, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, x trivial, Write16 reads same 16 bits. */ /* B20R49: x declared before bs, assigned after ctor below (orig lea ecx,[esp+0x14] bs ctor call 0x44d8a0 first, then xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx x dword store, lea edx x for Write16: x slot sits BELOW bs in orig frame; obj 273 vs orig 268 dtor reloc late, plain count+i B20R48 inert). Declaration order count/bs/x in every prior form puts x above bs; split decl before bs with assignment after the ctor mirrors orig slot order and ctor-then-load sequence, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, x trivial. */
+        /* B20R91: x as unsigned short array pair
+           (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/
+           push 0x10/lea edx x/push edx/EH-state store/
+           mov [esp+0x1c],ecx full-dword store; obj 266
+           vs orig 268 movzx fold, chained dword assign
+           R90/volatile lo half R89/hi-first comma R88/
+           lo-first R86/pointer-cast R72/union/aggregate/
+           bitfield/plain-field forms inert or overshoot,
+           array-of-halves never tried). Two adjacent
+           word stores x[1]=0 then x[0]=m_d5 in the arg
+           comma sequence are the store-merging shape
+           for orig xor+mov cx+dword store interleaved
+           after pushes, +2 toward 268. Confirm 268 xor
+           ecx,ecx/mov cx no movzx/word store; refute
+           266 movzx or word-store growth. Same slot
+           below bs, same 16 bits to Write16, EH scope
+           of bs unchanged, x trivial. */
+        unsigned short x[2]; /* R78: union-halves x in volatile-m_d5/ushort-x/plain-flag layout (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx x/push edx/EH-state store/mov [esp+0x1c],ecx full-dword store; obj 266 vs orig 268 at R75 base, R76 ushort x and R77 flag local stacked since). Halves form z=0 then s=m_d5 on the slot itself (smallfuncs42 fr.u.w twin) forces xor+mov cx+dword-store materialisation instead of movzx widening or word store, +1 toward 268. Union-dword-zero B19R12 hurt in old layout; halves + current pool/count/flag seating untried. Same slot below bs, EH scope unchanged. */ /* B20R51: signed int x in split-decl-before-bs position (orig bs ctor first, xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx dword x store, lea edx x for Write16, frame 0x118, dtor 0x44d9b0; obj 271 vs orig 268, dword unsigned x B20R50 moved 273->271). Continuing the x-width direction that gained: signed int x was only tried declared at/after bs (B18R2), never split-before-bs; signedness may change zero-extension/store scheduling toward 268. Same value (m_d5 ushort), EH scope unchanged. */ /* B20R50: dword x in the split-decl-before-bs position (orig bs ctor call first, then xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx full-dword x store interleaved in Write16 arg pushes, x slot 4 bytes below bs, lea edx x; obj 273 vs orig 268 dtor reloc late, ushort split decl B20R49 inert). Orig x is a dword local zero-extended from m_d5 (xor+mov cx, not movzx, not a word store); int x was only tried declared at/after bs (B18R2), never as unsigned int split-declared before bs. Dword x mirrors orig slot width/store shape, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, x trivial, Write16 reads same 16 bits. */ /* B20R49: x declared before bs, assigned after ctor below (orig lea ecx,[esp+0x14] bs ctor call 0x44d8a0 first, then xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx x dword store, lea edx x for Write16: x slot sits BELOW bs in orig frame; obj 273 vs orig 268 dtor reloc late, plain count+i B20R48 inert). Declaration order count/bs/x in every prior form puts x above bs; split decl before bs with assignment after the ctor mirrors orig slot order and ctor-then-load sequence, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, x trivial. */
         CBit34 bs;
         // R7: Write16U ushort local (orig xor ecx,ecx /
         // mov cx,[ebp+0xd5] / mov [x],ecx; R6 zero-int /
@@ -3066,8 +3119,8 @@ void CUnk0048F600::Method()
            full-dword store interleaved after the pushes as
            orig, expected +2 toward 268. Same address/value,
            EH scope of bs unchanged. */
-        bs.Method0044DF40((x.i = (x.w.s = m_d5),
-                           (char *)&x.w.s), 0x10, 1); /* B20R90: chained x dword assign from ushort-half assign (orig xor ecx,ecx/mov cx,[ebp+0xd5]/pushes/lea x/mov [x],ecx full-dword; obj 266 vs orig 268 movzx fold, halves comma hi-first R88/lo-first R86/volatile lo R89/pointer-cast R72/union/aggregate forms inert or overshoot). Dword store consuming zero-extended ushort assignment value should materialise xor+mov cx with single dword store after pushes, +2. Confirm 268 xor+mov cx no word store; refute movzx 266 or extra store. x.i equals m_d5, hi zeroed by dword assign. */ /* B20R88: x-halves comma fill hi-first (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx; R86 lo-first comma fill inert, hi-first only tried standalone R83). Zeroing hi before the volatile lo load mirrors orig zero-whole-register-then-cx-load sequencing, expected halves merge to xor+mov cx+dword store interleaved after pushes, +2 toward 268. Same slot/value, EH scope of bs unchanged. */
+        bs.Method0044DF40((x[1] = 0, x[0] = m_d5,
+                           (char *)x), 0x10, 1); /* B20R90: chained x dword assign from ushort-half assign (orig xor ecx,ecx/mov cx,[ebp+0xd5]/pushes/lea x/mov [x],ecx full-dword; obj 266 vs orig 268 movzx fold, halves comma hi-first R88/lo-first R86/volatile lo R89/pointer-cast R72/union/aggregate forms inert or overshoot). Dword store consuming zero-extended ushort assignment value should materialise xor+mov cx with single dword store after pushes, +2. Confirm 268 xor+mov cx no word store; refute movzx 266 or extra store. x.i equals m_d5, hi zeroed by dword assign. */ /* B20R88: x-halves comma fill hi-first (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx; R86 lo-first comma fill inert, hi-first only tried standalone R83). Zeroing hi before the volatile lo load mirrors orig zero-whole-register-then-cx-load sequencing, expected halves merge to xor+mov cx+dword store interleaved after pushes, +2 toward 268. Same slot/value, EH scope of bs unchanged. */
         {
             // B18R11: count declared at its load point
             // inside the EH scope (orig push ebx only
