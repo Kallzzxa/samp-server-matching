@@ -785,7 +785,8 @@ void __stdcall ProcessNetworkPacket(
                     CBitB5 bs;
                     buffer[0] = 0x0b;
                     bs.Write(buffer, 8, 1);
-                    if (node->m_116 > 0)
+                    /* R84: comparison form m_116 != 0 (obj 2991 vs orig 2989, +2; register/type/volatile/decl axes exhausted R36-R82). Orig 0x45689e mov al,[edi+0x116] / test al,al / jbe skip -- a zero test on the unsigned char, not a signed/unsigned greater-than tree; != 0 mirrors that test form and may reshuffle the 2B pad. Semantics identical for unsigned char. */
+                    if (node->m_116 != 0)
                         bs.Write2(node->m_16, node->m_116);
                     rakPeer->Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0,
                                             systemAddress, 0, 0,

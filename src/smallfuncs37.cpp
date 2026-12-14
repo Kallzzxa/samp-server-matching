@@ -344,8 +344,7 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
         register int *p = cells; /* B20R76: register hint on the format-branch walk pointer only (obj 328 vs orig 333, -5 after R75 restored plain amx/cells for the row mangling). Orig seats p in ebp (push ebp at format entry, mov ebp,eax) while amx/cells are never callee-saved: cells reloads from its arg slot at format entry and amx reloads from its arg slot in both case 1 and case 0. Prior axes were volatile amx/cells (mangling-fatal), decl/slot order, count/state homes and loop-tail forms; p itself was never hinted. Reserving ebp for p should evict plain amx from a callee-saved seat and restore its arg-slot reloads, growing toward 333. Confirm: size up toward 333 with amx arg-slot loads in the cases; refute: inert or amx still register-seated. Semantics identical. */ /* B20R32: format walk on branch-local p copy (CI +0xb obj push ebp vs orig push esi, +0xe obj xor vs orig push edi). Orig loads cells into eax, tests *cells, and only inside the format branch push ebp / mov ebp,eax; mutating the cells param itself claims ebp at entry. A p born after the *cells guard defers the ebp push into the branch as orig. Semantics identical: cells param never observed after. */
         do {
             register int chInt = (signed char)*p; /* B20R26: register hint on the per-iteration chInt (obj 334 vs orig 333, +1, excess ahead of the printvalue reloc at +0xea). Prior axes were decl/slot order, count/state homes and zeroing, switch/loop-tail/test forms, i scoping, the addr temp and chInt scoping itself (B20R16); chInt was never hinted. Orig movsx eax,byte[cells] feeds both the formatstate stack arg and the ch byte store from one eax value; a hint at chInt's birth should seat that sign-extended value in eax as orig instead of paying a slot store/reload in the formatstate setup, shedding the extra byte. Semantics identical. */
-            ch = chInt; /* B20R32: int ch store, see decl */
-            switch (Helper00403D30_37A(chInt, &state, &sign, &fill,
+            switch (Helper00403D30_37A((ch = chInt, chInt), &state, &sign, &fill, /* R84: ch store folded into first call arg (orig 00403e94 movsx eax,byte[p]/push &fill/push eax/lea esi,edi,ebx,ecx setup/00403ead mov [ch],al last before call; separate ch=chInt statement stores before the lea/push setup. First-arg comma evaluates last in right-to-left arg setup, deferring the byte store to just before the call as orig; semantics identical) */
                                    &prec, &width)) { // B20R11F: switch on eax directly, r temp eliminated (orig cmp eax,-1/test eax/cmp eax,1, no r slot; obj +10, printvalue reloc +3)
             // B19R10: switch(r) form (orig cmp -1 je putchar
             // block at end, test je max-check, cmp 1 jne end,
@@ -1300,7 +1299,7 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
                identical. (R76 comment block above becomes stale.) */
             start++;
             done++;
-            count--;
+            count = count - 1; /* R84: explicit load/dec/store for align-loop count (orig 004067df mov ecx,[count slot]/mov edx,[src slot]/inc ebx/inc edi/dec ecx/test bl,3/mov [count slot],ecx; count-- on the union slot can emit a direct dec dword ptr [slot] with no ecx load/store pair. Binary form forces the orig register load, dec and slot store; semantics identical) */
         }
         // B19R14: dst copied to a named local before the
         // call (same size, diff at +0x137: orig mov
@@ -3202,7 +3201,7 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
         return;
     if (strlen(name) > 0xf)
         return;
-    mutex = &m_394;
+    mutex = (CMutex37E *)((char *)this + 0x394); /* R84: address-arithmetic form for mutex (orig add ebp,0x394 reusing this's ebp then mov ecx,ebp/xor edi/store slot; member-address &m_394 form historically emitted lea reg,[ebp+0x394] per B20R18 note, and R83 vecBase was the prior axis). Cast arithmetic on this should select add ebp,0x394 in place. Semantics identical. Confirm: 81 c5 94 03 00 00 at mutex birth; refute: inert or lea remains. */
     i = 0; /* B20R32: i zeroed before Lock call (orig add ebp,0x394; mov ecx,ebp; xor edi,edi; mov [mutex slot],ebp; call Lock -- xor edi precedes the call; source zeroed i after Lock). Semantics identical. */
     mutex->Lock(); // B19R10: orig xor edi,edi scheduled
                    // before call, edi=i/ebp=mutex; obj

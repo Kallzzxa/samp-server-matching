@@ -644,8 +644,22 @@ static void Func0048C020(unsigned int *prices)
            chains; locals were only tried pre-condition-
            shift/pre-pointee-const-pr at obj 63. Same
            math/values; signature/mangling unchanged. */
+        /* R84: const term local + idx = idx ^ term
+           assignment form (orig xor edi,ebx with prob/idx
+           as destination, then mov ebx,[edx+edi*4] load
+           into the dead term register; R82 term-first
+           expression and R83 idx ^= term both still emit
+           the reversed xor ebx,edi / index-ebx ModRM pair
+           at size 64, seating otherwise orig). A const
+           term claimant cannot be the xor destination and
+           the explicit idx = idx ^ term form names idx as
+           the result home, expected xor edi,ebx + mov
+           ebx,[edx+edi*4] exactly as orig. Same math/
+           values; signature/mangling/anchor unchanged. */
         unsigned int idx = pr[symbol >> 8] >> 4;
-        idx ^= (unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) & 0x7f);
+        const unsigned int term =
+            (unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) & 0x7f);
+        idx = idx ^ term;
         price += prices[idx];
         /* R80: shift folded into loop condition (body
            shift in every form through R79, increment-
@@ -924,7 +938,19 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        kept prices alias first). a/b decl order and frame
        slots unchanged, values identical. */
     unsigned int p0 = probs[0];
-    unsigned int *prices = &pricesRef;
+    /* R84: register hint on the prices alias (orig
+       mov edx,[probs] before push ebx,ebp,esi, then
+       mov esi,eax prices held in esi across all
+       loops, edi=p1; obj +2 over orig 261 through
+       R83 loop-1 char* add, register claims so far
+       only on probs R80 and p1 R82, prices alias
+       plain since B20R31 reconstruction). Claiming
+       the esi home for prices at its birth may seat
+       it at entry and let the edx probs load
+       schedule ahead of the callee-save pushes as
+       orig, dropping the +2. Register not mangled;
+       caller Func0048C430 unchanged. */
+    register unsigned int *prices = &pricesRef;
     a = prices[p0 >> 4];
     /* R82: register p1 in the plain reconstruction
        (orig movzx ecx,[edx+2] p1 / push edi / mov
@@ -1561,9 +1587,19 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
                 tail->m_54c = index;
                 tail->m_550 = savedBack;
             }
-            index = oldNext;
         }
-    } while (index != 0);
+    } while ((index = oldNext) != 0); /* R84: index
+       assignment moved into the loop condition (orig
+       tail mov edi,edx oldNext/test edi,edi early,
+       indexed nn/nnBack loads and slot stores, mov
+       esi,edi index copy last immediately before jnz
+       to the nop-aligned loop head; obj 206 vs orig
+       209 through R83 register+volatile opt, missing
+       add eax,ecx + align nop). Binding index at the
+       test point mirrors orig esi=edi-last scheduling
+       and loop rotation, expected to restore the
+       loop-head align nop toward 209. Same values/
+       order; signature/mangling unchanged. */
     *out = EU(e, 0x550);
     EI(e, 0x1c) = (int)EU(e, 0x54c);
 }
@@ -2097,7 +2133,7 @@ static __forceinline void Tail0048F000(float y, float z,
        schedulable slot for the independent volatile
        m21 load, pairing it late with m12 as orig.
        Same value/order/stores, signature unchanged. */
-    const float s21 = (wx + yz) + (wx + yz);
+    float s21 = wx + yz; s21 += s21; /* R84: compound self-add s21 inside tail helper (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; const (t)+(t) s21 R78-R83 inside helper still hoists m21 load into +0xa0 fstp slot, compound form only tried in body pre-helper B20R42). Mutating the loaded sum temp mirrors orig fadd st0,st0 as a sequenced step before p21/p12 reads, expected paired loads late. Same value/order/stores. */
     /* R77: register p21/p12 inside the tail helper
        (orig fstp st0 at +0xa0, yz/wx products, fld
        st0 wx dup/fadd st2/fadd st0,st0 doubling,
@@ -3117,7 +3153,7 @@ void CUnk0048F600::Method()
                     char _pad[0x28dd];
                     unsigned char m_flag[1];
                 };
-                CPlayer34b *player =
+                register CPlayer34b *player = /* R84: register typed player (orig mov eax,[edi+eax*4+0x25d84]/test eax/mov dl,[ecx+eax+0x28dd] flag SIB with player held in eax, ebx=count/esi=i/edi=pool/ebp=this, frame 0x118; typed plain player B20R52-R83, register claim only ever on discarded m_a player1 B19R6, never on m_b player). Claiming the eax home for the flag base mirrors orig single-base SIB seating and may free count=ebx/frame. EH scope of bs unchanged. */
                     (CPlayer34b *)pool->m_b[(unsigned short)i];
                 if (!player) {
                     continue;

@@ -192,7 +192,7 @@ int Func00476E90(void *amx, int *params)
    (157). a init before sub load = orig eax=
    params[3] interleave at 0x476f5b; b-d after sub
    load, je delayed past stores at 0x476f7f. */
-static __forceinline int TrySetPreviewRotW39(
+static __forceinline int __fastcall TrySetPreviewRotW39(
     CPlayerW39 *player, int *params)
 {
     float a = *(float *)&params[3];

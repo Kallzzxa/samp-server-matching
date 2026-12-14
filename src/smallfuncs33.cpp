@@ -1955,6 +1955,16 @@ int Func0047D7A0(void *amx,
        live across the bs ctor, which should claim the esi save
        in the prologue while the params load still sinks past
        the pool test as orig. Pool claimant stays after bs. */
+    /* R84W11: p as reference-to-pointer bound BEFORE bs (R83 optimize(x)
+       inert; every value-copy/register/volatile claimant either hoisted
+       mov esi,[esp+0x134] ahead of lea ecx,bs or shrink-wrapped push esi
+       past it at +0x1c, size exact 250). Binding a reference to the
+       params pointer itself evaluates no params value, so no load can
+       hoist, but the p alias is live across the bs ctor, which may claim
+       the esi save in the prologue (orig push ebx/push esi/lea
+       ecx,[esp+0xc]/call ctor) while the first p-> use still loads esi
+       only after the pool je. Semantics identical. */
+    const CParams0047D7A0 * const &p = params;
     { /* R82W43: explicit inner EH scope around bs/pool/p/guard/return
        (all claimant doses B19R3-B20R79 shrink-wrapped push esi past
        lea ecx,bs at +0x1c, size exact 250; orig push ebx/push esi/
@@ -1994,7 +2004,7 @@ int Func0047D7A0(void *amx,
        56 8d 4c 24; refute: diff stays at +0x1c..1f. */
     register CPool0047D7A0 * const pool =
         g_p0047D7A0_004FC438->m_8;
-    register const CParams0047D7A0 * const p = params;
+    /* R84W11: p reference-to-pointer bound before bs above. */
     /* B20R76: flat pool && bounds && present guard on the
        current base (nested if(pool){if(...)} through R75
        register-const pool + R74 late flag + R73 param-home
@@ -3292,10 +3302,9 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
                    as a claimant; naming it may shift loop-head
                    alignment onto the 2-byte pad (+1). */
                 register const unsigned char state0048966F = e->m_2f95; /* R80 */  /* B20R52: register state (R50 plain state local inert obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs obj nop +0x10). Orig mov al,[eax+0x2f95]/cmp al,2/je/cmp al,3/je: register claim on the al claimant itself untried (register present/e/id/i/highest all tried), may shift head alignment onto 2-byte pad (+1). */
-                if (state0048966F != 2 && state0048966F != 3) {
-                    continue;
-                }
-                return 1;
+                if (state0048966F == 2 || state0048966F == 3) {
+                    return 1;
+                }  /* R84: positive || state test (guard-continue inverted && form since B20R10F; || chain only tried in twin nested-if shape B19R7, never on current register-const claimant base; obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10). Orig cmp al,2/je found/cmp al,3/je found is the positive form; branch/block layout change may shift loop-head alignment onto 2-byte pad (+1). */
             }
     }
     return 0;
@@ -3487,23 +3496,9 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        this=edi, slot=esi. Semantics identical. */
     if ((unsigned short)model < 0x3e8)
         return;
+    register CUnk0048A230 * const self = this;  /* R83: register const-pointer self (register pointer self R81 + register reference slot R82: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Orig self is never reseated and outlives slot to the m_64 reads; const+register invariant claimant combination on self itself untried (const self only as reference in zoo shape), may raise self priority to edi ahead of slot=esi. */  /* R84: self bound between the two range guards (R81/R83 bound it after both guards; size exact 261, only self=esi/slot=edi swapped vs orig cmp bx,3e8/push edi/mov edi,ecx/jc/cmp bx,4a9, push esi/lea esi,[ecx+edi+0xb7]). Orig this claimant is saved strictly between the compares; binding self at that exact point mirrors birth/save order and may seat self=edi ahead of slot=esi. */
     if ((unsigned short)model > 0x4a9)
         return;
-    /* R81: register self pointer bound right after the
-       range guards, before idx/slot are born (R79 register
-       self was bound only after the slot tests, so implicit
-       this was already the senior claimant vs slot and the
-       esi/edi swap persisted at exact size 261; orig push
-       edi/mov edi,ecx between the bx compares, push esi/lea
-       esi,[ecx+edi+0xb7] -- this claimant is born and saved
-       strictly before slot). Binding self here and using it
-       for the m_b7 subscript below mirrors that birth order
-       on the current minimal guard-clause base; register
-       pointer self before slot was never tried (earlier
-       self forms were reference/alias with m present or
-       bound after slot). May seat self=edi ahead of
-       slot=esi. Semantics identical. */
-    register CUnk0048A230 * const self = this;  /* R83: register const-pointer self (register pointer self R81 + register reference slot R82: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Orig self is never reseated and outlives slot to the m_64 reads; const+register invariant claimant combination on self itself untried (const self only as reference in zoo shape), may raise self priority to edi ahead of slot=esi. */
         /* B20R37: self/slot/idx claimant zoo dropped, plain
            slot pointer + direct this (register self ref +
            register volatile slot ref + register uchar idx +

@@ -141,9 +141,17 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         size = dictSize >> 2;
     EU424(p, 0x40) = dictSize + a3 + 1;
     EU424(p, 0x44) = a4 + a5;
-    if (!Helper0048A7E0_424(p, ((a3 + a4 + a5) >> 1) + size + 0x80000,
-                            alloc))
-        goto fail;
+    {
+        /* R84: named poolSize local (orig ecx=a3, edx=dict+a3+1,
+           ebp=a4, esi=p, ecx+=ebp, m_40 store, edx=a5, ecx+=edx,
+           ebx=a4+a5, shr ecx, m_44 store, ebx=alloc, lea ecx,
+           [ecx+eax+0x80000], eax=esi, call a7e0 -- pool sum is a
+           named ecx claimant born with a3, not an anonymous call
+           argument; recent doses were register/total/sum/alloc-copy) */
+        unsigned int poolSize = ((a3 + a4 + a5) >> 1) + size + 0x80000;
+        if (!Helper0048A7E0_424(p, poolSize, alloc))
+            goto fail;
+    }
     {
         unsigned int numHashBytes = EU424(p, 0x48);
         register unsigned int historySize = dictSize + 1; /* R81 register historySize */
@@ -629,8 +637,18 @@ __declspec(noinline) unsigned int *Func0048AEB0(
         // cyclicBufferPos,delta; sbb/and cyclicBufferSize;
         // sub delta; add cyclicBufferPos, branchless; the
         // if-form emitted a jb/add branch).
-        cyclicPos = cyclicBufferPos - delta +
-                    (cyclicBufferPos < delta ? cyclicBufferSize : 0);
+        /* R84: cyclicPos in asm operand order, twin
+           0x48b030 B20R40 transplant (orig cmp edi,edx
+           cyclic<delta / sbb esi,esi / and esi,size at
+           0x48af20, then sub esi,edx / add esi,edi /
+           lea eax,[son+esi*8] at 0x48af2a -- mask term
+           first, then -delta +cyclic; source computed
+           cyclic-delta+mask in opposite order, which
+           can seat the mask/difference in the wrong
+           register and reschedule the son reload). */
+        cyclicPos = (cyclicBufferPos < delta ?
+                     cyclicBufferSize : 0) - delta +
+                    cyclicBufferPos;
         pair = son + (cyclicPos << 1);
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
@@ -1005,9 +1023,16 @@ __declspec(noinline) void Func0048B030(
        volatile cutValue reloads+tests at the head
        as well as the dec, the +7 over orig). */
     /* B20R39: while loop restored (R38 if+do-while regressed obj 304 -> 308 vs orig 301; explicit entry test duplicates the rotated entry test VC already emits for while(cutValue) -- orig single entry test at 0x48b05d, dec slot at head, tail test). */
+    /* R84: pair declared at function scope, assigned
+       inside the loop (asm push edi at entry 0x48b052
+       before cutValue load/test, edi overwritten by
+       cyclicBufferSize at loop head 0x48b075 then
+       lea edi,[ecx+edx*8] pair -- pair home is seated
+       at entry like ptr1/len0/len1, not born per
+       iteration; R83 register hint kept, scope widening
+       is the untried axis). */
+    register unsigned int *pair;
     while (cutValue != 0) {
-        /* R83: register pair (asm lea edi,[ecx+edx*8] pair at 0x48b08f, edi=pair held across the len loop and both decide branches, push edi at entry 0x48b052 -- pair/pb/len never hinted; matchPosReg/delta/cyclicReg/sonReg/ptr0tmp already register, pair is the remaining callee-saved home asymmetry). */
-        register unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
         cutValue--;
@@ -1388,8 +1413,14 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         unsigned int lenLimitCmp =
             *(volatile unsigned int *)&lenLimit;
         delta2--;
-        dist[0] = len;
-        dist[1] = delta2;
+        /* R84: dist stores in pointer-deref form
+           (asm mov [ebx],edi / mov [ebx+4],edx at
+           0x48b2d9, ebx=dist base with displacement
+           only, no index register -- dist[0]/dist[1]
+           index form was the B18R5 dose vs dist[count];
+           deref form untried on current shape). */
+        *dist = len;
+        *(dist + 1) = delta2;
         count = 2;
         /* B20R55: plain lenLimit compare again (R54
            volatile compare overshot obj392->402 vs
@@ -1633,7 +1664,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     hashValue = p->m_60[cur[0]] ^ cur[1];
     /* B20R49: hash2Value born through volatile slot store (asm ebp=hash2, mov [esp+0x1c],ebp before delta2, reload at hash store; plain birth + volatile read R43/R47 inert at 444, R48 late self-assign 458 -- birth placement untried). */
     /* B20R51: plain hash2Value birth (R49 volatile birth overshot obj444->448 vs orig446, R50 plain read inert at 448) + mask local born here (asm mov edx,[esi+0x2c] mask loaded before shl ecx,5 crc3 / xor ecx,eax / and ecx,edx -- direct &= p->m_2c folds to and-mem, -2; R42 mask temps at finalisation point inert, early mask home untried). */
-    hash2Value = hashValue & 0x3ff;
+    /* R84: hash2 born as unmasked copy, masked at the spill store (orig mov ebp,eax at 0x48b3e8 before cur[2] xor, and ebp,0x3ff only at 0x48b3f2 after mask load/shl crc3; immediate &0x3ff birth lets VC mask early and drop the ebp home across the xor -- hash3 split R45 was tried, hash2 split untried). */
+    hash2Value = hashValue;
     /* B20R74: separate volatile spill store right
        after the plain hash2 birth, twin 0x48b560 R52
        form (asm ebp=hash2, mov [esp+0x1c],ebp slot
@@ -1644,7 +1676,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        overshot 448 and late self-assign R48 hit
        458, separate spill at birth untried here;
        hash2 already address-taken via negDelta). */
-    *(volatile unsigned int *)&hash2Value = hash2Value;
+    *(volatile unsigned int *)&hash2Value = (hash2Value &= 0x3ff);
     pos = p->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
     /* B20R42: explicit mask/crc3 temps in asm birth
@@ -2119,7 +2151,12 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         len = (unsigned int)(pp - cur);
         dist[count - 2] = len;
         if (len == lenLimitReg) { /* B20R59: cmp eax,edx */
-            p->m_28[p->m_14] = matchPos;
+            /* R84: son store via field copies in orig load order (asm mov edx,[esi+0x14] / mov eax,[esi+0x28] / mov ecx,[esp+0x18] matchPos / mov [eax+edx*4],ecx at 0x48b68e-0x48b698; direct p->m_28[p->m_14] form can fold to a single indexed store with different reg seats -- field-copy form proven at both calls, untried at this store). */
+            {
+                unsigned int aCyc = p->m_14;
+                unsigned int *aSon = p->m_28;
+                aSon[aCyc] = matchPos;
+            }
             goto advance;
         }
     } else {

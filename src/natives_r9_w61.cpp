@@ -86,7 +86,16 @@ struct CPlayerPoolW61 {
         if (!this) {
             return false;
         }
-        unsigned short id = (unsigned short)par[1];
+        /* B20R84: id via genuine typed lvalue in the
+           flattened pool inline. Asm: mov cx,[esi+4]/
+           cmp cx,0x3e8/jae/movzx ecx,cx -- partial
+           word load, upper ecx untouched until movzx.
+           Cast-of-int-cell (kept through R82/R83
+           guard reshapes) can emit a wider movzx
+           claimant and shift the push-esi/test/je
+           scheduling; typed lvalue mirrors orig
+           partial load. Same value/checks. */
+        unsigned short id = *(unsigned short *)&par[1];
         if (id >= 1000) {
             return false;
         }
@@ -749,7 +758,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            Split decl/assign starts the edi claimant
            region ahead of the call so its save lands
            at 0x48106b while the load stays after. */
-        register CPlayerPoolW61 *playerPool;
+        CPlayerPoolW61 *playerPool; /* B20R84: plain playerPool, register hint dropped under R82 volatile-vec+R83 register-i/plain-actor shape (orig push edi 0x48106b, edi=[g+8] 0x481087 loop base across Send, push ebp 0x4810a8 highest; obj 484 vs 486 missing push/pop pair; register playerPool R50/R51 predates volatile vec and R83 claimant swap, matched twin playerPool is plain -- hint saturates priority and displaces highest's ebp pair, plain lets loop liveness seat edi and highest claim ebp, +2) */
         /* B20R57: three separate int locals x/y/z, not a
            struct copy (asm: x=[ebx+8] stored [esp+0xc]
            0x48105a-60, y=[ebx+0xc] stored [esp+0x10]

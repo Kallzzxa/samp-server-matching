@@ -397,8 +397,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        weight/promotion vs signed char, plausibly seating
        ebx=ca first. Inner compare cast to unsigned char
        keeps cmp bl,al byte form. Semantics identical. */
-    register unsigned char ca;
-    char cb; /* R80 cb top decl */
+    register unsigned char ca; /* R84: cb scoped inside peel block below, top decl dropped (orig cb=dl q[1] preload only inside inner loop 468ce0, ebx=ca pushed first; top-declared cb R80-R83 is a function-wide claimant competing with ca/s/sub seating -- inner scope limits its live range to the inner loop) */
     if (!*s)
         goto ret0;
     /* B20R43: do-while outer + && scan (see below). */
@@ -571,6 +570,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                 (char)Helper00468C60_19(
                     (unsigned char)*
                         (volatile const char *)sub)) {
+                char cb; /* R84: inner-scoped cb, see ca decl */
                 for (;;) {
                     /* R81: cb = *++b (orig 468ce0: mov
                        dl,[ecx+1] / inc ecx / test dl /

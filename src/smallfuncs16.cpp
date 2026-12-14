@@ -2044,8 +2044,9 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
             break;
         node = node->m_0;
     } while (node && remaining > 0);
+    __int64 endPos = len + offset; /* R84: named tail-sum temp born before stores (orig computes len+offset into ecx/edx first, then reloads p into eax and stores m_20, m_18, m_1c interleaved with pops; R83 only flipped operand order, statement order still stored m_20 before the sum) */
     p->m_20 = node;
-    *(__int64 *)&p->m_18 = len + offset; /* R83: len-first tail sum (orig mov eax,[esp+0x20] len / cdq / mov ecx,eax / mov eax,[esp+0x28] off-hi / add ecx,off-lo / adc edx,eax, p reloaded eax for m_20/m_18/m_1c stores; offset+len asks off-lo first) */
+    *(__int64 *)&p->m_18 = endPos;
     return 0;
 }
 

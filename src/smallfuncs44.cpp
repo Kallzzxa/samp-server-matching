@@ -775,14 +775,13 @@ void Func00497EF0(register CRpc44A *arg) /* B20R72: register hint on the arg par
         // max/version/serial, 0x20 name) with cross-jumped
         // push tails, frame 0x368; CByte reasons shared
         // one slot, frame 0x360, no tail sharing (+45).
-        if (pool->Method004661C0(id, buf, 0, 0, 1)) {
-            remote = g_0051C18C44A->V36(sender);
-            if (remote) {
-                remote->m_cb6 = 1;
-                g_004FC43844A->Method00496740(id);
-            }
-        } else {
+        if (!pool->Method004661C0(id, buf, 0, 0, 1)) /* R84: inverted success arm, fail goto first (orig sub esp,8 sender-arg space hoisted before the 661C0 result test, jz into the shared V11 sender-copy tail at 0x49825c with ecx/edx/eax already set up; if/else form may duplicate that sub-esp/copy setup, obj +6). Fail-first form mirrors orig test/jz-to-shared-tail shape and may let VC7.1 hoist/share the sender-arg space. Semantics unchanged. */ {
             goto kickTail;
+        }
+        remote = g_0051C18C44A->V36(sender);
+        if (remote) {
+            remote->m_cb6 = 1;
+            g_004FC43844A->Method00496740(id);
         }
         return;
     }
@@ -1224,7 +1223,7 @@ void Func00498340(CRpc44A *arg) /* B20R73: drop register hint on arg (parent mis
     // B20R6: no casts at uses (id already truncated in
     // place above; obj re-truncated movzx eax,di/movzx
     // edi,ax, +3 = whole delta; orig movzx esi,si once).
-    if (filter->Method0046B200(pid, f.buf)) { // B20R10F
+    if (filter->Method0046B200((int)pid, f.buf)) { /* R84: explicit int conversion of wrapper pid at filter call (exact size, game/pid swap +0x19a..+0x1a4; R83 length-long inert, pid wrapper/enum/hint/clone axes all tried but conversion at this call always implicit via SPid->EPid->int; orig movzx esi,si/push esi pid with game/filter coalesced edi mov edi,[edi+4], explicit conversion temp is a distinct call-arg claimant born after filter load, may seat pid in sender dead esi leaving pool dead edi for game/filter; value unchanged) */ // B20R10F
         if (f.gamemode) {
             f.gamemode->Method0046DE60(pid, f.buf); // B20R10F
         } else {
@@ -1910,7 +1909,7 @@ void Func00499090(CRpc44A *arg) /* B20R80: drop register hint on arg (exact size
          guard44.Bad(pool, (CIdGuard44A::EId00499090&)u44.id, highest))) { /* B20R29: m_4274 tick array accessed via raw long* base+index arithmetic (0x4274/4=0x109d) instead of struct member array (exact size, id/tick-i reg bytes swapped; guard-helper/union/type/hint axes inert, pool access path always member form). Scaled-index addressing through a differently-typed view changes load/store scheduling around the guard, which may seat id in sender's dead ebx and tick/i in ebp; same address/width, semantics identical. */
         return;
     }
-    ((long *)pool)[0x109d + u44.id16] = highest; // B19R14: tick in highest
+    ((long *)pool)[0x109d + u44.id16] = (long)highest; /* R84: explicit long conversion of wrapper highest at tick store (exact size, id/tick-i swap +0x77/+0x85/+0x89/+0x92; R83 register-bs inert, highest wrapper/enum/hint and guard ref/clone axes tried but tick-store conversion always implicit SHighest->EHighest->long; orig mov [esi+edi*4+0x4274],ebp tick with id=ebx cmp bx,1000, explicit conversion temp at store is distinct claimant just before highest reload/loop-i coalesce, may seat tick/i in ebp leaving sender dead ebx for id; stored value unchanged) */ // B19R14: tick in highest
     highest = (EHighest00499090)pool->m_30d50; /* B20R48: enum highest cast, see decl */
     // Batch 17 R8: R7 for-init i grew 524->534 and regs
     // rotated (sender esi/pool edi/id ebp/tick ebx vs
@@ -4233,28 +4232,25 @@ void *Func004A103544C(void *p, unsigned int size)
            0x58, main body exact; remaining delta is the in-body
            __finally tail). Refuted if prefix breaks before
            +0x14e or size/disp unchanged. Semantics identical. */
-        enum EResult2004A1035 { EResult2004A1035_ }; register EResult2004A1035 result2 = (EResult2004A1035)0; /* R82: else-loop result as local enum claimant (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, tail 2 short; register/int/init-at-decl R76/R78/R80 and do-while R81 left disp). Orig else head xor eax,eax 0x4a11a6 before cmp esi,-0x20/ja, result pure eax claimant; enum type class may force explicit xor at loop head (+2, disp 0x58). Casts keep values identical. */ /* B20R80: init-at-decl (w83 spec lost in handoff, coordinator re-derived; obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, tail 2 short; R76 hoist-no-init and R78 int claimant left disp). Orig else loop head xor eax,eax 0x4a11a6 before cmp/ja; an initialized claimant born before the loop may force the explicit xor at loop head (+2, disp 0x58). Refuted if disp/size unchanged. */ /* B20R78: else-loop result as int claimant (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, tail region 2 bytes short; R76 register void* hoist and R77 return-result2 left the mismatch). Orig else loop head is xor eax,eax at 0x4a11a6 before cmp esi,-0x20/ja -- result is a pure eax claimant with no slot store, unlike the crtheap branch's [ebp-0x1c] slot. A void* claimant lets VC7.1 fold the zeroing into the ja/test path; an int claimant (zero-init, int test, cast returns) is a distinct type class that may force the explicit xor eax,eax at the loop head (+2, jz disp back to 0x58, main body exact; remaining delta is the in-body __finally tail). Pointer round-trips through int on 32-bit, semantics identical; refuted if disp/size unchanged or prefix breaks before +0x14e. */
-        /* R81: else loop as do-while(callnewh) (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, tail 2 short; register/int/init-at-decl claimants R76/R78/R80 all left disp). Orig else head xor eax,eax 0x4a11a6 then cmp esi,-0x20/ja, back edge test eax,eax/jnz head 0x4a11d8, fallthrough xor eax 0x4a11da. do-while makes result2=0 the loop-head statement reached from both entry and the callnewh back edge, forcing the explicit xor eax,eax at the head (+2, disp 0x58) instead of folding the zero into the ja path. Semantics identical. */
+        /* R84: else-loop result as a plain void* local declared
+           and zero-initialized INSIDE the loop body (obj 429 vs
+           orig 412, prefix exact to +0x14e jz disp orig 0x58 obj
+           0x56, tail 2 short; register/int/enum claimants hoisted
+           before the loop, do-while, and conditional else-assign
+           R76-R83 all left disp). Orig else head xor eax,eax
+           0x4a11a6 before cmp esi,-0x20/ja and pointer null test
+           cmp eax,ebx at 0x4a11c3 (ebx=0): a loop-local pointer
+           born zero each iteration forces the head xor, and the
+           pointer test encodes cmp eax,ebx (3B) where the enum/int
+           claimant test encodes test eax,eax (2B). Semantics
+           identical. */
         do {
-            /* R83: result2 zero assigned in the else branch of the
-               size test, not pre-initialized at loop head (obj 429
-               vs orig 412, prefix exact to +0x14e jz disp orig 0x58
-               obj 0x56, tail 2 short; register/int/enum claimants
-               and do-while R76-R82 all left disp). Orig else head
-               xor eax,eax 0x4a11a6 before cmp esi,-0x20/ja to the
-               result test at 0x4a11c3: the zero is materialized on
-               the ja path and hoisted above the cmp. A pre-init
-               lets VC7.1 prove result2==0 on the back edge and fold
-               the xor; conditional assignment forces materializing
-               eax=0 for the ja path (+2, disp 0x58). Semantics
-               identical. */
+            void *result2 = 0;
             if (size <= 0xffffffe0) {
                 if (!size) {
                     size = 1;
                 }
-                result2 = (EResult2004A1035)(int)Import004B21B044C(g_0051C93044C, 0, p, size);
-            } else {
-                result2 = (EResult2004A1035)0;
+                result2 = Import004B21B044C(g_0051C93044C, 0, p, size);
             }
             if (result2) {
                 return (void *)(int)result2;
@@ -4334,7 +4330,8 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     // (orig wlen esi + slot [ebp-0x38]; the R11 slot
     // struct forced lea reloads and overshot +23
     // once the funclet shrank).
-    int wlen;
+    int wlenHome; /* R84: wlen home slot -0x38, see chained stores below */
+    register int wlen;
     char *result;
     result = 0;
     allocFlag = 0;
@@ -4377,15 +4374,16 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
         // wlen=srcLen first stored then overwrote.
         if (srcLen == -1)
             goto useStrlen44D;
-        wlen = srcLen;
+        wlenHome = wlen = srcLen; /* R84: orig mov esi,ebx / mov [ebp-0x38],esi */
         goto wlenDone44D;
     useStrlen44D:
-        wlen = (int)strlen(src) + 1;
+        wlenHome = wlen = (int)strlen(src) + 1; /* R84: orig mov esi,eax/inc esi/mov [ebp-0x38],esi */
     wlenDone44D:
         ;
-    }
+    } else
+        wlen = wlenHome; /* R84: orig !single edge mov esi,[ebp-0x38] at 0x4af6f0, then cmp single again */
     if (!single) {
-        wlen = Import004B205444D(cpSrc, 1, src, srcLen, 0, 0);
+        wlenHome = wlen = Import004B205444D(cpSrc, 1, src, srcLen, 0, 0); /* R84: orig mov esi,eax / mov [ebp-0x38],esi; late WC2MB size-query wlen= stays register-only (no home store at 0x4af7cd) */
         if (!wlen)
             return 0;
     }
@@ -4595,7 +4593,7 @@ extern CPtd44D *Helper004A577D44D();         // _getptd
 // Original siglookup takes edx=table, esi=sig (register args);
 // __fastcall is the closest plain declaration.
 extern int *__fastcall Helper004AFCE844D(int *table, int sig);
-extern void Helper004A296344D(int code);     // _exit
+extern __declspec(noreturn) void Helper004A296344D(int code); /* R84: _exit noreturn (orig cmp edi,ecx/jnz/push 3/call _exit falls through to cmp [global],ecx with handler known nonzero and ecx zero live; plain void decl let compiler keep a return path/re-test beside guard EH, R83 noinline guard dtor kept) */
 typedef void (*CSigHandler44D)(int);
 typedef void (*CSigHandler2_44D)(int, int);
 extern CSigHandler44D g_0051C6B044D;         // SIGINT handler
@@ -4938,7 +4936,7 @@ int Func004AC85344D(int type, const char *src, int len,
            CI confirms if size/prefix shrink toward
            421; unchanged = funclet wall is EH-shape
            forced, allowance class, stop dosing here. */
-        int pwHome;
+        volatile int pwHome; /* R84 w92: volatile pwHome (obj +29 in-body __except funclet, frame 0x20 vs orig 0x1c; pw/wlen splits, fr elimination, ansi/n reuse R81-R83 kept). Orig keeps the write-only home store mov [ebp-0x2c],esi right after alloca and never reloads it; a plain write-only int is a dead store VC7.1 may eliminate or shift beside the funclet, while volatile forces it in place at orig slot/order (convertcp twin B20R81 precedent in this file). Semantics identical. */
         int wlenHome;
         int result;
         int allocFlag;
@@ -5372,9 +5370,10 @@ ansiPath2:
                 memset(buf2, 0, mlen);
                 allocFlag = 1;
             }
-            mlen = Import004B216044D(locale, flags, buf, srclen,
-                                     buf2, mlen);
-            if (!mlen) {
+            int mlen2 = Import004B216044D(locale, flags, buf, srclen,
+                                          buf2, mlen); /* R84: second LCMapStringA result in a plain eax temp, stored to mlen home then tested (orig mov [ebp-0x24],eax / cmp eax,ebx / jnz convert, esi only xor/mov after; mlen=call directly seated result in esi claimant beside third __except funclet, R83 volatile buf2Home kept) */
+            mlen = mlen2;
+            if (!mlen2) {
                 mlen = 0; /* R82 w39: orig xor esi,esi */
             } else {
                 mlen = Func004AF66D44D(ansiCp, cp, buf2, &mlen,
@@ -5792,10 +5791,21 @@ manual:
             // volatile fv.format reloads per use kept
             // the +5/+3 on a reloaded eax, -5 total).
             const char *fmt = fv.format;
+            /* R84: shared next store via fmt advance (orig ebx=format,
+               add ebx,5 at 0x4a2ef1 / add ebx,3 at 0x4a2f58, both paths
+               converge on the single mov [next],ebx at 0x4a2f5b, second
+               stricmp fail jnz 0x4a2f5e skips it; per-branch next=fmt+N
+               assignments since B18R9 fmt local can duplicate the
+               volatile next-slot store per branch). Else reloads the
+               scan next so the shared store is a no-op value-wise.
+               Semantics identical. */
             if (!Helper004A956044D(fmt, g_004C076444D))
-                next = fmt + 5;
+                fmt += 5;
             else if (!Helper004A956044D(fmt, g_004C076044D))
-                next = fmt + 3;
+                fmt += 3;
+            else
+                fmt = next;
+            next = fmt;
             fv.code = 'p';
             break;
         }
@@ -6188,8 +6198,8 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                     state = 2;
                     break;
                 case '-':
+                    state = 2; /* R84 w92: state store before sign (obj 1029 vs orig 1028, +1; register c/exp R82-R83, sign &= 0 R81 kept). Orig case-0 '-' at 0x4adbce is push 2/pop eax THEN mov [ebp-0x50],0x8000, while '+' is and [sign],0 then push/pop -- the two arms schedule oppositely. Source had sign first in both, which may block the push/pop state form here; swapping mirrors orig store order. Semantics identical. */
                     sign = 0x8000;
-                    state = 2;
                     break;
                 case '0':
                     state = 1;

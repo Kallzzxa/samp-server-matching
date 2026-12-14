@@ -300,7 +300,7 @@ int Func0047EDF0(void *amx, register int *params)
        re-check (R33 form, 293 config); plain pool
        (transient eax, no retained claimant) is the
        untried -1 axis on top of R73/R74. */
-    CPlayerPoolW59 *pool = net->m_8;
+    CPlayerPoolW59 * const pool = net->m_8; /* B20R84 const pool: orig mov edx,[esp+8]/mov ecx,[g] before SEH pushes/mov eax,[ecx+8] pool transient eax, ecx=net retained to [ecx+0x14]; obj sinks ecx=[g] past SEH pushes (+0xa). Register pool dropped R76, plain pool since; const write-once pool claimant untried, heads net->pool chain in prologue gap */
     /* B20R59: register playerid (esi claimant). Asm:
        mov si,[edx+4]/cmp si,0x3e8/movzx edi,si slot
        index, re-cmp si,0x3e8, Send push esi. Obj +1
@@ -633,7 +633,19 @@ int Func0047F7E0(void *amx, register int *params)
        under plain/register/ref net and objPool-first
        decl; with no net claimant, objPool claims ecx
        and the CSE'd g value is retained in edx. */
-    CObjPoolW59 *objPool = g_004FC438->m_14;
+    /* B20R84: const-qualified register net (FAC0 R81
+       shape, never in F7E0: plain/register/ref net and
+       net-eliminated R46 all seated net=ecx/objPool=edx
+       or sank the g load). Asm: mov edx,[g] BEFORE the
+       SEH pushes, mov ecx,[edx+0x14] objPool after SEH
+       registration, later mov ecx,[edx+8] pool -- net is
+       the never-modified retained edx claimant, pools
+       transient ecx. A const register definition pins
+       the g load in the SEH gap and edx seating; pool
+       below still reads g_004FC438->m_8, CSE'd to the
+       same edx value (no call between). Same loads. */
+    register CNetW59 * const net = g_004FC438;
+    CObjPoolW59 *objPool = net->m_14;
     // B20R12: named ushort id locals (prior axes were
     // float-slot declaration order and int bit-cast
     // hoists; obj still +2).  Repeated inline casts of
@@ -1236,8 +1248,21 @@ int Func0047F9D0(void *amx, register int *params)
          R51/R52, before R73 param-home Write8, R75
          direct-g Send and R77/R78 typed byte
          lvalues. Same checks/store/bits/order. */
+      /* B20R84: guard id via genuine ushort lvalue
+         (twin of F7E0 R79 guard dose; F9D0 typed
+         lvalues were only byte store/Write8 R77/R78
+         and Send R81, guard arg stayed int cell
+         params[1] through R79/R80/R82 getter form).
+         Asm: mov ax,[esi+4] / cmp ax,0x3e8 / jae /
+         movzx edx,ax / eax=[ecx+edx*4+0x25d84] --
+         partial-word field load feeding cmp+index.
+         Int-cell arg widening can seat a movzx eax
+         claimant ahead of pool/player and shift the
+         Write8 al/ecx claim order; typed lvalue
+         mirrors ax claimant. Same id/checks/order. */
       if (CPlayerW59 *player =
-              g_004FC438->m_8->GetPlayer(params[1])) {
+              g_004FC438->m_8->GetPlayer(
+                  *(unsigned short *)&params[1])) {
         /* B20R78: store via genuine byte lvalue,
            twin of the R77 Write8 dose below. Asm:
            mov cl,[esi+8] / mov [eax+0x301f],cl,
@@ -1838,8 +1863,19 @@ valid:
            16 bits/order. */
         bs.Method0044DF40((unsigned int)playerid);
         bs.Method0044DF40(style);
+        /* B20R84: second Send id via cast-of-int-cell,
+           first keeps typed lvalue. Asm asymmetry:
+           SendA40 loads ecx=[g] first then xor edx/
+           mov dx,[esi+4]; SendC10 forms xor ecx/
+           mov cx,[esi+4] BEFORE reloading ecx=[g]
+           (id claimant ecx, then this reload).
+           Identical typed-lvalue args let VC7.1
+           schedule both the same way; cast form on
+           the second only is the untried call-form
+           axis (send-id form never dosed here).
+           Same value/order/bits. */
         g_004FC438->Send00493A40(g_sz004BE97C, &bs, *(unsigned short *)&params[1], 2);
-        g_004FC438->Send00493C10(g_sz004BE97C, &bs, *(unsigned short *)&params[1], 2);
+        g_004FC438->Send00493C10(g_sz004BE97C, &bs, (unsigned short)params[1], 2);
     }
     return 1;
 }

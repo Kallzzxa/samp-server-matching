@@ -1118,6 +1118,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            trees bracket the swap. Declarator order, types,
            values and instruction multiset unchanged, size
            should stay 2341. Risk: grouping canonicalizes. */
+        { /* R84W01: nested scope around kbits pair + call */
         register const double kbitsPerSecondReceived =
                 receivedBits * inverseElapsedTime,
             kbitsPerSecondSent =
@@ -1705,6 +1706,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                constant and instruction multiset; size
                should stay 2341. */
             kbitsPerSecondReceived * 0.001);
+        } /* R84W01 close nested scope */
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.
         Helper0049F710(

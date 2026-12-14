@@ -492,7 +492,7 @@ int Func00471C40(void * const amx, int *params)
        align-len + register p + member-tail shape.  Keeping
        amx nominally live to the tail makes len's range
        overlap amx's, forcing its own [ebp-4] slot. */
-    ((CNet00471C40 *)g_pNetGame)->Helper(p[1], amx ? str : str);
+    Helper00495CC0(g_pNetGame, p[1], amx ? str : str);
     /* B20R14: amx liveness extended to the return
        expression (obj 129 vs orig 130 with the SLen
        aggregate inert: len still shares the dead amx

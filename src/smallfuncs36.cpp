@@ -1937,8 +1937,9 @@ static void *Func004A974D(
        with no boost. Params/mangling/slots/EH/values
        unchanged. Confirm: 452B mov ebx,ecx first;
        refute: same rotation or any size change. */
-    void *pCatch = pCatchIn;
-    CExcept36 *pExcept = pExceptIn;
+    /* R84: register shadows with plain est + register result (R76 register shadows were under volatile est/plain result, inert +0xd rotation; R82 plain est + R83 register result never combined with register shadows). Orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and [ebp-0x48],0 (asm func_004a974d.s, 452B); hinting shadows claims edi/esi at their declaration point after the ebx=result claim instead of entry-scheduled param homes. Slots/values/mangling/EH unchanged. Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation/size change. */
+    register void *pCatch = pCatchIn;
+    register CExcept36 *pExcept = pExceptIn;
     int flag = 0; // R80 plain flag
     CFrameInfo974D frameBuf;
     /* B20R44: split R43's two changes. R43 made both

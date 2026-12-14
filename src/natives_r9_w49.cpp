@@ -369,9 +369,7 @@ int Func00479F10(void *amx, int *params)
            aiming &dest eax, addr ecx, amx edx;
            reverse local declaration order was
            never tried (R51 load-order inert). */
-        int **out = &dest;
-        int addr = params[2];
-        Helper00403100(amx, addr, out); /* B20R78: orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx; obj rotated edx/eax/ecx. R77 intended this exact matched-w19 shape (Func00473140: Helper00403100(amx, params[1], (int *)&cell), int* cell) but the function-local extern int** decl shadowed the file-scope overload set, host compile failed, and f7fc7c8 "fixed" it to (int **)&dest -- so the int*-overload claimant was never CI-judged on this skeleton. Removing the local extern decl + (int *) cast routes to the file-scope int* overload (line 8), reseeding &dest claimant type. Confirm: rotated bytes flip to ecx/edx/eax, size 95; refute: same rotation (overload type inert). Semantics identical. */
+        GetAddrW49(&dest, params[2], amx); /* B20R78: orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx; obj rotated edx/eax/ecx. R77 intended this exact matched-w19 shape (Func00473140: Helper00403100(amx, params[1], (int *)&cell), int* cell) but the function-local extern int** decl shadowed the file-scope overload set, host compile failed, and f7fc7c8 "fixed" it to (int **)&dest -- so the int*-overload claimant was never CI-judged on this skeleton. Removing the local extern decl + (int *) cast routes to the file-scope int* overload (line 8), reseeding &dest claimant type. Confirm: rotated bytes flip to ecx/edx/eax, size 95; refute: same rotation (overload type inert). Semantics identical. */
         Helper00403250(dest, elem->m_d, 0, 0, params[3]); /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, SetString eax=params[3] first, ecx=dest reload, add esi,0xd at push; obj GetAddr rotated edx/eax/ecx through R21-R78 incl. direct (int *)&dest. Drop SetStrW49 reverse wrapper: its len/name/dest parameter homes are claimants in the same colouring; direct+direct original-source shape on current skeleton unjudged. Confirm: flip to ecx/edx/eax, size 95; refute: same rotation. Semantics identical. */
         return 1;
     }
@@ -508,8 +506,20 @@ int Func00479F70(void *amx, int *params)
        inert). Same untried axis: elem declared
        in the if-condition, dest plain int*
        (union/fastcall wrapper removed). */
-    if (char *elem =
-            (char *)g_004FC444->Method00496F20(params[1])) {
+    /* B20R84: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest,
+       push eax/ecx/edx, name add esi,0x112 at push; obj rotated
+       edx/eax/ecx through locals/hints/volatile/comma/dest-type/
+       array/struct/union/reference and cdecl/__fastcall/reverse/
+       template/__stdcall wrappers plus bare scope (R21-R83 inert).
+       Untried claimant type: elem as CElemW49* (twin 479f10 form)
+       instead of char* cast, so esi is a struct-pointer claimant
+       and the name is member-array decay elem->m_112 (same add
+       esi,0x112 bytes), reseeding allocator order so &dest lea
+       seats eax, addr ecx, amx edx as orig. Confirm: 4 rotated
+       bytes flip to ecx/edx/eax, size 98; refute: same rotation.
+       Semantics identical. */
+    if (CElemW49 *elem =
+            g_004FC444->Method00496F20(params[1])) {
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
         /* B20R50: exact twin of Func00479F10: orig
@@ -617,7 +627,7 @@ int Func00479F70(void *amx, int *params)
         };
         GetAddrStdW49::Call(&dest, params[2], amx); /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx, name add esi,0x112 at push; obj rotated edx/eax/ecx through R21-R78. Template wrapper judged R76 only with SetStrW49 wrapper homes in the colouring, direct SetString R78 only with destRef reference claimant; template GetAddrW49 + direct SetString + plain &dest is unjudged. Confirm: flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
         int *phys = dest;
-        Helper00403250(phys, elem + 0x112, 0, 0, params[3]);
+        Helper00403250(phys, elem->m_112, 0, 0, params[3]);
         }
         return 1;
     }
@@ -816,8 +826,26 @@ int Func0047A120(void *amx, int *params)
        first claimant (eax, a1) and pool the getter this
        claimant (ecx) as orig. Confirm: obj 263, a1 at +0xe;
        refute: still 264 / 8b 0d. Semantics identical. */
+    /* B20R84: orig mov eax,ds:g (a1 moffs) / mov ecx,[eax+0xc]
+       pool before sub esp, mov ax,[esi+4] id overwriting eax,
+       cmp ax,2000 jae, movzx edx,ax, slot eax=[ecx+edx*4+0x3f54];
+       obj stays 264 (8b 0d mov ecx,ds:g, g coalesced into pool
+       ecx) through direct array deref, pool local/reference,
+       named-pool >= getter, named id, register pool, volatile
+       g read, template getter and R83 direct member chain.
+       Untried shape: volatile m_c member in a local clone
+       struct (the R49 volatile m_8 clone that restored the
+       SpawnPlayer pool reload in this same file): the volatile
+       member load cannot coalesce with the g load, seating g
+       in eax (a1) and pool in ecx as orig. Confirm: obj 263,
+       a1 at +0xe; refute: still 264 / 8b 0d. Semantics same. */
+    struct CNetVehW49 {
+        char _pad[0xc];
+        CVehiclePoolW49 *volatile m_c;
+    };
     unsigned short id = (unsigned short)params[1];
-    CVehicleW49 *veh = g_004FC438->m_c->GetVehicleW49(id);
+    CVehicleW49 *veh =
+        ((CNetVehW49 *)g_004FC438)->m_c->GetVehicleW49(id);
     if (veh) {
         veh->m_a2 = params[2];
         CBitW49 bs;

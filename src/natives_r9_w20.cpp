@@ -491,7 +491,14 @@ int Func004732A0(void *amx, int *params)
                fld. Plain float lets the product stay
                stacked through fst/fcomp as orig.
                Semantics identical. */
-            float angle;
+            /* R84: angle member dropped; plain float
+               ang local beside the frame instead
+               (R75 plain cell+angle overshot 233, but
+               that also dropped the volatile cell
+               member R78 and predates R81-R83 temps;
+               hybrid keeps cell memory-resident for
+               both reloads while ang is a plain local
+               for fst/fcomp/fld adjust as orig). */
             /* B20R78: volatile cell slot (R74 both aliases
                obj 241 vs orig 237, R75 neither 233, R76
                cell-alias-only and R77 angle-alias-only
@@ -581,6 +588,7 @@ int Func004732A0(void *amx, int *params)
            direct member cost the reload pair back).
            Semantics identical. */
         Frame004732A0 frame;
+        float ang; /* R84 plain local below cell slot */
         /* B20R49: explicit addr temp for the amx_GetAddr
            second argument (obj 241 vs orig 237, jae disp
            be vs c2: guard byte-exact, +4 excess in body;
@@ -1009,7 +1017,7 @@ int Func004732A0(void *amx, int *params)
                live across the Helper00403100 call, the
                zero checks or the zero arm; final store
                reads frame.angle directly. */
-            float &ang = frame.angle;
+            /* R84: ang plain local declared with frame */
             ang = atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C; /* B20R80 cast-free */
             if (ang < g_004B2700) {
@@ -1037,7 +1045,7 @@ int Func004732A0(void *amx, int *params)
            fold the bits load into the store operand).
            Mirrors zero arm R81 bits temp, opposite
            load order. Semantics identical. */
-        register int bits = *(int *)&frame.angle;
+        register int bits = *(int *)&ang;
         *out = bits;
         return 1;
     }

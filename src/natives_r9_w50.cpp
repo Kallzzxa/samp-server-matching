@@ -733,8 +733,7 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
        pool load (guard via pool, R56 form kept) so no
        extra push/pop pair as in R52/R55 net-live forms,
        esi push/pop already paid for target). */
-    register CNetW50 *net =
-        *(CNetW50 *volatile *)&g_004FC438; /* B20R80 volatile net read */
+    register CNetW50 *net = g_004FC438; /* B20R84 plain net init (volatile R80 inert) so Send-via-net below can rematerialise ds:g */
     /* B20R75: register pool claimant (asm mov ax,[ebx+4] /
        cmp ax,1000 / push esi / mov esi,ds:g 8b35 / mov
        ecx,[esi+8] pool retained through both guards and
@@ -947,8 +946,7 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                at Send so plain g can seat a1 + mov
                ecx,eax). Volatile read pins load at
                call with ecx destination, cf. AD00 R49. */
-            (*(CNetW50 *volatile *)&g_004FC438)
-                ->Send00493C10(g_sz004BE8C8, &bs,
+            net->Send00493C10(g_sz004BE8C8, &bs, /* B20R84 Send via net local: keeps net live past both guards/teleports forcing callee-saved esi 8b35 seat, rematerialised as mov ecx,ds:g 8b0d at Send; call-form axis untried here (prior Send plain/volatile g) */
                                (unsigned short)params[1], 2);
             return 1;
         }
@@ -1214,8 +1212,8 @@ int Func0047AD00(void *amx, int *params) /* B20R41: register params claimant, co
            split and Send-via-net. Confirm: obj 289,
            dtor +0xe9; refute: back to 292). */
         CBitW50 bs;
-        bs.Write((unsigned short)params[1]);
-        bs.Write((unsigned char)params[2]);
+        bs.Write(*(unsigned short *)&params[1]); /* B20R84 Write arg lvalue-read form */
+        bs.Write(*(unsigned char *)&params[2]);
         /* B20R49: Send this from volatile g read (asm
            mov ecx,ds:g 8b0d / push 2 / push 0xffff / lea
            eax bs / push eax / push rpc; obj +1 with dtor

@@ -275,8 +275,19 @@ int Func00474B40(void *amx, int *params)
         } else {
             obj = 0;
         }
+        /* R84: split obj/ppool tests with the ppool
+           load between them (orig test ebp,ebp /
+           mov edi,[eax+8] / je fail / test edi,edi /
+           je fail: ppool load scheduled between the
+           obj test and its branch, both je to the
+           shared return-0 tail). The fused
+           !obj || !ppool form loads ppool before
+           either test in every prior dose. */
+        if (!obj) {
+            return 0;
+        }
         ppool = g_004FC438->m_8;
-        if (!obj || !ppool) {
+        if (!ppool) {
             return 0;
         }
         register int highest = ppool->m_30d50;

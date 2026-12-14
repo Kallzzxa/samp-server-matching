@@ -622,7 +622,7 @@ struct CElem00465EA0 {
        uid in EAX as index, deleting mov ecx,eax
        (-2).  Sole caller tests !GetFlag(uid),
        semantics identical. */
-    unsigned char GetFlag(int id) /* R80 */
+    unsigned char __fastcall GetFlag(int id) /* R84W29: __fastcall GetFlag (ternary R83, &&/two-return/bool/uchar forms all obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no mov). __fastcall was only tried on CallIfFlag (R77, bound+flag+Helper in one member), never on the separate GetFlag test whose caller then calls Helper: at inline expansion this=e is ECX claimant and id EDX claimant, aiming to seat e load directly in ECX as flag base + Helper this, movzx index EAX, deleting mov ecx,eax (-2). */
     {
         // R9: int id param + plain subscript (orig e in
         // ECX as base, cmp si,0x3e8, eax=movzx id, dl=
@@ -1861,9 +1861,8 @@ void __stdcall Func00463F80(int id)
                current pid/for/fidx/dummy combo may keep
                e in EAX, fidx in ECX, materialising mov
                ecx,eax (+2). */
-            CElem00463F80 *p;
-            if ((unsigned short)i < 1000 &&
-                (p = (CElem00463F80 *)pool->m_pp[(unsigned short)i])) {
+            if ((unsigned short)i < 1000 && /* B20R84: named p claimant removed, direct m_pp test under current register-pid/for/fidx/void*-e/e-first-dummy shape (orig ecx=m_pp[i] test overwriting dead index, eax=m_pp2[i], movzx ecx,bx, dl flag, push ebx, mov ecx,eax; obj 95 vs 97 e=ECX no mov; p assignment is a typed claimant never used after test, direct test as in matched twin 0x463ff0 leaves ECX for fidx movzx and e in EAX load home, materialising mov ecx,eax +2) */
+                pool->m_pp[(unsigned short)i]) {
                 /* B20R51: const dropped from e under the
                    R50 idx-reuse shape (obj 95 vs orig 97,
                    e=ECX, no mov; orig eax=m_pp2[i]

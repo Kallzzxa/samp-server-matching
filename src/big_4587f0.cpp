@@ -406,6 +406,28 @@ struct CUnk00462950 { /* R81: drop align(8) on sha (R80); CBitStreamL align(8) R
     unsigned int m_74[16];                     // transform block
 };
 
+/* B20R84: derived sha wrapper with 0x20 tail pad, mirroring
+   the proven CBitStreamL stride dose (R77). Orig low frame:
+   Huffman bs esp+0x178, cipher esp+0x158, sha esp+0xa0
+   (funclet 0x4b0ff7 lea ecx,[ebp-0x890]), keystream esp+0x80,
+   decrypted esp+0x70 -- sha (sizeof 0xb8) top ends exactly
+   0x20 below the Huffman bs bottom, the cipher slot. R80/R81
+   align(8) on/off, R82 cipher-before-sha and R83 keystream/
+   decrypted hoist were all obj-inert (4802) and never credited
+   0x4b0ff7, so plain-array claim order does not place cipher
+   between sha and Huffman in obj; sha presumably sits 0x20
+   high, touching Huffman. A derived wrapper sizeof 0xd8
+   (0xb8 base + 0x20 tail pad, implicit dtor forwards to
+   ~CUnk00462950 as CBitStreamL forwards to ~CBitStream)
+   makes the EH object itself claim that 0x20, dropping the
+   sha base to orig ebp-0x890/esp+0xa0 if the slot top stays
+   anchored under Huffman. Member offsets, EH state 5 and
+   semantics unchanged; risk is allocation anchoring at the
+   base instead, shifting credited bs funclets. */
+struct CShaL : CUnk00462950 {
+    char _padL[0x20];
+};
+
 // ---- RSA key object (RakPeer + 0xc3c) ----
 struct CBig4 {
     unsigned int m[4];
@@ -1700,7 +1722,7 @@ bool CRakPeer::RunUpdateCycle()
                    packed layout. EH state 5 / sha scope and
                    semantics unchanged. */
                 char cipher[32];
-                CUnk00462950 sha;
+                CShaL sha; /* B20R84: wrapper, see CShaL above */
                 char keystream[32];
                 char decrypted[16];
                 sha.Init();

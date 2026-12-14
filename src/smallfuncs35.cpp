@@ -473,7 +473,14 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 // (orig mov ecx,[esi+8] once per iteration,
                 // both arrays indexed off ecx, cf. 493e50
                 // R13); m_8-> per test was +4.
-                CPlayerPool35 *p = m_8;
+                CPlayerPool35 *p; /* R84: assigned in the
+                   condition below, after the i16 bound
+                   test (orig cmp dx,0x3e8/jnc bottom, then
+                   mov ecx,[esi+8] pool load, then
+                   m_24de4 test); p=m_8 at loop top let VC
+                   hoist the pool load ahead of the bound
+                   cmp. Sequencing the assignment inside
+                   the && chain pins load order. */
                 // B19R8: player materialized in pl before
                 // the idd bound test (orig cmp bx,1000 /
                 // mov eax,m_25d84[i] speculative / jnc /
@@ -486,7 +493,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 // index; every pointer[ int ] form gave
                 // SIB 11 and the compound && loaded the
                 // player after the bound branch (+3).
-                if (i16 < 1000 && p->m_24de4[ii] &&
+                if (i16 < 1000 && (p = m_8)->m_24de4[ii] && // R84
                     i16 != (unsigned short)idd) { // R80
                   CPlayer35 *pl = p->m_25d84[ii]; // R74
                   // B19R9: idu widened in its own statement
@@ -951,7 +958,16 @@ void CUnk00495280::Wrap(CPacket35 *packet)
            shrink-wrapped save ahead of the lea, load
            ebp=[esi] schedulable after the call as
            orig between test ecx/jz). */
-        for (register CGameMode35 *gm = m_0; player; ) {
+        /* R84: const-qualified gm (register/plain/decl-
+           position/self-assign/for-init axes R72-R83 all
+           left lea edx buf scheduled ahead of the ebp
+           save at +0x91; orig push ebp first insn of
+           player block, then lea edx,[esp+0x14]). A
+           const register claimant live across the
+           Method004876A0 call may raise the shrink-
+           wrapped save's scheduling priority ahead of
+           the buf lea; value/load point unchanged. */
+        for (register CGameMode35 *const gm = m_0; player; ) {
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
                between test ecx (m_4) and its jz, test ebp,
@@ -1454,7 +1470,9 @@ void Func00497890(CArg00497890 *arg)
        before edi/bx loads. Refute: lea eax,[eax+8] or
        add folds again (270). */
     /* R83: orig add eax,8 materializes sender address in eax before edi/bx loads; named/const src locals (R76/R82) folded +8 into displacements (270/273). Forceinline sender-address helper returning the +8 pointer by value: return value must materialize in eax for pointer-ctor loads, claimant order pool/pid unchanged. */
-    CId00497890 pid(Sender00497890(arg));
+    /* R84: orig add eax,8 materializes &arg->m_8 in eax before edi/bx loads; every direct/reference/helper address form folded +8 into displacements (270/273). Pointer-to-member deref computes member address as base+offset value, so add eax,8 materializes for pointer-ctor loads, claimant order pool/pid unchanged. */
+    CId35 CArg00497890::*pm00497890 = &CArg00497890::m_8;
+    CId00497890 pid((CId00497890 *)&(arg->*pm00497890));
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2318,11 +2336,13 @@ struct CUnk0049B4C0 {
    edi at loop entry. Confirm: obj 243, diff at entry.
    Refute: still folded (<243). */
 /* R83: orig edi=this-&tmp byte-diff, quot lea anchored at tmp stack base; member step with dst=this (R82) folded diff. Swap roles: step invoked on tmp (this=&tmp stack base), dst passed as src reference, so IV diff is dst-this=orig edi and quot anchors at tmp base. */
-__forceinline void CUnk0049B4C0::DivStep(CUnk0049B4C0 &src, int i,
-                                         unsigned int &carry,
-                                         unsigned int divisor)
+/* R84: orig edi=this-&tmp byte-diff at loop entry, quot lea anchored at tmp base; member-step forms (R82/R83) folded diff. Free step helper taking limb-array references: dst/src array bases are distinct IV bases, so dst-src diff hoists into edi and quot anchors at src stack base. */
+__forceinline void DivStep0049B4C0(unsigned int (&dst)[100],
+                                   unsigned int (&src)[100], int i,
+                                   unsigned int &carry,
+                                   unsigned int divisor)
 {
-    Helper0049B1E0(carry, m_0[i], divisor, &src.m_0[i], &carry);
+    Helper0049B1E0(carry, src[i], divisor, &dst[i], &carry);
 }
 
 int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
@@ -2614,7 +2634,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                invariant this-tmp diff into edi at loop
                entry. Confirm: obj 243, diff at entry.
                Refute: still folded (<243). */
-            tmp.DivStep(*this, i, carry, divisor); // R83 swapped this/src
+            DivStep0049B4C0(m_0, tmp.m_0, i, carry, divisor); // R84 array-ref step
         }
     }
     if (rem) {
@@ -2945,7 +2965,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
            blocks the it==q proof, and identical bufp
            anchoring may restore the missing byte. */
         it = str->dataFrom(bufp); // B20R72
-        char *q = str->dataFrom(bufp); // B20R58
+        char *q = str->data(); // R84: opposite mixed route (it=dataFrom, q=data); B20R59/R72 tried it=data/q=dataFrom and unified dataFrom, orig both evals anchored edi=&buf cap CSE'd in ecx, test eax/sub eax,ecx
         /* R83: pos as the ternary iterator-difference form
            (orig test eax,eax/jz straight to push edx with
            eax still 0, sub eax,ecx on the nonzero arm; obj
@@ -3151,7 +3171,7 @@ struct CStr0049B860 {
        cover the state/size stores. Confirm: obj 140,
        push ebx/xor ebx,ebx, state stored once.
        Refute: +8 state-reset store appears (152). */
-    __forceinline CStr0049B860(const CStr0049B860 &other) { // R78
+    CStr0049B860(const CStr0049B860 &other) { // R84: plain inline copy ctor (real std::string form), not __forceinline; orig xor ebx,ebx once spanning s init/EH state/Assign pos/return-slot stores
         /* B20R54: asm evidence: orig xor ebx,ebx once after
            push ebx at +0x18, ebx stored to EH state, s
            size/buf, and return-slot size/buf after fill
@@ -3661,7 +3681,9 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        this in VC7.1 allocation, seating idx=ebx and
        this=esi; CFG is the same guard shape. */
     /* R83: orig push ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1]/cmp ebx,0x10/jge (idx=ebx,this=esi,ebp=element,edi=name); obj this=ebx/idx=ebp through decl-order/register/self-ref/macro/positive-if/idx0-carrier/for-loop doses R73-R82, all with a plain m_c1 read the scheduler can defer behind the this homing copy. Volatile read of m_c1 (untried for idx; volatile only used on tail params) makes the idx load an observable access sequenced at loop entry, raising idx claimant priority so idx seats ebx and this esi. Same value/CFG/mangling. Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d; refute: prologue unchanged. */
-    for (register int idx = *(volatile int *)&m_c1; idx < 0x10; ) {
+    /* R84: while-loop guard instead of for-loop (R82 for-header + R83 volatile m_c1 read inert, obj this=ebx/idx=ebp vs orig push ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1]/cmp ebx,0x10/jge, asm func_0049dbb0.s). While form births idx as a plain register local before the loop test rather than a for-induction variable, changing claimant priority vs implicit this; same CFG/value/mangling, break tail unchanged. Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d; refute: prologue unchanged. */
+    register int idx = *(volatile int *)&m_c1;
+    while (idx < 0x10) {
     if (m_e35[idx]) {
         Helper0049F666(m_e35[idx]);
     }

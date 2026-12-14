@@ -1577,7 +1577,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     /* B20R32: pair id reloaded from m_c as orig mov eax,[edi+0xc] / mov [esp+0x10],eax. */
     /* B20R42: named value local ctor-init, then Helper(value). Orig lea ecx,[esp+8]/push ecx (&value low slot), zero stores, mov eax,[edi+0xc], lea edx,[esp+0x14]/push edx (&result sret), mov ecx,edi, mov [esp+0x10],eax (value.m_0), mov [esp+0x14],esi (value.m_4), call. Temp-in-call through R37-R41 (init-list/body/mixed/forceinline/reversed) hoists m_4=esi store ahead of push edx (CI +0x71 orig 52 vs obj 89). A named value constructed as its own statement before the call is a distinct construction boundary; its slot is the low frame slot as orig and both stores should schedule after the sret push. */
     value.m_0 = *(volatile int *)&m_c; /* B20R82: volatile-deref m_c load at pair-id assign (orig mov eax,[edi+0xc] after zero stores, before lea/push &result; plain load can CSE/hoist vs increment or sink past lea/push) */
-    result = Helper(value); /* B20R74: assign into pre-declared result, see decl */
+    result = this->Helper(value); /* R84: explicit this-> call form (orig lea edx,[esp+0x14]/push edx/mov ecx,edi/value stores/call: ecx=this set after sret push, before value stores; implicit member call through R74-R83 volatile/store-order set may schedule ecx load earlier/later -- explicit this expression is a distinct call-form claimant for the ecx seat. Semantics/mangling unchanged) */
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
@@ -2380,7 +2380,9 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R78: register d
     CId00453A50 id; /* B20R51: named id, sequential field assigns */
     id.m_0 = a;
     id.m_w4 = b; /* B20R54: plain b read in sequential-id/no-aa set. Orig mov edx,[esp+4]=a/push ebx,esi,edi/push 1,1/sub esp,8/mov eax,esp/mov [eax],edx/mov dx,[esp+0x24]=b late/mov [eax+4],dx; CI +0x1 orig 54 vs obj 44 (eax=a), +0x4 orig 53 vs obj 66 (dx=b before pushes) unchanged through R51 named-id/R53 no-aa, both keeping volatile-deref b. The volatile b read is a pinned load the scheduler emits at function entry, seating DX early and forcing a into EAX; a plain param read at the second field assign can sink to the [eax+4] store after the pushes, freeing EDX for a first and EAX for the esp temp. Plain b was only tried in ctor-arg forms, not sequential field assigns. */
-    if (!(obj = Helper(id, 1, 1))) {
+    /* R84: call-form split, assign then test (orig call/test eax,jnz; assign-in-condition through R83 register/volatile/type doses at 102 vs 103 may pin eax=a/dx=b preload, split lets obj claim eax temp home) */
+    obj = Helper(id, 1, 1);
+    if (!obj) {
         return 0;
     }
     result = 0;

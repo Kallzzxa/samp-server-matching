@@ -553,10 +553,10 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                same order. Confirm: 4 diff bytes at
                +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360.
                Refute: any seat unchanged or size moves. */
-            pfnAmxLoad = (AmxLoad_t)GetProcAddress(hAmxModule, "AmxLoad");
-            pPluginData->AmxLoad = pfnAmxLoad;
-            pfnAmxUnload = (AmxUnload_t)GetProcAddress(hAmxModule, "AmxUnload");
-            pPluginData->AmxUnload = pfnAmxUnload;
+            pPluginData->AmxLoad = pfnAmxLoad =
+                (AmxLoad_t)GetProcAddress(hAmxModule, "AmxLoad");
+            pPluginData->AmxUnload = pfnAmxUnload =
+                (AmxUnload_t)GetProcAddress(hAmxModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig
                0x46a6ba/0x46a6c1/0x46a6e0: imm mov dword

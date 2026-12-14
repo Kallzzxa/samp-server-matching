@@ -651,7 +651,7 @@ int Func0047B180(void *amx, int *params)
        flip to 48/c9/50/d2 at exact size 486; refuted
        if the same 4 bytes persist or size moves. */
     if (register CPlayerPoolW51 * const playerPool = net->m_8)
-    if (CVehiclePoolW51 * const vehiclePool = net->m_c) { /* B20R80 plain vehiclePool */
+    if (register CVehiclePoolW51 * const vehiclePool = net->m_c) { /* B20R84 register vehiclePool condition local: orig mov edx,[eax+0xc]/test edx,edx vehiclePool=edx surviving player guard as [edx+ecx*4+0x2014] base; obj vehiclePool coalesces into dying eax net pushing playerPool to edx. Register hint was on both pools pre-p-first and plain vehiclePool R80, never register vehiclePool with p-first+register net+register playerPool; sole extra claimant priority should seat vehiclePool edx, playerPool ecx */
     /* B20R74: register params copy born after the
        pool tests (R73 Write16/Write8 parameter homes
        zero gain; pool regalloc obj playerPool=edx/

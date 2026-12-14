@@ -679,6 +679,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * route is closed and 4539 base + a different
      * +9 local is next. */
     unsigned int litPrice;
+    /* R84: isMatchProb hoisted to function scope (obj 4545 vs orig 4548, -3, frame sub 0x64 vs orig 0x6c; R83 do-while inert, volatile-read family exhausted). Orig homes the IsMatch prob pointer in slot [esp+0x44] (store 0x48cf1f, reload 0x48cff1) across the literal calls every main-loop iteration; declared inside the loop it can alias an initial-phase temp slot, keeping frame two slots short. Function-scope decl claims its own frame slot toward 0x6c, expected +3. Only volatile isMatchProb (inert, B19R9) was tried, never scope. */
+    unsigned short *isMatchProb;
     /* B20R2: newLen hoisted to function scope
      * (B19R14 one volatile read landed 4545 vs
      * orig 4548, -3; three reads were 4561, so
@@ -1459,7 +1461,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         /* B19R10: isMatchProb back to plain (R9
          * volatile pointer inert at 4539); the
          * dose moves to numFastBytes above. */
-        unsigned short *isMatchProb;
+        /* R84: isMatchProb declared at function scope. */
 
         lenMain = ReadMatchDistances(p, (unsigned int *)&numPairs);
         if (lenMain >= EU(p, 0x2c)) {

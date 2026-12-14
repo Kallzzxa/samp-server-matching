@@ -1345,7 +1345,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                harmful and not repeated. j = 0 restored to
                the R53 placement inside the plugin block
                below, keeping the R53 count > j guard. */
-            m_318[i] += packet->m_30;
+            m_318[i] = m_318[i] + packet->m_30; /* R84: explicit 64-bit add-assign form at the m_318 site (statement form never varied; only j=0 placement around it R47/R54/R55, register/volatile/loop-form R79-R83). Orig 0x45ea79-0x45ea92: eax=packet->m_30, edx/ecx=m_318[i] lo/hi via [ebx-0x20]/[ebx-0x1c], add edx,eax, mov edi,0 sunk before adc ecx,edi, hi stored before lo, then cmp [plugins+4],edi guard. The += form lets VC7.1 evaluate the induction-pointer address once and use adc ecx,0 + xor edi,edi (-2 vs mov edi,0/adc reg); spelling the load-add-store explicitly forces the m_318[i] address/load sequence to materialise as orig and may sink j's zero into the adc. Same value. */
             // B19R9: no plugin Size() guard (upstream);
             // orig mov edi,0 inside the m_318 adc
             // (j zero hoisted), obj adc ecx,0 + double

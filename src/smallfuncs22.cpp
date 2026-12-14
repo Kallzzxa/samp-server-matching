@@ -1496,6 +1496,8 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
     s_dummy00487730 = a;
 }
 
+/* R84: Pentium Pro scheduling for this Wrap only (orig loads z/x/y into ECX/EDX/EAX in that order, z pair, push 0/mov ecx,esi, x/y dest-grouped, m_3022/m_2cf9, call 484290; obj exact 166 but load/push scheduling still rotated through decl-order/volatile/comma/barrier/call-resequence R83 forms). Optimize x is the untried scheduling-model axis; restored after Wrap below. */
+#pragma optimize("x", on)
 void CUnk00487730::Wrap()
 {
     if (m_301b) {
@@ -1886,6 +1888,7 @@ void CUnk00487730::Wrap()
         { extern void __stdcall Func00483630(unsigned char); Func00483630(8); }
     }
 }
+#pragma optimize("", on) /* R84: restore, see Wrap above */
 
 // 0x00483aa0 (mark object streamed for player)
 extern float g_f004EBCFC;
@@ -2079,6 +2082,8 @@ struct CUnk00483AA0 {
    should reseat its push after the mov ecx,pool setup,
    as pid occupying ecx forces that mov after push ecx.
    Mangling unchanged (?Wrap@@QAEXHE). */
+/* R84: Pentium Pro scheduling for this Wrap only (orig push pid/mov ecx,this/push id at both notify sites +0x94/+0xd1; obj pushes id/uid ahead of mov ecx, exact 224, through every pid/helper/comma/assignment/register/barrier-arg form and R83 local callee). Optimize x is the untried scheduling-model axis; restored after Wrap below so TU-mates unchanged. */
+#pragma optimize("x", on)
 void CUnk00483AA0::Wrap(register int id, unsigned char flag)
 {
     // Round 9: pool/subA as references (orig mov ecx,ebp /
@@ -2644,6 +2649,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
         }
     }
 }
+#pragma optimize("", on) /* R84: restore, see Wrap above */
 
 // 0x00489b60 (periodic player processing)
 #pragma pack(push, 1)
@@ -4535,7 +4541,8 @@ CUnk00487E90::AddAt00487E90(
     m_elem[idx].m_1d = f;
     m_elem[idx].m_1f = g;
     m_8400[idx] = 1; /* B20R76: via late idx above; B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
-    Method00487CE0(id); // B20R39: member
+    /* R84: call arg via widened idx, not ushort id (orig push esi/mov ax,si, ebp/edi shrink-wrapped past scan; obj 209 vs 208 ebp at +0x1, switch dispatch R83 inert). Helper id param stays live across the whole tail solely for this call, a second claimant beside idx=ebp; passing idx (==id) kills that live range right after idx=id, leaving scan id=esi + late idx=ebp, so push ebp should sink past the -1 return; copy-prop may still push esi. */
+    Method00487CE0(idx); // B20R39: member
     /* B20R37: no return value, Wrap returns id. */
 }
 

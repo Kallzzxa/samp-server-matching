@@ -1653,8 +1653,9 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        was born. Confirm: +0x24 mov edi,[data];
        refute: data stays ebx or a slot store appears. */
     CBit38 bs(data, lenCopy, 0);
-    rpc.m_8 = id;
+    rpc.m_8.m_0 = id.m_0; /* R84: split id copy in orig store order, minimal non-EH store-order axis (R83 was plain buf). Orig stores id dword [ebp+0x4c] first, then rpc.m_e=this [ebp+0x52], then id word [ebp+0x50], interleaved with IgnoreBits(8) push/lea; whole-struct rpc.m_8=id lets VC emit dword+word together before m_e. Member-wise stores mirror orig sequence. Semantics identical. Confirm: dword store, m_e store, word store order; refute: inert/coalesced. */
     rpc.m_e = this;
+    rpc.m_8.m_4 = id.m_4;
     bs.IgnoreBits(8);
     if (data[0] == '(')
         bs.IgnoreBits(0x28);
@@ -1946,23 +1947,25 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                [slot], the missing byte -- named bsbits
                already materialized the eax load the same
                way, bsdata should materialize edx). */
-            register char *bsdata = bs.m_c;
-            /* B20R79: m_c0c claimed in a register local in
-               the Huffman arm (obj 771 vs orig 772; orig
-               mov edx,[esi+0xc0c] / push edx, 7 bytes,
-               where the direct member arg collapses to
-               push dword [esi+0xc0c], 6 bytes -- the
-               missing byte. The B20R76 claimant covered
-               only the else arm; ch/pr/rl/b/dt/bt and
-               bsdata/Encode claimants all inert. Confirm:
-               obj 772; refute: stays 771, collapse is in
-               the time halves or channel/prio/rel loads). */
+            /* R84: Huffman claimant declarations reordered
+               to orig load sequence (453bff ecx=[time lo],
+               453c08 edx=[time hi]/push, 453c0c edx=[m_c0c],
+               453c13 ecx=[channel], 453c17 edx=[rel],
+               453c1d ecx=[prio], 453c21 edx=[bs.m_c] last;
+               decl order was bsdata/hb/hch/hrl/hpr/htlo/hthi,
+               reverse of the scheduler's load order, so VC
+               seats bsdata first and can collapse a later
+               load+push pair -- obj 771 vs orig 772. Every
+               claimant individually inert R72-R83; only the
+               declaration order axis is untried. Confirm:
+               obj 772 with bsdata load last; refute: 771). */
+            register int htlo = *(int *)&time;
+            register int hthi = *((int *)&time + 1);
             register int hb = m_c0c;
-            register int hch = *(int *)&channel; /* R80 */
+            register int hch = *(int *)&channel;
             register int hrl = rel;
             register int hpr = prio;
-            register int htlo = *(int *)&time; /* R81 */
-            register int hthi = *((int *)&time + 1);
+            register char *bsdata = bs.m_c;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 bsdata, bsbits, hpr, hrl, hch, true,
                 hb, htlo, hthi); /* B20R41: clone Send, see above */
@@ -2180,9 +2183,21 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     // immediate zero stores sit after the broadcast
     // test in each arm -- volatile stores there cannot
     // hoist into an early zero register).
+    /* R84: count/usePlugin zeroed once before the
+       broadcast test, not inside both arms (orig
+       4551d0 mov al,[broadcast]/test al, 4551d5 mov
+       [count],0, 4551dc mov byte [usePlugin],0, then
+       4551e0 jnz broadcast arm -- the zero stores are
+       shared ahead of the branch; both-arm volatile
+       stores duplicate them and cannot merge. Pre-test
+       zeroing was only tried pre-volatile (B20R6 xor
+       ebx hoist); with volatile members the stores stay
+       immediate mov [slot],0 as orig. Confirm: one
+       shared zero-store pair before jnz; refute: xor
+       zero register reappears). */
+    f.count = 0;
+    f.usePlugin = 0;
     if (!(bool)broadcast) { /* R80 */
-        f.count = 0;
-        f.usePlugin = 0;
         f.indices = (int *)_alloca(4);
         int idx = Method004538A0(id, 0);
         // B19R7: nested valid-target guard (orig separate
@@ -2210,8 +2225,6 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             f.count = 1;
         }
     } else {
-        f.count = 0;
-        f.usePlugin = 0;
         /* B20R76: plain for-loop scan bound directly on
            m_8, no cached n, no register/do-while j
            (obj 705 vs orig 731; orig movzx ebx,[m_8] /
@@ -2575,7 +2588,14 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        so VC may narrow it to inc al while len still
        promotes to bl. Confirm: obj 570 with inc al;
        refute: stays 569/inc eax or inc bl). */
-    ++f.len;
+    /* R84W49: explicit self-assign replaces pre-inc
+       (orig sub eax,ecx / inc al / push 1 / mov bl,al,
+       obj 569 vs 570 = inc eax vs inc al; ++/post++/+=1/
+       single-expr/cast-before-inc on locals and member
+       all kept inc eax. Self-assign untried: RHS promotes
+       but assignment conversion to byte member makes only
+       low byte observable, may narrow +1 to inc al). */
+    f.len = f.len + 1;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = f.len;
@@ -3123,8 +3143,17 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                may absorb the volatile load's +1. Confirm:
                obj 367 with two V12 sites; refute: 368+
                (load not absorbed) or still ~323 merged). */
-            V12(&bs, 0, 8, 0, id,
-                0); /* R80 */
+            /* R84W49: symmetric register self+bsp claimants
+               in else arm too (orig eq lea ecx,[bs]/vtable eax
+               456347, else lea eax,[bs]/vtable edx 456377, V12
+               duplicated per arm; claimants eq-only R83 and
+               bsp else-only B20R72 left arms merged/short.
+               Both-arms claimants give each arm own this/&bs
+               live ranges, allocator may seat ecx/eax rotation
+               per arm with no extra load). */
+            register CRakBase38 *self2 = this;
+            register CBit38 *bsp2 = &bs;
+            self2->V12(bsp2, 0, 8, 0, id, 0);
             // B19R14: explicit return in the else arm
             // too, symmetric with the eq arm (orig
             // duplicates the whole V12 call per arm,
@@ -3554,12 +3583,22 @@ drain:
            non-EH axis against the merged single Head
            site, obj 350 vs orig 362. Confirm: obj 362,
            two Head sites; refute: still 350 merged). */
-        register void **drainNode = (void **)list->Head();
+        /* R84: drainNode as plain void* (orig node is one
+           edi range: mov edi,eax/test edi initial, mov
+           eax,[edi] body, second Head mov edi,eax before
+           Push lea, test edi/jnz; R83 register void**
+           claimant kept merged single Head site obj 350
+           vs orig 362 -- rotating register axis to type
+           axis, void* node with cast only at deref, is
+           the untried minimal non-EH form in the
+           list-pointer do-while combination. Confirm:
+           obj 362 two Head sites; refute: still 350). */
+        register void *drainNode = list->Head();
         if (drainNode) {
             do {
-                p = *drainNode;
+                p = *(void **)drainNode;
                 list->Next();
-                drainNode = (void **)list->Head();
+                drainNode = list->Head();
                 queue->Push((void **)&p);
             } while (drainNode);
         }
@@ -3766,7 +3805,16 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        declaration shifts frame-slot assignment for
        id/pay locals without changing load order, which
        may restore the missing pad byte. */
-    int id;
+    /* R84: id unsigned (orig id is pure dword traffic:
+       4584ce mov ecx,[ebx+0x15]/mov [esp+0x14],ecx,
+       guard lea edx,[esp+0x14]/mov ecx,[edx]/cmp
+       ecx,[eax+0xd70], late 45867b mov ecx,[esp+0x14]/
+       458695 mov [esp+0x4c],ecx -- no sign use anywhere;
+       R83 store-order swap left obj 1023 vs orig 1024
+       lea-esp pad short, rotating to type signedness
+       axis for the id slot claimant. Confirm: obj 1024
+       with lea esp pad at 4586f9; refute: inert 1023). */
+    unsigned int id;
     if (remote->m_cb0 != 4)
         return;
     /* B20R23: in copy via memcpy instead of struct assignment (obj 1020 vs orig 1024, -4; guard layouts/declaration placement/j-loop and res-copy B20R22 doses recorded, the in copy shape was never reshaped -- memcpy intrinsic expansion for the 32-byte packet copy may schedule differently from struct assignment and restore the missing bytes; same 32 bytes copied) */

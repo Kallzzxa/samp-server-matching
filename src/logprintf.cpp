@@ -618,11 +618,27 @@ double GetElapsedTime()
            init continuation cannot forward the ctor's
            store and cross-jump into the steady tail;
            both tails should emit in full (+8). */
+        /* R84: store-before-subtraction inside Finish
+           (every Finish form since R33 computed
+           r = cur - t first, then stored t = cur;
+           caller-level store-before R45 predates the
+           Finish/ctor-static/array form and merged).
+           Orig steady tail fld prev_time / fld st1 /
+           fsubrp / fxch / fstp prev_time and init tail
+           fld st0 / fld st1 / fsubrp / fxch / fstp
+           prev_time keep cur live under the result for
+           a store emitted after the subtraction. A
+           named prev copy read first, then the volatile
+           store, then cur - prev in the return makes
+           cur a distinct live x87 value for both the
+           sunk fstp and the subtraction on both guard
+           paths, so both tails should duplicate in
+           full instead of cross-jumping. Same values. */
         __forceinline double Finish(double cur) volatile
         {
-            double r = cur - const_cast<const volatile double&>(t);
+            double prev = const_cast<const volatile double&>(t);
             const_cast<volatile double&>(t) = cur;
-            return r;
+            return cur - prev;
         }
     };
     /* B20R18: cur_sec multiply hoisted ABOVE the static

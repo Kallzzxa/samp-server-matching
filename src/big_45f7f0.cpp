@@ -1153,8 +1153,24 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                     (unsigned __int64)m_2e0 * 1000;
                 m_424.Push(&expiry);
             }
-            zero = 0;
-            m_424.Push(&zero);
+            /* B20R84: zero init inside the Push argument
+               (obj 2614 vs orig 2613, +1; R83 channel-store
+               order and R82 stats order inert). Orig hole-
+               fill tail 0x45fdea-0x45fdfb: lea ecx,[esp+0x40]
+               (zero slot), xor eax,eax, push ecx, lea ecx
+               queue, THEN mov [esp+0x44],eax / mov
+               [esp+0x48],eax -- both zero stores are sunk
+               inside the Push arg setup, after the push.
+               Source assigned zero in a separate statement
+               before Push, inviting VC to seat both stores
+               ahead of the lea/push and reshuffle this pad.
+               Folding the assignment into the argument via
+               comma mirrors the orig interleaving; zero is
+               still fully written before Push reads it,
+               semantics identical, slots/EH untouched.
+               Untried site (R83 dosed only the ordered-arm
+               channel store). */
+            m_424.Push((zero = 0, &zero));
         }
         while (m_424.Size() > 0 && m_424.m_0[m_424.m_4] < time) {
             m_424.Pop();

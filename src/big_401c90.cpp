@@ -1016,7 +1016,18 @@ int amx_Exec(register AMX *const amx, cell *const retval, int index) /* B20R83: 
      * read (inert, 5172). */
     reset_stk = *(volatile cell *)&stk;
     reset_hea = hea;
-    alt = frm = pri = 0; /* B19R10: upstream order */
+    /* B20R84: split chained zero stores in orig store order
+       (qualifier/volatile axes R81-R83 left +0x4 amx/data seat
+       swap; store-order axis). Orig entry zero stores are
+       pri [esp+0x10] 0x401d19, alt [esp+0x14] 0x401d1d, frm
+       [esp+0x24] 0x401d21, all from EBX zero register; chained
+       alt=frm=pri=0 gives scheduler reverse claimant order.
+       Split pri/alt/frm statements mirror orig order and may
+       rotate entry claimant seating toward amx=EDI/data=ESI,
+       size-neutral. Risk: scheduler normalises (inert). */
+    pri = 0;
+    alt = 0;
+    frm = 0;
 
     if (index == AMX_EXEC_MAIN) {
         // B19R12: MAIN-branch volatile hdr reload (R11

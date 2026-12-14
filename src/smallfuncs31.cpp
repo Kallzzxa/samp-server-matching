@@ -1368,10 +1368,10 @@ void CUnk0045D840::Wrap()
         ++head;
         q.m_4 = head;
         if (head == cap) {
-            void *result = q.m_0[cap - 1];
+            /* R84W34: wrap element loaded straight into e before the head zero/store, result temp dropped (result-before-store was B20R46 in the upstream Pop() context; R81 plain tail/R82 bool m_0/R83 direct ternary test still mismatch vs orig 251). Orig wrap arm: mov esi,[eax+ebp*4-4] / xor ebx,ebx / mov [q.m_4],ebx -- e (esi) is born first, then head zeroed/stored, mirroring the head==0 arm's direct esi load. The named result temp is an extra claimant born before e in the fused body; loading e directly mirrors orig birth order. */
+            e = (CElem0045D840 *)q.m_0[cap - 1];
             head = 0;
             q.m_4 = head;
-            e = (CElem0045D840 *)result;
         } else {
             if (head == 0) {
                 e = (CElem0045D840 *)q.m_0[cap - 1];
@@ -2291,7 +2291,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        the for plainly lets VC7.1 do that hoist and
        rotation itself. Semantics identical. */
     for (i = 0; i < len; i += 8) {
-        Method004639C0(src + i, src + i + 4);
+        Method004639C0(&src[i], &src[i + 4]); /* R84: address-of-subscript call form (pointer-add form in all prior doses; orig LEA ECX,[ESI+EDI+4]/PUSH/LEA EDX,[ESI+EDI]/PUSH/MOV ECX,EBX -- subscript addressing may reseat lea order/hoist) */
     }
     /* B20R75: hdr born at its assignment after the loop
        (obj below orig 254; early hdr declaration R54-R74

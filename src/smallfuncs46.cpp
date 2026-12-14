@@ -723,8 +723,20 @@ struct CBig46 {
 // unchanged.  EH risk: one struct ctor vs two
 // separate BitStream ctors.
 struct CFrame46s {
-    CBit46s in;
-    CBit46s out;
+    /* B20R84: bsIn/bsOut split out of CFrame46s into
+       separate locals (declared at the site below);
+       this struct keeps only the gap+arrays. Orig EH
+       states are 0/1/2/3 = bsIn/bsOut/s1-s2/s with
+       funclets lea [ebp-0x708]/[ebp-0x5f0]/flag
+       [ebp-0x730]/[ebp-0x724]; constructing both
+       BitStreams inside the forceinline frame ctor
+       merges them under one frame-construction EH
+       state, shifting s1/s2 and s off states 2/3
+       (ternary R82 / if-else R83 temporaries credited
+       no funclet). Separate locals give each ctor its
+       own state 0 then 1 in this function; align(8)
+       CBit46s + declaration order + arrays-as-one-
+       struct keep the R78/R80 geometry. */
     /* B20R80: 0x20 gap member between out and name.
        Orig bsOut esp+0x170 -> name esp+0x2a8 is a
        0x138 stride (0x118 object + 0x20 gap housing
@@ -740,10 +752,6 @@ struct CFrame46s {
     char name[0x108];
     char gpci[0x108];
     char auth[0x108];
-    __forceinline CFrame46s(char *data, int bytes)
-        : in(data, bytes, 0), out()
-    {
-    }
     /* B20R27: explicit inline destructor (obj 1597 vs
        orig 1646, -49).  CFrame46s was only ever given
        the forceinline forwarding ctor (B20R6); with no
@@ -1206,9 +1214,9 @@ void Func0049CEA0(CPacket46 *packet)
     // esp+0x5c0) though each memset is 0x100 bytes
     // (rep stosd ecx=0x40).  Explicit 0x100 memsets
     // below keep orig memset size.
-    CFrame46s frame(data, dataLen / 8);
-    CBit46s &bsIn = frame.in;
-    CBit46s &bsOut = frame.out;
+    CBit46s bsIn(data, dataLen / 8, 0); /* B20R84: separate EH local, state 0 */
+    CBit46s bsOut; /* B20R84: separate EH local, state 1 */
+    CFrame46s frame;
     char (&name)[0x108] = frame.name;
     char (&gpci)[0x108] = frame.gpci;
     char (&auth)[0x108] = frame.auth;
@@ -2846,10 +2854,11 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
            data is dead outside x after the switch
            dispatch, so mutating the parameter is
            semantics-identical. */
+        /* R84: x-case store order as orig: data global, add ebx,11, sock global, header-len global, then len cmp (0x49ea83-0x49ea9e); prior doses were slot aliases, store order untried. */
         g_0051C1A4_46 = dataCopy;
+        dataCopy += 11;
         g_004EBDF4_46 = sock;
         g_0051C1A8_46 = 11;
-        dataCopy += 11;
         if (lenCopy >= 13) {
             // B18R5: ushort length locals.  Orig mov
             // ax,[ebx] / movzx ebp,ax for passLen (and
