@@ -3117,3 +3117,36 @@ move; 0x48aeb0 cyclicPos operand reorder. Remaining: 180
 (175 units + 5 funclets). samp-npc/announce regression
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 85 (2026-12-14)
+
+96 workers over the whole 175-unit mismatch pool (8a18dc7;
+all 96 reports received, 204 patch hunks applied across 46
+files incl. units.csv, 0 skipped). First CI run 49225310560
+failed compile: brace misplacement in natives_r9_w50.cpp
+(bare-scope close landed in Func0047A9B0) and smallfuncs44.cpp
+(outer filter-if close dropped by inverted-branch dose);
+both fixed in 55ef563. Final CI success run 49225634288:
+byte-match summary 3822/4152 (same as round 84), funclets
+178/183, uncredited still 0x4b0ff7 + Packet_ClientJoin
+0x4b1cc0/1ccb/1cd6/1cf8; MATCH address set identical to
+round 84 CI log -- zero gains, zero losses. matched.txt
+unchanged: samp-server **3560/3740 (95.19%, bytes
+556028/652768 = 85.18%)**, total **3999/5243 (76.27%,
+bytes 68.05%)**. Tried and rejected by CI byte-compare:
+amx_Exec K&R old-style parameter declarations (entry seat
+swap persists); RunUpdateCycle CShaL pad moved into base
+CUnk00462950 with typedef alias (0x4b0ff7 still uncredited);
+Packet_ClientJoin s1/s2 temporaries switched to || fail
+condition (none of 4 funclets credited); 0x44f110 switch
+dispatch; 0x456650 equality operand flip; 0x45f7f0 named
+next-packet temp; GetOptimum store-order interleave;
+GetElapsedTime arrow-decay; 0x48adc0 volatile son;
+0x48aeb0 volatile cur + units.csv mangling PBE->RBE;
+LoadPlugin capture-first chained assignment; 0x45e610
+__forceinline Pop; 0x47d7a0 __assume(p); 0x48c070
+term-before-idx declaration order; 0x4af66d volatile
+wlenHome; 0x471c40 top-level const params. Remaining: 180
+(175 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
