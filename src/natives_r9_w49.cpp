@@ -135,12 +135,22 @@ struct CVehiclePoolW49 {
     // inlined jae folds straight to the fail
     // epilogue as orig 0x47a153, no xor/test pair.
     /* B20R82: template getter homes (see 47a120). */
-    template <class T> CVehicleW49 *GetVehicleW49(T id)
+    /* B20R86: static getter, pool as explicit arg
+       (asm mov eax,ds:g a1 / mov ecx,[eax+0xc] pool;
+       obj 264=8b0d through direct/pool-local/reference/
+       getter/named-id/register/volatile-g/template/
+       chain/volatile-m_c/condition-assign R74-R85 --
+       pool was always the inline this-claimant).
+       Explicit-arg pool is a plain parameter claimant,
+       seating g eax (a1) and pool ecx as orig.
+       Confirm: obj 263, a1 at +0xe; refute: 264/8b0d. */
+    template <class T>
+    static CVehicleW49 *GetVehicleW49(CVehiclePoolW49 *pool, T id)
     {
         if (id >= 2000) {
             return 0;
         }
-        return m_3f54[id];
+        return pool->m_3f54[id];
     }
 };
 
@@ -379,8 +389,9 @@ int Func00479F10(void *amx, int *params)
            shows for addr, leaving edx for amx and eax for &dest lea.
            Confirm: 4 rotated bytes flip to ecx/edx/eax, size 95;
            refute: same rotation persists. Semantics identical. */
+        /* B20R86: member __fastcall wrapper (orig GetAddr ecx=addr/edx=amx/lea eax=&dest, push eax/ecx/edx, size 95; obj rotated edx/eax/ecx through R21-R85). Free __fastcall R59 and member __thiscall R85 each inert alone; combination untried: this=addr takes ecx, first explicit param a=amx takes edx (VC7.1 member-fastcall seats), out stays stack so lea eax=&dest is free. Confirm: 4 rotated bytes flip to ecx/edx/eax, size 95. Refute: same rotation. */
         struct CAddrThisW49 {
-            __forceinline void Call(void *a, int **out)
+            __forceinline void __fastcall Call(void *a, int **out)
             {
                 Helper00403100(a, (int)this, out);
             }
@@ -464,7 +475,7 @@ static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
     return 1;
 }
 
-int Func00479F70(void *amx, int *params)
+int Func00479F70(void * const amx, int * const params) /* B20R86: top-level const on both params (orig edi=params across both calls, amx reload edx, addr ecx, lea eax=&dest, size 98; obj rotated edx/eax/ecx through operator& dest R85 + __stdcall wrapper R83). Const-param claimant homes untried in this unit (idiom known at 471c40); read-only homes reseat colouring priority of the two rotated claimants, loads/pushes unchanged. Mangling unchanged (top-level cv dropped). Confirm: flip ecx/edx/eax, size 98. Refute: same rotation (weak refute while R83/R85 skeleton present; retest once on plain-direct skeleton before discarding). */
 {
     /* B20R35: asm evidence: orig is the exact twin of
        Func00479F10 (push esi/push edi grouped, edi=
@@ -891,7 +902,8 @@ int Func0047A120(void *amx, int *params)
        refute: still 264/8b0d. Semantics identical. */
     unsigned short id = (unsigned short)params[1];
     CVehicleW49 *veh;
-    if ((veh = ((CNetVehW49 *)g_004FC438)->m_c->GetVehicleW49(id))) {
+    if ((veh = CVehiclePoolW49::GetVehicleW49(
+             ((CNetVehW49 *)g_004FC438)->m_c, id))) {
         veh->m_a2 = params[2];
         CBitW49 bs;
         /* B20R56: asm evidence: orig xor eax,eax /

@@ -1495,7 +1495,20 @@ struct CRpc38 {
 };
 #pragma pack(pop)
 
-unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
+/* R86: register hint on the data parameter itself
+   (orig push ebx/esi/edi, mov edi,[data], cmp byte
+   [edi],0x28, mov edi,eax for fn; register hints were
+   only ever on locals idx/onStack/buf/fn B20R43-R85,
+   and param reassignment R81 still splits the early
+   data subrange into ebx at +0x24 before idx claims
+   bl. Hinting the param range itself should seat the
+   whole entry-to-exit range in the remaining
+   callee-saved register, edi, idx/onStack holding
+   ebx and this/buf esi. Minimal non-EH axis, mangling
+   unchanged. Confirm: +0x24 mov edi,[data];
+   refute: data stays ebx or a slot store appears). */
+unsigned char CRak38::Method00451FD0(register char *data, int len,
+                                     CId38 id)
 {
     /* B20R31: asm-faithful rewrite. Orig calls IgnoreBits(8)
        then, if data[0]=='(' (cmp byte [edi],0x28), IgnoreBits
@@ -1977,7 +1990,23 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             register int hrl = rel;
             register int hpr = prio;
             register char *bsdata = bs.m_c;
-            ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
+            /* R86: Huffman Send receiver claimed in a
+               register local declared last (obj 771 vs
+               orig 772; every argument claimant
+               R72-R85 inert, receiver never claimed.
+               Orig computes it late after the pushes:
+               mov eax,[broadcast] / mov ecx,[eax+edi*4]
+               / imul ecx,ecx,0xcb8 / mov edx,[esi+0x33c]
+               / lea ecx,[ecx+edx+0x10] -- the direct
+               member expression can fold the indices[i]
+               load into the imul memory operand, the
+               missing byte. Declared after bsdata to
+               mirror the late lea and keep R84 order.
+               Minimal non-EH axis. Confirm: obj 772;
+               refute: stays 771 or remote takes a slot). */
+            register CReliability38B *remote =
+                (CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10;
+            remote->Send(
                 bsdata, bsbits, hpr, hrl, hch, true,
                 hb, htlo, hthi); /* B20R41: clone Send, see above */
         } else {
@@ -2331,11 +2360,23 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         }
         *(unsigned char *)((char *)&broadcast + 3) = 0x14;
         bs.Write((char *)&broadcast + 3, 8, 1);
-        bs.Write2(data, 1);
+        /* R86: data/data2 read through volatile views
+           (orig 4552ce mov ecx,[data]/push 1/push ecx
+           and 4552fd mov eax,[data2]/push 0/push edi/
+           push eax -- both pointers materialize in a
+           register before the immediate pushes; plain
+           params can collapse to push dword [slot].
+           Flag/plugin/V12/bits arg loads already
+           claimed B20R30/R83/B20R74/R81/B20R57; data/
+           data2 are the remaining unclaimed loads.
+           No new locals/EH change. Confirm: obj grows
+           with ecx/eax load+push pairs; refute: obj
+           unchanged or spills). */
+        bs.Write2(*(char *volatile *)&data, 1);
         *(int *)&broadcast = bitsCopy; /* B20R57: edi cache, see above */
         bs.WriteC((char *)&broadcast, 32, 1);
         if (bitsCopy > 0) { /* B20R59: unsigned test, see bitsCopy */
-            bs.Write(data2, bitsCopy, 0);
+            bs.Write(*(char *volatile *)&data2, bitsCopy, 0);
         } else {
             bits = 0;
             bs.WriteC((char *)&bits, 32, 1);
@@ -2644,12 +2685,27 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        al across it and the +1 narrow to inc al before
        bl caching. Frame/EH-neutral. Confirm: obj 570
        inc al; refute: stays 569/inc eax or grows). */
+    /* R86: incremented len transferred member ->
+       register byte local (orig sub eax,ecx / inc al /
+       push 1 / mov bl,al, 0xc scratch store after len
+       cached in bl, movzx edx,bl for Write2; obj 569
+       vs orig 570 = inc eax vs inc al. Register len
+       was only ever initialized straight from strlen
+       B20R46-R76 and member len only incremented in
+       place R78-R85, all keeping inc eax; here f.len
+       already holds the truncated byte, so the +1
+       producing a register byte local may narrow to
+       inc al before bl caching, and the 0xc store
+       returns to its orig slot after the increment.
+       Plain byte local, no EH/frame change. Confirm:
+       obj 570 inc al; refute: stays 569/inc eax or
+       grows with slot traffic). */
+    register unsigned char len = f.len + 1;
     f.c = 0xc;
-    f.len = f.len + 1;
     bs2.Write((char *)&f.c, 8, 1);
-    f.c = f.len;
+    f.c = len;
     bs2.Write((char *)&f.c, 8, 1);
-    bs2.Write2(f.name, f.len); /* R78: movzx edx,bl */
+    bs2.Write2(f.name, len); /* movzx edx,bl */
     /* B20R34: bsbits claimed before bsdata restored
        (R33 bsdata-first regressed -3 -> -10; orig
        mov ecx,[bs2.m_c] / mov ebx,[bs2.m_0] /
@@ -3139,7 +3195,16 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                site or bsp spills). */
             register CRakBase38 *self = this;
             register CBit38 *bsp = &bs;
-            self->V12(bsp, 0, 8, 0, id, 1);
+            /* R86: explicit CId38(id) copy-temp in eq arm only
+               (orig duplicates whole V12 per arm, eq lea ecx,[bs]/
+               vtable eax jmp dtor, else lea eax,[bs]/vtable edx
+               fallthrough; plain 1/0, eq/volatile flag, self/bsp
+               claimants sym/asym and named idCopy all merged or
+               overshot -- a distinct trivial copy-temp range in
+               one arm breaks suffix identity at no extra load,
+               no EH). Confirm: two V12 sites, obj ~367; refute:
+               still one merged site ~323. */
+            self->V12(bsp, 0, 8, 0, CId38(id), 1);
             goto done;
         } else {
             // B20R4: volatile id copy in the else arm too,
@@ -3649,7 +3714,20 @@ drain:
             do {
                 p = *(void **)drainNode;
                 list->Next();
-                drainNode = list->Head();
+                /* R86: second Head via member m_dd0, initial
+                   Head stays list-> (orig two Head sites, both
+                   mov ecx,ebx with ebx=&m_dd0 seated once,
+                   second Head before Push lea, test edi/jnz
+                   body; uniform pointer drain R77/R81 and
+                   uniform member drain B20R74/R78/R80 all
+                   merged to one Head site obj 350 vs 362 --
+                   mixed addressing gives the two Head calls
+                   distinct this ranges VC cannot un-rotate
+                   together, CSE should still seat ecx=ebx).
+                   Confirm: obj 362, two Head sites, second
+                   before Push lea; refute: still 350 merged,
+                   or lea ecx,[esi+0xdd0] overshoot. */
+                drainNode = m_dd0.Head();
                 queue->Push((void **)&p);
             } while (drainNode);
         }
@@ -3963,7 +4041,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        Confirm: obj 1024 with lea esp pad; refute:
        inert 1023 or id store still early). */
     memset((char *)&keyObj + 4, 0, 7 * sizeof(int));
-    memcpy(&keyObj, &id, sizeof(id));
+    *(unsigned int *)&keyObj = id; /* R86: direct scalar id store (orig id load/store plain and late, interleaved amid keyObj zeroing 45867b/458695; memcpy form R78 existed only to materialize &id for the guard, superseded by R79 guard memcmp(&id,...) which materializes &id itself -- removing the intrinsic copy node lets the id store schedule amid the tail zeroing as orig. Confirm: obj 1024 with lea-esp pad; refute: inert 1023, VC folds both) */
     memcpy((char *)&keyObj + 0x20, &in, sizeof(CBig8));
     Func00457200((CBig8 *)((char *)&keyObj + 0x20),
                  (CBig8 *)((char *)&keyObj + 0x40));

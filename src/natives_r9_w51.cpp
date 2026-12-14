@@ -930,7 +930,7 @@ int Func0047B180(void *amx, int *params)
         bs.Write8((unsigned char)p[3]);    /* B20R73 */
         register int vehicleid =
             (unsigned short)p[2];
-        CNetW51 *net = g_004FC438;
+        register CNetW51 *net = g_004FC438; /* B20R86 register inner net (ebx claimant): orig mov ebx,[g] / mov ecx,[ebx+0xc] / call GetVehicle / mov ecx,[ebx+8] / call GetPlayer, inner net live in ebx across both getters then player reuses ebx; obj exact 486 but playerPool=edx/vehiclePool=eax vs orig ecx/edx. Register hints tried on outer net R37/R81, pools, p, vehicleid, vehicle R83, player R85 -- never this inner net. Explicit claimant priority reshuffles global coloring coalescing vehiclePool into dying outer eax net. Confirm 4 pool bytes flip ecx/edx at 486; refute same 4 bytes or size moves. */
         /* B20R83: register vehicle (edi claimant). Orig:
            call GetVehicle / mov edi,eax, edi retained
            through player getter and both position calls

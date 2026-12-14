@@ -1764,7 +1764,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        test eax,eax with the je taken on zero, no zero
        register live across the guard, edx zeroed in
        the out branch as orig.  Semantics identical. */
-    /* R75W33: signed equality guard (int)m_33c==0 (negated >0u R74, <1u R73, equality/bool/helper/switch all hoist xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 test eax,eax/je, size 213). Signed int equality is the untried canonicalisation: VC7.1 tests a signed dword against zero in place (test eax,eax/je) and the signed zero is not CSE-shared with the unsigned off/index zero materialised in edx, so edx is zeroed inside the out branch as orig. */ if ((int)m_33c != 0 && m_4 != 1) { /* R80 positive-wrap */
+    /* R75W33: signed equality guard (int)m_33c==0 (negated >0u R74, <1u R73, equality/bool/helper/switch all hoist xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 test eax,eax/je, size 213). Signed int equality is the untried canonicalisation: VC7.1 tests a signed dword against zero in place (test eax,eax/je) and the signed zero is not CSE-shared with the unsigned off/index zero materialised in edx, so edx is zeroed inside the out branch as orig. */ register unsigned short *cnt; /* R86: cnt declared (uninitialised) before guard, assigned below (obj 213 still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, cmp m_4,1/je through guard/zero/count/index/off doses R18-R85; register cnt copy born after guard since B19R9 in every set). Claiming the ebp seat across the guard with no value live changes the claimant set behind the shared-zero materialisation; assignment stays after guard so ebp=count load position matches orig push ebx/ebp. Mangling unchanged. */ if ((int)m_33c != 0 && m_4 != 1) { /* R80 positive-wrap */
     {
     // B19R9: register copy of count taken after the guard,
     // used for the loop bound and the final store (R8
@@ -1780,7 +1780,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // A named register copy declared at exactly that
     // point should seat ebp=count and free ebx, removing
     // the per-iteration reload + store copy, -14).
-    register unsigned short *cnt = count;
+    cnt = count;
     // B19R12: o copy dropped, out param walked directly
     // and index scoped to the out branch below (R11
     // seating-order decls obj 229 vs orig 213: cnt never
@@ -3487,8 +3487,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    /* B20R51: else id dword also a6 (esi=[esp+0x28] after push ebx/esi/edi+a12 only, esp=-0x10, slot=entry+0x18=a6; si=a7 word late) */
-                   CId30(a6,
-                         *(volatile unsigned short *)&a7),
+                   CId30(a6, /* R86: plain a7 word cast in else branch too (R85 plain if-only inert, still obj 175 vs orig 174, push ebp vs orig push esi; else volatile ushort read since B19R6 never dropped). Orig mov si,word a7 late at in-place id build reusing esi=a6 low half, else seats only esi with ebx/edi pushes unused; the surviving volatile word read is a function-wide claimant seating the ebp shuttle, plain cast at same RTL ctor slot keeps late 16-bit load while dropping that weight, aiming push esi and 174. */
+                         (unsigned short)a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);

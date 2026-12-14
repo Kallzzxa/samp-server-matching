@@ -195,8 +195,26 @@ int Func00476E90(void *amx, int *params)
 static __forceinline int __fastcall TrySetPreviewRotW39(
     CPlayerW39 *player, int *params)
 {
-    float a = *(float *)&params[3];
+    /* R86: sub load first, then all four float
+       locals, then if(sub) -- the matched twin
+       0x00476430 (w35) scope shape (pool load,
+       float x/y/z/zoom, if(pool)). Orig test
+       ecx,ecx at 0x476f64 precedes every frame
+       store (0x476f66-7b), sub-null je delayed
+       to 0x476f7f past all stores; only the
+       params[3] load into eax at 0x476f5b is
+       hoisted ahead of the sub load at 0x476f5e,
+       a scheduler hoist, not source order. The
+       R82 split a/sub/b-d interleave sequences
+       a's store before the sub test and introduces
+       a frame claimant before sub; sub-first
+       makes sub the first claimant (ecx chain
+       g/pool/player/sub/thiscall as orig, params
+       edx). A-d-after-sub was only tried in the
+       caller inside if(e) (R48-R77, copies sank,
+       obj 157), never in this helper scope. */
     CSubW39 *sub = player->m_2d4b;
+    float a = *(float *)&params[3];
     float b = *(float *)&params[4];
     float c = *(float *)&params[5];
     float d = *(float *)&params[6];

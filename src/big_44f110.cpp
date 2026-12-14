@@ -74,8 +74,28 @@ struct RakNetStatistics {
     unsigned int messageSendBuffer[4];              // 0x00 SP/HP/MP/LP
     unsigned int messagesSent[4];                   // 0x10
     char _pad20[0x10];                              // 0x20 unused here
-    unsigned __int64 messageDataBitsSent[4];        // 0x30
-    unsigned __int64 messageTotalBitsSent[4];       // 0x50
+    /* R86: const on the two staging-array fields.
+       Asm: sole cluster +0x380 orig mov edi,[esi+0x108]
+       (queue load) BEFORE mov [esp+0x78],ecx (spill of
+       reliableMessageDataBitsResent low, loaded
+       [esi+0x90] at +0x33c), then received-kbits fmul
+       0.001 at +0x38a; obj emits spill first, queue
+       load one slot late (R85 switch dispatch
+       rejected, cluster unchanged). Const was dosed
+       on fields 0x90/0x98/0xc0/0xe0/0xe8/0x108/0x110/
+       0x118, on the s parameter (R81) and on every FP
+       local, all inert, but never on these arrays,
+       whose staging copies ([esi+0x68..0x50] then
+       [esi+0x48..0x30] into [esp+0x10..0x4c],
+       +0x28f..+0x313) are the last non-const field
+       loads in the forest preceding the cluster.
+       Qualifier flags are proven scheduler tie-break
+       input at this slot (B18R14). Read-only in TU,
+       high branch only; loads/stores/shifts/vararg
+       slots bit-identical, size should stay 2341.
+       Risk: flag canonicalizes (cluster unchanged). */
+    const unsigned __int64 messageDataBitsSent[4];  // 0x30
+    const unsigned __int64 messageTotalBitsSent[4]; // 0x50
     unsigned int sentPacketsContainingOnlyAcks;     // 0x70
     unsigned int acksSent;                          // 0x74
     unsigned int acksInSendBuffer;                  // 0x78

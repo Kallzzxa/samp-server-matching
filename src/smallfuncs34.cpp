@@ -665,11 +665,22 @@ static void Func0048C020(unsigned int *prices)
            flipping both ModRM bytes to orig; computation
            order also mirrors orig ebx-chain-first head.
            Same math/values; signature/mangling unchanged. */
-        const unsigned int term =
+        /* R86: term reused as addend (orig ebx single
+           chain bit->term->mov ebx,[edx+edi*4] addend->
+           add eax,ebx, edi idx dies at load addressing;
+           R82-R85 term dies at xor, idx lives to load,
+           allocator seats idx=ebx/term=edi, reversed
+           xor/index ModRM at size 64). Naming the ebx
+           chain as one mutable variable extending past
+           idx's death mirrors orig live ranges, expected
+           term=ebx/idx=edi, xor edi,ebx + mov
+           ebx,[edx+edi*4]. Same math/values; signature/
+           mangling/anchor unchanged. */
+        unsigned int term =
             (unsigned int)((-((int)((symbol >> 7) & 1)) >> 4) & 0x7f);
         unsigned int idx = pr[symbol >> 8] >> 4;
-        idx = idx ^ term;
-        price += prices[idx];
+        term = prices[idx ^ term];
+        price += term;
         /* R80: shift folded into loop condition (body
            shift in every form through R79, increment-
            clause only B19R2 old shape overshoot 66; obj
@@ -993,8 +1004,15 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        R75 introduced, back to 261 with the orig
        prologue order.  Same values; a/b frame slots
        and matched caller Func0048C430 unchanged. */
-    b = prices[(p1 ^ 0x7f0) >> 4];
-    unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
+    /* R86: explicit xor intermediates p1x/p0x in orig
+       order (orig xor ecx,0x7f0 p1 then xor eax,0x7f0
+       p0 before shr/loads; combined expressions let
+       CSE pick load order/seating, obj +2 vs orig 261).
+       Same values/mangling. */
+    unsigned int p1x = p1 ^ 0x7f0;
+    unsigned int p0x = p0 ^ 0x7f0;
+    b = prices[p1x >> 4];
+    unsigned int t = prices[p0x >> 4];
     unsigned int c = prices[p1 >> 4];
     b += t;
     c += t;
@@ -1326,7 +1344,7 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
                          CEnc34 * volatile enc,
                          unsigned int *out)
 {
-    CEnc34 *e = enc;
+    register CEnc34 *e = enc; /* R86: register claim on alias e (orig enc=ecx unsaved, add eax,ecx + align nop; obj 206 vs orig 209, plain alias since B19R11 never register-claimed). Expected ecx home restoring base materialisation + nop. Mangling unchanged. */
     /* R34: initial element base local (orig lea
        eax,[esi+esi*2]/shl eax,4/mov edx,[eax+ecx+
        0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx/
@@ -2115,8 +2133,20 @@ static __forceinline void Tail0048F000(float y, float z,
                                        float *volatile &m21,
                                        float *volatile &m12)
 {
-    const float yz = y * z;
-    const float wx = w * x;
+    /* R86: plain yz/wx inside tail helper, const dropped
+       (orig fstp st0 at +0xa0, fld y/fmul z, fld w/fmul x,
+       fld st0 wx dup/fadd st2/fadd st0,st0 doubling at
+       +0xb2, only then paired mov ecx,[esp+0x30] m21/
+       mov edx,[esp+0x28] m12 at +0xb8; obj same size 205
+       hoists the m21 load into the +0xa0 fstp slot, comma
+       p21/p12 R85 inert). Products have been const since
+       moving inside the helper (R76); plain was only tried
+       in the body pre-helper (B20R53). Mutable product
+       locals may keep the dup/fadd/doubling contiguous
+       with no schedulable slot for the m21 load. Same
+       values/order/stores, signature unchanged. */
+    float yz = y * z;
+    float wx = w * x;
     /* R75: s21 sum computed before the m21/m12 slot
        reads (orig fld st0 wx dup/fadd st2 yz/fadd
        st0,st0 doubling at +0xb2, only then paired
@@ -2961,7 +2991,7 @@ void CUnk0048F600::Method()
            current frame/count seating. EH scope of bs
            unchanged, x trivial, Write16 reads same
            16 bits. */
-        x.w.s = m_d5; x.w.z = 0; /* R83: halves fill order swapped, lo half first (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx x/push edx/EH-state store/mov [x],ecx single full-dword store; z-then-s halves R78-R82 with volatile m_d5, &x.w.s Write16 and register net still mismatched). Storing the volatile m_d5 lo half before zeroing hi sequences the cx load first and lets the hi zero merge as the xor, expected orig xor+mov cx+dword store interleaved after the pushes. Same slot/value, EH scope of bs unchanged. */
+        /* R86: x halves filled in comma sequence inside Write16 arg1 below (standalone fill folds to movzx/schedules ahead of pushes; orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx). R83: halves fill order swapped, lo half first (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx x/push edx/EH-state store/mov [x],ecx single full-dword store; z-then-s halves R78-R82 with volatile m_d5, &x.w.s Write16 and register net still mismatched). Storing the volatile m_d5 lo half before zeroing hi sequences the cx load first and lets the hi zero merge as the xor, expected orig xor+mov cx+dword store interleaved after the pushes. Same slot/value, EH scope of bs unchanged. */
         /* R81: Write16 takes &x.w.s (orig xor ecx,ecx/mov
            cx,[ebp+0xd5]/push 1/push 0x10/lea edx,[x slot]/
            push edx/EH-state store/mov [x],ecx dword store;
@@ -2973,7 +3003,8 @@ void CUnk0048F600::Method()
            full-dword store interleaved after the pushes as
            orig, expected +2 toward 268. Same address/value,
            EH scope of bs unchanged. */
-        bs.Method0044DF40((char *)&x.w.s, 0x10, 1);
+        bs.Method0044DF40((x.w.s = m_d5, x.w.z = 0,
+                           (char *)&x.w.s), 0x10, 1); /* R86: see fill note above */
         {
             // B18R11: count declared at its load point
             // inside the EH scope (orig push ebx only

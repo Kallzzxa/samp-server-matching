@@ -856,9 +856,19 @@ void Func0046D2A0(char **out, int *rem,
        copy+pad+store; new axis is plain s above. */
     if (n != 0) {
         register int i = n;
-        do
-            *p++ = (char)*s++; /* B20R76: see p note above */
-        while (--i);
+        do {
+            /* R86: p store/increment split both loops
+               (exact 126, p=edx/prec=ecx swapped vs orig
+               p=ecx mov ecx,[ebx]/mov [ecx],al/inc ecx,
+               mov [ecx],0x20/inc ecx, mov [ebx],ecx;
+               prec/pad=edx). Fused *p++ never respelled
+               R31-R85; orig inc ecx separate after each
+               store. Separate store-then-inc makes p
+               plain counter claimant, p falls to ecx,
+               prec/pad keep edx. Same values/order. */
+            *p = (char)*s++; /* B20R76: see p note above */
+            p++;
+        } while (--i);
     }
     if (prec > 0) {
         do {
@@ -866,7 +876,8 @@ void Func0046D2A0(char **out, int *rem,
                 break;
             (*r)--;
             prec--;
-            *p++ = ' ';
+            *p = ' ';
+            p++;
         } while (prec > 0);
     }
     *out = p; /* B20R76: orig final mov [ebx],ecx */
@@ -1389,9 +1400,19 @@ int Func004715D0(void *amx, int *volatile params)
                passing is the untried axis.  Same values. */
             /* B20R72: dword coord homes, bit-cast at call
                (see decl note; R59 reference helper folded) */
+            /* R86: coord assignment order x,z,y (decl
+               order/volatile/register/helper R72-R85;
+               assignment order never respelled). Orig x
+               load/store [esp+4], y load eax, z load edx
+               retained, y store [esp] sunk past z load,
+               mov eax,edx/push eax/mov [esp+0x14],edx
+               dead spill, y/x reload pushes. Assigning z
+               before y keeps z live across y load/store
+               in retained register, spelling interleave.
+               Same values/checks. */
             x = p[2];
-            y = p[3];
             z = p[4];
+            y = p[3];
             /* B20R74: result written to the params parameter home (orig fstp float [esp+0x10] = dead params slot, mov eax,[esp+0x10] reload, separate fail tail mov eax,[esp]; direct Ftoc return folds fstp/reload into x87/eax). Volatile home forces the store+reload. Same value. */
             *(volatile float *)&params =
                 obj->Wrap(*(float *)&x, *(float *)&y,

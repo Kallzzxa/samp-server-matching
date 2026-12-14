@@ -688,8 +688,8 @@ static __forceinline bool Flag00465EA0(
 // landed e in EAX + mov ecx,eax, obj 95 vs orig 93).
 // Including the thiscall in the dummy body may keep e
 // in ECX from the load through the call.
-static __forceinline void CallIf00465EA0(int id,
-                                         CElem00465EA0 *e)
+static __forceinline void __fastcall CallIf00465EA0(
+    CElem00465EA0 *e, int id) /* R86: fastcall dummy (e,id), see Wrap call site */
 {
     // B18R14: flag byte via explicit char*
     // arithmetic instead of the m_flag subscript
@@ -1023,7 +1023,7 @@ void CUnk00465EA0::Wrap(int id)
                        ecx,eax (-2). */
                     e = m_pp2[i];
                     if (e) {
-                        CallIf00465EA0(pid, e); /* R85W29: bound+flag+Helper static dummy (id,e) replacing fastcall GetFlag+Helper member pair (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no mov). Dummy register-arg arg1=id claims EAX movzx index, arg2=e claims ECX flag base+Helper this inside one body; dummy only tried pre-single-var/register-pid/for shape, never under current nested shape. */
+                        CallIf00465EA0(e, pid); /* R86: __fastcall dummy, e=ECX claimant / id=EDX claimant (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no mov). Fastcall tried on member CallIfFlag R77 and GetFlag R84, never on this static dummy with raw flag arithmetic; ECX/EDX register-arg seats should land e in ECX as flag base + Helper this, movzx index in EAX, deleting mov ecx,eax (-2). */ /* R85W29: bound+flag+Helper static dummy (id,e) replacing fastcall GetFlag+Helper member pair (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp2[i] overwriting dead ECX m_pp test, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no mov). Dummy register-arg arg1=id claims EAX movzx index, arg2=e claims ECX flag base+Helper this inside one body; dummy only tried pre-single-var/register-pid/for shape, never under current nested shape. */
                             /* B20R53: idx full-width unsigned
                                int (obj 95 vs orig 93, excess
                                mov ecx,eax, e2=EAX; orig ecx=
@@ -1907,7 +1907,7 @@ void __stdcall Func00463F80(int id)
                    word; Helper still receives full pid.
                    Refuted if obj stays 95 or cmp widens. */
                 unsigned int fidx = (unsigned short)pid;
-                void *e = *(void **)((char *)pool + (unsigned short)i * 4 + 0x25d84); /* R80 */
+                void *e = pool->m_pp2[(unsigned short)i]; /* R86: subscript m_pp2 load (raw-offset R80) under register-pid/for/fidx/split-Flag shape; orig eax=[edi+eax*4+0x25d84] overwriting dead index, movzx ecx,bx, dl flag, push ebx, mov ecx,eax -- subscript is the twin 0x463ff0 load form, raw arithmetic seats e=ECX */
                 /* R75W25: bound+flag+call via existing
                    Call00463F80(int e,int id,int id2)
                    register-arg dummy under current

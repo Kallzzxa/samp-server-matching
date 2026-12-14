@@ -44,6 +44,28 @@ struct CNet00471C40 {
     void Helper(int v, const char *str);
 };
 
+/* R86: aggregate by-value amx parameter (top-level const
+   params R85 rejected, obj 128 vs orig 130; len still
+   coalesces into the dead scalar amx slot [ebp+8],
+   dropping orig push ecx len slot at +0x3, lea
+   eax,[ebp-4] for &len, mov eax,[ebp-4] reload and the
+   lea esp,[ebp-0x10]/mov esp,ebp epilogue).  Every prior
+   dose changed the len local (plain/volatile/array/ctor/
+   functor/derived/block-scope/align/register) or the
+   scalar amx home (volatile/const); none changed the
+   amx home's kind.  A 4-byte POD struct by value keeps
+   the identical stack layout (amx.p load mov edx,[ebp+8],
+   params [ebp+0xc], lea eax,[ebp+0xc]) but makes
+   [ebp+8] an aggregate parameter home (cf. regr16
+   B19R10 aggregate-home seating), which len should not
+   coalesce into, forcing its own [ebp-4] slot via
+   push ecx.  Rejected top-level consts dropped.
+   Mangling QAXPAH -> USAmx00471C40@@PAH, units.csv row
+   must update in the same commit.  Twin untouched. */
+struct SAmx00471C40 {
+    void *p;
+};
+
 // B19R3: volatile amx parameter.  R2 TU-split was
 // inert (obj 132 vs orig 130, entry loads params->eax /
 // params[2]->edx first, mov ebx,eax extra).  Orig entry:
@@ -112,7 +134,7 @@ struct CNet00471C40 {
    while &params still encodes lea eax,[ebp+0xc] and the
    phys reloads mov ecx/edx,[ebp+0xc], ebx=p for [ebx+4]/[ebx+8].
    Top-level const drops from mangling, no units.csv change. */
-int Func00471C40(void * const amx, int * const params)
+int Func00471C40(SAmx00471C40 amx, int *params)
 {
     // B18: direct amx/params, str declared before len
     // (matched 0x00473d50 shape; orig push ecx len slot,
@@ -438,7 +460,7 @@ int Func00471C40(void * const amx, int * const params)
        dead amx; here cptr local let len pack into [ebp+8]).
        Orig lea eax,[ebp+0xc], mov ecx/edx,[ebp+0xc]; p copy
        keeps tail [ebx+4].  cptr decl above now unreferenced. */
-    Helper00403100(amx, p[2], (int *)&params);
+    Helper00403100(amx.p, p[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         int n = len + 1;
@@ -503,7 +525,7 @@ int Func00471C40(void * const amx, int * const params)
        align-len + register p + member-tail shape.  Keeping
        amx nominally live to the tail makes len's range
        overlap amx's, forcing its own [ebp-4] slot. */
-    Helper00495CC0(g_pNetGame, p[1], amx ? str : str);
+    Helper00495CC0(g_pNetGame, p[1], amx.p ? str : str);
     /* B20R14: amx liveness extended to the return
        expression (obj 129 vs orig 130 with the SLen
        aggregate inert: len still shares the dead amx

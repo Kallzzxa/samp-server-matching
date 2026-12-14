@@ -43,7 +43,7 @@ struct CByte421 {
 
 // filter-script side callbacks (netgame m_0)
 struct CSub421A {
-    int Method0046E120(int id, int a, int b);
+    int Method0046E120(int id, unsigned short a, unsigned char b);
     int Method0046E390(int id);
     int Method0046E410(int id);
     int Method0046E470(int id);
@@ -53,7 +53,7 @@ struct CSub421A {
 
 // gamemode side callbacks (netgame m_4)
 struct CSub421B {
-    int Method0046B480(int id, int a, int b);
+    int Method0046B480(int id, unsigned short a, unsigned char b);
     int Method0046B670(int id);
     int Method0046B6E0(int id);
     int Method0046B750(int id);
@@ -313,7 +313,7 @@ void CUnk004851D0::Wrap()
     pickPool = net->m_10;
     objPool = net->m_20;
     gangPool = net->m_28;
-    int vw = playerPool->GetVW(m_2d53);
+    register int vw = playerPool->GetVW(m_2d53); /* R86: register vw (orig vw home slot esp+0xc, cmp [slot],reg in veh/player/pickup/gang loops but mov ebp,[slot] at object-loop entry 0x485450 and cmp ebp,[info+0x19] -- a spilled register claimant promoted where ebp is free, as register pickHighest/gangHighest in this function; plain vw never had register priority). */
     float thr = g421_f004EBCFC * g421_f004EBCFC;
     if (!vehPool || !playerPool || !objPool || !pickPool)
         return;
@@ -921,7 +921,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        size stays 282. Refute: hoist/order swap or size
        leaves 282. */
     (*(CNet421 * volatile *)&g421_004FC438)->m_4
-        ->Method0046B480(U16_421(m_2d53), aa, bbw); /* B20R82: U16_421 id + volatile-global receiver combined (orig movzx edx,[m_2d53]; mov eax,[g]; mov ecx,[eax+4]; U16 id alone B20R74 and volatile global alone R81 each left id in eax/chain in ecx -- parameter-home widening plus volatile eax claimant together should seat edx=id beside eax=[g]; same value/order). */ /* R81: volatile read of the global pointer itself, not m_4 (orig movzx edx,[m_2d53]; mov eax,[0x4fc438]; mov ecx,[eax+4]; movzx edi,bl -- global seated in eax beside edx=id; bare chain R79 and volatile m_4 B20R80 both left id in eax with global merged into ecx, +1 there; a volatile global load is a distinct claimant that should seat eax=[g] and demote id widening to edx; same pointer/args/order). */
+        ->Method0046B480(m_2d53, aa, bb); /* R86: typed callback params (orig movzx edx,[m_2d53] beside mov eax,[g]/mov ecx,[eax+4], movzx edi,bl, push edi/ebp/edx -- a ushort, b uchar, id int-from-ushort parameter-home conversions; U16_421 return claimant seats id in eax and bbw is a named widening claimant, both removed). */ /* B20R82: U16_421 id + volatile-global receiver combined (orig movzx edx,[m_2d53]; mov eax,[g]; mov ecx,[eax+4]; U16 id alone B20R74 and volatile global alone R81 each left id in eax/chain in ecx -- parameter-home widening plus volatile eax claimant together should seat edx=id beside eax=[g]; same value/order). */ /* R81: volatile read of the global pointer itself, not m_4 (orig movzx edx,[m_2d53]; mov eax,[0x4fc438]; mov ecx,[eax+4]; movzx edi,bl -- global seated in eax beside edx=id; bare chain R79 and volatile m_4 B20R80 both left id in eax with global merged into ecx, +1 there; a volatile global load is a distinct claimant that should seat eax=[g] and demote id widening to edx; same pointer/args/order). */
     // B19R3: p0 local declared after the first call
     // (orig mov eax,[g]; mov ecx,[eax]; test ecx;
     // call with ecx; direct member test+call
@@ -936,7 +936,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        should drop the extra byte; same null check/call). */
     if (CSub421A *p0 = *(CSub421A * volatile *)&g421_004FC438->m_0) {
         /* B20R56: m_2d53 passed directly to second callback, no id2 local (orig mov eax,[g]; mov ecx,[eax]; test ecx; jz; movzx edx,word [esi+0x2d53]; push edi/ebp/edx; call -- the id reload is a bare movzx into caller-saved edx with no named claimant; obj 283 vs orig 282 +1, plain id B20R55 and fr.c B20R54 inert, register id2 predates plain-id frame and is the remaining extra claimant candidate; same value/order). */
-        p0->Method0046E120(m_2d53, aa, bbw);
+        p0->Method0046E120(m_2d53, aa, bb);
     }
     }
     // Batch 17 R5: standalone ushort write slot assigned
@@ -1702,7 +1702,7 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
            R76/R77 fused non-compound and R78 separate
            assign-then-compare both reload; fused+compound
            last tried B19R6 pre-unconditional-stores). */
-        double angle = atan2(-local.m_10, local.m_14) *
+        register double angle = atan2(-local.m_10, local.m_14) * /* R86: register double angle (orig fpatan/fmul mem/fcom before fst m_2d21, inline fcom on st0, fadd/fsub mem fstp, no fld reload; every plain-local form materialises d9 fst/fld round-trip ahead of fcom +2 -- register hint untried on angle itself, asks x87-stack home so volatile fused fst sinks below fcom). */
                        g422_004BB33C; /* R81: double angle, member assignment fused into first compare, compound member branches (orig fmul mem; fcom 0 before fst m_2d21; jp inline fcom 360 on st0; fadd/fsub mem fstp m_2d21, else fstp st0 -- unconditional fst then compound overwrite, no fld reload; R80 double angle with three-branch non-compound assigns and R79 fused+compound without the double local both reload/round-trip; double local needs no rounding store so fused assign can fst below fcom and compound branches fadd/fsub mem on st0). */
         if ((*(volatile float *)&m_2d21 = (float)angle) < g422_004B2700) /* R83: volatile fused m_2d21 store (orig fcom const before fst m_2d21, jp inline fcom on same st0, fadd/fsub mem fstp, else fstp st0, no fld reload; R82 plain fused store + angle branches still reloads/round-trips -- a volatile store is a distinct sequenced claimant the scheduler must emit as fst from st0 while the compare value stays in st0, sinking fst below fcom as orig; volatile store-then-compare B17R9 predated double-angle/angle-branch frame, volatile fused form untried). */ /* R82: fused fst, angle-based branches (orig fcom before fst m_2d21, jp inline fcom on same st0, fadd/fsub mem on unrounded product, fstp; R81/R75 compound member branches + member second compare reload the rounded float, +2) */
             m_2d21 += g422_004BB338; /* R85: compound member branches under volatile fused store (orig fcom const before fst m_2d21, jp inline fcom on same st0, fadd/fsub mem fstp m_2d21, else fstp st0, no fld reload; R84 was Convert store-order, non-compound angle-assign branches reload/round-trip -- compound +=/-= on the just-stored member lets VC7.1 keep angle in st0 and emit fadd/fsub mem+fstp exactly as orig; same values) */
@@ -2157,7 +2157,7 @@ void CUnk00487550::Wrap422(CPass422 *src)
             // past the second fstp, same size).
             m_2d09 = (float)b4; // B20R1: see loads above
             Set422_00484290((m_2d0d = (float)b5,
-                             masked.b & ~0xc0));
+                             masked.i & ~0xc0)); /* R86: masked int view at Set (orig xor eax,eax/mov al,[m_3] then and eax,0xffffff3f/push eax; byte-view read lets VC narrow mask to and eax,0x3f wrong imm32 -- int view of zeroed union forces full-width and, same value). */
         }
         // Batch 18 R9: s6 loaded before s8 (orig ax=[m_8]
         // and dx=[m_6] both live across the m_2d55/m_3021
@@ -2410,13 +2410,13 @@ void CUnk00487A50::Wrap422(volatile float a)
        still 372 or a reload mov ecx,[esi+0x30cf] appears). */
     if (m_30cf != (CSub422 *)zero)
         m_30cf->Method422_004884A0(*(float *)&a); /* B20R56: bit-copy arg straight from parameter slot, ar alias dead (orig mov ecx,[esi+0x30cf]; xor ebx,ebx; cmp ecx,ebx; fstp [m_30a8]; jz; mov eax,dword [a slot]; push eax; call 0x4884a0 -- a is reloaded as a dword into caller-saved eax, no reference claimant; obj 372 vs orig 370 +2, f95 local B20R55 and unsigned bits B20R54 inert, ar reference predates both and its address claimant is the extra-pair candidate; same bits passed). */
-    if (m_2f95 != (unsigned char)zero && m_2f95 != 9) { /* R81: no f95 local (orig mov al,[esi+0x2f95]; cmp al,bl; je; cmp al,9 -- CSE of the two member reads with no intervening call gives the single al load; named f95 from B20R55 is a remaining claimant in the +2 extra push/pop frame after ar/sub/bits removal) */
+    if (m_2f95 == (unsigned char)zero || m_2f95 == 9) return; /* R86: guard form nested && blocks to early returns (orig all four guard exits jump straight to epilogue 0x487ba9, bs ctor only after every guard; nested-scope claimant candidate for extra push/pop 372 vs 370). */ /* R81: no f95 local (orig mov al,[esi+0x2f95]; cmp al,bl; je; cmp al,9 -- CSE of the two member reads with no intervening call gives the single al load; named f95 from B20R55 is a remaining claimant in the +2 extra push/pop frame after ar/sub/bits removal) */
         if (m_2d55 != zero) {
             Method422_004868A0();
             m_2d55 = zero;
         }
-        if (m_30a7 != (unsigned char)zero &&
-            m_30a8 - g422_004FC414 >= g422_004BEF84) {
+        if (m_30a7 == (unsigned char)zero ||
+            !(m_30a8 - g422_004FC414 >= g422_004BEF84)) return;
             if (m_30a8 >= g422_004BEF80)
                 m_30a8 -= g422_004BEF80;
             // Round 4: global assignment inside the conversion
@@ -2665,8 +2665,6 @@ void CUnk00487A50::Wrap422(volatile float a)
             y[0] = (unsigned char)zero;
             bs.Write422((char *)y, 8, 1);
             g422_004FC438->Send422(g422_004BEF64, &bs, m_2d53, 2);
-        }
-    }
 }
 
 // ---- 0x00487ce0 ----
@@ -3252,7 +3250,7 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        refute: 463/467+ or z58 seated in eax). */
     memset(&m_4c, 0, 12);
     memset(m_b7, 0, 0x17); /* R84W79: m_b7 memset written between m_4c and m_58, duplicate below removed (orig xor edx,edx BEFORE xor eax,eax at +0xac, lea ecx,[m_4c] eax stores, xor ecx,ecx, lea eax,[m_58] edx stores, lea edx,[m_b7] ecx stores; R83 whole-struct m_3c copy and R82 z58-between still seat eax zero first, only natural and m_58-first memset orders tried -- m_b7 second gives three zero claimants in new birth order while scheduler reorders disjoint stores to orig sequence, letting m_58 edx zero hoist ahead of m_4c eax zero; same stores/values. Confirm: 465 xor edx first, stores m_4c/m_58/m_b7; refute: written store order or xor eax first) */
-    register unsigned int z58 = 0; /* R85W79: unsigned-int z58 (orig xor edx,edx BEFORE xor eax,eax at +0xac, lea ecx,[m_4c] eax stores, xor ecx,ecx, lea eax,[m_58] edx stores, lea edx,[m_b7] ecx stores; R84 m_b7-between-memsets store-order and every prior z58 dose used signed int z58 seating eax zero first -- unsigned is the untried front-end type for the m_58 zero claimant, its conversion to the memset int argument makes a distinct claimant whose edx materialization the scheduler can hoist ahead of the m_4c eax zero while stores stay m_4c/m_58/m_b7; same 0 value. Confirm: 465 xor edx first at +0xac; refute: xor eax first inert or size off 465) */ /* R82W25: z58 declared between the m_4c and m_58 memsets (orig xor edx,edx BEFORE xor eax,eax at +0xac, lea ecx,[m_4c] eax stores, xor ecx,ecx, lea eax,[m_58] edx stores, lea edx,[m_b7] ecx stores; R81 z58-before-m_4c single-named frame still mismatched -- a z58 born after the literal m_4c memset is a fresh claimant whose zero materialization the scheduler can hoist ahead of the m_4c eax zero, while the m_4c stores stay first as orig; z58-after-memset was only tried on the copy-before/manual-m_4c frame B20R72, not on the R75 copy-after + R81 single-named frame; same zero stores/order. Confirm: 465 with xor edx,edx first at +0xac; refute: xor eax first inert or size moves off 465) */
+    register unsigned short z58 = 0; /* R86: unsigned-short z58 (orig xor edx,edx m_58 zero before xor eax,eax m_4c zero, xor ecx,ecx third; signed R82/unsigned-int R85 z58 both seat eax first -- 16-bit promotion to memset int arg is untried width claimant). */ /* R85W79: unsigned-int z58 (orig xor edx,edx BEFORE xor eax,eax at +0xac, lea ecx,[m_4c] eax stores, xor ecx,ecx, lea eax,[m_58] edx stores, lea edx,[m_b7] ecx stores; R84 m_b7-between-memsets store-order and every prior z58 dose used signed int z58 seating eax zero first -- unsigned is the untried front-end type for the m_58 zero claimant, its conversion to the memset int argument makes a distinct claimant whose edx materialization the scheduler can hoist ahead of the m_4c eax zero while stores stay m_4c/m_58/m_b7; same 0 value. Confirm: 465 xor edx first at +0xac; refute: xor eax first inert or size off 465) */ /* R82W25: z58 declared between the m_4c and m_58 memsets (orig xor edx,edx BEFORE xor eax,eax at +0xac, lea ecx,[m_4c] eax stores, xor ecx,ecx, lea eax,[m_58] edx stores, lea edx,[m_b7] ecx stores; R81 z58-before-m_4c single-named frame still mismatched -- a z58 born after the literal m_4c memset is a fresh claimant whose zero materialization the scheduler can hoist ahead of the m_4c eax zero, while the m_4c stores stay first as orig; z58-after-memset was only tried on the copy-before/manual-m_4c frame B20R72, not on the R75 copy-after + R81 single-named frame; same zero stores/order. Confirm: 465 with xor edx,edx first at +0xac; refute: xor eax first inert or size moves off 465) */
     memset(&m_58, z58, 12);
     /* R75W76: m_3c copy written after the zeroings, as in sibling reset 0x489790 (orig m_86 loads eax/ecx/edx, m_3c stores, xor edx,edx BEFORE xor eax,eax at +0xac, lea ecx,[m_4c] eax stores, lea eax,[m_58] edx stores; size matched, eax/edx zero claimants swapped -- scheduler hoists vec copy ahead of zero stores but keeps m_58 zero materialization ahead of m_4c zero; same stores/values). */
     m_3c = m_86; /* R83W79: whole-struct m_3c copy on the copy-after-zeroings frame (orig eax/ecx/edx loads of m_86 all before m_3c stores, then xor edx,edx BEFORE xor eax,eax at +0xac, lea ecx,[m_4c] eax stores, lea eax,[m_58] edx stores; int-view stores + R82 z58-between-memsets still seat eax zero first -- whole-vector assignment was only tried copy-before (B18R5/B18R6 lea/edi +8); on the R75 copy-after frame a single 12-byte struct claimant hoists its eax/ecx/edx loads ahead of the zeroings as orig and changes zero-claimant scheduling so m_58 edx zero materializes first; same bits/stores. Confirm: 465 xor edx first at +0xac; refute: lea/edi copy or size off 465) */
@@ -3576,9 +3574,9 @@ void CUnk00489790::Wrap()
        literal -1 used dword+byte must take ebx/bl, literal
        0 dword+cmp takes edi) */
     /* B20R53: negb already -1 from declaration, no reassign here (orig or ebx,-1 materializes after vec loads; scheduler sinks the init). */ /* B20R50: negb/c6/ca before struct vec copies, orig store order (orig mov ecx,[m_86.y]/eax,[m_86.x]/edx,[m_86.z] loads, or ebx,-1, xor edi,edi, mov [m_c6],ebx, mov [m_ca],ebx, then m_3c/m_0 stores x/y/z from eax/ecx/edx, imm0 byte zeros, ef stores from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped -- six direct int member stores B20R43-B20R49 let zero claim ebx/bl; whole-struct assignment m_3c=m_86/m_0=m_86 is the untried copy shape, one 12-byte claimant loaded once into eax/ecx/edx with negb materialized between loads and stores as orig, seating negb ebx/bl and zero edi, restoring 3 bytes; same bits). */
-    register short negb = -1; /* R85W79: short negb (orig push ebx first, or ebx,-1, xor edi,edi, c6/ca from ebx, imm0 byte zeros, sixteen ef stores from bl, cmp ecx,edi; obj 378 vs orig 381 neg/zero flipped through int/long/uchar/signed-char/union negb and R84 separate derived-zero stores -- short is the one untried width, a 16-bit claimant sign-extending to dword -1 for c6/ca and truncating to 0xff for ef whose bx/bl home can seat it in ebx, pushing zero to edi and restoring 3 bytes; same -1/0xff values. Confirm: 381 ef from bl cmp ecx,edi; refute: 378 flipped inert or movsx traffic at c6/ca) */ /* R82W36: late-born negb (see entry note) */
-    m_c6 = negb; /* R83W79: separate c6/ca stores on late signed-char negb + derived-zero frame (orig or ebx,-1, xor edi,edi, c6/ca from ebx, ef from bl, cmp ecx,edi; obj 378 vs 381 neg/zero flipped -- R75 chained c6/ca collapses negb dword uses to one claimant use while derived zero aa/ae+tail cmps outweights it for ebx/bl; separate stores restore negb use weight, combo with R82 late-born signed char + R81 negb+1 zero untried, pre-R75 separate form had ffb/early negb; same -1 values. Confirm: 381 ef from bl cmp ecx,edi; refute: 378 flipped inert) */
-    m_ca = negb; /* R75W77: chained -1 assignment (orig or ebx,-1 once, c6/ca both from ebx, ef byte stores from bl, zero in edi with imm0 byte zeros/cmp ecx,edi; obj 378 vs orig 381 neg/zero flipped -- separate stores split -1 into per-store claimants letting zero take ebx/bl; one chained value claimant for c6/ca plus chained ef below weights -1 as the byte-addressable callee-saved claimant) */
+    register unsigned short negb = 0xffff; /* R86: unsigned-short negb, (short) casts at dword uses (orig or ebx,-1, xor edi,edi, c6/ca from ebx, imm0 byte zeros, ef from bl, cmp ecx,edi; signed short R85 and int/long/uchar/signed-char/union all flipped 378 vs 381 -- unsigned short untried width, sign-extension casts force full-dword -1 claimant into ebx/bl, zero to edi). */ /* R85W79: short negb (orig push ebx first, or ebx,-1, xor edi,edi, c6/ca from ebx, imm0 byte zeros, sixteen ef stores from bl, cmp ecx,edi; obj 378 vs orig 381 neg/zero flipped through int/long/uchar/signed-char/union negb and R84 separate derived-zero stores -- short is the one untried width, a 16-bit claimant sign-extending to dword -1 for c6/ca and truncating to 0xff for ef whose bx/bl home can seat it in ebx, pushing zero to edi and restoring 3 bytes; same -1/0xff values. Confirm: 381 ef from bl cmp ecx,edi; refute: 378 flipped inert or movsx traffic at c6/ca) */ /* R82W36: late-born negb (see entry note) */
+    m_c6 = (short)negb; /* R83W79: separate c6/ca stores on late signed-char negb + derived-zero frame (orig or ebx,-1, xor edi,edi, c6/ca from ebx, ef from bl, cmp ecx,edi; obj 378 vs 381 neg/zero flipped -- R75 chained c6/ca collapses negb dword uses to one claimant use while derived zero aa/ae+tail cmps outweights it for ebx/bl; separate stores restore negb use weight, combo with R82 late-born signed char + R81 negb+1 zero untried, pre-R75 separate form had ffb/early negb; same -1 values. Confirm: 381 ef from bl cmp ecx,edi; refute: 378 flipped inert) */
+    m_ca = (short)negb; /* R75W77: chained -1 assignment (orig or ebx,-1 once, c6/ca both from ebx, ef byte stores from bl, zero in edi with imm0 byte zeros/cmp ecx,edi; obj 378 vs orig 381 neg/zero flipped -- separate stores split -1 into per-store claimants letting zero take ebx/bl; one chained value claimant for c6/ca plus chained ef below weights -1 as the byte-addressable callee-saved claimant) */
     /* B20R51: direct dword member stores written y/x/z after c6/ca (orig mov ecx,[m_86.y]; mov eax,[m_86.x]; mov edx,[m_86.z]; or ebx,-1; xor edi,edi; c6/ca from ebx; m_3c/m_0 stores x/y/z from eax/ecx/edx; obj 388 vs orig 381 +7, whole-struct copies B20R50 overshot from 378 -- struct assignment claimant cost 10; direct int-view stores in orig load order y/x/z, placed after negb/c6/ca as orig store order, should load once into ecx/eax/edx and seat negb ebx/bl, zero edi; same bits). */
     *(int *)&m_3c.y = *(int *)&m_86.y;
     *(int *)&m_3c.x = *(int *)&m_86.x;
@@ -3598,8 +3596,8 @@ void CUnk00489790::Wrap()
        ebx/bl; scoping zero to aa/ae only leaves negb the
        sole callee-saved byte claimant across the calls,
        seating ebx/bl and restoring 3 bytes) */
-    m_aa = negb + 1; /* R84W79: separate aa/ae derived-zero stores (orig or ebx,-1, xor edi,edi, aa/ae from edi, imm0 byte zeros, ef from bl, cmp ecx,edi; obj 378 vs 381 neg/zero flipped -- R83 separate c6/ca on late signed-char negb still flipped, and chained aa/ae collapses the derived zero to one negb use while tail cmps weight zero for ebx/bl; two separate negb+1 stores restore negb use weight at a second site, CSE still materializes one edi zero, seating negb ebx/bl; same 0 values. Confirm: 381 ef from bl cmp ecx,edi; refute: 378 flipped inert) */
-    m_ae = negb + 1; /* R81: aa/ae zero derived from negb (orig or ebx,-1, xor edi,edi, aa/ae from edi, imm0 byte zeros, ef from bl, cmp ecx,edi; obj 378 vs 381 neg/zero flipped -- independent literal/memset zero claimant outweights negb for ebx/bl; deriving the dword zero from negb removes the rival claimant, negb must take ebx/bl for ef and zero materializes in edi; same 0 values) */
+    m_aa = (short)negb + 1; /* R84W79: separate aa/ae derived-zero stores (orig or ebx,-1, xor edi,edi, aa/ae from edi, imm0 byte zeros, ef from bl, cmp ecx,edi; obj 378 vs 381 neg/zero flipped -- R83 separate c6/ca on late signed-char negb still flipped, and chained aa/ae collapses the derived zero to one negb use while tail cmps weight zero for ebx/bl; two separate negb+1 stores restore negb use weight at a second site, CSE still materializes one edi zero, seating negb ebx/bl; same 0 values. Confirm: 381 ef from bl cmp ecx,edi; refute: 378 flipped inert) */
+    m_ae = (short)negb + 1; /* R81: aa/ae zero derived from negb (orig or ebx,-1, xor edi,edi, aa/ae from edi, imm0 byte zeros, ef from bl, cmp ecx,edi; obj 378 vs 381 neg/zero flipped -- independent literal/memset zero claimant outweights negb for ebx/bl; deriving the dword zero from negb removes the rival claimant, negb must take ebx/bl for ef and zero materializes in edi; same 0 values) */
     // Batch 18 R4: byte zeros and pool compares through
     // the register zero (orig xor edi,edi with imm0 byte
     // stores -- no dil -- and cmp ecx,edi at both pool
@@ -4023,8 +4021,9 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
         CSubA423 &p0 = *g423_004FC438->m_0; /* R79: p0 reference alias, symmetric to R78 p4 (orig mov eax,[g]; mov ecx,[eax+4]; push ebx; mov ebx,[eax]; test ebx; test ecx; ebx=p0 held across call1, edi only movzx tov16 inside branch -- named pointer p0 is the remaining extra-claimant candidate for the surplus push/pop pair; reference alias is address-only, &p0 test = test ebx, p0 seats ebx shrink-wrapped. Confirm: size drops 2 to 382, single a1 load, test ebx/test ecx; refute: unchanged/grows or g->m_0 reloaded for test/call2) */
         if (&p0 && &p4) {
             register int id16 = m_64; /* R84W80: register int id16 inside the p0/p4 test (orig test ebx; jz; test ecx; jz; movzx edx,word [esi+0x64]; push edi; movzx edi,bp; push edi; push edx -- id materializes directly as a zero-extended dword in edx, never a ushort slot; R83 plain ushort id16 in this scope can still take a word slot and reload/widen for the int callback arg. Register-int declaration-init should emit the single movzx edx,[m_64] after both tests and push edx, same value/args, second callback still fresh movzx eax,[m_64]. Confirm: movzx edx after second jz, no id16 slot traffic, size toward 382; refute: unchanged/grows or id16 seats a callee-saved reg) */
-            p4.Method423_0046C640(id16, tov.s);
-            p0.Method423_0046F150(m_64, tov.s);
+            register int tov16 = tov.s; /* R86: named tov16 claimant (orig movzx edx,[m_64]; push edi; movzx edi,bp; push edi at both callbacks, pop edi, ebp full-width kept for send -- tov.s anonymous union reads give no claimant to seat edi/shrink-wrap push inside branch; register int born after id16 mirrors edx-then-edi order). */
+            p4.Method423_0046C640(id16, tov16);
+            p0.Method423_0046F150(m_64, tov16);
         }
     }
     union { int i; unsigned short s; } sv; sv.i = 0; sv.s = m_64; /* B20R73: send id through zeroed int/ushort union sv (orig xor ecx,ecx; mov cx,[m_64]; push 2; push ebp; lea edx,[bs]; push ecx at send, while both callbacks use movzx -- obj 380 vs orig 382 -2, plain m_64 arg widens via movzx ecx, 2 bytes short of orig xor/mov16; zeroing the int view then assigning the ushort view is exactly that materialization, as B20R72 wtmp in 0x485670 and B20R53 sv in 0x48a4c0, untried at this send; same value). */
@@ -4160,7 +4159,9 @@ cont423fc0:;
         // without volatile).
         CSubA423 &p0 = *g423_004FC438->m_0; /* R83W80: p0 reference alias, p4 stays pointer (orig mov eax,[g]; mov ecx,[eax]; test ecx; mov eax,[eax+4]; mov [esp+0x10],eax spill p4; jz; test eax; jz; ecx=p0 this for call1 then dead, p4 reloaded from slot for call2 -- p0 is a transient ecx address, never a named pointer claimant live to call1; twin 0x489e00 got p4/p0 aliases R78/R79 but here only p0 is transient while p4 genuinely spills, so alias p0 only. &p0 test = test ecx, same pointers/calls. Confirm: test ecx before p4 load/store, size toward 618; refute: unchanged or g->m_0 reloaded) */
         CSubB423 &p4 = *g423_004FC438->m_4; /* R84W80: p4 reference alias too (orig mov eax,[g]; mov ecx,[eax]; test ecx; mov eax,[eax+4]; mov [esp+0x10],eax; jz; test eax; jz; mov ecx,[esp+0x10] for call2 -- p4 is purely an address spilled to its slot and reloaded as this, never a named pointer claimant; R83 aliased only transient p0 leaving named p4 pointer as remaining claimant. Reference alias is address-only, &p4 test = test eax. Same pointers/tests/calls. Confirm: spill/test/reload shape, size toward 618; refute: unchanged or extra g reload) */
-        if (!&p0 || !&p4)
+        if (!&p0) /* R86: null tests as two separate ifs (orig test ecx,ecx; mov eax,[eax+4]; mov [esp+0x10],eax; jz fail; test eax,eax; jz fail -- two jz-to-fail with p4 load/spill before first branch; combined || lets VC share/invert second test). */
+            return 0;
+        if (!&p4)
             return 0;
         // B19R10: register modelv (orig ebp=movzx
         // dx pushed at both callbacks; plain
@@ -4678,7 +4679,7 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
         union { int i; unsigned short s; } sv; /* B20R53: send id through zeroed int/ushort union (orig xor edx,edx; mov dx,[m_64]; push edx at send, while callbacks use movzx; obj 377 vs orig 379 -2, volatile second B20R51 moved 373->377 -- plain m_64 arg emits movzx edx,word [m_64], 2 bytes short of orig xor/mov16; union i=0 then s=m_64 is exactly that zero-extend shape; same value). */
         sv.i = 0;
         sv.s = m_64;
-        g_004FC438_424->Wrap424(0x4bef6c, &bs, sv.s, idv.i, 2);
+        g_004FC438_424->Wrap424(0x4bef6c, &bs, sv.i, idv.i, 2); /* R86: full-width sv.i at send (orig xor edx,edx; mov dx,[m_64]; push edx -- union read back as dword; sv.s to ushort param lets VC fold union into movzx edx,word [m_64] 2 short; twins 0x489e00/0x489fc0 pass sv.i). */
     }
 }
 

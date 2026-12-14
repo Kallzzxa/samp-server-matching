@@ -283,7 +283,7 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
         // ecx=cells/edx=*cells/xor eax, esi=cells copy only
         // inside the loop; p-first seated p in esi at entry,
         // obj +12 frame sub 78 vs orig 7c).
-        if (*cells) { /* B20R22: i born inside the *cells
+        if (* *(int *volatile *)&cells) { /* R86: volatile-cast cells read at no-params guard (R83 cast only at format entry; decl/slot/count/state/i/p/switch/chInt/addr axes rejected, obj 328 vs orig 333 last recorded). Orig no-params arm loads ecx=cells from arg slot [esp+0x90], cells never callee-saved; forcing arg-slot load at this second site should grow toward 333. Confirm disp32 load in no-params arm; refute inert/local home. */ /* B20R22: i born inside the *cells
            guard (obj 334 vs orig 333, +1). i has always
            been zeroed before the guard, an allocator
            claimant live across the *cells test; orig
@@ -1203,9 +1203,8 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
     int maxlen = params->m_14; /* R33: maxlen hoisted before packed test and shifted in packed arm (orig mov ecx,[esi+14] ahead of jbe, shl ecx,2/lea edx,[ecx-1] packed, dec ecx unpacked; CI diff +0x92 obj and/lea form from maxlen*4-1 computed inside packed arm only, unpacked reread params->m_14). Semantics identical. */
     int endAddr; /* B20R32: packed materialisation dropped, endAddr local restored (obj 403 vs orig 386, pack reloc mismatch at +0x155). Orig never materialises a packed flag: cmp dword [src],0xffffff / mov ecx,[params+0x14] / jbe unpacked clamp, endAddr built in ecx inside each clamp arm (packed lea ecx,[m_4+eax*4-1], unpacked lea ecx,[m_4+eax*4+3]), then mov edi,ebp / call check; the packed branch re-tests cmp [edx],0xffffff later. The B20R30 int packed plus ternary endAddr added a claimant and a second test shape. Semantics identical: same clamps, same endAddr values. */
     if ((unsigned int)*src > 0xffffff) {
-        maxlen <<= 2; /* R33: shl ecx,2 as orig */
-        if ((unsigned int)count > (unsigned int)(maxlen - 1))
-            count = maxlen - 1;
+        if ((unsigned int)count > (unsigned int)(maxlen * 4 - 1)) /* R86: repeated maxlen*4-1 on hoisted local, maxlen unmutated (mutating <<=2 + maxlen-1 since R33; repeated form only pre-R33 with params re-reads). Orig shl ecx,2 / lea edx,[ecx-1] cmp / lea eax,[ecx-1] store, maxlen*4 CSEd in ecx with -1 materialised twice; repeated expression should emit twin lea. Confirm lea pair, size 386; refute dec/temp form remains. */
+            count = maxlen * 4 - 1;
         endAddr = params->m_4 +
             (int)(((unsigned int)(count + 4) >> 2) * 4) - 1;
     } else {
@@ -3248,7 +3247,7 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
         elem->m_4 = tick + timeout;
     strcpy(copy, name);
     mutex->Lock();
-    self->m_3ac.Push(elem);
+    { CVec37E *vecObj = &self->m_3ac; vecObj->Push(elem); } /* R86: named vec pointer born after Lock (tail Push form never dosed; name/timeout/i/cur/mutex/vec/elem/slot/exempt/expiry axes rejected). Orig mov ecx,[self slot] after Lock, push esi, add ecx,0x3ac, call Push; vecObj forces post-Lock self reload and add scheduling at Push setup vs fused self->m_3ac.Push materialising early. Confirm reload+add order, size 386; refute inert/extra slot. */
     mutex->Unlock();
 }
 #undef name /* B20R53: end nameReg alias */

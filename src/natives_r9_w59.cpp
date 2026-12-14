@@ -283,7 +283,16 @@ int Func0047EDF0(void *amx, register int *params)
        pushes (CI +0xa). Register net alone predates
        register params; both explicit claimants mirror
        orig edx/ecx claim order in prologue gap. */
-    CNetW59 * const net = g_004FC438;
+    /* B20R86: register const net. Asm mov edx,[esp+8]
+       params, mov ecx,[g] net BEFORE SEH pushes, mov
+       eax,[ecx+8] pool, ecx=net retained to objPool
+       load, rematerialised mov ecx,[g] at Send.
+       Register net R40 predates const claimants R84
+       and Send-through-net R85; plain const net lets
+       g load sink past SEH pushes. Register+const =
+       explicit write-once ecx claimant heading
+       net->pool chain, twin F7E0/FAC0 form. Same read. */
+    register CNetW59 * const net = g_004FC438;
     /* B20R43: pool local restored alongside R41 direct
        slot test. Asm: ecx=[g] net retained, eax=[ecx+8]
        pool, si=params[1] cmp 0x3e8, movzx edi,si,
@@ -660,7 +669,17 @@ int Func0047F7E0(void *amx, register int *params)
        below still reads g_004FC438->m_8, CSE'd to the
        same edx value (no call between). Same loads. */
     register CNetW59 * const net = g_004FC438;
-    CObjPoolW59 *objPool = net->m_14;
+    /* B20R86: register const objPool. Asm mov edx,[g]
+       net before SEH, mov ecx,[edx+0x14] objPool after
+       SEH registration, slot test off ecx, later mov
+       ecx,[edx+8] pool; net retained edx, objPool
+       write-once transient ecx used once for guard.
+       Register objPool alone R35 / plain under
+       register-const net R84 / pool-via-net R85 still
+       swap seats or sink g load; register+const pins
+       second claimant in orig order edx net, ecx
+       objPool. Same guard/checks. */
+    register CObjPoolW59 * const objPool = net->m_14;
     // B20R12: named ushort id locals (prior axes were
     // float-slot declaration order and int bit-cast
     // hoists; obj still +2).  Repeated inline casts of
@@ -1145,8 +1164,17 @@ int Func0047F7E0(void *amx, register int *params)
 // 0x0047f9d0 (SetPlayerWantedLevel): player object slot
 // directly (no connected/pool check), level byte stored
 // at m_301f and written as 8 bits.
-int Func0047F9D0(void *amx, register int *params)
+int Func0047F9D0(void *amx, register int * const params)
 {
+    /* B20R86: const-qualified register params. Asm
+       esi=params retained unmodified, [esi+4]/[esi+8]
+       reloads guard/cl store/al Write8/dx Send id.
+       Register params R41 predates typed lvalues
+       R77/R78/R84 and register condition-player R85;
+       const params never tried here. Write-once pins
+       esi claim ahead of pool/player/bs claimants,
+       freeing al/ecx Write8 seating. Same values.
+       Top-level const/register unmangled. */
     /* B20R41: register hint on params. Asm: esi=params
        retained whole function ([esi+4]/[esi+8] reloads
        for store, Write8 al, Send dx); Write8 seats
@@ -1741,9 +1769,24 @@ int Func0047FAC0(void *amx, register int *params)
     if (!pool) {
         goto fail;
     }
-    if (style == 4 || style == 5 || style == 6 ||
-        style == 7 || style == 15 || style == 16) {
+    /* B20R86: switch dispatch for style set. Asm six
+       cmp bl,je valid order 4,5,6,7,15,16, fallthrough
+       shared fail epilogue before valid block, bl
+       retained, no boolean materialised. || chain
+       R36 lineage/R83 fail label only guard form tried
+       for style set; switch never dosed here. Case
+       order mirrors orig cmp order; goto valid /
+       fallthrough fail layout preserved. Same checks. */
+    switch (style) {
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+    case 15:
+    case 16:
         goto valid;
+    default:
+        break;
     }
 fail:
     return 0;

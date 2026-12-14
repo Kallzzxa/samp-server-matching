@@ -1582,7 +1582,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
     // obj 137 vs 140 = missing 3-byte reload).
-    return (int)*(CByte00482F40 *volatile *)&m_c; /* B20R10 */
+    return *(volatile int *)&m_c; /* R86: volatile-int-deref return, same form as R82 pair-id assign (orig mov eax,[edi+0xc] reload after Helper call, then pops/add esp/ret 0x10; B20R10 volatile-pointer-deref+cast predates plain m_c R34 and the R81/R82 volatile set -- return site is the one m_c read not yet in volatile-int form, a fresh claimant for reload-vs-epilogue scheduling. Confirm: first diff moves / match at 140; refute: inert) */
 }
 
 // 0x00492e40
@@ -2388,7 +2388,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R78: register d
     result = 0;
     best = 0xffff;
     i = 0;
-    register CItem00453A50 *item = &obj->m_items[0]; /* R85: address-of-element form (orig lea ecx,[eax+0x74c] item in ECX, w in DX cmp dx,0xffff 5-byte + 7-byte pad, obj 102 vs 103 through R84 call-split/register/volatile/type doses; array-decay init may claim EAX first seating a/dx=b preload, explicit &items[0] address computation recolors ECX claim) */ /* B20R74: register item (orig lea ecx,[eax+0x74c] item in ECX through loop, w in DX cmp dx,0xffff 5-byte; plain item + R73 b-reuse still short/mismatched -- register claim on the ECX induction pointer recolors w off AX). Same value/order. */
+    register char *item = (char *)&obj->m_items[0]; /* R86: byte-pointer walk (orig lea ecx,[eax+0x74c]/mov dx,[ecx]/cmp dx,0xffff 5-byte/mov ebx,[ecx+4]/add ecx,8 behind 7-byte pad; struct-ptr item through R74 register/R85 &items[0] still obj 102 vs 103, w in AX cmp ax 4-byte. Char* induction + explicit offset loads is the untried type axis: no struct-scaling claimant, item seats ECX and w DX as orig, restoring cmp byte + pad. Semantics identical, item stride 8, m_w0@0, m_4@4. Mangling HG unchanged.) */ /* R85: address-of-element form (orig lea ecx,[eax+0x74c] item in ECX, w in DX cmp dx,0xffff 5-byte + 7-byte pad, obj 102 vs 103 through R84 call-split/register/volatile/type doses; array-decay init may claim EAX first seating a/dx=b preload, explicit &items[0] address computation recolors ECX claim) */ /* B20R74: register item (orig lea ecx,[eax+0x74c] item in ECX through loop, w in DX cmp dx,0xffff 5-byte; plain item + R73 b-reuse still short/mismatched -- register claim on the ECX induction pointer recolors w off AX). Same value/order. */
     /* B20R32: explicit do-while. Orig has no loop-entry
        test: body runs, then inc edi (i) BEFORE add
        ecx,8 (item), cmp edi,5/jl at the bottom. The
@@ -2408,16 +2408,16 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R78: register d
        volatile w forms all kept a separate w local).
        Semantics identical: b is dead after the id store. */
     do {
-        b = item->m_w0; /* R81: loop w reuses ushort param b again, now with register-a/plain-b/plain-i set (b-reuse R73-R76 ran with register i and register b; a-reuse R77+plain i R80 still 102). Orig edx=a first, dx=b late for id.m_w4, then loop mov dx,[ecx]/cmp dx,0xffff 5-byte/movzx edx,dx: a and b/w share EDX sequentially, b's ushort type gives the 5-byte cmp naturally without the R79 cast on int a (cmp ax 4-byte). */
+        b = *(unsigned short *)item; /* R81: loop w reuses ushort param b again, now with register-a/plain-b/plain-i set (b-reuse R73-R76 ran with register i and register b; a-reuse R77+plain i R80 still 102). Orig edx=a first, dx=b late for id.m_w4, then loop mov dx,[ecx]/cmp dx,0xffff 5-byte/movzx edx,dx: a and b/w share EDX sequentially, b's ushort type gives the 5-byte cmp naturally without the R79 cast on int a (cmp ax 4-byte). */
         if (b == 0xffff) {
             break;
         }
         if ((int)b < best) {
-            result = item->m_4;
+            result = *(void **)(item + 4);
             best = b;
         }
         i++;
-        item++;
+        item += 8;
     } while (i < 5);
     return result;
 }

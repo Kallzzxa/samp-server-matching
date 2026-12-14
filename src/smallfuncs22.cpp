@@ -14,8 +14,8 @@
 #pragma intrinsic(memset)
 #pragma intrinsic(strlen)
 #pragma intrinsic(memcmp)
-extern "C" void _ReadWriteBarrier(void); /* R79: shared barrier decl, doses below */
-#pragma intrinsic(_ReadWriteBarrier)
+extern "C" void _ReadBarrier(void); /* R86: read-only barrier for 0x487730 below */
+#pragma intrinsic(_ReadBarrier)
 
 void *operator new(unsigned int size);
 // Batch 18 R9: operator delete is throw() (orig 481510 keeps
@@ -1764,7 +1764,7 @@ void CUnk00487730::Wrap()
            pair on the decl y/z/x + comma-load base. */
         /* R81: outer R79 barrier dropped, inner R80 barrier kept (orig push 0/mov ecx,esi for Method00484290 hoists between the z pair and the x/y stores; a compiler barrier between the pairs blocks that stack-write arg setup from hoisting across it, pinning push 0 after the x/y stores. Inner barrier still pins z load first; chained z pair still contiguous. Outer-barrier removal on the R80 inner-barrier base is untried). */
         z = m_2ff3.m_8; /* R82: standalone barrier below */
-        _ReadWriteBarrier();
+        _ReadBarrier(); /* R86: read-only barrier (orig loads z/x/y into ECX/EDX/EAX in order, z pair, push 0/mov ecx,esi, x/y stores; RW barrier R79-R85 + optimize-x R84 + source-grouped R85 still rotated at exact 166). Pinning only reads keeps z-load-first while freeing writes to seat push 0/mov ecx,esi between pairs as orig. */
         x = m_2ff3.m_0, y = m_2ff3.m_4;
         m_2cfd.m_8 = m_84.m_8 = z;
         /* R83: Method00484290(0) sequenced here, between the z pair
@@ -2084,7 +2084,8 @@ struct CUnk00483AA0 {
    as pid occupying ecx forces that mov after push ecx.
    Mangling unchanged (?Wrap@@QAEXHE). */
 /* R84: Pentium Pro scheduling for this Wrap only (orig push pid/mov ecx,this/push id at both notify sites +0x94/+0xd1; obj pushes id/uid ahead of mov ecx, exact 224, through every pid/helper/comma/assignment/register/barrier-arg form and R83 local callee). Optimize x is the untried scheduling-model axis; restored after Wrap below so TU-mates unchanged. */
-#pragma optimize("x", on)
+/* R86: size-favor scheduling for this Wrap only (orig push pid/mov ecx,this/push id at both notify sites +0x94/+0xd1; obj pushes id/uid ahead of mov ecx, exact 224, optimize-x R84 inert and barrier-arg drop R85 did not reseat). Optimize s is the untried cost-model axis (/O2 default is t); restored after Wrap below so TU-mates unchanged. */
+#pragma optimize("s", on)
 void CUnk00483AA0::Wrap(register int id, unsigned char flag)
 {
     // Round 9: pool/subA as references (orig mov ecx,ebp /
@@ -4543,6 +4544,8 @@ CUnk00487E90::AddAt00487E90(
     /* B20R37: no return value, Wrap returns id. */
 }
 
+/* R86: Pentium Pro scheduling for this Wrap only (orig push ebx/esi only, ebp/edi shrink-wrapped past scan/early return, h/f/g loads interleaved with tail stores; obj 209 vs orig 208, ebp at +0x1, every claimant/branch/helper axis inert). Optimize-x scheduling model never changed for this unit; restored after Wrap below. */
+#pragma optimize("x", on)
 unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
                                   int c, int d,
                                   int e, unsigned short f,
@@ -4743,6 +4746,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
         return id;
     }
 }
+#pragma optimize("", on) /* R86: restore, see Wrap above */
 
 // 0x00488f20 (add gangzone-like slot)
 extern void Helper00468D20(const char *s);

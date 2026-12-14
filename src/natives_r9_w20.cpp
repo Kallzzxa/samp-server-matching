@@ -588,7 +588,19 @@ int Func004732A0(void *amx, int *params)
            direct member cost the reload pair back).
            Semantics identical. */
         float ang; /* R85: ang declared before frame (R84 plain-local-below-cell hybrid; decl order frame,ang never swapped in plain-local form); orig homes ang [esp+4] below cell [esp+8] with fst/fcomp/fld reload adjust and per-arm volatile cell reloads -- ang-first birth changes frame-slot claimant order so ang takes the lower home while cell stays memory-resident above it. Same values/order. */
-        Frame004732A0 frame;
+        int * volatile cell; /* R86: plain volatile cell
+           local, frame struct dropped (R75 plain
+           cell+angle overshot 233 -- plain cell cached
+           in a register across the zero checks, dropping
+           orig's per-arm reloads; R78-R85 kept volatile
+           only on the frame member). Orig reloads the
+           cell pointer from [esp+8] at BOTH stores
+           (zero arm mov edx,[esp+8], angle arm mov
+           eax,[esp+8]); a plain volatile local forces
+           those reloads while ang stays the R84/R85
+           plain local for the fst/fcomp/fld adjust.
+           Decl order ang-then-cell keeps ang in the
+           lower slot, cell above, as orig. */
         /* B20R49: explicit addr temp for the amx_GetAddr
            second argument (obj 241 vs orig 237, jae disp
            be vs c2: guard byte-exact, +4 excess in body;
@@ -643,7 +655,7 @@ int Func004732A0(void *amx, int *params)
            and for frame slots orig does not have;
            direct args leave p/amx/&cell as the only
            call-setup values. Same values/order. */
-        Helper00403100(amx, p[2], (int *)&frame.cell);
+        Helper00403100(amx, p[2], (int *)&cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps
@@ -1027,7 +1039,7 @@ int Func004732A0(void *amx, int *params)
             }
         } else {
             register int bits = *(int *)&veh->m_92; /* R81: m_92 bits in register temp before volatile cell reload; orig mov ecx,[esi+0x92] / mov edx,[esp+8] / mov [edx],ecx load order, direct store lets volatile cell load first */
-            *frame.cell = bits;
+            *cell = bits;
             return 1;
         }
         /* B20R82: register cell-pointer temp for the
@@ -1037,7 +1049,7 @@ int Func004732A0(void *amx, int *params)
            to the zero arm's bits-first R81 form; the
            bare fused assignment evaluates the RHS
            bits load before the volatile cell reload). */
-        register int *out = frame.cell;
+        register int *out = cell;
         /* R83: angle bits in own register temp after
            the cell temp (orig mov eax,[esp+8] / mov
            ecx,[esp+4] / mov [eax],ecx as three separate

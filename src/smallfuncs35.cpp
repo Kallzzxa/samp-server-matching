@@ -495,7 +495,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 // player after the bound branch (+3).
                 if (i16 < 1000 && (p = m_8)->m_24de4[ii] && // R84
                     i16 != (unsigned short)idd) { // R80
-                  register CPlayer35 *pl = p->m_25d84[ii]; /* R85: register player (orig mov eax,[ecx+edi*4+0x25d84] speculative before jnc, cmp byte [edx+eax+0x155] flag SIB with player held in eax, ebp=aa/ebx=idd/edi=ii; pl plain in every R74-R84 form, register claim only on aa/idd/i16). Claiming the eax home mirrors orig single-base SIB seating and may pin the speculative load before the id bound branch. */
+                  register int pl = (int)p->m_25d84[ii]; /* R86: int-typed player local (orig raw dword in eax, never null-tested, SIB 02; pointer-typed in every R74-R85 form, int form used in sibling 493e50 B19R9). Confirm: speculative load before jnc, cmp byte [edx+eax+0x155], obj toward 262. Refute: inert or SIB flips to 11. */ /* R85: register player (orig mov eax,[ecx+edi*4+0x25d84] speculative before jnc, cmp byte [edx+eax+0x155] flag SIB with player held in eax, ebp=aa/ebx=idd/edi=ii; pl plain in every R74-R84 form, register claim only on aa/idd/i16). Claiming the eax home mirrors orig single-base SIB seating and may pin the speculative load before the id bound branch. */
                   // B19R9: idu widened in its own statement
                   // after the pl load (orig cmp bx,1000 /
                   // mov eax,player speculative / jae /
@@ -533,7 +533,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                     // the pointer in the index, so this
                     // gives orig cmp byte [edx+eax+0x155]
                     // (SIB 02) where ptr=idd gave SIB 11.
-                    ((int)pl + 0x155)
+                    ((pl + 0x155)
                         [(unsigned char *)idu]) { // B19R9: idu
                     // R10: V58+V7 duplicated in both arms
                     // with the distance test negated (orig
@@ -941,7 +941,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     if (state != 1) {
         return;
     }
-    {
+    /* R86: bare enclosing block removed (scope axis; orig push ebp first at +0x91 then lea edx buf, obj same-size lea ahead of ebp save; gm decl/qualifier/for-init/condition axes R72-R85 never touched the R54 bare scope defining the shrink-wrap region). Confirm: push ebp at +0x91 ahead of lea. Refute: identical first diff. */
         a = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x12);
@@ -1057,7 +1057,6 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             }
             break;
         }
-    }
 }
 
 // 0x004953a0 (packet handler: byte + 54-byte block, validated)
@@ -1218,7 +1217,7 @@ __forceinline CId00497890 *Sender00497890(CArg00497890 *a)
     return (CId00497890 *)((char *)a + 8);
 }
 
-void Func00497890(CArg00497890 *arg)
+void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add eax,8 before edi/bx sender loads; every address form (R35-R85) folded +8 into [eax+8] (270/273), register tried on lo/hi/pool but never on the arg parameter itself. Register-hinted head parameter may materialize add eax,8 for the pointer-ctor loads, pool/pid claimant order unchanged. Confirm: obj 273, add eax,8 before edi/bx loads. Refute: lo reseats to esi or add still folds (270). */
 {
     /* B20R35: asm evidence: eax=arg, add eax,8,
        edi=[eax], bx=[eax+4] before bs ctor is struct-copy
@@ -2438,7 +2437,6 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        optimization anchors quot at the tmp base via
        the edi diff. Confirm: obj 243, diff computed
        at loop entry. Refute: still folded (235). */
-    CUnk0049B4C0 tmp;
     register int i;
     if (divisor == 0) {
         if (rem) {
@@ -2464,7 +2462,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        esi=this/edi=&tmp) makes tmp a copy of *this
        for IV optimization, plain &m_0[i] quot against
        tmp.m_0[i] load forms the edi diff. */
-    tmp = *this; // B20R76: same-type copy, see decl
+    CUnk0049B4C0 tmp = *this; // R86: copy-init at assignment point (orig edi=this-&tmp diff at loop entry, quot anchored at tmp base; decl+struct-assign R51/R76 and all quot/diff/step spellings R35-R85 folded the 8-byte diff). Tmp born as copy of *this after the guards may anchor IV at tmp base and hoist diff into edi. Confirm: obj 243, diff at loop entry. Refute: still folded (235) or tmp slot moves.
     memset(m_0, 0, 400);
     carry = 0;
     {
@@ -2783,7 +2781,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        201/202 one pad byte short after loop/scan/ch form
        axes R73-R81). Confirm: obj 202, both align pads.
        Refute: still 201. */
-    char *bufp = (char *)&str->m_bx; // orig keeps &buf in edi
+    register char *bufp = (char *)&str->m_bx; // R86: register home claim (orig edi=&buf held across erase/divide/insert calls, all _Myptr() evals anchored [edi]; plain bufp R9-R85 obj 201/202 one pad byte short)
     // R9: erase first/last via bufp ternaries (orig edi
     // =&buf for both _Myptr() evals, last in edx first,
     // first in ecx, cap CSE'd in ecx, _Ptr reloaded);
@@ -3161,7 +3159,7 @@ struct CStr0049B860 {
        materialised at [esp+8]. Confirm: mov [esp+8],
        ebx first, push ebx pos, obj 140. Refute: load
        of al.m_0 survives / inert. */
-    __forceinline CStr0049B860(
+    CStr0049B860( // R86: plain inline default ctor, symmetric with R84 copy ctor (orig both inits identical _Tidy stores sharing xor ebx,ebx zero; __forceinline here obj 144/140)
         const CAlloc0049B860 &al = CAlloc0049B860()) throw() {
         unsigned int z = (unsigned int)al.m_0; // R81
         m_cap = 15;
@@ -3700,7 +3698,14 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        this=esi; CFG is the same guard shape. */
     /* R83: orig push ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1]/cmp ebx,0x10/jge (idx=ebx,this=esi,ebp=element,edi=name); obj this=ebx/idx=ebp through decl-order/register/self-ref/macro/positive-if/idx0-carrier/for-loop doses R73-R82, all with a plain m_c1 read the scheduler can defer behind the this homing copy. Volatile read of m_c1 (untried for idx; volatile only used on tail params) makes the idx load an observable access sequenced at loop entry, raising idx claimant priority so idx seats ebx and this esi. Same value/CFG/mangling. Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d; refute: prologue unchanged. */
     /* R84: while-loop guard instead of for-loop (R82 for-header + R83 volatile m_c1 read inert, obj this=ebx/idx=ebp vs orig push ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1]/cmp ebx,0x10/jge, asm func_0049dbb0.s). While form births idx as a plain register local before the loop test rather than a for-induction variable, changing claimant priority vs implicit this; same CFG/value/mangling, break tail unchanged. Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d; refute: prologue unchanged. */
-    register int idx = m_c1; // R85: plain read in while shape
+    /* R86: orig ebx=idx never written after mov ebx,[esi+0xc1],
+       tail reloads/inc/stores [esi+0xc1] instead of inc ebx:
+       idx is a const local in orig. Const register claimant
+       (untried; unsigned/long/register/volatile forms all inert)
+       may outrank implicit this for ebx, seating this=esi.
+       Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10
+       0f 8d; refute: prologue unchanged (this=ebx/idx=ebp). */
+    register const int idx = m_c1;
     while (idx < 0x10) {
     if (m_e35[idx]) {
         Helper0049F666(m_e35[idx]);

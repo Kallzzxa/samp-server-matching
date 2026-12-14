@@ -1436,11 +1436,13 @@ void CUnk0045D840::Wrap()
                succession instead of folding pp into i's
                rotation. Semantics identical. */
             i = 0;
-            register void **pp = e->m_d0;
+            /* B20R86: byte-pointer pp walk (void** R59/R77, indexing R54/R55 mismatch; orig lea ebx,[esi+0xd0]/add ebx,4) */
+            register unsigned char *pp =
+                (unsigned char *)e + 0xd0;
             do {
                 q.Method0044E2A0(pp);
                 i++;
-                pp++;
+                pp += 4;
             } while (i < e->m_4 + 1);
             cap = q.m_c;
             head = q.m_4;
@@ -2307,7 +2309,9 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        and the claimant rotation; birthing hdr here, live
        only across the ctx call, lets it spill into the
        dead src slot as orig. Semantics identical. */
-    unsigned char hdr = dst[0];
+    /* B20R86: late-born register dst alias (entry claimants inert/hoisted; orig mov ebx,[esp+0x28] after loop) */
+    register unsigned char *d = dst;
+    unsigned char hdr = d[0];
     /* B20R55: separate unsigned char pad local born
        after the loop, succeeding i (obj 250 vs orig
        254; plain-body/outLen R54 restored the 250
@@ -2330,7 +2334,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        Int width + separate local is the untried cell
        between R54 i-reuse (250) and R55 byte pad (248).
        Semantics identical. */
-    int pad = (unsigned char)(dst[1] & 0xf); /* R83: byte-width and via cast, int pad residence kept (uchar pad local R55 regressed, plain int pad R56+; orig MOV AL,[EBX+1]/AND AL,0xf/MOVZX ESI,AL) */
+    int pad = (unsigned char)(d[1] & 0xf); /* R83: byte-width and via cast, int pad residence kept (uchar pad local R55 regressed, plain int pad R56+; orig MOV AL,[EBX+1]/AND AL,0xf/MOVZX ESI,AL) */
     len -= pad;
     /* R85W35: *out store folded into the call argument (outLen local + pre-call store in all prior doses; orig lea eax,[ebp-2] / lea ecx,[eax+esi+1] push / lea edx,[edi+1] push / lea ecx,ctx / mov [ebp],eax store only after the arg pushes, eax kept as outLen). Assignment-as-argument keeps the value in eax for the lea and lets the store schedule after the pushes as orig; tail *out reload unchanged. */
     ctx.Method0044E170(src + 1, (*out = len - 2) + pad + 1);
@@ -2341,11 +2345,11 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
             return 0;
         }
     }
-    if (src == dst) {
-        Helper004A0850(dst, src + pad + 2, *out);
+    if (src == d) {
+        Helper004A0850(d, src + pad + 2, *out);
         return 1;
     }
-    memcpy(dst, src + pad + 2, *out);
+    memcpy(d, src + pad + 2, *out);
     return 1;
     }
     return 0;

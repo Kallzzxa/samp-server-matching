@@ -290,10 +290,11 @@ int Func00474B40(void *amx, int *params)
            shared return-0 tail). The fused
            !obj || !ppool form loads ppool before
            either test in every prior dose. */
+        /* R86: ppool load hoisted above obj test, split tests kept (orig test ebp/mov edi,[eax+8]/je fail/test edi/je fail, single eax=[g] reload held across slot and ppool loads; fused form loaded before both tests, R84 split moved load after obj return -- combination untried). */
+        ppool = g_004FC438->m_8;
         if (!obj) {
             return 0;
         }
-        ppool = g_004FC438->m_8;
         if (!ppool) {
             return 0;
         }

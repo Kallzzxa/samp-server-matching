@@ -398,7 +398,8 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        ebx=ca first. Inner compare cast to unsigned char
        keeps cmp bl,al byte form. Semantics identical. */
     register unsigned char ca; /* R84: cb scoped inside peel block below, top decl dropped (orig cb=dl q[1] preload only inside inner loop 468ce0, ebx=ca pushed first; top-declared cb R80-R83 is a function-wide claimant competing with ca/s/sub seating -- inner scope limits its live range to the inner loop) */
-    if (!*s)
+    char c = *s; /* R86: named CL scan cache (orig cl=[esi]/test cl entry 468c87, push ecx helper(c) scan 468ca2, cl=[esi+1]/inc esi/test cl scan advance 468caf and outer advance 468d02, one byte local live CL across visible helper calls; unnamed *s lets VC reload/zero-extend per iteration. Named locals tried were subc/d, ca, cb; scan-cache c only pre-twin homed forms. Declared after ca so ca first claimant ebx. Semantics identical incl empty sub.) */
+    if (!c)
         goto ret0;
     /* B20R43: do-while outer + && scan (see below). */
     do {
@@ -463,9 +464,9 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
            ca assignment kept in the condition for the
            ebx/bl claimant (push ebx first). Semantics
            identical incl. empty sub. */
-        while ((char)Helper00468C60_19(*s) !=
+        while ((char)Helper00468C60_19(c) !=
                    (char)Helper00468C60_19((unsigned char)*sub) &&
-               *++s)
+               (c = *++s))
             ;
         /* B20R76: post-scan exit as goto ret0, not return 0
            (obj 154 vs orig 152, first diff entry je disp
@@ -588,7 +589,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                 }
             }
         }
-    } while (*++s);
+    } while ((c = *++s));
 ret0:
     return 0;
 found: /* B20R77: found exit via end label after ret0, orig tail order ret0 468d0a then found 468d11; sole plain return left after R76 goto-ret0 */

@@ -644,7 +644,7 @@ extern "C"
  * identical. Risk: inert, or amx seats ESI harder /
  * cascade, then revert. */
 int amx_Exec(AMX *amx, cell *retval, int index);
-int amx_Exec(amx, retval, index) /* B20R85: K&R old-style parameter
+int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
     declarations (call-form/front-end axis; R81/R83 top-level const,
     R82 bound temps, R84 split zero-store order all left the +0x4
     amx/data seat swap: orig push edi/amx=EDI, data=ESI claimed at
@@ -658,7 +658,7 @@ int amx_Exec(amx, retval, index) /* B20R85: K&R old-style parameter
     length). Top-level consts dropped (R81/R83 inert, and K&R
     decls must match the prototype); register amx kept.
     Risk: canonicalizes inert (swap persists) or cascade, revert. */
-    register AMX *amx;
+    AMX *amx_;
     cell *retval;
     int index;
 {
@@ -705,6 +705,18 @@ int amx_Exec(amx, retval, index) /* B20R85: K&R old-style parameter
      * codesize -- then volatile reset_hea/reset_stk
      * or the INC+DEC pair remains) or the stk lesson
      * repeats at smaller scale and it overshoots. */
+    /* B20R86: parameter home via local alias (K&R form, const
+       retval, register-amx, split zero stores, /TC, top-level
+       const all rejected; +0x4 amx/data seat swap persists:
+       orig push edi/amx=EDI, data=ESI claimed at 0x401cd4; obj
+       amx=ESI, data=EDI). amx was always a parameter claimant
+       outranking the data local; re-homing it in a register
+       local declared first puts it last in reverse-declaration
+       claimant order, below data, which may rotate the pair
+       to orig EDI/ESI, size-neutral. &amx never taken, alias
+       slotless, amx_ dead after the copy. Risk: coalesces
+       inert (swap persists) or extra copy/cascade, revert. */
+    register AMX *amx = amx_;
     cell codesize;
     /* B19R2 (obj 5168 vs orig 5176, -8): volatile
      * hdr pointer, fresh non-RMW dose (codesize

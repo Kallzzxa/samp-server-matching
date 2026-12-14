@@ -1702,7 +1702,9 @@ void Func0049CEA0(CPacket46 *packet)
                 small.reason = 1;
             else
                 small.reason = 0;
-        if (small.reason != 0) {
+        /* R86: reason test via plain byte copy (orig mov al,[esp+0x10]/test al,al/jz AddPlayer 0x49d329 after s1/s2 cleanup; volatile member test promotes to movzx+dword test, same lever as gpciLenCopy/nameLenByte/authLenByte, untried at reason site). */
+        unsigned char reasonByte = small.reason;
+        if (reasonByte) {
             /* B20R22: closeAddr copy eliminated, addr2
                passed directly (obj 1666 vs orig 1646, +20
                overshoot).  Every other CloseConnection
@@ -2925,12 +2927,12 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                 dataCopy += passLen;
                 if (strcmp(pass, g_004FC43C_46->GetString46(
                                      "rcon_password")) == 0) {
-                    int cmdOff = passEnd + 2;
-                    if (lenCopy >= cmdOff) {
+                    /* R86: no cmdOff local (orig reloads passEnd slot, add eax,2, cmp len, keeps eax live across cmdLen load for lea edx,[eax+ebp] 0x49eb35-0x49eb4c; named cmdOff claims slot/home orig lacks). */
+                    if (lenCopy >= passEnd + 2) {
                         register unsigned short cmdLen = /* B20R73: see passLen */
                             *(unsigned short *)dataCopy;
                         dataCopy += 2;
-                        if (lenCopy >= cmdOff + cmdLen) {
+                        if (lenCopy >= passEnd + 2 + cmdLen) {
                             /* B20R82: cmd aliases the dead len
                                parameter slot: orig stores the
                                malloc result to [esp+0x44]

@@ -823,7 +823,7 @@ double GetElapsedTime()
        shared store-then-reload tail, so the post-guard
        continuation should duplicate as in orig (+8).
        Same 8-byte BSS object, value and order. */
-    static SPrevTime prev_time[1] = { SPrevTime(cur_sec) };
+    static volatile SPrevTime prev_time[1] = { SPrevTime(cur_sec) }; /* R86: volatile static object itself (volatile member/accesses/Finish-qualifier R17/R32/R74/R75/R82, array R83, arrow R85 all merged tails obj 264 vs orig 272); observable static init + volatile this at post-guard Finish blocks init/steady tail cross-jump, duplicating fld/fld st1/fsubrp/fxch/fstp prev_time on both guard paths (+8) */
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec

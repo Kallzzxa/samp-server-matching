@@ -1982,7 +1982,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            class) without touching ternary
            polarity or the loop-tail order. Same
            address/semantics. */
-        register char *src = (char *)(node + 1) + rem; /* R82W69: single-expression src (orig one lea esi,[esi+ebx+4] reusing rem's esi; B20R24 split base+rem was for the 225-byte form, register src claimant kept) */
+        register char *src = rem + (char *)(node + 1); /* R86: src operand order flipped, rem first (orig lea esi,[esi+ebx+4] at 0x40e21a: SIB base=esi=rem, index=ebx=node; node-first spelling since B20R23/R82 asks base=node/index=rem, opposite SIB byte. Split-vs-single src tried B20R24/R82, operand order never. Same address/semantics) */
         memcpy(dest2, src, n); /* B20R51: dest2 slot reload edi */
         /* B20R25: remaining update before dest2
            update (obj 225 vs orig 228, need +3).

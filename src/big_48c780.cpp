@@ -374,9 +374,7 @@ static __inline unsigned int GetPosSlot(CLzmaEnc *p, unsigned int dist)
 static __inline unsigned int GetDistPrice(CLzmaEnc *p, unsigned int len,
                                           unsigned int dist)
 {
-    unsigned int lenSlot = len - 2;
-    if (lenSlot >= 3)
-        lenSlot = 3;
+    unsigned int lenSlot = len >= 5 ? 3 : len - 2; /* R86: clamp guard tests len>=5 directly (orig cmp edi,5/lea eax,[edi-2] initial, cmp ecx,5/lea ecx,[edi-3] main; len-2>=3 form cannot canonicalise to len>=5 for len<2, both sites len>=2) */
     if (dist < 0x80)
         return EU(p, 0x31bc8 + ((lenSlot << 7) + dist) * 4);
     return EU(p, 0x317c8 + ((lenSlot << 6) + GetPosSlot(p, dist)) * 4) +
@@ -388,9 +386,7 @@ static __inline unsigned int GetDistPriceSlot(CLzmaEnc *p,
                                               unsigned int dist,
                                               unsigned int slot)
 {
-    unsigned int lenSlot = len - 2;
-    if (lenSlot >= 3)
-        lenSlot = 3;
+    unsigned int lenSlot = len >= 5 ? 3 : len - 2; /* R86: clamp guard tests len>=5 directly (orig cmp edi,5/lea eax,[edi-2] initial, cmp ecx,5/lea ecx,[edi-3] main; len-2>=3 form cannot canonicalise to len>=5 for len<2, both sites len>=2) */
     if (dist < 0x80)
         return EU(p, 0x31bc8 + ((lenSlot << 7) + dist) * 4);
     return EU(p, 0x317c8 + ((lenSlot << 6) + slot) * 4) +

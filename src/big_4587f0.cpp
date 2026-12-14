@@ -404,7 +404,7 @@ struct CUnk00462950 { /* R81: drop align(8) on sha (R80); CBitStreamL align(8) R
     unsigned char m_20[0x40];
     unsigned char m_60[20];
     unsigned int m_74[16];                     // transform block
-    char _padL[0x20]; /* B20R85: 0x20 tail pad in the base type itself (sizeof 0xd8), not a derived wrapper: ~CUnk00462950 is virtual, so R84 CShaL's implicit derived dtor emits a vptr-store thunk instead of funclet 0x4b0ff7's lea ecx,[ebp-0x890]/jmp 0x462950, unlike non-virtual CBitStreamL. Base-type sha keeps the exact dtor identity while claiming the cipher-sized 0x20 above orig sha esp+0xa0..0x158. */
+    /* B20R86: 0x20 claim moved to align(8) cipher at its decl site; sha back to sizeof 0xb8 (orig esp+0xa0..0x158, cipher esp+0x158). B20R85: 0x20 tail pad in the base type itself (sizeof 0xd8), not a derived wrapper: ~CUnk00462950 is virtual, so R84 CShaL's implicit derived dtor emits a vptr-store thunk instead of funclet 0x4b0ff7's lea ecx,[ebp-0x890]/jmp 0x462950, unlike non-virtual CBitStreamL. Base-type sha keeps the exact dtor identity while claiming the cipher-sized 0x20 above orig sha esp+0xa0..0x158. */
 };
 
 /* B20R84: derived sha wrapper with 0x20 tail pad, mirroring
@@ -1720,7 +1720,7 @@ bool CRakPeer::RunUpdateCycle()
                    remaining claim-order difference vs that
                    packed layout. EH state 5 / sha scope and
                    semantics unchanged. */
-                char cipher[32];
+                __declspec(align(8)) char cipher[32]; /* B20R86: aligned plain local joins the CBitStreamL/sha aligned pool and claims orig cipher slot esp+0x158 between Huffman bs esp+0x178 and sha esp+0xa0, putting sha base at funclet 0x4b0ff7's ebp-0x890; R82/R83 plain-array order/scope and R84/R85 sha sizeof inflation were all inert. */
                 CShaL sha; /* B20R84: wrapper, see CShaL above */
                 char keystream[32];
                 char decrypted[16];

@@ -1504,7 +1504,9 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                 ackBits += packet->m_30;
                 packet->m_28 = m_700 + currentTime;
                 packet->m_38 = m_450;
-                m_40.InsertSequenced(packet->m_0, &packet);
+                /* R86: seq widened through int local (cast-width axis never varied; i/j provenance, volatile/register locals, Size/Pop incl R85 __forceinline Pop rejected, Peek, guard/decl/optimize/m_318 axes rejected; obj ~1593 vs orig 1595). Orig xor ecx,ecx/mov cx,[eax] 5B zero-extension of ushort m_0; direct member to ushort param lets VC7.1 emit 3B movzx. Local at call site keeps load after m_38 store. Confirm 1595/xor+mov cx; refute inert movzx or mask added. */
+                int seq = packet->m_0;
+                m_40.InsertSequenced(seq, &packet);
                 AddResend(packet, currentTime, 0, 1);
                 *isBuffered = 1;
             } else {

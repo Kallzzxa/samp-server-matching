@@ -259,14 +259,22 @@ struct CPlayerPoolW8 {
        0x4714c0/0x471550 use these. */
     __forceinline int GetSlotState(unsigned short id)
     {
+        /* R86 (0x4714c0): return slot dword as int
+           directly, register-e/0-1 dropped (R56 direct
+           (int) was plain-inline + caller e; R57 (int)e
+           kept register temp; R79 0/1 inert obj 138 vs
+           orig 144). Orig push esi/mov
+           esi,[eax+ecx*4+0x24de4]/test esi,esi/pop esi
+           materialises the slot value itself with
+           pool=eax/p=edx/id=ecx live; 0/1 form folds to
+           a memory compare. Shared with sibling
+           0x471550 (116 vs 121, same deficit) -- watch
+           both in CI; split helper if one regresses.
+           Confirm push/pop esi, 138 toward 144. */
         if (id >= 1000) {
             return 0;
         }
-        register void *e = m_24de4[id];
-        if (!e) {
-            return 0;
-        }
-        return 1;
+        return (int)m_24de4[id];
     }
     __forceinline CPlayerW8 *GetPlayerW8(unsigned short id)
     {
@@ -752,9 +760,8 @@ int Func00471550(void *amx, int *params)
         /* B20R56: explicit caller register e + register player + plain z=p[4], exact current twin 0x004715d0 caller shape (demotions R53/R54 + branch-local r R55 inert, obj 116 vs orig 121). Orig pool=eax/params=edx/id=ecx live at slot test, dying slot value in push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi, player ecx this across coord loads, z mov edx,[edx+0x10]/mov eax,edx/push eax/mov [esp+0x14],edx spill never reloaded; twin keeps register e/obj with plain z assignment into volatile home. Same values/order. */
         { /* B20R76: slot test inside GetPlayerW8 (see getter) */
         /* B20R49: register player (untried; register pool/p/id R42-R44 inert obj 116 vs orig 121). Orig player is ecx chain: mov ecx,[eax+ecx*4+0x25d84] reusing id's ecx, test ecx,ecx, ecx stays this for call 0x4840f0 while p=edx coord loads x->[esp+4]/y->[esp]/z edx push+spill [esp+0x14]. Plain player is weak claimant letting coords fold to direct pushes; register player claims ecx/this priority forcing orig coord homes+reload pushes. Same values/order. */
-        player = pool->GetPlayerW8(id); /* R81: player load before slot test (sibling 0x4714c0 R80 shape; slot-then-player here inert obj 116 vs orig 121). Player live across slot test forces dying slot temp into push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi while pool=eax/params=edx/id=ecx/player live; scheduler still emits slot test before player test as orig. Bounds check in GetPlayerW8 makes load safe. */
-        if (pool->GetSlotState(id)) {
-        if (player) {
+        if (pool->GetSlotState(id)) { /* R86: slot test first in orig order, player assignment fused into its test condition (player-first separate assign R81 + coord order R85 inert obj 116 vs orig 121; twin 0x4715d0 and sibling 0x4714c0 both got assignment-in-condition at R85, this unit never did). Orig push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi/je slot temp, then mov ecx,[eax+ecx*4+0x25d84]/test ecx,ecx/je player as one load-test value retained as this across coord loads; separate player-first assignment lets VC split player identity from the test and free a caller-saved seat for the dying slot value, folding push/pop esi. Same values/checks/order. */
+        if ((player = pool->GetPlayerW8(id)) != 0) {
             /* B20R59: x/y fed by volatile cell reads (volatile z read R45 / plain z R56 tried, x/y volatile reads untried; obj 116 vs orig 121 at R57 shape). Orig x mov eax,[edx+8]/mov [esp+4],eax and y mov eax,[edx+c]/mov [esp],eax are materialised dword load+store homes reloaded for pushes; plain reads substitute through the *(float*)&x/y casts folding homes. Same values/order. */
             x = *(volatile int *)&p[2]; /* R85: coord assignment order x,z,y (was x,y,z through all register/volatile doses, obj 116 vs orig 121); orig stores y to [esp] only after z is loaded into edx, then push z / mov [esp+0x14],edx dead spill / y,x reload pushes -- z assigned before y stays live in edx across y load/store, forcing push+spill+reload instead of folding z to a direct push. Same values. */
             z = p[4]; /* B20R59: plain z into volatile home restored (R58 branch-local z2 + fDistance merge regressed obj 116->104 vs orig 121; orig z mov edx,[edx+10]/mov eax,edx/push eax/mov [esp+14],edx spill, volatile-home store shape) */

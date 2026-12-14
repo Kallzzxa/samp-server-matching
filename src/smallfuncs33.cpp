@@ -1875,7 +1875,7 @@ int Func0047D7A0(void *amx,
                     register+goto+p-ref combo untried, hint may
                     claim esi save in prologue while load sinks.
                     Mangling unchanged. */
-                 register const CParams0047D7A0 * const params) /* R80 */
+                 int *params) /* R86: plain PAWN cell array p[1]/p[2] (typed struct ptr since B18R7; representation axis untried, 4-byte diff +0x1c) */
 {
     /* B20R37: claimant zoo dropped, body in orig shape
        (pool/flag/id/pr/p register claimants + copy-init bs
@@ -1964,7 +1964,7 @@ int Func0047D7A0(void *amx,
        the esi save in the prologue (orig push ebx/push esi/lea
        ecx,[esp+0xc]/call ctor) while the first p-> use still loads esi
        only after the pool je. Semantics identical. */
-    const CParams0047D7A0 * const &p = params;
+    int * const &p = params;
     __assume(p); /* R85W11: __assume use of p before the bs ctor
        (R84 reference-to-pointer inert; every value claimant
        hoisted mov esi,[esp+0x134] or shrink-wrapped push esi
@@ -2030,8 +2030,8 @@ int Func0047D7A0(void *amx,
        pool test. Semantics and branch targets identical;
        CI confirms if +0x1c becomes 56 8d 4c 24, refutes
        if the diff stays at +0x1c..1f. */
-    if (pool && (unsigned short)p->m_4 < 1000 &&
-        pool->m_24de4[(unsigned short)p->m_4]) {
+    if (pool && (unsigned short)p[1] < 1000 &&
+        pool->m_24de4[(unsigned short)p[1]]) {
         /* B20R57: direct pool subscript + explicit bounds test,
            Is()/At() helpers dropped (R56 register-const p before
            bs inert: push esi shrink-wrapped past lea ecx,bs at
@@ -2052,16 +2052,16 @@ int Func0047D7A0(void *amx,
                guard tests, on the int-cell/param-home
                base B20R72/B20R73). Late birth mirrors
                orig edi shrink-wrap. */
-            register int flag = p->m_8;
-            bs.Write16((unsigned short)p->m_4);
-            if (flag || pool->m_2de6c[(unsigned short)p->m_4]) {
+            register int flag = p[2];
+            bs.Write16((unsigned short)p[1]);
+            if (flag || pool->m_2de6c[(unsigned short)p[1]]) {
                 g_p0047D7A0_004FC438->SendC00493A40(
                     g_sz0047D7A0_004BE944, &bs,
-                    (unsigned short)p->m_4, 2);
+                    (unsigned short)p[1], 2);
             }
             g_p0047D7A0_004FC438->Send00493C10(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)p->m_4, 2);
+                (unsigned short)p[1], 2);
     }
     return 1;
     } /* R82W43 inner scope */
@@ -3203,7 +3203,7 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
                loop-head alignment onto the 2-byte pad
                (+1 -> 96). CI confirms at size 96 head
                +0x11, refutes if still 95. */
-            register void * const present = pool->m_pp[idx];
+            register const void *present = pool->m_pp[idx]; /* R86: const-pointee present (const-pointer R78 inert 95 vs 96, loop-head pad delta; const never on pointee) */
             if (!present) {
                 continue;
             }
@@ -3378,7 +3378,7 @@ static __forceinline void Write16U0048A230(CBit0048A230 *bs,
 // slot reference below for the missing byte.
 // COORDINATOR mangling ?Wrap@CUnk0048A230@@QAEXHG@Z
 // -> ?Wrap@CUnk0048A230@@QAEXHH@Z.
-void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
+void CUnk0048A230::Wrap(register int a1, register int model)  /* B20R40: see below */ /* R86: register a1 (model register since B20R40, a1 claimant untried; may reorder self/slot esi/edi swap) */
 {
     // R9: explicit self alias (orig this=EDI, p=ESI; R7/R8
     // implicit this took ESI and p EDI, same size). Alias is

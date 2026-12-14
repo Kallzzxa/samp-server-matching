@@ -947,8 +947,20 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                cmp/jc), so restore that exact R35
                shape; volatile reload per iteration
                kept (orig mov eax,[esp+0x30]). */
+            /* B20R86: plugin-loop index reset before
+               pluginTime division (obj 2614 vs orig 2613
+               +1; R85 next-packet temp rejected, R84/R83
+               inert). Orig 0x45fc00-25 load list/size,
+               xor edi,edi i=0 0x45fc0a, test size/jbe,
+               THEN time/1000 div + pluginTime slot store.
+               Source reset i in for-init after division
+               inviting xor after div/store reshuffling
+               loop-head pad. Hoisting i=0 above mirrors
+               orig; i dead on entry, semantics identical.
+               Confirm 2613, refute still 2614. */
+            i = 0;
             int pluginTime = (int)(time / 1000);
-            for (i = 0;
+            for (;
                  i < messageHandlerList.Size(); i++) {
                 messageHandlerList.m_0[i]->OnReceive(
                     packet, m_6fc, systemAddress,

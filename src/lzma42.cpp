@@ -324,7 +324,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                 /* R78: upstream SzFree/SzAlloc form --
                    aa70 void, aab0 two-arg (orig ecx=total,
                    edx=alloc, eax ignored), no alloc2 home. */
-                CAlloc424 *alloc2 = alloc; /* R80 late alloc copy */
+                register CAlloc424 *alloc2 = alloc; /* R86 register late alloc copy: orig ebx=[alloc slot] 0x48abfd held across aa70 only to feed edx for aab0, alloc slot-reloaded 0x48ac31 for fail; plain R80 copy lets VC seat fifth callee-saved home (376, push ebp first) */
                 Helper0048AA70_424(alloc2, p);
                 EU424(p, 0x460) = total;
                 EU424(p, 0x24) = (unsigned int)(unsigned long)
@@ -678,9 +678,13 @@ __declspec(noinline) unsigned int *Func0048AEB0(
             // form judged only on for(;;) skeleton
             // at 359. Orig unrolls two len steps
             // then pointer loop, exit cmp recheck).
-            while (++len != lenLimit)
+            /* R86: len++ before loop, not in condition (asm inc/cmp/jz 0x48af49 and 0x48af5e, two peeled checks, then pointer loop; break-form B20R11 kept inc in condition, && form -42; pre-inc only on twin b030 R85) */
+            len++;
+            while (len != lenLimit) {
                 if (cur[len] != pb[len])
                     break;
+                len++;
+            }
             if (matchMinLen < len) {
                 // B20R5: upstream *distances++ writes
                 // (orig edi=[distances slot], [edi]=len,
@@ -807,7 +811,8 @@ __declspec(noinline) unsigned int *Func0048AEB0(
 // and ptr0 took ebp, +3 bytes).
 __declspec(noinline) void Func0048B030(
     unsigned int lenLimit, unsigned int matchPos,
-    unsigned int pos, const unsigned char *cur,
+    /* R86: volatile cur param (asm cur never register-resident: reloads 0x48b092/b0b3/b0f7; plain cur competes for callee-saved seat; volatile here only lenLimit/pos/cutValue/B18 set; twin aeb0 got volatile cur R85. Mangling PBE->RBE) */
+    unsigned int pos, const unsigned char * volatile cur,
     unsigned int *son, unsigned int cyclicBufferPos,
     unsigned int cyclicBufferSize,
     /* B20R35: volatile cutValue parameter (obj 293
@@ -1582,8 +1587,9 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
        took a slot home instead). */
     unsigned char *aCur = p->m_0;
     unsigned int aPos = p->m_4;
+    /* R86: volatile matchPos read at second call only (asm mov edx,[esp+0x2c] 0x48b359 push edx; first call plain, half-dose per twin b3a0 R55/R56) */
     register unsigned int *result = Func0048AEB0(
-        lenLimitReg, matchPos, aPos,
+        lenLimitReg, *(volatile unsigned int *)&matchPos, aPos,
                                         aCur, aSon, aCyc,
                                         aCycSize, aCut,
                                         dist + count, len);
@@ -1796,7 +1802,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        overshoot past 446. Same values/order. */
     if (delta2 != *(volatile unsigned int *)&delta3 &&
         delta3 < p->m_18 &&
-        cur[-(int)delta3] == cur[0]) {
+        cur[-(int)delta3] ==
+            (*(unsigned char *volatile *)&cur)[0]) { /* R86: volatile cur read RHS compare, reload slot 0x48b47b before cmp 0x48b481 */
         /* R82: volatile delta3 read at the dist store
            (orig second slot reload mov edx,[esp+0x10]
            at 0x48b483 feeding lea ecx,[edx-1]/store,
@@ -2028,10 +2035,10 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     /* B20R49: hash2Value born through a volatile slot store (obj419 vs orig425; asm ebp=hash2 stored [esp+0x1c] at 0x48b5c1 before delta2 sub, reload ebp,[esp+0x1c] at hash store -- plain birth + volatile read at store R47 leaves the slot store missing; volatile birth store, not R48 twin self-assign after finalisation which regressed b3a0). */
     /* R85: pos load before hash2 birth/spill (orig mov edi,[esi+4] at 0x48b5a5, before ebp hash2 copy/and ebp,0x3ff/slot store 0x48b5c1; pos born after the spill lets VC seat it late instead of edi live across hash2 masking). */
     pos = p->m_4;
-    hash2Value = hashValue & 0x3ff;
+    hash2Value = hashValue;
     /* B20R52: plain hash2 birth + separate volatile spill store (obj433 frame0x14 vs orig425/0x10, prefix+0x2 orig10 obj14; asm ebp=hash2 and ebp,0x3ff, mov [esp+0x1c],ebp slot store 0x48b5c1, reload ebp,[esp+0x1c] 0x48b5e8 at hash store -- fused volatile birth R49 inflated frame 419->433, while separate spill after plain birth is the form that moved twin 0x48b210 378->390 in R51 without frame growth; hash2 already address-taken via negDelta alias so slot exists). */
-    *(volatile unsigned int *)&hash2Value = hash2Value;
     hashValue ^= (unsigned int)cur[2] << 8;
+    *(volatile unsigned int *)&hash2Value = (hash2Value &= 0x3ff); /* R86: split hash2 birth, unmasked across xor, mask at spill (orig ebp copy b5a8, xor b5aa, and ebp,0x3ff b5b2, store b5c1) */
     /* B20R46: direct hash finalisation, hash3Value
        copy born before it and masked after delta2
        (R45 mask/crc3 temps + hashValue2 regressed

@@ -425,9 +425,22 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            two reloads without a value copy or frame slot.
            Confirm: 4 diff bytes at +0xcf/+0xd5/+0xdc/+0xe2
            clear, size stays 360. Refute: seats unchanged. */
-        HMODULE &hAmxModule = pPluginData->hModule;
         if (pPluginData->dwSupportFlags &
             SUPPORTS_AMX_NATIVES) {
+            /* B20R86: hAmxModule alias born inside branch
+               (exact 360; Amx reload seats orig edx/eax
+               0x46a69e/0x46a6ab vs obj eax/ecx through
+               R84 capture-first chain rejected R85).
+               Captures/temps/register hint/alias born
+               before flag test R83 all fold/inert. Orig
+               reloads hModule branch-local mov edx,[esi]
+               push AmxLoad, mov eax,[esi] AmxUnload, no
+               value live across test [esi+4],0x10000;
+               alias before test extends live range across
+               it. Birthing inside, first used by AmxLoad
+               reload, mirrors orig. Confirm 4 diff bytes
+               +0xcf/+0xd5/+0xdc/+0xe2 clear size 360. */
+            HMODULE &hAmxModule = pPluginData->hModule;
             /* B20R72: capture AmxLoad result in a local
                (first diff +0xcf, reg byte of the hModule
                reload). Orig 0x46a69e: mov edx,[esi] /
