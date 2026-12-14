@@ -3254,3 +3254,32 @@ helper-claimant seats. Remaining: 180 (175 units + 5
 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 89 (2026-12-14)
+
+96 workers (8 file-partitioned coordinators x 12; several
+workers hit inference 429 and coordinators/replacements
+filled in) over the whole 175-unit mismatch pool (0d691bb;
+all 175 units dosed, 0 skipped, 219 B20R89 dose comments
+across 45 files). First CI run 49312541080 failed compile:
+smallfuncs44.cpp enum-typed id assigned from int without
+cast; fixed in fe5f72e. Final CI success run 49316883510:
+byte-match summary 3822/4152 (same as round 88), funclets
+178/183, uncredited still 0x4b0ff7 + Packet_ClientJoin
+0x4b1cc0/1ccb/1cd6/1cf8; no pool unit flipped, zero
+losses. matched.txt unchanged: samp-server **3560/3740
+(95.19%, bytes 556028/652768 = 85.18%)**, total **3999/5243
+(76.27%, bytes 68.05%)**. Tried and rejected by CI
+byte-compare: RunUpdateCycle narrow two-site rel local
+(partial R88 reversal, 0x4b0ff7 still uncredited);
+big_45f7f0 __int64 time decl before bs ctor (frame target,
+note: unit is HandleSocketReceiveFromConnectedPlayer, not
+Packet_ClientJoin parent); amx_Exec plain amx alias
+(register dropped); GetOptimum const price2 short-rep;
+volatile-reload/claimant sweeps smallfuncs41/43/44;
+register/const-pointer claimant sweeps natives + lzma
+register/volatile twins; pragma optimize s/a doses
+smallfuncs22; dead-decl removal smallfuncs43. Remaining:
+180 (175 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
