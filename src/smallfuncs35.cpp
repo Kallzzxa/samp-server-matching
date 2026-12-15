@@ -4409,8 +4409,8 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, register const char *name, /
        53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d.
        Refute: prologue unchanged or extra mov ebx,eax
        at tail. */
-    idx = self.m_c1 + 1;
-    self.m_c1 = idx;
+    const int idxNext97 = self.m_c1 + 1; /* B20R97 fix: tail increment via fresh const local, idx itself const (CI C3892) */
+    self.m_c1 = idxNext97;
     } /* B20R93: positive-if wrap close, see above */
 }
 
