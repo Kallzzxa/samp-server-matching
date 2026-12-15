@@ -467,12 +467,25 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                     const unsigned char *pc = cur + 1;
                     diff = (EDiff0048ADC0)(int)(pb - cur); /* B20R94: diff homed after pc birth */
                     /* B20R37: lenLimit cached once for inner loop, asm mov eax,[lenLimit] once / cmp eax,esi / cmp esi,eax per iteration, no reload (obj 231 vs orig 227) */
-                    for (len2 = 1; len2 != lenLimitLocal; len2++) {
+                    /* B20R102: inner scan as pre-checked do-while
+                       with prefix increments (for-loop form in
+                       every prior dose, obj 229 vs orig 227 entry
+                       son-first +2). Orig 0x48ae3d mov esi,1 /
+                       cmp eax,esi / jz done pre-check, body
+                       compare, inc esi / inc edi / cmp esi,eax /
+                       jnz back -- increments before the back-edge
+                       test, no loop-head test. Do-while shape
+                       reseeds len2/pc live ranges backward into
+                       the entry allocator, possibly seating
+                       matchPos edx ahead of son ecx. Same scan. */
+                    len2 = 1;
+                    if (len2 != lenLimitLocal) do {
                         if (pc[diff] != *pc) {
                             break;
                         }
-                        pc++;
-                    }
+                        ++len2;
+                        ++pc;
+                    } while (len2 != lenLimitLocal);
                 }
                 if (len < len2) {
                     // B18R12: dist writes through a plain
@@ -894,7 +907,15 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             enum EPos0048B7A0 { EPos0048B7A0_ }; EPos0048B7A0 pos = (EPos0048B7A0)(int)*(volatile unsigned int *)&p->m_4; /* R82: signed pos (obj 165 vs orig 163, +2 mov ecx,edx hashValue copy, crc/mask=ebx hash=edi pos=edx; signed hash pointee R81/volatile m_0 R79/volatile pos load R80/const data R78 inert, pos signedness never varied here). Asm edi=crc->mask->pos, ecx=data->hash base, edx=hashValue, ebx=oldPos, no copy. Pos is the sole unsigned local in an all-signed calc chain; signed pos cannot coalesce, seats edi after mask dies, hash freed ecx, copy drops -2. Stores bit-identical. */ /* B20R80 volatile pos load */ /* B20R45: plain pos (obj 165 vs orig 163, +2 mov ecx,edx copy; signed hv R44/plain crc R43/register mask R42 inert, pos register since R34). Asm edi=crc->mask->pos short-lived chain, ecx=hash base, edx=hashValue, ebx=oldPos, no copy. Register pos claims callee-saved seat rotating hash to edi and birthing copy; plain pos seats edi by liveness after mask dies, hash freed ecx, copy drops -2. */
             hash[0x400 + byte2Value] = pos;
             hv = (EHv0048B7A0)(hv & 0x3ff); /* B20R97 enum reassign */ /* B20R38: and eax,0x3ff */
-            hash[hv] = pos;
+            *(hash + hv) = pos; /* B20R102: pointer-dereference
+               form for hash2 store (subscript form in every
+               prior dose, obj 165 vs orig 163 +2 mov ecx,edx
+               copy). Orig 0x48b7e8 and eax,0x3ff / mov
+               [ecx+eax*4],edi -- hash base ecx seated before
+               masked hv eax, no copy. Deref-addition evaluates
+               base claimant before index, reseeding backward
+               allocator priority at the hv xor point so hv
+               stays eax and the ecx copy drops. Same address. */
                 Helper0048B7A0_0048B030((unsigned int)avail, oldPos, p->m_4, p->m_0,
                                         p->m_28, p->m_14, p->m_18, p->m_30);
             }
@@ -1334,7 +1355,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             /* B20R32: asm main store, and edx,0xffff in place,
                hash3 store; no union copy. */
             hash[hashValue + 0x10400] = pos;
-            hash[((int)hash3Value & 0xffff) + 0x400] = pos; /* R84: drop unsigned cast on hash3 store index (obj 212 vs orig 213, -1 short and-form; signed hash pointee R83/signed oldPos R82/signed byte2 R81 inert, store-index cast form never varied, hash2 store has no cast). Asm and edx,0xffff long form then store [eax+edx*4+0x1000], and edi,0x3ff long. Cast births an unsigned temp claimant coalescing hash3 into eax short and-form; plain signed index expression keeps hash3 copy in edx with long and-form +1. Slot/value identical. */
+            hash[(0xffff & (int)hash3Value) + 0x400] = pos; /* B20R102: commutated hash3 mask operand, constant-first (hash3Value & 0xffff in every dose; R101 commutated only the hash2 mask, obj 212 vs orig 213 -1 short and-form). Orig mov edx,eax hash3 copy / and edx,0xffff LONG form / store [eax+edx*4+0x1000]. Constant-first AND reseeds hash3 claimant evaluation so the copy materialises in edx with long and-form +1. Same slot/value. */ /* R84: drop unsigned cast on hash3 store index (obj 212 vs orig 213, -1 short and-form; signed hash pointee R83/signed oldPos R82/signed byte2 R81 inert, store-index cast form never varied, hash2 store has no cast). Asm and edx,0xffff long form then store [eax+edx*4+0x1000], and edi,0x3ff long. Cast births an unsigned temp claimant coalescing hash3 into eax short and-form; plain signed index expression keeps hash3 copy in edx with long and-form +1. Slot/value identical. */
             /* B20R22: explicit register hash2Copy born at its store
                (obj 210 vs orig 213, -3). Hash2 copies were only tried
                at the xor chain pre-Step (B19R9/R12, B20R2) and hash2
@@ -1832,7 +1853,19 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                [eax+edx*4]=ebp with no extra live ranges; removing
                both claimants reshuffles pressure at the hash2/hash3
                copy points toward mov edi,eax / mov edx,eax. */
-            p->m_28[p->m_14] = oldPos;
+            *(p->m_28 + p->m_14) = oldPos; /* B20R102:
+               pointer-dereference form for son store (field
+               subscript in every prior dose; son/cyclicPos
+               temps R21 and direct form R33 both subscript,
+               obj 165 vs orig 171 -6 copies coalesced).
+               Orig 0x48b9a0 mov edx,[esi+0x14] / mov
+               eax,[esi+0x28] / mov [eax+edx*4],ebp. Deref-add
+               evaluates son base claimant before cyclicPos,
+               adding store-block pressure that reseeds the
+               backward allocator at the hash2/hash3 copy
+               points (mov edi,eax 0x48b96f / mov edx,eax
+               0x48b977, long ands) so both copies
+               materialise +6. Same address/value. */
             {
                 // B18R2: all four loads first, incs, cmp,
                 // then stores (orig ebx=m_14 / edi=m_0 /

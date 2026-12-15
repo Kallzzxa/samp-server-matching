@@ -2082,6 +2082,8 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
            guarding a do-while(--i), whereas the for form
            can fold its pre-test one byte shorter.  Same
            iteration count and entry walk; targets +1. */
+        /* B20R102: named const eight born in else branch only (orig else mov edx,8 hoisted before loop, cmp [eax+0xcb0],edx, while out branch cmp imm 8; literal 8 in both branches in every prior dose, obj 213 hoists xor edx,edx/cmp eax,edx at guard). A write-once eight claimant disjoint from out-branch edx=off gives edx a second, else-local live range, changing claimant graph behind shared-zero hoist so guard may test eax,eax and xor edx stay in out branch. Confirm +0x6 85 c0, size 213, else mov edx,8; refute xor edx persists. */
+        const int eight = 8;
         if (i > 0) {
             do {
                 /* B20R15: nested-positive tests in the
@@ -2094,7 +2096,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                    Nesting only here keeps out-branch
                    ebp/esi/edi seating untouched. */
                 if (entry->m_0) {
-                    if (entry->m_cb0 == 8)
+                    if (entry->m_cb0 == eight) /* B20R102: see eight birth above */
                         ++found;
                 }
                 ++entry;
@@ -2848,7 +2850,9 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
        the missing seat (+2 push/pop -> 174) while
        the volatile field reads keep the mov+push
        interleave.  Else branch untouched. */
-    /* B20R54: plain arg, register hint dropped (plain else-self R53 inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi; register arg added in 172 context before t11/idd/idw claimants). Orig seats exactly ebx=a6/bx word, esi=vtable/else a6, edi=shuttle, eax=a2 tested at entry and dead after field loads; plain arg keeps eax test/field reads but yields excess callee-saved claimant forcing ebp. */     if (a2) { /* R80 arg claimant removed */
+    /* B20R54: plain arg, register hint dropped (plain else-self R53 inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi; register arg added in 172 context before t11/idd/idw claimants). Orig seats exactly ebx=a6/bx word, esi=vtable/else a6, edi=shuttle, eax=a2 tested at entry and dead after field loads; plain arg keeps eax test/field reads but yields excess callee-saved claimant forcing ebp. */     /* B20R102: goto extraction of else arm (if/else form in every prior dose, obj 175 vs orig 174, push ebp at +0x7 vs orig push esi; orig test eax,eax / push ebx,esi,edi / jz else-block after the if-arm return). Inverting to a forward goto makes else a separate labelled block rather than a nested else arm, changing branch weighting/claimant union behind the excess ebp seat while keeping orig layout: if-arm fallthrough, else block after. Confirm push esi at +0x7, size 174; refute 175/push ebp persists. */
+     if (!a2) goto else00451910;
+     { /* R80 arg claimant removed */
         // B19R4: id as inline CId30 ctor temporary in the
         // call below, volatile ctor-arg reads retained
         // (R3 per-branch named id same size 174, first diff
@@ -3396,7 +3400,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    a10, /* B20R92: plain a10 read at tail slot (plain a9 R90 and optimize-s R91 still obj 175 vs orig 174, push ebp vs orig push esi; a10 only ever named t10 claimant or volatile home-slot read, never plain direct slot read). Orig pushes a12/a11/a10 via edi shuttle before f0 load, seats only ebx/esi/edi. Volatile a10 read evaluated before f0/f3 comma-born at a8 slot, home-slot claimant weight spans their live range forcing excess ebp; plain same-slot read keeps edi shuttle push dropping weight. Confirm push esi, size 174, a10 via edi; refute 175 persists or push-from-memory below 174. Else branch untouched. */
                    a11, /* B20R94: plain a11 read at tail slot in if branch (plain a9 R90/a10 R92 if-branch and plain a12 R93 else-branch inert, obj 175 vs orig 174, push ebp +0x7 vs orig push esi; a11 only ever t11 claimant or volatile home-slot read, never plain direct slot read). Orig pushes a12/a11 via edi shuttle before f0 load, seats only ebx=a6/bx, esi=vtable, edi=shuttle. Volatile a11 read evaluated before f0/f3 comma-born at a8 slot, home-slot claimant spans their live range forcing excess ebp; plain same-slot read keeps edi shuttle push dropping that weight. Confirm push esi +0x7, size 174, a11 via edi; refute 175 persists or push-from-memory below 174. Else branch untouched. */
                    a12); /* B20R95: plain a12 read at tail slot in if branch (plain a9/a10/a11 if-branch R90/R92/R94 and plain a12 else-branch R93 inert, obj 175 vs orig 174, push ebp +0x7 vs orig push esi; a12 if-branch only t12 claimant or volatile home-slot read). Orig pushes a12 first via edi shuttle, seats ebx=a6/bx, esi=vtable, edi=shuttle; volatile a12 read is first-evaluated home-slot claimant forcing excess ebp seat. Confirm push esi +0x7, size 174, a12 via edi; refute 175 persists. Else branch untouched. */
-    } else {
+    }
+else00451910: { /* B20R102: goto target, see dispatch above */
         // B18R7: mapping re-derived counting pushes: id=
         // (a6, (unsigned short)a1), a7 unused, sixth arg
         // a5; volatile reads of a1/a3/a4/a5 too (orig

@@ -846,7 +846,7 @@ void Func0046D2A0(char **out, int *rem,
     // values/order: prec<0 strlen, prec==0 n=0, else
     // bounded scan. Scan0046D2A0 helper now unused.
     if (prec < 0) {
-        while (s[n++]) {
+        while ((prec = s[n++]) != 0) { /* B20R102: assignment-in-condition, scan value assigned into prec itself (R101 three-way do-while scan, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] 0x46d2a5 / prec=edx; bare while(s[n++]) temp unnamed in every form). Orig strlen arm reuses prec's edx seat for the loaded cell: mov edx,[esi+eax*4] 0x46d2d0 / inc eax / test edx,edx / jnz, prec dead after (reloaded as width at 0x46d2e9), so naming prec as the scan-value home binds prec/pad to that edx chain from the scan onward, aiming p falls to ecx. Confirm size 126, entry mov ecx,[ebx], prec scan/clamp/pad edx; refute swap persists or size moves. Same values: prec<0 arm only, prec overwritten by width before any later use. */
         }
         n--;
     } else if (prec > 0) {
@@ -1481,9 +1481,7 @@ int Func004715D0(void *amx, int *volatile params)
                instead of folding to a direct push, and the
                extra live value pressures the slot temp
                toward push/pop esi. Same values/checks. */
-            z = p[4];
-            x = p[2];
-            y = p[3];
+            (z = p[4], x = p[2], y = p[3]); /* B20R102: coord assignments merged into one comma expression (separate statements in every form, assignment orders x,y,z / x,z,y R86 / z,x,y R87 all mismatched vs orig 121; claimant doses R94-R101 inert). Orig coord schedule is one interleaved sequence: mov eax,[edx+8]/mov [esp+4],eax x home, mov eax,[edx+0xc] y load, mov edx,[edx+0x10] z load retained, mov [esp],eax y store sunk past z load, mov eax,edx/push eax/mov [esp+0x14],edx z spill, y/x reload pushes, slot temp dying push/pop esi. One sequenced comma node binds z/x/y as a single scheduling unit exactly as that interleave, aiming retained z in edx + esi slot temp at size toward 121. Confirm push/pop esi, z spill after push, size toward 121; refute inert or frame/size move. Same values/order z,x,y. */
             /* B20R74: result written to the params parameter home (orig fstp float [esp+0x10] = dead params slot, mov eax,[esp+0x10] reload, separate fail tail mov eax,[esp]; direct Ftoc return folds fstp/reload into x87/eax). Volatile home forces the store+reload. Same value. */
             *(volatile float *)&params =
                 obj->Wrap(*(float *)&x, *(float *)&y,

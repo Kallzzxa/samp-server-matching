@@ -717,7 +717,8 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                    with a copy to edx). i16=ii=... should
                    seat inc/truncation in edx and derive
                    edi by movzx as orig, same size/values. */
-                if ((i16 = ii = (unsigned short)++i) <= highest) { // R81
+                i16 = ii = (unsigned short)++i; /* B20R102: bottom carrier assignment split out of the condition, compare on ii (chained assignment-in-condition since R77/R79/R81, obj short the 8-byte loop-align pad vs orig 262; guard polarity R101, nested-if top R95, claimant doses R91-R100 inert). Orig bottom is separate sequenced steps: mov edx,[i] 0x493e24 / mov eax,[highest] / inc edx / movzx edi,dx / cmp edi,eax / mov [i],edx / jle loop top -- the compare operand is edi=ii (movzx result), not the dx word carrier. Splitting the assignment into its own statement and comparing ii spells that order, aiming loop recognition emits the align pad. Confirm obj 262 with pad, cmp edi,eax/jle; refute identical bytes or size move. Same values/order. */
+                if (ii <= highest) {
                     continue;
                 }
                 break;
@@ -1053,7 +1054,7 @@ void CUnk00495280::Wrap(register CPacket35 *const packet) /* B20R100: register+c
            entry ahead of buf lea, load still sinks.
            Confirm: push ebp at +0x91, size stays 274;
            refute: identical first diff. */
-        if (player) for (;;) { /* B20R94: loop region wraps player block (gm decl/register/const/for-init/condition/scope/return/bufp axes R72-R93 all left lea edx buf ahead of push ebp at +0x91; orig push ebp first, then lea edx,[esp+0x14], ebp load sunk past call). for(;;) head = player-block entry, existing return keeps it single-pass; shrink-wrapped ebp save dominating loop head may schedule ahead of buf lea. Confirm: push ebp at +0x91, size stays 274. Refute: identical first diff (loop wrapper optimized away) or added jump grows obj. */
+        if (!player) goto done495280; /* B20R102: goto-extraction player guard, loop wrapper dropped (if(player)+for R94/R101 direct-m_0, early-return R73 with gm claimant, all lea edx buf ahead of push ebp +0x91, obj 274=orig; orig test ebx/jz 0x495364 dtor lea past pop ebp, push ebp 0x495311 first in fallthrough player block). Inverted guard jumping straight to the shared cleanup label is orig's CFG exactly, no loop region/return obligation distorting shrink-wrap scheduling of the m_0 ebp save. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */ /* B20R94: loop region wraps player block (gm decl/register/const/for-init/condition/scope/return/bufp axes R72-R93 all left lea edx buf ahead of push ebp at +0x91; orig push ebp first, then lea edx,[esp+0x14], ebp load sunk past call). for(;;) head = player-block entry, existing return keeps it single-pass; shrink-wrapped ebp save dominating loop head may schedule ahead of buf lea. Confirm: push ebp at +0x91, size stays 274. Refute: identical first diff (loop wrapper optimized away) or added jump grows obj. */
             /* B20R92: plain int gm, register dropped (int gm R91 was register; orig push ebp first in player block, lea edx buf after, ebp load sunk past call, obj lea ahead of save, size 274). Plain raw-int may let shrink-wrapped ebp save schedule ahead of buf lea. Confirm push ebp +0x91 size 274; refute identical diff. Coordinator dose, worker 429. */
             /* B20R101: gm local eliminated; direct m_0
                member test/call below (gm value/ref/claimant
@@ -1198,8 +1199,7 @@ void CUnk00495280::Wrap(register CPacket35 *const packet) /* B20R100: register+c
                Confirm: push ebp at +0x91, size stays
                274; refute: identical first diff, or
                duplicated dtor cleanup grows the obj. */
-            return;
-        }
+    done495280:; /* B20R102: shared cleanup label, see guard */
 }
 
 // 0x004953a0 (packet handler: byte + 54-byte block, validated)
@@ -1701,9 +1701,10 @@ void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add 
        after ctor). Confirm obj 273, add eax,8 before pair
        loads; refute folds (270) or second copy reloads
        from arg slot (obj >273). */ /* B20R99: const pid (obj 270 vs orig 273, add eax,8 folded in all forms R35-R98; const/register id R97/R98, pid itself never qualified). Orig add eax,8 before edi lo/bx hi loads, esi=pool after bs ctor. Confirm obj 273 add eax,8 before pair loads; refute folds 270 or pid gains stack home. */
+    register unsigned short id; /* B20R102: id declared before bs, assigned in condition below (copy-init after bs in every dose R35-R101, obj 270 vs orig 273 add eax,8 folded; orig push ebx/esi, add eax,8, push edi, edi/bx pair loads before bs ctor, esi=pool after, id born ax at V57 return). An id claimant born ahead of bs (value still born at V57) reseats head allocator priority among pool/pair/id, which may materialize add eax,8 ahead of pair loads. Confirm obj 273 add eax,8 before edi/bx; refute folds 270 or id gains slot. */
     CBit35 bs;
-    register const unsigned short id = g_0051C18C_35->V57(arg->m_8); /* B20R101: direct member copy, see above */ /* B20R98: register+const id (obj 270 vs orig 273 folded add eax,8; const id R97, forms R85-R96 folded, register id never). Orig add eax,8 before edi/bx loads, id ax pool index; hinted write-once claimant reseats head priority may materialize add. Semantics unchanged. Confirm 273 add eax,8; refute folds 270. */ /* B20R97: const id (obj 270 vs orig 273, folded add eax,8; pid functional-cast temp R96, union cursor R94 and copy/assign/memcpy forms R35-R95 all folded, id plain in every dose). Orig 0x4978ab mov eax,[esp+0x124] arg/push ebx,esi/0x4978b4 add eax,8/push edi/0x4978b8 mov edi,[eax] lo/0x4978ba mov bx,[eax+4] hi before bs ctor, esi=pool after; id is the write-once V57 result tested against 1000 and used as pool index, and a const claimant born after pid/bs reseats frame/allocator ordering at the head, which may materialize add eax,8. Bs EH/frame/semantics unchanged. Confirm obj 273 add eax,8 before edi/bx loads; refute folds 270 or id gains slot. */
-    if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
+    /* B20R102: assignment-in-condition, see id decl */ /* B20R101: direct member copy, see above */ /* B20R98: register+const id (obj 270 vs orig 273 folded add eax,8; const id R97, forms R85-R96 folded, register id never). Orig add eax,8 before edi/bx loads, id ax pool index; hinted write-once claimant reseats head priority may materialize add. Semantics unchanged. Confirm 273 add eax,8; refute folds 270. */ /* B20R97: const id (obj 270 vs orig 273, folded add eax,8; pid functional-cast temp R96, union cursor R94 and copy/assign/memcpy forms R35-R95 all folded, id plain in every dose). Orig 0x4978ab mov eax,[esp+0x124] arg/push ebx,esi/0x4978b4 add eax,8/push edi/0x4978b8 mov edi,[eax] lo/0x4978ba mov bx,[eax+4] hi before bs ctor, esi=pool after; id is the write-once V57 result tested against 1000 and used as pool index, and a const claimant born after pid/bs reseats frame/allocator ordering at the head, which may materialize add eax,8. Bs EH/frame/semantics unchanged. Confirm obj 273 add eax,8 before edi/bx loads; refute folds 270 or id gains slot. */
+    if ((id = g_0051C18C_35->V57(arg->m_8)) < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) { /* B20R102: assignment-in-condition */
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
         g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
                            arg->m_8, 0, 0); /* B20R101: direct */
@@ -2770,7 +2771,8 @@ int CUnk0049B4C0::Wrap(register const unsigned int divisor, unsigned int *rem) /
        byte-diff in edi. Confirm obj 243, diff at entry,
        quot lea via edi; refute folds (235) or bottom
        gains cmp/jge. */
-    for (; i >= 0; --i) {
+    if (i < 0) goto doneDiv49b4c0; /* B20R102: goto loop form in Run (for R101, guarded do-while R85, obj 235 vs orig 243 edi diff folded in every quot/helper/claimant form R35-R101; orig test esi/jl 0x49b594 entry, diff mov edi,edx/lea eax,[esp+0x10]/sub edi,eax at 0x49b569 after jl, dec esi/jns bottom). Explicit jl-entry/dec-jns-bottom CFG is orig's loop shape verbatim; IV optimization over a goto loop may anchor quot at tmp base and hoist this-&tmp diff into edi. Confirm obj 243 diff at entry quot lea via edi; refute folds 235. */
+    loopDiv49b4c0:;
         /* B20R40: asm evidence: orig loop entry
            mov edi,edx (this)/lea eax,[esp+0x10]
            (&tmp)/sub edi,eax, per iter lea edx,
@@ -2942,7 +2944,8 @@ int CUnk0049B4C0::Wrap(register const unsigned int divisor, unsigned int *rem) /
             Helper0049B1E0(carry, src.m_0[i], divisor,
                            &dst.m_0[i], &carry); /* B20R96: struct-ref member access, see Run signature */
         }
-    } /* B20R101: close for-loop, see head */
+    if (--i >= 0) goto loopDiv49b4c0; /* B20R102: dec/jns bottom, see head */
+    doneDiv49b4c0:;
             return carry;
         }
     };
@@ -3208,7 +3211,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        loop-top pad generation while the inlined scan
        keeps orig jnz-to-top shape. Confirm: obj back to
        201/202; refute: stays ~185. */
-    while (1) {
+    loop49b5c0:; /* B20R102: goto outer loop, polarity flipped at scan (while(1)+break R76-R101, for R74, do-while R73/R75, obj 201 vs orig 202 one align-pad byte short; orig lea ecx,[ecx] pad before loop top 0x49b620, scan jnz straight back to loop top 0x49b676). Label/goto loop with goto-if-nonzero is orig CFG verbatim; pad generation for a goto head may restore both lea pads. Confirm obj 202 both pads; refute inert 201 or ch/q scope reshapes body. */
         tmpObj.Method0049B4C0(b, &rem); // B20R87: ebx=base, see guard
         /* B20R91: orig cmp eax,0xa, lea edx,[eax+0x30]
            speculative, jc skip, lea edx,[eax+0x37] -- a
@@ -3392,10 +3395,9 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
            recognized for head may get the full
            align pad. Confirm: obj 202, both pads.
            Refute: still 201 or bound test appears. */
-        if (tmpObj.IsZero()) { // B20R101: forceinline do-while scan, see IsZero above
-            break;
+        if (!tmpObj.IsZero()) { // B20R102: goto-if-nonzero, see loop head; B20R101 forceinline do-while scan
+            goto loop49b5c0;
         }
-    }
     /* R80 guard closed above */
 }
 // part35c: samp-server 0x0049b860, 0x0049d770, 0x0049dbb0 and the
@@ -3589,15 +3591,26 @@ struct CStr0049B860 {
     __forceinline CStr0049B860(const CStr0049B860 &other,
                                unsigned int pos,
                                unsigned int count) throw() {
-        /* B20R56: asm evidence: orig xor ebx,ebx once,
-           ebx stored to return-slot size/buf; literal
-           stores here paired with register z in Method
-           below (copy-ctor z temp alone R54 inert). */
-        unsigned int z = 0;
-        m_cap = 15;
-        m_size = z;
-        m_buf[0] = (char)z;
-        Assign(other, pos, count);
+        /* B20R102: substring ctor routed through shared
+           Tidy(pos), literal z stores dropped (obj 144 vs
+           orig 140, one imm-zero store rematerialised;
+           R101 return passes pos=al.m_0, but this ctor
+           still minted its own literal zero for return-
+           slot size/buf, a second zero value beside the
+           al.m_0 pos and the s-init Tidy(al.m_0) zero).
+           Orig 0x49b878 push ebx/xor ebx,ebx once: ebx
+           covers alloc temp, s size/buf, EH state, push
+           ebx Assign pos 0x49b8a9, return-slot size/buf.
+           Default/copy ctors already share Tidy (R90);
+           substring ctor was the last init duplicating
+           the stores. Tidy(pos) (pos==0 at sole call)
+           makes size/buf/Assign-pos one value, the same
+           al.m_0 feeding s init, so the single zero must
+           live across the fill call in callee-saved ebx.
+           Frame 0x20/EH state-0-once/semantics unchanged.
+           Confirm: xor ebx,ebx first, push ebx pos, obj
+           140; refute: inert 144 or al.m_0 load survives. */
+        Assign(other, Tidy(pos), count);
     }
     // R13: pointer-arg assign ctor (orig push -1 /
     // push 0 / lea eax,s interleaved with the return
@@ -4177,7 +4190,26 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, register const char *name, /
        which may reseat idx=ebx/this=esi. Confirm:
        prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10
        0f 8d, obj 257; refute: prologue unchanged. */
-    if (idx < 0x10) {
+    /* B20R102: goto-extraction guard, positive-if wrap
+       dropped (obj this=ebx/idx=ebp vs orig push ebx/
+       push esi/mov esi,ecx/mov ebx,[esi+0xc1]/cmp ebx,
+       0x10/jge 0x49dcac epilogue, idx=ebx/this=esi/
+       ebp=element/edi=name, obj 257; positive-if wrap
+       since R93, early-return guard pre-R93, do-while/
+       break R82-R92 -- inverted guard jumping straight
+       to a shared epilogue label, orig's exact CFG,
+       never tried in any skeleton). Body stays in a
+       bare block so block-scope inits (old/dst/tail
+       temps) end before the label (no C2362) and live
+       ranges match R93's; only branch polarity/layout
+       changes, which reseats prologue claimant order.
+       Semantics/mangling/frame unchanged. Confirm:
+       prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10
+       0f 8d, obj 257; refute: prologue unchanged
+       this=ebx/idx=ebp. */
+    if (idx >= 0x10)
+        goto done49dbb0;
+    {
     /* B20R95: named old local for the free check (orig
            mov eax,[esi+ebx*4+0xe35]/test eax,jz/push eax --
            one load, eax temp, before ebp element/edi name
@@ -4444,7 +4476,8 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, register const char *name, /
        at tail. */
     const int idxNext97 = self.m_c1 + 1; /* B20R97 fix: tail increment via fresh const local, idx itself const (CI C3892) */
     self.m_c1 = idxNext97;
-    } /* B20R93: positive-if wrap close, see above */
+    } /* B20R102: body block close, see guard above */
+done49dbb0:; /* B20R102: shared epilogue label */
 }
 
 // ---- outlined __finally funclets ----

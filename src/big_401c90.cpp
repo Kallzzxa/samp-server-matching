@@ -1473,8 +1473,18 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             pri = *(cell *)(data + pri);
             break;
         case OP_LIDX_B:
-            pri <<= *cip++;
-            pri += alt;
+            /* B20R102: single-expression shift+add
+               (statement-form axis; R98/R99 scaled-term
+               flips touched LIDX/IDXADDR only, LIDX_B
+               always two compound statements). One
+               value expression mirrors a single
+               shl+add lea-class schedule and changes
+               cip-increment/pri claimant form without
+               touching order of values; pri/cip
+               independent, semantics identical.
+               Confirm size/lea form moves toward orig
+               5176; refute inert canonicalised. */
+            pri = (pri << *cip++) + alt;
             CHKMEM();
             pri = *(cell *)(data + pri);
             break;

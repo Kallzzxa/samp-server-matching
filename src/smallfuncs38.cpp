@@ -1997,7 +1997,26 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         if (!cnt)
             return 0;
     }
-    for (i = 0; i < f.count; i++) {
+    /* B20R102: main loop as guarded do-while, for-loop
+       dropped (obj 771 vs orig 772; orig 0x453b71 mov
+       eax,[count]/xor edi,edi/test eax,jbe exit, body
+       at 0x453b80, bottom 0x453d9c mov eax,[count]/inc
+       edi/cmp edi,eax/jc body, return flag fall-through
+       -- entry count test plus bottom reload/inc/cmp
+       is the guarded do-while shape, and the for-form
+       in every dose lets VC merge one byte of that
+       entry/bottom traffic; claimant/const/volatile/
+       SIB doses R72-R101 never touched loop form here,
+       guarded do-while only applied to sibling 4551a0
+       R95). i=0 ahead of the guard mirrors xor edi,edi
+       before test; ++i in the tail test mirrors inc
+       edi before cmp. No frame/EH/layout change.
+       Confirm: obj 772 with entry mov/test/jbe and
+       bottom count reload; refute: stays 771 merged
+       or grows past 772. */
+    i = 0;
+    if (i < f.count)
+        do {
         if (m_c10) {
             for (unsigned int j = 0; j < bytes; j++)
                 /* B20R101: histogram byte via *(j + data)
@@ -2253,7 +2272,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                                *((int volatile *)&time + 1),
                                1000, 0);
         }
-    }
+        } while (++i < f.count); /* B20R102: guarded do-while tail, see loop head */
     return f.flag;
 }
 
@@ -2481,7 +2500,20 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
        refute: load order unchanged or edi spills). */
     register unsigned int bitsCopy;
     f.i = 0; /* B20R95: main loop as guarded do-while (orig count load/test/jbe at entry, bits load mov edi,[bits] on the entry edge only, bottom mov ebx,[i]/mov eax,[count]/inc ebx/cmp ebx,eax/store/jc back to Reset; the for-loop form lets VC merge the i slot traffic, obj ~705 vs orig 731) */
-    if (f.i < f.count) {
+    /* B20R102: entry guard on count alone, operand order
+       0 < f.count (orig 45525d mov eax,[count] / xor ebx /
+       test eax,eax / mov [state],ebx / mov [i],ebx / jbe
+       end -- the entry test reads count only, i=0 is a
+       store interleaved with the state store, never a
+       compare operand; f.i < f.count R95-R101 makes VC
+       prove i==0 and can fold the guard to a count
+       test/jz with the i store hoisted, merging the
+       count-load/i-store interleave. 0 < count unsigned
+       is the test/jbe shape with count as sole operand.
+       Bottom jc test unchanged. Confirm: obj grows
+       toward 731, count load/test ahead of i store, jbe;
+       refute: inert ~705 or jz). */
+    if (0 < f.count) {
         bitsCopy = (unsigned int)bits;
         do {
         bs.Reset();
@@ -2898,7 +2930,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        inc al/mov bl,al; refute: stays 569 inc eax or
        grows with movzx/and). */
     /* B20R92: len via f.c scratch byte (569 vs 570 inc eax vs inc al; every len form R46-R91 kept inc eax, f.c itself never len storage). Byte store strlen+1 makes only al observable, may narrow inc al, forward bl, slot dead at f.c=0xc. Same decl position, no frame/EH change. Confirm 570 inc al/mov bl,al; refute 569/growth. */
-    register unsigned char len; /* B20R96: len assigned after declaration, not init-at-decl (obj 569 vs orig 570 = inc eax vs inc al; orig 4559f8 sub eax,ecx / 4559fa inc al / push 1 / 4559fe mov bl,al, movzx edx,bl at Write2 455a2f. Every len form B20R46-R95 -- signed/unsigned/register/plain/member/f.c, single-expr, cast-before-inc, +=1, ++, self-assign, array-element strlen R95 -- initialized len at its declaration or truncated in a prior step, all keeping inc eax. Decl-then-assign is the axis that moved lenCopy in 51fd0 R95 and bitsCopy in 4551a0 R85; a plain assignment conversion to the already-declared register byte may narrow the +1 to inc al on the truncated length before bl caching. Same decl position, no frame/EH/layout change. Confirm: obj 570 with inc al/mov bl,al; refute: stays 569 inc eax or grows with slot traffic) */
+    register signed char len; /* B20R102: signed char len in the decl-then-assign implicit-conversion form (obj 569 vs orig 570 inc eax vs inc al at 4559fa, mov bl,al 4559fe, movzx edx,bl 455a2f; signed len was only init-at-decl B20R73/R74, decl-then-assign R96/R101 only unsigned -- signed+decl-then-assign+implicit is the untried combination, conversion to the already-declared signed byte may narrow the +1 to inc al; Write2 use byte-cast below keeps movzx not movsx). Confirm: obj 570 inc al/mov bl,al; refute: 569 or movsx growth. */ /* B20R96: len assigned after declaration, not init-at-decl (obj 569 vs orig 570 = inc eax vs inc al; orig 4559f8 sub eax,ecx / 4559fa inc al / push 1 / 4559fe mov bl,al, movzx edx,bl at Write2 455a2f. Every len form B20R46-R95 -- signed/unsigned/register/plain/member/f.c, single-expr, cast-before-inc, +=1, ++, self-assign, array-element strlen R95 -- initialized len at its declaration or truncated in a prior step, all keeping inc eax. Decl-then-assign is the axis that moved lenCopy in 51fd0 R95 and bitsCopy in 4551a0 R85; a plain assignment conversion to the already-declared register byte may narrow the +1 to inc al on the truncated length before bl caching. Same decl position, no frame/EH/layout change. Confirm: obj 570 with inc al/mov bl,al; refute: stays 569 inc eax or grows with slot traffic) */
     /* B20R101: implicit conversion assignment, explicit
        (unsigned char) cast of the sum dropped (obj 569 vs
        orig 570 inc eax vs inc al at 4559fa, mov bl,al
@@ -2915,7 +2947,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
     bs2.Write((char *)&f.c, 8, 1);
-    bs2.Write2(f.name, len); /* movzx edx,bl */
+    bs2.Write2(f.name, (unsigned char)len); /* B20R102: byte cast keeps movzx edx,bl with signed len */
     /* B20R34: bsbits claimed before bsdata restored
        (R33 bsdata-first regressed -3 -> -10; orig
        mov ecx,[bs2.m_c] / mov ebx,[bs2.m_0] /
@@ -3359,7 +3391,20 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
            [bs] + call ~CBit38 -- an explicit dtor call
            is not merged into the shared tail and the
            automatic cleanup still follows). */
-        return;
+        /* B20R102: broadcast arm exits via goto done,
+           shared with the eq V12 arm, not return (orig
+           broadcast SendImmediate tail 45630a jmp 456381
+           dtor, eq V12 456351 jmp 456381, else V12 falls
+           through into 456381 -- two jmps to one dtor
+           tail; return here + goto done in eq arm +
+           return in else arm R80-R101 gives VC three
+           exit statements it can cross-jump/normalize
+           differently, perturbing arm layout. Goto-done
+           for broadcast is untried; dtor still runs once
+           at done. Confirm: obj toward 367, broadcast
+           and eq arms both jmp the dtor tail, else
+           fallthrough; refute: inert or arms merge). */
+        goto done;
     } else {
         // B19R12: volatile id copy in the eq arm (R11
         // plain idCopy + return still cross-jumped into
@@ -3825,8 +3870,23 @@ void *CRak38::Method00457CA0()
     for (i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
     queue = &m_de8;
-    list = &m_dd0; /* B20R101: paired queue/list assignment before drain (see list decl) */
+    /* B20R102: drain label between the queue and list
+       assignments (orig lea ebp,[esi+0xde8] 457cda once
+       before the loop, lea ebx,[esi+0xdd0] 457ce0 at the
+       re-entry target -- goto drain from the 0x15 arm
+       457dc1 and plugin-result-2 arm 457de9 lands on
+       the lea ebx only, ebp queue retained across Pop/
+       plugin code while ebx is clobbered by plugin i.
+       Paired assignment before the label R101 skips
+       both on re-entry, so VC must keep list live in a
+       callee-saved reg across the plugin loop or spill
+       it, rotating the drain; label-between-assignments
+       recomputes list per entry exactly as orig, queue
+       assigned once. Confirm: obj 362, lea ebx at drain
+       head/re-entry, two Head sites; refute: still 350
+       merged or lea duplicated at first entry). */
 drain:
+    list = &m_dd0;
     /* B20R39: drain as for loop with Head() increment
        (orig two Head call sites: initial mov ecx,ebx/
        call Head/test edi/jz, body p=*node, Next,
@@ -4530,8 +4590,9 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
     // B20R10: j != 16 bound (obj -1; operand/register
     // doses B20R3-R5 inert -- bound test form is the
     // untried axis for the lea esp pad byte).
-    for (; j < 16; j += 1) /* R93: compound-assign loop update (obj 1023 vs orig 1024, 7-byte lea esp,[esp] pad at 4586f9 short before XOR loop head 458700; j++ and preincrement ++j R88 both inert, as were register/const param claimants R89/R91/R92 and j bound/operand/signedness/decl-placement -- j += 1 is the remaining update form and may reseed VC7.1 loop-unroll/alignment-pad choice. Body-local only, no frame/EH/local/file-scope change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023, update forms exhausted) */ /* B20R88: preincrement loop update (obj 1023 vs orig 1024, lea-esp pad short before XOR loop head 458700; j bound/operand/register/signedness/indexing/init-placement B20R3-B20R15 and random-operand signedness B20R87 inert, update form never tried -- VC7.1 loop optimizer/unroll alignment decision may differ for ++j vs j++ despite discarded value, restoring 7-byte lea esp,[esp] pad at 4586f7. Frame-neutral, no EH/local change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023) */ // B20R10F: j<16, decl at top
-        remote->m_89c[j] = packet[j + 1] ^ ((unsigned char *)random)[j]; // B20R11F: indexing dest + packet-first (obj -1, lea-esp pad short; pointer-dest operand/register/bound doses inert, indexing form untried) /* B20R87: unsigned byte random operand (orig xor eax,eax/7-byte lea esp,[esp] pad 4586f7-4586f9, unrolled mov cl,[ebx+eax+1]/xor cl,[esp+eax+0x18]/mov [eax+ebp+0x89c],cl 458700; j/operand/indexing B20R3-B20R15 inert obj 1023 vs orig 1024, byte signedness never tried. Confirm 1024 pad; refute 1023) */
+    do /* B20R102: XOR loop in do-while form, bound tested at the bottom via while(++j<16) below (orig 0x4586f7 xor eax,eax / 7-byte lea esp,[esp] alignment pad 0x4586f9 / loop head 0x458700 unrolled by 4, add eax,4 / cmp eax,0x10 / jl 0x458700 at the bottom -- no entry bound test at all, j known 0 at entry; obj 1023 vs orig 1024 pad short through every for-form dose: bound j<16/j!=16/j<=15, update j++/++j/j+=1 R88/R93, operand/indexing/register/signedness R3-R15/R87, manual unroll B19R8. Loop-form axis never tried: do-while removes the entry-test node from VC7.1 loop optimizer's unroll/alignment decision and may restore the 7-byte pad. j=0 at entry so semantics identical, body/indexing unchanged. Confirm: obj 1024 with 7-byte lea esp pad before loop head; refute: inert 1023 or unroll shape changes size) */ /* R93: compound-assign loop update (obj 1023 vs orig 1024, 7-byte lea esp,[esp] pad at 4586f9 short before XOR loop head 458700; j++ and preincrement ++j R88 both inert, as were register/const param claimants R89/R91/R92 and j bound/operand/signedness/decl-placement -- j += 1 is the remaining update form and may reseed VC7.1 loop-unroll/alignment-pad choice. Body-local only, no frame/EH/local/file-scope change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023, update forms exhausted) */ /* B20R88: preincrement loop update (obj 1023 vs orig 1024, lea-esp pad short before XOR loop head 458700; j bound/operand/register/signedness/indexing/init-placement B20R3-B20R15 and random-operand signedness B20R87 inert, update form never tried -- VC7.1 loop optimizer/unroll alignment decision may differ for ++j vs j++ despite discarded value, restoring 7-byte lea esp,[esp] pad at 4586f7. Frame-neutral, no EH/local change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023) */ // B20R10F: j<16, decl at top
+        remote->m_89c[j] = packet[j + 1] ^ ((unsigned char *)random)[j];
+    while (++j < 16); /* B20R102: do-while bottom test, see above */ // B20R11F: indexing dest + packet-first (obj -1, lea-esp pad short; pointer-dest operand/register/bound doses inert, indexing form untried) /* B20R87: unsigned byte random operand (orig xor eax,eax/7-byte lea esp,[esp] pad 4586f7-4586f9, unrolled mov cl,[ebx+eax+1]/xor cl,[esp+eax+0x18]/mov [eax+ebp+0x89c],cl 458700; j/operand/indexing B20R3-B20R15 inert obj 1023 vs orig 1024, byte signedness never tried. Confirm 1024 pad; refute 1023) */
     remote->m_8ac = 1;
     packet++;
     // B18R15: named payload dwords loaded in orig order

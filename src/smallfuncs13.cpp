@@ -1987,7 +1987,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // restoring mov ecx,dst / mov [eax+ecx],0 and
         // dropping the xor (-1, to 93). Mangling
         // unchanged.
-            if (s[i] >= '-' && s[i] <= 'z') { /* B20R93: direct s[i], c temp eliminated, see above */
+            if (s[i] < '-' || s[i] > 'z') continue; /* B20R102: inverted range test with continue (positive && guard in every form; orig cmp cl,0x2d jl 0x496c71 / cmp cl,0x7a jg 0x496c71, both branches jump straight to inc edx loop bottom, store fallthrough mov [eax+esi],cl/inc eax; obj 93 exact, only SIB [esi+eax]/[ecx+eax] swapped vs orig [eax+esi]/[eax+ecx]). Spelling the jl/jg-to-bottom polarity literally makes the store the fallthrough block and continue the bottom target, renumbering the store claimant against the matched load s[i]=[edx+ebx], aiming seat j=eax as SIB base in store+terminators at identical 93B/homes. Confirm 93B SIB 0x30/0x30/0x08; refute 93B inert or size/home move. */ /* B20R93: direct s[i], c temp eliminated, see above */
                 // B20R2: reversed subscript ((char *)d)[(int)j]
                 // (R14 j[d].c inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]). VC7.1
@@ -2078,7 +2078,6 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // order should seat j=eax as base with
                 // d=esi/ecx as index, as orig. Terminator
                 // store below gets the same flip.
-            }
             } /* B20R47: close natural for-loop; ++i/cmp/jne now compiler-generated at loop bottom as orig inc edx/cmp edx,edi/jne */
             /* B20R43: source-duplicated terminator/return per arm (orig duplicated epilogues: non-empty mov [eax+esi],0/pop esi/edi/ebx/ret, empty mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0/ret; shared *o terminator R41 obj 91 merged epilogue, shared subscript terminator R42 obj 94). Loop-arm terminator via o with return o-d; empty arm subscript with j=0 copy retained for mov eax,edx zeroing. */
             a[0][0][0][j] = 0; /* B20R96: last-dimension j subscript, terminator, see store above */

@@ -1510,7 +1510,8 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
 void CUnk00487730::Wrap()
 {
     if (m_301b) {
-        ((CPool00487730 *)g_p004FC438->m_8)->Method00465EA0(m_2d53);
+        CPool00487730 *pool = (CPool00487730 *)g_p004FC438->m_8; /* B20R102: named pool temp for the first call, inline global-deref cast before (orig mov ecx,[0x4fc438]/mov ecx,[ecx+8] 0x487741-47 pool seated in ecx BEFORE xor eax/mov ax,[esi+0x2d53] pid load and push ebx/push edi/push eax; obj exact 166 but scheduling rotated thru R101 chained x/y + R100 grouped decl + tawgy pragmas; a named pool local was never declared in this unit -- every dose was on the z/x/y tail, slot walk or pragmas). A distinct pool claimant born at the branch top should pin the ecx pool load ahead of the pid load/pushes exactly as orig and change entry register pressure feeding the z/x/y rotation. Same value/order/semantics, no frame/EH/mangling change. Confirm: 166 with pool loads before pid load and orig z/x/y load order; refute: rotation persists or size changes. */
+        pool->Method00465EA0(m_2d53);
         // Batch 18 R11: explicit slot-pointer walk (orig
         // lea ebx,[esi+0x2f61] once, cmp dword [ebx],0,
         // inc edi / add ebx,4 / cmp edi,0xa / jl; the
@@ -2386,8 +2387,9 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
        register claimants. Dummy=id/uid, unused inline. */
     /* B20R94 0x00483aa0: fastcall helper stack args swapped (pid,id) both sites (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx and movzx eax,pid/push eax/mov ecx,ebx/push edi; obj pushes id/uid ahead mov ecx,this exact 224). (id,pid) order since B20R87 never swapped on fastcall this+dummy form; right-to-left (pid,id) creates id claimant before pid load, pid load/push may seat ahead mov ecx,this, inlined body keeps real layout. Confirm 224 push/mov/push; refute unchanged. */
     /* B20R95 0x00483aa0: fastcall dummy struct-by-value temp both notify sites (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx and movzx eax,pid/push eax/mov ecx,ebx/push edi; obj pushes id/uid ahead mov ecx,this exact 224; dummy value/order B20R92/B20R94 type never). User-defined temporary node edx claimant sequenced between this and pid/id stack args should reseat mov ecx,this between pushes; call sites unchanged 0 converts, dummy dead inline. Confirm 224 push/mov/push both; refute order unchanged/temp materialises frame) */
-    struct Dummy00483AA0 {
-        Dummy00483AA0(int) {}
+    struct Dummy00483AA0 { /* B20R102: dummy stores its int in a member, empty-body dummy before (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36 site1, movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73 site2, no edx setup either site; obj exact 224 pushes id/uid ahead of mov ecx,this thru R101 pointer-arith pid + R100 register pool + R97 const dummy). Dummy value (R92/R96), type (R95) and const (R97) were dosed, but the ctor always discarded its argument: a member-storing dummy is a real 4-byte by-value edx claimant whose construction reads ebx/edi inside the right-to-left arg evaluation, sequenced between the this-copy and the pid/id pushes, which may delay push ebx/edi past mov ecx,this at both sites. Dummy still dead after inline; no frame/EH/mangling change expected. Confirm: 224 push/mov/push both sites; refute: order unchanged or temp materialises frame/size changes. */
+        int v;
+        Dummy00483AA0(int x) : v(x) {}
     };
     struct Notify1_00483AA0 {
         static __forceinline void __fastcall Call(
@@ -4621,9 +4623,9 @@ CUnk00487E90::AddAt00487E90(
         m_elem[idx].m_1d = fv;
         m_elem[idx].m_1f = gv;
     }
-    m_8400[idx] = 1; /* B20R76: via late idx above; B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
+    /* B20R76: via late idx above; B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
     /* R84: call arg via widened idx, not ushort id (orig push esi/mov ax,si, ebp/edi shrink-wrapped past scan; obj 209 vs 208 ebp at +0x1, switch dispatch R83 inert). Helper id param stays live across the whole tail solely for this call, a second claimant beside idx=ebp; passing idx (==id) kills that live range right after idx=id, leaving scan id=esi + late idx=ebp, so push ebp should sink past the -1 return; copy-prop may still push esi. */
-    Method00487CE0(idx); // B20R39: member
+    Method00487CE0((m_8400[idx] = 1, idx)); /* B20R102: flag store comma-sequenced inside the call argument, separate store statement before (orig push esi/mov ecx,ebx 0x487f43-44, THEN mov dword [ebx+ebp*4+0x8400],1 0x487f46, then call 0x487ce0 -- the flag store sits between arg/this setup and the call, not before the setup; obj 209 vs 208 ebp push at +0x1 thru R101 idx split-assign + R100 Wrap-y + helper tawgy). Comma-in-argument was never dosed in this unit: sequencing the store inside the argument expression makes it part of the call-setup DAG node instead of a prior statement, which may reseat push esi/mov ecx/flag-store in orig order and change tail register pressure so push ebp/edi shrink-wrap past the 1024 return. Flag still stored before the call executes; semantics/mangling unchanged. Confirm: 208, ebp/edi only after 1024 test, flag store between push/mov and call; refute: inert 209 or store hoists ahead of push. */ // B20R39: member
     /* B20R37: no return value, Wrap returns id. */
 }
 #pragma optimize("", on)

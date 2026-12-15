@@ -1528,9 +1528,23 @@ void __stdcall ProcessNetworkPacket(
            m_0/m_c reads of a stack object whose address
            never escapes, semantics/EH unchanged, funclets
            4b0ea6/4b18db/4b1d10 untouched. */
+        /* B20R102: revert R101 ping-loop de-caching
+           (obj 2979 -> 2973 vs orig 2989, wrong
+           direction; orig loop reloads out.m_0/m_c
+           per iteration 0x45705f/0x45706a, but obj
+           on this allocation base needs the cached
+           claimants' traffic to grow toward orig).
+           Cached pair restored as pre-R101, except
+           outData plain, not register (register
+           outData was R37 on the old +2 base, never
+           plain-cached on this -10/-16 base): the
+           plain claimant may seat/spill differently
+           from both prior forms. Confirm obj back
+           >=2979 toward 2989; refute stays 2973
+           (claimant inert) or overshoots >2991. */
+        char *outData = out.GetData();
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V07(out.GetData(),
-                                       out.GetNumberOfBytesUsed(),
+            rakPeer->m_3b8.m_0[i]->V07(outData, outBytes,
                                        systemAddress);
         g_004F6331.SendTo2(rakPeer->m_c18, out.GetData(), outBytes,
                            rakPeer->V46(systemAddress),

@@ -1623,7 +1623,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             // orig evaluates the IsMatch price before the
             // literal call and keeps the partial sum in a slot
             // (0x48cfad-0x48cfc6), adding the call result after
-            unsigned int price2 = price + GetPrice(p, *isMatchProb);
+            unsigned int price2 = GetPrice(p, *isMatchProb) + price; /* B20R102: commute literal price2 add, the one price-add site R96-R100 commutes missed (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; struct repPair R101, guard shapes, shadow newLen, volatile matchByte all land 4552 class). Orig 0x48cf34-0x48cf46: price slot loaded ECX [esp+0x2c], GetPrice result in EAX (mov eax,[ebp+eax*4+0x30d34] 0x48cf3b), ADD EAX,ECX 0x48cf42, partial sum stored [esp+0x34] -- GetPrice is LEFT addend/destination, price the right, opposite of source order here, same pattern as R96/R97 sites. GetPrice pure inline lookup, price volatile read unchanged, semantics/no new local. Confirm size drops toward 4548 or frame grows toward 0x6c; refute inert 4552 add canonicalised. */
             price2 +=
                 (state >= 7
                      ? GetMatchedLiteralPrice(

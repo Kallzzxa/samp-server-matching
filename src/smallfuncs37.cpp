@@ -297,7 +297,7 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
             int i = 0;
             register int *p = cells; /* R81: register hint on no-params walk p (format-branch p hinted R76, this p never hinted); orig seats walk in esi (mov esi,ecx, add esi,4 loop) with i in eax and ebx=0/edi=count, plain p can lose esi seat to count/amx claims */
             do {
-                buf[i] = (char)*p; /* B20R23: store and i increment split into separate statements (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i scoping, switch and loop-tail/test forms and the addr temp; the fused buf[i++] post-increment index form was never split. Fused form forces VC7.1 to keep the pre-increment index live through the store addressing, costing the extra byte; splitting lets the store use i directly and the inc follow as orig's walk does. Semantics identical. */
+                buf[i] = *(char *)p; /* B20R102: byte-pointer deref instead of (char) cast of dword cell (cast form in every prior dose; orig 00403e30 mov cl,byte ptr [ecx] / mov [esp+eax+0x24],cl -- a direct byte load of the cell low byte, no dword load/truncate). Width-explicit source should pin the byte load addressing and change the walk claimant set. Confirm mov cl,byte [reg] at loop head toward 333; refute inert/already byte load. Semantics identical: low byte stored. */ /* B20R23: store and i increment split into separate statements (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i scoping, switch and loop-tail/test forms and the addr temp; the fused buf[i++] post-increment index form was never split. Fused form forces VC7.1 to keep the pre-increment index live through the store addressing, costing the extra byte; splitting lets the store use i directly and the inc follow as orig's walk does. Semantics identical. */
                 if (++i == 99) { /* B20R25: i increment merged into the flush test as pre-increment (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i scoping, switch/loop-tail forms, addr temp and splitting buf[i++] (B20R23); the separate i++ statement before if(i==99) was never merged. Fusing inc+compare lets VC7.1 emit one inc/cmp sequence instead of inc plus a reload compare, shedding the extra byte. Semantics identical. */
                     buf[99] = 0; /* B20R93: absolute flush terminator restored (orig 00403e46 mov byte ptr [esp+0x8f],bl after push buf/push fmt = buf[99] disp store, not indexed [esp+eax+0x24] as final flush 00403e67 uses; B20R27 indexed buf[i] shed a byte in the +1 shape, current shape is short of 333 after R87-R92 setup temps, so orig disp addressing grows toward orig; i==99 here, semantics identical. Confirm disp8/disp32 buf+99 store at flush; refute inert (VC already folded i==99) or overshoot) */
                     Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
@@ -1240,8 +1240,8 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
         int limit = maxlen * 4 - 1;
         if ((unsigned int)countVal > (unsigned int)limit) /* B20R87: eax-carried compare, see countVal birth */ /* R86: repeated maxlen*4-1 on hoisted local, maxlen unmutated (mutating <<=2 + maxlen-1 since R33; repeated form only pre-R33 with params re-reads). Orig shl ecx,2 / lea edx,[ecx-1] cmp / lea eax,[ecx-1] store, maxlen*4 CSEd in ecx with -1 materialised twice; repeated expression should emit twin lea. Confirm lea pair, size 386; refute dec/temp form remains. */
             count = countVal = limit; /* B20R87: lea eax,[ecx-1] feeds slot store + endAddr */
-        endAddr = params->m_4 +
-            (int)(((unsigned int)(countVal + 4) >> 2) * 4) - 1; /* B20R87: endAddr from eax, no slot reload */
+        endAddr = (params->m_4 - 1) +
+            (int)(((unsigned int)(countVal + 4) >> 2) * 4); /* B20R102: -1 folded into base operand first (m_4 + scaled - 1 in every prior dose; orig packed lea ecx,[ecx+eax*4-1] with ecx=m_4 -- disp -1 in the SIB, mirroring unpacked lea [edx+eax*4+3]). Base-first form invites the single lea with -1 displacement instead of lea+dec/add sequence. Confirm lea reg,[reg+reg*4-1] toward 386; refute inert/extra dec. Semantics identical. */ /* B20R87: endAddr from eax, no slot reload */
     } else {
         int limit = maxlen - 1; /* B20R101: see packed arm */
         if (countVal > limit) /* R33: dec ecx form */ /* B20R87: eax-carried compare */
@@ -3235,7 +3235,10 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
     // cmpsb ecx=10 with edi=global/esi=name as orig)
     if (memcmp(name, g_sz004BAA98, 10) == 0) // B20R11F: strcmp literal (B20R11 strncmp literal became call, obj 378 vs orig 386 -8; orig mov edi,str/mov esi,ebx/mov ecx,10/xor eax/repe cmpsb/jz is known-length strcmp intrinsic incl NUL; only strcmp-vs-extern-array tried B19R12, literal untried; equality equivalent)
         return;
-    if (!name || !*name)
+    /* B20R102: split combined null/empty guard into two ifs (combined || in every prior dose; orig test ebx,ebx/jz tail then cmp byte ptr [ebx],0/jz tail -- two separate conditional jumps to the shared epilogue). Split form mirrors orig branch layout exactly and changes guard claimant weighting behind frame/seat diffs. Confirm twin jz to tail toward 386; refute inert/extra jump growth. Semantics identical. */
+    if (!name)
+        return;
+    if (!*name)
         return;
     if (strlen(name) > 0xf)
         return;

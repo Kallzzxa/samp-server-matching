@@ -840,8 +840,28 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
             /* B20R53: player getter via retained pool ecx, not net->m_8 (asm cmp ax,1000 / jb / movzx eax,ax / mov edi,[ecx+eax*4+0x25d84], no [esi+8] reload; obj 429 vs orig 426 = that 3-byte reload, dtor shifted +3 at seh tail). */
             register CPlayerW50 * const player = /* B20R88: const player claimant (asm player edi retained across target getter/teleports/state/Write/Send, m_30ad/m_30ac stores via edi, write-once; obj 425 vs orig 426 = one a1 seat after register/volatile/const tpool R87, bare scope R86, Send-via-net R84 all inert -- const tried on tpool/net only, never on the long-lived player seat; explicit const claim reseeds allocator so g loads take orig 8b35/8b15/8b0d non-eax seats. Confirm: obj 426; refute: still 425) */
                 ((CPlayerPoolW50Neg *)pool)->GetPlayer(pid); /* B20R101: player getter arg via retained pid local, not params[1] cell (obj 425 vs orig 426, one a1 seat; Write-lvalue R95, nested guard R96, const tid/tguard R97/R98, Send-lvalue R99, bound cast R100 inert; getter arg form never respelled in current shape). Orig getter re-check reuses the guard's ax with no reload: mov ax,[ebx+4]/cmp ax,0x3e8 0x47ab73, slot edx, target guard dx, then cmp ax,0x3e8/jb 0x47abbf / movzx eax,ax / mov edi,[ecx+eax*4+0x25d84] -- pid is one retained 16-bit value across both guards into the getter. Passing the pid local spells that single claimant instead of a fresh int-cell truncation temp competing at the getter, reseeding colouring so first g load takes esi 8b35 not eax a1. Confirm: obj 426, first g 8b35, no params[1] reload before getter; refute: still 425 or pid reload appears. Same value/checks/order, local edit only. */
-            player->m_30ad =
+            /* B20R102: spectate-id store via named
+               register const int local (obj 425 vs orig
+               426, one a1 seat; every register/volatile/
+               const claimant on pid/tguard/tid/net/pool/
+               tpool/player/target/params, nested guard
+               R96, bound cast R100, getter-via-pid R101
+               inert, this store direct since R31/volatile
+               R33, never a named value). Orig movzx
+               ecx,word [ebx+8] 0x47abd3 / mov
+               [edi+0x30ad],ecx / mov byte [edi+0x30ac],1
+               -- a full-width ecx claimant born between
+               player edi and tid ax/tpool ecx. Naming it
+               register const int spells that ecx claim
+               instead of an anonymous store temp,
+               reseeding colouring so a g load takes its
+               orig 8b35/8b15/8b0d seat instead of a1.
+               Confirm: obj 426, first g 8b35, movzx ecx
+               store kept; refute: still 425. Same volatile
+               reload/value/order, semantics identical. */
+            register const int spectate =
                 *(volatile unsigned short *)&params[2];
+            player->m_30ad = spectate;
             player->m_30ac = 1;
             /* B20R34: register fresh-g claimant (orig
                mov edx,ds:g 8b15 / mov ecx,[edx+8];
@@ -1025,7 +1045,7 @@ struct CPlayerPoolW50Team {
            after R74 e-plain). Idx edi seat is forced by
            net edx / pool ecx / params esi / ax liveness;
            hint is redundant claimant, cf. R74). */
-        const int idx = id; /* B20R98 const idx clone edi dies slot */
+        register const int idx = id; /* B20R102: register added to const clone idx (obj 290 vs orig 289; register idx dropped R75 plain era, const idx R98, register+const e R100, bound cast R99, select return R101 inert, register+const idx never combined). Orig idx is the write-once dying edi seat: push ebx/push edi 0x47ad42-43, movzx edi,ax 0x47ad44, mov ebx,[ecx+edi*4+0x24de4], pop edi/test ebx/pop ebx, je fail -- explicit register home on that claimant reseeds colouring of net edx/pool ecx/e ebx aiming to drop the extra byte. Confirm: obj 289, dtor +0xe9, dying ebx/edi pair kept; refute: still 290 or pair collapses. Same index/value/order, semantics identical. */ /* B20R98 const idx clone edi dies slot */
         /* B20R74: e plain, register hint dropped
            (asm push ebx/push edi/movzx edi,ax/mov
            ebx,[ecx+edi*4+0x24de4]/pop edi/test ebx/

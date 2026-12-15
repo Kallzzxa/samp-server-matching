@@ -214,8 +214,24 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        Confirm: 221, pos+0x10/rot+0x4/dist+0 slots, pushes
        amid rot stores; refute: slot order flips, inert,
        or size moves. */
-    int pos[3];
-    int rot[3];
+    /* B20R102: pos/rot as named-member vector structs,
+       not int[3] arrays (still mismatched thru R101
+       separate-local split; aggregate-struct, union and
+       array forms tried, member-struct form never).
+       Orig frame copies are seven scalar dword stores
+       pos [esp+0x10/14/18], rot [esp+4/8/c] with push
+       ebp/esi/edi interleaved amid the rot stores --
+       the real native's CVector pos/rot shape. Array
+       element stores carry a scaled-index claimant
+       class; named x/y/z member stores are plain
+       offset claimants and may let the callee-saved
+       pushes interleave as orig. Same slots/values/
+       order, dist/id union unchanged. Confirm: 221,
+       pushes amid rot member stores; refute: inert,
+       slot order flips, or size moves. */
+    struct CVec00474B40 { int x; int y; int z; };
+    CVec00474B40 pos;
+    CVec00474B40 rot;
     union {
         int dist;
         int id;
@@ -286,12 +302,12 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        twin's int claimants; bit patterns, copy
        order and the R85 direct dist arg unchanged.
        Semantics identical. */
-    pos[0] = p[2]; /* B20R101: separate-local copies, see decl */
-    pos[1] = p[3];
-    pos[2] = p[4];
-    rot[0] = p[5];
-    rot[1] = p[6];
-    rot[2] = p[7];
+    pos.x = p[2]; /* B20R102: member copies, see decl */
+    pos.y = p[3];
+    pos.z = p[4];
+    rot.x = p[5];
+    rot.y = p[6];
+    rot.z = p[7];
     /* R85: dist call arg loaded direct from p[8]
        (orig mov edx,[eax+0x20] / mov eax,[eax+4] /
        push edx / mov [frame],edx: dist pushed from
@@ -299,8 +315,8 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        the push; L.dist arg form may reload-push
        from the frame slot instead). */
     dist = p[8]; /* B20R101: separate dist local, see decl */
-    id = pool->Method00465380(p[1], (void *)pos,
-                              (void *)rot,
+    id = pool->Method00465380(p[1], (void *)&pos,
+                              (void *)&rot,
                               *(float *)&p[8]);
     if ((unsigned short)id != 0xffff) {
         /* B20R74: net local dropped, direct g chain

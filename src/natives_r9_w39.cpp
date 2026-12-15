@@ -468,7 +468,24 @@ int Func00476F10(void *amx, register int *params) /* B20R96: register params for
        sub load/test, b-d descending, je sub-null
        delayed past all stores, reload-push d,c,b,a.
        Same values/order/semantics, bit-exact. */
-    if (g_004FC438) {
+    /* B20R102: caller guard polarity -- early returns,
+       not nested positive (obj 177 vs orig 176, g edx vs
+       orig mov ecx,[g] 0x476f10; nested-positive caller
+       since R31 through helper era R82-R101, helper sub
+       guard flipped R101 but caller never in this layout).
+       Orig every guard je/jae goes to the one shared fail
+       tail 0x476fb9 (g je 0x476f1c, id jae 0x476f2e, e je
+       0x476f45), params edx, ecx chain g/pool/player/sub.
+       Flat early-return dominance reseeds whole-function
+       colouring vs three nested scopes keeping params
+       live as the outer claimant. Same checks/values/
+       order; helper/frame unchanged. Confirm: 176,
+       mov ecx,[g] prefix, params edx; refute: inert 177
+       g edx or size moves. */
+    if (!g_004FC438) {
+        return 0;
+    }
+    {
         /* B20R76: float a-d initialised here, inside
            the g guard but before the id load (obj 157
            vs orig 176; R75 flat guard + R74 single-load
@@ -494,7 +511,10 @@ int Func00476F10(void *amx, register int *params) /* B20R96: register params for
            placement after the id guard is next).
            Same loads/values/semantics, bit-exact. */
         register const unsigned short id = *(unsigned short *)&params[1]; /* B20R97: id via genuine ushort lvalue (obj 177 vs orig 176, g rotates edx vs orig mov ecx,[g] 0x476f10; register params R96, const register player R95, const register id R92, cast-of-int-cell id in every form, lvalue id never tried here). Orig mov edx,[esp+0x1c] params 0x476f22, mov ax,[edx+4] id, cmp ax,0x3e8/jae, movzx esi,ax index, ax retained across occupancy load to GetPlayer recheck, g/pool/player/sub ecx chain, params edx. Word-field lvalue is the ax claimant orig shows, distinct from cast movzx claimant, reseeding entry colouring so g loads ecx and params edx. No frame/EH change. Confirm: 176, mov ecx,[g] prefix, 66 8b 42 04; refute: inert 177 or movzx id. Same id/checks/order. */ /* B20R92: const-qualify R91 register id (register id/player, sub fastcall claimant, helper layout still mismatched; id never const, never reassigned). Orig seats id AX once, cmp ax,0x3e8/jae, movzx esi,ax index, retains AX across occupancy load/test/pop, rechecks cmp ax inside GetPlayer movzx eax,ax, g/pool/player/sub ECX chain params EDX. Const register word immutable named claimant, should materialise/retain single AX across guard chain instead of params out-claiming ECX. Confirm: 176, mov ecx,g prefix, AX retained to recheck; refute: const inert or size moves. */ /* B20R91: register id in the R82-R90 helper layout (id plain through every helper dose; register e in the guard, register player R90, sub fastcall claimant R89, but id itself never hinted). Orig seats id in AX once: mov ax,[edx+0x4] 0x476f26, cmp ax,0x3e8 jae, movzx esi,ax for the m_24de4 index, ax retained across the edi occupancy load/test/pop, then cmp ax,0x3e8 again inside GetPlayer at 0x476f47 with movzx eax,ax for m_25d84 -- one word claimant live across the whole guard chain while g/pool/player/sub run the ecx chain and params holds edx. An unhinted id lets params (live to the helper call) out-claim that chain for ecx; register priority on id claims the ax seat at birth and reshuffles the coloring so g loads ecx and params falls to edx as orig. Same load/bound/index/values/order. Confirm: size 176, mov ecx,[g] prefix, ax retained to the GetPlayer recheck; refute: same diff or size moves. */
-        if (id < 1000) {
+        if (id >= 1000) { /* B20R102: early return, see g guard */
+            return 0;
+        }
+        {
             /* B20R77: float a-d moved below the id
                guard (R76 inside-if(g)-before-id still
                unmatched; its own refutation branch
@@ -527,7 +547,10 @@ int Func00476F10(void *amx, register int *params) /* B20R96: register params for
             /* R80 a-d top floats */
             register void * const e = /* B20R94: const occupancy local (register e plain since the early guard doses; const tried only on id R92 and the R55 const-ref forwarder, never on e). Orig seats the slot value in transient callee-saved edi: push edi 0x476f3a, mov edi,[ecx+esi*4+0x24de4], test edi, pop edi, je fail -- e is born, tested once and dead, never reassigned, while g/pool/player/sub run the ecx chain and params holds edx. An immutable register claimant may claim that edi seat at birth and stop the params/g rotation behind the persistent mov edx,[g] vs orig mov ecx,[g] +1 class. Same load/test/order. Confirm: 176, mov ecx,[g] prefix, push/pop edi around the slot test; refute: inert or size moves. */
                 g_004FC438->m_8->m_24de4[id];
-            if (e) {
+            if (!e) { /* B20R102: early return, see g guard */
+                return 0;
+            }
+            {
                 /* B20R74: single-load id/td in the R59
                    no-top-copies layout (R51 single-load
                    was only tried while the R57 top a-d

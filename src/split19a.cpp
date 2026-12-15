@@ -465,8 +465,26 @@ char *Func00468C80(/* B20R97: register s formal added to R96 register sub (orig 
            ca assignment kept in the condition for the
            ebx/bl claimant (push ebx first). Semantics
            identical incl. empty sub. */
-        while ((char)Helper00468C60_19(c) !=
-                   (char)Helper00468C60_19((unsigned char)*sub) &&
+        /* B20R102: scan compare operand order swapped,
+           invariant helper(*sub) written LHS (orig outer
+           top 0x468c92 xor eax/mov al,[ebp]/push eax/call
+           helper(*sub) -> mov dl,al FIRST, then scan
+           0x468ca2 push ecx/call helper(c), cmp al,dl --
+           sub result is the dl RHS of the byte cmp and
+           is computed before the c call; obj 154 vs orig
+           152, push esi first through claimant/type/
+           scope/goto/pragma/inner-polarity doses, scan
+           always written helper(c)!=helper(*sub)).
+           LHS-first evaluation + LICM should seat the
+           invariant in dl ahead of the scan call and
+           emit cmp al,dl, reseeding ca/bl claimant
+           toward ebx-first. Call count/values unchanged
+           (helper pure, invariant hoisted either way).
+           Confirm: 152, first push ebx, cmp al,dl at
+           scan; refute: inert 154 push esi first, or
+           invariant re-called per scan iteration. */
+        while ((char)Helper00468C60_19((unsigned char)*sub) !=
+                   (char)Helper00468C60_19(c) &&
                (c = *++s))
             ;
         /* B20R76: post-scan exit as goto ret0, not return 0

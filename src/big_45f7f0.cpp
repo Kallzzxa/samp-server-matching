@@ -789,7 +789,17 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                    call and neither reads the other,
                    semantics identical. */
                 m_414++;
-                hasAcks = true;
+                hasAcks = 1; /* B20R102: int literal 1, not
+                   bool true (obj 2614 vs orig 2613 +1;
+                   R95-R101 stats/seq/operand/entry/decl/
+                   crypt/type inert, this store's literal
+                   form never varied). Orig stores a plain
+                   byte 1 at 0x45fa44 after the m_414 inc;
+                   bool true adds a conversion node on the
+                   frame-struct bool reference. Literal 1
+                   mirrors orig byte-store form. Confirm
+                   2614->2613, +0x33e shift clears; refute
+                   still 2614 canonicalised. */
                 ackedHistogramCounter =
                     RemoveFromResendList(seq, time);
                 if (time >= m_448 &&
