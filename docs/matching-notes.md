@@ -3813,3 +3813,33 @@ Remaining: 178 (173 units + 5 funclets). samp-npc/announce
 regression check: no losses (392/1373, 47/130 unchanged).
 Plateau, satuan/round; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 107 (2026-12-16)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+173-unit mismatch pool: 172 units dosed across 44 files
+(609ffef), 1 skipped -- logprintf 0x492160 (x87-tail axes
+exhausted). No worker deaths. Packet_ClientJoin 0x49cea0:
+register bool failed claimant born before the auth
+expression, used as the <= failed operand replacing the
+literal 1 (target orig mov ebx,1 + cmp [eax+0x14],ebx);
+CI obj still 1649 vs orig 1646 -- claimant const-folded,
+inert, ebx=1 not claimable by a known-true claimant,
+funclets 0x4b1cc0/1ccb/1cd6/1cf8 still uncredited.
+RunUpdateCycle 0x4587f0: cipher as second dtor-bearing
+base CCipherL (CShaBlockL : CShaPrefixL, CShaCipherL,
+CCipherL, offsets/size unchanged); obj still 4727 vs orig
+4780, funclet 0x4b0ff7 not credited -- inert.
+amx_Exec OP_EQ_C_PRI fused operand; ProcessNetworkPacket
+banned-branch lengthBits shift form. CI run 49648446589
+success first try: byte-match summary 3824/4152 (same as
+rounds 104-106), funclets 178/183, uncredited still
+0x4b0ff7 + Packet_ClientJoin 4, no pool MISSING SYM
+(0x469670 now judged, byte mismatch) -- zero gains, zero
+losses (pool/matched sets verified identical from CI log).
+matched.txt unchanged: samp-server **3562/3740 (95.24%,
+bytes 557273/652768 = 85.37%)**, total **4001/5243
+(76.31%, bytes 68.19%)**. Remaining: 178 (173 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round;
+100% all-C++ not near, link step not done.
