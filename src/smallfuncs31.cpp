@@ -1371,8 +1371,7 @@ void CUnk0045D840::Wrap()
             /* R84W34: wrap element loaded straight into e before the head zero/store, result temp dropped (result-before-store was B20R46 in the upstream Pop() context; R81 plain tail/R82 bool m_0/R83 direct ternary test still mismatch vs orig 251). Orig wrap arm: mov esi,[eax+ebp*4-4] / xor ebx,ebx / mov [q.m_4],ebx -- e (esi) is born first, then head zeroed/stored, mirroring the head==0 arm's direct esi load. The named result temp is an extra claimant born before e in the fused body; loading e directly mirrors orig birth order. */
             /* R85W35: volatile element load in wrap arm only (R84 direct e load still mismatch; orig duplicates the 5-byte mov esi,[eax+ebp*4-4] in wrap and head==0 arms, wrap copy before xor ebx,ebx/store -- plain loads cross-jump/sink into one). A volatile read cannot sink past the head store or merge with the plain head==0 load, forcing the duplicated in-place load; same instruction/addressing. */
             e = (CElem0045D840 *)*(void * volatile *)&q.m_0[cap - 1];
-            head = 0;
-            q.m_4 = head;
+            q.m_4 = head = 0; /* B20R99: chained wrap zero (orig 251: mov esi,[eax+ebp*4-4] 0x45d8ad, xor ebx,ebx 0x45d8b1, mov [q.m_4],ebx 0x45d8b3 -- zero born in head register, stored from it; two-statement head=0/q.m_4=head since fused body, through volatile wrap load R85, else-if R88, const self R94, volatile base R95, pp member-address R96, register lim R97, const tail R98, all mismatch). Chained assignment ties the q.m_4 store value to the head claimant's residence instead of letting an immediate-0 memory store decouple from head zeroing. Confirm: xor ebx,ebx then mov [q.m_4],ebx in wrap arm, size toward 251; refute: inert/canonicalised or immediate store remains. Semantics identical. */
         } else if (head == 0) { /* B20R88: flattened else-if pop chain (orig wrap fallthrough, test ebx/jnz head-1 arm, fallthrough duplicate cap-1 load; nested else/if form still mismatch vs orig 251) */
             e = (CElem0045D840 *)q.m_0[cap - 1];
         } else {
@@ -2341,7 +2340,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        only across the ctx call, lets it spill into the
        dead src slot as orig. Semantics identical. */
     /* B20R86: late-born register dst alias (entry claimants inert/hoisted; orig mov ebx,[esp+0x28] after loop) */
-    register unsigned char *d = dst;
+    register unsigned char *const d = dst; /* B20R99: const register dst alias (orig 254: mov ebx,[esp+0x28] 0x463ccc after loop, ebx never rewritten through hdr/pad loads, ctx call, cmp edi,ebx 0x463d0d, both copy arms; plain register d since R86, through register o R87, named/register n R88/R89, subscript tail R90, single i birth R91, compound xor R92, late/const self R93/R94, register pad R95, store forms R96/R97, &src[1] R98, all mismatch; const dosed on self but never d). Write-once const mirrors the orig single-load ebx residence and reseeds colouring against pad/n/o/src. Confirm: single mov ebx,dst after loop kept, size toward 254; refute: inert or d spills/reseats. Semantics identical. */
     unsigned char hdr = d[0];
     /* B20R55: separate unsigned char pad local born
        after the loop, succeeding i (obj 250 vs orig

@@ -1224,7 +1224,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
     // (rep stosd ecx=0x40).  Explicit 0x100 memsets
     // below keep orig memset size.
     CBit46s bsIn(data, dataLen / 8, 0); /* B20R84: separate EH local, state 0 */
-    CBit46s bsOut; /* B20R84: separate EH local, state 1 */
+    CBit46s bsOut = CBit46s(); /* B20R99: copy-init from temporary (relay lever 2026-12-15: declaration permutations all 720 identical, extra bsOut uses inert, align(8)-object-above-array rule unknown factor; orig bsOut esp+0x170 adjacent bsIn esp+0x58, frame sub esp,0x748 after _pad 0x188, obj 1669 vs orig 1646). Construction form may determine slot/EH-state allocation where declaration order and use count do not; copy-init via temporary is untried (separate local R84, pair/frame struct-wrap earlier). Confirm: bsOut slot moves adjacent to bsIn / funclet lea ebp-0x5f0, size toward 1646; refute: inert or extra temp dtor traffic. Same object/uses, not mangled. */
     /* B20R88: name/gpci/auth as separate array locals, CFrame46s gap member dropped
        (orig bsOut esp+0x170 ends esp+0x288, s2 temp dtor lea esp+0x28c, name esp+0x2a8,
        gpci esp+0x3b0, auth esp+0x4b8, big esp+0x5c0; funclets bsIn ebp-0x708, bsOut
@@ -2983,7 +2983,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                the remaining orig-ebp locals never
                hinted, and their live ranges cross the
                most calls in this case. */
-            register unsigned short passLen =
+            register const unsigned short passLen = /* B20R99: const passLen, register kept (orig mov ax,[ebx]/movzx ebp,ax 0049eaa4-0049eaaab, ebp held across malloc/memcpy/strcmp, lea ecx,[ebp+1] alloc, add ebx,ebp; register passLen since R73, constness never varied). Write-once const claimant strengthens ebp seat shared with cmdLen. Confirm: ebp home, no slot, size toward 1957; refute: inert/spill. Semantics identical. */
                 *(unsigned short *)dataCopy;
             dataCopy += 2;
             // B18R4: named passEnd.  Orig stores

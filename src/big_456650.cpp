@@ -1064,7 +1064,7 @@ void __stdcall ProcessNetworkPacket(
            mirrors that range shape and targets the 2B
            pad excess; semantics/EH unchanged (rss dead
            at the Handle re-fetch). */
-        register CRemoteB5 *rss =
+        register CRemoteB5 * const rss = /* B20R99: const write-once rss (obj 2991 vs orig 2989 +2 pad; const pending R95, found=1 R97, const queue R98 inert; rss assigned once, orig esi claimant in cookie branch cmp byte [esi+0x748],1). Immutable claimant reseeds coloring behind pad excess. Confirm 2989; refute inert 2991. Semantics/EH unchanged, funclets untouched. */
             rakPeer->Method00453950(systemAddress, 1, 1);
         if (rss && rss->m_748 != 1) {
             /* B20R49: drop the mode local, compare the member

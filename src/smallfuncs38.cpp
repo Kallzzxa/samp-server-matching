@@ -1747,7 +1747,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
     register int diff = bs.m_0 - bs.m_8;
     if (!diff)
         return 0;
-    diff = (diff + 7) >> 3;
+    register const int diff2 = (diff + 7) >> 3; /* B20R99: shifted diff split write-once const temp (obj data=ebx +0x24 vs orig mov edi,[data]; register diff R92, volatile idx R97, const self R98 inert, diff one reassigned range; orig diff eax add 7/sar 3/cmp 0x100000 into alloca/heap). Confirm +0x24 mov edi,[data]; refute data ebx/diff2 slot traffic. */
     /* B20R34: idx reused as the onStack flag (obj same
        size, data seated ebx at +0x24 vs orig edi, idx/
        onStack in bl; separate onStack let data coalesce
@@ -1756,11 +1756,11 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        first and push data to edi, fn reusing edi). */
     onStack = 0;
     /* B20R50: onStack separate register byte, see above */
-    if (diff < 0x100000) {
-        buf = (char *)_alloca(diff);
+    if (diff2 < 0x100000) {
+        buf = (char *)_alloca(diff2);
         onStack = 1;
     } else {
-        buf = (char *)Helper004A12F1(diff);
+        buf = (char *)Helper004A12F1(diff2);
     }
     if (!bs.Read((unsigned short *)buf, rpc.m_4, 0))
         return 0;
@@ -1949,7 +1949,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     if (!bc) {
         *(unsigned int **)&broadcast =
             (unsigned int *)_alloca(4);
-        int idx2 = Method004538A0(id, 1); /* B20R36: signed idx, cmp eax,-1/imul */
+        const int idx2 = Method004538A0(id, 1); /* B20R99: const idx2 (obj 771 vs 772; const bc R98, const bytes R97, scan-idx assign R96 inert, idx2 plain since B20R36 never const; orig cmp eax,-1 mov ecx,eax/imul ecx,0xcb8 indices[0] store). Confirm 772; refute 771/grows. */ /* B20R36: signed idx, cmp eax,-1/imul */
         if (idx2 == -1 ||
             m_33c[idx2].m_cb0 == 1 || m_33c[idx2].m_cb0 == 2 ||
             m_33c[idx2].m_cb0 == 3)
@@ -2562,7 +2562,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                outside it. Confirm: ecx index load+imul
                ahead of channel load, obj grows toward
                731; refute: obj unchanged or ridx spills). */
-            register int ridx = f.indices[f.i];
+            register const int ridx = f.indices[f.i]; /* B20R99: const ridx (obj ~705 vs 731; f.i assign R98, register idx R97, scan-count register R96 inert, ridx register B20R91 never const; orig mov ecx,[indices+ebx*4]/imul ecx,0xcb8 ahead channel/rel/prio loads). Confirm toward 731 ecx index+imul first; refute unchanged/spills. */
             register int pr = prio;
             /* R81W37: channel claimed in a register local
                in the V12 arm only (orig 455421 mov eax,
@@ -2634,7 +2634,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        load/store pair around the pushes as orig,
        byte writes keep the union scratch slot). */
     bs.Write((char *)&f.c, 8, 1);
-    CId38 *id = &remote->m_1;
+    CId38 *const id = &remote->m_1; /* B20R99: const id pointer (obj 569 vs 570 inc eax vs inc al/mov bl,al; const idx R98, register-const bsbits R97, decl-then-assign len R96 inert, id plain every dose; orig id esi whole function). Confirm 570 inc al/mov bl,al; refute 569/grows. */
     /* B20R37: volatile int scratch locals (orig every
        int Write goes through the one scratch slot:
        mov ecx,[edi+1]/mov [scratch],ecx addr, xor eax/
@@ -3413,7 +3413,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                lea ecx,[bs]/push ecx, mov ecx,esi, call
                [eax+0x30], two V12 sites, obj ~367; refute:
                arms merge ~323 or inert). */
-            CRakBase38 *self = this;
+            CRakBase38 * const self = this; /* B20R99: const self pointer (plain since R94 register dropped, const never, R98 const now else arm; orig esi=this whole fn eq arm mov eax,[esi] 45632a mov ecx,esi 45634c call [eax+0x30]). Confirm eq eax vtable/ecx esi toward 367; refute inert/arms merge. */
             /* R93: bsp claimant dropped, &bs passed
                directly in eq-arm fake-vtable call (orig
                lea ecx,[bs]/push ecx 456347, then mov
@@ -4120,7 +4120,7 @@ drain:
        jmp over wrap arm, then test eax,eax -- the -2 is
        exactly the mov eax,ecx materialization the
        inlined Size() return test optimizes away). */
-    unsigned int size;
+    register unsigned int size; /* B20R99: register size (plain since B20R36 Size expansion; orig sub ecx,edx/mov eax,ecx 457d23 wrap mov eax,[ebp+0xc]/sub/add 457d29 test eax,eax; obj 350 merged vs 362; register next R96, register+const pluginResult R97, const pkt R98). Confirm toward 362 size eax two Head sites; refute inert 350. */
     if (queue->m_4 <= queue->m_8)
         size = queue->m_8 - queue->m_4;
     else
@@ -4360,7 +4360,7 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
     if (m_d95 == 1 && !m_d94) if (
         (memcmp(&id, &m_d70, sizeof(id)) != 0 ||
          memcmp(m_d74, &in, sizeof(in)) != 0)) { /* R81: orig 45850f mov ecx,8/lea edi,[eax+0xd74]/lea esi,[esp+0x1b8]/xor edx,edx/repe cmpsd -- memcmp intrinsic loads EDI=first arg, so member m_d74 is first arg and in second; source order was reversed, swapping lea EDI/ESI encodings */
-        register CPacket38 *p = (CPacket38 *)Helper0044FD50(1); /* B20R97: register reject packet p, minimal local (register random-fill i R96, eight scalar r stores R95 inert; p plain in every dose). Orig frame sub esp,0x1e8 with remote/packet register claimants, reject arm allocates packet, stores 0x23/len/id/index, Alloc/Push node and sets remote state 2 before return; p is that short-lived claimant dead at Push, and hinting it perturbs claimant priority in the reject arm without frame/EH/layout change, which may reseat the arm toward orig. Confirm size toward 1024 reject order intact; refute unchanged or p claims callee-saved with growth. */
+        register CPacket38 * const p = (CPacket38 *)Helper0044FD50(1); /* B20R99: register+const reject packet p (register p R97, const node R98; orig mov esi,eax 458532 stores via esi, obj 1023 vs 1024 lea-esp pad short, p write-once dead at Push). Confirm 1024 7-byte pad p esi; refute inert 1023. */ /* B20R97: register reject packet p, minimal local (register random-fill i R96, eight scalar r stores R95 inert; p plain in every dose). Orig frame sub esp,0x1e8 with remote/packet register claimants, reject arm allocates packet, stores 0x23/len/id/index, Alloc/Push node and sets remote state 2 before return; p is that short-lived claimant dead at Push, and hinting it perturbs claimant priority in the reject arm without frame/EH/layout change, which may reseat the arm toward orig. Confirm size toward 1024 reject order intact; refute unchanged or p claims callee-saved with growth. */
         p->m_10[0] = 0x23;
         p->m_c = 8;
         p->m_2 = remote->m_1;

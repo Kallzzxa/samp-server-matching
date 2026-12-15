@@ -538,9 +538,11 @@ typedef CUnk00462950 CShaL; /* B20R85: alias, not derived (see _padL above) */
    toward ~4802/4780. Refute: size/funclet inert,
    killing scope depth as the axis. Semantics, EH
    state 5, dtor identity unchanged. */
-__declspec(align(8)) struct CShaBlockL {
+struct CShaPrefixL { /* B20R99: decrypted/keystream prefix as POD base subobject, not members (see below) */
     char decrypted[16];
     char keystream[32];
+};
+__declspec(align(8)) struct CShaBlockL : CShaPrefixL { /* B20R99: prefix buffers moved from array members to a POD base subobject -- the one EH-claim form never tried (R88-R93 member aggregate, R95 ctor-only, R96 dtor-only, R97 member-init+dtor, R98 sha member align(8), all dead, funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited). Orig low frame: decrypted esp+0x70, keystream esp+0x80, sha esp+0xa0, cipher esp+0x158, Huffman bs esp+0x178. Base-subobject construction/claim differs from member-array claim in VC7.1 EH reconstruction (cf. credited derived CBitStreamL locals) while offsets are identical: base 0x30, sha +0x30, cipher +0xe8, sizeof 0x108, align(8), EH state 5, accesses unchanged. Confirm: 0x4b0ff7 credits, 7 bs funclets retained. Refute: inert or size/EH shift, killing base-vs-member claim as the axis. */
     __declspec(align(8)) CShaL sha; /* B20R98: align(8) on sha MEMBER inside aggregate, never tried (R80/81 align sha type, R86 cipher array, R88/91/93 aggregate, R95 ctor-only, R96 dtor-only, R97 member-init+dtor dead; funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited; sha offset +0x30 already 8-multiple sizeof 0x108 unchanged, only EH subobject claim form changes, may seat block base esp+0x70). Confirm 0x4b0ff7 credits 7 bs kept; refute inert/size-EH shifts. */
     char cipher[32];
     /* B20R95: explicit empty ctor -- aggregate becomes ctor-bearing EH object instead of POD aggregate with EH member (member order/align(8) unchanged, R88-R93 all implicit-ctor forms, funclet 0x4b0ff7 lea ecx,[ebp-0x890] still uncredited); EH claim seat may shift block base to esp+0x70, sha at +0x30 = ebp-0x890. Confirm: 0x4b0ff7 credits, bs funclets kept; refute: inert or EH state/size shift. */

@@ -1444,7 +1444,8 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             }
             break;
         case OP_LIDX:
-            pri = alt + pri * sizeof(cell);
+            /* B20R99: scaled-term-first as OP_IDXADDR R98 (orig lea ebx,[edx+ebx*4] base alt index pri). Confirm lea/size; refute inert/cascade */
+            pri = pri * sizeof(cell) + alt;
             CHKMEM();
             pri = *(cell *)(data + pri);
             break;

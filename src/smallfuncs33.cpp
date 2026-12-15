@@ -2075,7 +2075,7 @@ __declspec(noinline) int Func0047D7A0(void *amx, /* B20R89: noinline on the nati
                guard tests, on the int-cell/param-home
                base B20R72/B20R73). Late birth mirrors
                orig edi shrink-wrap. */
-            register int flag = p[2];
+            register const int flag = p[2]; /* B20R99: register+const flag (register since B20R74, const never, R98 assume(p) removed; orig push edi/mov edi,[esi+8] 47d800 test edi/pop edi after Write16; obj 250 exact only +0x1c..1f push esi shrink-wrapped). Confirm +0x1c=56 8d 4c 24 size 250; refute diff stays. */
             bs.Write16((unsigned short)p[1]);
             if (flag || pool->m_2de6c[(unsigned short)p[1]]) {
                 g_p0047D7A0_004FC438->SendC00493A40(
@@ -3275,7 +3275,7 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
                    loop-head alignment onto the 2-byte pad
                    (+1 -> 96). CI confirms at size 96 head
                    +0x11, refutes if still 95. */
-                register CElem0048966F * const e =
+                register const CElem0048966F * const e = /* B20R99: const-pointee e (obj 95 vs 96 loop-head pad mov edi,edi +0x11 vs nop +0x10; register-const-pointer R79, assume R96/R97, optimize xat R98 inert, const never on e pointee; e read-only m_3022/m_2f95). Confirm 96 head +0x11; refute 95. */
                     pool->m_pp2[idx];
                 if (!e) {
                     continue;
@@ -3585,7 +3585,7 @@ void CUnk0048A230::Wrap(register int a1, register int model)  /* B20R40: see bel
            mov al,bl/add al,0x18/movzx eax,al, table index eax,
            cmp edx,eax -- an int idx claimant (vs uchar) changes
            allocation priority and may recolor this=edi/slot=esi. */
-        register const int idx = (unsigned char)(model + 0x18);  /* R77: register const idx (plain int idx since B20R46, register idx only in pre-R37 claimant-zoo shape, register const slot R76 + guard-clause flattening R75: size exact 261, only this=esi/slot=edi swapped +0x28/+0x2a/+0x4a/+0x4c vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Orig idx is invariant full-width eax (mov al,bl/add al,18/movzx eax,al, table index, cmp edx,eax) born before slot and never reseated; register+const on this claimant in the current minimal shape may reorder allocation priority and recolor this=edi, slot=esi. CI confirms if +0x28 becomes 57 and +0x4a 56, refutes if swap persists. */
+        register const unsigned int idx = (unsigned char)(model + 0x18); /* B20R99: unsigned idx (obj 261 exact self=esi/slot=edi swapped vs orig self=edi/slot=esi; register-const int since R77, plain slot R96, assume self R97, optimize awx R98 inert; orig idx zero-extended byte eax cmp edx,eax). Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */  /* R77: register const idx (plain int idx since B20R46, register idx only in pre-R37 claimant-zoo shape, register const slot R76 + guard-clause flattening R75: size exact 261, only this=esi/slot=edi swapped +0x28/+0x2a/+0x4a/+0x4c vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Orig idx is invariant full-width eax (mov al,bl/add al,18/movzx eax,al, table index, cmp edx,eax) born before slot and never reseated; register+const on this claimant in the current minimal shape may reorder allocation priority and recolor this=edi, slot=esi. CI confirms if +0x28 becomes 57 and +0x4a 56, refutes if swap persists. */
         /* B20R39: slot as a plain reference (named pointer R37/
            R38: this=esi/slot=edi swapped at +0x28/+0x2a/+0x4a/
            +0x4c; orig push edi/mov edi,ecx between the bx

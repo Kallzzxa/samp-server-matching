@@ -1980,7 +1980,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
            remaining value: edi homed [esp+0x10],
            cmp edi,edx / mov eax,edi, sub edi,edx;
            R77 copy->alias, alias->none untried). */
-        int n = remaining < avail ? remaining : avail; /* R80 plain n */
+        const int n = remaining < avail ? remaining : avail; /* B20R99: const write-once n (obj 233 vs 228 thru R98 const avail; register n B20R22 inert, plain since R80, const never on n; orig cmp edi,edx/mov eax,edi/jl/mov eax,edx n born eax live across rep-movs). Confirm toward 228; refute inert 233/reseat. */
         /* B20R23: named register src local for the
            memcpy source (obj 225 vs orig 228, need
            +3; register n B20R22 inert). Register/

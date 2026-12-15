@@ -1637,7 +1637,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             s->messagesSplit,
             s->messagesUnsplit,
             s->messageSplitsPerformed,
-            (s->additionalEncryptionBits + 7) >> 3,
+            ((const unsigned __int64)s->additionalEncryptionBits + 7) >> 3, /* B20R99: const cast additionalEncryptionBits arg (sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE spill 0x44f496/fmul, obj spill first; const field 0xc8 R98, const casts 0xc8/0xcc R96/R97 inert; next load node mov edi,[esi+0xb8] 0x44f507 never const-dosed, size stay 2341). Confirm cluster flips/past +0x380; refute identical/size change. */
             /* B20R96: const cast on sequencedMessagesOutOfOrder
                argument. Asm: sole cluster +0x380 orig mov
                edi,[esi+0x108] queue load 0x44f490 BEFORE mov

@@ -940,7 +940,7 @@ int Func0047B180(void *amx, int *params)
            explicit edi claimant reshuffles the global
            coloring that swaps playerPool/vehiclePool
            (edx/eax vs orig ecx/edx). Same getter/value. */
-        register CVehicleW51 *vehicle =
+        register CVehicleW51 * const vehicle = /* B20R99: const on register vehicle (exact 486 sole diff playerPool=edx/vehiclePool=eax vs orig ecx/edx; vehicle register R83, const vehicleid R97/playerPool R98 inert, const vehicle never). Orig edi write-once retained through GetPlayer/position calls; hinted const edi claimant reseeds global colouring aiming playerPool ecx/vehiclePool edx. Same getter/value, frame/EH unchanged. Confirm pool bytes flip ecx/edx at 486; refute same/size moves. */
             net->m_c->Method00467470(vehicleid);
         register CPlayerW51 *player = /* B20R85 register player (ebx claimant): orig call GetPlayer / mov ebx,eax, ebx retained through Method00483AA0 this, m_3022 store and both position calls while vehicle edi/vehicleid ebp/params esi held; R83 hinted vehicle only, player never -- explicit ebx claimant reshuffles global coloring that swaps playerPool/vehiclePool edx/eax vs orig ecx/edx. Same getter/value. */
             net->m_8->Method00463D80((unsigned short)p[1]);

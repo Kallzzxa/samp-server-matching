@@ -476,9 +476,9 @@ int Func0047EDF0(register void * const amx, register int * const params) /* B20R
            hints tried on params/net/pool/playerid/
            objectid, never obj. Same getter/checks. */
         if ((unsigned short)params[1] >= 1000) { /* B20R96: object getter dropped, direct index with fresh-cast explicit re-check (getter param homes in every prior form; explicit objectid check R88/R89 + branch inversions R93-R95 kept the inlined getter). Orig cmp si,0x3e8/jae fail 0x47ee4d, movzx ecx,si/add ecx,0x3e9/imul ecx,0x7d0/movzx edx,di/add ecx,edx/mov ecx,[eax+ecx*4] 0x47ee58-0x47ee6c, eax=objPool from [ecx+0x14]. Fresh cast keeps the re-cmp un-CSEd (R33), direct (playerid+1001)*2000+objectid index removes getter id/oid param claimants, reseeding entry colouring aiming mov edx,[esp+8]/mov ecx,[g] before SEH pushes 0x47ee00. Frame/EH unchanged (bs scope untouched). Confirm: 8b542408 8b0d38c44f00 before 6aff, single re-cmp si, size 292; refute: inert, ecx=[g] still sunk, or duplicate cmp/size moves. Same checks/index/values. */ return 0; }
-        register CObjW59 *obj =
+        register CObjW59 * const obj =
             ((CObjW59 **)objPool)[(playerid + 1001) * 2000 +
-                                  objectid];
+                                  objectid]; /* B20R99: const register obj (orig ecx=obj write-once, test ecx je fail, al=[ecx+0x96]; direct index R96, const mf R97, register-const amx R98, obj mutable in all). Write-once ecx claimant reseeds entry colouring aiming mov edx,[esp+8]/mov ecx,[g] before SEH pushes, size 292; refute inert/ecx load still sunk. */
         if (!obj) { /* B20R94: inner object test inverted to early return, bare block retained; orig test ecx,ecx / je shared-fail at 0x47ee6f, and R93 inverted only the outer playerid/slot guard -- this inner test stayed nested-positive in every prior form. Branch-form reseed aiming to pull mov edx,[esp+8] / mov ecx,[g] into the prologue gap before the SEH pushes. Same checks/values/return. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx=[g] still sunk past SEH pushes, or duplicated fail epilogue grows size. */ return 0; }
         {
             /* B20R44: bitfield clone + member Write16.
@@ -830,7 +830,7 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
        proven above). Confirm: 8b1538c44f00 before
        6aff, single 66 3d d0 07, size 481; refute:
        net/objPool seat swap persists/size moves. */
-    register void * const objectSlot = objPool->m_f46280[*(unsigned short *)&params[1]]; /* B20R98: named const register objectSlot (twin R97 playerSlot, object slot never named; orig mov eax,[ecx+eax*4+0xf46280]/test eax/je, net edx/objPool ecx/params esi). Inline memory test may fold compare rotating seats; named write-once register temp eax claimant reseeds entry mov edx,[g] before SEH. Same check/order/frame/EH. Confirm load before 6aff eax test 481; refute memory compare/swap. */
+    register CObjW59 * const objectSlot = objPool->m_f46280[*(unsigned short *)&params[1]]; /* B20R99: typed objectSlot, void* conversion dropped (orig eax slot test/je, net edx before SEH pushes, ecx objPool, esi params; named slot R98 void*, typed playerSlot twin never dosed). Same slot/check/order, size 481; refute inert or net/objPool seat swap. */ /* B20R98: named const register objectSlot (twin R97 playerSlot, object slot never named; orig mov eax,[ecx+eax*4+0xf46280]/test eax/je, net edx/objPool ecx/params esi). Inline memory test may fold compare rotating seats; named write-once register temp eax claimant reseeds entry mov edx,[g] before SEH. Same check/order/frame/EH. Confirm load before 6aff eax test 481; refute memory compare/swap. */
     if (!objectSlot) {
         return 0;
     }
@@ -1525,7 +1525,7 @@ int Func0047F9D0(void *amx, register int * const params)
          230, mov al,[esi+8] then lea ecx,temp; refute:
          duplicate cmp ax, pool spills, or dl/eax
          seating persists. */
-      register CPlayerPoolW59 *pool = g_004FC438->m_8;
+      register CPlayerPoolW59 * const pool = g_004FC438->m_8; /* B20R99: const register pool (orig eax=[g], ecx=[eax+8] pool, eax player slot test, cl/al level byte; pool mutable in all prior forms, const player R98, const level R97). Write-once ecx claimant reseeds colouring aiming mov al,[esi+8]/lea ecx,temp at Write8, size 230; refute dl/eax seating persists. */
       if ((unsigned short)params[1] >= 1000) {
           return 0;
       }
@@ -2147,7 +2147,9 @@ valid:
            with R56/R59 registers, R76 uint Write16,
            R77 ushort playerid, R78 typed inits.
            Same reload/index/store/bits/order. */
-        net->m_8->m_25d84[playerid]->m_3020 = style; /* B20R98: direct chained store inline setter dropped (orig pool reload/player eax ecx=movzx di, lea ecx,bs, mov [eax+0x3020],bl, ctor; direct chain only pre-R52, setter R79/R88, current R91-R97 set never with direct chain). Removing setter param-copy claimants untried axis. Same reload/index/store/order unchecked player. Confirm lea+store before ctor 333; refute sinks/size moves. */ /* B20R88: style-first setter params (asm mov bl,[esi+8] 0x47faef before mov di,[esi+4] 0x47faf3, ecx=movzx di retained through slot test to eax=[edx+8]/eax=[eax+ecx*4+0x25d84] player load, lea ecx,bs, mov [eax+0x3020],bl, call ctor; id-first setter params since R79 through switch R86/negated guard R85/send asymmetry R84). Style-first param homes mirror the bl-before-di claimant order so the index stays in ecx and the byte store seats before the ctor lea/call as in orig. Same reload/index/store/bits/order. Confirm: lea ecx,bs + mov [eax+0x3020],bl before ctor call, size 333. Refute: store sinks below ctor call or size moves. */
+        register CPlayerW59 * const player =
+            net->m_8->m_25d84[playerid];
+        player->m_3020 = style; /* B20R99: named const register player for direct store (orig eax player retained across lea ecx,bs to mov [eax+0x3020],bl before ctor; direct chain R98 unnamed, setter param home R79-R97). Same reload/index/store/order, unchecked player, size 333; refute store sinks below ctor or player spills. */ /* B20R98: direct chained store inline setter dropped (orig pool reload/player eax ecx=movzx di, lea ecx,bs, mov [eax+0x3020],bl, ctor; direct chain only pre-R52, setter R79/R88, current R91-R97 set never with direct chain). Removing setter param-copy claimants untried axis. Same reload/index/store/order unchecked player. Confirm lea+store before ctor 333; refute sinks/size moves. */ /* B20R88: style-first setter params (asm mov bl,[esi+8] 0x47faef before mov di,[esi+4] 0x47faf3, ecx=movzx di retained through slot test to eax=[edx+8]/eax=[eax+ecx*4+0x25d84] player load, lea ecx,bs, mov [eax+0x3020],bl, call ctor; id-first setter params since R79 through switch R86/negated guard R85/send asymmetry R84). Style-first param homes mirror the bl-before-di claimant order so the index stays in ecx and the byte store seats before the ctor lea/call as in orig. Same reload/index/store/bits/order. Confirm: lea ecx,bs + mov [eax+0x3020],bl before ctor call, size 333. Refute: store sinks below ctor call or size moves. */
         CBitW59 bs;
         /* B20R38: Write16 via member by-value overload.
            Asm: push 1, push 0x10, lea eax,temp, push eax,

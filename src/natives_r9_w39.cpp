@@ -264,7 +264,7 @@ static __forceinline int __fastcall TrySetPreviewRotW39(
        guard lets VC schedule the dx load ahead of
        the je/stores). Single-load td kept. */
     if (sub) {
-        unsigned short td = *(unsigned short *)&params[2]; /* B20R98 td ushort lvalue dx shares params */
+        register const unsigned short td = *(unsigned short *)&params[2]; /* B20R99: register const td on R98 ushort-lvalue base (obj 177 vs orig 176, g rotates edx vs orig mov ecx,[g] 0x476f10; const claimants tried id R92/e R94/player R95, td only lvalue R98). Orig dx word claimant shares params edx. Confirm 176 mov ecx,[g]; refute inert 177. */
         if (td < 256 && sub->m_pp[td]) {
             sub->Method0046FD60(td,
                                 *(int *)&a, *(int *)&b,

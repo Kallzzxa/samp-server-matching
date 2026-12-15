@@ -517,8 +517,21 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        +31 allocation cascade back toward 2613.
        Both are overwritten before every read;
        bs/ackRanges EH scopes untouched. */
-    unsigned int i;
+    /* B20R99: ackedHistogramCounter declared before i
+       (obj 2614 vs orig 2613, +1 before +0x33e cleanup
+       reloc; R96 seq split, R97 operand flip, R98
+       entry-guard combine inert). Orig homes both
+       register-only (i=edi, acked=eax, frame 0x154 vs
+       obj 0x15c); top-scalar slot order has cascaded
+       +-24..32 here, but every prior placement kept i
+       before ackedHistogramCounter. Swapping their
+       slot claims below the frame struct is the
+       untried permutation; both overwritten before
+       every read, semantics/EH unchanged. Confirm
+       2614->2613, +0x33e shift clears; refute still
+       2614 (order inert). */
     unsigned int ackedHistogramCounter;
+    unsigned int i;
     // B19R6: upstream top locals, used in place of
     // the scoped found/count/i/ping below. Orig
     // count countdown is dec dword [esp+0x14] (the

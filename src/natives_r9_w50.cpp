@@ -990,7 +990,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
                ecx,eax). Volatile read pins load at
                call with ecx destination, cf. AD00 R49. */
             net->Send00493C10(g_sz004BE8C8, &bs, /* B20R84 Send via net local: keeps net live past both guards/teleports forcing callee-saved esi 8b35 seat, rematerialised as mov ecx,ds:g 8b0d at Send; call-form axis untried here (prior Send plain/volatile g) */
-                               (unsigned short)params[1], 2);
+                               *(unsigned short *)&params[1], 2); /* B20R99: Send arg lvalue-read (obj 425 vs 426 one a1 seat; Write-lvalue R95, nested guard R96, const tid R97/tguard R98 inert, Send arg never respelled; orig xor edx,edx/mov dx,[ebx+4] true 16-bit load). Confirm 426 first g 8b35; refute 425. */
             }
             return 1;
         }
@@ -1014,7 +1014,7 @@ struct CPlayerPoolW50Team {
     void *m_24de4[1000];
     __forceinline int GetSlotState(unsigned short id)
     {
-        if (id >= 1000) {
+        if (id >= (unsigned short)1000) { /* B20R99: 16-bit bound cast clone accessor (obj 290 vs 289; getter-lvalue R96, const team R97, const clone idx R98 inert, bound width never respelled; orig mov ax,[esi+4]/cmp ax,0x3e8/jae movzx edi,ax after branch). Confirm 289 dtor +0xe9 ebx/edi pair; refute 290. */
             return 0;
         }
         /* B20R53: idx retyped int (asm movzx edi,ax full-width index / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx dying callee-saved pair; obj -3 = ushort idx seating caller-saved edx freed by dead net plus a1 seat, int idx materialises movzx edi,ax claiming edi and forcing e ebx). */

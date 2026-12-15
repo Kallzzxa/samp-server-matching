@@ -1043,7 +1043,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
            pressure toward orig EBP seating. Same
            value, same compare below. */
         size = GetPacketSize(packet);
-        size += packet->m_30;
+        size = size + packet->m_30; /* B20R99: explicit load-add-store at resend size site (obj ~1593 vs orig 1595; explicit form dosed/kept at m_318 R84, m_368 R89, m_378 R93, m_380 R96, m_338 R97, ackBits R98, never at this int register-local site; split form R21 only). Orig 0x45e7a1 call GetPacketSize, 0x45e7a6 mov ebx,[ebp+0x30] packet->m_30 loaded after the call, bitStream->m_0/maxBits loads interleaved, 0x45e7b4 add eax,ebx -- size is the left addend/destination in EAX, m_30 the right. Fused += lets VC7.1 fold m_30 into the call-return add and shrink ~2B; spelling size = size + packet->m_30 forces the separate post-call m_30 load-add sequence orig shows. Priority fused site untouched. Same value, no frame/EH change. Confirm: obj toward 1595 with ebx m_30 load + add eax,ebx; refute: inert 1593. */
         if (size + bitStream->m_0 > maxBits) {
             m_58.Insert(&packet, 0);
             // Orig jumps straight to the epilogue check here
