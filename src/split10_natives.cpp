@@ -156,6 +156,7 @@ struct SAmx00471C40 {
    params enregistered dropping the slot reloads.
    Semantics/mangling unchanged (register not
    mangled), twin 0x004774c0 untouched. */
+#pragma optimize("x", on) /* B20R108: Pentium-Pro scheduling scoped to this unit (obj 127 vs orig 130, len coalesces into dead amx [ebp+8] dropping push ecx 0x471c43/lea-mov [ebp-4]/lea esp,[ebp-0x10]; claimant/home/condition axes R95-R107 inert, no optimize pragma ever in this TU). Entry is a scheduling coin flip: orig push ecx/mov edx,[ebp+8]/push ebx/mov ebx,[ebp+0xc]/mov ecx,[ebx+8]. Confirm push ecx +3, size 130; refute inert 127/size moves. Restored below, matched twin unaffected. */
 int Func00471C40(register const SAmx00471C40 amx,
                  register int *params)
 {
@@ -721,6 +722,7 @@ done00471C40:
        Same-arm ternary emitted no test in B20R5. */
     return 1;
 }
+#pragma optimize("", on) /* B20R108: restore defaults, matched twin below unaffected */
 
 // 0x004774c0
 struct CConsole004774C0 {

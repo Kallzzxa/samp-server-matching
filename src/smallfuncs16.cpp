@@ -1680,7 +1680,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
        joins). Orig ebp/esi load offset dwords
        directly from arg slots, sole local slot is
        push ecx. Back to whole register __int64 off. */
-    register __int64 off = offset;
+    /* R108: off copy eliminated, offset param used directly everywhere (obj 233 vs orig 228 thru R107 n-form; register __int64 off copy since B20R45, but offset itself only became register const param at R96/R97, so the current form carries TWO register claimants for one value -- param + copy -- while orig loads the offset pair once from its arg slots into ebp/esi 0x40e19e/0x40e1a5, uses ebp/esi for cmp ecx,ebp, hi cmp, or ecx,esi, walk cmp and the __allrem pushes, then reloads offset from the arg slots at the tail 0x40e250/257). Sole register-const param claimant, live selection->walk->modulo, asks for that single ebp/esi claim ahead of edi=len/remaining and sheds the copy-coalescing homing behind the +5. Confirm: size toward 228, ebp=offset-lo/cmp before push esi; refute: inert 233 or arg-slot reloads appear in selection/walk. Same values/order/semantics. */
     /* B20R52: volatile remaining + plain newRem cache (orig edi=len homed push-ecx slot [esp+0x10], reloaded edi after rep movs, sub edi,edx stored back, js/test on same edi; CI ebp=len disp 0x18 at +0x11 and push esi before cmp at +0x12 = remaining claims ebp). Volatile remaining forces slot homing freeing ebp/esi for offset; cached curRem/newRem reads below avoid per-read reloads that regressed volatile remaining alone. */
     int remaining = len;
     /* B20R16: volatile rem in the current flattened-
@@ -1849,9 +1849,9 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
        mov ecx,ebp / or ecx,esi pair, no __allshr. Whole
        compare alone was pre-R29/R55 without the cachedLo
        pre-test; this combination is untried. Same semantics. */
-    if (cachedLo == (int)off &&
-        pp->m_18 == off &&
-        off) {
+    if (cachedLo == (int)offset &&
+        pp->m_18 == offset &&
+        offset) {
         node = pp->m_20;
     } else {
     register __int64 pos = 0;
@@ -1859,7 +1859,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
     node = pp->m_4;
     if (node) do { /* B20R106: guarded do-while walk with assignment-in-condition advance (obj 233 vs orig 228 thru R105 n-form; walk was while+manual-advance early, for-header since R85, guarded do-while never). Orig walk is exactly this shape: mov ebx,[edx+4]/test ebx,ebx/jz join 0x40e1ca-d3, add eax,0x3fc/adc ecx,0, cmp ecx,esi jg/jl, cmp eax,ebp ja join, mov ebx,[ebx]/test ebx,ebx/jnz add 0x40e1e7-eb -- one entry guard, advance+test fused at the back-edge, no loop-head re-test node. The for form keeps a head-test claimant that may rotate node ebx against the offset pair; spelling the guard+back-edge renumbers node at both seams. Same values/order/exits (pos>off break leaves node unadvanced, null node exits). Confirm: size toward 228, test ebx/jz guard and mov ebx,[ebx]/test/jnz back-edge; refute: inert 233 or reseat/size grows. */
         pos += 0x3fc;
-        if (pos > off) { /* B20R47: direct __int64 compare */
+        if (pos > offset) { /* B20R47: direct __int64 compare */
             break;
         }
     } while ((node = node->m_0) != 0);
@@ -1920,7 +1920,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
        take esi as offset-hi dies, restoring orig seat
        and pad bytes without volatile reload traffic. */
     /* B20R48: modulo on register off copy, not offset param (orig pushes esi/ebp offset regs as __allrem args at join; param read lets off die after walk, remaining claims ebp=len +0x11, cmp delayed past push esi +0x12, cachedLo/dest eax/ecx swapped). Extending off live range to modulo claims ebp/esi, pushes remaining to edi. */
-    register int rem = (int)(off % 0x3fc);
+    register int rem = (int)(offset % 0x3fc);
     /* B20R40: register remaining born last, after node/rem
        claimants (orig edi=remaining homed [esp+0x10],
        ebx=node, ebp/esi=offset then esi=rem; R39 register

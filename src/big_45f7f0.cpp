@@ -573,7 +573,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // bs/ackRanges EH scopes untouched.
     // B21: i / ackedHistogramCounter top decls
     // removed (scoped at use sites below).
-    hasAcks = false; // B19R11: frame member (above)
+    hasAcks = 0; /* B20R108: int literal 0, not bool false (obj 2614 vs orig 2613 +1 before +0x33e; R107 entry *isOfflineMessage=0, R102 hasAcks=1, this hasAcks init literal never varied). Orig mov byte ptr [esp+0x13],0 0x45f835 plain byte store. Confirm 2613; refute inert 2614 canonicalised. */ // B19R11: frame member (above)
     messageHoleLimit = Func00491DE0();
     messagesLimit = Func00491DF0();
     acksLimit = Func00491E00();

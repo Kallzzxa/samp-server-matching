@@ -659,10 +659,21 @@ int Func00476F10(void *amx, register int *params) /* B20R96: register params for
                        flip/size moves. Same values/order/
                        semantics, bit-exact. */
                     float d, c, b, a;
-                    a = *(float *)&params[3];
-                    b = *(float *)&params[4];
-                    c = *(float *)&params[5];
+                    /* B20R108: a-d assigned d,c,b,a
+                       (decl reversed R106, assignments
+                       a-d in every dose; obj 177 vs orig
+                       176, g edx vs orig mov ecx,[g]).
+                       Reverse birth order reseeds frame
+                       claimants under direct body.
+                       Confirm: 176, mov ecx,[g], params
+                       edx, stores [esp+0x10..0x4], je
+                       past stores; refute: inert 177
+                       g edx or store order flips.
+                       Same values/semantics, bit-exact. */
                     d = *(float *)&params[6];
+                    c = *(float *)&params[5];
+                    b = *(float *)&params[4];
+                    a = *(float *)&params[3];
                     if (!sub) {
                         return 0;
                     }

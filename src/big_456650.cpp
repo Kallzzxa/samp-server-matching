@@ -1276,7 +1276,7 @@ void __stdcall ProcessNetworkPacket(
         return;
     }
 
-    register int lengthBits = length * 8;
+    register int lengthBits = length << 3; /* B20R108: final-branch lengthBits as shift (obj ~2979 vs orig 2989; banned-branch shift R107 inert/other region, 0x19 lea form kept *8). Orig in-place 0x456ecc mov esi,length / 0x456ed3 shl esi,3, push esi per V08; *8 invites lea form losing copy+shl claimant traffic. Confirm obj up toward 2989/byte gain 0x456ec0-0x456f16; refute inert (canonicalised). Same value/semantics/mangling. */
     for (i = 0; i < rakPeer->m_3b8.m_4; i++)
         rakPeer->m_3b8.m_0[i]->V08(data, lengthBits, systemAddress);
     if (length > 0x200) {

@@ -2099,7 +2099,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                     if (entry->m_cb0 == eight) /* B20R102: see eight birth above */
                         ++found;
                 }
-                ++entry;
+                entry++; /* R108: postfix entry walk else-branch (preinc always; orig add eax,0xcb8/dec ecx/jnz, guard test eax,eax +0x6, xor edx in-branch, size213 vs obj hoisted xor). Discarded-value form renumbers entry claimant behind shared zero. Confirm +0x6 85 c0 size213; refute inert. Same walk. */
             } while (--i);
         }
         *cnt = (unsigned short)found;
@@ -3385,7 +3385,7 @@ unsigned char CUnk00451910::Method(int a1, void *volatile a2, int a3, int a4, /*
         return this->V21(a1, /* B20R106: plain a1 read if-branch (orig 174: test eax,eax, push ebx/esi/edi, jz else, edx=[a2]/eax=[a2+0xc] interleaved with edi tail pushes, a1 pushed last via eax=[esp+0x40] 00451960-64, seats ebx/esi/edi only; obj 175 push ebp at +0x7 vs orig push esi through plain a5-a12 reads R90-R105, a1 volatile-cast in every dose). The volatile home-slot read is excess claimant weight behind the ebp seat, exactly as plain a5-a12 removed theirs; plain a1 keeps the late eax shuttle push. Confirm push esi at +0x7, size 174; refute 175/push ebp persists or a1 load hoists above f0/f3 loads. */ /* B20R73: direct this dispatch */
                    f3,
                    f0,
-                   *(volatile int *)&a3,
+                   a3, /* R108: plain a3 read if-branch (plain a1/a5-a12 R90-R106 inert obj175 push ebp vs orig174 push esi; a3/a4 volatile-cast always). Orig a3 late eax shuttle push, seats ebx/esi/edi only; dropping volatile home claimant reseeds ebp seat. Confirm push esi +0x7 size174; refute 175 persists. Else untouched. */
                    *(volatile int *)&a4,
                    a5, /* B20R101: plain a5 read if-branch (orig mov edi,[esp+0x3c]/push edi sixth-arg after in-place id build, seats ebx/esi/edi only; obj 175 vs 174 push ebp +0x7 vs push esi through plain tail a8-a12 R90-R100, a5 volatile in both branches since B18). Plain a5 keeps edi shuttle push while dropping volatile claimant spanning id build, aiming drop excess ebp seat. Confirm push esi +0x7 size 174; refute 175 push ebp or push-from-memory shrink. */
                    /* B20R51: id dword is a6 (ebx=[esp+0x28] loaded BEFORE push a11: esp=-0x10 after push ebx/esi/edi+a12, slot=entry+0x18=a6; R50 miscounted esp=-0x14; a5 is sixth-arg push only) */

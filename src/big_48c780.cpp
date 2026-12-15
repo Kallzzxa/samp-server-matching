@@ -1142,7 +1142,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
 
     matchPrice =
         GetPrice1(p, EW(p, 0x32408 + ((state << 4) + posState) * 2));
-    repMatchPrice = matchPrice + GetPrice1(p, EW(p, 0x32588 + state * 2));
+    repMatchPrice = GetPrice1(p, EW(p, 0x32588 + state * 2)) + matchPrice; /* B20R108: commute head repMatchPrice add (obj 4552 vs orig 4548 +4 frame 0x64 vs 0x6c; commutes R96-R102/R107 missed this head site). Orig matchPrice EAX 0x48ca3f, GetPrice1 result ESI 0x48ca49, add esi,eax 0x48ca54 -- call result left/destination. Confirm size/frame toward 4548/0x6c; refute inert 4552. */
     if (matchByte == curByte) {
         /* B20R103: head short-rep price in a plain temp,
            not the volatile price local (obj 4552 vs orig

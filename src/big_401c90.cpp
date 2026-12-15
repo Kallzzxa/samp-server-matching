@@ -2089,8 +2089,15 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             pri = (pri == *cip++);
             break;
         case OP_EQ_C_ALT:
-            operand = *cip++;
-            pri = (alt == operand);
+            /* B20R108: fused compare operand never homed
+               (orig 0x40285b mov eax,[ebp]/mov ecx,
+               [esp+0x14] alt/xor ebx/add ebp,4/cmp
+               ecx,eax/setz bl; operand store in every
+               prior dose, R107 fusion was EQ_C_PRI).
+               Confirm block matches orig, size toward
+               orig/entry amx=EDI data=ESI; refute inert
+               or cascade. Same load/cmp, cip advance. */
+            pri = (alt == *cip++);
             break;
         case OP_INC_ALT:
             /* Batch 18 round 12 (obj 5184 vs orig 5176,

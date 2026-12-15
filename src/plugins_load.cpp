@@ -367,9 +367,11 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        segments (pfnSupports in eax, load-first hModule
        temps, memset imm0 else stores, negative Load
        guard, duplicated Load-fail cleanup) retained. */
-    if (!pPluginData->Load || !pPluginData->Supports) {
+    /* R108: guard split into two separate tests (compound || in every dose; orig mov ecx,[esi+8]/test ecx/jz conform 46a656-46a65b, test eax,jz conform 46a661-46a663, Supports retained eax/call eax; exact 360, Amx reload seats orig edx/eax vs obj eax/ecx). Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged/layout moves. */
+    if (!pPluginData->Load)
         goto conform_plugin;
-    }
+    if (!pPluginData->Supports)
+        goto conform_plugin;
     { /* R107: Load/Supports guard inverted-goto extraction (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx through R106 tick goto/R105 alias-drop). Orig test ecx,jz conform / test eax,jz conform, conform log at tail falling into cleanup. Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged/layout moves. Same calls/stores/order. */
         /* B20R100: named version-mask local iVersion
            capturing the masked Supports() value for the

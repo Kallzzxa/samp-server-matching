@@ -566,30 +566,28 @@ struct CStr46 {
     unsigned int m_14;       // size
     unsigned int m_18;       // capacity
     ~CStr46();               // 0x00490740
+    /* B20R108: auth accessor as member (helper-call
+       boundary; free AuthStr46(const CStr46&) since R93,
+       polarity R106 inert, obj 1649 vs orig 1646, ebx=1
+       claimant R107 const-folded -- temp/volatile/
+       register/align/pad/decl axes exhausted). Orig
+       0x49d37b-0x49d391 works straight off the B860 sret
+       eax: cmp [eax+0x18],0x10, state-3 store in the gap,
+       jc add eax,4 buf arm / fall-through mov eax,[eax+4]
+       heap arm, no ref/slot traffic -- the this=eax
+       member-access shape, not a const-ref free helper
+       whose reference binding can materialise the temp
+       address separately and shift EH-state placement.
+       CStr46 used only by Packet_ClientJoin. Confirm:
+       cmp/jc off sret eax with state store in gap, size
+       1649 -> toward 1646, funclets unchanged; refute:
+       inert (same inlined body) or temp copy added.
+       Same value/order, polarity kept from R106. */
+    __forceinline char *Str46()
+    {
+        return m_18 >= 0x10 ? m_4 : (char *)m_buf;
+    }
 };
-
-/* B20R93: auth-string accessor for the Packet_ClientJoin
-   temp rewrite below: orig cmp [eax+0x18],0x10 / jc lea
-   eax,[eax+4] else mov eax,[eax+4] straight off the B860
-   sret eax (0x49d37b-0x49d391), no slot traffic. */
-static __forceinline char *AuthStr46(const CStr46 &s)
-{
-    /* B20R106: AuthStr branch polarity inverted to
-       orig layout (orig 0x49d37b-0x49d391: cmp
-       [eax+0x18],0x10 / state byte 3 store / jc to
-       the add eax,4 buf arm, fall-through mov
-       eax,[eax+4] heap arm, jmp join; the R93
-       `< 0x10 ? buf : m_4` form invites jae to the
-       heap arm with buf fall-through, the mirror
-       layout, and polarity was never varied).
-       Confirm: cmp/jc/add-eax,4 arm order at the
-       AddPlayer authStr site, size 1649 -> toward
-       1646 on the restored base; refute: inert
-       (VC7.1 canonicalises ternary arm order) or
-       state-3 store moves off the cmp/jc gap.
-       Same value/order, not mangled. */
-    return s.m_18 >= 0x10 ? s.m_4 : (char *)s.m_buf;
-}
 
 // Batch 18: BitStream size is the real 0x114 (same as
 // CBit46 in matched BroadcastSync).  Orig ctor/dtor sites
@@ -1951,7 +1949,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
            same B860 call, same authStr, same AddPlayer
            args/order. */
         failed = pool->AddPlayer46(playerId, bsPair.name,
-            AuthStr46(bsPair.big.Method0049B860(0x10)), bsPair.gpci,
+            bsPair.big.Method0049B860(0x10).Str46(), bsPair.gpci,
             0) == 0;
             /* B20R88: swap the two addr arguments to orig:
                failed arm closes addr2 (mov edi,[esp+0x28]
@@ -2825,8 +2823,19 @@ int Func0049E480(unsigned int ip,
         // 1974 vs orig 1986) keeps the clamp in a
         // register and stores once.
         frame.hostname = g_004FC43C_46->GetString46("hostname");
-        hostLen = (int)strlen(frame.hostname);
-        if ((unsigned int)hostLen > 50)
+        /* B20R108: assignment-in-condition hostLen clamp
+           (orig 1957; assignment-in-condition dosed pool
+           R104/players R107/passEnd R101, hostLen separate
+           assign+test since B18R7). Orig 0x49e59e-0x49e5bf:
+           strlen result in eax, cmp eax,0x32, store
+           [esp+0x38],eax before jbe, imm32 0x32 slot store
+           on over arm -- one eax node feeding cmp and slot
+           store. Separate assign then test lets VC reload
+           hostLen (ip-slot alias) for the compare instead.
+           Confirm: cmp eax,0x32 + pre-jbe slot store, size
+           toward 1957; refute: inert. Same value/order. */
+        if ((unsigned int)(hostLen =
+                (int)strlen(frame.hostname)) > 50)
             hostLen = 50;
         /* B20R105: gamemode pointer as a register local
            bound before the frame store (orig 1957;

@@ -343,10 +343,18 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        the params load register, frame store after
        the push; L.dist arg form may reload-push
        from the frame slot instead). */
-    dist = params[8]; /* B20R101: separate dist local, see decl */
+    /* B20R108: dist frame store fused into the call
+       arg (orig 0x474b86 mov edx,[eax+0x20]/mov
+       eax,[eax+4]/push edx/mov [esp+0x10],edx: one
+       load feeds both push and frame store; separate
+       dist assign + direct params[8] arg since R85/
+       R101). Confirm: 221, single dist load, push
+       before frame store, pushes amid rot stores;
+       refute: inert, double load, or size moves.
+       Same value/order. */
     id = pool->Method00465380(params[1], (void *)&pos,
                               (void *)&rot,
-                              *(float *)&params[8]);
+                              *(float *)&(dist = params[8]));
     if ((unsigned short)id == 0xffff) { return (unsigned short)id; } { /* B20R107: id guard polarity -- early return, body in bare block (still mismatched thru R106 highest guard; id guard always nested-positive). Orig cmp cx,0xffff/je 0x474ba3-ac to shared movzx eax,cx return tail 0x474c0a, obj/ppool/highest region fallthrough. Confirm: 221, je to return tail, pushes amid rot stores. Refute: inert, duplicate return tail, or size moves. Same checks/values/order. */
         /* B20R74: net local dropped, direct g chain
            (R58/R59 kept the named net claimant;

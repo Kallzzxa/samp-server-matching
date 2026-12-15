@@ -1153,7 +1153,7 @@ int Func004732A0(void *amx, int *params)
                     ang = ang - g_004BB338;
                 }
             }
-            register int *out = cell;
+            register int *const out = cell; /* B20R108: const write-once out, angle arm (obj 241 vs orig 237 +4 extra reload; register ang R107, non-compound adjust R106, alias drop R105 inert; const only ever on pool R100, never on out/bits). Orig angle store mov eax,[esp+8] cell reload / mov ecx,[esp+4] bits / mov [eax],ecx 0x473372, no reseat. Const+register makes out a distinct write-once claimant vs enum bits, may pin eax/ecx seating and drop reload. Same value/order/semantics, no frame/EH change. Confirm 237 eax cell/ecx bits; refute inert 241/reshuffle. */
             enum EBits004732A0 { EBits004732A0_ }; register EBits004732A0 bits = (EBits004732A0)*(int *)&ang; /* B20R90: bits local enum type (still mismatched thru R89 branch-local ang; register int bits angle arm R82/R83, register out zero arm R87, volatile cell R78/R86, decl-order swaps R85/R88 all inert, bits type class never varied). Orig angle-arm store: mov eax,[esp+8] cell reload first, mov ecx,[esp+4] ang bits second, mov [eax],ecx, no copy between. Int bits can coalesce with the out pointer and int store chain, rotating the eax/ecx seating; an enum bits is a distinct allocator claimant that may seat ecx while out keeps eax as orig. Store promotes bits back to int identically, bit pattern and order unchanged. Confirm: 237 with eax cell / ecx bits store. Refute: unchanged mismatch. */
             *out = bits;
             return 1;
