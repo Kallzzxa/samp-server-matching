@@ -1836,8 +1836,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                32-bit long: load/value/push/slot identical,
                size should stay 2341. Risk: canonicalizes
                to int, cluster unchanged. */
-            (unsigned long)(((const long *)s)[0x42] +
-                            0),
+            s->messagesInInternalOutputQueue, /* B20R101: plain upstream member argument, overlay/cast/identity-add dropped (sole cluster +0x380 orig mov edi,[esi+0x108] 0x44f490 BEFORE mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; const-cast walk thru R100 and overlay/long/volatile forms R73-R94 all inert). Identification: real RakNet StatisticsToString passes this field as a plain leaf argument -- orig load is a plain [esi+0x108] leaf held in edi to its push, no add/cast tree. Plain leaf was last measured at B20R31 in the pre-const-walk forest; in the current forest (const fields/casts R86-R100) the extra tree depth of overlay+0 may be what sinks the load one slot late. Value/load/push/vararg slot bit-identical, size should stay 2341. Confirm: cluster +0x380 flips or first diff past it; refute: identical diff or size change. */
             instKbits,
             elapsedSeconds,
             kbitsPerSecondSent, /* B20R58: paired revert, see local */

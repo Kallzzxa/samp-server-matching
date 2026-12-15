@@ -344,13 +344,25 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
         register int *p = cells; /* B20R76: register hint on the format-branch walk pointer only (obj 328 vs orig 333, -5 after R75 restored plain amx/cells for the row mangling). Orig seats p in ebp (push ebp at format entry, mov ebp,eax) while amx/cells are never callee-saved: cells reloads from its arg slot at format entry and amx reloads from its arg slot in both case 1 and case 0. Prior axes were volatile amx/cells (mangling-fatal), decl/slot order, count/state homes and loop-tail forms; p itself was never hinted. Reserving ebp for p should evict plain amx from a callee-saved seat and restore its arg-slot reloads, growing toward 333. Confirm: size up toward 333 with amx arg-slot loads in the cases; refute: inert or amx still register-seated. Semantics identical. */ /* B20R32: format walk on branch-local p copy (CI +0xb obj push ebp vs orig push esi, +0xe obj xor vs orig push edi). Orig loads cells into eax, tests *cells, and only inside the format branch push ebp / mov ebp,eax; mutating the cells param itself claims ebp at entry. A p born after the *cells guard defers the ebp push into the branch as orig. Semantics identical: cells param never observed after. */
         do {
             register int chInt = (signed char)*p; /* B20R26: register hint on the per-iteration chInt (obj 334 vs orig 333, +1, excess ahead of the printvalue reloc at +0xea). Prior axes were decl/slot order, count/state homes and zeroing, switch/loop-tail/test forms, i scoping, the addr temp and chInt scoping itself (B20R16); chInt was never hinted. Orig movsx eax,byte[cells] feeds both the formatstate stack arg and the ch byte store from one eax value; a hint at chInt's birth should seat that sign-extended value in eax as orig instead of paying a slot store/reload in the formatstate setup, shedding the extra byte. Semantics identical. */
-            switch (Helper00403D30_37A((ch = chInt, chInt), &state, &sign, &fill, /* R84: ch store folded into first call arg (orig 00403e94 movsx eax,byte[p]/push &fill/push eax/lea esi,edi,ebx,ecx setup/00403ead mov [ch],al last before call; separate ch=chInt statement stores before the lea/push setup. First-arg comma evaluates last in right-to-left arg setup, deferring the byte store to just before the call as orig; semantics identical) */
-                                   &prec, &width)) { // B20R11F: switch on eax directly, r temp eliminated (orig cmp eax,-1/test eax/cmp eax,1, no r slot; obj +10, printvalue reloc +3)
+            /* B20R101: if/goto dispatch in orig compare order
+               (cmp eax,-1 jz putchar / test eax jz max-check /
+               cmp eax,1 jnz tail, printvalue fallthrough) with
+               blocks kept in orig 1/0/-1 layout via labels;
+               switch-on-eax B20R11F and switch(r) B19R10 let VC
+               choose dispatch order, R9 if-chain reordered the
+               blocks (+12). Named r should stay in eax across
+               the three compares. Confirm dispatch bytes/order
+               toward 333; refute r slot/growth. Semantics same. */
+            { int r = Helper00403D30_37A((ch = chInt, chInt), &state, &sign, &fill, /* R84: ch store folded into first call arg (orig 00403e94 movsx eax,byte[p]/push &fill/push eax/lea esi,edi,ebx,ecx setup/00403ead mov [ch],al last before call; separate ch=chInt statement stores before the lea/push setup. First-arg comma evaluates last in right-to-left arg setup, deferring the byte store to just before the call as orig; semantics identical) */
+                                   &prec, &width);
+            if (r == -1) goto caseM1_37A;
+            if (r == 0) goto case0_37A;
+            if (r != 1) goto tail_37A; // B20R11F: switch on eax directly, r temp eliminated (orig cmp eax,-1/test eax/cmp eax,1, no r slot; obj +10, printvalue reloc +3)
             // B19R10: switch(r) form (orig cmp -1 je putchar
             // block at end, test je max-check, cmp 1 jne end,
             // printvalue fallthrough; R9 if-chain put putchar
             // fallthrough first, obj +12). Case order -1/0/1.
-            case 1:      // order (printvalue fallthrough, max
+            {      // order (printvalue fallthrough, max
                 /* B20R17: count = count + call instead of
                    count += call (obj 343 vs orig 333,
                    printvalue reloc +0xed vs orig +0xea).
@@ -426,18 +438,19 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
                    amx copied to a local home slot (disp8), or
                    overshoot past 333. */ }
                 state = 0; /* R33: orig imm zero store after call */
-                break;
-            case 0: {
+                goto tail_37A;
+            }
+            case0_37A: {
                 int maxVal = max; /* B20R92: case-0 max/amx named temps (orig edx=max slot first, cmp count,edx, eax=amx slot in arm; case-1 loads pinned widthVal/amxVal/paramsVal/fillVal/chVal R87-R91, case-0 temps untried). Pin max load before cmp, amx after branch, toward 333. Confirm that order; refute inert/sunk/growth. */
                 if (*(volatile int *)&count >= maxVal) { // B20R95: single-site volatile-cast count read at case 0 (orig 00403f02 edx=max slot, 00403f09 cmp dword ptr [count slot],edx / jl -- count compared directly from its frame slot, never loaded to a register first; whole-local volatile count was tried/reverted B19R11/R12, but a one-site cast here is untried, cf. align-head cast 0x4066c0 B20R90). Forces the memory-operand cmp as orig while case-1 countBefore/return reads stay plain. Semantics identical.
                     void *amxVal0 = *(void *volatile *)&amx;
                     Helper004030F0_37A(amxVal0, 10);
                 }
-                break;
+                goto tail_37A;
             }
-            case -1:
+            caseM1_37A:
                 Helper0049F565_37A(*(volatile signed char *)&ch); /* B20R96: single-site volatile byte-cast ch read at case -1 (orig 00403f23 movsx ecx,byte ptr [ch slot] / push ecx / call putchar -- ch reloaded sign-extended from its byte slot, never the live chInt eax from formatstate setup 00403e94; plain (signed char)ch since R33 lets VC substitute chInt/a dword load, chInt reuse B20R30 shed bytes, volatile-cast count B20R95 was case 0 only). Volatile byte read forces the movsx slot reload at this site only, case-1 chVal untouched. Frame/EH unchanged (no new local). Confirm movsx reg,byte [ch] before push, size toward 333; refute inert (already slot reload) or growth. Semantics identical: ch holds sign-extended char, low byte is the value. */ /* R33: putchar reloads ch byte slot (orig movsx ecx,byte [ch]; obj -9, B20R30 chInt reuse shed bytes in older +1 shape) */ /* B20R30: putchar takes the live sign-extended chInt instead of reloading the ch byte slot (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i/chInt scoping and hint, switch/loop-tail/test forms, addr temp, flush-store form and state-reset placement; the case -1 argument source was never changed. Orig movsx eax,byte[cells] feeds formatstate from eax, so the putchar arm reusing that eax value drops the byte-slot reload/sign-extend. Semantics identical: ch == (char)chInt and putchar takes the int. */
-                break;
+            tail_37A: ;
             }
         } while (*++p); /* B20R32: p walk, see above */
     }
@@ -1215,13 +1228,24 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
     register int maxlen = params->m_14; /* B20R89: register maxlen (obj near 386 orig, prefix push-order diff; countVal R87, dst temp R88 kept, maxlen plain since hoist R33, hint never tried). Orig ecx=maxlen through both clamp arms, dead before packed start ebx late push; hinting this short ecx claimant reseats priority beside amx/params so ebx push may defer to packed branch as orig. Semantics identical. */ /* R33: maxlen hoisted before packed test and shifted in packed arm (orig mov ecx,[esi+14] ahead of jbe, shl ecx,2/lea edx,[ecx-1] packed, dec ecx unpacked; CI diff +0x92 obj and/lea form from maxlen*4-1 computed inside packed arm only, unpacked reread params->m_14). Semantics identical. */
     int endAddr; /* B20R32: packed materialisation dropped, endAddr local restored (obj 403 vs orig 386, pack reloc mismatch at +0x155). Orig never materialises a packed flag: cmp dword [src],0xffffff / mov ecx,[params+0x14] / jbe unpacked clamp, endAddr built in ecx inside each clamp arm (packed lea ecx,[m_4+eax*4-1], unpacked lea ecx,[m_4+eax*4+3]), then mov edi,ebp / call check; the packed branch re-tests cmp [edx],0xffffff later. The B20R30 int packed plus ternary endAddr added a claimant and a second test shape. Semantics identical: same clamps, same endAddr values. */
     if ((unsigned int)*src > 0xffffff) {
-        if ((unsigned int)countVal > (unsigned int)(maxlen * 4 - 1)) /* B20R87: eax-carried compare, see countVal birth */ /* R86: repeated maxlen*4-1 on hoisted local, maxlen unmutated (mutating <<=2 + maxlen-1 since R33; repeated form only pre-R33 with params re-reads). Orig shl ecx,2 / lea edx,[ecx-1] cmp / lea eax,[ecx-1] store, maxlen*4 CSEd in ecx with -1 materialised twice; repeated expression should emit twin lea. Confirm lea pair, size 386; refute dec/temp form remains. */
-            count = countVal = maxlen * 4 - 1; /* B20R87: lea eax,[ecx-1] feeds slot store + endAddr */
+        /* B20R101: clamp limit materialised once per arm
+           (orig packed shl ecx,2 / lea edx,[ecx-1] / cmp
+           eax,edx / jbe, lea eax,[ecx-1] on clamp; unpacked
+           dec ecx / cmp eax,ecx / mov eax,ecx). Repeated
+           maxlen*4-1 / maxlen-1 expressions (R86/R33) let VC
+           re-derive the limit for compare and store; a named
+           limit seats it in edx/ecx once and feeds both.
+           Confirm lea/dec + cmp toward 386; refute inert or
+           extra claimant. Semantics identical. */
+        int limit = maxlen * 4 - 1;
+        if ((unsigned int)countVal > (unsigned int)limit) /* B20R87: eax-carried compare, see countVal birth */ /* R86: repeated maxlen*4-1 on hoisted local, maxlen unmutated (mutating <<=2 + maxlen-1 since R33; repeated form only pre-R33 with params re-reads). Orig shl ecx,2 / lea edx,[ecx-1] cmp / lea eax,[ecx-1] store, maxlen*4 CSEd in ecx with -1 materialised twice; repeated expression should emit twin lea. Confirm lea pair, size 386; refute dec/temp form remains. */
+            count = countVal = limit; /* B20R87: lea eax,[ecx-1] feeds slot store + endAddr */
         endAddr = params->m_4 +
             (int)(((unsigned int)(countVal + 4) >> 2) * 4) - 1; /* B20R87: endAddr from eax, no slot reload */
     } else {
-        if (countVal > maxlen - 1) /* R33: dec ecx form */ /* B20R87: eax-carried compare */
-            count = countVal = maxlen - 1; /* B20R87: mov eax,ecx feeds slot store + endAddr */
+        int limit = maxlen - 1; /* B20R101: see packed arm */
+        if (countVal > limit) /* R33: dec ecx form */ /* B20R87: eax-carried compare */
+            count = countVal = limit; /* B20R87: mov eax,ecx feeds slot store + endAddr */
         endAddr = params->m_4 + countVal * 4 + 3; /* B20R87: endAddr from eax, no slot reload */
     }
     if (Helper004061C037B(amx, endAddr))
@@ -3268,7 +3292,17 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
         elem->m_4 = tick + to;
     strcpy(copy, name);
     mutex->Lock();
-    { CVec37E *vecObj = &this->m_3ac; vecObj->Push(elem); } /* R86: named vec pointer born after Lock (tail Push form never dosed; name/timeout/i/cur/mutex/vec/elem/slot/exempt/expiry axes rejected). Orig mov ecx,[self slot] after Lock, push esi, add ecx,0x3ac, call Push; vecObj forces post-Lock self reload and add scheduling at Push setup vs fused self->m_3ac.Push materialising early. Confirm reload+add order, size 386; refute inert/extra slot. */
+    this->m_3ac.Push(elem); /* B20R101: direct member Push,
+       vecObj temp (R86) dropped under current const
+       tick/count/elem/copy shape (orig after second Lock:
+       mov ecx,[self slot] / push esi elem / add ecx,0x3ac /
+       call Push, then ecx=ebp mutex Unlock). Named vecObj
+       is an extra claimant born after Lock that can seat
+       the vec address early in a callee-saved reg; direct
+       member form leaves only this/elem live at the call
+       setup. Confirm self-slot reload + push + add order
+       toward 386; refute inert/lea early. Semantics same. */
+    /* R86: named vec pointer born after Lock (tail Push form never dosed; name/timeout/i/cur/mutex/vec/elem/slot/exempt/expiry axes rejected). Orig mov ecx,[self slot] after Lock, push esi, add ecx,0x3ac, call Push; vecObj forces post-Lock self reload and add scheduling at Push setup vs fused self->m_3ac.Push materialising early. Confirm reload+add order, size 386; refute inert/extra slot. */
     mutex->Unlock();
 }
 #undef name /* B20R53: end nameReg alias */

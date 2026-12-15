@@ -1498,10 +1498,39 @@ void __stdcall ProcessNetworkPacket(
            identical, EH scopes untouched. */
         /* B20R36: register hint on outBytes (obj 2991 vs orig 2989, +2; cached pair + SendTo2-direct R35 overshot the +2 target from the 2987 base by 2). Orig seats the ping byte count in esi at the SendTo2 site (0x457081 mov esi,[esp+0x30] out.m_0, add/sar in esi, push esi) -- the one callee-saved claimant of the ping tail, while data is reloaded into edi at its site (0x457088). The cached outBytes is that claimant in source form but has never carried a register hint (R29-R35 varied caching/placement/order only); hinting it should seat esi=outBytes across the V07 loop and drop the 2B pad/allocation excess without touching EH scopes or semantics. */
         register int outBytes = out.GetNumberOfBytesUsed();
-        /* B20R37: register hint on outData (obj 2991 vs orig 2989, +2; R36 register outBytes alone inert). Orig ping tail seats the pair in callee-saved regs -- esi=byte count (0x457081 mov esi,[esp+0x30], add/sar, push esi) and edi=data (0x457088 mov edi,[esp+0x3c], push edi at 0x4570b7) -- while source hints only outBytes and leaves outData plain across the V07 loop calls. Hinting the second claimant should seat edi=outData across the loop and drop the 2B pad/allocation excess; semantics/EH unchanged. */
-        register char *outData = out.GetData();
+        /* B20R101: ping V07 loop reads both accessors
+           direct per iteration, outData cache dropped
+           (obj 2979 vs orig 2989, -10 after R100 grouped
+           first/node flipped allocation -12 from 2991;
+           volatile found R96, found=1 R97, const queue
+           R98 and grouped declarators R100 rejected).
+           Orig never caches either accessor across this
+           loop: every iteration recomputes the byte
+           count from out.m_0 (0x45705f mov eax,[esp+0x38]
+           / add eax,7 / sar eax,3 / push eax) and reloads
+           out.m_c (0x45706a mov eax,[esp+0x48] / push
+           eax) before the V07 call at 0x45706f, and the
+           SendTo2 site loads esi/edi from the out slots
+           at its own site (0x457081/0x457088). Source
+           instead seated outBytes/outData as callee-saved
+           claimants before the loop (R29 caching saved
+           ~8B on the old overshoot base; R32 loop-data-
+           direct alone was +4). At -10 the dose-response
+           is to give the loop back its orig per-iteration
+           reloads: both getters direct in the loop,
+           outData claimant deleted, outBytes kept only
+           for SendTo2 below (sinking it below the loop
+           was R34, +20 overshoot on its base, not
+           repeated). Predicted +8..+10 toward 2989.
+           Confirm obj ~2987-2989; refute obj stays 2979
+           (VC7.1 re-caches across the virtual calls) or
+           overshoots past 2991 (revert). Getters are pure
+           m_0/m_c reads of a stack object whose address
+           never escapes, semantics/EH unchanged, funclets
+           4b0ea6/4b18db/4b1d10 untouched. */
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V07(outData, outBytes,
+            rakPeer->m_3b8.m_0[i]->V07(out.GetData(),
+                                       out.GetNumberOfBytesUsed(),
                                        systemAddress);
         g_004F6331.SendTo2(rakPeer->m_c18, out.GetData(), outBytes,
                            rakPeer->V46(systemAddress),

@@ -1775,8 +1775,21 @@ static __declspec(noinline) void *Func004A974D( /* R85: noinline restored in pla
        homing loads, so mov ebx,ecx should schedule
        first. Same slot/values/mangling/EH shape. */
     /* R83: register result initializer, now with plain (non-volatile) est after R82. Register result was tried R47 under volatile est and dropped R72, both inert at +0xd rotation (obj mov edi,[ebp+0xc]/mov esi,[ebp+8] ahead of orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and [ebp-0x48],0); plain-est copy-init + register result was never compiled. Hint claims ebx for result at declaration, before edi/esi shadow homing loads. Slots/values/mangling/EH unchanged. Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation/size change. */
-    /* B20R97: direct-init result (orig mov ebx,ecx first then edi/esi homing, result slot store, and flag,0; copy-init through R96 shadows-early/a-on/flag-dependency inert at +0xd rotation, direct-init form untried in this combo -- declaration-initializer sequencing at ebx claim). Confirm 452B mov ebx,ecx first; refute same rotation/size change */ /* B20R100: grouped declarators for result+pCatch in one declaration statement (orig 0x4a974d: 8b d9 mov ebx,ecx / 8b 7d 0c mov edi,[ebp+0xc] / 8b 75 08 mov esi,[ebp+8] / 89 5d e0 mov [ebp-0x20],ebx / 83 65 b8 00 and dword [ebp-0x48],0, 452B; obj exact-size, edi/esi homing loads rotated ahead of ebx claim at +0xd through direct-init result R97, register-const shadows R98, direct-init shadows R99). Separate declaration statements for the three register claims were the form in every prior dose (barrier/volatile/register/const/comma-expression/slot-order/forceinline/optimize a/w/t/g/y/x all inert or regressed; comma chain R4 was comma expressions, not grouped declarators). One declaration statement grouping the ebx=result and edi=pCatch declarators makes their initializers a single front-end declaration sequence in declarator order, so the ebx claim should schedule at the head of that sequence ahead of the edi load, mirroring orig claimant birth order ebx/edi/esi/flag; pExcept stays its own statement (different type). Types/values/slots/EH/mangling unchanged (register storage class applies to both grouped declarators, as before). Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation or any size/slot change. */ register void *result(est), *const pCatch(pCatchIn); /* B20R99: direct-init shadows (exact 452B, +0xd rotation obj edi/esi loads ahead of orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and [ebp-0x48],0; direct-init result R97 + register const copy-init shadows R98 inert, direct-init shadows untried). Declaration-initializer sequencing should claim edi/esi at declaration point after ebx=result instead of hoisted param homes. Slots/values/mangling/EH unchanged. Confirm: 452B mov ebx,ecx first; refute: same rotation/size/slot change. */ /* B20R98: register const shadows at early birth (orig ebx/edi/esi claims declaration order 452B; register+const only late birth R86, early shadows R95-R97 plain const; explicit homes should sequence claims vs hoisted param loads). Confirm 452B mov ebx,ecx first; refute +0xd rotation. */
-    register CExcept36 *const pExcept(pExceptIn); // B20R99: see above // B20R98: see above
+    /* B20R97: direct-init result (orig mov ebx,ecx first then edi/esi homing, result slot store, and flag,0; copy-init through R96 shadows-early/a-on/flag-dependency inert at +0xd rotation, direct-init form untried in this combo -- declaration-initializer sequencing at ebx claim). Confirm 452B mov ebx,ecx first; refute same rotation/size change */ /* B20R100: grouped declarators for result+pCatch in one declaration statement (orig 0x4a974d: 8b d9 mov ebx,ecx / 8b 7d 0c mov edi,[ebp+0xc] / 8b 75 08 mov esi,[ebp+8] / 89 5d e0 mov [ebp-0x20],ebx / 83 65 b8 00 and dword [ebp-0x48],0, 452B; obj exact-size, edi/esi homing loads rotated ahead of ebx claim at +0xd through direct-init result R97, register-const shadows R98, direct-init shadows R99). Separate declaration statements for the three register claims were the form in every prior dose (barrier/volatile/register/const/comma-expression/slot-order/forceinline/optimize a/w/t/g/y/x all inert or regressed; comma chain R4 was comma expressions, not grouped declarators). One declaration statement grouping the ebx=result and edi=pCatch declarators makes their initializers a single front-end declaration sequence in declarator order, so the ebx claim should schedule at the head of that sequence ahead of the edi load, mirroring orig claimant birth order ebx/edi/esi/flag; pExcept stays its own statement (different type). Types/values/slots/EH/mangling unchanged (register storage class applies to both grouped declarators, as before). Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation or any size/slot change. */ register void *result(est), *const pCatch(pCatchIn),
+        *const pExcept(pExceptIn); /* B20R101: all three register
+       claims in ONE grouped declaration statement, in orig birth
+       order ebx=result / edi=pCatch / esi=pExcept (452B exact,
+       +0xd rotation obj edi/esi loads ahead of mov ebx,ecx through
+       R100 two-declarator grouping result+pCatch with pExcept as a
+       separate statement). R100 grouped only the void* pair because
+       pExcept was CExcept36*; making the shadow void* const (casts
+       at its deref/pass use sites below) lets the esi claim join
+       the same front-end declaration sequence, so the three
+       initializers sequence as one statement headed by the ebx
+       claim instead of a second statement whose homing load the
+       scheduler hoists. Values/slots/EH/mangling unchanged (param
+       types untouched). Confirm: 452B mov ebx,ecx first; refute:
+       same +0xd rotation or any size/slot change. */ /* B20R99: direct-init shadows (exact 452B, +0xd rotation obj edi/esi loads ahead of orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and [ebp-0x48],0; direct-init result R97 + register const copy-init shadows R98 inert, direct-init shadows untried). Declaration-initializer sequencing should claim edi/esi at declaration point after ebx=result instead of hoisted param homes. Slots/values/mangling/EH unchanged. Confirm: 452B mov ebx,ecx first; refute: same rotation/size/slot change. */ /* B20R98: register const shadows at early birth (orig ebx/edi/esi claims declaration order 452B; register+const only late birth R86, early shadows R95-R97 plain const; explicit homes should sequence claims vs hoisted param loads). Confirm 452B mov ebx,ecx first; refute +0xd rotation. */
     CExcept36 *excTmp;
     int excFlag;
     /* B20R39: handler locals declared at top level
@@ -1974,7 +1987,8 @@ static __declspec(noinline) void *Func004A974D( /* R85: noinline restored in pla
        (mov ebx,ecx first) intact. */
     savedCatch = *(void *volatile *)((char *)pCatch - 4);
     frameInfo =
-        Helper004A165A((void *)&frameBuf, pExcept->m_18);
+        Helper004A165A((void *)&frameBuf,
+                       ((CExcept36 *)pExcept)->m_18); // B20R101: void* shadow cast
     saved7c = Helper004A577D()->m_7c;
     saved80 = (int)Helper004A577D()->m_80;
     Helper004A577D()->m_7c = pExcept;
@@ -2173,12 +2187,13 @@ static __declspec(noinline) void *Func004A974D( /* R85: noinline restored in pla
         Helper004A16A3(frameInfo);
         Helper004A577D()->m_7c = saved7c;
         Helper004A577D()->m_80 = (void *)saved80;
-        if (pExcept->m_0 == (int)0xe06d7363 && pExcept->m_10 == 3 &&
-            (pExcept->m_14 == 0x19930520 ||
-             pExcept->m_14 == 0x19930521) &&
+        if (((CExcept36 *)pExcept)->m_0 == (int)0xe06d7363 &&
+            ((CExcept36 *)pExcept)->m_10 == 3 &&
+            (((CExcept36 *)pExcept)->m_14 == 0x19930520 ||
+             ((CExcept36 *)pExcept)->m_14 == 0x19930521) && // B20R101: void* shadow casts
             flag == 0 && result != 0 &&
-            Helper004A1682(pExcept->m_18)) {
-            Helper004A96E9(pExcept, Helper004A17F2());
+            Helper004A1682(((CExcept36 *)pExcept)->m_18)) {
+            Helper004A96E9((CExcept36 *)pExcept, Helper004A17F2());
         }
     }
     return result;

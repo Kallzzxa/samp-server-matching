@@ -192,12 +192,32 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        test ecx, if-arm inversion gives jne short over
        inline xor eax/add esp,0x1c/ret as orig.
        Semantics identical. */
+    /* B20R101: split the frame aggregate into separate
+       pos/rot/dist-id locals in orig declaration order
+       (still mismatched thru R100 register params formal;
+       register/const/enum claimants, pragma x, int copies/
+       frame members, loop/guard forms all tried, aggregate
+       shape never varied). Orig frame 0x1c: pos stores
+       [esp+0x10/0x14/0x18], rot [esp+0x4/0x8/0xc], dist
+       [esp+0] with id homed in the same slot after the
+       call (mov [esp+0xc],ecx post-call = frame+0), and
+       push ebp/esi/edi interleaved amid the rot stores --
+       the layout of three separate locals declared pos,
+       rot, dist (VC7.1 stack slots reverse declaration
+       order: pos highest, dist lowest), as in the real
+       native's CVector pos/rot + float dist, not one
+       union-struct aggregate claimant. Separate claimants
+       may interleave the callee-saved pushes amid the
+       stores as orig; copies become plain int assigns
+       (matched-twin form), id/dist overlay kept as its
+       own union. Frame size/values/order unchanged.
+       Confirm: 221, pos+0x10/rot+0x4/dist+0 slots, pushes
+       amid rot stores; refute: slot order flips, inert,
+       or size moves. */
+    int pos[3];
+    int rot[3];
     union {
-        struct {
-            int dist; /* B20R94: int frame members, matched-twin 0x474c20 form (R88 made the copies int dword casts but the aggregate stayed float-typed; member type class never varied). Orig copies are pure GP dword moves through edx interleaved with push ebp/esi/edi, dist push edx + frame store, no x87 anywhere; twin's L is int rot/offset. A float-typed aggregate may keep the frame slots in an FP claimant/scheduling class despite the cast copies. Assignments, id/dist overlay, void* pos/rot args and *(float*)&p[8] dist arg unchanged, bit-exact. Confirm: 221 with GP copies and pushes interleaved amid rot stores; refute: inert or size moves. */
-            int rot[3];
-            int pos[3];
-        } L;
+        int dist;
         int id;
     };
     /* B20R81: highest declared at its assignment
@@ -266,21 +286,21 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        twin's int claimants; bit patterns, copy
        order and the R85 direct dist arg unchanged.
        Semantics identical. */
-    *(int *)&L.pos[0] = p[2];
-    *(int *)&L.pos[1] = p[3];
-    *(int *)&L.pos[2] = p[4];
-    *(int *)&L.rot[0] = p[5];
-    *(int *)&L.rot[1] = p[6];
-    *(int *)&L.rot[2] = p[7];
+    pos[0] = p[2]; /* B20R101: separate-local copies, see decl */
+    pos[1] = p[3];
+    pos[2] = p[4];
+    rot[0] = p[5];
+    rot[1] = p[6];
+    rot[2] = p[7];
     /* R85: dist call arg loaded direct from p[8]
        (orig mov edx,[eax+0x20] / mov eax,[eax+4] /
        push edx / mov [frame],edx: dist pushed from
        the params load register, frame store after
        the push; L.dist arg form may reload-push
        from the frame slot instead). */
-    *(int *)&L.dist = p[8]; /* B20R88: int dword dist copy, twin form */
-    id = pool->Method00465380(p[1], (void *)L.pos,
-                              (void *)L.rot,
+    dist = p[8]; /* B20R101: separate dist local, see decl */
+    id = pool->Method00465380(p[1], (void *)pos,
+                              (void *)rot,
                               *(float *)&p[8]);
     if ((unsigned short)id != 0xffff) {
         /* B20R74: net local dropped, direct g chain

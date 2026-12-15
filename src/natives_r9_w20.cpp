@@ -1107,10 +1107,33 @@ int Func004732A0(void *amx, int *params)
             /* R84: ang plain local declared with frame */
             float ang = atan2(-v.m_1c, v.m_20) *
                     g_004BB33C; /* B20R80 cast-free */
-            if (ang < g_004B2700) { /* B20R95: nested-else adjust, else-if dropped (obj 241 orig 237 R94 +4 extra reload; every adjust R10F-R55/R79-R90 if/else-if tree). Orig fst [esp+4]/fcomp 0/fld [esp+4]/fnstsw/test ah,5/jp fcomp 360, fadd jmp shared fstp, fcomp-360 consumes reload only fsub reloads fld again -- >=360 nested not-negative arm in-range falls to bits store no extra fld/fstp. Else-if keeps ang live both compares extra reload; nesting mirrors two-level tree. Confirm 241 toward 237 single fld fsub only; refute 241) */
+            /* B20R101: comparison-operand swap with flipped
+               operators in the angle adjust (obj 241 vs orig
+               237, +4 extra reload; register/const/enum
+               claimant completions R97-R100 and every
+               alias/frame/volatile/adjust-tree form left it,
+               and constant-first was only ever dosed on the
+               symmetric != zero checks, R52/R53, never on
+               these two ordered compares). Orig 0x47333a fst
+               [esp+4] / 0x47333e fcomp ds:0x4b2700 / 0x473344
+               fld [esp+4] reload / fnstsw / test ah,5 / jp
+               0x473357, then 0x473357 fcomp ds:0x4bb338
+               consuming that reload, only the fsub arm
+               reloads fld [esp+4] at 0x473364. Writing the
+               constants as the left operand changes which
+               side VC7.1 seats as ST0 for the two fcomps and
+               how the stacked product/reload is scheduled
+               around them, a fresh input at exactly the
+               extra-reload site. Confirm: 237 with single
+               fld reload feeding fadd/fcomp-360; refute:
+               inert 241 (canonicalised) or const-first fld
+               reshuffle/cascade, then revert. Semantics
+               identical: > and <= are the exact flips of
+               < and >=, NaN behaviour included. */
+            if (g_004B2700 > ang) { /* B20R95: nested-else adjust, else-if dropped (obj 241 orig 237 R94 +4 extra reload; every adjust R10F-R55/R79-R90 if/else-if tree). Orig fst [esp+4]/fcomp 0/fld [esp+4]/fnstsw/test ah,5/jp fcomp 360, fadd jmp shared fstp, fcomp-360 consumes reload only fsub reloads fld again -- >=360 nested not-negative arm in-range falls to bits store no extra fld/fstp. Else-if keeps ang live both compares extra reload; nesting mirrors two-level tree. Confirm 241 toward 237 single fld fsub only; refute 241) */
                 ang += g_004BB338;
             } else {
-                if (ang >= g_004BB338) {
+                if (g_004BB338 <= ang) {
                     ang -= g_004BB338;
                 }
             }

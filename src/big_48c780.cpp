@@ -504,8 +504,13 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * reverts and the volatile family is closed
      * at 4539. */
     volatile unsigned int numPairs;
-    unsigned int repLens[kNumReps];
-    unsigned int reps[kNumReps];
+    /* B20R101: repLens+reps as one struct local (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; guard shapes R87-R90/R93, shadow newLen R94, volatile matchByte R95, commute adds R96-R100 all land 4552, hoists of litPrice/isMatchProb/newLen/pairIndex inert on frame). Two loose arrays let VC pack byte claimants (curByte/matchByte) into array-adjacent gaps and alias phase temps into the arrays' span, keeping frame two slots short; a struct local forces separate contiguous slots for the pair (proven idiom), expected frame toward 0x6c and size toward 4548. Mentions unchanged via macros (all indexed); GetOptimum is the last function in the TU. Confirm frame 0x6c/size drops; refute inert 4552/0x64, struct axis closed. */
+    struct CRepPair101 {
+        unsigned int repLens[kNumReps];
+        unsigned int reps[kNumReps];
+    } repPair101;
+#define repLens repPair101.repLens
+#define reps repPair101.reps
     /* B19R3 (obj 4539 vs orig 4548, -9, /Ob1):
      * R2 volatile numPairs was size-inert (kept:
      * slot-resident in orig, cast already present

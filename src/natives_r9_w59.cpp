@@ -359,7 +359,24 @@ int Func0047EDF0(register void * const amx, register int * const params) /* B20R
        fail epilogue, size 292; refute: inert,
        ecx=[g] still sunk past SEH pushes, or a
        duplicate fail epilogue grows size. */
-    if (playerid >= 1000 || !pool->m_24de4[playerid]) {
+    /* B20R101: pool-getter idiom restored for the outer
+       guard (BRIEF: inline member GetSlotState with the
+       bounds check inside; manual check at call site is
+       the form since R41 direct slot test, through
+       R93-R100 branch/direct-index/const-ref-write
+       skeleton -- getter never combined with that
+       skeleton). Orig si cmp 0x3e8 jae fail, movzx
+       edi,si, eax=[eax+edi*4+0x24de4] slot, test eax
+       je fail, edx=params/ecx=[g] before SEH pushes,
+       size 292. Getter param home + int-return test
+       claimant reseeds entry colouring aiming the
+       prologue-gap loads; same checks/order/return,
+       shared decl untouched (matched FC10 caller
+       unaffected). Confirm: 8b542408 8b0d38c44f00
+       before 6aff, cmp si/test eax, size 292; refute:
+       ecx=[g] still sunk past SEH pushes or getter
+       return materialises extra test/size moves. */
+    if (!pool->GetSlotState(playerid)) {
         return 0;
     }
     { /* B20R43: retained pool eax, see decl */
@@ -1313,9 +1330,25 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
            then 8b 0d 38 c4 4f 00 before xor edx,
            size 481, no extra push/pop; refute: net
            takes a callee-saved seat or size moves. */
+        /* B20R101: first Send id via direct ushort cast
+           of the int cell (BRIEF ushort materialization:
+           direct cast -> xor+mov16; helper-return +
+           ushort-lvalue form since R82/R78, through
+           R94-R100 explicit-check/direct-slot/typed-
+           slot skeleton -- direct cast never at this
+           site, second Send cast since R88). Orig A40
+           push 2/mov ecx,[g]/xor edx/mov dx,[esi+8]/
+           lea eax,bs/push edx, net edx=[g] before SEH
+           pushes, size 481. Removing the Id54 return
+           claimant lets the id materialise as a fresh
+           xor+mov16 reload reseeding entry colouring.
+           Same id/order/receiver. Confirm: 8b1538c44f00
+           before 6aff, 33d2 668b5608 at A40, size 481;
+           refute: movzx id form, net/objPool seat swap
+           persists, or size moves. */
         net->Send00493A40(
             g_sz004BE974, &bs,
-            Id54::Id(*(unsigned short *)&params[2]), 2);
+            (unsigned short)params[2], 2);
         /* B20R88: second Send id via cast of int cell,
            first keeps Id54 helper + ushort lvalue
            (FAC0 R84 asymmetry transplant; F7E0 Sends
@@ -1824,8 +1857,26 @@ int Func0047F9D0(register void *amx, register int * const params) /* B20R100: re
            bits/order. Confirm: 8a4608 6a01 6a08
            8d4c240c 51 8d4c2414 88442410, size 230;
            refute: dl/eax seating persists/frame grows. */
-        const unsigned char level = W8Ref90::Level(params); /* B20R97: const level byte from helper return (obj toward orig 230; helper-return level R96, named level R95, cast-rvalue const-ref Write forms tried, const level never tried). Orig mov al,[esi+8] 0x47fa2d first after ctor, push 1/push 8/lea ecx,[esp+0xc] temp/push ecx/lea ecx,bs/mov [temp],al, byte al and temp address ecx. Mutable level is an equal claimant against temp/bs address chain and may seat dl with eax temp; const write-once return claimant should claim al and free ecx for temp lea. Same byte/order, frame/EH unchanged. Confirm: 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410, size 230; refute: dl/eax seating persists. */ /* B20R96: level byte via helper return value (named level local R95, cast-rvalue const-ref R90/R93, by-value/member/helper Write forms all seat dl value/eax temp; byte never a return claimant here). Orig mov al,[esi+8] 0x47fa2d FIRST after ctor, push 1/push 8/lea ecx,[esp+0xc] temp/push ecx/lea ecx,bs/mov [temp],al -- byte materialised in al, temp address in ecx. A return value is conventionally seated in eax/al, so Level() result should claim al and free ecx for the temp lea, const-ref Write retained. Frame/EH unchanged (level home below bs, same scope). Confirm: 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410, size 230; refute: dl/eax seating persists or extra home grows frame. Same byte/bits/order, one reload. */
-        W8Ref90::Write(bs, level);
+        /* B20R101: Write8 via member unsigned char
+           overload fed a fresh direct byte cast of the
+           params cell (byte-materialization axis, twin
+           of BRIEF ushort direct-cast idiom; named/
+           helper-return const level + const-ref Write
+           since R95-R97, register amx R100 -- member
+           overload with fresh cast never combined with
+           current const-pool/const-player skeleton).
+           Orig mov al,[esi+8] first after ctor, push 1/
+           push 8/lea ecx,temp/push ecx/lea ecx,bs/mov
+           [temp],al, size 230: byte reload claimant al,
+           temp address ecx. By-value uchar parameter
+           home below bs is the temp slot and the cast
+           reload should claim al, freeing ecx for the
+           temp lea; shared CBitW59 decl untouched.
+           Same byte/bits/order. Confirm: 8a4608 6a01
+           6a08 8d4c240c 51 8d4c2414 88442410, size 230;
+           refute: dl/eax seating persists or frame
+           grows. */
+        bs.Method0044DF40((unsigned char)params[2]);
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
            FC10/EDF0 siblings all direct). Asm: mov
@@ -2409,7 +2460,24 @@ valid:
            A40, 33c9 668b4e04 before 8b0d at C10,
            size 333; refute: net takes a callee-
            saved seat, size moves, or order inert. */
-        net->Send00493A40(g_sz004BE97C, &bs, *(unsigned short *)&params[1], 2);
+        /* B20R101: first Send receiver via fresh g_
+           reload, net local liveness ends at the player
+           store reload (callee-identification axis:
+           orig A40 mov ecx,[g] 0x47fba0 before xor edx/
+           mov dx,[esi+4], C10 xor ecx/mov cx,[esi+4]
+           before mov ecx,[g] -- receiver rematerialised
+           from the global at both sites, edx=net dead
+           after mov eax,[edx+8] player reload; net->
+           first Send since R93 through R95-R100
+           explicit-check/direct-slot/bs-ref skeleton,
+           direct-g never combined with that skeleton).
+           Ending net liveness earlier frees the edx
+           claimant ahead of the Write16/Write8 temp
+           seating. Same receiver/args/order. Confirm:
+           8b0d38c44f00 33d2 668b5604 at A40, size 333;
+           refute: net retained in callee-saved seat,
+           size stays 335, or order inert. */
+        g_004FC438->Send00493A40(g_sz004BE97C, &bs, *(unsigned short *)&params[1], 2);
         g_004FC438->Send00493C10(g_sz004BE97C, &bs, (unsigned short)params[1], 2);
     }
     return 1;

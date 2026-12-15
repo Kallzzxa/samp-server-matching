@@ -825,12 +825,36 @@ void Func0046D2A0(char **out, int *rem,
        old p=edx/prec=ecx swap. Same values/tests/order. */
     /* R81: p birth moved to after scan below */
     /* R80 SeatPrec identity dropped */ /* R77: prec also routed through the __fastcall second-arg identity (edx seat), combined with R76 SeatP first-arg identity (ecx seat) + late p + mutated-prec pad chain; SeatP/SeatPrec were only tried separately in the old separate-pad shape (R47/R49), never both seats bound at once. Orig p=ecx mov ecx,[ebx] through copy/pad/final mov [ebx],ecx, prec/pad=edx test edx,edx/jl, scan cmp eax,edx, pad mov edx,width/sub edx,eax. Binding both inlinee seats simultaneously should seat p=ecx and prec/pad=edx instead of the persistent exact-126 swap. Confirm: size stays 126, entry mov ecx,[ebx], prec test/scan/pad in edx; refute: swap persists or size moves. Same value/tests/order. */
-    if (prec >= 0) { /* R85W30: branch restored (R84 inversion regressed obj 126->124, tests merged); new axis is plain prec param below */
-        n = Scan0046D2A0(s, prec);
-    } else {
+    // B20R101: scan respelled in-caller as orig's exact
+    // three-way branch + do-while (exact 126, only
+    // p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx]
+    // 0x46d2a5 / prec=edx mov edx,[esp+0x1c] 0x46d2b2;
+    // helper-while scan since R31, R84 plain inversion
+    // merged tests 126->124, claimant doses R94-R100
+    // inert). Orig: test edx,edx / jl strlen 0x46d2b9,
+    // test edx,edx / jle clamp 0x46d2bd (prec==0 skips
+    // scan), loop cmp [esi+eax*4],0 / je clamp / inc eax
+    // / cmp eax,edx / jl 0x46d2c0 -- a do-while whose
+    // s[n] test precedes the count test, not a while-&&
+    // helper. Spelling jl-strlen / jle-skip / do-while
+    // directly renumbers prec's tests ahead of the scan
+    // body in the caller (no inlinee frame), aiming
+    // prec/pad claim edx and p falls to ecx. Confirm:
+    // size stays 126, entry mov ecx,[ebx], prec tests/
+    // scan/pad in edx, two prec tests kept; refute:
+    // tests merge/size moves or swap persists. Same
+    // values/order: prec<0 strlen, prec==0 n=0, else
+    // bounded scan. Scan0046D2A0 helper now unused.
+    if (prec < 0) {
         while (s[n++]) {
         }
         n--;
+    } else if (prec > 0) {
+        do {
+            if (!s[n])
+                break;
+            n++;
+        } while (n < prec);
     }
     /* B20R94: register p in current shape, coordinator fill-in worker 429 (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx], prec=edx; plain late p R83, clamp rv R91/R93, long prec R92 all swapped, register p never in late-p/clamp shape). Explicit p claimant reseeds copy/pad colouring aiming p ecx, prec edx. Confirm swap flips size 126; refute inert. Semantics identical. */ /* R83: SeatP identity dropped in the R81 post-scan late-p shape (plain late p only tried after s-null R74 with separate pad; SeatP kept through R76/R77/R81 and may itself promote p to first caller-saved edx despite the fastcall-ecx theory). Orig p=ecx mov ecx,[ebx] through copy/pad/final mov [ebx],ecx, prec/pad=edx. Plain p born after scan, numbered after prec/scan, should fall to leftover ecx. Same value/tests/order. */
     register int *const r = rem, rv = *r; /* B20R100: grouped declarators r+rv in one declaration (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] 0x46d2a5 / prec=edx mov edx,[esp+0x1c] 0x46d2b2; separate r/rv declarations since R78/R91, register/const/order/copy/seat/assume doses R94-R99 all swapped, grouped declarators never tried this unit). Orig r=edi mov edi,[esp+0x14] 0x46d2d9 immediately feeding rv's edx chain mov edx,[edi] 0x46d2dd / cmp eax,edx / sub edx,eax, then pad reuses edx mov edx,[esp+0x1c] 0x46d2e9. Declaring the edi claimant and the edx-chain value as one grouped declaration reseeds claimant numbering at the clamp so prec/pad claim edx and p falls to ecx. Confirm: size stays 126, entry mov ecx,[ebx], prec/clamp/pad in edx; refute: swap persists or size moves. Same values/tests/order, inits left-to-right r then rv=*r, mangling unchanged. */ /* B20R91: named register clamp value rv (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] / prec=edx; R87 ternary clamp, R88 s-inc split, R89 plain i, R90 volatile width all still swapped, and the clamp value itself was never a named local in any shape). Orig clamp runs in prec's edx seat: mov edx,[edi] / cmp eax,edx / jle / mov eax,edx / sub edx,eax / mov [edi],edx, then pad reuses that seat mov edx,width / sub edx,eax / dec edx. Spelling the rem value as a register local born after p and r, live only through the select and the subtract, gives the edx chain a named claimant exactly where prec dies and pad is reborn, so prec/rv/pad should coalesce in edx and p fall to ecx. Confirm: size stays 126, entry mov ecx,[ebx], clamp and pad in edx; refute: exact-126 swap persists or rv takes a callee-saved seat and size moves. Same values/order, one rem load as orig. */ /* B20R98: const-pointer r (exact 126 only p/prec ecx/edx swapped vs orig p=ecx prec=edx; r=edi invariant never reseated, const never on r). Confirm entry mov ecx,[ebx] prec edx; refute swap persists. */ /* R78: register r in the R77 seat-bound mutated-prec shape (r plain since B20R40, dropped in the old separate-pad shape; register r only ever tried pre-R31/pre-seat). Orig r=edi (push edi hoisted before jl strlen, mov edi,[esp+0x14] at clamp, pad loop mov eax,[edi]) while s=esi and out=ebx; twin 0x46d320 matched with register r. A register claimant for the edi value, numbered after p/prec, reorders the caller-saved queue the R77 SeatP/SeatPrec identities bind, so p should fall to ecx (mov ecx,[ebx]) and prec/pad keep edx. Confirm: size stays 126, entry push ebx/mov ecx,[ebx], prec test/scan/pad in edx; refute: exact-126 p=edx/prec=ecx swap persists or s/r seats flip (push esi/edi order changes). Same value/tests/order. */
@@ -1175,7 +1199,24 @@ int Func004715D0(void *amx, int *volatile params)
        pop esi and coords take the [esp+4]/[esp] homes +
        z spill to the params slot as orig.  Same values. */
     register CPool004715D0::CObj004715D0 *obj; /* B20R75: register obj in top-declared shape (register obj R51 was inside-branch birth, plain top-declared R57-R74 still mismatched vs orig 121). Orig obj=mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx, ecx retained as Wrap this across coord loads/pushes while slot temp dies push/pop esi. Register hint on the early-born obj strengthens its ecx-chain claim from entry, forcing the dying slot temp into esi. Same value/checks/order. B20R57: obj declared at function top, before pool (R52-R56 nested/caller-e/r/demote/helper-e inert obj116 vs orig121). Orig obj load mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx, ecx retained as Wrap this across coord loads/pushes, while slot temp dies in push esi/mov esi,[eax+ecx*4+0x2014]/test/pop esi with pool=eax/params=edx/id=ecx live. Obj born inside the slot branch (register R51, plain R55) lets the slot value die in a caller-saved seat; an early-born obj claimant (matched SetSpawnInfo shape: player declared at top, assigned in branch) reserves the ecx chain from entry so the dying slot temp needs esi. Same value/checks/order. */
-    register CPool004715D0 *const pool = g_004FC438->m_c; /* B20R94: const register pool, coordinator fill-in worker 429 (orig pool=eax through push esi slot temp and obj load, size 121; register pool R81, direct access R89, register idx/e R90/R91, guard flatten R93 inert, const pool never here, sibling 0x4714c0 const pool R90). Write-once const strengthens eax seat so dying slot temp needs esi. Confirm push/pop esi toward 121; refute inert. Semantics identical. */ /* R81: register pool in current register-obj/register-p/plain-coords shape (register pool B20R42 was volatile-coord era, demoted R55; R80 register p alone still mismatched). Orig pool=eax live through slot load push esi/mov esi,[eax+ecx*4+0x2014] and obj load [eax+ecx*4+0x3f54], params=edx, id/obj=ecx: three register claimants pool/p/obj should seat eax/edx/ecx and force dying slot temp into push/pop esi. Same values/order. */
+    // B20R101: net local split from pool init (mismatched
+    // vs orig 121 through R100 const id; direct g->m_c
+    // pool init since R89 direct-access shape, net local
+    // only in pre-R89 overshoot shapes, const/register/
+    // assume claimant doses R94-R100 inert). Orig entry
+    // is two chained loads in one seat: mov eax,[g]
+    // 0x4715d3 / mov eax,[eax+0xc] / test eax,eax, pool
+    // retained eax through push/pop esi slot test and
+    // obj load, params=edx, idx/obj=ecx. Naming the
+    // dying net value as its own claimant between obj
+    // and pool renumbers the entry claimant set exactly
+    // as those two loads, aiming pool=eax retained so
+    // slot temp e needs push/pop esi. Confirm: push/pop
+    // esi slot test, size toward 121, pool single eax
+    // chain; refute: inert or net seats callee-saved/
+    // extra reload. Same value/order, local only.
+    register CNetGame004FC438 *const net = g_004FC438;
+    register CPool004715D0 *const pool = net->m_c; /* B20R94: const register pool, coordinator fill-in worker 429 (orig pool=eax through push esi slot temp and obj load, size 121; register pool R81, direct access R89, register idx/e R90/R91, guard flatten R93 inert, const pool never here, sibling 0x4714c0 const pool R90). Write-once const strengthens eax seat so dying slot temp needs esi. Confirm push/pop esi toward 121; refute inert. Semantics identical. */ /* R81: register pool in current register-obj/register-p/plain-coords shape (register pool B20R42 was volatile-coord era, demoted R55; R80 register p alone still mismatched). Orig pool=eax live through slot load push esi/mov esi,[eax+ecx*4+0x2014] and obj load [eax+ecx*4+0x3f54], params=edx, id/obj=ecx: three register claimants pool/p/obj should seat eax/edx/ecx and force dying slot temp into push/pop esi. Same values/order. */
     /* B33: register copy of params born between pool
        and id (obj 122 vs orig 121, params=ecx vs orig
        edx at +0xe).  The volatile parameter itself

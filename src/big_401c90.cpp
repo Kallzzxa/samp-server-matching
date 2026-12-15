@@ -1083,8 +1083,31 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
        identical: dat unwritten since codesize. */
     /* B20R32: plain data ternary, volatile re-reads dropped (see code= above). Orig 0x401ce2 mov ecx,[edi+4] amx->data loaded once, cmp ecx,ebx, jz / mov esi,ecx true arm, else esi=dat+eax with dat already in esi and hdr in eax -- no field is reloaded in either arm. */
     /* B20R38: else arm adds base to seeded data (orig 0x401cf5 add esi,eax, dat already in ESI), not a fresh hdr->dat load. */
-    data = (amx->data != 0) ? *(unsigned char *volatile *)&amx->data
-                            : data + (cell)amx->base;
+    /* B20R101: data assignment as if/else statements with
+       compound else arm, ternary dropped (statement-form
+       axis at data's claimant birth; grouped declarators
+       R96/R97, OP_IDXADDR/LIDX operand flips R98/R99 and
+       register codesize R100 all left the +0x4 amx/data
+       seat swap, and this assignment was a ternary value
+       form in every dose). Orig 0x401ce2 mov ecx,[edi+4]
+       amx->data / 0x401ce5 cmp ecx,ebx / 0x401cef jz
+       0x401cf5 else arm / 0x401cf1 mov esi,ecx true arm /
+       0x401cf5 add esi,eax else arm: the else arm is an
+       in-place add onto the dat-seeded data register, not
+       a fresh value computation, and each arm is its own
+       store into data's seat. Mirroring that with separate
+       assignment statements and data += base changes the
+       CFG/value form the C allocator colours amx/data
+       from, size-neutral if it rotates the pair. Confirm:
+       entry push edi, amx=EDI, data=ESI claimed 0x401cd4,
+       size unchanged; refute: swap persists inert (front
+       end canonicalises to the ternary form) or branch
+       layout flips/cascade, then revert. Semantics
+       identical: same test, same two values. */
+    if (amx->data != 0)
+        data = *(unsigned char *volatile *)&amx->data;
+    else
+        data += (cell)amx->base;
     /* B20R51: volatile home-slot store of data (obj 5160 vs orig 5176, -16;
        R49 register amx and R50 dropping register data both inert, first diff
        still amx/data swap at +0x4). Orig slot-homes data at entry:

@@ -1180,9 +1180,8 @@ void CUnk0045D840::Wrap()
        should seat head in ebx, pushing i to edi
        and the zero stores back to immediates.
        Semantics identical. */
-    register unsigned int head;
+    register unsigned int head, cap; /* B20R101: grouped head/cap declarator (orig 251: ebx=head, ebp=cap are the first two callee-saved claimants, loaded mov ebp,[q.m_c]/mov ebx,[q.m_4] after root push and reloaded as a pair after inner pushes; separate register declarations through R100 bool-guard form, grouped declarator never tried for this unit). One declaration node for the pair mirrors their paired birth/reload and may reseat ebx/ebp succession against e/self/i. Confirm: push ebx/ebp first, paired reloads, size toward 251; refute: inert/canonicalised or reseat/spill. Semantics identical, decl order/frame/EH unchanged. */
     /* B20R54: pp local removed (see inner for) */
-    register unsigned int cap;
     register CElem0045D840 *e;
     CUnk0045D840 *const self = this; /* B20R94: const self, coordinator fill-in worker 429 (orig 251; plain self copy since birth, cnt/lim doses R90-R92 entry/bottom shapes, self claimant never const). Write-once const reseeds this/self colouring against head/cap/e/i. Confirm size toward 251; refute inert. Semantics identical. */
     register int i;
@@ -2341,7 +2340,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        dead src slot as orig. Semantics identical. */
     /* B20R86: late-born register dst alias (entry claimants inert/hoisted; orig mov ebx,[esp+0x28] after loop) */
     register unsigned char *const d = dst; /* B20R99: const register dst alias (orig 254: mov ebx,[esp+0x28] 0x463ccc after loop, ebx never rewritten through hdr/pad loads, ctx call, cmp edi,ebx 0x463d0d, both copy arms; plain register d since R86, through register o R87, named/register n R88/R89, subscript tail R90, single i birth R91, compound xor R92, late/const self R93/R94, register pad R95, store forms R96/R97, &src[1] R98, all mismatch; const dosed on self but never d). Write-once const mirrors the orig single-load ebx residence and reseeds colouring against pad/n/o/src. Confirm: single mov ebx,dst after loop kept, size toward 254; refute: inert or d spills/reseats. Semantics identical. */
-    unsigned char hdr = d[0];
+    const unsigned char hdr = d[0]; /* B20R101: const hdr (orig 254: mov al,[ebx] 463cd0, mov [esp+0x20],al stack home across ctx call, cmp cl,byte [esp+0x20] 463d07 -- write-once byte homed because ebx/ebp/esi/edi all taken; plain hdr since R74, volatile R56, register hdr in old shapes, const never tried for hdr through const self/d/o R94/R99/R100). Write-once const claimant may pin the home-slot residence and reseed colouring against pad/n/o. Confirm: byte store to reused src slot + memory cmp kept, size toward 254; refute: inert, hdr register-resident, or size moves. Semantics identical. */
     /* B20R55: separate unsigned char pad local born
        after the loop, succeeding i (obj 250 vs orig
        254; plain-body/outLen R54 restored the 250

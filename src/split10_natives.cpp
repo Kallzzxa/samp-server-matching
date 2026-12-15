@@ -539,7 +539,21 @@ int Func00471C40(register const SAmx00471C40 amx, int *params)
             return *len;
         }
     };
-    len = SGet00471C40::Run(&len, amx, p, params);
+    /* B20R101: direct GetAddr/StrLen calls, forceinline
+       wrapper dropped (wrapper forms R89-R94 all inert at
+       obj 127 vs orig 130, len coalescing into dead amx
+       home [ebp+8] and dropping push ecx len slot at
+       0x471c43 / lea eax,[ebp-4] / mov eax,[ebp-4] reload /
+       lea esp,[ebp-0x10] epilogue; direct calls were only
+       tried pre-aggregate-amx/union-len/align/register-amx
+       shapes). Removing the inline frame and its len=return
+       assignment changes claimant order at entry: &len now
+       escapes directly to StrLen and len is reloaded for
+       the <=0 test as orig. Confirm push ecx at +0x3 and
+       size toward 130; refute inert at 127. Same semantics,
+       mangling unchanged, twin 0x4774c0 untouched. */
+    Helper00403100(amx.p, p[2], (int *)&params);
+    Helper004031D0((int)params, &len);
     /* B20R87: explicit goto fail/done shape under the
        current aggregate-amx + align-len + register-p
        shape (nested if/else cross-jump in all recent

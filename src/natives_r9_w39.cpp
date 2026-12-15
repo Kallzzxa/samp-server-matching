@@ -263,7 +263,30 @@ static __forceinline int __fastcall TrySetPreviewRotW39(
        [edx+8] at 0x476f81; td init above the flat
        guard lets VC schedule the dx load ahead of
        the je/stores). Single-load td kept. */
-    if (sub) {
+    /* B20R101: helper branch polarity -- sub guard
+       as early return, not nested positive (orig
+       mov ecx,[g] 0x476f10, ecx chain pool/player/
+       sub, test ecx 0x476f64, a-d stores, sub-null
+       je delayed past stores to fail tail
+       0x476f7f, params edx throughout; obj 177
+       vs orig 176, g rotates edx through claimant
+       doses R82-R100, helper sub guard always
+       nested positive since R82). Early-return
+       layout keeps a-d stores before the branch
+       in source order but makes td/call/return-1
+       dominate the fail tail, reseeding whole-
+       function colouring so g loads ecx and
+       params falls to edx. Same checks/values/
+       order. Confirm: 176, mov ecx,[g] prefix,
+       params edx, je past a-d stores. Refute:
+       inert 177 g edx, or stores sink below je /
+       size moves. Helper static/inlined, only
+       caller Func00476F10; matched siblings
+       untouched. */
+    if (!sub) {
+        return 0;
+    }
+    {
         register const unsigned short td = *(unsigned short *)&params[2]; /* B20R99: register const td on R98 ushort-lvalue base (obj 177 vs orig 176, g rotates edx vs orig mov ecx,[g] 0x476f10; const claimants tried id R92/e R94/player R95, td only lvalue R98). Orig dx word claimant shares params edx. Confirm 176 mov ecx,[g]; refute inert 177. */
         if (td < 256 && sub->m_pp[td]) {
             sub->Method0046FD60(td,

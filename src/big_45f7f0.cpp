@@ -530,7 +530,22 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        every read, semantics/EH unchanged. Confirm
        2614->2613, +0x33e shift clears; refute still
        2614 (order inert). */
-    unsigned int ackedHistogramCounter;
+    /* B20R101: ackedHistogramCounter int, not unsigned int
+       (obj 2614 vs orig 2613, +1 before +0x33e cleanup reloc;
+       R95-R100 stats/seq/operand/entry/decl-swap/crypt-scope
+       inert, this local's type never varied -- unsigned in
+       every prior form). Orig evidence is signed throughout:
+       RemoveFromResendList returns int, sentinel test cmp
+       eax,-1 at 0x45fa6a, then cmp eax,[esi+0x450] (int
+       m_450) at 0x45fa6f, value eax-resident with no slot.
+       The unsigned local forced cast forms at both compares
+       ((unsigned int)-1, (int) cast back), an extra claimant
+       conversion in the seq-loop tail pad region; plain int
+       mirrors the authentic upstream type and drops both
+       casts. Same values/compares, i/frame/EH untouched.
+       Confirm: 2614 -> 2613, +0x33e shift clears; refute:
+       still 2614 (type inert, equality-only compares). */
+    int ackedHistogramCounter;
     unsigned int i;
     // B19R6: upstream top locals, used in place of
     // the scoped found/count/i/ping below. Orig
@@ -778,8 +793,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 ackedHistogramCounter =
                     RemoveFromResendList(seq, time);
                 if (time >= m_448 &&
-                    ackedHistogramCounter != (unsigned int)-1 &&
-                    (int)ackedHistogramCounter == m_450)
+                    ackedHistogramCounter != -1 &&
+                    ackedHistogramCounter == m_450) // B20R101: int form, casts dropped
                     m_45c++;
                 /* B20R43: single ternary assignment for
                    lastAckTime (obj 2614 vs orig 2613, +1;

@@ -1587,7 +1587,7 @@ int Func0047C710(void *amx, int *params)
 
 // ---- 0x0047d7a0 ----
 struct CBit0047D7A0 {
-    char _pad[0x114];
+    int _pad[0x114 / 4]; /* B20R101: bs object alignment 4 via int pad, char pad (align 1) in every prior dose (orig push ebx/push esi 0x47d7bb/bc, lea ecx,[esp+0xc] bs ctor, pool jz, mov esi,params only after jz; obj 250 exact only +0x1c..1f push esi shrink-wrapped past lea, direct-init pool R100, register-const flag R99, assume-removal R98, split guards R96/R97 inert). Real RakNet BitStream holds pointers/ints, so bs is a 4-aligned local at a 4-aligned slot; stating that alignment changes the local's slot-alignment constraint in shrink-wrap scheduling, may group both callee-saved saves ahead of the lea while params load sinks past pool test. Size 0x114 unchanged. Confirm +0x1c=56 8d 4c 24 size 250; refute diff stays/frame moves. */
     CBit0047D7A0();
     ~CBit0047D7A0();
     void Write(char *data, int bits, int flag);
@@ -3365,7 +3365,7 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
 
 // ---- 0x0048a230 (thiscall, ret 8; SEH from BitStream ctor/dtor) ----
 struct CBit0048A230 {
-    char _pad[0x114];
+    int _pad[0x114 / 4]; /* B20R101: bs object alignment 4 via int pad, char pad (align 1) in every prior dose (orig cmp bx,3e8/push edi/mov edi,ecx/jc 0x48a253-5b, push esi/lea esi,[ecx+edi+b7] 0x48a27a/7b, lea ecx,[esp+0x10] bs ctor 0x48a298; obj 261 exact only self=esi/slot=edi swapped, register-const params R100, unsigned idx R99, optimize awx R98, assume self R97 inert). Real RakNet BitStream holds pointers/ints, so bs is a 4-aligned local; stating that alignment changes its slot-alignment constraint in the allocator's global coloring, may seat self=edi/slot=esi. Size 0x114 and frame unchanged. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists/frame moves. */
     CBit0048A230();
     ~CBit0048A230();
     void Method0044DF40(char *data, int bits, int flag);

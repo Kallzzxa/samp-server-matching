@@ -602,10 +602,30 @@ char *Func00468C80(/* B20R97: register s formal added to R96 register sub (orig 
                        *++q was only tried unnamed R38). */
                     if (!(cb = *++b)) /* R83: cb assignment in condition (orig mov dl,[ecx+1]/inc ecx/test dl/je found: preload, inc, test as one condition expression; separate cb=*++b statement + if(!cb) R81 lets scheduler split inc/test or reload cb) */
                         goto found;
+                    /* B20R101: inner branch polarity --
+                       equal-continue / fallthrough break,
+                       not unequal-break (orig cmp bl,al
+                       / je inner head 0x468d00, mismatch
+                       falls through to advance cl=[esi+1]
+                       0x468d02; obj 154 vs orig 152, push
+                       esi first vs orig push ebx through
+                       claimant/type/scope/goto/pragma
+                       doses, inner test always written
+                       as != break). Writing the equal
+                       case as the taken branch mirrors
+                       orig block layout directly and
+                       reseeds ca/bl claimant seating
+                       toward ebx-first, dropping the 2
+                       shuffle bytes. Call order/values
+                       unchanged. Confirm: 152, first
+                       push ebx, cmp bl,al/je inner head.
+                       Refute: inert 154 push esi first,
+                       or jne-to-advance layout. */
                     if ((ca = (unsigned char)Helper00468C60_19(
-                             (unsigned char)b[diff])) !=
+                             (unsigned char)b[diff])) ==
                         (unsigned char)Helper00468C60_19(cb))
-                        break;
+                        continue;
+                    break;
                 }
             }
         }

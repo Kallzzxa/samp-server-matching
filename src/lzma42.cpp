@@ -135,10 +135,12 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         return 0;
     }
     size = (ESize0048AAD0)(dictSize >> 1);
-    if (dictSize >= 0xc0000000)
+    /* B20R101: size tests inverted/nested (orig cmp edi,0xc0000000 / jc 0x48ab06 to the 0x80000000 test at 0x48aaf7-0x48ab06, shr eax,3 fallthrough 0x48aaff-01 then jmp pool, shr eax,2 only in the below-c arm 0x48ab0e-10; if>=c/else-if>=8 form before. Confirm jc-to-second-test layout, size toward orig 374 push edi first; refute inert 376/push ebp) */
+    if (dictSize < 0xc0000000) {
+        if (dictSize >= 0x80000000)
+            size = (ESize0048AAD0)(dictSize >> 2);
+    } else
         size = (ESize0048AAD0)(dictSize >> 3);
-    else if (dictSize >= 0x80000000)
-        size = (ESize0048AAD0)(dictSize >> 2);
     {
         /* R85: m_40/m_44 stores interleaved with the pool
            accumulation in asm order (orig ecx=a3, edx=dict+a3+1,
@@ -792,7 +794,8 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                    load/store per increment, R80 +5). */
                 unsigned int *dist = distances;
                 *dist++ = len;
-                *dist++ = delta - 1;
+                delta = (EDelta0048AEB0)(delta - 1); /* B20R101: delta decremented in place between dist stores (orig dec edx at 0x48af92 between [edi]=len 0x48af8d and [edi]=edx 0x48af93, delta then dead until tail recompute 0x48b00a; delta-1 expression before kept delta claimant live across stores. Confirm dec edx between stores, size toward orig 373; refute lea/sub temp or inert) */
+                *dist++ = delta;
                 /* R79: matchMinLen assigned before the
                    lenLimit check (orig cmp len,lenLimit
                    0x48af9c, mov [matchMinLen slot],ecx
@@ -1351,7 +1354,7 @@ __declspec(noinline) void Func0048B030(
                is the rotated axis) */
             len++;
             while (len != lenLimit) {
-                if (pb[len] != cur[len])
+                if (cur[len] != pb[len]) /* B20R101: len-loop compare operands swapped to cur-first, twin 0x48aeb0/upstream form (orig mov bl,[edx+esi] pb byte / cmp bl,[esi] cur byte at 0x48b0c0-c3, pb-first source before; operand order may reseat cur/pb claimants in peeled/pointer loop. Confirm pb byte load + cmp cur, size toward orig 301 frame 0xc; refute inert or load order flips) */
                     break;
                 len++;
             }
@@ -1647,7 +1650,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
     unsigned int lenLimitReg; /* B20R88: one lenLimit copy for both exits, born per-path below */
     if (delta2 < cycSize) {
         len = 2;
-        if (cur[-(int)delta2] == cur[0]) {
+        if (*(cur - delta2) == cur[0]) { /* B20R101: pointer-deref delta2 first-byte compare, delta3 twin form (orig mov ecx,eax / sub ecx,edx / mov cl,[ecx] / cmp cl,[eax] at 0x48b298-9e, ecx scratch clobbered, eax=cur preserved; negative-index cur[-(int)delta2] before. Confirm sub into ecx + deref, size toward orig 396 frame 0x8; refute inert or cur clobbered/reloaded) */
         // Batch 17 R2: index len loop (original neg-delta
         // slot, [edi+neg] vs [edi]); R1 pointer loop gave
         // pb-pointer arithmetic and merged Advance tails.
@@ -2038,7 +2041,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
         return 0;
     }
     cur = p->m_0;
-    hashValue = p->m_60[cur[0]] ^ cur[1];
+    hashValue = cur[1] ^ p->m_60[cur[0]]; /* B20R101: hash xor operands swapped cur[1]-first (orig movzx eax,cur[1] 0x48b3c7, crc in edi 0x48b3ce, xor eax,edi 0x48b3e3 destination cur[1] seat; crc-first source before. Confirm eax=cur[1] xor edi=crc, size toward orig 446 frame 0x10; refute inert) */
     /* B20R49: hash2Value born through volatile slot store (asm ebp=hash2, mov [esp+0x1c],ebp before delta2, reload at hash store; plain birth + volatile read R43/R47 inert at 444, R48 late self-assign 458 -- birth placement untried). */
     /* B20R51: plain hash2Value birth (R49 volatile birth overshot obj444->448 vs orig446, R50 plain read inert at 448) + mask local born here (asm mov edx,[esi+0x2c] mask loaded before shl ecx,5 crc3 / xor ecx,eax / and ecx,edx -- direct &= p->m_2c folds to and-mem, -2; R42 mask temps at finalisation point inert, early mask home untried). */
     /* R84: hash2 born as unmasked copy, masked at the spill store (orig mov ebp,eax at 0x48b3e8 before cur[2] xor, and ebp,0x3ff only at 0x48b3f2 after mask load/shl crc3; immediate &0x3ff birth lets VC mask early and drop the ebp home across the xor -- hash3 split R45 was tried, hash2 split untried). */
@@ -2457,7 +2460,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
        skeleton untried). */
     const unsigned int mask = p->m_2c; /* B20R96: const mask (orig mov edx,[esi+0x2c] mask at 0x48b5ac, edx held across shl ecx,5/xor ecx,eax to and ecx,edx at 0x48b5ba, then edx reused for delta2 -- write-once caller-saved value while edi=pos, ebp=hash2, ebx=hash3 own callee-saved seats; plain mask is an equal claimant against pos/hash2/hash3 and can rotate the head seats. Mask birth position dosed R74/R79, const mask itself untried in any twin; frame 0x10 expected unchanged, no EH. Confirm: edx mask to the and, size toward orig 425; refute: inert, already edx-seated) */
     hash3Value = hashValue; /* B20R95: hash3 split, mask deferred between delta2/delta3, twin 0x48b3a0 R93 (orig mov ebx,eax unmasked 0x48b5bc after and ecx,edx, and ebx,0xffff 0x48b5ca after sub delta2 before delta3; early &0xffff lets VC drop ebx home across crc finalisation. R46 split confounded pre-register-pos/p, pre-const-hash, pre-guarded-loop frame 0x14; clean split current skeleton untried. Confirm ebx unmasked to delta2 size toward 425 frame 0x10; refute frame grows/inert) */
-    hashValue ^= p->m_60[cur[3]] << 5;
+    hashValue = (p->m_60[cur[3]] << 5) ^ hashValue; /* B20R101: crc3 xor operands swapped shifted-crc-first (orig shl ecx,5 0x48b5af, xor ecx,eax 0x48b5b8 destination crc3 seat, and ecx,edx mask 0x48b5ba; hashValue ^= form before seats hashValue as destination claimant. Confirm ecx final hash, size toward orig 425 frame 0x10; refute inert) */
     hashValue &= mask;
     register unsigned int *dist; /* B20R87: register dist local, twin 0x48b3a0 R85 form (orig mov ebp,[esp+0x28] distances between hash stores at 0x48b5ef, ebp kept for both dist stores, lea ecx,[ebp+edi*4] at 0x48b6ab and sub edi,ebp at 0x48b6d4; register distances parameter R40 inert and copy load position R44 dosed, register hint on the dist local itself untried here) */
     {

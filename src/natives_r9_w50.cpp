@@ -839,7 +839,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
             /* B20R51: player getter via net->m_8, net kept live (asm evidence: orig push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained through both guards and GetPlayer cmp ax,jb via kept ecx, no pool reload; obj -1 = one a1 seat, and with int tid claiming eax at the target getter the remaining a1 candidate is the net load -- net currently dies at pool=net->m_8 so VC can seat it eax a1 and load pid ax after. Getter expression net->m_8 keeps net live past the ax guard and both slot temps edx/edi, forcing the callee-saved esi seat 8b35, while pool ecx CSEs with no reload as orig). */
             /* B20R53: player getter via retained pool ecx, not net->m_8 (asm cmp ax,1000 / jb / movzx eax,ax / mov edi,[ecx+eax*4+0x25d84], no [esi+8] reload; obj 429 vs orig 426 = that 3-byte reload, dtor shifted +3 at seh tail). */
             register CPlayerW50 * const player = /* B20R88: const player claimant (asm player edi retained across target getter/teleports/state/Write/Send, m_30ad/m_30ac stores via edi, write-once; obj 425 vs orig 426 = one a1 seat after register/volatile/const tpool R87, bare scope R86, Send-via-net R84 all inert -- const tried on tpool/net only, never on the long-lived player seat; explicit const claim reseeds allocator so g loads take orig 8b35/8b15/8b0d non-eax seats. Confirm: obj 426; refute: still 425) */
-                ((CPlayerPoolW50Neg *)pool)->GetPlayer(params[1]);
+                ((CPlayerPoolW50Neg *)pool)->GetPlayer(pid); /* B20R101: player getter arg via retained pid local, not params[1] cell (obj 425 vs orig 426, one a1 seat; Write-lvalue R95, nested guard R96, const tid/tguard R97/R98, Send-lvalue R99, bound cast R100 inert; getter arg form never respelled in current shape). Orig getter re-check reuses the guard's ax with no reload: mov ax,[ebx+4]/cmp ax,0x3e8 0x47ab73, slot edx, target guard dx, then cmp ax,0x3e8/jb 0x47abbf / movzx eax,ax / mov edi,[ecx+eax*4+0x25d84] -- pid is one retained 16-bit value across both guards into the getter. Passing the pid local spells that single claimant instead of a fresh int-cell truncation temp competing at the getter, reseeding colouring so first g load takes esi 8b35 not eax a1. Confirm: obj 426, first g 8b35, no params[1] reload before getter; refute: still 425 or pid reload appears. Same value/checks/order, local edit only. */
             player->m_30ad =
                 *(volatile unsigned short *)&params[2];
             player->m_30ac = 1;
@@ -1035,10 +1035,24 @@ struct CPlayerPoolW50Team {
            forced by pool ecx/net edx/params esi
            liveness; hint is redundant claimant. */
         register void * const e = m_24de4[idx]; /* B20R100: register added to const clone slot temp e (obj 290 vs orig 289; register e dropped R74 plain era, const e R90, register+const combos on params R92/net R94/player R95/team R97, const idx R98, bound cast R99 all inert, register+const e never combined). Orig e is the write-once dying ebx seat: push ebx/push edi 0x47ad42-43, movzx edi,ax, mov ebx,[ecx+edi*4+0x24de4] 0x47ad47, pop edi/test ebx/pop ebx, je fail -- explicit register home on that claimant reseeds colouring of net edx/pool ecx/idx edi aiming to drop the extra byte. Confirm: obj 289, dtor +0xe9, dying ebx/edi pair kept; refute: still 290 or pair collapses. Same slot/value/order, semantics identical. */ /* B20R90: const slot temp in clone accessor (orig push ebx/push edi/movzx edi,ax/mov ebx,[ecx+edi*4+0x24de4]/pop edi/test ebx/pop ebx/je, e write-once ebx dying at test; obj ~290 vs orig 289 after const net R81, Write-lvalue R84, register player R85, guard-lvalue R86, register team R87, bare scope R88, const params R89, register e dropped R74 plain since). Const write-once claim on ebx seat reseeds guard claim order dropping extra byte, idx edi untouched. Confirm 289 dtor +0xe9 pair kept; refute 290 or pair collapses. */
-        if (!e) {
-            return 0;
-        }
-        return 1;
+        // B20R101: clone return as select, if/return-0/
+        // return-1 dropped (obj 290 vs orig 289 through
+        // R100 register e; bound cast R99, const idx R98,
+        // claimant doses R94-R97 inert, clone result form
+        // never respelled). Orig never materialises a
+        // 0/1 result: push ebx/push edi/movzx edi,ax/mov
+        // ebx,[ecx+edi*4+0x24de4]/pop edi/test ebx/pop
+        // ebx/je fail 0x47ad42-52 -- the slot value itself
+        // is tested at the fail branch. Returning e!=0
+        // as a select spells that dying-value test
+        // directly instead of two return blocks whose
+        // merge may cost the +1, reseeding clone idx/e
+        // colouring. Confirm: obj 289, ebx=e/edi=idx
+        // push/pop pair, single je fail; refute: still
+        // 290 or a sete/materialised 1 appears. Same
+        // checks/values/order. Clone accessor exclusive
+        // to this unit, no matched risk.
+        return e != 0;
     }
 };
 

@@ -1223,28 +1223,38 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
     // esp+0x5c0) though each memset is 0x100 bytes
     // (rep stosd ecx=0x40).  Explicit 0x100 memsets
     // below keep orig memset size.
-    CBit46s bsIn(data, dataLen / 8, 0); /* B20R84: separate EH local, state 0 */
-    /* B20R100: bsOut as sole member of a small local struct
-       (relay lever 2026-12-15: struct-wraps of name/gpci/
-       auth/big failed, declaration permutations all
-       identical, copy-init-from-temporary R99 inert, extra
-       uses inert; orig bsOut esp+0x170 adjacent bsIn
-       esp+0x58, frame sub esp,0x748 after _pad 0x188, obj
-       1669 vs orig 1646). A sole-member wrapper changes
-       bsOut's allocation class from a bare align(8) local
-       to a struct member, which may seat it in the
-       align(8)-object region right after bsIn where the
-       bare local drifts after the arrays; implicit wrapper
-       ctor/dtor forward to CBit46s exactly once. Confirm:
-       bsOut slot moves to esp+0x170 adjacent bsIn /
-       funclet lea ebp-0x5f0, frame stays 0x748, size toward
-       1646; refute: inert (same slot/size) or extra wrapper
-       EH-state/dtor traffic. Same object/uses/order, not
-       mangled. */
-    struct CBsOutWrap46 {
-        CBit46s bsOut;
-    };
-    CBsOutWrap46 bsOutWrap;
+    /* B20R101: bsIn/bsOut as consecutive members of one
+       struct (CBsPair46, forceinline ctor forwards
+       in(data,bytes,0)/out(); obj 1669 vs orig 1646,
+       frame 0x748 after _pad 0x188, sole-member wrap
+       R100 and copy-init R99 inert, decl permutations
+       identical). The array form CBit46s bs[2] is
+       rejected without dosing: VC7.1 default-constructs
+       array elements through ehvec_ctor/ehvec_dtor, so
+       bs[0] cannot take the 3-arg ctor orig calls at
+       0x49cf00 (lea ecx,[esp+0x64]/call 0x44d930) beside
+       the default ctor at 0x49cf09 (lea ecx,[esp+0x170]/
+       call 0x44d8a0); initializer-list copy-init would
+       add 0x118 memberwise copies + temp dtors, and
+       placement reconstruction an extra dtor+ctor pair.
+       The pair struct is the adjacency lever that keeps
+       both direct ctor calls: out is in+0x118 by
+       construction (orig esp+0x58 -> esp+0x170), so
+       bsOut cannot drift after the arrays, and the
+       implicit pair dtor destroys out then in as orig
+       does at done. Direct member access at use sites
+       (no reference aliases, which could claim slots /
+       perturb EH states). Pair form was last used
+       pre-align(8)/pre-_pad188/pre-separate-arrays
+       (split R84 on EH-state-merge suspicion); this is
+       its first try in the current geometry. Confirm:
+       bsOut lea esp+0x170 adjacent bsIn, funclet lea
+       ebp-0x5f0, frame stays 0x748, size toward 1646,
+       ebx temp-flag role; refute: EH states 0/1 merge
+       (funclets still uncredited / state traffic
+       changes) or inert size. Same objects/order/uses,
+       not mangled. */
+    CBsPair46 bsPair(data, dataLen / 8);
     /* B20R88: name/gpci/auth as separate array locals, CFrame46s gap member dropped
        (orig bsOut esp+0x170 ends esp+0x288, s2 temp dtor lea esp+0x28c, name esp+0x2a8,
        gpci esp+0x3b0, auth esp+0x4b8, big esp+0x5c0; funclets bsIn ebp-0x708, bsOut
@@ -1357,13 +1367,13 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        version slot / push / lea bsIn / call, with
        authLen/gpciLen zero stores interleaved,
        before modByte/nameLen reads. */
-    bsIn.ReadBits46((unsigned char *)&small.version, 0x20, 1);
-    bsIn.ReadBits46((unsigned char *)&small.modByte, 8, 1);
-    bsIn.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
-    bsIn.ReadCompressed46(name, small.nameLen);
+    bsPair.in.ReadBits46((unsigned char *)&small.version, 0x20, 1);
+    bsPair.in.ReadBits46((unsigned char *)&small.modByte, 8, 1);
+    bsPair.in.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
+    bsPair.in.ReadCompressed46(name, small.nameLen);
     name[small.nameLen] = 0;
-    bsIn.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
-    bsIn.ReadBits46((unsigned char *)&small.authLen, 8, 1);
+    bsPair.in.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
+    bsPair.in.ReadBits46((unsigned char *)&small.authLen, 8, 1);
 
     /* B20R77: authLen zero test via a plain byte copy
        (orig mov al,[esp+0x1f] / test al,al at 0x49d025,
@@ -1391,7 +1401,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
             goto done;
         }
     }
-    bsIn.ReadCompressed46(auth, small.authLen);
+    bsPair.in.ReadCompressed46(auth, small.authLen);
     auth[small.authLen] = 0;
     /* B20R74: single gpciLen read into a plain copy.
        Orig loads the byte once (mov al,[esp+0x1d] at
@@ -1411,8 +1421,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        stays 0, so the unknown fill is reached as
        orig's jmp past the test. */
     unsigned char gpciLenCopy = 0;
-    if (bsIn.m_0 - *(int *)((char *)&bsIn + 8) > 0) {
-        bsIn.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
+    if (bsPair.in.m_0 - *(int *)((char *)&bsPair.in + 8) > 0) {
+        bsPair.in.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
         gpciLenCopy = small.gpciLen;
         if (gpciLenCopy > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
@@ -1441,7 +1451,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
         *(CUnknown46 *)gpci =
             *(const CUnknown46 *)"unknown";
     } else {
-        bsIn.ReadCompressed46(gpci, gpciLenCopy); // B20R74: orig movzx eax,al
+        bsPair.in.ReadCompressed46(gpci, gpciLenCopy); // B20R74: orig movzx eax,al
         gpci[small.gpciLen] = 0; // B20R74: orig slot reload for NUL
     }
 
@@ -1895,7 +1905,7 @@ reject2: /* B20R40: orig 0x49d422 name arm */
                in the post-auth arm position R40 created. */
             volatile unsigned char reason2;
             reason2 = 2;
-            bsOutWrap.bsOut.WriteBits46((char *)&reason2, 8, 1); /* B20R100: sole-member wrapper, see declaration */
+            bsPair.out.WriteBits46((char *)&reason2, 8, 1); /* B20R101: pair member, see declaration */
         }
         goto rejectSend;
 reject1: /* B20R40: orig 0x49d432 */
@@ -1904,10 +1914,10 @@ reject1: /* B20R40: orig 0x49d432 */
 reject4: /* B20R40: orig 0x49d439, falls into reject WriteBits */
         small.reason = 4;
 reject:
-        bsOutWrap.bsOut.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile, B20R100 wrapper
+        bsPair.out.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile, B20R101 pair member
     rejectSend: // B20R10F: name arm joins here (above)
         g_0051C18C_46->SendRPC46(&g_004C0170_46,
-                                 (CBit46 *)&bsOutWrap.bsOut, 1, 6, 0,
+                                 (CBit46 *)&bsPair.out, 1, 6, 0,
                                  small.addr, 0, 0, g_004EBDDC_46,
                                  g_004EBDE0_46, 0);
         g_0051C18C_46->CloseConnection46(small.addr);
@@ -3022,8 +3032,23 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                langLen/pass), so it reserves an extra
                frame slot orig lacks. */
             int &passEnd = frame.total;
-            passEnd = passLen + 13;
-            if (lenCopy >= passEnd) {
+            /* B20R101: passEnd assignment inside the
+               condition (orig 1957; separate assign+test
+               since B18R4, alias R81, const passLen R99 /
+               cmdLen R100 claimants inert). Orig lea
+               eax,[ebp+0xd] / cmp ecx,eax / mov
+               [esp+0x28],eax / jl at 0x49eaae-0x49eaba:
+               the compare consumes the lea result before
+               the slot store sinks below it. The separate
+               assign statement lets VC7.1 store first and
+               reload/compare through the alias slot;
+               assignment-in-condition makes one value
+               node feed both cmp and store, mirroring
+               orig scheduling. Confirm: lea/cmp/store/jl
+               order at the pass check, size toward 1957;
+               refute: inert or store hoisted above cmp.
+               Same value/order, not mangled. */
+            if (lenCopy >= (passEnd = passLen + 13)) {
                 /* R83: pass aliases langLen slot: orig stores pass to [esp+0x10] (0x49eaef under push, reloads 0x49eafa/0x49eb4e/0x49ebeb), the same slot langLen owns in 'i' (0x49e60f); plain pass + plain langLen (R80) may still reserve separate slots, explicit alias forces sharing as cmd/len R82. langLen dead in 'x'. */
                 char *&pass = *(char **)&langLen;
                 pass =

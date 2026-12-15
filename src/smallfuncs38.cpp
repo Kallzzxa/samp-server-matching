@@ -2000,7 +2000,23 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     for (i = 0; i < f.count; i++) {
         if (m_c10) {
             for (unsigned int j = 0; j < bytes; j++)
-                m_3c4.m_18[(unsigned char)data[j]]++;
+                /* B20R101: histogram byte via *(j + data)
+                   operand order (obj 771 vs orig 772; orig
+                   453b90 mov edx,[data] reloaded per iter,
+                   453b93 movzx ecx,byte [eax+edx] SIB base
+                   eax=j index edx=data, then hist load/lea
+                   [esi+ecx*4+0x3dc]/inc edx/inc eax/cmp/
+                   store/jc; data[j] subscript in every dose
+                   puts data as SIB base and j as index, the
+                   reverse encoding, and lets VC hoist the
+                   data load out of the loop -- index-first
+                   operand order is the brief's SIB axis and
+                   was never tried here, all claimant/const/
+                   volatile doses R72-R100 were on Send arms).
+                   Confirm: obj 772 or SIB flips to [eax+edx]
+                   with per-iter data reload; refute: inert
+                   771, then collapse is elsewhere. */
+                m_3c4.m_18[(unsigned char)*(j + data)]++;
             m_3c4.m_420 += bytes;
         }
         /* B20R91: m_41c Huffman test through a
@@ -2479,12 +2495,32 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
            volatile byte reload per iteration restores
            slot traffic orig emits; same flag value) */
         if ((bool)*(volatile unsigned char *)&flag) { /* R80 */
-            *(unsigned char *)((char *)&broadcast + 3) = 0x28;
+            /* B20R101: scratch byte via subscript form
+               ((unsigned char *)&broadcast)[3] at both
+               byte stores (obj ~705 vs orig 731; orig
+               455289 lea ecx,[ebp+0x6f]/push ecx/lea bs/
+               455293 mov byte [ebp+0x6f],0x28 and 4552bb
+               lea eax,[ebp+0x6f]/push eax/lea bs/4552c5
+               mov byte [ebp+0x6f],0x14 -- the byte slot
+               address materializes first, store sinks
+               after the bs lea; pointer-arithmetic deref
+               *(unsigned char *)((char *)&broadcast + 3)
+               in every dose is a cast-pun node VC can
+               schedule as a plain slot store ahead of the
+               pushes, subscript on the uchar* view is the
+               array-element shape upstream scratch byte
+               writes take and was never tried here, all
+               R83-R100 doses were claimant/const/volatile
+               on arg loads). No local/frame/EH change, bs
+               funclet slot untouched. Confirm: obj grows
+               toward 731, lea/push before byte store;
+               refute: inert ~705. */
+            ((unsigned char *)&broadcast)[3] = 0x28;
             bs.Write((char *)&broadcast + 3, 8, 1);
             *(int *)&broadcast = Helper0044E910();
             bs.Write((char *)&broadcast, 32, 1);
         }
-        *(unsigned char *)((char *)&broadcast + 3) = 0x14;
+        ((unsigned char *)&broadcast)[3] = 0x14; /* B20R101: see above */
         bs.Write((char *)&broadcast + 3, 8, 1);
         /* R86: data/data2 read through volatile views
            (orig 4552ce mov ecx,[data]/push 1/push ecx
@@ -2863,7 +2899,18 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        grows with movzx/and). */
     /* B20R92: len via f.c scratch byte (569 vs 570 inc eax vs inc al; every len form R46-R91 kept inc eax, f.c itself never len storage). Byte store strlen+1 makes only al observable, may narrow inc al, forward bl, slot dead at f.c=0xc. Same decl position, no frame/EH change. Confirm 570 inc al/mov bl,al; refute 569/growth. */
     register unsigned char len; /* B20R96: len assigned after declaration, not init-at-decl (obj 569 vs orig 570 = inc eax vs inc al; orig 4559f8 sub eax,ecx / 4559fa inc al / push 1 / 4559fe mov bl,al, movzx edx,bl at Write2 455a2f. Every len form B20R46-R95 -- signed/unsigned/register/plain/member/f.c, single-expr, cast-before-inc, +=1, ++, self-assign, array-element strlen R95 -- initialized len at its declaration or truncated in a prior step, all keeping inc eax. Decl-then-assign is the axis that moved lenCopy in 51fd0 R95 and bitsCopy in 4551a0 R85; a plain assignment conversion to the already-declared register byte may narrow the +1 to inc al on the truncated length before bl caching. Same decl position, no frame/EH/layout change. Confirm: obj 570 with inc al/mov bl,al; refute: stays 569 inc eax or grows with slot traffic) */
-    len = (unsigned char)(strlen(g_004E4838[(unsigned char)idx]) + 1);
+    /* B20R101: implicit conversion assignment, explicit
+       (unsigned char) cast of the sum dropped (obj 569 vs
+       orig 570 inc eax vs inc al at 4559fa, mov bl,al
+       4559fe, movzx edx,bl 455a2f; decl-then-assign R96
+       kept the explicit cast, single-expression implicit
+       conversion B20R50 initialized at declaration --
+       decl-then-assign with implicit truncation is the
+       untried combination, the assignment conversion to
+       the already-declared register byte may narrow the
+       +1 to inc al where the cast node kept it dword).
+       Confirm: obj 570 inc al/mov bl,al; refute: 569. */
+    len = strlen(g_004E4838[(unsigned char)idx]) + 1;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
@@ -3150,14 +3197,13 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
        aggregate address-taken scheduling of the byte
        store/EH state -- plain byte local is the
        upstream ID-byte shape). */
-    unsigned char v;
+    unsigned char v = 0x29; /* B20R101: v initialized at declaration, separate assign dropped (orig mov byte [esp+0x18],0x29 at 45628c interleaved between EH-state store 456281 and Write call 456291, after bs ctor 45626f; plain v R75 kept decl-then-assign after bs in every dose, const/register eq/bsdata/now/self/vt R94-R100 inert). Declaration-init ties the byte store to v's lifetime start before bs construction, a different scheduling node than the post-ctor assignment statement, which may reseat the store/EH-state interleave and the broadcast/Equal branch split. Confirm: obj toward 367, 0x29 store after bs ctor amid Write setup; refute: store hoisted before ctor or inert). */
     CBit38 bs(((m_c.m_0 + 7) >> 3) + 1);
     // B19R3: padded byte struct declared after bs and bs
     // fields passed directly per branch (orig duplicates
     // the Equal/GetTimeMS sequence per branch with a shared
     // arg tail; R2 bits/data locals let the branches merge
     // and were -44 vs orig).
-    v = 0x29;
     bs.Write((char *)&v, 8, 1);
     // B20R11F: volatile reload of m_c.m_0 for the
     // Write2 length (obj -9 = mov/add/sar recompute;
@@ -3765,6 +3811,7 @@ void *CRak38::Method00457CA0()
     unsigned int i;
     /* B20R92: plain queue, register dropped (plain list R91 kept; register queue since early drain, plain in mixed do-while untried; orig lea ebp queue/lea ebx list, two Head sites, obj 350 merged vs 362). Dropping claimant may stop Head merge, VC can seat ebp. No frame/EH change. Confirm 362 two Head; refute 350 merged. Coordinator dose, worker 429. */
     CQueue38 *queue;
+    CList38 *list; /* B20R101: list hoisted beside queue, assigned with it before drain label (orig lea ebp,[esi+0xde8] 457cda / lea ebx,[esi+0xdd0] 457ce0 as a pair at drain head, re-entry jmp 457ce0 recomputes only ebx since plugin loop clobbers it, ebp retained; list was block-local inside drain in every dose since R81, reborn each goto entry, while queue is function-scope assigned once -- asymmetric lifetimes may let VC un-rotate/merge the two Head sites, obj 350 vs orig 362). Function-scope list live across Pop/plugin code forces a callee-saved/recompute decision like orig ebx, distinct from claimant/const doses R94-R100. Confirm: obj 362, two Head sites, lea ebx at drain head; refute: still 350 merged or spill growth). */
     /* R79: dead register list claimant removed (R78
        member-addressed drain left list=&m_dd0 unused;
        a dead register decl before the V10 check can
@@ -3778,6 +3825,7 @@ void *CRak38::Method00457CA0()
     for (i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
     queue = &m_de8;
+    list = &m_dd0; /* B20R101: paired queue/list assignment before drain (see list decl) */
 drain:
     /* B20R39: drain as for loop with Head() increment
        (orig two Head call sites: initial mov ecx,ebx/
@@ -3992,7 +4040,7 @@ drain:
            VC can still seat ebx itself. Confirm: obj 362,
            two Head sites, ebx list; refute: still 350
            merged or lea overshoot). */
-        CList38 *list = &m_dd0;
+        /* B20R101: block-local list decl removed, function-scope list above */
         /* R83: register drainNode (orig node is one edi
            range across both Head sites and the Push call:
            mov edi,eax/test edi initial, second Head mov
@@ -4328,7 +4376,7 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
     /* B20R59: id loaded/stored before in copy (orig
        4584ce mov ecx,[ebx+0x15]/mov [esp+0x14],ecx then
        lea esi,[ebx+0x19]/rep movsd into in) */
-    id = *(unsigned int *)(packet + 0x15); /* B20R94: unsigned id load cast (obj 1023 vs orig 1024, lea-esp pad short at 4586f9; id decl made unsigned R84 but load cast stayed signed int, the last signedness mismatch in the unit -- orig mov ecx,[ebx+0x15]/mov [esp+0x14],ecx plain dword, guard memcmp(&id), late mov ecx,[esp+0x14] 45867b, no sign use anywhere. Body-local one-token change, no frame/EH/local/shared-helper change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023, signedness axis exhausted) */
+    memcpy(&id, packet + 0x15, sizeof(id)); /* B20R101: id load via 4-byte memcpy intrinsic (orig mov ecx,[ebx+0x15] 4584ce / mov [esp+0x14],ecx 4584d1 plain dword store before rep movsd in-copy 4584dd, guard lea edx,[esp+0x14] reload, late mov ecx,[esp+0x14] 45867b; cast-deref load in every dose, unsigned cast R94/grouped declarators R100/claimants R96-R99 inert obj 1023 vs orig 1024 lea-esp pad short at 4586f9). Intrinsic copy node schedules as a block-copy against the adjacent 32-byte in memcpy instead of a scalar load/store pair, which may reseat frame-slot/alignment-pad choice by the missing byte. Confirm: obj 1024 with 7-byte pad, id ecx load/store intact; refute: inert 1023, intrinsic folded identically). */ /* B20R94: unsigned id load cast (obj 1023 vs orig 1024, lea-esp pad short at 4586f9; id decl made unsigned R84 but load cast stayed signed int, the last signedness mismatch in the unit -- orig mov ecx,[ebx+0x15]/mov [esp+0x14],ecx plain dword, guard memcmp(&id), late mov ecx,[esp+0x14] 45867b, no sign use anywhere. Body-local one-token change, no frame/EH/local/shared-helper change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023, signedness axis exhausted) */
     memcpy(&in, packet + 0x19, sizeof(in));
     // B20R6: nested m_d95 guard (obj hoisted the m_d95/
     // m_d94 tests ahead of the in copy, orig copies in

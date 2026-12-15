@@ -93,6 +93,29 @@ struct CPlayerPoolW61 {
            removes that claimant/scope layer while pool
            this-test stays first and par read stays
            dominated by the pool je. Same checks. */
+        /* B20R101: evaluation order -- id load bound
+           BEFORE the pool this-test (orig pool
+           load/test 0x480d98-9b, push esi BETWEEN
+           test and je 0x480d9d-9e, mov esi,params
+           only after je 0x480da4, mov cx,[esi+4];
+           obj exact 345 sole diff push esi sunk
+           below pool je through guard shapes/par
+           birth/inline guards/claimant doses
+           R37-R100, par read always dominated by
+           the pool je in source). Binding id first
+           makes the par/esi claimant live across
+           the pool branch in source order, so its
+           save should sit in the test/je gap while
+           the scheduler can still sink the actual
+           mov esi,params + cx load below the je
+           (par is the native params array, always
+           valid; same checks/values). Confirm:
+           push esi at +0x2d, mov esi after pool
+           je, size 345. Refute: push still sinks,
+           mov esi/cx hoist above pool test, or
+           size moves. Helper used only by
+           Func00480D70; matched siblings untouched. */
+        unsigned short id = *(unsigned short *)&par[1];
         if (!this) {
             return false;
         }
@@ -105,7 +128,6 @@ struct CPlayerPoolW61 {
            claimant and shift the push-esi/test/je
            scheduling; typed lvalue mirrors orig
            partial load. Same value/checks. */
-        unsigned short id = *(unsigned short *)&par[1];
         if (id >= 1000) {
             return false;
         }
@@ -766,7 +788,29 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
     register const unsigned short id = (unsigned short)par[1]; /* B20R90: register const id, const added to R89 register id (orig mov ax,[ebx+4]/cmp ax,0x3e8/jae/movzx edx,ax/slot load, id init-once read twice dead at slot, never stack-homed, saves esi=i, ebx=par, edi=playerPool, ebp=highest shrink-wrapped; obj 484 vs orig 486 one missing push/pop through register pool R88/plain register id R89, const only on highest R86/R87). Const-init removes mutable stack-home claimant profile, reseeding allocation ahead of vec/playerPool/highest. Confirm 486 saves +0x23/+0x42/+0x7b/+0xb8 guard mov ax; refute 484 or id stack/callee-saved. */
     if (id < 1000) {
         register CActorW61 * const actor = pool->m_1f40[id]; /* B20R98: register const-init actor (obj 484 vs 486 missing push/pop; register actor mutable split R52/R76, const actor R94 plain, combo untried; actor region ends where edi save sits). Confirm 486 actor ecx; refute 484/callee-saved. */ /* B20R94: const-init actor in nested guard (orig actor write-once in scratch ecx 0x48104b-54, held across vec stores to Method this 0x48107d; split-decl mutable actor assigned in flat-&& guard in every dose R25-R93, obj 484 vs orig 486 missing one push/pop pair; const tried on highest/id/par/pool R86-R92, never actor). Write-once const home removes the mutable stack-home claimant, reseeding allocation ahead of vec/playerPool/highest so the missing save pair returns; birth point and check order unchanged. Confirm: obj 486, saves +0x23/+0x42/+0x7b/+0xb8, actor still ecx. Refute: stays 484, drops, or actor claims a callee-saved seat. */
-        if (actor) {
+        /* B20R101: branch polarity -- actor guard as
+           early return, not nested positive (orig
+           actor cmp ecx,esi/je fail tail 0x481252-54
+           popping only ebx/esi, push edi hoisted
+           between vec stores 0x48106b ahead of the
+           Method call, edi=playerPool loaded after
+           it 0x481087, push ebp before bs ctor
+           0x4810a8; obj 484 vs orig 486, one missing
+           push/pop pair through claimant/loop/bs
+           doses R25-R100, actor guard always nested
+           positive). Early-return layout makes the
+           vec/Method/playerPool/bs region dominate
+           the return-1 tail instead of nesting
+           inside the actor branch, reseeding the
+           edi/ebp save regions so the missing pair
+           returns. Same checks/values/order.
+           Confirm: obj 486, saves at
+           +0x23/+0x42/+0x7b/+0xb8. Refute: stays
+           484, or actor-fail tail gains edi/ebp
+           pops / size moves. */
+        if (!actor) {
+            return 0;
+        }
         /* B20R29: vec built field-by-field into an
            uninitialized CVecW61 instead of one struct
            copy (layout/access-path axis; plain copy in
@@ -1054,7 +1098,6 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
             } while ((i = (EIdx00480FF0)(i + 1)) <= highest); /* B20R97 enum increment */
         }
         return 1;
-        }
     }
     return 0;
 }

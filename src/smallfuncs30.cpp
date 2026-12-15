@@ -2009,9 +2009,11 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                guard should test eax,eax/je in place and xor
                edx stay in-branch, size kept. Semantics
                identical (off >= 0, m_33c already unsigned). */
+            /* B20R101: explicit byte-offset walk in current plain-count/entry-carried set (orig xor edx,edx inside out branch after m_8 pre-check, eax=[ecx+0x33c]+edx per iter, inc edi/add edx,0xcb8/cmp edi,eax tail; obj 213 hoists xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je through guard/claimant doses, indexed entry since R42 in older sets). A named off induction zeroed here inside the pre-check, entry rebuilt from m_33c+off, is orig's literal shape; its zero is branch-local, not a shared guard zero. Confirm +0x6 85 c0 size 213; refute xor edx persists or size moves. */
+            unsigned int off = 0;
             do {
                 entry =
-                    (CEntry0044FF40 *)m_33c + index;  /* B20R89: top-declared entry, see above */
+                    (CEntry0044FF40 *)((char *)(CEntry0044FF40 *)m_33c + off);
                 /* B20R16: nested-positive entry tests
                    in the out branch (obj 212 vs orig
                    213; R15 nested only the else branch,
@@ -2046,7 +2048,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                         ++out;
                     }
                 }
-            } while ((int)++index < m_8); /* R83: signed tail cmp, orig cmp edi,eax/jl */
+            } while (++index, off += 0xcb8, (int)index < m_8); /* B20R101: inc/add/cmp order as orig */ /* R83: signed tail cmp, orig cmp edi,eax/jl */
         }
         *cnt = (unsigned short)count;
         return 0;
@@ -3382,7 +3384,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    f0,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
-                   *(volatile int *)&a5,
+                   a5, /* B20R101: plain a5 read if-branch (orig mov edi,[esp+0x3c]/push edi sixth-arg after in-place id build, seats ebx/esi/edi only; obj 175 vs 174 push ebp +0x7 vs push esi through plain tail a8-a12 R90-R100, a5 volatile in both branches since B18). Plain a5 keeps edi shuttle push while dropping volatile claimant spanning id build, aiming drop excess ebp seat. Confirm push esi +0x7 size 174; refute 175 push ebp or push-from-memory shrink. */
                    /* B20R51: id dword is a6 (ebx=[esp+0x28] loaded BEFORE push a11: esp=-0x10 after push ebx/esi/edi+a12, slot=entry+0x18=a6; R50 miscounted esp=-0x14; a5 is sixth-arg push only) */
                    CId30(a6, /* R75W33: idd/idw claimants dropped both branches, ctor reads a6/a7 direct (plain idd/idw R72/R74 inert obj 175 vs orig 174, push ebp vs orig push esi; t11 claimant kept). Orig seats only ebx=a6/bx word, esi=vtable/else a6, edi=shuttle; idd/idw are excess callee-saved claimants forcing ebp, direct ctor reads keep ebx/bx late load with t11 holding the third seat. */ /* R85: plain a7 word cast in if branch only (volatile ushort read since B19R6 both branches; f0/f3 slot-assign R84 still obj 175 vs orig 174, push ebp vs orig push esi = one excess callee-saved seat). Orig mov bx,word a7 late at in-place id build reusing ebx=a6 low half, seats only ebx/esi/edi; volatile word read is a claimant in f0/f3 body seating ebp shuttle, plain cast at same RTL ctor slot keeps late 16-bit load while dropping that weight, aiming push esi and 174. Else keeps volatile. */
                          (unsigned short)a7),
