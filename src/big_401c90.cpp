@@ -1455,7 +1455,8 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             pri = *(cell *)(data + pri);
             break;
         case OP_IDXADDR:
-            pri = alt + pri * sizeof(cell);
+            /* B20R98: operand order flipped scaled term first (orig lea ebx,[eax+ebx*4] base alt index pri; alt-first only implicit). Confirm lea form/size->5176; refute inert/cascade */
+            pri = pri * sizeof(cell) + alt;
             break;
         case OP_IDXADDR_B:
             pri <<= *cip++;

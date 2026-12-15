@@ -167,7 +167,7 @@ struct RakNetStatistics {
        vararg slots bit-identical, size should stay 2341.
        Risk: qualifier canonicalizes (cluster unchanged). */
     const unsigned __int64 actualBitsSent;          // 0xc0
-    unsigned int sequencedMessagesOutOfOrder;       // 0xc8
+    const unsigned int sequencedMessagesOutOfOrder; // 0xc8 /* B20R98: const field itself (const-cast arg R96 inert, field never const-declared); cluster +0x380 queue load vs spill order. Confirm flip/past cluster size2341; refute identical. */
     const unsigned int sequencedMessagesInOrder;    // 0xcc /* B20R95: const on sequencedMessagesInOrder. Asm: sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx resent-low spill 0x44f496 and fmul 0.001 0x44f49a; obj spill first, queue load one slot late (R94 unsigned-long queue cast, R93 competitor header cast, R91/R89/R87 const ordered/split fields all inert). Const was dosed on fields 0x30/0x50/0x90/0x98/0xc0/0xd0/0xd4/0xe0/0xe8/0x104/0x108/0x110/0x118, s parameter and every FP local, but never this field: next load node outward in reverse push order after R91, mov edi,[esi+0xcc] at 0x44f4f9 immediately following push edi (orderedMessagesOutOfOrder) at 0x44f4f8. Qualifier flags are proven scheduler tie-break input at this slot (B18R14). Read-only in TU; load/push/vararg slot bit-identical, size should stay 2341. Confirm: cluster +0x380 flips or first diff moves past it; refute: identical diff or size change. */
     /* B20R91: const on orderedMessagesOutOfOrder. Asm:
        sole cluster +0x380 orig mov edi,[esi+0x108]

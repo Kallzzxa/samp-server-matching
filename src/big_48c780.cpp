@@ -1758,7 +1758,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             !(p->optimum[cur + 1].PosPrev < cur &&
               p->optimum[cur + 1].BackPrev == 0)) {
             const unsigned int price2 =
-                repMatchPrice + GetShortRepPrice(state, p, posState);
+                GetShortRepPrice(state, p, posState) + repMatchPrice; /* B20R98: commute short-rep price2 add sibling R96/R97 commutes (obj 4552 vs orig 4548 frame 0x64 vs 0x6c; R87-R95 land 4552). Orig GetShortRepPrice eax ADD EAX,EDI repMatchPrice right operand call result left/destination opposite source; this add never dosed. Semantics/call order unchanged no new local. Confirm toward 4548/frame 0x6c; refute inert canonicalised. */
             if (price2 <= p->optimum[cur + 1].Price) {
                 p->optimum[cur + 1].Price = price2;
                 p->optimum[cur + 1].PosPrev = cur;

@@ -151,7 +151,7 @@ extern CNetW59 *g_004FC438;
 // object Get (oid<2000 re-check, id<1000 re-check, index
 // (id+1001)*2000+oid); only a moving object clears bit 0
 // of m_96, writes the objectid and sends the RPC.
-int Func0047EDF0(void * const amx, register int * const params) /* B20R92: const amx added to register-const params R87 (orig mov edx,[esp+8] params 0x47edf6, mov ecx,[g] net 0x47edfa, both before SEH pushes 0x47ee00, mov eax,[ecx+8] pool, si=[edx+4] cmp 0x3e8, di=[edx+8] cmp 0x7d0, size 292; amx never used in body, plain in every prior form, register-const net R86, explicit check R88/R89, register-const pool R90, register-const objPool R91). Write-once amx formal claimant reseeds entry colouring aiming edx=params and ecx=[g] in the prologue gap as orig. Mangling QAXQAH, units.csv update needed. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx load still sunk. Coordinator dose, worker 429. */ /* B20R87: const-qualified register params. Orig mov edx,[esp+8] params at 0x47edf6, mov ecx,[g] net at 0x47edfa, both before push -1/push handler/push eax SEH sequence at 0x47ee00, then mov eax,[ecx+8] pool; edx=params retained unmodified for mov si,[edx+4] (0x47ee19) and mov di,[edx+8] (0x47ee3b). Obj sinks ecx=[g] past the SEH pushes (+0xa) under register params R37, register-const net R86, const pool R84 and Send-through-net R85; const params never tried here. Write-once edx claimant heading the chain should keep mov ecx,[g] in the prologue gap as in orig. Same values/checks. Confirm: 8b542408 8b0d38c44f00 before 6aff at +0x6; refute: ecx load still after SEH pushes or params spills to a frame slot */
+int Func0047EDF0(register void * const amx, register int * const params) /* B20R98: register added const amx (orig mov edx,[esp+8]/mov ecx,[g] before SEH pushes size 292; const amx R92, register amx twin F7E0 R93, combo never here). Extra write-once formal claimant reseeds entry colouring edx=params/ecx=[g]. Mangling/semantics unchanged. Confirm loads before 6aff 292; refute inert. */ /* B20R92: const amx added to register-const params R87 (orig mov edx,[esp+8] params 0x47edf6, mov ecx,[g] net 0x47edfa, both before SEH pushes 0x47ee00, mov eax,[ecx+8] pool, si=[edx+4] cmp 0x3e8, di=[edx+8] cmp 0x7d0, size 292; amx never used in body, plain in every prior form, register-const net R86, explicit check R88/R89, register-const pool R90, register-const objPool R91). Write-once amx formal claimant reseeds entry colouring aiming edx=params and ecx=[g] in the prologue gap as orig. Mangling QAXQAH, units.csv update needed. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx load still sunk. Coordinator dose, worker 429. */ /* B20R87: const-qualified register params. Orig mov edx,[esp+8] params at 0x47edf6, mov ecx,[g] net at 0x47edfa, both before push -1/push handler/push eax SEH sequence at 0x47ee00, then mov eax,[ecx+8] pool; edx=params retained unmodified for mov si,[edx+4] (0x47ee19) and mov di,[edx+8] (0x47ee3b). Obj sinks ecx=[g] past the SEH pushes (+0xa) under register params R37, register-const net R86, const pool R84 and Send-through-net R85; const params never tried here. Write-once edx claimant heading the chain should keep mov ecx,[g] in the prologue gap as in orig. Same values/checks. Confirm: 8b542408 8b0d38c44f00 before 6aff at +0x6; refute: ecx load still after SEH pushes or params spills to a frame slot */
 {
     /* B20R37: register hint on params.  Asm prologue:
        mov eax,fs:0 / mov edx,[esp+8] params / mov
@@ -830,7 +830,8 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
        proven above). Confirm: 8b1538c44f00 before
        6aff, single 66 3d d0 07, size 481; refute:
        net/objPool seat swap persists/size moves. */
-    if (!objPool->m_f46280[*(unsigned short *)&params[1]]) {
+    register void * const objectSlot = objPool->m_f46280[*(unsigned short *)&params[1]]; /* B20R98: named const register objectSlot (twin R97 playerSlot, object slot never named; orig mov eax,[ecx+eax*4+0xf46280]/test eax/je, net edx/objPool ecx/params esi). Inline memory test may fold compare rotating seats; named write-once register temp eax claimant reseeds entry mov edx,[g] before SEH. Same check/order/frame/EH. Confirm load before 6aff eax test 481; refute memory compare/swap. */
+    if (!objectSlot) {
         return 0;
     }
     /* B20R85: pool loaded through the const register
@@ -1528,8 +1529,8 @@ int Func0047F9D0(void *amx, register int * const params)
       if ((unsigned short)params[1] >= 1000) {
           return 0;
       }
-      register CPlayerW59 *player =
-          pool->GetPlayer((unsigned short)params[1]);
+      register CPlayerW59 * const player =
+          pool->GetPlayer((unsigned short)params[1]); /* B20R98: const register player early-return form (orig player eax test, dead before bs, al/ecx Write8; const player only R87 condition-declared positive-if, plain since R91 negated guard through R92-R97). Same getter/checks/store/order, const unmangled. Confirm mov al,[esi+8] lea ecx,temp 230; refute dl/eax persists. */
       if (!player) {
           return 0;
       }
@@ -2146,7 +2147,7 @@ valid:
            with R56/R59 registers, R76 uint Write16,
            R77 ushort playerid, R78 typed inits.
            Same reload/index/store/bits/order. */
-        net->m_8->SetStyleW59(style, playerid); /* B20R88: style-first setter params (asm mov bl,[esi+8] 0x47faef before mov di,[esi+4] 0x47faf3, ecx=movzx di retained through slot test to eax=[edx+8]/eax=[eax+ecx*4+0x25d84] player load, lea ecx,bs, mov [eax+0x3020],bl, call ctor; id-first setter params since R79 through switch R86/negated guard R85/send asymmetry R84). Style-first param homes mirror the bl-before-di claimant order so the index stays in ecx and the byte store seats before the ctor lea/call as in orig. Same reload/index/store/bits/order. Confirm: lea ecx,bs + mov [eax+0x3020],bl before ctor call, size 333. Refute: store sinks below ctor call or size moves. */
+        net->m_8->m_25d84[playerid]->m_3020 = style; /* B20R98: direct chained store inline setter dropped (orig pool reload/player eax ecx=movzx di, lea ecx,bs, mov [eax+0x3020],bl, ctor; direct chain only pre-R52, setter R79/R88, current R91-R97 set never with direct chain). Removing setter param-copy claimants untried axis. Same reload/index/store/order unchecked player. Confirm lea+store before ctor 333; refute sinks/size moves. */ /* B20R88: style-first setter params (asm mov bl,[esi+8] 0x47faef before mov di,[esi+4] 0x47faf3, ecx=movzx di retained through slot test to eax=[edx+8]/eax=[eax+ecx*4+0x25d84] player load, lea ecx,bs, mov [eax+0x3020],bl, call ctor; id-first setter params since R79 through switch R86/negated guard R85/send asymmetry R84). Style-first param homes mirror the bl-before-di claimant order so the index stays in ecx and the byte store seats before the ctor lea/call as in orig. Same reload/index/store/bits/order. Confirm: lea ecx,bs + mov [eax+0x3020],bl before ctor call, size 333. Refute: store sinks below ctor call or size moves. */
         CBitW59 bs;
         /* B20R38: Write16 via member by-value overload.
            Asm: push 1, push 0x10, lea eax,temp, push eax,

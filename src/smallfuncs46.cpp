@@ -2712,7 +2712,7 @@ int Func0049E480(unsigned int ip,
         /* B20R31: split maxPlayers: orig GetInt first
            (mov edi,eax), then NpcCount, sub edi,eax. */
         maxPlayers = g_004FC43C_46->GetInt46("maxplayers");
-        maxPlayers -= poolI->NpcCount46();
+        maxPlayers = maxPlayers - poolI->NpcCount46(); /* B20R98: binary-assign form (compound -= since R31; R85-R97 claimants elsewhere assignment form never varied). Orig mov edi,eax GetInt before NpcCount call, sub edi,eax value held edi across call; naming maxPlayers value operand untried node shape edi home. Confirm edi across call toward 1957; refute inert. Same value/order. */
         password = // B20R10: plain local (above)
             g_004FC43C_46->GetString46("password")[0] != 0;
         /* B20R31: orig total = langLen+gameLen+hostLen+0x1c

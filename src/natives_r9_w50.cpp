@@ -802,7 +802,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
            that reached exact size, freeing eax scheduling
            for fresh mov edx,ds:g 8b15 target getter). */
         /* B20R81: register tguard claimant (asm mov dx,[ebx+8] / cmp dx,1000 / jae / movzx edx,dx / slot edi via kept pool ecx, distinct dx seat from ax pid and later ax tid reload; obj 425 vs orig 426 = one a1 seat after R74 volatile Send, R75 register pool, R76 register tid, R77 guard-via-pool, R78 register pid, R79 register tpool, R80 volatile net. Plain tguard is the last unhinted guard word and can seat ax/eax, freeing eax for an a1 g load; register tguard claims the dx seat orig shows, forcing g loads to 8b35/8b15. Register-tguard untried -- R48 was eager plain tguard only. Confirm: obj 426; refute: still 425 or push/pop +2). */
-        register unsigned short tguard =
+        register const unsigned short tguard = /* B20R98 const tguard dx reseeds g seats */
             *(volatile unsigned short *)&params[2]; /* B20R83 volatile tguard read: orig mov dx,[ebx+8]/cmp dx,1000/jae/movzx edx,dx slot edi, distinct from ax pid and later ax tid reload; obj 425 vs 426 one a1 seat after R74-R82 register/volatile hints inert, plain-cast tguard can be CSE'd/hoisted freeing eax for a1 g load, volatile read sequences dx load at guard claiming dx and forcing g loads 8b35/8b15; volatile-tguard untried (R48 eager plain, R81 register only) */
         /* B20R53: target guard via net->m_8 keeps register net esi live through both guards (asm push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained, target slot edi via kept ecx, no pool reload), while player getter below goes via pool. */
         /* B20R91: tslot local dropped, slot load inline in
@@ -1025,7 +1025,7 @@ struct CPlayerPoolW50Team {
            after R74 e-plain). Idx edi seat is forced by
            net edx / pool ecx / params esi / ax liveness;
            hint is redundant claimant, cf. R74). */
-        int idx = id;
+        const int idx = id; /* B20R98 const idx clone edi dies slot */
         /* B20R74: e plain, register hint dropped
            (asm push ebx/push edi/movzx edi,ax/mov
            ebx,[ecx+edi*4+0x24de4]/pop edi/test ebx/

@@ -276,7 +276,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                push edi first; refute: still 376/push ebp,
                VC coalesced sum into eax already). */
             hashSizeSum += hashBytes;
-            unsigned int historySize = dictSize + 1; /* B20R93: late birth, see above */
+            enum EHist0048AAD0 { EHist0048AAD0_ }; EHist0048AAD0 historySize = (EHist0048AAD0)(dictSize + 1); /* B20R98 enum historySize ebx distinct */ /* B20R93: late birth, see above */
             EU424(p, 0x50) = dictSize;
             EU424(p, 0x58) = hashSizeSum;
             EU424(p, 0x18) = historySize;
@@ -732,7 +732,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
         unsigned int cyclicPos;
         const unsigned char *pb;
         unsigned int len;
-        unsigned int size = // B20R95: one volatile slot reload cyclicBufferSize per iteration into plain local (last plain param read twice source, loaded once orig mov eax,[size slot] 0x48af13 cmp edx,eax + and esi,eax; plain can claim callee-saved delete head reload, volatile param B18R7 old skeleton forces two loads; local-copy mirrors R92 cyclic reload untried for size. Confirm single head load size toward orig; refute duplicate load/frame)
+        const unsigned int size = // B20R98 const size reload eax write-once // B20R95: one volatile slot reload cyclicBufferSize per iteration into plain local (last plain param read twice source, loaded once orig mov eax,[size slot] 0x48af13 cmp edx,eax + and esi,eax; plain can claim callee-saved delete head reload, volatile param B18R7 old skeleton forces two loads; local-copy mirrors R92 cyclic reload untried for size. Confirm single head load size toward orig; refute duplicate load/frame)
             *(volatile unsigned int *)&cyclicBufferSize;
         if (delta >= size)
             break;
@@ -1198,7 +1198,7 @@ __declspec(noinline) void Func0048B030(
            is untried; if CI prefix moves past +0x4
            the copy seated ecx first, if still 44 the
            scheduler hoists the son load over it). */
-        register unsigned int cyclicReg = cyclicBufferPos; /* R81 register cyclicReg */
+        enum ECyc0048B030 { ECyc0048B030_ }; register ECyc0048B030 cyclicReg = (ECyc0048B030)cyclicBufferPos; /* B20R98 enum cyclicReg ecx entry */ /* R81 register cyclicReg */
         /* B20R77: plain son copy born as its own
            statement after cyclicReg, entry-only
            (pre-R76 obj 305 vs orig 301, prefix +0x4
@@ -1401,7 +1401,7 @@ __declspec(noinline) void Func0048B030(
 }
 
 // ---- 0x0048b210 Bt2_GetMatches-like ----
-unsigned int Func0048B210(CMf424 *p, register unsigned int *distances) /* B20R89: register distances param (dist local copy plain, register dist twin forms R85/R87 in b3a0/b560; hint on distances param itself untried here, orig ebp distances home for dist stores. Confirm ebp home, size toward orig; refute inert) */
+unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) /* B20R98 register p esi twin asymmetry */ /* B20R89: register distances param (dist local copy plain, register dist twin forms R85/R87 in b3a0/b560; hint on distances param itself untried here, orig ebp distances home for dist stores. Confirm ebp home, size toward orig; refute inert) */
 {
     unsigned int &lenLimit = *(unsigned int *)&p;
     lenLimit = p->m_10;
@@ -2096,7 +2096,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
        0x48b3fc -- R51 mask before cur[2] xor moved
        448->444, R54 mask after hash3Value inert;
        exact asm birth order untried). */
-    unsigned int mask = p->m_2c;
+    const unsigned int mask = p->m_2c; /* B20R98 const mask edx held to and */
     /* B20R93: hash3 split, mask deferred to between
        delta2/delta3 below (orig mov ebx,eax unmasked
        copy at 0x48b3fc after and ecx,edx final hash,
@@ -2574,7 +2574,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
            cur+lenLimit condition form homes both,
            the fifth frame slot behind the +1). */
         {
-            unsigned char *end = cur + lenLimitReg; /* B20R59: lea ecx,[ebx+edx] */
+            unsigned char *const end = cur + lenLimitReg; /* B20R98 const end ecx pp eax */ /* B20R59: lea ecx,[ebx+edx] */
             /* B20R92: guarded do-while pp loop, twin 0x48b3a0 R90 form (orig cmp eax,ecx / jz 0x48b684 entry guard at 0x48b669, loop head mov ebx,[esp+0x1c] negDelta reload / mov bl,[eax+ebx] / cmp bl,[eax] / jnz exit at 0x48b670-0x48b679, then inc eax / cmp eax,ecx / jnz loop at 0x48b67b -- end test only at entry and after inc, never at the loop head; the while form here since R38 puts the end test in the head condition. Register pos R91, register p R90 and const hash R89 all kept; loop-condition shape itself never dosed in this unit. Confirm: entry-guard jz plus head without end cmp, size toward orig 425; refute: inert or frame grows past 0x10. Same values/order, mangling unchanged) */
             if (pp != end) {
                 do {

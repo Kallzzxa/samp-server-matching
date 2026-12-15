@@ -949,7 +949,7 @@ void __stdcall ProcessNetworkPacket(
              * lea vs the m_0 store and targets the 2B
              * excess. Semantics/EH unchanged. */
             /* B20R52: register hint on the found-branch queue (obj 2991 vs orig 2989, +2; R51 i hint inert, R50 cookie widen inert, prior top-level packet/remote and branch lengthBits/throttle/pending/first/node/maxConn hints inert). Orig seats queue in callee-saved esi with no spill slot: 0x456a48 lea esi,[ebp+0xdd0], 0x456a51 mov ecx,esi before InsertNode, 0x456a5d mov ecx,esi before Push. Source leaves queue plain -- the last unhinted callee-saved claimant in the function. Hinting it mirrors orig esi seating and targets the 2B pad excess; semantics/EH unchanged. */
-            register CPacketListB5 *queue = &rakPeer->m_dd0;
+            register CPacketListB5 * const queue = &rakPeer->m_dd0; /* B20R98 const queue esi write-once across InsertNode */
             packet->m_0 = 0xffff;
             queue->InsertNode()->m_0 = packet;
             queue->Push();

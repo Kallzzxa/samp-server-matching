@@ -1580,7 +1580,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
             if (reliable) {
                 // B19R8: orig ackBits slot load/add/store
                 // at exactly this point (see decl).
-                ackBits += packet->m_30;
+                ackBits = packet->m_30 + ackBits; /* B20R98: commuted explicit ackBits add (obj ~1593 vs orig 1595; explicit load-add-store dosed at m_318 R84/m_368 R89/m_378 R93/m_380 R96/m_338 R97, never at this int slot site, commutation never tried). Orig 0x45eb4a-0x45eb61: packet slot, ecx=packet->m_30 loaded BEFORE edx=ackBits slot [esp+0x28], add edx,ecx, m_704 load interleaved before ackBits store. Fused += invites ackBits-first load/fold; m_30-first spelling mirrors orig load order. Same unsigned sum converted to int, no frame/EH change. Confirm obj 1595/ecx-before-edx; refute inert 1593. */
                 packet->m_28 = m_700 + currentTime;
                 packet->m_38 = m_450;
                 /* R86: seq widened through int local (cast-width axis never varied; i/j provenance, volatile/register locals, Size/Pop incl R85 __forceinline Pop rejected, Peek, guard/decl/optimize/m_318 axes rejected; obj ~1593 vs orig 1595). Orig xor ecx,ecx/mov cx,[eax] 5B zero-extension of ushort m_0; direct member to ushort param lets VC7.1 emit 3B movzx. Local at call site keeps load after m_38 store. Confirm 1595/xor+mov cx; refute inert movzx or mask added. */

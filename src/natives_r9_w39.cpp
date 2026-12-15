@@ -264,7 +264,7 @@ static __forceinline int __fastcall TrySetPreviewRotW39(
        guard lets VC schedule the dx load ahead of
        the je/stores). Single-load td kept. */
     if (sub) {
-        unsigned short td = (unsigned short)params[2];
+        unsigned short td = *(unsigned short *)&params[2]; /* B20R98 td ushort lvalue dx shares params */
         if (td < 256 && sub->m_pp[td]) {
             sub->Method0046FD60(td,
                                 *(int *)&a, *(int *)&b,

@@ -820,7 +820,7 @@ void CUnk00465EA0::Wrap(int id)
            guard, id copy -- gives pid the ESI home
            orig shows while e2 keeps ECX as flag base
            + Helper this, deleting mov ecx,eax (-2). */
-        register int pid = id; /* B20R74: register pid (orig mov esi,[esp+0x14] pid in ESI callee-saved through loop, e2 overwrites ECX, movzx eax,si; plain pid copy inert through R57 -- register claim seats pid ESI as orig, freeing EAX/ECX coloring). Same value/order. */
+        register const int pid = id; /* B20R98 const pid both loads ECX delete mov */ /* B20R74: register pid (orig mov esi,[esp+0x14] pid in ESI callee-saved through loop, e2 overwrites ECX, movzx eax,si; plain pid copy inert through R57 -- register claim seats pid ESI as orig, freeing EAX/ECX coloring). Same value/order. */
         /* B20R55: for-loop rotation instead of do-while (obj 95 vs orig 93, excess mov ecx,eax, e2=EAX; orig eax=0 before loop head cmp bx,si, ecx=m_pp[i] test, ecx=m_pp2[i] test overwriting same ECX, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call no mov, tail inc ebx/movzx eax,bx/cmp eax,ebp/jle head -- the rotated for(i=0;i<=highest;i++) shape with the i<=highest test only at the tail after the highest>=0 guard). Every prior dose kept do{...}while(++i<=highest); the for-update/head-condition IR changes allocator coloring so e2 may overwrite the dead ECX m_pp test register as orig, freeing EAX for movzx eax,si and deleting mov ecx,eax (-2). Guard makes first head test redundant, iterations identical. */
         for (; i <= highest; ++i) {
             /* B20R31: orig order is self-skip cmp bx,si,
@@ -1531,7 +1531,7 @@ void __stdcall Func00463F80(int id)
            id copy -- gives pid the EBX home orig shows,
            leaving EAX for e's load home and ECX for
            movzx ecx,bx, materialising mov ecx,eax (+2). */
-        register int pid = id; /* B20R74: register pid (orig mov ebx,[esp+0x10] pid in EBX callee-saved, e load home EAX, movzx ecx,bx, mov ecx,eax; plain pid inert through R57 -- register claim seats pid EBX as orig, recoloring e/fidx). Same value/order. */
+        register const int pid = id; /* B20R98 const pid EBX reseeds e movzx ecx */ /* B20R74: register pid (orig mov ebx,[esp+0x10] pid in EBX callee-saved, e load home EAX, movzx ecx,bx, mov ecx,eax; plain pid inert through R57 -- register claim seats pid EBX as orig, recoloring e/fidx). Same value/order. */
         /* B20R55: for-loop rotation instead of do-while (obj 95 vs orig 97, e=ECX no mov; orig cmp si,0x3e8 jae tail, movzx eax,si, ecx=m_pp[i] test, eax=m_pp2[i] overwriting dead index, cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax, call, tail inc esi/cmp esi,0x3e8/jne head -- rotated for(;i!=1000;++i) with head bound carried by the idx<1000 guard inside). Every prior dose kept do{...}while(++i!=1000); for-update/head-condition IR changes allocator coloring so e may keep its EAX load home, fidx take ECX, materialising mov ecx,eax (+2). Iterations identical i=0..999. */
         for (; i != 1000; ++i) {
             // Orig loads the element pointer into EAX, tests

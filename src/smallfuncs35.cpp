@@ -496,7 +496,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 // player after the bound branch (+3).
                 if (i16 < 1000) if ((p = m_8)->m_24de4[ii]) // B20R95: nested-if loop-top (&& chain since R84; orig three sequential tests jnc/jz/jz to bottom, obj short the 8-byte align pad). Confirm: pad appears, obj 262; refute: identical bytes.
                     if (i16 != (unsigned short)idd) { // R80
-                  register int pl = (int)p->m_25d84[ii]; /* R86: int-typed player local (orig raw dword in eax, never null-tested, SIB 02; pointer-typed in every R74-R85 form, int form used in sibling 493e50 B19R9). Confirm: speculative load before jnc, cmp byte [edx+eax+0x155], obj toward 262. Refute: inert or SIB flips to 11. */ /* R85: register player (orig mov eax,[ecx+edi*4+0x25d84] speculative before jnc, cmp byte [edx+eax+0x155] flag SIB with player held in eax, ebp=aa/ebx=idd/edi=ii; pl plain in every R74-R84 form, register claim only on aa/idd/i16). Claiming the eax home mirrors orig single-base SIB seating and may pin the speculative load before the id bound branch. */
+                  register const int pl = (int)p->m_25d84[ii]; /* B20R98: register+const pl (register R85/int R86, other claimants R87-R97, pl const never). Orig write-once eax mov eax,[ecx+edi*4+0x25d84] speculative before jnc, cmp byte [edx+eax+0x155],0; const cannot coalesce idu/iarg, may pin load/SIB toward 262. Frame/semantics unchanged. Confirm load before jnc SIB; refute identical/callee-saved. */ /* R86: int-typed player local (orig raw dword in eax, never null-tested, SIB 02; pointer-typed in every R74-R85 form, int form used in sibling 493e50 B19R9). Confirm: speculative load before jnc, cmp byte [edx+eax+0x155], obj toward 262. Refute: inert or SIB flips to 11. */ /* R85: register player (orig mov eax,[ecx+edi*4+0x25d84] speculative before jnc, cmp byte [edx+eax+0x155] flag SIB with player held in eax, ebp=aa/ebx=idd/edi=ii; pl plain in every R74-R84 form, register claim only on aa/idd/i16). Claiming the eax home mirrors orig single-base SIB seating and may pin the speculative load before the id bound branch. */
                   // B19R9: idu widened in its own statement
                   // after the pl load (orig cmp bx,1000 /
                   // mov eax,player speculative / jae /
@@ -947,7 +947,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     unsigned char a;
     char buf[18];
     CPlayerPool35 *pool = m_8;
-    CPlayer35 *player = pool->Get(packet->m_0);
+    CPlayer35 *const player = pool->Get(packet->m_0); /* B20R98: const player no register (obj 274=orig, lea edx buf ahead push ebp +0x91 vs orig push ebp first; gm R85-R95/direct buf R96/register state R97 inert, player plain since R35, register player took ebp R34). Orig player=ebx write-once; const early claimant reseats save scheduling ahead buf lea. Frame/EH/semantics unchanged. Confirm push ebp +0x91 ahead lea 274; refute identical. */
     /* B20R48: asm evidence: orig lea ecx,[esp+0x24] (&bs)
        at +0x65 before jnz state at +0x69, ecx reused as
        ReadBits this and dtor this on jnz edge (jnz target
@@ -1673,7 +1673,7 @@ void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add 
        temp gains a stack home with slot reloads. */
     CId35 pid(CId35(arg->m_8));
     CBit35 bs;
-    const unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid); /* B20R97: const id (obj 270 vs orig 273, folded add eax,8; pid functional-cast temp R96, union cursor R94 and copy/assign/memcpy forms R35-R95 all folded, id plain in every dose). Orig 0x4978ab mov eax,[esp+0x124] arg/push ebx,esi/0x4978b4 add eax,8/push edi/0x4978b8 mov edi,[eax] lo/0x4978ba mov bx,[eax+4] hi before bs ctor, esi=pool after; id is the write-once V57 result tested against 1000 and used as pool index, and a const claimant born after pid/bs reseats frame/allocator ordering at the head, which may materialize add eax,8. Bs EH/frame/semantics unchanged. Confirm obj 273 add eax,8 before edi/bx loads; refute folds 270 or id gains slot. */
+    register const unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid); /* B20R98: register+const id (obj 270 vs orig 273 folded add eax,8; const id R97, forms R85-R96 folded, register id never). Orig add eax,8 before edi/bx loads, id ax pool index; hinted write-once claimant reseats head priority may materialize add. Semantics unchanged. Confirm 273 add eax,8; refute folds 270. */ /* B20R97: const id (obj 270 vs orig 273, folded add eax,8; pid functional-cast temp R96, union cursor R94 and copy/assign/memcpy forms R35-R95 all folded, id plain in every dose). Orig 0x4978ab mov eax,[esp+0x124] arg/push ebx,esi/0x4978b4 add eax,8/push edi/0x4978b8 mov edi,[eax] lo/0x4978ba mov bx,[eax+4] hi before bs ctor, esi=pool after; id is the write-once V57 result tested against 1000 and used as pool index, and a const claimant born after pid/bs reseats frame/allocator ordering at the head, which may materialize add eax,8. Bs EH/frame/semantics unchanged. Confirm obj 273 add eax,8 before edi/bx loads; refute folds 270 or id gains slot. */
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
         g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
@@ -2725,7 +2725,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        carry slot/lea per iter changes. */
     struct DivLoop0049B4C0 {
         static __forceinline unsigned int Run(
-            CUnk0049B4C0 &dst, CUnk0049B4C0 &src, int i, /* B20R96: whole-loop helper struct-ref params (pointer params R93 and array-ref params R95 folded diff, obj 235 vs orig 243; orig 0x49b569 mov edi,edx(this)/0x49b56b lea eax,[esp+0x10](&tmp)/0x49b56f sub edi,eax byte-diff in edi after jl at 0x49b567, per iter tmp load [esp+esi*4+0x14], lea edx,[edi+esi*4]/lea eax,[esp+edx+0x14] quot anchored at tmp base). Same-type struct references are distinct IV bases whose member-array accesses may strength-reduce into the invariant dst-src diff in edi with quot anchored at the src stack base; carry/i/divisor by value, frame/EH unchanged (no EH in this unit). Confirm: obj 243, diff computed at loop entry after jl, quot lea via edi. Refute: diff folds (235) or carry slot/lea per iter changes. */
+            CUnk0049B4C0 &dst, const CUnk0049B4C0 &src, int i, /* B20R98: const src ref whole-loop helper (obj 235 vs orig 243; struct-ref R96/array-ref R95/pointer R93/commutative R91-92 folded dst-src diff, const src never). Orig sub edi,eax byte-diff edi loop entry, quot lea via edi; src read-only, const vs mutable dst distinct bases may hoist diff. Semantics unchanged. Confirm 243 diff entry; refute folds 235. */ /* B20R96: whole-loop helper struct-ref params (pointer params R93 and array-ref params R95 folded diff, obj 235 vs orig 243; orig 0x49b569 mov edi,edx(this)/0x49b56b lea eax,[esp+0x10](&tmp)/0x49b56f sub edi,eax byte-diff in edi after jl at 0x49b567, per iter tmp load [esp+esi*4+0x14], lea edx,[edi+esi*4]/lea eax,[esp+edx+0x14] quot anchored at tmp base). Same-type struct references are distinct IV bases whose member-array accesses may strength-reduce into the invariant dst-src diff in edi with quot anchored at the src stack base; carry/i/divisor by value, frame/EH unchanged (no EH in this unit). Confirm: obj 243, diff computed at loop entry after jl, quot lea via edi. Refute: diff folds (235) or carry slot/lea per iter changes. */
             unsigned int carry, unsigned int divisor)
         {
     if (i >= 0) do { // R85: guarded do-while loop form (orig jl entry test + dec esi/jns bottom); for-form IV folded edi diff in R84 array-ref step shape
@@ -3192,7 +3192,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
            Frame 0x194, no EH, unchanged either way.
            Confirm: obj 202, both pads, cmp/lea/jc/lea;
            refute: inert 201 or add-form ch sequence. */
-        register int ch = rem + (rem < 10 ? '0' : 0x37);
+        register const int ch = rem + (rem < 10 ? '0' : 0x37); /* B20R98: register+const ch (obj 201 vs orig 202 one pad short; R85-R97 doses incl register+const b R97 left pad short, const ch never). Orig ch=edx lea select held across data evals, pads loop-top/scan; write-once const cannot coalesce rem/q may restore pads. Semantics unchanged. Confirm 202 both pads; refute inert 201. */
         // Orig evaluates data() twice (eax and ecx, cap CSE'd)
         // and computes pos = p ? p - data() : 0 -- the inlined
         // insert(begin(), ...) iterator difference. Route p
@@ -3475,7 +3475,7 @@ struct CStr0049B860 {
        fill call and Assign pos may claim ebx. Confirm:
        push ebx, xor ebx,ebx, push ebx pos, obj 140.
        Refute: inert 144 or al.m_0 load survives. */
-    unsigned int Tidy(unsigned int z) throw() { // B20R90
+    unsigned int Tidy(register const unsigned int z) throw() { /* B20R98: register+const Tidy zero param (obj 144 vs orig 140 imm-zero rematerialised; R85-R97 doses left 144, hint z never). Orig push ebx/xor ebx,ebx zero claimant size/buf/EH/Assign; hinted const may seat ebx once. Frame/EH/semantics/mangling unchanged. Confirm xor ebx first 140; refute inert 144. */ // B20R90
         m_cap = 15;
         m_size = z;
         m_buf[0] = (char)z;
@@ -4244,7 +4244,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, register const char *name, /
            sub eax,edi/mov [edx+..],dl. Explicit
            do-while pointer copy with named src/dst
            cursors reproduces dl load/inc/store/inc. */
-        char *dst = (char *)Helper004A1F7C(1, strlen(name) + 1);
+        register char * const dst = (char *)Helper004A1F7C(1, strlen(name) + 1); /* B20R98: register+const dst (orig calloc eax stored [esi+ebx*4+0xe35], strcpy dst eax/name edi, write-once; plain since R39, R85-R97 claimants elsewhere, dst never hinted/const). Reseeds claimant priority idx=ebx/this=esi. Confirm prefix/obj 257; refute unchanged/callee-saved. */
         self.m_e35[idx] = dst;
         /* B20R45: asm evidence: orig add esp,8, store calloc
            result to m_e35[idx], mov ecx,edi, mov edi,edi pad,

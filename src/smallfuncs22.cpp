@@ -1504,7 +1504,9 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
 /* B20R91 0x00487730: assume-no-aliasing-across-calls added for this Wrap only (orig loads z/x/y into ECX/EDX/EAX at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, x/y dest-grouped after, call 484290 only after m_3022/m_2cf9; obj exact 166 but load/push scheduling still rotated on optimize-s B20R89 plus no-alias B20R90, optimize-x R84 inert). The across-call aliasing model is untried here: x/y values loaded before the sequenced dummy call and stored after it are freed from assumed clobbering by that call, so their loads should seat x=edx/y=eax beside z=ecx with push 0 between pairs instead of rotating around the call node. Restored by existing optimize("",on) after Wrap. Confirm: 166 with orig load order/colors and push between pairs; refute: rotation persists or size changes. */
 #pragma optimize("w", on)
 /* B20R94 0x00487730: global optimization g added this Wrap only (orig loads z/x/y ECX/EDX/EAX 0x487779-8b, z pair, push0/mov ecx,esi between pairs, dest-grouped x/y, call 484290; obj exact 166 scheduling rotated on s R89/a R90/w R91/comma R93, x R84 inert, g never here though added neighbour 483aa0 R91). Global alloc/CSE may seat z short-lived ecx, x/y edx/eax orig order. Restored by existing optimize("",on). Confirm 166 orig order; refute rotation/size change. */
+/* B20R98 optimize y Wrap no ebp frame orig */
 #pragma optimize("g", on)
+#pragma optimize("y", on)
 void CUnk00487730::Wrap()
 {
     if (m_301b) {
@@ -2101,7 +2103,7 @@ struct CUnk00483AA0 {
 /* R84: Pentium Pro scheduling for this Wrap only (orig push pid/mov ecx,this/push id at both notify sites +0x94/+0xd1; obj pushes id/uid ahead of mov ecx, exact 224, through every pid/helper/comma/assignment/register/barrier-arg form and R83 local callee). Optimize x is the untried scheduling-model axis; restored after Wrap below so TU-mates unchanged. */
 /* R86: size-favor scheduling for this Wrap only (orig push pid/mov ecx,this/push id at both notify sites +0x94/+0xd1; obj pushes id/uid ahead of mov ecx, exact 224, optimize-x R84 inert and barrier-arg drop R85 did not reseat). Optimize s is the untried cost-model axis (/O2 default is t); restored after Wrap below so TU-mates unchanged. */
 /* B20R89: assume-no-aliasing added for this Wrap only (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94 and movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1; obj pushes id/uid ahead of mov ecx, exact 224, on optimize-s/register-id/fastcall-this+dummy/field-pid base, optimize-x R84 and optimize-s R86 inert). Aliasing model never changed for this unit: no-alias frees the pid field load and this-object copy from the intervening stack pushes, so push pid should seat ahead of mov ecx,this with push id/uid after. Restored by existing optimize("",on) after Wrap. */
-#pragma optimize("s", on)
+#pragma optimize("t", on) /* B20R98 speed t replaces size s push pid order orig */
 #pragma optimize("a", on)
 /* B20R90: assume-no-aliasing-across-calls added for this Wrap only (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94 and movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1; obj pushes id/uid ahead of mov ecx,this at both sites, exact 224, on optimize-s plus no-alias B20R89 base, optimize-x R84 and every pid/helper/arg form inert). The across-call aliasing model is untried here: it frees the pid field loads and this-object copies from assumed clobbering by the notify calls, so push pid should seat ahead of mov ecx,this with push id/uid after. Restored by existing optimize("",on) after Wrap. Confirm: 224 with push/mov/push at both sites; refute: push order unchanged or size changes. */
 #pragma optimize("w", on)
@@ -4344,7 +4346,7 @@ CUnk00487E90::AddAt00487E90(
        sink ebp/edi past the -1 return. */
     int a, int b, int c, int d, int e,
     unsigned short f, unsigned short g, unsigned char h,
-    char *s, unsigned short id) /* R85: s last-but-one, see decl */ /* B20R59: id by value (orig push ebx/esi only, ebp/edi pushed after scan, movzx ebp,si after calloc, push esi/mov ax,si keep id register-resident; obj 211 vs 208 ebp at +0x1, const-ref B20R52 inert/grew -- by-value id removes the addressable-reference claimant so idx=ebp/buf=edi should shrink-wrap past the -1 return) */
+    char * const s, unsigned short id) /* B20R98 const helper s param shrink-wrap ebp/edi */ /* R85: s last-but-one, see decl */ /* B20R59: id by value (orig push ebx/esi only, ebp/edi pushed after scan, movzx ebp,si after calloc, push esi/mov ax,si keep id register-resident; obj 211 vs 208 ebp at +0x1, const-ref B20R52 inert/grew -- by-value id removes the addressable-reference claimant so idx=ebp/buf=edi should shrink-wrap past the -1 return) */
 {
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,

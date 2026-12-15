@@ -2176,7 +2176,7 @@ char *Func004056E0(register int amx, register CUnk004056E0 *bParam) /* B20R91: r
        then call argument) lets the compiler reload the
        slot; a named cell temp is that single eax value.
        Mangling unchanged (local temp only). */
-    int *cell = (int *)bParam;
+    register int *cell = (int *)bParam; /* B20R98 register cell eax claimant reseat esi/edi */
     if (*(unsigned int *)cell > 0xffffff) {
         /* B20R87: alloca folded into result, buf dropped (R80-R86 axes seat bOld=esi/result=edi vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/push eax,ecx,edx/xor esi,esi esi=result edi=bOld). Orig alloca lea eax,[ecx+1]/add 3/and ~3/call 0x0049f570/mov eax,esp/test eax/jz/push [edi+4]/push eax/call 0x0049fc99/mov esi,eax -- alloca ptr eax temp, result written by strcpy return. Extra result def/test/arg raises priority esi. Null leaves result=0 tail mov eax,esi. Mangling unchanged. */
         if ((result = (char *)_alloca(len.m_0 + 1)) != 0) {

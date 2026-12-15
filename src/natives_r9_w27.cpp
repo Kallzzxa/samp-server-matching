@@ -252,7 +252,7 @@ int Func00474B40(void *amx, int *params)
        model loaded last mov eax,[eax+4]); plain params
        param in every prior dose may reload from its
        stack slot amid the copies/push interleave. */
-    register int *p = params;
+    register int *const p = params; /* B20R98: const register p, orig eax params held across copies, p plain-register since R83 const only pool R95. Confirm single eax load 221; refute inert. */
     /* B20R88: pos/rot/dist frame copies as int dword
        copies, twin 0x474c20 form (int rot/offset
        members, plain params[n] assigns). Orig copies

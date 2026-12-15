@@ -1959,7 +1959,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
            slot traffic without touching node/
            remaining/rem seats. */
         /* B20R53: plain avail (orig mov edx,0x3fc/sub edx,esi, cmp edi,edx, sub edi,edx -- avail in caller-saved edx, no home slot/reloads; volatile avail B20R20 was for a 223-byte form needing +5, now obj 236 vs orig 228). */
-        int avail = 0x3fc - rem;
+        const int avail = 0x3fc - rem; /* B20R98: const write-once avail EDX claimant held across rep-movs to sub edi,edx; plain can home/reload. Confirm size->228; refute inert 233/reseat */
         /* B20R22: register n in the current flattened-
            selection/break-block/do-while/register-join-rem/
            volatile-avail combo (obj 225 vs orig 228, need

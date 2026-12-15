@@ -472,7 +472,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays
                360. Refute: seats unchanged, address
                materialised (size moves). Same calls/order. */
-            register HMODULE volatile *phAmxLoadModule = &pPluginData->hModule; /* B20R95: register hint on AmxLoad pointer alias only (exact 360; Amx reload seats orig edx/eax at 0x46a69e/0x46a6ab vs obj eax/ecx through R94 both-aliases-early; register hint tried on value temp R78, never on pointer alias). Asymmetric claimant for first reload should reseat it edx, letting AmxUnload fall to eax. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360; refute: seats unchanged or address materialises. Same calls/order. */
+            register HMODULE volatile * const phAmxLoadModule = &pPluginData->hModule; /* B20R95: register hint on AmxLoad pointer alias only (exact 360; Amx reload seats orig edx/eax at 0x46a69e/0x46a6ab vs obj eax/ecx through R94 both-aliases-early; register hint tried on value temp R78, never on pointer alias). Asymmetric claimant for first reload should reseat it edx, letting AmxUnload fall to eax. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360; refute: seats unchanged or address materialises. Same calls/order. */
             /* B20R72: capture AmxLoad result in a local
                (first diff +0xcf, reg byte of the hModule
                reload). Orig 0x46a69e: mov edx,[esi] /

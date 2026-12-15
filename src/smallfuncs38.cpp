@@ -1675,7 +1675,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        param. Minimal non-EH/non-frame type axis.
        Confirm: +0x24 mov edi,[data]; refute: inert). */
     register bool onStack;
-    register CRak38 *self = this; /* B20R88: register self claimant for this/esi chain (orig mov esi,ecx at bs ctor, rpc.m_e store esi, add esi,0x80c for both m_80c calls, buf reuses esi; claimants tried idx/onStack/buf/fn/data-param/lenCopy B20R43-R87, this itself never named -- explicit register self declared after idx/onStack should claim esi in allocator order, leaving ebx to idx/onStack bl and edi to long-lived data/fn. Minimal non-EH, no frame/signature change. Confirm +0x24 mov edi,[data], self/buf esi; refute data stays ebx or self takes ebx/slot) */
+    register CRak38 *const self = this; /* B20R98: const self pointer (obj data=ebx +0x24 vs orig data/fn=edi, self/buf=esi; register self R88..volatile idx R97 all kept data ebx, self never const, write-once). Confirm mov edi,[data]; refute data ebx/slot. */ /* B20R88: register self claimant for this/esi chain (orig mov esi,ecx at bs ctor, rpc.m_e store esi, add esi,0x80c for both m_80c calls, buf reuses esi; claimants tried idx/onStack/buf/fn/data-param/lenCopy B20R43-R87, this itself never named -- explicit register self declared after idx/onStack should claim esi in allocator order, leaving ebx to idx/onStack bl and edi to long-lived data/fn. Minimal non-EH, no frame/signature change. Confirm +0x24 mov edi,[data], self/buf esi; refute data stays ebx or self takes ebx/slot) */
     register char *buf; /* B20R89: register buf in current shape (register buf B20R46/B20R74 and plain buf R83 all predated register data param R86, register lenCopy R87 and register self R88; data still splits into ebx at +0x24 vs orig mov edi,[data]). Orig push ebx/esi/edi, mov edi,[data], idx/onStack bl, this/self esi then buf reusing esi after the m_80c calls, fn mov edi,eax. A register buf claimant coalescing with register self on the esi chain, declared after idx/onStack/self, completes the ebx/esi claimant set ahead of the long-lived data range and should leave edi to data/fn. Minimal non-EH, no frame/signature change. Confirm: +0x24 mov edi,[data], buf/self esi; refute: data stays ebx or buf takes a slot. */ /* R83: plain buf in R81 data-param-as-fn shape (register buf B20R46/B20R74 and plain buf B20R52 all predated param reassignment, when a separate fn local split data into ebx at +0x24). Orig push ebx/esi/edi, mov edi,[data], idx/onStack bl, buf esi after this+0x80c dies, fn mov edi,eax. Dropping buf's register claim on the esi chain leaves allocator priority to idx/onStack (ebx) and the long-lived data param (edi), buf still coalescing into esi. Minimal non-EH axis. Confirm: +0x24 mov edi,[data], buf in esi; refute: data stays ebx or buf takes a slot. */
     /* B20R79: register fn in last position (R78 trio-first
        with plain fn still seated data in ebx at +0x24;
@@ -1937,7 +1937,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
        broadcast arm; obj -1 with the test reading
        the param slot after bytes -- an early named
        byte copy restores orig load order/scheduling) */
-    unsigned char bc = broadcast;
+    const unsigned char bc = broadcast; /* B20R98: const bc (obj 771 vs 772; bc plain since R54 never const/register, orig mov al,[broadcast] first load, dies at test). Confirm 772 entry pair; refute 771/grows. */
     /* B20R57: bytes is signed int (orig mov ebx,[bits]/
        add ebx,7/sar ebx,3 signed shift, then unsigned
        test ebx,jbe / cmp eax,ebx,jc huffman bound and
@@ -2582,7 +2582,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             V12(&bs, pr, rl, ch,
                 m_33c[ridx].m_1, 0);
         }
-        f.i++; /* B20R95: bottom increment, see loop head */
+        f.i = f.i + 1; /* B20R98: explicit i assignment loop bottom (obj ~705 vs orig 731 load/inc/cmp/store ebx; f.i++ can fold inc dword [i]; guarded do-while R95, register idx R97 inert, explicit form untried here). Confirm tail traffic toward 731; refute folded/grows. */
         } while (f.i < f.count);
     }
     return 1;
@@ -2667,7 +2667,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        int index makes mod observable, rand>=0 so
        idx 0..255 identical. R40 dose dropped untested
        in file revert.) */
-    register int idx = Helper004A1E09() % 256;
+    register const int idx = Helper004A1E09() % 256; /* B20R98: const idx (obj 569 vs 570 inc eax vs inc al; idx register plain since R41 never const, len forms R46-R97 kept inc eax; write-once ebx/bl chain ahead of len). Confirm 570 inc al; refute 569. */
     remote->m_cb4 = (unsigned char)idx;
     CBit38 bs2;
     /* B20R44: byte-cast index (orig movzx eax,bl /
@@ -3301,7 +3301,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
         } else {
-            unsigned int now = (unsigned int)Helper0044E910();
+            const unsigned int now = (unsigned int)Helper0044E910(); /* B20R98: const now else arm (const eq R97, bsdata/bsbits R96; now plain, write-once, cannot coalesce eq ranges). Confirm toward 367 two GetTime sites shared tail; refute unchanged/arms merge. */
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
                            now);
         }
@@ -4128,7 +4128,7 @@ drain:
     if (!size)
         return 0;
     packet = queue->Pop();
-    CPacket38 *pkt = (CPacket38 *)packet;
+    CPacket38 * const pkt = (CPacket38 *)packet; /* B20R98: const pkt alias (orig packet=edi Pop->guard/plugin loop, 362 vs obj merged 350; pkt plain every dose). Confirm 362 two Head sites edi; refute 350 merged. */
     if ((unsigned int)pkt->m_8 >= 5 && pkt->m_10[0] == 0x28)
         Method00455DC0(pkt->m_10 + 1, pkt->m_2);
     if (pkt->m_10[0] == 0x15) {
@@ -4365,7 +4365,7 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
         p->m_c = 8;
         p->m_2 = remote->m_1;
         p->m_0 = (unsigned short)Method004538A0(remote->m_1, 1);
-        void *node = m_dd0.Alloc();
+        void * const node = m_dd0.Alloc(); /* B20R98: const reject node (obj 1023 vs 1024 lea-esp pad short; node plain every dose, register p R97). Confirm 1024 pad; refute inert 1023. */
         *(void **)node = p;
         m_dd0.Push(); /* R80 */
         remote->m_cb0 = 2;

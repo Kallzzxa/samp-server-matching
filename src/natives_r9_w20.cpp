@@ -145,7 +145,7 @@ int Func004732A0(void *amx, int *params)
             return m_3f54[i];
         }
     };
-    CPool004732A0 *pool =
+    register CPool004732A0 *pool = /* B20R98: register pool ECX claimant across guard to slot load [ecx+eax*4+0x3f54], veh born ESI; plain unhinted vs register veh/p. Confirm 237 no extra reload; refute inert 241/cascade */
         (CPool004732A0 *)g_004FC438->m_c;
     if (!pool) {
         return 0;

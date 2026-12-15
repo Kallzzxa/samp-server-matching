@@ -541,7 +541,7 @@ typedef CUnk00462950 CShaL; /* B20R85: alias, not derived (see _padL above) */
 __declspec(align(8)) struct CShaBlockL {
     char decrypted[16];
     char keystream[32];
-    CShaL sha;
+    __declspec(align(8)) CShaL sha; /* B20R98: align(8) on sha MEMBER inside aggregate, never tried (R80/81 align sha type, R86 cipher array, R88/91/93 aggregate, R95 ctor-only, R96 dtor-only, R97 member-init+dtor dead; funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited; sha offset +0x30 already 8-multiple sizeof 0x108 unchanged, only EH subobject claim form changes, may seat block base esp+0x70). Confirm 0x4b0ff7 credits 7 bs kept; refute inert/size-EH shifts. */
     char cipher[32];
     /* B20R95: explicit empty ctor -- aggregate becomes ctor-bearing EH object instead of POD aggregate with EH member (member order/align(8) unchanged, R88-R93 all implicit-ctor forms, funclet 0x4b0ff7 lea ecx,[ebp-0x890] still uncredited); EH claim seat may shift block base to esp+0x70, sha at +0x30 = ebp-0x890. Confirm: 0x4b0ff7 credits, bs funclets kept; refute: inert or EH state/size shift. */
     /* B20R96: explicit empty dtor INSTEAD of the rejected

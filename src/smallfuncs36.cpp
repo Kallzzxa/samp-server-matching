@@ -1776,8 +1776,8 @@ static __declspec(noinline) void *Func004A974D( /* R85: noinline restored in pla
        first. Same slot/values/mangling/EH shape. */
     /* R83: register result initializer, now with plain (non-volatile) est after R82. Register result was tried R47 under volatile est and dropped R72, both inert at +0xd rotation (obj mov edi,[ebp+0xc]/mov esi,[ebp+8] ahead of orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and [ebp-0x48],0); plain-est copy-init + register result was never compiled. Hint claims ebx for result at declaration, before edi/esi shadow homing loads. Slots/values/mangling/EH unchanged. Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation/size change. */
     /* B20R97: direct-init result (orig mov ebx,ecx first then edi/esi homing, result slot store, and flag,0; copy-init through R96 shadows-early/a-on/flag-dependency inert at +0xd rotation, direct-init form untried in this combo -- declaration-initializer sequencing at ebx claim). Confirm 452B mov ebx,ecx first; refute same rotation/size change */ register void *result(est);
-    void *const pCatch = pCatchIn; // B20R95: shadows born immediately after result, before the uninitialized-local block (orig birth order ebx/edi/esi/flag; R73-R87 shadows sat after saved80, inert at +0xd rotation)
-    CExcept36 *const pExcept = pExceptIn; // B20R95: see above
+    register void *const pCatch = pCatchIn; /* B20R98: register const shadows at early birth (orig ebx/edi/esi claims declaration order 452B; register+const only late birth R86, early shadows R95-R97 plain const; explicit homes should sequence claims vs hoisted param loads). Confirm 452B mov ebx,ecx first; refute +0xd rotation. */
+    register CExcept36 *const pExcept = pExceptIn; // B20R98: see above
     CExcept36 *excTmp;
     int excFlag;
     /* B20R39: handler locals declared at top level
