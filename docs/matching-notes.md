@@ -3568,3 +3568,31 @@ total **4000/5243 (76.29%, bytes 68.18%)**. Remaining:
 179 (174 units + 5 funclets). samp-npc/announce regression
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 99 (2026-12-15)
+
+Recovered interrupted 48-worker round: 187 B20R99 dose
+markers across 44 files committed (1cbd788) plus relay
+lever for Packet_ClientJoin 0x49cea0 -- bsOut copy-init
+from temporary (`CBit46s bsOut = CBit46s();`), testing
+whether construction form (not declaration order, all 720
+permutations identical per relay; not extra uses, inert)
+determines the align(8)-object slot. First CI run
+49558930151 failed compile: natives_r9_w61 local enum in
+WriteT template (C2918); fixed 7adc13d by moving
+EModel00480D70 to file scope. Final CI run 49559418205
+success: byte-match summary 3823/4152 (same as rounds
+94-98), funclets 178/183, uncredited still 0x4b0ff7 +
+Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8; MATCH +
+MATCH-FUNCLET address union 3972, identical to round 98
+CI log -- zero gains, zero losses. Packet_ClientJoin obj
+still 1669 vs orig 1646: bsOut copy-init-from-temporary
+inert on size, slot order + ebx role still open; next
+construction lever per relay = bsOut inside a struct in
+the small-TU shape, measured via /FAs listing. matched.txt
+unchanged: samp-server **3561/3740 (95.21%, bytes
+557176/652768 = 85.36%)**, total **4000/5243 (76.29%,
+bytes 68.18%)**. Remaining: 179 (174 units + 5 funclets).
+samp-npc/announce regression check: no losses (392/1373,
+47/130 unchanged). Plateau, satuan/round; 100% all-C++
+not near, link step not done.
