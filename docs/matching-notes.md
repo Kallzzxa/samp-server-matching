@@ -3690,3 +3690,38 @@ bytes 68.18%)**. Remaining: 179 (174 units + 5 funclets:
 regression check: no losses (392/1373, 47/130 unchanged).
 Plateau, satuan/round; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 103 (2026-12-16)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+174-unit mismatch pool: 173 units dosed across 43 files
+(7abbaf6), 1 skipped -- logprintf 0x492160 (x87-tail axes
+exhausted). Two G3 workers and two G4 workers died on 429;
+G4 replaced theirs in-round, G3's 6 units (smallfuncs22/37)
+re-dosed before commit. Packet_ClientJoin 0x49cea0:
+name/gpci/auth/big folded into the CBsPair46 adjacency
+block after in/out (single 0x6f0 block, offsets locked to
+orig span); CI obj 1651 -> 1649 vs orig 1646 -- adjacency
+fold keeps moving size toward orig, 3B over, funclets
+0x4b1cc0/1ccb/1cd6/1cf8 still uncredited, ebx role open.
+RunUpdateCycle 0x4587f0: volatile char cipher[32] member
+of CShaBlockL (volatile-member frame claim, never tried);
+obj still 4879 vs orig 4780, funclet 0x4b0ff7 not credited,
+7 bs funclets retained -- inert. amx_Exec OP_ALIGN_PRI
+assignment-in-condition; ProcessNetworkPacket Handle
+remote assignment-in-condition. CI run 49632503863 success
+first try: byte-match summary 3823/4152 (same as rounds
+94-102), funclets 178/183, uncredited still 0x4b0ff7 +
+Packet_ClientJoin 4 -- zero gains, zero losses. One pool
+unit MISSING SYM unjudged (0x4747d0, volatile params
+RAH-mangling new this round); units.csv row corrected to
+?Func004747D0_40d@@YAHPAXRAH@Z in the record commit so the
+next CI judges it. Dose axes structural again (goto
+extraction, branch polarity/layout, assignment-in-
+condition, SIB operand order, claimant birth/type).
+matched.txt unchanged: samp-server **3561/3740 (95.21%,
+bytes 557176/652768 = 85.36%)**, total **4000/5243
+(76.29%, bytes 68.18%)**. Remaining: 179 (174 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round;
+100% all-C++ not near, link step not done.
