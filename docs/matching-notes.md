@@ -3868,3 +3868,37 @@ losses. matched.txt unchanged: samp-server **3562/3740
 (173 units + 5 funclets). samp-npc/announce regression
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 109 (2026-12-16)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+173-unit mismatch pool: 171 units dosed across 44 files
+(9e3796f), 2 skipped -- logprintf 0x492160 (x87-tail axes
+exhausted) and 0x494fd0 (const-param dose rejected
+pre-commit: top-level const mangles QAU vs units.csv PAU;
+same const fix applied to 0x494dc0 R108 const and 0x497890
+R109 const, register lever kept). No worker deaths.
+Packet_ClientJoin 0x49cea0: bsIn moved into a base
+subobject CBsIn46 of the CBsPair46 adjacency block
+(offsets unchanged); CI obj still 1649 vs orig 1646 --
+inert, funclets 0x4b1cc0/1ccb/1cd6/1cf8 still uncredited,
+ebx role open. RunUpdateCycle 0x4587f0: cipher array
+reference alias beside the R108 sha alias; obj 4727 ->
+4730 vs orig 4780, funclet 0x4b0ff7 not credited.
+amx_Exec OP_XCHG block-local swap temp;
+ProcessNetworkPacket length << 3 already R108, banned
+branch shift variants continued. CI run 49654428392
+success first try: byte-match summary 3824/4152 (same as
+rounds 104-108), funclets 178/183, uncredited still
+0x4b0ff7 + Packet_ClientJoin 4, MATCH set identical to
+round 108 CI log -- zero gains, zero losses. Three pool
+units MISSING SYM unjudged (0x470070/0x477ed0/0x47d7a0,
+pre-existing since round 108); units.csv rows corrected
+to actual mangling in the record commit so the next CI
+judges them. matched.txt unchanged: samp-server
+**3562/3740 (95.24%, bytes 557273/652768 = 85.37%)**,
+total **4001/5243 (76.31%, bytes 68.19%)**. Remaining:
+178 (173 units + 5 funclets). samp-npc/announce
+regression check: no losses (392/1373, 47/130 unchanged).
+Plateau, satuan/round; 100% all-C++ not near, link step
+not done.
