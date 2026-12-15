@@ -3933,3 +3933,34 @@ total **4001/5243 (76.31%, bytes 68.19%)**. Remaining:
 178 (173 units + 5 funclets). samp-npc/announce regression
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 111 (2026-12-16)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+173-unit mismatch pool: 171 units dosed across 44 files
+(737f4b7), 2 skipped -- Packet_ClientJoin 0x49cea0 (no
+honest new structural lever; temp/volatile/register/align/
+pad/declaration/struct-wrap/copy-init/base-subobject/
+bigPtr/failed-claimant/AuthStr-accessor axes all forbidden
+or inert, obj stays 1649 vs orig 1646, its 4 funclets
+0x4b1cc0/1ccb/1cd6/1cf8 still uncredited) and logprintf
+0x492160 (x87-tail axes exhausted). No worker deaths.
+RunUpdateCycle 0x4587f0: sha back to plain align(8) member
+plus dtor-bearing cipherWrap member (inverse cell of
+R105-R107 base splits); obj 4720 -> 4767 vs orig 4780,
+funclet 0x4b0ff7 not credited, 7 bs funclets retained.
+ProcessNetworkPacket ping-id fused char claimant, obj
+still 2986 vs orig 2989; amx_Exec ALIGN_ALT
+assignment-in-condition, obj still 5192 vs orig 5176.
+CI run 49660199217 success first try: byte-match summary
+3824/4152 (same as rounds 104-110), funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin 4, MATCH set
+identical to round 110 CI log -- zero gains, zero losses.
+0x4717e0 now judged (byte mismatch) after the round-110
+units.csv RAX symbol correction; no pool MISSING SYM.
+matched.txt unchanged: samp-server **3562/3740 (95.24%,
+bytes 557273/652768 = 85.37%)**, total **4001/5243
+(76.31%, bytes 68.19%)**. Remaining: 178 (173 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round;
+100% all-C++ not near, link step not done.
