@@ -3410,3 +3410,31 @@ matched.txt unchanged: samp-server **3561/3740
 regression check: no losses (392/1373, 47/130
 unchanged). Plateau, satuan/round; 100% all-C++
 not near, link step not done.
+
+## Batch 20 round 94 (2026-12-15)
+
+Recovered interrupted working tree (110 B20R94 doses,
+39 files; coordinators stale ~4h, round never committed)
+plus the relay correction for Packet_ClientJoin
+0x49cea0: CBig46 char _pad[0x1a0] -> char _pad[0x188]
+(frame selisih 0x18 claimed CBig46 oversize, frame
+target exactly 0x748). Committed b1c921c, CI run
+49493531184 success: byte-match summary 3823/4152,
+funclets 178/183, uncredited still 0x4b0ff7 +
+Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8; MATCH +
+MATCH-FUNCLET address set byte-identical to round 93
+final CI log (3972 unique) -- zero gains, zero losses.
+Packet_ClientJoin obj still 1669 vs orig 1646 (seh-tail
+reloc crossing at +0x66c): the _pad shrink alone was
+inert on obj size in CI, so slot order (bsOut right
+after bsIn) + ebx role remain the open structural diff;
+do not re-dose temp expression forms. matched.txt
+unchanged: samp-server **3561/3740 (95.21%, bytes
+557176/652768 = 85.36%)**, total **4000/5243 (76.29%,
+bytes 68.18%)**. Remaining: 179 (174 units + 5
+funclets). samp-npc/announce regression check: no
+losses (392/1373, 47/130 unchanged). Worker count
+lowered 96 -> 48 by user 2026-12-15 14:25 WIB for
+faster rounds; applies from round 95. Plateau,
+satuan/round; 100% all-C++ not near, link step not
+done.
