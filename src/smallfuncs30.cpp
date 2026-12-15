@@ -2039,7 +2039,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                            slot load before cmp with *cnt,
                            targeting the missing byte without
                            disturbing ebp/esi/edi seating. */
-                        if (count < *cnt) {
+                        if (*cnt > count) { /* B20R97: bound relational flipped memory-operand-first (obj 213 hoists xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, pre-check flip R96 and register index R95 inert; orig bound movzx ebx,word [ebp] 0x44ff96, cmp dword [esp+0x18],ebx count slot vs bound, jge skip 0x44ff9e). count-first spelling invites cmp ebx,[slot]/jle canonicalisation sharing the edx zero; *cnt-first mirrors orig slot-vs-bound cmp operand order. Same test/values, frame/EH unchanged. Confirm test eax,eax/je prefix or bound cmp [slot],ebx/jge at 213; refute inert canonicalised. */
                             *out = entry->m_id;
                         }
                         ++count;
@@ -3525,7 +3525,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    CId30(a6, /* R86: plain a7 word cast in else branch too (R85 plain if-only inert, still obj 175 vs orig 174, push ebp vs orig push esi; else volatile ushort read since B19R6 never dropped). Orig mov si,word a7 late at in-place id build reusing esi=a6 low half, else seats only esi with ebx/edi pushes unused; the surviving volatile word read is a function-wide claimant seating the ebp shuttle, plain cast at same RTL ctor slot keeps late 16-bit load while dropping that weight, aiming push esi and 174. */
                          (unsigned short)a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
-                   *(volatile int *)&a10, *(volatile int *)&a11,
+                   *(volatile int *)&a10, a11, /* B20R97: plain a11 read at tail slot in else branch (plain a8-a12 if-branch R90-R96 and plain a12 else R93 all inert obj 175 vs orig 174 push ebp +0x7 vs push esi; else a11 only ever volatile home-slot read). Orig else pushes a12/a11/a10/a9/a8 via eax shuttle with only esi=a6/si, edx=vtable; plain a11 keeps shuttle push while dropping volatile claimant spanning tail, aiming drop ebp seat. Confirm 174 push esi at +0x7; refute inert 175. Semantics identical same slot value. */
                    a12); /* B20R93: plain a12 read in else branch only (plain a9/a10 doses R90/R92 were if-branch only, else tail reads all volatile since B18; obj 175 vs orig 174, push ebp +0x7 vs orig push esi). Orig else pushes a12 first via eax shuttle, seats esi=a6/si word, edx=vtable only; the volatile a12 home-slot read is the longest-lived else claimant spanning every push, forcing the excess ebp seat. Plain same-slot read keeps eax shuttle, drops that weight. Confirm push esi size 174; refute 175 persists or push-from-memory below 174. If branch untouched. */
     }
 }

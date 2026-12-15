@@ -112,7 +112,7 @@ int Func004732A0(void *amx, int *params)
        without touching id, pool or angle forms.
        Semantics identical. */
     register CVehicleW20 *veh;
-    unsigned short id; /* B20R96: split-decl id, declared with veh at entry, assigned after pool guard below (obj 241 vs orig 237, +4 extra reload; id load width/form R16-R26, register veh/p, frame/alias/volatile/decl-order, veh reference R93, optimize xas R94, nested-else adjust R95 all tried, id claimant birth point never split). Orig pool test first with no push 0x4732a5-ad, then mov ax,[edx+4]/cmp ax,0x7d0/push esi/jae fail 0x4732b9-c2, movzx eax,ax/slot esi 0x4732c8-cb. An entry-declared id claimant region starts beside veh esi instead of being born after the pool branch, reseeding veh/id/p claim order so the slot load lands in esi without the extra reload, while the assignment (and params touch) stays after the pool guard exactly as orig. No EH in this unit; values/order unchanged. Confirm: obj 237, push esi between cmp ax,2000 and jae, slot born esi; refute: still 241 or push esi hoists above pool test. */
+    enum EId004732A0 { EId004732A0_ }; EId004732A0 id; /* B20R97: enum-typed split-decl id (obj 241 vs orig 237, +4 extra reload; split-decl id R96, nested-else adjust R95, veh reference, optimize xas, register veh/p, frame/alias/volatile forms tried, id type class never varied). Orig pool test first no push 0x4732a5-ad, mov ax,[edx+4]/cmp ax,0x7d0/push esi/jae fail 0x4732b9-c2, movzx eax,ax/slot esi 0x4732c8-cb, veh esi retained. Plain ushort id is an equal mutable claimant against veh/p/pool and may coalesce forcing extra reload; enum id distinct claimant born at entry beside veh reseeds claim order so slot load lands esi without reload. Assignment casts through ushort below preserving truncation, bound/index promote identically, no frame/EH change. Confirm: 237, ax id, esi slot, no extra reload; refute: 241 inert. */ /* B20R96: split-decl id, declared with veh at entry, assigned after pool guard below (obj 241 vs orig 237, +4 extra reload; id load width/form R16-R26, register veh/p, frame/alias/volatile/decl-order, veh reference R93, optimize xas R94, nested-else adjust R95 all tried, id claimant birth point never split). Orig pool test first with no push 0x4732a5-ad, then mov ax,[edx+4]/cmp ax,0x7d0/push esi/jae fail 0x4732b9-c2, movzx eax,ax/slot esi 0x4732c8-cb. An entry-declared id claimant region starts beside veh esi instead of being born after the pool branch, reseeding veh/id/p claim order so the slot load lands in esi without the extra reload, while the assignment (and params touch) stays after the pool guard exactly as orig. No EH in this unit; values/order unchanged. Confirm: obj 237, push esi between cmp ax,2000 and jae, slot born esi; refute: still 241 or push esi hoists above pool test. */
     /* B20R17: named pool local (obj 247 vs orig 237,
        prefix diff +0x24 in guard area; prior doses
        worked angle/frame/alias/id while the pool was
@@ -293,7 +293,7 @@ int Func004732A0(void *amx, int *params)
        register-veh seating in ESI. Semantics
        identical. */
     register int *p = params;
-    id = p[1]; /* B20R96 split-decl assignment, see entry decl */
+    id = (EId004732A0)(unsigned short)p[1]; /* B20R97 enum assign, ushort truncation kept */ /* B20R96 split-decl assignment, see entry decl */
     /* B20R21: drop the Is() slot re-check, keep only
        At() (obj 241 vs orig 237, prefix diff +0x24 in
        the guard).  Is(id) tests m_3f54[id] != 0 and the

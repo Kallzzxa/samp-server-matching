@@ -718,7 +718,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays
                360. Refute: seats unchanged or an address
                materialises (size moves). Same calls. */
-            HMODULE volatile *phAmxUnloadModule = &pPluginData->hModule;
+            register HMODULE volatile *phAmxUnloadModule = &pPluginData->hModule; /* B20R97: register hint on AmxUnload pointer alias too, both aliases register (exact 360; plain direct Amx stores R96, register AmxLoad alias only R95, both aliases early R94, per-call aliases, reference alias, volatile/cast result stores tried, symmetric register aliases never tried). Orig Amx reloads seat edx then eax: mov edx,[esi] 0x46a69e push edx call edi store [esi+0x18], mov eax,[esi] 0x46a6ab push eax call edi store [esi+0x1c], while esi=pPluginData, edi=GetProcAddress, ebp=this live; obj seats eax/ecx. Asymmetric register claimant on first alias alone left second reload ecx; symmetric register claimants born before both calls reseat reload pair edx/eax as orig. Same calls/stores/order, frame/EH none. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360; refute: seats unchanged or address materialises. */
             /* B20R96: plain direct Amx result stores
                through the pointer aliases, volatile
                result stores (R90) and void-pointer

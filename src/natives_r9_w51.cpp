@@ -928,7 +928,7 @@ int Func0047B180(void *amx, int *params)
         CBitW51 bs;
         bs.Write16((unsigned short)p[2]);  /* B20R73 */
         bs.Write8((unsigned char)p[3]);    /* B20R73 */
-        register int vehicleid =
+        register const int vehicleid = /* B20R97: const added to register vehicleid (obj exact 486, sole diff playerPool edx/vehiclePool eax vs orig ecx/edx; register void* playerPool R96, register vehicleid in current skeleton, const vehicleid never tried). Orig vehicleid is ebp write-once: movzx ebp,word [esi+8] class, retained across GetVehicle/GetPlayer calls, Method00483AA0 arg and m_3022 store, while playerPool ecx, vehiclePool edx, params esi, vehicle edi, player ebx live. Mutable vehicleid is an equal claimant against pool pair and may rotate their ecx/edx seating; const write-once ebp claimant reseeds global colouring aiming playerPool ecx, vehiclePool edx. Same value/order, frame/EH unchanged. Confirm: 486, pool bytes flip ecx/edx; refute: same 4 bytes or size moves. */
             (unsigned short)p[2];
         register CNetW51 *net = g_004FC438; /* B20R86 register inner net (ebx claimant): orig mov ebx,[g] / mov ecx,[ebx+0xc] / call GetVehicle / mov ecx,[ebx+8] / call GetPlayer, inner net live in ebx across both getters then player reuses ebx; obj exact 486 but playerPool=edx/vehiclePool=eax vs orig ecx/edx. Register hints tried on outer net R37/R81, pools, p, vehicleid, vehicle R83, player R85 -- never this inner net. Explicit claimant priority reshuffles global coloring coalescing vehiclePool into dying outer eax net. Confirm 4 pool bytes flip ecx/edx at 486; refute same 4 bytes or size moves. */
         /* B20R83: register vehicle (edi claimant). Orig:

@@ -895,7 +895,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
                register-tid untried -- prior tid axes
                were type/volatile only. Confirm: obj
                426; refute: still 425 or push/pop +2). */
-            register unsigned short tid =
+            register const unsigned short tid = /* B20R97: const added to register tid (obj 425 vs orig 426, one a1 seat; nested second guard R96, Write-lvalue R95, register/volatile/const claimants on pid/tguard/net/pool/tpool/player/target tried, tid register/volatile tried, tid itself never const). Orig tid is ax write-once reload: mov ax,[ebx+8]/cmp ax,0x3e8 guard chain, movzx eax,ax slot index for target getter, while net esi, pool ecx, player/target edi, params ebx live and g loads take 8b35/8b15/8b0d seats. Mutable tid is an equal claimant that may coalesce with pid/tguard chain rotating a g load to a1; const write-once tid reseeds colouring aiming orig g seats. Same volatile reload/value/order, frame/EH unchanged. Confirm: obj 426, first g load 8b35; refute: stays 425. */
                 *(volatile unsigned short *)&params[2];
             /* B20R38: tpool declared before fresh
                (asm mov ax,[ebx+8] / cmp ax,1000 / mov
@@ -1245,8 +1245,8 @@ int Func0047AD00(void *amx, register int * const params) /* B20R92: register add
            extra byte; volatile read kept so the cl load
            stays sequenced at the store. Confirm: obj 289
            dtor +0xe9; refute: still 290 or byte seats dl). */
-        player->m_2fe9 =
-            *(volatile unsigned char *)&params[2];
+        register const unsigned char team = *(volatile unsigned char *)&params[2]; /* B20R97: const register team-byte local (obj 290 vs orig 289; getter lvalue R96, const register player R95, register+const net R94, nested guard, const clone e tried, register team R87 and team-local dropped R91, const team never tried, const+register combination never tried). Orig mov cl,[esi+8] 0x47ad6c, mov [eax+0x2fe9],cl, cl dies at store, byte reloaded 0x47ada5 for Write8, while net edx, pool ecx, params esi, player eax and dying ebx/edi clone pair live. Inline volatile read is a memory claimant that may rotate clone pair seating; named write-once const register team is the cl claimant orig shows, reseeding colouring aiming drop extra byte. Same volatile read/value/order, frame/EH unchanged. Confirm: obj 289, cl team store, dtor kept; refute: still 290 or team seats dl. */
+        player->m_2fe9 = team;
         /* B20R47: by-value Write overloads, x/b temps
            dropped (asm Write16 xor edx,edx / mov
            dx,[esi+4] / push 1 / push 16 / lea eax temp /

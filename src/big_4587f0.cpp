@@ -572,6 +572,7 @@ __declspec(align(8)) struct CShaBlockL {
        Refute: inert (dtor-bearing claim seats identically,
        axis dead) or funclet/scope-exit calls an
        out-of-line ~CShaBlockL / size grows. */
+    CShaBlockL() : sha() {} /* B20R97: explicit member-init ctor WITH the R96 explicit dtor kept -- the combined cell never tried (R95 empty ctor alone, R96 dtor alone, both dead; funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 still uncredited, orig ctor lea ecx,[esp+0xa0] call 0x462940 at 0x459590, EH state 5 after it, dtor lea ecx,[esp+0xa0] 0x45975d). Empty-ctor form default-initialises sha implicitly; spelling sha() in the mem-init list makes construction an explicit member-subobject init, a different EH-reconstruction node that may claim the block seat at esp+0x70 (sha +0x30 = ebp-0x890) like the ctor+dtor-bearing bs locals, while the empty dtor inlines to the orig member-dtor tail. Member order/align(8)/sizeof 0x108/state 5 unchanged. Confirm: 0x4b0ff7 credits, 7 bs funclets kept; refute: inert or ctor/dtor out-of-line/size grows. */
     ~CShaBlockL() {}
 };
 

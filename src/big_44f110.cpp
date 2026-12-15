@@ -1664,7 +1664,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                Refute: identical diff (cast canonicalized away)
                or size change. */
             (const unsigned int)s->sequencedMessagesOutOfOrder,
-            s->sequencedMessagesInOrder,
+            (const unsigned int)s->sequencedMessagesInOrder, /* B20R97: const cast on sequencedMessagesInOrder argument too (sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx spill 0x44f496 and fmul 0.001 0x44f49a; obj spill first queue load one slot late; const field 0xcc R95 and const cast on sibling 0xc8 argument R96 both inert, but this argument node itself never carried the in-body cast -- field const and argument cast are distinct IL qualifier nodes). Next load node in the walk, mov edi,[esi+0xcc] at 0x44f4f9 after push edi at 0x44f4f8. Value-preserving, load/push/vararg slot bit-identical, size should stay 2341, no frame/EH impact. Confirm cluster +0x380 flips or first diff moves past it; refute identical diff cast canonicalised or size change. */
             s->orderedMessagesOutOfOrder,
             s->orderedMessagesInOrder,
             s->splitMessagesWaitingForReassembly,

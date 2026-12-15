@@ -1662,7 +1662,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        ebx, then declaration order is not the allocator
        priority axis and register fn in last position
        is next) */
-    unsigned char idx; /* B20R96: plain idx, register dropped (orig 451ff6 mov edi,[data], 45202f cmp byte [edi],0x28, 45206c mov bl,al idx, 452091 mov edi,eax fn, onStack xor bl,bl 4520c5; obj seats data ebx at +0x24 in every dose through B20R95. idx has been register in every dose since B20R43 -- plain idx only existed before register lenCopy R87/R95, register self R88 and register buf R89 completed the claimant set. The first-declared register claimant may be what lets the allocator pre-color ebx for the idx/onStack chain and then reuse it for the earlier-dead data subrange; plain idx born from Method00460AC0's al should still seat bl, while data colors after the remaining register claimants to edi. Single-token, no decl-order/frame/EH/signature change, matched neighbors untouched. Confirm: +0x24 mov edi,[data], idx/onStack bl, self/buf esi; refute: data stays ebx or idx takes a slot) */
+    volatile unsigned char idx; /* B20R97: volatile idx byte home, minimal local (obj seats data ebx at +0x24 vs orig 0x451ff6 mov edi,[data]/0x45202f cmp byte [edi],0x28/0x45206c mov bl,al idx/0x452091 mov edi,eax fn; plain idx R96 after register idx since R43, register lenCopy R87/R95, register self/buf R88/R89 inert, idx never volatile). Orig idx/onStack share bl while data/fn share edi; pinning idx to its byte home removes it from the ebx pre-coloring chain, which may leave data to color edi after remaining register claimants. Single-token, no decl-order/frame/EH/signature change. Confirm +0x24 mov edi,[data], onStack bl, self/buf esi; refute data stays ebx or idx slot traffic grows. */ /* B20R96: plain idx, register dropped (orig 451ff6 mov edi,[data], 45202f cmp byte [edi],0x28, 45206c mov bl,al idx, 452091 mov edi,eax fn, onStack xor bl,bl 4520c5; obj seats data ebx at +0x24 in every dose through B20R95. idx has been register in every dose since B20R43 -- plain idx only existed before register lenCopy R87/R95, register self R88 and register buf R89 completed the claimant set. The first-declared register claimant may be what lets the allocator pre-color ebx for the idx/onStack chain and then reuse it for the earlier-dead data subrange; plain idx born from Method00460AC0's al should still seat bl, while data colors after the remaining register claimants to edi. Single-token, no decl-order/frame/EH/signature change, matched neighbors untouched. Confirm: +0x24 mov edi,[data], idx/onStack bl, self/buf esi; refute: data stays ebx or idx takes a slot) */
     /* R85: onStack is bool, not unsigned char (orig
        xor bl,bl / mov bl,1 / test bl,bl is the bool
        materialization pattern; onStack has been an
@@ -1943,7 +1943,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
        test ebx,jbe / cmp eax,ebx,jc huffman bound and
        push ebx for bs ctor/Encode int args; unsigned
        bytes in every prior dose) */
-    int bytes = (bits + 7) >> 3;
+    const int bytes = (bits + 7) >> 3; /* B20R97: const bytes, minimal local (obj 771 vs orig 772; scan m_0 volatile test R95, explicit idx tail assign R96, scan count/end R92/R93 inert, bytes plain since introduction, register bytes only in old claimant shuffles). Orig scan tail 0x453cc9 mov eax,[ebp-0x18]/movzx ecx,word [esi+8]/inc eax/add edi,0xcb8/cmp eax,ecx/mov [ebp-0x18],eax; bytes is the write-once (bits+7)>>3 claimant feeding histogram, Huffman ctor/Encode and m_428 accounting across the send loop, and const cannot coalesce with i/count ranges, which may restore the missing byte. No new local/frame/EH change. Confirm obj 772; refute stays 771 or grows past 772. */
     f.flag = false;
     f.count = 0;
     if (!bc) {
@@ -2354,7 +2354,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
        unchanged or zero stores reorder). */
     if (!(bool)*(volatile unsigned char *)&broadcast) { /* R80 */
         f.indices = (int *)_alloca(4);
-        int idx = Method004538A0(id, 0);
+        register int idx = Method004538A0(id, 0); /* B20R97: register non-broadcast idx, minimal local (obj ~705 vs orig 731; guarded do-while main loop R95, scan count register R96 inert, this idx plain in every dose). Orig entry count load/test/jbe, bits load mov edi,[bits] on entry edge only, bottom mov ebx,[i]/mov eax,[count]/inc ebx/cmp ebx,eax/store/jc Reset; idx is the early Method004538A0 result tested against -1 and remote states before indices/count are set, and hinting that claimant reseats allocator priority ahead of the scan/main loops, which may restore merged-away i slot traffic. Body-local, no frame/EH/layout change. Confirm size toward 731 with entry bits load; refute unchanged or grows. */
         // B19R7: nested valid-target guard (orig separate
         // cmp/je to plugin check, indices[0]/count=1 only
         // on valid; single guard + state local was +10).
@@ -2874,7 +2874,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        mov [name slot],ecx -- bsbits in ebx across
        GetTime, bsdata spilled to the dead name slot
        and reloaded for Send). */
-    int bsbits = bs2.m_0;
+    register const int bsbits = bs2.m_0; /* B20R97: register+const bsbits, minimal local (obj 569 vs orig 570 = inc eax vs inc al; len decl-then-assign R96, array-element strlen R95 and len forms R46-R95 all kept inc eax, bsbits plain in every dose). Orig 0x4559f8 sub eax,ecx/0x4559fa inc al/push 1/0x4559fe mov bl,al, movzx edx,bl at Write2 0x455a2f; bsbits is the write-once bs2.m_0 claimant born after the len Write2 and passed to Method00453AC0 with f.bsdata, and hinted const reseats claimant priority in that tail, which may narrow the earlier +1 to inc al. No frame/EH/layout change. Confirm obj 570 inc al/mov bl,al; refute stays 569 inc eax or grows. */
     f.bsdata = bs2.m_c;
     Method00453AC0(f.bsdata, bsbits, 0, 8, 0, *id, 0, 0,
                    (unsigned int)Helper0044E910());
@@ -3204,7 +3204,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         // call; orig duplicates GetTime per arm into
         // a shared arg tail -- asymmetry should break
         // the suffix identity).
-        unsigned char eq = id.Equal(&g_004CAC3C); // B20R13: orig Equal call, test al, then ebx/edi field loads, then jz
+        const unsigned char eq = id.Equal(&g_004CAC3C); /* B20R97: const eq both arms, minimal local (const bsdata/bsbits pair R96, plain pair R95, register pair dropped earlier inert; eq plain through type/load/volatile/register doses, const eq never tried). Orig head 0x45625d mov esi,ecx this/0x45625f mov eax,[esi+0xc] stored-bits load ahead of bs ctor and the broadcast/Equal branch split; eq is the write-once Equal result selecting broadcast vs V12/vtable send in each arm, and const cannot coalesce with bsdata/bsbits/now ranges, which may reseat that branch scheduling. No frame/EH/layout change. Confirm size toward orig with head esi/m_c load order intact; refute unchanged or grows. */ // B20R13: orig Equal call, test al, then ebx/edi field loads, then jz
         /* B20R14: register bsbits/bsdata (obj -9; eq type,
            load sequencing, volatile reload/idCopy and
            arm-asymmetry doses recorded, arms still merge
@@ -3321,7 +3321,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         // rotated registers, eq arm jmp to dtor tail).
         // Volatile copy traffic should break the suffix
         // identity and restore the duplicated call.
-        unsigned char eq = id.Equal(&g_004CAC3C);
+        const unsigned char eq = id.Equal(&g_004CAC3C); /* B20R97: const eq both arms, minimal local (const bsdata/bsbits pair R96, plain pair R95, register pair dropped earlier inert; eq plain through type/load/volatile/register doses, const eq never tried). Orig head 0x45625d mov esi,ecx this/0x45625f mov eax,[esi+0xc] stored-bits load ahead of bs ctor and the broadcast/Equal branch split; eq is the write-once Equal result selecting broadcast vs V12/vtable send in each arm, and const cannot coalesce with bsdata/bsbits/now ranges, which may reseat that branch scheduling. No frame/EH/layout change. Confirm size toward orig with head esi/m_c load order intact; refute unchanged or grows. */
         if (eq) {
             // B20R10F: plain id in the eq V12 arm,
             // volatile copy only in the else arm
@@ -4141,7 +4141,7 @@ drain:
     i = 0;
     if (m_3b8.m_4) {
         do {
-            int pluginResult =
+            register const int pluginResult = /* B20R97: register+const pluginResult, minimal local (register next R96, distinct plain next R95 inert; pluginResult plain since introduction). Orig head 0x457ca4 mov esi,ecx this/0x457ca6 mov eax,[esi]/call dword [eax+0x28] V10 test, drain loop with two Head evaluations feeding Push, then plugin loop V04 result tested 0/2 per iteration; pluginResult is that write-once per-iteration claimant, and hinted const reseats allocator priority at the loop tail without touching drain/queue seating. No frame/EH/layout change. Confirm size toward 362 with drain order intact; refute unchanged or grows. */
                 ((CPlugin38 **)m_3b8.m_0)[i]->V04(this, packet);
             if (pluginResult == 0) {
                 V15(packet);
@@ -4360,7 +4360,7 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
     if (m_d95 == 1 && !m_d94) if (
         (memcmp(&id, &m_d70, sizeof(id)) != 0 ||
          memcmp(m_d74, &in, sizeof(in)) != 0)) { /* R81: orig 45850f mov ecx,8/lea edi,[eax+0xd74]/lea esi,[esp+0x1b8]/xor edx,edx/repe cmpsd -- memcmp intrinsic loads EDI=first arg, so member m_d74 is first arg and in second; source order was reversed, swapping lea EDI/ESI encodings */
-        CPacket38 *p = (CPacket38 *)Helper0044FD50(1);
+        register CPacket38 *p = (CPacket38 *)Helper0044FD50(1); /* B20R97: register reject packet p, minimal local (register random-fill i R96, eight scalar r stores R95 inert; p plain in every dose). Orig frame sub esp,0x1e8 with remote/packet register claimants, reject arm allocates packet, stores 0x23/len/id/index, Alloc/Push node and sets remote state 2 before return; p is that short-lived claimant dead at Push, and hinting it perturbs claimant priority in the reject arm without frame/EH/layout change, which may reseat the arm toward orig. Confirm size toward 1024 reject order intact; refute unchanged or p claims callee-saved with growth. */
         p->m_10[0] = 0x23;
         p->m_c = 8;
         p->m_2 = remote->m_1;

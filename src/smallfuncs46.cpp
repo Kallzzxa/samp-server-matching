@@ -2662,7 +2662,7 @@ int Func0049E480(unsigned int ip,
            ebx / push eax.  A named result live across
            the len check is the source shape that
            keeps that zero in eax for the push. */
-        int throttled = Helper0049E2A0_46(ipCopy);
+        /* B20R97: const throttled eax claimant (orig 49e54a push eax known-zero Helper0049E2A0 result as flags after len check, not literal 0; plain throttled can rematerialise xor/push 0). Confirm push eax flags, size toward 1957; refute unchanged/push 0 remains */ const int throttled = Helper0049E2A0_46(ipCopy);
         if (throttled)
             return 1;
         if (lenCopy != 15)

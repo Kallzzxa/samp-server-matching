@@ -1770,10 +1770,10 @@ void CUnk00487730::Wrap()
            R6) and as comma-arg (B20R14), never for the z
            pair on the decl y/z/x + comma-load base. */
         /* R81: outer R79 barrier dropped, inner R80 barrier kept (orig push 0/mov ecx,esi for Method00484290 hoists between the z pair and the x/y stores; a compiler barrier between the pairs blocks that stack-write arg setup from hoisting across it, pinning push 0 after the x/y stores. Inner barrier still pins z load first; chained z pair still contiguous. Outer-barrier removal on the R80 inner-barrier base is untried). */
-        z = m_2ff3.m_8; /* R82: standalone barrier below */
+        /* B20R97: z/x/y loads merged into the full comma expression below, load statements dropped here (orig loads z/x/y ECX/EDX/EAX 0x487779-8b, z pair, push 0/mov ecx,esi between pairs, dest-grouped x/y 0x48779b-ad, m_3022/m_2cf9, call 0x4877c6; obj exact 166 scheduling rotated, full comma merge of stores/call R96 but loads still separate statements ahead of it). Separate load statements give scheduler a seam to rotate loads/push around the comma node; one sequenced expression from loads through tail stores makes inputs materialise in z/x/y order inside the node, push/mov seating between pairs. No frame/EH change, same values/order. Confirm 166 orig load order/colors push between pairs; refute rotation persists or size changes. */ /* R82: standalone barrier below */
         /* B20R87: barrier dropped entirely (orig loads 2ffb/2ff3/2ff7 into ECX/EDX/EAX at 0x487779-0x48778b, z pair, push 0/mov ecx,esi hoisted between pairs at 0x487797/0x487799, x/y stores; RW barrier R79-R85 and read-only R86 still rotated at exact 166, and a barrier has been present through decl-y/z/x coloring R53/R54, call-between-pairs R83, optimize-x R84 and source-grouped stores R85 -- the barrier-free combination of that base is untried, and the barrier may block the push/mov hoist). Confirm: 166 with orig load order/colors and push between pairs; refute: load swap returns or rotation persists. */
-        x = m_2ff3.m_0, y = m_2ff3.m_4;
-        (m_84.m_8 = z, m_2cfd.m_8 = z, Method00484290(0),
+        (z = m_2ff3.m_8, x = m_2ff3.m_0, y = m_2ff3.m_4,
+         m_84.m_8 = z, m_2cfd.m_8 = z, Method00484290(0),
         /* R83: Method00484290(0) sequenced here, between the z pair
            and the x/y stores (orig push 0/mov ecx,esi hoists there,
            x/y + m_3022/m_2cf9 stores follow, call after them, push 8/
@@ -2390,7 +2390,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
     };
     struct Notify1_00483AA0 {
         static __forceinline void __fastcall Call(
-            CPool00483AA0 *pool, Dummy00483AA0 dummy,
+            CPool00483AA0 *pool, const Dummy00483AA0 dummy, /* B20R97: const dummy parameter both notify helpers (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36, movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73, no edx setup; obj exact 224 pushes id/uid ahead of mov ecx,this; explicit Dummy temp carrying id/uid R96, struct temp R95, stack order R94, constant dummy R92 all inert). Const-qualified dead edx claimant is a distinct IL node sequenced between this and pid/id stack args in right-to-left evaluation, may delay push ebx/edi past mov ecx,this. Dummy dead inline, no frame/EH/mangling change (top-level const). Confirm 224 push/mov/push both sites; refute order unchanged or temp materialises. */
             unsigned short pid, int id)
         {
             pool->Method00467860U(id, pid);
@@ -2398,7 +2398,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
     };
     struct Notify2_00483AA0 {
         static __forceinline int __fastcall Call(
-            CSub00483AA0A *sub, Dummy00483AA0 dummy,
+            CSub00483AA0A *sub, const Dummy00483AA0 dummy, /* B20R97: const dummy parameter both notify helpers (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36, movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73, no edx setup; obj exact 224 pushes id/uid ahead of mov ecx,this; explicit Dummy temp carrying id/uid R96, struct temp R95, stack order R94, constant dummy R92 all inert). Const-qualified dead edx claimant is a distinct IL node sequenced between this and pid/id stack args in right-to-left evaluation, may delay push ebx/edi past mov ecx,this. Dummy dead inline, no frame/EH/mangling change (top-level const). Confirm 224 push/mov/push both sites; refute order unchanged or temp materialises. */
             unsigned short pid, unsigned short id)
         {
             return sub->Method0046ECA0U(id, pid);
@@ -4635,7 +4635,7 @@ CUnk00487E90::AddAt00487E90(
    Optimize-s cost model untried on this unit; the +1
    is the early ebp push/pop pair size-favour should
    shrink-wrap past the return. Restored after Wrap. */
-#pragma optimize("s", on)
+#pragma optimize("t", on) /* B20R97 0x00487e90: speed t replaces size s in Wrap scope (orig push ebx,esi only, push ebp,edi +0x36 past scan/1024 return, movzx ebp,si after calloc; obj 209 vs 208 ebp +0x1; helper tawg R94 and Wrap g R95 layered, named buf R96, but Wrap scope kept s since R87 through a/w/g). Shrink-wrap ebp/edi past early return is a size/speed cost decision and orig is /O2 speed; t over Wrap scan body where id=esi born may sink both pushes past -1 return, mirroring helper t R94. Restored by existing optimize restore after Wrap. Confirm 208 ebp,edi after 1024 test; refute inert 209. */
 /* B20R88: assume-no-aliasing added for Wrap only (orig push ebx/esi only, push ebp/edi at +0x36 past scan/1024-return; obj 209 vs orig 208, ebp at +0x1, optimize-x R86 and optimize-s R87 inert). Aliasing model never changed for this unit; no-alias should free the tail-store/param-load scheduling so ebp/edi shrink-wrap past the -1 return. Restored by the existing optimize("",on) after Wrap. */
 #pragma optimize("a", on)
 /* B20R90: assume-no-aliasing-across-calls added for

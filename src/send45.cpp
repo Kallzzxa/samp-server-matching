@@ -1574,7 +1574,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                 bitStream->Write0();
                 needWrite0b = false;
             }
-            m_338[i] += WritePacket(bitStream, packet);
+            m_338[i] = m_338[i] + WritePacket(bitStream, packet); /* B20R97: explicit load-add-store at priority m_338 site (obj ~1593 vs orig 1595 through R96 explicit m_380 and R95 volatile plugins; explicit form dosed/kept at m_318 R84, m_368 R89, m_378 R93, m_380 R96, never here, last fused 64-bit WritePacket add). Orig priority loop reloads m_338[i] lo/hi post-WritePacket-call and stores hi before lo, mirroring resend m_380 sequence mov ebx,[esi+0x380]/mov edi,[esi+0x384] 0x45e87f add/adc hi store before lo 0x45e89e-a4; fused += lets VC7.1 bind m_338[i] induction address before call and fold add, shrinking ~2B. Spelling load-add-store forces post-call lo/hi reload sequence. Same value stored, no frame/EH change. Confirm: obj toward 1595 with post-call lo/hi reloads at priority site; refute: inert 1593 or overshoot/reshuffle. */
             packet->m_4 = m_6f8;
             sent++;
             if (reliable) {

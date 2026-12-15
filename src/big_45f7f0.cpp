@@ -719,7 +719,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             for (unsigned short seq = ackRanges.At(i)->m_0;
                  seq >= ackRanges.At(i)->m_0;
                  seq++) {
-                if (seq > ackRanges.At(i)->m_2)
+                if (ackRanges.At(i)->m_2 < seq) /* B20R97: head max-break relational flipped memory-operand-first (obj 2614 vs orig 2613 +1; seq-loop split R96, stats order R95, operand-order R87 all inert; orig head 0x45fa20-0x45fa2e At(i), cmp bp,[eax+2] max, ja exit -- memory operand first, seq in bp). seq-first spelling invites cmp [eax+2],bp canonicalisation or a reshuffled pad = the +1; m_2-first mirrors orig cmp operand order exactly. At(i) count/order, seq range/body/returns, frame/EH unchanged. Confirm 2614 to 2613, +0x33e shift clears; refute still 2614 canonicalised. */
                     break;
                 /* B20R47: ack-body statement order (obj
                    2614 vs orig 2613, +1; R46 two-identity

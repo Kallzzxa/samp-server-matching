@@ -662,11 +662,11 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                                copy, size toward 262; refute:
                                identical bytes or pid claims a
                                callee-saved reg. */
-                            CId35 *pid = m_40->V58(&pids[0], ii);
+                            register CId35 *pid = m_40->V58(&pids[0], ii); /* B20R97: register pid temp, both arms (orig lea eax,[esp+0x18]/push edi/push eax/call V58 then mov ecx,[esi+0x40]/mov edx,[ecx]/mov edi,[eax]/mov ax,[eax+4]/push 0, fstp a-slot 0x493dd4 in check arm; named pid R93, explicit a-slot store R96, claimants i/aa/idd/highest/i16/ii/pl/idu/p/check/iarg R74-R95, pid itself never hinted). Orig pid is an eax temp dead after the struct copy into V7 arg space; hinting it perturbs claimant priority at that copy without needing a callee-saved seat, which may restore orig scheduling toward 262. Frame 0x14/no EH/semantics unchanged. Confirm size toward 262 with V58-then-copy order; refute identical bytes or pid claims callee-saved. */
                             m_40->V7(aa, 1, 7, 1, *pid, 0);
                         }
                     } else {
-                        CId35 *pid = m_40->V58(&pids[1], ii);
+                        register CId35 *pid = m_40->V58(&pids[1], ii); /* B20R97: register pid, see check arm */
                         m_40->V7(aa, 1, 7, 1, *pid, 0);
                     }
                   }
@@ -943,7 +943,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        bs (R48) emitted jnz at +0x65. State declared
        first of all locals, assigned after bs ctor, is
        the untried claimant position for eax+lea order. */
-    int state;
+    register int state; /* B20R97: register state (obj 274 = orig, lea edx buf ahead of push ebp at +0x91 vs orig push ebp 0x495311 first, lea edx,[esp+0x14] 0x495312, ebp=[esi] sunk 0x495323; gm reference R95, direct buf decay R96 inert, state plain in every dose). Orig state is the m_5e value tested once then passed as ReadBits flag, dead before the player block; hinting that early claimant reseats shrink-wrapped ebp save priority ahead of the buf lea. Frame/EH state unchanged, semantics identical. Confirm push ebp at +0x91 ahead of lea, size 274; refute identical first diff. */
     unsigned char a;
     char buf[18];
     CPlayerPool35 *pool = m_8;
@@ -1673,7 +1673,7 @@ void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add 
        temp gains a stack home with slot reloads. */
     CId35 pid(CId35(arg->m_8));
     CBit35 bs;
-    unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
+    const unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid); /* B20R97: const id (obj 270 vs orig 273, folded add eax,8; pid functional-cast temp R96, union cursor R94 and copy/assign/memcpy forms R35-R95 all folded, id plain in every dose). Orig 0x4978ab mov eax,[esp+0x124] arg/push ebx,esi/0x4978b4 add eax,8/push edi/0x4978b8 mov edi,[eax] lo/0x4978ba mov bx,[eax+4] hi before bs ctor, esi=pool after; id is the write-once V57 result tested against 1000 and used as pool index, and a const claimant born after pid/bs reseats frame/allocator ordering at the head, which may materialize add eax,8. Bs EH/frame/semantics unchanged. Confirm obj 273 add eax,8 before edi/bx loads; refute folds 270 or id gains slot. */
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
         g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
@@ -2648,7 +2648,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     memset(m_0, 0, 400);
     carry = 0;
     {
-        unsigned int *sp = &tmp.m_0[97];
+        register unsigned int *sp = &tmp.m_0[97]; /* B20R97: register scan pointer sp (obj 235 vs orig 243; whole-loop struct-ref helper R96, array-ref R95 and pointer params R93 folded the dst-src diff, sp plain since scan introduction). Orig loop entry 0x49b569 mov edi,edx this/0x49b56b lea eax,[esp+0x10] tmp/0x49b56f sub edi,eax byte-diff in edi after jl 0x49b567, quot anchored at tmp base; sp is the descending scan claimant over tmp limbs feeding i before that loop, and hinting it reseats allocator priority at scan/loop entry, which may keep the diff computation. Frame/no EH/semantics unchanged. Confirm obj 243 diff at loop entry, quot lea via edi; refute folds 235 or scan seating changes. */
         i = 99;
     scan49b4c0:
         if (sp[2] != 0) {
@@ -3107,7 +3107,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        after erase, same guard/divide values. Confirm:
        mov ebx,[base slot] right after erase call, obj
        202 both pads; refute: load still at entry/201. */
-    register unsigned int b = base;
+    register const unsigned int b = base; /* B20R97: register+const base b combo (obj 201 vs orig 202, one align-pad byte short; register b plain-constness through claimants s/bufp/ch/j/q R86-R95, factored ch select R96 inert, const b never tried). Orig ch=edx via 0x49b62f mov eax,[rem]/cmp eax,0xa/lea edx,[eax+0x30]/jc/lea edx,[eax+0x37] across both data evals, loop-top pad lea ecx,[ecx] 0x49b620; b is the write-once ebx base claimant passed to divide each iteration, and const cannot coalesce with rem/ch ranges, which may restore both pads. Frame 0x194/no EH/semantics unchanged. Confirm obj 202 both pads; refute inert 201. */
     if (b < 2) {
         return;
     }
@@ -3667,7 +3667,7 @@ __forceinline void *operator new(unsigned int, void *p)
     return p; // B20R3: placement new for manual s below
 }
 
-CStr0049B860 CUnk0049B860::Method0049B860(int radix)
+CStr0049B860 CUnk0049B860::Method0049B860(register const int radix) /* B20R97: register+const radix parameter (obj 144 vs orig 140, one imm-zero dword store rematerialised; named al s(al) R96, explicit allocator temp R95, Tidy(z) R90 inert, radix plain in every dose). Orig 0x49b878 push ebx/xor ebx,ebx/push esi/mov [esp+8],ebx alloc zero first, s cap=15/size=ebx/buf=bl, ebx reused EH state and push ebx Assign pos 0x49b8a9; radix is a write-once parameter claimant consumed once by the fill call between s construction and return Assign, and hinted const reseats claimant priority there, which may seat the single zero in ebx. Frame 0x20/EH state-0-once/semantics unchanged, mangling unchanged. Confirm push ebx/xor ebx,ebx first, obj 140; refute inert 144. */
 {
     // Orig: EH frame, s filled, return slot (esi) copy-built
     // from s (default-init + Assign(s,0,-1) inline), s
@@ -4131,7 +4131,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, register const char *name, /
     struct IdxSrc90 {
         static int Get(CUnk0049D770 *p) { return p->m_c1; }
     };
-    register int idx = IdxSrc90::Get(this); /* B20R90: call-result idx */
+    register const int idx = IdxSrc90::Get(this); /* B20R97: register+const idx combo (obj this=ebx/idx=ebp vs orig idx=ebx/this=esi, orig 0x49dbb4 mov ebx,[esi+0xc1]/cmp ebx,0x10, old eax load 0x49dbc3; register idx plain-constness through decl-order/self-ref/volatile/getter/register-name doses R73-R93, named old R95, register old R96 inert, const idx never tried). Idx is write-once and indexes m_e35/element blocks across free/alloc/strcpy; const claimant cannot coalesce with this/element ranges, which may seat idx=ebx/this=esi. No frame/EH/semantics change, mangling unchanged. Confirm prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d, obj 257; refute prologue unchanged. */ /* B20R90: call-result idx */
     /* B20R93: branch inversion to positive-if wrap,
        do-while/break guard removed (orig cmp ebx,0x10/
        jge exit fall-through, idx=ebx/this=esi/ebp=

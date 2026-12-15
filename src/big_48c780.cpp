@@ -1645,7 +1645,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             }
         }
 
-        matchPrice = price + GetPrice1(p, *isMatchProb);
+        matchPrice = GetPrice1(p, *isMatchProb) + price; /* B20R97: commute matchPrice add, sibling of R96 repMatchPrice commute (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; R96 commute, R95 volatile matchByte, R94 shadow newLen all land 4552). Orig 0x48cff9-0x48d003: GetPrice1 result in ECX (mov ecx,[ebp+eax*4+0x30d34]), then ADD ECX,[esp+0x2c] price slot -- GetPrice1 is the LEFT addend/destination, price the right, opposite of source order here, exactly as R96 found for repMatchPrice. This add-tree order never dosed. GetPrice1 pure inline lookup, semantics/sequenced reads unchanged, no new local. Confirm size drops toward 4548 or frame grows toward 0x6c; refute inert 4552 add canonicalised, tree closed. */
         /* B20R38: single volatile read of state at the
            main-loop repMatchPrice derivation (obj 4545 vs
            orig 4548, -3, /Ob1). Asm 0x48d007 reloads state

@@ -889,7 +889,7 @@ void __stdcall ProcessNetworkPacket(
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {
-                found = true;
+                found = 1; /* B20R97: found set with int literal 1, not bool true (obj 2991 vs orig 2989 +2 pad; volatile found R96, const pending R95, sequential returns R94, cookie order R93 all inert; orig mov byte [esp+0x18],1 at 0x4569cb, init mov byte [esp+0x18],0 0x45699f, test mov al,[esp+0x18] 0x456a12 -- a plain byte store of 1). found is volatile unsigned char since R96 but the set still wrote bool true, a conversion node from a bool value; literal 1 is the orig byte-store form and may reseat the store against PopNode/Equal coloring behind the pad. Confirm obj 2989 or byte gain at 0x45699f-0x456a18; refute 2991 inert or grows revert. Frame/EH/mangling unchanged, funclets 4b0ea6/4b18db/4b1d10 untouched. */
                 if (node == first) {
                     pending->Advance();
                     first = pending->PopNode();

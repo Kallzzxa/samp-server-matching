@@ -224,7 +224,7 @@ int Func00474B40(void *amx, int *params)
        id/dist overlay, copies, loop unchanged.
        Semantics identical. */
     register CObjW27 *obj;
-    register int i;
+    enum EIdx00474B40 { EIdx00474B40_ }; register EIdx00474B40 i; /* B20R97: enum-typed register loop index (still mismatched thru R96 guarded do-while and R95 const register pool; register/enum highest R90, int copies/frame, direct bound/volatile slot, pragma x, register obj/ppool/p tried, i type class never varied). Orig i is esi: xor esi,esi 0x474bdd, test ebx,ebx highest/jl skip, body cmp si,0x3e8/jae, tail inc esi/cmp esi,ebx/jle body 0x474c04-07, while obj ebp, ppool edi, highest ebx live. Plain int i can coalesce with int id/highest claimant chain and rotate esi/ebx seating; enum i distinct claimant claims esi at birth. Init/increment cast below, bound/index/method promote identically, no frame/EH change. Confirm: esi i, ebx highest, size toward 221; refute: inert. */
     register CPlayerPoolW27 *ppool;
     /* B20R76: early-return guard combined with the
        R75 entry declarations. R57/R58 early returns
@@ -352,7 +352,7 @@ int Func00474B40(void *amx, int *params)
            that entry-time ESI seating/push placement;
            loop bounds, signedness and body unchanged.
            Semantics identical. */
-        i = 0; /* B20R96: guarded do-while loop form, for dropped (still mismatched thru R95 const register pool; register/enum highest R90, int copies/frame R88/R94, direct bound+volatile slot R89, pragma x R92 all tried, loop form never varied). Orig is a guarded do-while: xor esi,esi 0x474bdd, test ebx,ebx/jl skip 0x474bdf-e1, body cmp si,0x3e8/jae inc 0x474be3-e8, tail inc esi/cmp esi,ebx/jle body 0x474c04-07 -- bottom-tested increment, no top-of-loop re-test of i<=highest. The for form lets VC7.1 keep a separate loop-head bound claimant/test that rotates i esi/highest ebx/obj ebp/ppool edi seating; spelling the guarded do-while reseeds that colouring to orig. Bound, signedness, body and return unchanged; no EH in this unit. Confirm: 221 with xor esi/test ebx/jl head and inc/cmp esi,ebx/jle tail; refute: inert, reshuffle, or size moves. */
+        i = (EIdx00474B40)0; /* B20R97 enum init */ /* B20R96: guarded do-while loop form, for dropped (still mismatched thru R95 const register pool; register/enum highest R90, int copies/frame R88/R94, direct bound+volatile slot R89, pragma x R92 all tried, loop form never varied). Orig is a guarded do-while: xor esi,esi 0x474bdd, test ebx,ebx/jl skip 0x474bdf-e1, body cmp si,0x3e8/jae inc 0x474be3-e8, tail inc esi/cmp esi,ebx/jle body 0x474c04-07 -- bottom-tested increment, no top-of-loop re-test of i<=highest. The for form lets VC7.1 keep a separate loop-head bound claimant/test that rotates i esi/highest ebx/obj ebp/ppool edi seating; spelling the guarded do-while reseeds that colouring to orig. Bound, signedness, body and return unchanged; no EH in this unit. Confirm: 221 with xor esi/test ebx/jl head and inc/cmp esi,ebx/jle tail; refute: inert, reshuffle, or size moves. */
         if (i <= highest) { do {
             /* B20R89: direct bound + volatile slot test
                in the loop, matched-twin 0x474c20 form
@@ -375,7 +375,7 @@ int Func00474B40(void *amx, int *params)
                      &ppool->m_24de4[(unsigned short)i]) {
                 obj->Method0049DFC0(i);
             }
-            } while (++i <= highest); } /* B20R96 guarded do-while close */
+            } while ((i = (EIdx00474B40)(i + 1)) <= highest); } /* B20R97 enum increment */ /* B20R96 guarded do-while close */
     }
     return (unsigned short)id;
 }
