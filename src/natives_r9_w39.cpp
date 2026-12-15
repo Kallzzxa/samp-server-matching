@@ -502,7 +502,7 @@ int Func00476F10(void *amx, int *params)
                [esp+0x10..0x4] before sub-null je,
                reload-pushes d,c,b,a. */
             /* R80 a-d top floats */
-            register void *e =
+            register void * const e = /* B20R94: const occupancy local (register e plain since the early guard doses; const tried only on id R92 and the R55 const-ref forwarder, never on e). Orig seats the slot value in transient callee-saved edi: push edi 0x476f3a, mov edi,[ecx+esi*4+0x24de4], test edi, pop edi, je fail -- e is born, tested once and dead, never reassigned, while g/pool/player/sub run the ecx chain and params holds edx. An immutable register claimant may claim that edi seat at birth and stop the params/g rotation behind the persistent mov edx,[g] vs orig mov ecx,[g] +1 class. Same load/test/order. Confirm: 176, mov ecx,[g] prefix, push/pop edi around the slot test; refute: inert or size moves. */
                 g_004FC438->m_8->m_24de4[id];
             if (e) {
                 /* B20R74: single-load id/td in the R59

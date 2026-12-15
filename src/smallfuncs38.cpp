@@ -3342,7 +3342,24 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                two V12 sites, obj ~367, eq lea ecx /
                else lea eax; refute: still one merged
                site or bsp spills). */
-            register CRakBase38 *self = this;
+            /* B20R94: plain self, register dropped (orig
+               esi=this whole function, eq arm mov eax,[esi]
+               vtable 45632a, lea ecx,[bs]/push ecx 456347,
+               mov ecx,esi, call [eax+0x30] 45634e, else arm
+               lea eax,[bs]/vtable edx/call [edx+0x30], V12
+               duplicated per arm, orig 367. Register self
+               dates from R81, added to break the arm merge
+               before the fake-vtable eq call R87/R88; since
+               then id copy-temp R91, register vt R92 and
+               register bsp R93 were all dropped as redundant
+               beside the fake-vtable call, self is the last
+               claimant left and can only force a distinct
+               range/mov against orig esi. Plain self beside
+               fake-vtable untried. Confirm: eq mov eax,[esi],
+               lea ecx,[bs]/push ecx, mov ecx,esi, call
+               [eax+0x30], two V12 sites, obj ~367; refute:
+               arms merge ~323 or inert). */
+            CRakBase38 *self = this;
             /* R93: bsp claimant dropped, &bs passed
                directly in eq-arm fake-vtable call (orig
                lea ecx,[bs]/push ecx 456347, then mov
@@ -3673,7 +3690,23 @@ void *CRak38::Method00457CA0()
        frame differently and merge epilogues, part
        of obj -16; volatile pins the slot traffic). */
     void *volatile p;
-    register void *packet;
+    /* B20R94: plain packet, register dropped (orig
+       packet is the edi range shared with plugin-loop i
+       and drain node: xor edi/test/jbe loop 457cba,
+       node mov edi,eax both Head sites, second Head
+       457d02 before lea/push &p, packet from Pop in edi
+       through 0x28/0x15 arms and V04 loop, orig 362 vs
+       merged obj 350 = one Head site. Plain list R91,
+       plain queue R92 and plain drainNode R93 dropped
+       every drain claimant; register packet, declared
+       before the V10 check, is the last register claim
+       in the function and may pre-claim edi ahead of
+       i/node, blocking VC rotation to two Head sites.
+       Plain packet in this exact context untried; decl
+       position/order unchanged, no frame/EH change.
+       Confirm: obj 362, two Head sites, packet edi;
+       refute: still 350 merged). */
+    void *packet;
     unsigned int i;
     /* B20R92: plain queue, register dropped (plain list R91 kept; register queue since early drain, plain in mixed do-while untried; orig lea ebp queue/lea ebx list, two Head sites, obj 350 merged vs 362). Dropping claimant may stop Head merge, VC can seat ebp. No frame/EH change. Confirm 362 two Head; refute 350 merged. Coordinator dose, worker 429. */
     CQueue38 *queue;
@@ -4197,7 +4230,7 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
     /* B20R59: id loaded/stored before in copy (orig
        4584ce mov ecx,[ebx+0x15]/mov [esp+0x14],ecx then
        lea esi,[ebx+0x19]/rep movsd into in) */
-    id = *(int *)(packet + 0x15);
+    id = *(unsigned int *)(packet + 0x15); /* B20R94: unsigned id load cast (obj 1023 vs orig 1024, lea-esp pad short at 4586f9; id decl made unsigned R84 but load cast stayed signed int, the last signedness mismatch in the unit -- orig mov ecx,[ebx+0x15]/mov [esp+0x14],ecx plain dword, guard memcmp(&id), late mov ecx,[esp+0x14] 45867b, no sign use anywhere. Body-local one-token change, no frame/EH/local/shared-helper change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023, signedness axis exhausted) */
     memcpy(&in, packet + 0x19, sizeof(in));
     // B20R6: nested m_d95 guard (obj hoisted the m_d95/
     // m_d94 tests ahead of the in copy, orig copies in

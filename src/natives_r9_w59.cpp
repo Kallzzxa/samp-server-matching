@@ -477,7 +477,8 @@ int Func0047EDF0(void * const amx, register int * const params) /* B20R92: const
            objectid, never obj. Same getter/checks. */
         register CObjW59 *obj = objPool->GetPlayer(
             (unsigned short)params[1], objectid);
-        if (obj) {
+        if (!obj) { /* B20R94: inner object test inverted to early return, bare block retained; orig test ecx,ecx / je shared-fail at 0x47ee6f, and R93 inverted only the outer playerid/slot guard -- this inner test stayed nested-positive in every prior form. Branch-form reseed aiming to pull mov edx,[esp+8] / mov ecx,[g] into the prologue gap before the SEH pushes. Same checks/values/return. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx=[g] still sunk past SEH pushes, or duplicated fail epilogue grows size. */ return 0; }
+        {
             /* B20R44: bitfield clone + member Write16.
                Asm: mov al,[ecx+0x96] / test al,1 /
                and al,0xfe / mov [ecx+0x96],al is a
@@ -797,6 +798,10 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
        widen via movzx; typed ushort lvalue at
        [esi+4]/[esi+8] forces ax load/cmp form.
        Same ids/checks/order. */
+    /* B20R94: explicit objectid bound check before getter (twin of R90 explicit playerid check, never applied to the object guard: bound cmp lived only inside inlined GetObjectW59 in every prior form). Orig mov ax,[esi+4] / cmp ax,0x7d0 / jae fail / movzx eax,ax / slot test at 0x47f80c; explicit check at guard head mirrors that order and reseeds entry claimants aiming mov edx,[g] before the SEH pushes with ecx=[edx+0x14] objPool. Getter re-check should CSE away (id proven <2000). Same checks/values/return. Confirm: 8b1538c44f00 before 6aff, single 66 3d d0 07, size 481; refute: duplicate cmp ax,0x7d0, net/objPool seat swap persists, or size moves. */
+    if (*(unsigned short *)&params[1] >= 2000) {
+        return 0;
+    }
     if (!GetObjectW59(objPool,
                       *(unsigned short *)&params[1])) {
         return 0;

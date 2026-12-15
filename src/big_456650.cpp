@@ -1170,14 +1170,39 @@ void __stdcall ProcessNetworkPacket(
                                 &rakPeer->m_3b8,
                                 rakPeer->m_c0c,
                                 &flag) == false) {
-            if ((data[0] == 0x18 && length <= 3) ||
-                (data[0] == 0x1a && length <= 3) ||
-                (data[0] == 0x19 && length <= 2) ||
-                (data[0] == 0x1d && length <= 2) ||
-                ((data[0] == 0x08 || data[0] == 0x07 ||
-                  data[0] == 0x27) &&
-                 (unsigned int)length >= 5) ||
-                (data[0] == 0x37 && length < 0x190))
+            /* B20R94: unhandled-id checks as sequential
+               returns instead of one compound OR (obj 2991
+               vs orig 2989, +2 pad; R90-R93 first/found/
+               return/cookie shapes inert). Orig is six
+               independent fallthrough tests, each jumping
+               straight to the epilogue: cmp al,0x18/cmp
+               edi,3/jle 0x4571e2 (0x456b04), same for
+               0x1a/0x19/0x1d, cmp edi,5/jnc for
+               0x08/0x07/0x27, cmp edi,0x190/jl for 0x37 --
+               no shared compound suffix. Sequential ifs
+               mirror that CFG while keeping the packet
+               block fallthrough and cookie/flag-ban sunk
+               (the B19R7 gain was block order, not the OR
+               form; pre-R7 was an empty else-if chain,
+               never sequential returns). Confirm: obj 2989
+               or byte gain in the check chain; refute: obj
+               stays 2991 (CFG normalized identical) or
+               grows (revert). Conditions pure, semantics/
+               EH/mangling unchanged, funclets
+               4b0ea6/4b18db/4b1d10 untouched. */
+            if (data[0] == 0x18 && length <= 3)
+                return;
+            if (data[0] == 0x1a && length <= 3)
+                return;
+            if (data[0] == 0x19 && length <= 2)
+                return;
+            if (data[0] == 0x1d && length <= 2)
+                return;
+            if ((data[0] == 0x08 || data[0] == 0x07 ||
+                 data[0] == 0x27) &&
+                (unsigned int)length >= 5)
+                return;
+            if (data[0] == 0x37 && length < 0x190)
                 return;
             packet = Alloc0044FD50(1);
             packet->m_10[0] = 0x26;

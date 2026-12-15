@@ -1184,7 +1184,7 @@ void CUnk0045D840::Wrap()
     /* B20R54: pp local removed (see inner for) */
     register unsigned int cap;
     register CElem0045D840 *e;
-    CUnk0045D840 *self = this;
+    CUnk0045D840 *const self = this; /* B20R94: const self, coordinator fill-in worker 429 (orig 251; plain self copy since birth, cnt/lim doses R90-R92 entry/bottom shapes, self claimant never const). Write-once const reseeds this/self colouring against head/cap/e/i. Confirm size toward 251; refute inert. Semantics identical. */
     register int i;
     // B19R12: explicit plain self alias, used for both
     // the root push and the Release call (R11 claimant
@@ -2289,7 +2289,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     /* R81: i born before ctx init and reused as its zero (for-init i R80 still mismatch vs orig 254; orig mov edi,src / xor esi,esi / cmp edi,esi / mov ebx,ecx / mov [ctx.m_8],esi -- i=0 in esi precedes and supplies the ctx.m_8 store, before the src-null jz). Birthing i here mirrors that birth order and zero reuse. */
     int i = 0;
     /* B20R93: late-born plain self copy (orig 254B: push ebx/ebp/esi/edi, mov edi,src, xor esi,esi, cmp edi,esi, mov ebx,ecx at 0x463c6f, mov [ctx.m_8],esi, ctx word stores, jz fail; ebx=this then succeeds to dst after loop). Prior: entry-born register self R58-R75 hoisted a load between entry pushes, implicit this R76-R92 still mismatch. A plain self temp born here, after i=0 and before ctx stores, mirrors the orig mov ebx,ecx birth point exactly (as late-born d/o aliases R86/R87 did for ebx/ebp successions) without an entry claimant. Confirm: all four pushes first, mov ebx,ecx after xor/cmp and before ctx.m_8 store, size toward 254; refute: inert copy-prop to implicit this or load still hoists between pushes. Semantics identical. */
-    CUnk00463C60 *self = this;
+    CUnk00463C60 *const self = this; /* B20R94: const self, coordinator fill-in worker 429 (orig 254; plain self since birth, register n R89, address-of-subscript R90, compound xor R92 inert, self claimant never const). Write-once const reseeds colouring against src/dst/out/n. Confirm toward 254; refute inert. Semantics identical. */
     ctx.m_8 = i;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;

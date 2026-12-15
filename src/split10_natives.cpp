@@ -524,17 +524,18 @@ int Func00471C40(const SAmx00471C40 amx, int *params)
        Confirm: push ecx at +0x3, size 130. Refute:
        inert at 127, parameter order canonicalised. */
     /* B20R92: wrapper takes amx by const reference (obj 127 vs orig 130, len coalesces into dead amx home, dropping orig push ecx len slot, lea eax len slot, reload and frame epilogue). Wrapper doses R89-R91 all passed amx by value, outer aggregate home never address-taken, interval ended at GetAddr load freeing slot for len. Const reference makes amx home address-taken at wrapper call, overlapping len reference interval across both helper calls, len should claim own slot via push ecx restoring frame; amx.p still loads after inlining. Confirm: push ecx early, size 130; refute: inert 127 or materialised lea grows function. */
+    /* B20R94: wrapper takes len by pointer (B20R89-R92 reference/return/order/const-ref wrappers and B20R93 copy-init all inert, obj 127 vs orig 130, len coalesces into dead amx home [ebp+8], dropping orig push ecx len slot, lea eax,[ebp-4], reload and -0x10 frame). Explicit &len at the call site materialises len's address before GetAddr while amx is still live, and the pointer parameter overlaps the const-ref amx across both helper calls, so len should claim its own [ebp-4] slot via push ecx. Confirm: push ecx at +0x3, lea/mov [ebp-4], size 130; refute: inert 127 or hoisted lea grows function. Semantics/mangling unchanged, twin untouched. */
     struct SGet00471C40 {
-        static __forceinline int Run(int &len,
+        static __forceinline int Run(int *len,
                                       const SAmx00471C40 &amx,
                                       int *p, int *&params)
         {
             Helper00403100(amx.p, p[2], (int *)&params);
-            Helper004031D0((int)params, &len);
-            return len;
+            Helper004031D0((int)params, len);
+            return *len;
         }
     };
-    len = SGet00471C40::Run(len, amx, p, params);
+    len = SGet00471C40::Run(&len, amx, p, params);
     /* B20R87: explicit goto fail/done shape under the
        current aggregate-amx + align-len + register-p
        shape (nested if/else cross-jump in all recent

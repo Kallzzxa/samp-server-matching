@@ -550,7 +550,7 @@ int Func00480D70(void *amx, register int * const params) /* B20R91: register add
                    sole diff +0x2d..0x30 unchanged). One claimant
                    live from before the pool test through the send
                    forces the esi save to dominate the pool branch. */
-                register int model = params[2];
+                register const int model = params[2]; /* B20R94: const register model, coordinator fill-in worker 429 (size exact 345, sole diff push esi sunk below pool je through R93 pool-reference; register model since birth, write-once const model untried). Model claimant reseeds colouring around bs/floats aiming push esi in test/je gap. Confirm push esi +0x2d size 345; refute inert. Semantics identical. */
                 CBitW61 bs;
                 float y = *(float *)&params[4];
                 float z = *(float *)&params[5];
@@ -716,7 +716,7 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
        it can claim the edi save at 0x48106b and hand the
        register to playerPool, restoring the missing pair
        without displacing esi=i/ebx=par/ebp=highest. */
-    CActorW61 *actor; /* B20R83: plain actor, register hint moved to i (orig actor scratch ecx, push edi 0x48106b is playerPool save, push ebp 0x4810a8 highest; register actor claims a callee-saved seat orig does not have, displacing highest's pair, obj 484/486) */ /* B20R76: register actor restored + plain split pp below (asm: four callee-saved saves esi=i 0x481013, ebx=par 0x481032, edi=playerPool push 0x48106b/load 0x481087, ebp=highest push 0x4810a8/assign 0x48112b, pp reload only in scratch eax 0x481123-28; plain actor R75 dropped obj 484->480 vs orig 486, so register actor was holding two push/pop pairs, not saturating). Restoring it returns to the known 484; the new lever is pp: split-declared PLAIN pp (register pp R53/R74 kept through R75) stops pp claiming ebp ahead of plain highest R74, so highest -- live across the loop/Send, cmp esi,ebp -- takes the ebp save before the bs ctor and pp stays the scratch reload, +2 to 486. Confirm: obj 486 with push ebp at +0xb8. Refute: obj stays 484 (pp was not the ebp claimant) or drops (claimant set still saturated). */ /* B20R75: plain actor, register hint dropped (asm: actor in scratch ecx 0x48104b-54 held across vec stores to Method this-call, push edi between vec stores 0x48106b is the playerPool save hoisted ahead of the call, edi loaded [g+8] after it 0x481087; obj 484 vs orig 486 = one missing push/pop pair, register actor R52 inert in older shape and now saturates claimant priority with register par/playerPool/pp). Plain actor stays in ecx as orig, leaving split-declared register playerPool sole edi claimant so its save lands at 0x48106b and the missing pair returns. Getter/vec/loop unchanged. */
+    /* B20R83: plain actor, register hint moved to i (orig actor scratch ecx, push edi 0x48106b is playerPool save, push ebp 0x4810a8 highest; register actor claims a callee-saved seat orig does not have, displacing highest's pair, obj 484/486) */ /* B20R76: register actor restored + plain split pp below (asm: four callee-saved saves esi=i 0x481013, ebx=par 0x481032, edi=playerPool push 0x48106b/load 0x481087, ebp=highest push 0x4810a8/assign 0x48112b, pp reload only in scratch eax 0x481123-28; plain actor R75 dropped obj 484->480 vs orig 486, so register actor was holding two push/pop pairs, not saturating). Restoring it returns to the known 484; the new lever is pp: split-declared PLAIN pp (register pp R53/R74 kept through R75) stops pp claiming ebp ahead of plain highest R74, so highest -- live across the loop/Send, cmp esi,ebp -- takes the ebp save before the bs ctor and pp stays the scratch reload, +2 to 486. Confirm: obj 486 with push ebp at +0xb8. Refute: obj stays 484 (pp was not the ebp claimant) or drops (claimant set still saturated). */ /* B20R75: plain actor, register hint dropped (asm: actor in scratch ecx 0x48104b-54 held across vec stores to Method this-call, push edi between vec stores 0x48106b is the playerPool save hoisted ahead of the call, edi loaded [g+8] after it 0x481087; obj 484 vs orig 486 = one missing push/pop pair, register actor R52 inert in older shape and now saturates claimant priority with register par/playerPool/pp). Plain actor stays in ecx as orig, leaving split-declared register playerPool sole edi claimant so its save lands at 0x48106b and the missing pair returns. Getter/vec/loop unchanged. */
     /* B20R54: guard via GetActorW61 inline getter
        (asm id bound+slot load+null test 0x48103a-54
        as one inlined getter; direct m_1f40 access in
@@ -760,8 +760,9 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
        +0xb8, id still ax. Refute: stays 484, drops,
        or id claims a callee-saved seat. */
     register const unsigned short id = (unsigned short)par[1]; /* B20R90: register const id, const added to R89 register id (orig mov ax,[ebx+4]/cmp ax,0x3e8/jae/movzx edx,ax/slot load, id init-once read twice dead at slot, never stack-homed, saves esi=i, ebx=par, edi=playerPool, ebp=highest shrink-wrapped; obj 484 vs orig 486 one missing push/pop through register pool R88/plain register id R89, const only on highest R86/R87). Const-init removes mutable stack-home claimant profile, reseeding allocation ahead of vec/playerPool/highest. Confirm 486 saves +0x23/+0x42/+0x7b/+0xb8 guard mov ax; refute 484 or id stack/callee-saved. */
-    if (id < 1000 &&
-        (actor = pool->m_1f40[id]) != 0) {
+    if (id < 1000) {
+        CActorW61 * const actor = pool->m_1f40[id]; /* B20R94: const-init actor in nested guard (orig actor write-once in scratch ecx 0x48104b-54, held across vec stores to Method this 0x48107d; split-decl mutable actor assigned in flat-&& guard in every dose R25-R93, obj 484 vs orig 486 missing one push/pop pair; const tried on highest/id/par/pool R86-R92, never actor). Write-once const home removes the mutable stack-home claimant, reseeding allocation ahead of vec/playerPool/highest so the missing save pair returns; birth point and check order unchanged. Confirm: obj 486, saves +0x23/+0x42/+0x7b/+0xb8, actor still ecx. Refute: stays 484, drops, or actor claims a callee-saved seat. */
+        if (actor) {
         /* B20R29: vec built field-by-field into an
            uninitialized CVecW61 instead of one struct
            copy (layout/access-path axis; plain copy in
@@ -1049,6 +1050,7 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
             } while (++i <= highest);
         }
         return 1;
+        }
     }
     return 0;
 }

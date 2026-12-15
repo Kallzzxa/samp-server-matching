@@ -280,7 +280,7 @@ void CUnk00466880::Wrap(int to)
        single tail movzx esi,bp, obj 417->411;
        refute: movzx still at head, idx40a slots,
        or still +6. */
-    register int idx40a = 0;
+    int idx40a = 0; /* B20R94: plain carried idx40a, register hint dropped. Asm: orig index=ESI dies into name in the same seat (imul esi,esi,0x19 / lea esi,[esi+ebx+0x26d24]), i=EBP, pool/v=EDI, this/len=EBX, obj +6 vs orig 411. Register idx40a + register name are two hinted locals for one orig seat and may claim distinct callee-saved seats, forcing the extra spill/reload pair; plain idx40a was only tried head-born (R91), register head-born R92, register carried R93 -- plain carried is untried. Confirm: xor esi,esi head, single tail movzx esi,bp, imul/lea name reuse, obj 417->411; refute: idx40a slots or still +6. */
     for (; idx40a <= highest40a; ++i, idx40a = i) {
             if (i < 1000 &&
                 m_24de4[idx40a] == 1 &&
@@ -1211,8 +1211,8 @@ void CUnk00468540::Process()
                 m_7213 = Helper004A1F7C_40b(1, m_721b + 1);
                 bGotHeader = 1;
                 memcpy(m_7213, m_7217, m_721b);
-                m_7213[m_721b] = 0;
-                if (m_7217[m_721b] == '\n') {
+                m_721b[m_7213] = 0; /* B20R94: reversed subscript at both header-end sites. Asm: orig mov eax,[ebp+0x721b] / mov ecx,[ebp+0x7213] / mov byte [eax+ecx],0 (c6 04 08), then mov eax,[ebp+0x721b] / mov ecx,[ebp+0x7217] / mov dl,[eax+ecx] (8a 14 08) -- m_721b is the SIB base in EAX, the pointer is the index in ECX, obj ~865 vs orig 863. Normal pointer[index] form lets the compiler form base=pointer/index=m_721b SIB instead; reversed subscript mirrors the orig addressing exactly and is untried at these sites (prior doses: memcpy dst R83, flag store R84, register/plain R85-R88/R92, m_721f store R89, atoi/strstr assignment-in-condition R90/R91, peeled scan R93). Confirm: c6 04 08 / 8a 14 08 at orig offsets, size toward 863; refute: inert (SIB already orig form) or size unchanged. */
+                if (m_721b[m_7217] == '\n') {
                     iTotalLen += -m_721b - 2;
                     Helper004A0850_40b(m_7217, m_7217 + m_721b + 2,
                                        iTotalLen);
@@ -3598,8 +3598,9 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
         /* B20R47: volatile s in inner body helper. Asm: orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi, all s field loads plain movs in that sequence; obj 325 vs 324 vy second despite volatile-cast loads x/y/z R46. Volatile pointee makes every s access sequenced (encodings unchanged), untried axis. */
         /* B20R88: plain s in inner body helper, volatile pointee dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y then push edi, every s field load a plain mov with no sequencing between the vec loads and the create/door arg loads; obj 325 vs 324 vy load second at +0xc. Volatile s (R47, inert then) has been kept through the ref-helper, comma-copy R84, param-rotate R86 and all-plain-temps R87 shapes: the volatile pointee sequences every s access -- vec ref derefs plus m_4/m_14/m_18/m_1c create-arg loads -- into one DAG chain, which can pin the vy load second. Plain inner s was only tried at R41 in the register-s era, pre-comma/pre-rotate. Confirm: prefix x,z,y loads + push edi, size 324; refute: vy still second/325 (volatile s was inert). */
         /* B20R90: dead amx parameter dropped from inner body helper. Asm: orig never loads amx -- s alone is loaded mov esi,[esp+0x18] after sub esp,0xc/push esi, then vec loads mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y and push edi; obj 325 vs 324 vy load second through comma-copy R84, param-rotate R86, all-plain temps R87, plain inner s R88 and plain int id R89. The body helper has carried the unused amx as first parameter since R33 through every temp/volatile/ref/store axis; as first symbol of the inline instance it can claim the first DAG/allocation seat ahead of s and the vec temps, letting vy issue second. Outer signature and mangling unchanged. Confirm: prefix x,z,y loads + push edi, size 324; refute: vy still second/325 (dead param was already eliminated inertly). */
+        /* B20R94: const-pointee inner s (orig x,z,y loads then push edi, obj 325 vy second; volatile/plain s tried R47-R93, const never -- const load flags may reseat vz into EDX second. Confirm: x,z,y prefix, size 324; refute: vy still second/325) */
         static __forceinline unsigned short Go(
-            CObjArg40c *s)
+            const CObjArg40c *s)
         {
     // B18R3: vec declared before id (orig vec at
     // esp+0, id=EDI, movzx eax,di at return).
@@ -4028,8 +4029,9 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
 {
     /* B20R56: whole body in local-class forceinline helper (twin 0x470070 R33 axis, never here). Asm: orig sub esp,0xc/push ebx/push esi, no ebp frame, s=ESI, size=EBX, id=EDI; obj 397 vs 396 push ebp at +0x4 (orig 56 vs obj 55), plain id R55 inert. Separate inline instance sequences callee-saved/frame allocation inside it, may drop ebp frame -1. */
     struct Body40d {
+        /* B20R94: dead amx dropped from inner helper (orig never loads amx, obj 395 vs 396; twin 0x470070 R90 axis, never here -- dead first param may claim first allocation seat and coalesce a load/push. Confirm: size 396, door seats rotate; refute: still 395) */
         static __forceinline unsigned short Go(
-            void *amx, register CObjArg40c *s)
+            register CObjArg40c *s)
         {
     // B18R2: id/vec declared before size/timeout (orig
     // vec at esp+0x10..0x18, size/timeout in regs).
@@ -4446,7 +4448,7 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     return (unsigned short)id;
         }
     };
-    return Body40d::Go(amx, s);
+    return Body40d::Go(s); /* B20R94: call site follows dead-amx drop above */
 }
 
 // ---- 0x00470570 (set object text from script string) ----

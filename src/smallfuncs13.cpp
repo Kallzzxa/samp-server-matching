@@ -1948,7 +1948,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                and size unchanged. Confirm: 93 B with SIB
                0x30/0x30/0x08; refute: 93 B with 0x06/0x01 (inert)
                or any size change (dst reloaded per store). */
-            char (&a)[1][1][1] = *(char (*)[1][1][1])dst;
+            char (&a)[256][1][1] = *(char (*)[256][1][1])dst; /* B20R94: first-dimension bound 1->256 (every addressing/helper/type axis inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; bound value never varied, only dimension position B20R88/R89). A non-unit bound makes a[j] a genuine scaled subscript claimant like matched load s[i]=[edx+ebx], aiming j=eax as SIB base, dst=esi/ecx index. Confirm: 93B, SIB 0x30/0x30/0x08; refute: 93B SIB inert or size move. Stores/homes unchanged. */
             /* B20R53: o induction pointer dropped (R52 obj 1B short: jz disp +0x23 obj 2b vs orig 2c, SIB still [esi+eax]); direct dst load in esi as orig mov esi,[esp+0x10] */
             /* B20R47: natural for-loop instead of hand-rotated goto loop (R46 post-inc subscript in goto form obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; every addressing node/helper/o-pointer form inert or worse). Orig is a rotated natural loop: 7-byte lea esp,[esp] pad at 16-aligned head 0x60, bottom inc edx/cmp edx,edi/jne, j=eax induction value seated as SIB base with dst=esi index. A compiler-rotated for loop gives VC7.1 induction-variable recognition for i/j that the goto form bypasses, aiming to seat j as base and drop the extra byte. i/j zeroing and arm structure unchanged. */
             for (; i != len; ++i) {
@@ -2085,7 +2085,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             a[j][0][0] = 0; /* B20R89: first-dimension j subscript, terminator */
             return (int)j;
         } else {
-            char (&a)[1][1][1] = *(char (*)[1][1][1])dst; /* B20R90: direct dst binding, empty arm, orig mov ecx,[esp+0xc] / mov [eax+ecx],0; see non-empty arm */
+            char (&a)[256][1][1] = *(char (*)[256][1][1])dst; /* B20R94: bound 256, empty arm, see non-empty arm; orig mov ecx,[esp+0xc] / mov [eax+ecx],0 */ /* B20R90: direct dst binding, empty arm, orig mov ecx,[esp+0xc] / mov [eax+ecx],0; see non-empty arm */
             a[j][0][0] = 0; /* B20R89: first-dimension j subscript, empty terminator */
             return (int)j;
         }

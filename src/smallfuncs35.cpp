@@ -628,7 +628,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                            identical bytes (copy folded to
                            push-mem) or copy claims a
                            callee-saved reg. */
-                        int iarg = i;
+                        register int iarg = i; /* B20R94: register iarg claimant (orig 0x493dc9 mov EAX,[ESP+0x10] i slot/push EAX/push EBX/call 0x465d60 -- volatile i loaded into EAX before both arg pushes; plain iarg since B20R87 can fold back to push dword [i] or slot. All callee-saved seats taken (EBX idd, EBP aa, ESI this, EDI ii), so the hint only claims the EAX load position, dies at the call, frame 0x14 unchanged. Claimants R74-R93 went to i/aa/idd/highest/i16/ii/pl/idu/p/check/pid, never iarg itself. Confirm: mov EAX,[i]/push EAX/push EBX, size toward 262; refute: inert, push-mem form, or seat/frame shift) */
                         if (!Method00493CF0(p->Method00465D60(
                                 idd, iarg))) {
                             /* B20R93: V58 result in a named
@@ -1028,7 +1028,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
            entry ahead of buf lea, load still sinks.
            Confirm: push ebp at +0x91, size stays 274;
            refute: identical first diff. */
-        if (player) {
+        if (player) for (;;) { /* B20R94: loop region wraps player block (gm decl/register/const/for-init/condition/scope/return/bufp axes R72-R93 all left lea edx buf ahead of push ebp at +0x91; orig push ebp first, then lea edx,[esp+0x14], ebp load sunk past call). for(;;) head = player-block entry, existing return keeps it single-pass; shrink-wrapped ebp save dominating loop head may schedule ahead of buf lea. Confirm: push ebp at +0x91, size stays 274. Refute: identical first diff (loop wrapper optimized away) or added jump grows obj. */
             /* B20R92: plain int gm, register dropped (int gm R91 was register; orig push ebp first in player block, lea edx buf after, ebp load sunk past call, obj lea ahead of save, size 274). Plain raw-int may let shrink-wrapped ebp save schedule ahead of buf lea. Confirm push ebp +0x91 size 274; refute identical diff. Coordinator dose, worker 429. */
             int gm = (int)m_0; /* B20R91: int-typed gm (pointer-typed register/const/for-init/self-assign/condition/scope/return/bufp axes R72-R90 all left lea edx buf ahead of push ebp at +0x91; orig ebp is a raw dword, mov ebp,[esi] sunk past the call, test ebp, mov ecx,ebp for Method0046EB60). Raw-int claimant, cast back only at the call, may change shrink-wrapped ebp save scheduling ahead of the buf lea; value/load point unchanged. Confirm: push ebp at +0x91, size stays 274; refute: identical first diff. */ /* B20R89: plain register gm, const dropped (R88 register-const gm entry-init inert, obj same size lea edx buf ahead of push ebp at +0x91 vs orig push ebp first; const gm R84/R87/R88 all left save sunk, plain register entry-init untried pairing. Mutable claimant live across call may raise shrink-wrapped save priority ahead of lea. Confirm push ebp +0x91 size 274; refute identical diff) */
             /* B20R39: asm evidence: orig push ebp at
@@ -1612,13 +1612,19 @@ void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add 
        ahead of the edi/bx loads, pool/pid seating unchanged.
        Confirm: obj 273, add eax,8 before pair loads.
        Refute: add folds (270) or pid gains a stack home. */
-    struct Mk00497890 {
-        static __forceinline CId35 Make(CArg00497890 *a)
-        {
-            return *(CId35 *)((char *)a + 8);
-        }
-    };
-    CId35 pid = Mk00497890::Make(arg);
+    /* B20R94: union type-pun cursor (every copy/assign/
+       memcpy/address/helper form R35-R93 folded +8 into
+       [eax+8], obj 270 vs orig 273; orig add eax,8 before
+       edi lo/bx hi loads, esi=pool after bs ctor). Store
+       through union member a, mutate through member p:
+       mutated pointer is a value, may materialize add
+       eax,8 ahead of pair loads, seating unchanged.
+       Confirm: obj 273, add eax,8 before edi/bx loads.
+       Refute: add folds (270) or union gains stack home. */
+    union U00497890 { CArg00497890 *a; char *p; } u94;
+    u94.a = arg;
+    u94.p += 8;
+    CId35 pid = *(CId35 *)u94.p;
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {

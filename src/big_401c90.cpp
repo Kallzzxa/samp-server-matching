@@ -800,7 +800,7 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
     // (~+4/site), so two entry reloads predict ~+8
     // toward 5176; LCTRL sites kept.
     AMX_HEADER *hdr;
-    cell operand;
+    register cell operand; /* B20R94 coordinator fill-in (worker 429): register operand (amx/data seat swap +0x4 persists through R85-R93 K&R/alias/decl-order/codesize-type doses; operand plain slot local in every dose, &operand never taken). Orig operand slot [esp+0x2c]-class beside code/data slots, pri=EBX/cip=EBP seated; hinting this slot claimant is a fresh allocator-priority input that may rotate amx/data to orig EDI/ESI or reseat operand/code/data slots, size-neutral if ignored. Confirm entry push edi/amx=EDI/data=ESI; refute swap persists or frame/cascade, revert. */
     /* B20R50: drop the register hint on data (obj 5160 vs orig 5176, -16;
        R49 register amx inert, R48/R47 volatile hdr reloads inert -- first
        diff still the amx/data callee-saved swap at +0x4: orig push edi /

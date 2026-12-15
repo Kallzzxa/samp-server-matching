@@ -710,7 +710,7 @@ static __forceinline void __fastcall CallIf00465EA0(
 
 struct CUnk00465EA0 {
     char _pad[0x24de4];
-    void * volatile m_pp[1000]; /* B20R92: volatile-qualified m_pp element too (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp[i] test then ecx=m_pp2[i] test overwriting same ECX, cmp si,0x3e8, movzx eax,si, dl flag, push esi, call, no mov). R90 made only m_pp2 volatile inert; m_pp plain, so single e born from plain load then reassigned from volatile load, two claimant classes, second homes fresh EAX. Both volatile: both assignments same pinned-load class, second may overwrite dead ECX, freeing EAX for movzx and deleting mov ecx,eax (-2). Confirm: 93, both loads ECX, no mov; refute: stays 95 e=EAX. Layout unchanged. */
+    CElem00465EA0 * volatile m_pp[1000]; /* B20R94: m_pp element type unified with m_pp2 (CElem* volatile, was void* volatile), cast at e init dropped; e was born via cast-conversion from void* load then reassigned from CElem* load, two value classes, second homes EAX + mov ecx,eax (obj 95 vs orig 93). Identical-typed volatile loads into one e may seat second load overwriting dead ECX m_pp test as flag base + Helper this, freeing EAX for movzx eax,si (-2). Layout/mangling unchanged. */ /* B20R92: volatile-qualified m_pp element too (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ecx=m_pp[i] test then ecx=m_pp2[i] test overwriting same ECX, cmp si,0x3e8, movzx eax,si, dl flag, push esi, call, no mov). R90 made only m_pp2 volatile inert; m_pp plain, so single e born from plain load then reassigned from volatile load, two claimant classes, second homes fresh EAX. Both volatile: both assignments same pinned-load class, second may overwrite dead ECX, freeing EAX for movzx and deleting mov ecx,eax (-2). Confirm: 93, both loads ECX, no mov; refute: stays 95 e=EAX. Layout unchanged. */
     CElem00465EA0 * volatile m_pp2[1000]; /* B20R90: volatile-qualified m_pp2 element (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig single load ecx=m_pp2[i] at 0x465ec8 overwriting dead ECX m_pp test, test ecx,ecx, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no reload and no mov). Volatile was only ever tried on the e local/parameter (inert), never on the pool slot itself; plain m_pp2[i] is a rematerialisable load whose value homes in EAX (R75 even saw anonymous reloads), while a volatile slot must materialise exactly once into a pinned value whose sole consumers are the null test, flag base and Helper this, both ECX, so the load may overwrite dead ECX and free EAX for movzx eax,si, deleting mov ecx,eax (-2). Confirm: obj 93, mov ecx,eax gone, single ECX load; refute: obj stays 95 with e=EAX. Layout, offsets and semantics unchanged (one read per iteration, as orig). */
     char _pad3[0x30d50 - 0x25d84 - 4000];
     int m_highest;
@@ -971,7 +971,7 @@ void CUnk00465EA0::Wrap(int id)
                    overwrites the dead ECX m_pp test
                    register, idx takes EAX movzx home,
                    deleting mov ecx,eax (-2). */
-                CElem00465EA0 *e = (CElem00465EA0 *)m_pp[i];
+                CElem00465EA0 *e = m_pp[i];
                 if (e) {
                     /* R75W25: named typed e + member
                        CallIfFlag(pid) under current

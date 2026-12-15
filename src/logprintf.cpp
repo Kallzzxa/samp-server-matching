@@ -703,7 +703,21 @@ fallback: /* B20R47: QPF-failure entry, see above */
            or size over 272 refutes it as a spill.
            Same values and order; perf branch and TU
            mates untouched. */
-        __forceinline double __fastcall operator()(volatile double cur) volatile
+        /* B20R94: functor cur by const volatile reference
+           (obj 264 vs orig 272, merged init/steady x87
+           tails through R93 named elapsed). By-ref tail
+           args were tried only as Finish/Set/operator=;
+           the R88-R93 functor took cur by value or
+           volatile by value, letting VC coalesce cur
+           with prev/result across the static-init guard.
+           A volatile reference makes both cur reads
+           (prev_time store, subtraction) observable loads
+           through a distinct address claimant at the
+           post-guard call node, so cur should stay live
+           under result and both tails emit in full
+           (+8). Refute: inert 264, or frame grows past
+           orig sub esp,8 (cur_sec homed). Same values. */
+        __forceinline double __fastcall operator()(const volatile double& cur) volatile
         {
             double prev = const_cast<const volatile double&>(t);
             const_cast<volatile double&>(t) = cur;

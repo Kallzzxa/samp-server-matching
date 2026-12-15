@@ -1797,8 +1797,22 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                Refute: identical diff (type canonicalizes to
                int) or size change (conversion materialises,
                revert to const int overlay). */
-            (unsigned int)(((const long *)s)[0x42] +
-                           0),
+            /* B20R94: unsigned-long cast on queue arg.
+               Asm: sole cluster +0x380 orig mov
+               edi,[esi+0x108] queue load 0x44f490 BEFORE
+               mov [esp+0x78],ecx resent-low spill
+               0x44f496, fmul 0.001 0x44f49a; obj spill
+               first, queue load one slot late (R90
+               const-long overlay, R93 competitor header
+               cast inert). R90 made load/add long-typed
+               but conversion above stayed unsigned int;
+               unsigned long makes tree uniformly long,
+               fresh IL type flag at the swap (B18R14).
+               32-bit long: load/value/push/slot identical,
+               size should stay 2341. Risk: canonicalizes
+               to int, cluster unchanged. */
+            (unsigned long)(((const long *)s)[0x42] +
+                            0),
             instKbits,
             elapsedSeconds,
             kbitsPerSecondSent, /* B20R58: paired revert, see local */

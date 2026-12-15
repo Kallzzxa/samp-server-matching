@@ -168,7 +168,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
             goto fail;
     }
     {
-        unsigned int numHashBytes = EU424(p, 0x48);
+        const unsigned int numHashBytes = EU424(p, 0x48); /* B20R94: const numHashBytes local (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; plain total/historySize/alloc2 R90-R92 and late historySize birth R93 kept, register hints exhausted. Orig numHashBytes is caller-saved edx from 0x48ab53 through cmp edx,2/3/3/4, born while edi dictSize/ebp a4/esi p/ebx history are all live, so a callee-saved seat for this write-once plain local is the fifth seat behind the +2. Const tried on params R2, never on this local; const home may reseed it to edx. Confirm: 374 push edi first, edx numHashBytes; refute: still 376/push ebp, extra seat is elsewhere) */
         /* B20R93: historySize birth deferred to the
            m_50/m_58/m_18 store block below (reorder;
            obj 376 vs orig 374, push ebp first vs orig
@@ -2582,7 +2582,8 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
                 } while (pp != end);
             }
         }
-        len = (unsigned int)(pp - cur);
+        len = (unsigned int)(pp -
+            *(unsigned char *volatile *)&cur); /* B20R94: volatile cur read at len calc, twin 0x48b3a0 R83 form (orig mov ebx,[esp+0x24] cur slot reload at 0x48b680 on pp-loop exit, then sub eax,ebx at 0x48b684; plain cur here can stay register-resident through the pp loop and miss the slot reload, while the R88/R93 volatile cur read covers only the delta3 compare at 0x48b63b. Confirm: cur slot reload before the pp sub, size toward orig 425, frame 0x10; refute: inert (reload already emitted under negDelta clobber pressure) or reload hoisted onto the pp==end guard path that orig skips via jz 0x48b684, overshooting. Same values/order, mangling unchanged) */
         dist[count - 2] = len;
         if (len == lenLimitReg) { /* B20R59: cmp eax,edx */
             /* R84: son store via field copies in orig load order (asm mov edx,[esi+0x14] / mov eax,[esi+0x28] / mov ecx,[esp+0x18] matchPos / mov [eax+edx*4],ecx at 0x48b68e-0x48b698; direct p->m_28[p->m_14] form can fold to a single indexed store with different reg seats -- field-copy form proven at both calls, untried at this store). */

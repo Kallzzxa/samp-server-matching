@@ -3584,7 +3584,7 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x,
     elem->m_1000.m_1f = (unsigned short)-1;
     m_0[idx] = 1; // B20R11: implicit this
     } /* B20R91: end of block-scoped calloc/elem section, see above */
-    register CPool00463E20 *pool = g_net00463E20->m_8; /* R77: register pool born at its orig load point (asm evidence: orig push EBX,EBP / mov EBP,ECX this / xor EBX i, later push ESI,EDI, pool=EDI from mov EDI,[ECX+8] held across the whole player loop, player=ESI, j=EBP reusing dead this, i=EBX, highest in los slot, no frame; obj 365 vs 346 prefix push ECX frame spill with plain pool through R76. Every prior dose worked scan i/self, highest slot, or register j R76; the pool claimant itself was never register-hinted. Register pool should claim EDI (dst dead by then), letting player take ESI and j EBP without a spill frame, seating i=EBX/this=EBP in the scan. Confirm: prefix push EBX/push EBP, no push ECX, size toward 346; refute: prefix still push ECX or pool colors EBX/EBP) */
+    CPool00463E20 *pool = g_net00463E20->m_8; /* B20R94: plain pool, register hint dropped (orig 346 pool=EDI mov EDI,[ECX+8] after elem stores, held across Method004840F0/Method00483C90 calls so allocator must seat it callee-saved unaided, i=EBX/this=EBP/j=EBP/player=ESI, no frame; obj 365 push-ECX spill, register pool R77 kept through R85-R93 claimant cleanup plain dst/name/src/used/j/player + macro highest + block-scoped elem section + do-while scan, now one of only two register claimants beside i, plain pool in this cleaned context never tried. Confirm: push EBX/push EBP, no push ECX, pool=EDI, size toward 346; refute: pool slot-reloaded or prefix unchanged) */ /* R77: register pool born at its orig load point (asm evidence: orig push EBX,EBP / mov EBP,ECX this / xor EBX i, later push ESI,EDI, pool=EDI from mov EDI,[ECX+8] held across the whole player loop, player=ESI, j=EBP reusing dead this, i=EBX, highest in los slot, no frame; obj 365 vs 346 prefix push ECX frame spill with plain pool through R76. Every prior dose worked scan i/self, highest slot, or register j R76; the pool claimant itself was never register-hinted. Register pool should claim EDI (dst dead by then), letting player take ESI and j EBP without a spill frame, seating i=EBX/this=EBP in the scan. Confirm: prefix push EBX/push EBP, no push ECX, size toward 346; refute: prefix still push ECX or pool colors EBX/EBP) */
     if (pool) {
         // B18R10: int j, ushort cast only for bound
         // (orig j=EBP inc/cmp highest, cmp bp,0x3e8;
@@ -3895,14 +3895,15 @@ body004646A0:
     // checks (orig EAX=m_1f40[id] after the m_fa0
     // test; init-at-decl obj +3).
     s.m_0 = idCopy; /* B20R92: s.m_0 store before e load, idCopy live-range ends before e born (orig 311 mov CX,[ESP+0x14c], cmp 0x3e8, movzx ESI,CX, occupied test, e load, s.m_0 store; obj 314, statement order never swapped through R75-R91. Independent store/load, scheduler free to emit orig order. Confirm single CX load, e load before store emitted, frame 0x134, size toward 311; refute store emitted first or size stays 314) */
-    s.m_2 = m_1f40[idx]->m_1; /* B20R93: direct index copies, e temp eliminated, see decl note above */
-    s.m_6 = m_1f40[idx]->m_5;
-    s.m_a = m_1f40[idx]->m_bc;
-    s.m_e = m_1f40[idx]->m_c0;
-    s.m_12 = m_1f40[idx]->m_c4;
-    s.m_16 = m_1f40[idx]->m_b8;
-    s.m_1a = m_1f40[idx]->m_b0;
-    s.m_1e = m_1f40[idx]->m_d4;
+    CElem004646A0 *const e = m_1f40[idx]; /* B20R94: block-local const e born at orig load point (orig 311 single mov EAX,[EDI+ESI*4+0x1f40], s.m_0 CX store, then all field loads off bare EAX [EAX+1]/[EAX+5]/[EAX+0xbc].../[EAX+0xd4] DL, push EBX interleaved at m_b0 load, frame 0x134 s ESP+8/bs ESP+0x28; pre-R93 e was function-scope declared before bs/s, a claimant during frame layout, and R93 direct-index form removes the named base entirely. A const e declared inside the body block after s.m_0, dying at m_d4, should CSE into volatile EAX with no frame-layout claimant and no callee-saved claim beside this=EDI/idx=ESI/toCopy=EBX. Confirm: single EAX m_1f40 load feeding all copies, push EBX mid-body, frame/offsets unchanged, size toward 311; refute: e seats callee-saved/extra push, m_1f40 reloaded, or s/bs offsets shift) */
+    s.m_2 = e->m_1;
+    s.m_6 = e->m_5;
+    s.m_a = e->m_bc;
+    s.m_e = e->m_c0;
+    s.m_12 = e->m_c4;
+    s.m_16 = e->m_b8;
+    s.m_1a = e->m_b0;
+    s.m_1e = e->m_d4;
     // B18R10: to param direct (orig EBX=to loaded
     // after Write2 from param slot, push ebx late;
     // toCopy local obj +5).
@@ -4245,7 +4246,7 @@ void CUnk00465560::Wrap(float dt)
                head, obj 340->341; refute: still cmp-mem. */
             register int usedFlag = *(volatile int *)&flag[-2002000]; /* R80 */ /* R78: register usedFlag copy (asm evidence: orig second loop mov EAX,[ESI-0x7a3140]/test EAX,EAX/jnz = 8B vs cmp-mem [ESI+disp32],0 = 7B, the standing -1; R77 plain named copy did not flip, compiler elided the copy back to cmp-mem. Register claimant forces the load to materialise in a register -- EAX is the only free seat, flag=ESI/j=EDI/n=EBX already claimed, usedFlag dies at the test so no slot. Confirm: load+test EAX at loop head, obj 341; refute: still cmp-mem or a callee-saved seat is stolen) */
             if (!usedFlag) if (flag[0]) { /* R80 */ /* R79: indexed used-array access, see rationale */
-                int dtBits2 = *(volatile int *)&dt; /* B20R76: plain second dtBits restored, register moved to inner site above (R75 register here obj 339 vs 341) */ /* R75W58: register dtBits2 (asm evidence: orig mov EAX,[ESP+0x20]/push EAX load-then-push 5B in second loop; plain temp R57 folded to push-mem 4B, obj 340 vs orig 341. Register hint forces the load into EAX before the push) */ /* B20R57: dt temp in second loop too (asm evidence: orig mov EAX,[ESP+0x20] before mov ECX,[ESI+0x1f40] obj load, then push EAX 5B; obj 340 vs 341 after R55 inner-loop temp was inert, so inner site already load-push and second site push-mem 4B is the missing byte. Live temp across this-load forces load-then-push) */
+                const int dtBits2 = *(volatile int *)&dt; /* B20R94: const dtBits2 claimant (orig 0x465670 mov EAX,[ESP+0x20] dt / mov ECX,[ESI+0x1f40] obj / push EAX load-then-push 5B; plain dtBits2 R57/R76 can fold to push-mem 4B, register dtBits2 R75 overshot claimant priority obj 339 vs orig 341. Const is the untried weaker claimant at this site: should materialise the EAX load ahead of the ECX obj load without stealing flag=ESI/j=EDI/n=EBX or a frame slot. Confirm: mov EAX,dt slot before mov ECX,obj, push EAX, size toward 341; refute: push-mem stays/inert or seat/frame shift) */ /* B20R76: plain second dtBits restored, register moved to inner site above (R75 register here obj 339 vs 341) */ /* R75W58: register dtBits2 (asm evidence: orig mov EAX,[ESP+0x20]/push EAX load-then-push 5B in second loop; plain temp R57 folded to push-mem 4B, obj 340 vs orig 341. Register hint forces the load into EAX before the push) */ /* B20R57: dt temp in second loop too (asm evidence: orig mov EAX,[ESP+0x20] before mov ECX,[ESI+0x1f40] obj load, then push EAX 5B; obj 340 vs 341 after R55 inner-loop temp was inert, so inner site already load-push and second site push-mem 4B is the missing byte. Live temp across this-load forces load-then-push) */
                 register CObj00465560 *obj2 = (CObj00465560 *)flag[2000]; /* R86: register obj2 claimant, dtBits2 stays plain (orig mov EAX,[ESP+0x20] dt / mov ECX,[ESI+0x1f40] obj this-load / push EAX / call -- two distinct materialised loads, dt in EAX and this in ECX, flag=ESI/j=EDI/n=EBX already claimed; plain obj2 R85 can still fold the this-load into the call setup, and register dtBits2 R75 cost a byte, so the claimant belongs on obj2, which dies at the call and should take ECX) R85W56: named obj2 local after dtBits2, call via obj2, mirroring R84 inner-loop obj (orig mov EAX,[ESP+0x20] dt / mov ECX,[ESI+0x1f40] obj this-load / push EAX / call; inline cast in the if-condition lets scheduler fold/reorder the this-load against the dt push at this second site, which R84 only fixed at the inner site) */
                 if (obj2->Method0049DCC0(dtBits2) & 1) {
                     register CSub00465560 *sub = g_net00465560->m_4; /* B20R91: register m_4 copy at second-loop site, mirroring B20R90 inner site (orig 341B: mov ECX,[0x4fc438] at 0x465684, mov ECX,[ECX+4], push EDI, call 0x46b930 -- m_4 this-load materialised in ECX BEFORE the arg push; the direct chained call lets the scheduler emit push EDI first and the ECX load after, same size but different byte order. Inner m_4 site dosed B20R90, m_0 sites B20R88/B20R89, this second-loop m_4 site never dosed. Named register copy as its own statement forces load-then-push; it dies at the call, flag=ESI/j=EDI/n=EBX unchanged, frame-neutral. Confirm: ECX m_4 load precedes push EDI and obj reaches 341/matches; refute: push still emitted first, or a seat/frame shift) */
@@ -4464,7 +4465,8 @@ int CUnk004661C0::Wrap(unsigned short id, char *name, char *pass,
         }
         strcpy(row2 + 0x1dc9c, serial); /* B20R76: serial strcpy via row2 EH-slot base, see above */
     }
-    m_25d84[idx]->Method00465BF0(*(int *)&id); // B19R8: id dword param slot push
+    register int idArg = *(int *)&id; /* B20R94: register id-dword copy at Method00465BF0 site (orig 0x46632a mov EDX,[ESP+0x144] id dword / mov ECX,[EBP+ESI*4+0x25d84] this / push EDX load-then-push; inline *(int*)&id arg since B19R8 can fold to push-mem and/or load ECX first, a -1/byte-order candidate vs orig 898B, named copy never tried at this site. Claimant dies at the call, EDX is the only free caller-saved seat beside ECX=this, zero=EBX/idx=ESI/one=EDI/this=EBP unchanged, frame 0x124. Confirm: mov EDX,id slot before ECX this-load, push EDX, size toward 898; refute: push-mem/order unchanged or seat/frame shift) */
+    m_25d84[idx]->Method00465BF0(idArg); // B19R8: id dword param slot push
     one = 1;
     m_24de4[idx] = one;
     m_1394[idx] = zero;
@@ -4680,7 +4682,10 @@ int CUnk00466550::Wrap(unsigned short id, unsigned char reason)
     register CObjPool00466550 *pool = g_net00466550->m_14; /* B20R89: register pool claimant (orig 478B: mov EAX,[g_net]/mov EBP,[EAX+0x14]/cmp EBP,EBX/jz, loop mov ECX,EBP/call 0x4656c0, pop EBP only after the m_2de6c cmp -- pool is the last link of the r/p/idd/pool EBP chain, no pool frame slot; plain pool since B20R31, register hints dosed on r R83/i R85/idx R87/idd R88 but never pool, plain local can slot/reload ECX per iteration. Frame-neutral. Confirm: mov EBP,[EAX+0x14] once, cmp EBP,EBX, mov ECX,EBP in loop; refute: pool slot/reload or i loses EBX) */
     if (pool) {
         for (register int i = 0; i < 2000; i++) /* R85W57: register loop counter (orig EBX zero seat reused as counter: push EBX/mov ECX,[id param]/push ECX/mov ECX,EBP pool/call/inc EBX/cmp EBX,0x7d0/jl, xor EBX,EBX after loop restores zero; plain for-int i can take a frame slot with inc/cmp-memory loop form, obj 507 vs 478) */
-            pool->Method004656C0(*(int *)&id, i);
+        {
+            register int idl = *(int *)&id; /* B20R94: loop-local id copy (orig 0x466673 mov ECX,[id param]/push EBX i/push ECX/mov ECX,EBP pool/call -- id dword loaded into ECX BEFORE both arg pushes, every iteration; direct *(int*)&id arg lets VC emit push EBX/push dword [id], 1B shorter, matching standing obj 477 vs orig 478. Named copy as its own statement forces the ECX load ahead of the pushes; all callee-saved seats taken (EBX i, ESI idx, EDI this, EBP pool) so it cannot steal a seat or grow the frame, dies at the call. Register hints R83-R93 went to r/i/idx/idd/pool/p/sub/sub2/net, never this loop reload. Confirm: mov ECX,[id] before push EBX, size 478; refute: copy folded to push-mem or frame/seat shift) */
+            pool->Method004656C0(idl, i);
+        }
     }
     if (!m_2de6c[idx]) {
         Helper00491FA0_00466550(g_sz004BB2E8_00466550,

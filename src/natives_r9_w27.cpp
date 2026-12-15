@@ -194,9 +194,9 @@ int Func00474B40(void *amx, int *params)
        Semantics identical. */
     union {
         struct {
-            float dist;
-            float rot[3];
-            float pos[3];
+            int dist; /* B20R94: int frame members, matched-twin 0x474c20 form (R88 made the copies int dword casts but the aggregate stayed float-typed; member type class never varied). Orig copies are pure GP dword moves through edx interleaved with push ebp/esi/edi, dist push edx + frame store, no x87 anywhere; twin's L is int rot/offset. A float-typed aggregate may keep the frame slots in an FP claimant/scheduling class despite the cast copies. Assignments, id/dist overlay, void* pos/rot args and *(float*)&p[8] dist arg unchanged, bit-exact. Confirm: 221 with GP copies and pushes interleaved amid rot stores; refute: inert or size moves. */
+            int rot[3];
+            int pos[3];
         } L;
         int id;
     };

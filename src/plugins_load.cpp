@@ -703,10 +703,25 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear,
                size stays 360. Refute: seats unchanged or
                size moves. Same call/store/order. */
+            /* B20R94: both volatile pointer aliases born
+               before the AmxLoad resolution (exact 360;
+               Amx reload seats orig edx/eax at
+               0x46a69e/0x46a6ab vs obj eax/ecx through
+               R93 per-call pointer aliases). R82
+               pre-declared capture locals, which fold;
+               a pointer alias is a real named value, so
+               phAmxUnloadModule live across the AmxLoad
+               call edi is a second allocator claimant
+               during the first reload, reseating it
+               toward edx and letting AmxUnload fall to
+               eax as orig. Confirm: 4 diff bytes
+               +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays
+               360. Refute: seats unchanged or an address
+               materialises (size moves). Same calls. */
+            HMODULE volatile *phAmxUnloadModule = &pPluginData->hModule;
             *(AmxLoad_t volatile *)&pPluginData->AmxLoad =
                 (AmxLoad_t)(void *)GetProcAddress(
                     *phAmxLoadModule, "AmxLoad");
-            HMODULE volatile *phAmxUnloadModule = &pPluginData->hModule;
             *(AmxUnload_t volatile *)&pPluginData->AmxUnload =
                 (AmxUnload_t)GetProcAddress(*phAmxUnloadModule, "AmxUnload");
         } else {

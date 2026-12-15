@@ -1834,7 +1834,32 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         }
 
         // rep matches, and rep + literal + rep
-        newLen = 2;
+        /* B20R94: phase-2 newLen shadows the function-scope
+           flag (obj 4552 vs orig 4548, +4; guard shapes
+           R87-R93 all land 4552, frame still sub 0x64 vs
+           orig 0x6c). Orig homes the 0/1 flag and the
+           rep/main-match value in DIFFERENT slots: flag
+           stored [esp+0x30] (0x48cfe5/0x48d087, =0 at
+           0x48cee3 with push pending) and tested
+           0x48d0c3; phase-2 value stored [esp+0x40]=2 at
+           0x48d201, =repLen+1 at 0x48d321, reloaded for
+           the lenMain test 0x48d55c and len init
+           0x48d5fd. Live ranges are disjoint (flag dead
+           after the !newLen test), so one function-scope
+           claimant (B20R2 hoist, inert) lets VC coalesce
+           both phases into one slot, two frame slots
+           short of orig. A shadowing declaration here
+           gives phase 2 its own claimant/slot toward
+           0x6c and reseats the rep-loop slot packing
+           (orig reuses flag slot 0x30 for repData,
+           0x48d221). All later mentions (repLen+1 store,
+           volatile lenMain/len-init reads) bind to the
+           shadow automatically; semantics identical.
+           Confirm: frame grows 0x64->0x68 and size moves
+           toward 4548. Refute: inert at 4552 (VC coalesces
+           the shadow back) or size grows with frame --
+           then the two-slot gap is other locals. */
+        unsigned int newLen = 2;
         for (i = 0; i < kNumReps; i++) {
             unsigned char *repData = data - reps[i] - 1;
             unsigned int repLen;

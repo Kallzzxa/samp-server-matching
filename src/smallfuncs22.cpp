@@ -1503,6 +1503,8 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
 #pragma optimize("a", on)
 /* B20R91 0x00487730: assume-no-aliasing-across-calls added for this Wrap only (orig loads z/x/y into ECX/EDX/EAX at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, x/y dest-grouped after, call 484290 only after m_3022/m_2cf9; obj exact 166 but load/push scheduling still rotated on optimize-s B20R89 plus no-alias B20R90, optimize-x R84 inert). The across-call aliasing model is untried here: x/y values loaded before the sequenced dummy call and stored after it are freed from assumed clobbering by that call, so their loads should seat x=edx/y=eax beside z=ecx with push 0 between pairs instead of rotating around the call node. Restored by existing optimize("",on) after Wrap. Confirm: 166 with orig load order/colors and push between pairs; refute: rotation persists or size changes. */
 #pragma optimize("w", on)
+/* B20R94 0x00487730: global optimization g added this Wrap only (orig loads z/x/y ECX/EDX/EAX 0x487779-8b, z pair, push0/mov ecx,esi between pairs, dest-grouped x/y, call 484290; obj exact 166 scheduling rotated on s R89/a R90/w R91/comma R93, x R84 inert, g never here though added neighbour 483aa0 R91). Global alloc/CSE may seat z short-lived ecx, x/y edx/eax orig order. Restored by existing optimize("",on). Confirm 166 orig order; refute rotation/size change. */
+#pragma optimize("g", on)
 void CUnk00487730::Wrap()
 {
     if (m_301b) {
@@ -2381,10 +2383,11 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
        stack arg its xor/mov16 load occupies ecx and must
        push before mov ecx,this seats, id push after the
        register claimants. Dummy=id/uid, unused inline. */
+    /* B20R94 0x00483aa0: fastcall helper stack args swapped (pid,id) both sites (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx and movzx eax,pid/push eax/mov ecx,ebx/push edi; obj pushes id/uid ahead mov ecx,this exact 224). (id,pid) order since B20R87 never swapped on fastcall this+dummy form; right-to-left (pid,id) creates id claimant before pid load, pid load/push may seat ahead mov ecx,this, inlined body keeps real layout. Confirm 224 push/mov/push; refute unchanged. */
     struct Notify1_00483AA0 {
         static __forceinline void __fastcall Call(
-            CPool00483AA0 *pool, int dummy, int id,
-            unsigned short pid)
+            CPool00483AA0 *pool, int dummy,
+            unsigned short pid, int id)
         {
             pool->Method00467860U(id, pid);
         }
@@ -2392,7 +2395,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
     struct Notify2_00483AA0 {
         static __forceinline int __fastcall Call(
             CSub00483AA0A *sub, int dummy,
-            unsigned short id, unsigned short pid)
+            unsigned short pid, unsigned short id)
         {
             return sub->Method0046ECA0U(id, pid);
         }
@@ -2562,7 +2565,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
            so mov ecx,ebp is a plain copy that should seat between the
            barrier-pinned pid push and push ebx. Local callee was only
            tried pre-barrier; same callee/args. */
-        Notify1_00483AA0::Call(pool, 0, id, m_2d53); /* B20R92: constant-zero fastcall dummy at both notify sites (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx and movzx eax,pid/push eax/mov ecx,ebx/push edi, no edx setup either site; obj pushes id/uid ahead of mov ecx,this, exact 224). Dummy value id/uid since B20R87 never varied: dead edx claimant tied to ebx/edi in call-arg evaluation may pin push ebx/edi ahead of mov ecx,this. Constant dummy removes edx node, freeing scheduler to seat push pid ahead of mov ecx,this with push id/uid after. Confirm: 224 push/mov/push both sites; refute: push order unchanged or size changes. */ /* B20R88: plain field pid on this+dummy fastcall base, volatile-ref getter dropped (orig xor ecx/mov cx,[esi+0x2d53]/push ecx/mov ecx,ebp/push ebx; field pid only tried pre-fastcall R78, volatile getter B20R72/B20R73 was for plain-call bases and R87 still pushes ebx ahead of mov ecx) */
+        Notify1_00483AA0::Call(pool, 0, m_2d53, id); /* B20R94: (pid,id) stack order, see helper above */ /* B20R92: constant-zero fastcall dummy at both notify sites (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx and movzx eax,pid/push eax/mov ecx,ebx/push edi, no edx setup either site; obj pushes id/uid ahead of mov ecx,this, exact 224). Dummy value id/uid since B20R87 never varied: dead edx claimant tied to ebx/edi in call-arg evaluation may pin push ebx/edi ahead of mov ecx,this. Constant dummy removes edx node, freeing scheduler to seat push pid ahead of mov ecx,this with push id/uid after. Confirm: 224 push/mov/push both sites; refute: push order unchanged or size changes. */ /* B20R88: plain field pid on this+dummy fastcall base, volatile-ref getter dropped (orig xor ecx/mov cx,[esi+0x2d53]/push ecx/mov ecx,ebp/push ebx; field pid only tried pre-fastcall R78, volatile getter B20R72/B20R73 was for plain-call bases and R87 still pushes ebx ahead of mov ecx) */
     }
     m_53d[uid]++;
     m_2cc9++;
@@ -2689,7 +2692,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
                subA is already the ebx home; no g->m_0 load node in the
                callee expression, so mov ecx,ebx should seat between the
                pid and uid pushes. Same callee/args. */
-            Notify2_00483AA0::Call(subA, 0, (unsigned short)uid, m_2d53); /* B20R92: constant-zero dummy, as site 1 (orig movzx eax,pid/push eax/mov ecx,ebx/push edi, no edx setup) */ /* B20R88: plain field pid, as site 1 (orig movzx eax,[esi+0x2d53]/push eax/mov ecx,ebx/push edi) */
+            Notify2_00483AA0::Call(subA, 0, m_2d53, (unsigned short)uid); /* B20R94: (pid,id) stack order, see helper above */ /* B20R92: constant-zero dummy, as site 1 (orig movzx eax,pid/push eax/mov ecx,ebx/push edi, no edx setup) */ /* B20R88: plain field pid, as site 1 (orig movzx eax,[esi+0x2d53]/push eax/mov ecx,ebx/push edi) */
         }
     }
 }
@@ -4322,7 +4325,7 @@ struct CUnk00487E90 {
 /* B20R50: __forceinline restored (plain __inline B20R49 stopped inlining: obj 98 vs orig 208, Wrap is scan+call only; orig has the whole tail body inline with ebp/edi pushed after the scan). */
 /* B20R91 0x00487e90: same s, a, w optimize letters also scoped over the AddAt helper definition, restored right after it (orig push ebx, push esi only, push ebp and push edi at +0x36 past scan and the 1024 return, movzx ebp,si after calloc, s and buf in edi; obj 209 vs 208, ebp at +0x1, optimize s R87, a R88, assume R89 and w R90 all scoped over Wrap only and inert). The ebp idx and edi buf claimants are born in this helper body, whose definition sits outside every pragma tried so far; if VC7.1 keeps per-function optimize attributes on the inlined body, scoping the letters here should shrink-wrap both pushes past the -1 return. Sole caller Wrap below, TU mates restored. Confirm 208 with ebp and edi only after the 1024 test; refute inert at 209. */
 /* B20R92 0x00487e90: global optimization added to letters scoped over AddAt helper definition (orig push ebx,esi only, push ebp/edi past scan and 1024 return, movzx ebp,si after calloc, s/buf edi; obj 209 vs 208, ebp at entry, optimize x/s/a/assume/w over Wrap and saw over helper inert). g letter never tried either scope: global register allocation over helper body where ebp idx and edi s/buf claimants born should treat scan id as sole entry callee-saved home esi and shrink-wrap ebp/edi pushes past -1 return. Restored by existing optimize restore after helper. Confirm: 208 push ebp/edi only after 1024 test; refute: inert 209. */
-#pragma optimize("sawg", on)
+#pragma optimize("tawg", on) /* B20R94 0x00487e90: speed-favour t replaces size s in helper pragma sawg->tawg (orig push ebx,esi only, push ebp,edi +0x36 past scan/1024 return; obj 209 vs 208 ebp +0x1, x/s/a/w Wrap, saw R91/sawg R92 helper, temps R93 inert, t never scoped). Shrink-wrap ebp/edi past early return is size/speed cost decision, orig /O2 speed; t over helper where claimants born may sink pushes. Confirm 208 ebp,edi after test; refute inert 209. */
 __forceinline void
 CUnk00487E90::AddAt00487E90(
     /* B20R74: plain s parameter (orig push ebx/esi

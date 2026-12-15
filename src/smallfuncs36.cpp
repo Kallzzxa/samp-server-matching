@@ -1618,6 +1618,7 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    unchanged. Confirm: obj back to 452; refute: still
    456, meaning the +4 came from elsewhere in the TU. */
 #pragma optimize("x", off)
+#pragma optimize("a", on) /* B20R94: assume-no-aliasing scoped to Func004A974D (orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and dword [ebp-0x48],0, 452B; obj rotates edi/esi homing loads ahead of ebx claim at +0xd through const params R90-R93). a-off (B18R14, = default) was inert, a-on never compiled for this function: with no-aliasing the result=est copy-init and its [ebp-0x20] store carry no aliasing obligation against the pCatch/pExcept param slots, so mov ebx,ecx should schedule first, mirroring orig claimant order ebx/edi/esi/flag. Existing optimize("a",on) restore after the function keeps TU state; EH/slots/mangling unchanged. Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation or any size/slot change. */
 /* B20R51: drop __declspec(noinline) (R50 y-off inert, same
    +0xd rotation: obj mov edi,[ebp+0xc] / mov esi,[ebp+8]
    ahead of orig mov ebx,ecx / mov edi,[ebp+0xc] /
