@@ -636,7 +636,45 @@ int Func0047EDF0(register void * const amx, register int * const params) /* B20R
                    in the prologue gap instead of sinking the
                    g load past the SEH pushes. Same receiver/
                    args/order. */
-                bs.Method0044DF40((unsigned int)objectid);
+                /* B20R100: Write16 via const-reference
+                   uint temporary binding (twin FAC0 R91 /
+                   F9D0 R90 const-ref doses, never EDF0:
+                   every EDF0 Write16 form R46-R99 passed
+                   by value -- wrapper/helper/member
+                   ushort/uint overload R78 current).
+                   Orig 292B: push 1/push 0x10/lea
+                   eax,[esp+0x10] temp/push eax/lea
+                   ecx,[esp+0x18] bs/SEH=0/mov
+                   [esp+0x14],edi FULL dword store of di
+                   objectid (upper zero from movzx
+                   edi,si) at 0x47ee92-0x47eeaa, then
+                   Send push esi/mov ecx,[g]. Const-ref
+                   binding of the uint rvalue forces that
+                   dword temporary materialised from edi
+                   before the lea eax address claim,
+                   unlike the by-value param home whose
+                   address lea can claim first and reseed
+                   entry colouring sinking mov ecx,[g]
+                   past the SEH pushes. Local struct
+                   keeps dose in-function, no TU-shared
+                   overload/mangling change, same 16
+                   bits/order. Confirm: 8b542408
+                   8b0d38c44f00 before 6aff, lea eax,temp
+                   + mov [temp],edi dword store, size
+                   292; refute: inert, ecx=[g] still sunk
+                   past SEH pushes, or word store/size
+                   moves. */
+                struct W16Ref100 {
+                    static __forceinline void Write(
+                        CBitW59 *bs,
+                        const unsigned int &v)
+                    {
+                        bs->Method0044DF40((char *)&v,
+                                           16, 1);
+                    }
+                };
+                W16Ref100::Write(&bs,
+                                 (unsigned int)objectid);
                 net->Send00493C10(g_sz004BE95C, &bs,
                                   playerid, 2);
                 return 1;
@@ -863,7 +901,7 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
     if (*(unsigned short *)&params[2] >= 1000) {
         return 0;
     }
-    register void * const playerSlot = pool->m_25d84[*(unsigned short *)&params[2]]; /* B20R97: named const register player slot temp (obj toward orig 481; direct player slot R96, direct object slot R95, register amx, explicit bound check, register-const net/objPool/pool tried, slot value never a named local here). Orig mov ax,[esi+8]/cmp ax,0x3e8/mov ecx,[edx+8] pool/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je fail 0x47f82c-49, slot value eax dying at test while net edx, objPool ecx, params esi live. Inline slot test is a memory claimant VC7.1 can fold to memory compare rotating net/objPool seating; named write-once register temp is the eax claimant orig shows, reseeding entry aiming mov edx,[g] 0x47f7e6 before SEH pushes. Same slot/check/order, frame/EH unchanged. Confirm: 8b1538c44f00 before 6aff, eax slot test, size 481; refute: memory compare or seat swap persists. */
+    register CPlayerW59 * const playerSlot = pool->m_25d84[*(unsigned short *)&params[2]]; /* B20R100: typed playerSlot, void* conversion dropped (twin of R99 typed objectSlot, never applied to player slot: void* since R97 named slot). Orig mov ax,[esi+8]/cmp ax,0x3e8/mov ecx,[edx+8] pool/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je fail 0x47f82c-0x47f849, symmetric with object slot mov eax,[ecx+eax*4+0xf46280]/test eax/je, net edx=[g] before SEH pushes 0x47f7e6, objPool ecx, params esi. The void* conversion is an extra claimant form the typed objectSlot twin removed; typed write-once eax slot reseeds entry colouring aiming mov edx,[g] before 6aff. Same slot/check/order/frame/EH, size 481. Confirm: 8b1538c44f00 before 6aff, eax slot test, size 481; refute: inert or net/objPool seat swap persists. */ /* B20R97: named const register player slot temp (obj toward orig 481; direct player slot R96, direct object slot R95, register amx, explicit bound check, register-const net/objPool/pool tried, slot value never a named local here). Orig mov ax,[esi+8]/cmp ax,0x3e8/mov ecx,[edx+8] pool/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je fail 0x47f82c-49, slot value eax dying at test while net edx, objPool ecx, params esi live. Inline slot test is a memory claimant VC7.1 can fold to memory compare rotating net/objPool seating; named write-once register temp is the eax claimant orig shows, reseeding entry aiming mov edx,[g] 0x47f7e6 before SEH pushes. Same slot/check/order, frame/EH unchanged. Confirm: 8b1538c44f00 before 6aff, eax slot test, size 481; refute: memory compare or seat swap persists. */
     if (!playerSlot) { /* B20R96: player slot indexed directly, GetPlayer getter dropped now that R90 explicit bound check guards the index (twin of R95 direct object slot; player getter kept in every prior form, its bound re-check CSEd). Orig mov ax,[esi+8]/cmp ax,0x3e8/mov ecx,[edx+8] pool/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je fail 0x47f82c-0x47f849 -- direct slot load, no getter claimant. Removing inline getter param home reseeds entry aiming mov edx,[g] 0x47f7e6 before SEH pushes, ecx=[edx+0x14] objPool. Frame/EH unchanged. Confirm: 8b1538c44f00 before 6aff, single 66 3d e8 03, size 481; refute: net/objPool seat swap persists or size moves. Same slot/checks/return. */
         return 0;
     }
@@ -1300,7 +1338,7 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
 // 0x0047f9d0 (SetPlayerWantedLevel): player object slot
 // directly (no connected/pool check), level byte stored
 // at m_301f and written as 8 bits.
-int Func0047F9D0(void *amx, register int * const params)
+int Func0047F9D0(register void *amx, register int * const params) /* B20R100: register hint on unused amx formal (twin EDF0 R98/F7E0 R93 register-amx, never F9D0: amx plain in every prior form, register/const claimants tried on params/pool/player/level only; register-only so PAX mangling preserved, const amx would mangle QAX and break ?Func0047F9D0@@YAHPAXQAH@Z). Orig 230B: SEH pushes first, a1 eax,[g] 0x47f9de interleaved before fs:0 store, ecx=[eax+8] pool, esi=params, ax guard, eax player test, cl store, ctor, mov al,[esi+8] Write8 lea ecx,temp -- dl/eax Write8 seating through R99 const pool. Extra write-once formal claimant reseeds entry colouring aiming al/ecx Write8 seating. Top-level register unmangled, same values/checks/order. Confirm: symbol ?Func0047F9D0@@YAHPAXQAH@Z, 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410, size 230; refute: inert, dl/eax seating persists, or params/pool seat swap. */
 {
     /* B20R86: const-qualified register params. Asm
        esi=params retained unmodified, [esi+4]/[esi+8]
@@ -2289,14 +2327,35 @@ valid:
            Confirm: lea eax,temp plus mov [temp],edi
            dword store, size 333; refute: size/seating
            unchanged 335 or word store appears. */
+        /* B20R100: bs by reference in both const-ref
+           write helpers, value const-ref retained
+           (twin F9D0 R93 bs-reference dose, never
+           FAC0: W16Ref91/W8Ref92 helpers took bs as
+           pointer claimant since R91/R92, obj stuck
+           335 vs orig 333). Orig Write16 push 1/push
+           0x10/lea eax,[esp+0x18] temp/push eax/lea
+           ecx,[esp+0x20] bs/SEH=0/mov [esp+0x1c],edi
+           0x47fb69-0x47fb81, Write8 push 1/push 8/lea
+           ecx,[esp+0x14] temp/push ecx/lea ecx,bs/mov
+           [temp],bl 0x47fb8a-0x47fb97 -- bs address
+           claimed last into ecx (this) at both sites,
+           temp address claimed before it (eax Write16,
+           ecx Write8). Reference bs binds the object
+           itself, so its lea is the this-load after
+           the temp lea, not an early pointer claimant
+           shifting temp seating (+2). Same bits/order/
+           frame/EH, Sends untouched. Confirm: lea
+           eax,temp + mov [temp],edi, lea ecx,temp +
+           mov [temp],bl, size 333; refute: size stays
+           335 or temp lea seating unchanged. */
         struct W16Ref91 {
             static __forceinline void Write(
-                CBitW59 *bs, const unsigned int &v)
+                CBitW59 &bs, const unsigned int &v)
             {
-                bs->Method0044DF40((char *)&v, 16, 1);
+                bs.Method0044DF40((char *)&v, 16, 1);
             }
         };
-        W16Ref91::Write(&bs, (unsigned int)playerid);
+        W16Ref91::Write(bs, (unsigned int)playerid);
         /* B20R92: Write8 via const-reference byte
            temporary binding (twin F9D0 R90; FAC0 R91
            dosed only Write16 const-ref, Write8 stayed
@@ -2317,12 +2376,12 @@ valid:
            stays 335 or temp lea seats in eax. */
         struct W8Ref92 {
             static __forceinline void Write(
-                CBitW59 *bs, const unsigned char &v)
+                CBitW59 &bs, const unsigned char &v)
             {
-                bs->Method0044DF40((char *)&v, 8, 1);
+                bs.Method0044DF40((char *)&v, 8, 1);
             }
         };
-        W8Ref92::Write(&bs, (unsigned char)style);
+        W8Ref92::Write(bs, (unsigned char)style);
         /* B20R84: second Send id via cast-of-int-cell,
            first keeps typed lvalue. Asm asymmetry:
            SendA40 loads ecx=[g] first then xor edx/

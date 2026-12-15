@@ -1224,7 +1224,27 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
     // (rep stosd ecx=0x40).  Explicit 0x100 memsets
     // below keep orig memset size.
     CBit46s bsIn(data, dataLen / 8, 0); /* B20R84: separate EH local, state 0 */
-    CBit46s bsOut = CBit46s(); /* B20R99: copy-init from temporary (relay lever 2026-12-15: declaration permutations all 720 identical, extra bsOut uses inert, align(8)-object-above-array rule unknown factor; orig bsOut esp+0x170 adjacent bsIn esp+0x58, frame sub esp,0x748 after _pad 0x188, obj 1669 vs orig 1646). Construction form may determine slot/EH-state allocation where declaration order and use count do not; copy-init via temporary is untried (separate local R84, pair/frame struct-wrap earlier). Confirm: bsOut slot moves adjacent to bsIn / funclet lea ebp-0x5f0, size toward 1646; refute: inert or extra temp dtor traffic. Same object/uses, not mangled. */
+    /* B20R100: bsOut as sole member of a small local struct
+       (relay lever 2026-12-15: struct-wraps of name/gpci/
+       auth/big failed, declaration permutations all
+       identical, copy-init-from-temporary R99 inert, extra
+       uses inert; orig bsOut esp+0x170 adjacent bsIn
+       esp+0x58, frame sub esp,0x748 after _pad 0x188, obj
+       1669 vs orig 1646). A sole-member wrapper changes
+       bsOut's allocation class from a bare align(8) local
+       to a struct member, which may seat it in the
+       align(8)-object region right after bsIn where the
+       bare local drifts after the arrays; implicit wrapper
+       ctor/dtor forward to CBit46s exactly once. Confirm:
+       bsOut slot moves to esp+0x170 adjacent bsIn /
+       funclet lea ebp-0x5f0, frame stays 0x748, size toward
+       1646; refute: inert (same slot/size) or extra wrapper
+       EH-state/dtor traffic. Same object/uses/order, not
+       mangled. */
+    struct CBsOutWrap46 {
+        CBit46s bsOut;
+    };
+    CBsOutWrap46 bsOutWrap;
     /* B20R88: name/gpci/auth as separate array locals, CFrame46s gap member dropped
        (orig bsOut esp+0x170 ends esp+0x288, s2 temp dtor lea esp+0x28c, name esp+0x2a8,
        gpci esp+0x3b0, auth esp+0x4b8, big esp+0x5c0; funclets bsIn ebp-0x708, bsOut
@@ -1875,7 +1895,7 @@ reject2: /* B20R40: orig 0x49d422 name arm */
                in the post-auth arm position R40 created. */
             volatile unsigned char reason2;
             reason2 = 2;
-            bsOut.WriteBits46((char *)&reason2, 8, 1);
+            bsOutWrap.bsOut.WriteBits46((char *)&reason2, 8, 1); /* B20R100: sole-member wrapper, see declaration */
         }
         goto rejectSend;
 reject1: /* B20R40: orig 0x49d432 */
@@ -1884,10 +1904,10 @@ reject1: /* B20R40: orig 0x49d432 */
 reject4: /* B20R40: orig 0x49d439, falls into reject WriteBits */
         small.reason = 4;
 reject:
-        bsOut.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile
+        bsOutWrap.bsOut.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile, B20R100 wrapper
     rejectSend: // B20R10F: name arm joins here (above)
         g_0051C18C_46->SendRPC46(&g_004C0170_46,
-                                 (CBit46 *)&bsOut, 1, 6, 0,
+                                 (CBit46 *)&bsOutWrap.bsOut, 1, 6, 0,
                                  small.addr, 0, 0, g_004EBDDC_46,
                                  g_004EBDE0_46, 0);
         g_0051C18C_46->CloseConnection46(small.addr);
@@ -3015,7 +3035,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                                      "rcon_password")) == 0) {
                     /* R86: no cmdOff local (orig reloads passEnd slot, add eax,2, cmp len, keeps eax live across cmdLen load for lea edx,[eax+ebp] 0x49eb35-0x49eb4c; named cmdOff claims slot/home orig lacks). */
                     if (lenCopy >= passEnd + 2) {
-                        register unsigned short cmdLen = /* B20R73: see passLen */
+                        register const unsigned short cmdLen = /* B20R100: const cmdLen, register kept (orig movzx ebp,word [ebx] 0x49eb44, ebp held across the len check lea edx,[eax+ebp] 0x49eb47, malloc lea ecx,[ebp+1] 0x49eb58, memcpy count and cmd[ebp]=0; register cmdLen since R73, const passLen R99, cmdLen constness never varied). Write-once const claimant strengthens the ebp seat shared with passLen/ptr/gameLen, mirroring R99 on the sibling length. Confirm: ebp home with no cmdLen slot store/reload, size toward 1957; refute: inert or cmdLen spills/reloads from [ebx]. Same value/order, not mangled. */ /* B20R73: see passLen */
                             *(unsigned short *)dataCopy;
                         /* B20R95: no dataCopy advance past cmdLen:
                            orig never adds 2 to ebx here -- cmdLen

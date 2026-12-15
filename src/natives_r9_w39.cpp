@@ -193,7 +193,7 @@ int Func00476E90(void *amx, int *params)
    params[3] interleave at 0x476f5b; b-d after sub
    load, je delayed past stores at 0x476f7f. */
 static __forceinline int __fastcall TrySetPreviewRotW39(
-    CSubW39 *sub, int *params)
+    register CSubW39 * const sub, int *params) /* B20R100: register const helper sub formal (obj 177 vs orig 176, g rotates edx vs orig mov ecx,[g] 0x476f10; register/const claimants tried on id R91/R92, e R94, player R90/R95, td R99 and params formal R96, sub only ever seated by __fastcall R89, never hinted). Orig sub is the write-once end of the ecx chain: mov ecx,[ecx+0x2d4b] 0x476f5e, test ecx 0x476f64, je delayed past a-d stores to 0x476f7f, m_pp base cmp [ecx+eax*4] 0x476f8f, thiscall ecx=sub 0x476faa, params edx throughout. An immutable register claimant on that final link reseeds whole-function colouring so the chain head g loads ecx and params falls to edx. Helper is static/inlined: exported symbol/mangling and semantics unchanged. Confirm: 176, mov ecx,[g] prefix, ecx chain through sub test; refute: inert 177 g edx, or size moves. */
 {
     /* B20R89: helper takes sub directly, not player
        (orig 176; R82-R88 helper took player and

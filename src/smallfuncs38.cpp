@@ -1674,7 +1674,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        uchar range, leaving edi to the long-lived data
        param. Minimal non-EH/non-frame type axis.
        Confirm: +0x24 mov edi,[data]; refute: inert). */
-    register bool onStack;
+    enum COnStack38 { OS38_OFF = 0, OS38_ON = 1 };
+    register COnStack38 onStack; /* B20R100: enum-typed onStack (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data], idx/onStack bl: 0x4520c5 xor bl,bl, 0x4520db mov bl,1, 0x452123 test bl,bl; onStack unsigned char B20R50-R84, bool R85 onward, volatile idx R97, const self R98, const diff2 R99 inert, enum typing never). A dword enum claimant may take ebx at full width ahead of the data subrange, leaving edi to data/fn while idx keeps bl. Confirm +0x24 mov edi,[data] with bl onStack ops; refute data ebx or mov ebx,1 grows obj. */
     register CRak38 *const self = this; /* B20R98: const self pointer (obj data=ebx +0x24 vs orig data/fn=edi, self/buf=esi; register self R88..volatile idx R97 all kept data ebx, self never const, write-once). Confirm mov edi,[data]; refute data ebx/slot. */ /* B20R88: register self claimant for this/esi chain (orig mov esi,ecx at bs ctor, rpc.m_e store esi, add esi,0x80c for both m_80c calls, buf reuses esi; claimants tried idx/onStack/buf/fn/data-param/lenCopy B20R43-R87, this itself never named -- explicit register self declared after idx/onStack should claim esi in allocator order, leaving ebx to idx/onStack bl and edi to long-lived data/fn. Minimal non-EH, no frame/signature change. Confirm +0x24 mov edi,[data], self/buf esi; refute data stays ebx or self takes ebx/slot) */
     register char *buf; /* B20R89: register buf in current shape (register buf B20R46/B20R74 and plain buf R83 all predated register data param R86, register lenCopy R87 and register self R88; data still splits into ebx at +0x24 vs orig mov edi,[data]). Orig push ebx/esi/edi, mov edi,[data], idx/onStack bl, this/self esi then buf reusing esi after the m_80c calls, fn mov edi,eax. A register buf claimant coalescing with register self on the esi chain, declared after idx/onStack/self, completes the ebx/esi claimant set ahead of the long-lived data range and should leave edi to data/fn. Minimal non-EH, no frame/signature change. Confirm: +0x24 mov edi,[data], buf/self esi; refute: data stays ebx or buf takes a slot. */ /* R83: plain buf in R81 data-param-as-fn shape (register buf B20R46/B20R74 and plain buf B20R52 all predated param reassignment, when a separate fn local split data into ebx at +0x24). Orig push ebx/esi/edi, mov edi,[data], idx/onStack bl, buf esi after this+0x80c dies, fn mov edi,eax. Dropping buf's register claim on the esi chain leaves allocator priority to idx/onStack (ebx) and the long-lived data param (edi), buf still coalescing into esi. Minimal non-EH axis. Confirm: +0x24 mov edi,[data], buf in esi; refute: data stays ebx or buf takes a slot. */
     /* B20R79: register fn in last position (R78 trio-first
@@ -1754,11 +1755,11 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        into ebx ahead of idx's birth -- one byte variable
        with the extra xor/mov/test uses should claim bl
        first and push data to edi, fn reusing edi). */
-    onStack = 0;
+    onStack = OS38_OFF;
     /* B20R50: onStack separate register byte, see above */
     if (diff2 < 0x100000) {
         buf = (char *)_alloca(diff2);
-        onStack = 1;
+        onStack = OS38_ON;
     } else {
         buf = (char *)Helper004A12F1(diff2);
     }
@@ -2038,7 +2039,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                eax,[bs.m_0] held across m_428 update
                and pushed as Send bits, bs.m_c loaded
                late between pushes). */
-            int bsbits = bs.m_0;
+            const int bsbits = bs.m_0; /* B20R100: const Huffman bsbits (obj 771 vs orig 772; const bc R98, const bytes R97, const idx2 R99 inert, bsbits plain since B20R36 never const/register; orig 0x453beb mov eax,[bs.m_0] held across m_428 update, push eax 0x453c28). Write-once const may reseat claimant priority in Huffman tail for missing byte. Confirm 772 eax bsbits held to push; refute 771/grows. */
             m_3c4.m_428 += (bsbits + 7) >> 3;
             /* B20R75: bsdata register claimant (obj 771 vs
                orig 772; orig mov edx,[bs.m_c] between the
@@ -2170,7 +2171,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                may collapse it to push [prio], the
                missing byte; a register claimant should
                restore the load+push pair). */
-            register int pr = prio;
+            register const int pr = prio; /* B20R100: const pr (obj ~705 vs orig 731; const ridx R99, f.i assign R98, register idx R97 inert, pr register plain since B20R74 never const; orig 0x455421 mov eax,[channel]/0x455424 mov ecx,[rel]/push eax/0x455428 mov eax,[prio]/push ecx/push eax). Write-once const pr may break shared arg-load merge across plugin/V12 arms. Confirm toward 731 channel/rel/prio load order; refute unchanged/spills. */
             /* B20R74: rel also claimed in a register
                local (obj 771 vs orig 772, ch/pr claimants
                inert; orig mov edx,[channel] / mov eax,[rel]
@@ -2888,7 +2889,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        store load. Body-local, no frame/EH/layout
        change. Confirm: obj 570 mov al/test al/store
        al; refute: inert 569 or fl spills). */
-    register unsigned char fl =
+    register const unsigned char fl = /* B20R100: const fl (obj 569 vs orig 570 inc eax vs inc al; const id R99, const idx R98, register-const bsbits R97 inert, fl register plain since R93 never const; orig 0x455a79 mov al,[flag]/0x455a80 test al,al/0x455a82 mov [remote+0x8ac],al). Write-once const tail claimant may reseed allocator priority back to len inc al/mov bl,al. Confirm 570 inc al; refute 569/grows. */
         *(volatile unsigned char *)&flag;
     remote->m_8ac = fl;
     if (fl) {
@@ -3459,7 +3460,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                     int, CId38, unsigned char);
             };
             /* B20R92: plain vt, register dropped (orig vtable eax across pushes, call [eax+0x30] 45634e, orig 367; register vt since R87 kept R88/R89/R91, plain untried). Claimant can only seat callee-saved vs orig eax; plain should color eax, no frame/EH change. Confirm mov eax,[esi] call [eax+0x30] toward 367; refute ebx/edi/frame grows/inert. */
-            CVt38 *vt = *(CVt38 **)self;
+            CVt38 *const vt = *(CVt38 **)self; /* B20R100: const vt pointer (orig 367, arms merge risk; const self R99, const now R98, const eq R97 inert, vt register R87-R91 then plain R92, never const; orig 0x45632a mov eax,[esi] vtable held across pushes, 0x45634e call [eax+0x30]). Write-once const may keep vt in eax and eq/else V12 sites distinct. Confirm 367 call [eax+0x30] two sites; refute inert/arms merge. */
             /* B20R91: plain id argument in fake-vtable eq
                call, explicit CId38(id) copy-temp dropped
                (orig eq arm mov edx,[id] 456323, mov
@@ -4085,7 +4086,7 @@ drain:
                    change. Confirm: obj 362, two Head
                    sites, second before Push lea, node
                    edi; refute: still 350 merged). */
-                register void *next = m_dd0.Head();
+                register void *const next = m_dd0.Head(); /* B20R100: const next (obj 350 merged vs orig 362; register size R99, const pkt R98, register-const pluginResult R97 inert, next distinct R95/register R96 never const; orig Head 0x457ce8 mov edi,eax, second Head 0x457d02 before Push lea 0x457d07, mov edi,eax 0x457d0e). Write-once const next may block coalescing with drainNode across Push, keeping two Head sites. Confirm 362 two Head; refute 350 merged. */
                 drainNode = next;
                 /* B20R88: Push via member m_de8 (orig lea
                    ebp,[esi+0xde8]/lea ebx,[esi+0xdd0] once,
@@ -4261,12 +4262,12 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
        the early in copy/memcmp and the late res memcpy
        shifts by 0x20, which may restore the missing
        pad byte in frame setup/addressing. */
-    CBig8E res;
-    CBig8E in;
+    /* B20R100: grouped declarators res/in/r below (obj 1023 vs orig 1024, 7-byte lea esp,[esp] pad at 0x4586f9 short before XOR loop 0x458700; register-const p R99, const node R98, register p R97, register i R96 inert, res/in order swapped R18 but separate declarators in every dose). One grouped declaration, same order/sizes, may reseed frame-slot assignment and restore pad byte. Confirm 1024 with pad; refute inert 1023 or slot order shifts. */
+    CBig8E res, in,
     // B19R4: r declared and zeroed at the top (orig zero
     // stores interleave with the keyObj ctor zeroing;
     // zeroing r at its later use was inert at -33).
-    CBig8E r;
+        r;
     /* B20R16: buf declaration moved below in/res/r (obj -1,
        lea-esp pad short; j/random declaration placement,
        j register/signedness/bound/operand/indexing and

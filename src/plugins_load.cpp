@@ -368,8 +368,33 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        temps, memset imm0 else stores, negative Load
        guard, duplicated Load-fail cleanup) retained. */
     if (pPluginData->Load && pPluginData->Supports) {
-        if ((int)((pPluginData->dwSupportFlags = pPluginData->Supports()) &
-                  SUPPORTS_VERSION_MASK) > 0x220) {
+        /* B20R100: named version-mask local iVersion
+           capturing the masked Supports() value for the
+           compare (exact 360; Amx reload seats orig
+           edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx).
+           Orig segment 0x46a669-0x46a678: call eax /
+           mov [esi+4],eax / and eax,0xffff / cmp
+           eax,0x220 / jle, version log reloads
+           [esi+4], flag tests test dword [esi+4],imm --
+           the masked value lives in eax through the
+           compare immediately before the Amx branch,
+           yet AmxLoad reload seats edx, not the free
+           eax obj picks, and AmxUnload then falls to
+           eax. Captures tried were Supports/Amx result
+           locals, hModule temps and plain/volatile/
+           register/const pointer aliases R72-R99, all
+           inert; a named local for the version value
+           itself was never tried. It gives the eax
+           value its own allocator identity/live range
+           ending at the compare, reseating the next
+           reload edx as orig. Log/flag member reads
+           unchanged. Confirm: 4 diff bytes +0xcf/
+           +0xd5/+0xdc/+0xe2 clear, size stays 360.
+           Refute: seats unchanged or size moves. */
+        int iVersion =
+            (int)((pPluginData->dwSupportFlags = pPluginData->Supports()) &
+                  SUPPORTS_VERSION_MASK);
+        if (iVersion > 0x220) {
             logprintf("  Unsupported version - This plugin requires version %x.",
                       pPluginData->dwSupportFlags &
                           SUPPORTS_VERSION_MASK);

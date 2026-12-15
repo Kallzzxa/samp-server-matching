@@ -363,7 +363,6 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
        unassigned here, assign aa then idd (orig load
        order) inside highest>=0 below. */
     register int idd;
-    register int aa;
     CId35 pids[2];
     /* B20R30: register highest (obj 233 vs orig 262, i
        claiming ebp; aa/idd/i claimant axes exhausted,
@@ -412,7 +411,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     
     if (m_8) {
         if ((highest = m_8->m_30d50) >= 0) { /* B20R99: assignment-in-condition highest (orig mov eax,[pool+0x30d50]/test eax/mov [highest],eax/jl, test before store; plain highest R75, claimants R85-R98 elsewhere, highest sequencing untried). Confirm test-before-store, obj toward 262; refute identical bytes. */
-            aa = a; // B20R53: orig mov ebp,[a] here
+            register const int aa = a; /* B20R100: register+const aa born at orig load point (orig 0x493d6c mov ebp,[a slot] after highest test, aa=ebp write-once pushed to V7; aa declared unassigned at top R53-R99, entry-init B20R11F, const aa never). Confirm ebp seating/pad toward 262; refute identical or aa reseats. */
             idd = *(int *)&id; // B20R53: then mov ebx,[id]
             // R7: a/id cached in locals after the highest
             // test (orig mov ebp,[a slot] / mov ebx,[id
@@ -897,7 +896,7 @@ NETGAME35(CUnk00495280)
     void Wrap(CPacket35 *packet);
 };
 
-void CUnk00495280::Wrap(CPacket35 *packet)
+void CUnk00495280::Wrap(register CPacket35 *const packet) /* B20R100: register+const packet param (obj 274=orig, lea edx buf ahead of push ebp +0x91 vs orig push ebp 0x495311 first; state/pool/player/gm claimants R72-R99 inert, packet plain in every dose). Orig 0x49529e mov edi,[packet slot], edi=packet write-once held across bs/player blocks; hinted const head claimant reseats shrink-wrapped ebp save priority ahead of buf lea. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */
 {
     /* B20R35: asm evidence: orig ebx=player, esi=this,
        edi=packet, ebp=gm pushed at player-block entry;
@@ -1509,7 +1508,7 @@ void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add 
        with plain pool / pool ref bound after bs; combine
        with pool reference bound before pid (R72 seating
        esi ahead of lo=edi/hi=bx). */
-    CPlayerPool35 &pool = *g_004FC438_35->m_8;
+    const CPlayerPool35 &pool = *g_004FC438_35->m_8; /* B20R100: const pool reference (obj 270 vs orig 273, add eax,8 folded in all copy/address/claimant forms R35-R99; pool ref bound before pid since R72, const pool never). Orig 0x4978b4 add eax,8 before edi lo/bx hi loads, 0x4978cd esi=pool after bs ctor, pool read-only for m_24de4/m_2cecc tests; const ref claimant cannot coalesce pid pair, may materialize add. Confirm obj 273 add eax,8 before pair loads; refute folds 270. */
     /* R75: asm evidence: orig mov eax,arg/add eax,8/
        edi=[eax] lo/bx=[eax+4] hi before bs ctor,
        esi=pool after ctor. Plain struct copy (R37)
@@ -2543,7 +2542,7 @@ __forceinline void DivStep0049B4C0(unsigned int (&dst)[100],
     Helper0049B1E0(carry, src[i], divisor, &dst[i], &carry);
 }
 
-int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
+int CUnk0049B4C0::Wrap(register const unsigned int divisor, unsigned int *rem) /* B20R100: register+const divisor param (obj 235 vs orig 243, edi diff folded in all quot/helper/claimant forms R35-R99; divisor plain in every dose). Orig 0x49b4c7 mov ebx,[divisor slot] write-once, ebx held across scan/loop and pushed per iteration; hinted const head claimant reseats allocator priority at loop entry, may keep this-&tmp diff in edi. Confirm obj 243 diff at loop entry, quot lea via edi; refute folds 235. */
 {
     /* B20R35: asm evidence: loop entry mov edi,edx
        (this), lea eax,[esp+0x10] (&tmp), sub edi,eax:
@@ -3043,7 +3042,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        201/202 one pad byte short after loop/scan/ch form
        axes R73-R81). Confirm: obj 202, both align pads.
        Refute: still 201. */
-    register CStr0049B5C0 *s = str; /* B20R88: str born after tmp copy, orig mov esi,[str] post-rep-movsd */
+    register CStr0049B5C0 *const s = str; /* B20R100: const on register s pointer (obj 201 vs orig 202 one pad short; bufp const R99/ch R98/b R97 inert, s register-only since R88, const s never). Orig 0x49b5d6 mov esi,[str] post-rep-movsd, esi=str write-once held across erase/divide/insert; const claimant cannot coalesce bufp/q ranges, may restore both align pads. Confirm obj 202 both pads; refute inert 201. */ /* B20R88: str born after tmp copy, orig mov esi,[str] post-rep-movsd */
     register char * const bufp = (char *)&s->m_bx; /* B20R99: const on register bufp (obj 201 vs orig 202 one pad short; reg+const b R97/ch R98 inert, bufp register-only since R86, const never). Orig edi=&buf write-once held across erase/divide/insert, pads loop-top/scan; const claimant cannot coalesce s/q ranges, may restore pads. Semantics unchanged. Confirm 202 both pads; refute inert 201. */ // R86: register home claim (orig edi=&buf held across erase/divide/insert calls, all _Myptr() evals anchored [edi]; plain bufp R9-R85 obj 201/202 one pad byte short)
     // R9: erase first/last via bufp ternaries (orig edi
     // =&buf for both _Myptr() evals, last in edx first,
@@ -3786,7 +3785,7 @@ CStr0049B860 CUnk0049B860::Method0049B860(register const int radix) /* B20R97: r
        ebx,ebx, mov [esp+8],ebx first, push ebx pos,
        obj 140; refute: inert 144 or al.m_0 load
        survives. */
-    CAlloc0049B860 al;
+    const CAlloc0049B860 al; /* B20R100: const allocator local (obj 144 vs orig 140 imm-zero rematerialised; named al R82/R96, explicit temp R95, copy-ctor z R99 inert, const al never). Orig 0x49b878 push ebx/xor ebx,ebx/push esi/mov [esp+8],ebx alloc zero first, ebx reused EH state/push ebx Assign pos 0x49b8a9/return-slot size/buf; const al zero store tied via Tidy(al.m_0) to s size/buf is a write-once claimant that may seat single zero in ebx. Confirm xor ebx first, push ebx pos, obj 140; refute inert 144. */
     CStr0049B860 s(al);
     /* R74: asm evidence: orig xor ebx,ebx once, ebx
        stored to EH state/s size/buf, push ebx as
@@ -4000,7 +3999,7 @@ struct CElemView {
 #pragma pack(pop)
 
 void CUnk0049D770::Method0049DBB0(unsigned char a1, register const char *name, /* B20R92: register name param (orig edi=name, idx=ebx/this=esi/ebp=element; claimants tried idx/this/e/self/dst/tail R73-R91, name never claimed). Definition-only, unmangled; may seat edi in orig order, perturb prologue. Confirm prefix 53 56 8b f1 8b 9e c1 00 00 00 edi=name; refute unchanged. Coordinator dose, worker 429. */
-                                  unsigned char a3, const char *a4,
+                                  unsigned char a3, register const char *a4, /* B20R100: register a4 param (obj this=ebx/idx=ebp vs orig idx=ebx/this=esi; name register R92, idx/old/dst claimants R95-R99 inert, a4 plain in every dose). Orig push ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1] idx=ebx/this=esi, ebp=element/edi=name; a4 is write-once strncpy source claimant, hint reseeds prologue seating. Confirm prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d obj 257; refute unchanged. */
                                   unsigned char a5, unsigned char a6,
                                   int a7, int a8, unsigned char a9)
 {

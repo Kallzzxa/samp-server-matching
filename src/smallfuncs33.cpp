@@ -2013,8 +2013,8 @@ __declspec(noinline) int Func0047D7A0(void *amx, /* B20R89: noinline on the nati
        saves in the prologue while the params load still
        sinks past the pool test. Confirm: +0x1c becomes
        56 8d 4c 24; refute: diff stays at +0x1c..1f. */
-    register CPool0047D7A0 * const pool =
-        g_p0047D7A0_004FC438->m_8;
+    register CPool0047D7A0 * const pool( /* B20R100: pool direct-initialized, copy-init in every prior dose (orig push ebx/push esi 0x47d7bb/bc, lea ecx,bs ctor, ebx=pool 0x47d7cb, pool jz, mov esi,params 0x47d7e1 only after jz; obj 250 exact only +0x1c..1f push esi shrink-wrapped past lea, split guards R96/R97, assume-removal R98, register-const flag R99 inert). Construction-form birth node for ebx claimant may regroup callee-saved saves ahead of lea while params load sinks past pool test. Confirm +0x1c=56 8d 4c 24 size 250; refute diff stays/reshuffle. */
+        g_p0047D7A0_004FC438->m_8);
     /* R84W11: p reference-to-pointer bound before bs above. */
     /* B20R76: flat pool && bounds && present guard on the
        current base (nested if(pool){if(...)} through R75
@@ -3159,7 +3159,7 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
        Confirm size 96 head +0x11; refute still 95 or test
        order moves. */
     if (highest >= 0) {
-    for (; i <= highest; ++i) { /* R85W39: prefix increment (postfix i++ in every loop-form dose; obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10). Orig bottom INC ESI/CMP ESI,EDI/JLE head with no old-value use; prefix form states that directly and may shift loop-head alignment onto 2-byte pad +1. Confirm 96 head +0x11; refute still 95. */
+    for (; i <= highest; i += 1) { /* B20R100: compound-assign increment, prefix ++i since R85/postfix before, +=1 never (orig mov edi,edi pad 0x48967e, head cmp si,3e8 +0x11, bottom inc esi 0x4896bb/cmp esi,edi/jle head; obj 95 vs 96 nop head +0x10, const-pointee e R99, optimize xat R98, assume R96/R97 inert). Increment expression node form may shift loop rotation/head alignment onto 2-byte pad. Confirm size 96 head +0x11 pad 8b ff; refute still 95/body moves. */ /* R85W39: prefix increment (postfix i++ in every loop-form dose; obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10). Orig bottom INC ESI/CMP ESI,EDI/JLE head with no old-value use; prefix form states that directly and may shift loop-head alignment onto 2-byte pad +1. Confirm 96 head +0x11; refute still 95. */
         // B18R6: for(;;) with bottom break test
         // (do-while R4/R5 and for R3 obj 95 vs orig
         // 96). Orig edi=highest / xor esi / test edi
@@ -3423,7 +3423,7 @@ static __forceinline void Write16U0048A230(CBit0048A230 *bs,
 // COORDINATOR mangling ?Wrap@CUnk0048A230@@QAEXHG@Z
 // -> ?Wrap@CUnk0048A230@@QAEXHH@Z.
 #pragma optimize("awx", on) /* B20R98 0x0048a230: x PPro scheduling added (obj 261 exact only self/slot esi/edi swapped; a R94 aw R95 plain/assume/register forms inert, x never scoped; interleaved saves are scheduling artifact). Confirm +0x28=57 +0x4a=56 261; refute swap persists. */ /* B20R95 0x0048a230: no-aliasing-across-calls w added a->aw (orig push edi/mov edi,ecx between cmp bx,0x3e8 and jc, push esi/lea esi,[ecx+edi+0xb7]; obj 261 exact, only self=esi/slot=edi swapped, optimize a R94 and every register/const/volatile claimant, guard, decl-order, __assume(slot) and int-w dose inert, w never scoped here). Slot lives from the lea across ctor/Method/Send to the final *slot=0 store while self feeds the lea and both m_64 reads; dropping cross-call aliasing may seat slot=esi, self=edi. Restored by existing optimize("",on) after Wrap. Confirm +0x28=57, +0x4a=56, size 261; refute swap persists. */ /* B20R94: assume-no-aliasing scoped Wrap only (size exact 261 only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc, push esi/lea esi,[ecx+edi+0xb7]; register/const/volatile claimant guard decl __assume(slot) R91 int-w R93 inert, optimize pragma never scoped here). Slot into self while m_64 read via this and &w/&bs escape, coloring tie-break on aliasing model a (not in /O2) changes; may seat slot=esi self=edi. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */
-void CUnk0048A230::Wrap(register int a1, register int model)  /* B20R40: see below */ /* R86: register a1 (model register since B20R40, a1 claimant untried; may reorder self/slot esi/edi swap) */
+void CUnk0048A230::Wrap(register const int a1, register const int model) /* B20R100: register-const params, register-only since R40/R86, const never on a1/model (orig ebx=model 0x48a24c full-width, cmp bx,3e8/push edi/mov edi,ecx 0x48a253-59/jc, push esi/lea esi,[ecx+edi+b7] 0x48a27a/7b, a1 loaded late 0x48a2de; obj 261 exact only self=esi/slot=edi swapped, unsigned idx R99, optimize awx R98, assume self R97 inert). Invariant ebx claimant priority shift may recolor self=edi/slot=esi; top-level const, mangling HH unchanged. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */  /* B20R40: see below */ /* R86: register a1 (model register since B20R40, a1 claimant untried; may reorder self/slot esi/edi swap) */
 {
     // R9: explicit self alias (orig this=EDI, p=ESI; R7/R8
     // implicit this took ESI and p EDI, same size). Alias is

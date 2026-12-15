@@ -589,6 +589,27 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        pointer is slot-homed. Same object, calls,
        args and order; semantics identical, EH and
        slots otherwise untouched. */
+    /* B20R100: crypt pointer scoped to the decrypt
+       block only, orig evidence lea edi,[esi+0x484]
+       0x45f865 / mov ecx,edi 0x45f86b+0x45f888 then
+       edi immediately reused for m_3d0/m_3cc hi and
+       later i (no crypt slot in orig frame 0x154 vs
+       obj 0x15c, +1 before +0x33e cleanup reloc;
+       R90 single identity inert, R95-R99 stats/seq/
+       operand/entry/decl-swap inert, crypt lifetime
+       never scoped). Same-scope locals claim distinct
+       slots in VC7.1 regardless of disjoint live
+       ranges (B18R3/B20R5), so the function-scope
+       crypt can hold one of the two extra frame
+       dwords and block bs/ackRanges slot reuse;
+       ending its scope at Decrypt mirrors orig edi
+       lifetime exactly. Calls/args/order and the
+       &length write-back unchanged, semantics
+       identical, EH scopes untouched. Confirm:
+       2614 -> 2613, frame 0x15c -> 0x154/0x158 and
+       +0x33e shift clears; refute: still 2614/0x15c
+       (crypt already edi-homed, scope inert). */
+    {
     CCrypt0045F7F0 *crypt = &m_484;
     if (crypt->Enabled()) {
         if (!crypt->Decrypt((unsigned char *)data, length,
@@ -614,6 +635,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             return false;
         }
     }
+    } // B20R100: crypt scope ends (see above)
     /* R75 w04: bits-received as length * 8 (obj 2614 vs
        orig 2613, +1). Orig computes the two bit stats
        differently: decrypt-fail bitsRejected via

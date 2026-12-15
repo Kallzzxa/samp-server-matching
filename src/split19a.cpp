@@ -180,6 +180,7 @@ __declspec(noinline) char Helper00468C60_19(char c)
    seat esi=p / ebp=sub ahead of q/diff/result
    claimants and restore the orig push order
    ebx,ebp,esi,edi. Mangling unaffected. */
+#pragma optimize("x", on) /* B20R100: Pentium-Pro scheduling scoped to this unit only, restored after (obj 154 vs orig 152 push esi first thru R99 const diff/R97 register formals; register/const/type/scope/goto doses on ca/c/cb/b/diff/s/sub all tried, no optimize pragma ever scoped to this unit -- y-off at line ~724 is the 4910c0 unit). Orig interleaved seating: push ebx,ebp,esi 0x468c80, mov esi,[esp+0x10]/mov cl,[esi]/test cl, push edi delayed 0x468c8b before je, ebp=sub loaded only 0x468c8e after entry test, nop pad 0x468cdf before inner preload -- dense PPro-style push/load interleave the default scheduling model seats as esi-first shuffle (+2). x model speaks directly to that interleave. Confirm: 152 first push ebx, edi push delayed past cl test; refute: inert 154 push esi first or size moves. Semantics/mangling unchanged. */
 char *Func00468C80(/* B20R97: register s formal added to R96 register sub (orig push ebx,ebp,esi,edi, esi=s/ebp=sub; both-formals only pre-twin R21/R22, sub-alone R96 current base -- both on current base untried, seating esi/ebp ahead of c/ca shuffle). Confirm 152 first push ebx; refute inert 154 push esi first */ register const char *s, /* B20R96: register sub formal only, s plain (obj 154 vs orig 152, push esi first vs orig push ebx; register claimants tried on ca/c/cb/b/diff locals R74-R95 and ca entry-init R95, register s+sub formals only on the pre-twin base R21/R22 dropped at R32, never sub alone on the current base). Orig claimant order is ebx=ca pushed first 0x468c80, ebp=sub second (mov ebp,[esp+0x18] 0x468c8e after the entry test), esi=s third, edi=diff delayed 0x468c8b; sub stays live whole function as helper(*sub) base 0x468c94 and diff=s-sub 0x468cdd. An explicit register home on sub strengthens the ebp claimant ahead of plain s in allocation priority, reseeding the callee-saved seating so ca claims ebx first and the 2 shuffle bytes drop. Hint only, mangling/semantics unchanged, no frame/EH. Confirm: 152, first push ebx then ebp/esi; refute: inert 154 push esi first, or extra spill. */ register const char *sub)
 {
     /* B20R32: exact twin structure restored (orig asm:
@@ -614,6 +615,7 @@ ret0:
 found: /* B20R77: found exit via end label after ret0, orig tail order ret0 468d0a then found 468d11; sole plain return left after R76 goto-ret0 */
     return (char *)s;
 }
+#pragma optimize("x", off) /* B20R100 restore: following units unaffected */
 
 // 0x004910c0 (factory: new object with 5 args; map _Buynode)
 // Clean form in the split TU: y-off (ebp EH frame) +

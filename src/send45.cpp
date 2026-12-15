@@ -1357,7 +1357,8 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                Confirm: obj moves toward 1595 / first diff
                past the priority size site. Refute: inert
                or shrink (allocator already merged them). */
-            size = GetPacketSize(packet) + packet->m_30;
+            size = GetPacketSize(packet);
+            size = size + packet->m_30; /* B20R100: split + explicit load-add-store at priority size site, mirroring resend R99 (obj ~1593 vs orig 1595; R48 split was += on the separate block-local sizeP in the pre-R80 allocation, explicit form on the unified register size never tried here, last fused size sum in the function). Orig evidence 0x45e9cc call GetPacketSize, 0x45e9d1 mov ecx,[edi+0x30] packet->m_30 loaded after the call with ebp=m_38 hi load interleaved, 0x45e9d7 add eax,ecx -- size is the left addend/destination in EAX, m_30 the right, held across the delete test. Fused init lets VC7.1 fold the m_30 load into the call-return add and shrink ~2B; spelling the split explicit form forces the separate post-call m_30 load-add sequence orig shows. Same value/conversion, no frame/EH change. Confirm: obj toward 1595 with post-call ecx m_30 load + add eax,ecx; refute: inert 1593 or overshoot/reshuffle. */
             /* B20R45: delete-test spelled currentTime >
                sum (obj 1593 vs orig 1595 after R44 plain
                ackBits 1610->1593). Orig 0x45e9f9: mov

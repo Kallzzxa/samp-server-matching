@@ -788,7 +788,7 @@ void CUnk00465EA0::Wrap(int id)
        dependency may let the scheduler hoist the load
        above the bound cmp into orig order. */
     unsigned short i = 0; /* B20R95: i before highest decl-order swap (obj 95 orig 93 excess mov ecx,eax e=EAX; orig EBP=highest, xor EBX i, test EBP, push ESI pid, ecx=m_pp[i], ecx=m_pp2[i] overwriting ECX, cmp si,0x3e8, movzx eax,si, dl flag, push ESI, call, no mov. Highest-first kept through extent R91/volatile R92/alias-drop R93/type-unify R94 inert; pid-first B19R6 but i/highest swap never. Renumbering may seat e volatile load overwriting dead ECX flag base+Helper this, EAX movzx, deleting mov ecx,eax -2. Confirm 93 no mov; refute 95/seats swap) */
-    int highest = m_highest;
+    const int highest = m_highest; /* B20R100: const highest (obj 95 vs orig 93, excess mov ecx,eax, e=EAX; orig ebp=[edi+0x30d50] highest @0x465ea5 loaded once into callee-saved EBP, ecx=m_pp[i] @0x465ebd, ecx=m_pp2[i] @0x465ec8 overwriting same ECX, cmp si,0x3e8 @0x465ed3, movzx eax,si @0x465eda, dl=[eax+ecx+0x155] @0x465edd, push esi/call @0x465ee8, no mov). highest is never mutated, yet every prior dose declared it plain int (const was only tried on pid R98/e/idx, register on pid/e/idx); const-qualifying this single-assignment EBP claimant renumbers allocation priority under the R96-R99 &&-chain/register-e/const-pid/single-e shape, so the volatile m_pp2 load may overwrite dead ECX as flag base + Helper this, freeing EAX for movzx eax,si and deleting mov ecx,eax (-2). Confirm obj 93, both loads ECX, no mov; refute obj stays 95 e=EAX. Semantics/mangling unchanged. */
     /* B20R42: dead hoisted e decl removed (obj 95
        vs orig 93, excess mov ecx,eax, e2=EAX; orig
        ecx=m_pp[i] test, ecx=m_pp2[i] test
@@ -1501,7 +1501,7 @@ void __stdcall Func00463F80(int id)
     // index, e in EAX, ecx=movzx id, dl=flag, mov ecx,eax;
     // R6 continue guards strength-reduced to pointer
     // induction esi=&m_pp2[i] with e in ECX, obj 100 vs 97).
-    CPlayerPoolShared *pool = g_pNetGame->m_8;
+    CPlayerPoolShared * const pool = g_pNetGame->m_8; /* B20R100: const pool pointer (obj 95 vs orig 97, e=ECX, movzx edx,bx, al flag, no mov; orig eax=[0x4fc438] @0x463f80, edi=[eax+8] pool @0x463f87 loaded once into callee-saved EDI, ecx=m_pp[i] @0x463f9f, eax=m_pp2[i] @0x463faa overwriting dead index, cmp bx,0x400 @0x463fb5, movzx ecx,bx @0x463fbc, dl=[ecx+eax+0x14dd] @0x463fbf, push ebx @0x463fca, mov ecx,eax @0x463fcb, call). pool is never reseated, yet every prior dose declared it a plain pointer (const was only tried on pid R98/e/fidx, register on pid/p/e/fidx); const-qualifying this single-assignment EDI claimant renumbers allocation priority under the R96-R99 sequential-nested/volatile-both/register-p+register-e/const-pid shape, so p keeps the ECX test seat, e keeps its EAX load home, movzx reuses ECX, flag byte DL, and Helper materialises mov ecx,eax (+2). Confirm obj 97, ecx p / eax e / movzx ecx,bx / dl / mov ecx,eax; refute obj stays 95 e=ECX. Semantics/mangling unchanged (pointee still mutable). */
     // R4: e declared outside the loop and reused (orig
     // e in EAX, ecx=movzx id, dl=flag, mov ecx,eax;
     // per-iteration e landed in ECX, obj 95 vs orig 97).

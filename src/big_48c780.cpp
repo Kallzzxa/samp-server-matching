@@ -1930,9 +1930,10 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                slot home + reload, expected +3..+5 bracketing
                4548; other posState mentions plain. Semantics
                identical. */
-            priceRep = repMatchPrice +
-                       GetRepPrice(i, p, state,
-                                   *(volatile unsigned int *)&posState);
+            priceRep =
+                GetRepPrice(i, p, state,
+                            *(volatile unsigned int *)&posState) +
+                repMatchPrice; /* B20R100: commute main-loop priceRep add, sibling of R96-R99 commutes (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; this site only got the R82 volatile posState arg read, add-tree order never dosed). Orig 0x48d2a3 call GetRepPrice, result in EAX; 0x48d2ac mov edx,[esp+0x4c] (repMatchPrice slot 0x48, one push pending), 0x48d2bc add eax,edx, 0x48d2d4 mov [esp+0x50],eax priceRep slot -- call result is LEFT addend/destination, repMatchPrice the right, opposite of source order here. Writing GetRepPrice(...) + repMatchPrice hands VC the orig left/right tree, reseating add destination and priceRep slot store. Call/volatile-read order unchanged, semantics identical, no new local. Confirm: size drops toward 4548 or frame grows toward 0x6c; refute: inert 4552, add canonicalised like R96-R99. */
             for (len = repLen; len >= 2; len--) {
                 unsigned int price2 =
                     priceRep +

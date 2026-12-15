@@ -1636,7 +1636,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             (s->reliableMessageTotalBitsResent + 7) >> 3,
             s->messagesSplit,
             s->messagesUnsplit,
-            s->messageSplitsPerformed,
+            (const unsigned int)s->messageSplitsPerformed, /* B20R100: const cast messageSplitsPerformed arg (sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE spill 0x44f496/fmul 0x44f49a, obj spill first; const-cast walk R96 0xc8/R97 0xcc/R99 0xb8 and const fields thru R98 all inert, next load node in push sequence mov edi,[esi+0xac] 0x44f522/push edi 0x44f528 never const-dosed in field or cast form). Qualifier node is proven scheduler tie-break input at this slot (B18R14); value/load/push/vararg slot bit-identical, size stay 2341. Confirm cluster flips or first diff past +0x380; refute identical (canonicalised) or size change. */
             ((const unsigned __int64)s->additionalEncryptionBits + 7) >> 3, /* B20R99: const cast additionalEncryptionBits arg (sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE spill 0x44f496/fmul, obj spill first; const field 0xc8 R98, const casts 0xc8/0xcc R96/R97 inert; next load node mov edi,[esi+0xb8] 0x44f507 never const-dosed, size stay 2341). Confirm cluster flips/past +0x380; refute identical/size change. */
             /* B20R96: const cast on sequencedMessagesOutOfOrder
                argument. Asm: sole cluster +0x380 orig mov

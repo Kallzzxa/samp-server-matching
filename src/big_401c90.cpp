@@ -757,7 +757,7 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
        to orig EDI/ESI, size-neutral. &amx never taken, alias
        slotless, amx_ dead after the copy. Risk: coalesces
        inert (swap persists) or extra copy/cascade, revert. */
-    ucell codesize; /* B20R93: local type axis, never dosed
+    register ucell codesize; /* B20R100: register hint on codesize, one small local lever only (amx/data seat swap +0x4 persists through R98/R99 scaled-term operand flips; codesize volatile inert B18R13, ucell type R93, register dosed on amx/data/cip/pri/index/operand/alias/retval, never codesize; &codesize never taken, C89-legal under /TC). Orig codesize is the entry EDX claimant: mov edx,esi 0x401cd8 / sub edx,ecx 0x401cda, stored slot [esp+0x38] 0x401ceb, reloaded only at RET/RETN bounds cmps, while amx=EDI 0x401c95 and data=ESI claimed 0x401cd4; obj seats amx=ESI/data=EDI. Hinting this first-declared slot claimant is a fresh allocator-priority input that may rotate amx/data to orig EDI/ESI size-neutral. Confirm: entry push edi, amx=EDI, data=ESI, size unchanged; refute: swap persists inert, or codesize wins a callee-saved seat/frame grows cascade, then revert. Semantics identical. */ /* B20R93: local type axis, never dosed
        (register/const/alias/K&R/grouped-declarator doses
        R85-R92 all left the +0x4 amx/data seat swap, and
        R92 register retval overshot to 5208, reverted

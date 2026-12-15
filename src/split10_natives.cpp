@@ -135,7 +135,8 @@ struct SAmx00471C40 {
    phys reloads mov ecx/edx,[ebp+0xc], ebx=p for [ebx+4]/[ebx+8].
    Top-level const drops from mangling, no units.csv change. */
 /* B20R88: const aggregate amx parameter (orig dedicated len slot push ecx 0x471c43, lea eax,[ebp-4] 0x471c5e; amx [ebp+8] dies after GetAddr 0x471c56; len coalesces into dead home). Const scalar void* amx R34/R85 rejected, aggregate by-value no const R86/R87 zero-gain; combination never tried: read-only aggregate home mutable address-taken len cannot coalesce into, forcing push ecx/[ebp-4]. Top const dropped from mangling. */
-int Func00471C40(const SAmx00471C40 amx, int *params)
+/* B20R100: register hint on the aggregate amx parameter, orig evidence push ecx len slot 0x471c43 before mov edx,[ebp+8] amx load 0x471c44, lea eax,[ebp-4] &len 0x471c5e, mov eax,[ebp-4] reload 0x471c68, lea esp,[ebp-0x10] epilogue (obj 127 vs orig 130, len coalesces into dead amx home [ebp+8]; every prior dose changed the len home -- plain/volatile/array/ctor/functor/derived/block-scope/align/register/union, copy/aggregate-init, __assume -- or the amx home kind -- volatile/const/aggregate/const-aggregate/const-ref wrapper -- but register was only ever hinted on locals str/len/p, never on the amx parameter itself). A register-hinted parameter is an enregister candidate with its own home in VC7.1's allocator, so the address-taken len should no longer coalesce into [ebp+8] and must claim [ebp-4] via push ecx, while amx.p still loads mov edx,[ebp+8] for GetAddr. Confirm: push ecx at +0x3, lea/mov [ebp-4], size 130; refute: inert at 127 (hint ignored for aggregate parameter) or amx enregistered changing the entry loads. Semantics/mangling unchanged (register not mangled), twin untouched. */
+int Func00471C40(register const SAmx00471C40 amx, int *params)
 {
     // B18: direct amx/params, str declared before len
     // (matched 0x00473d50 shape; orig push ecx len slot,

@@ -145,7 +145,7 @@ int Func004732A0(void *amx, int *params)
             return m_3f54[i];
         }
     };
-    register CPool004732A0 *pool = /* B20R98: register pool ECX claimant across guard to slot load [ecx+eax*4+0x3f54], veh born ESI; plain unhinted vs register veh/p. Confirm 237 no extra reload; refute inert 241/cascade */
+    register CPool004732A0 *const pool = /* B20R100: const write-once pool added to R98 register pool (obj 241 vs orig 237 through R99 register enum id; register veh/p/pool/id/out/bits, enum id/bits, veh reference, optimize xas, volatile cell, decl-order all dosed, const never on any local of this unit). Orig pool is a single-assignment ECX claimant: mov ecx,[eax+0xc] 0x4732a5, test ecx,ecx, slot load mov esi,[ecx+eax*4+0x3f54] 0x4732cb, never reseated or reloaded; obj carries +4 extra reload in body. Const+register makes pool a distinct write-once claimant against veh/p/id, may pin ECX through guard and drop the reload. Same value/order/semantics, no frame/EH change. Confirm: 237, ecx pool to slot load, veh born esi, no extra reload; refute: inert 241 or guard reshuffle/cascade. */ /* B20R98: register pool ECX claimant across guard to slot load [ecx+eax*4+0x3f54], veh born ESI; plain unhinted vs register veh/p. Confirm 237 no extra reload; refute inert 241/cascade */
         (CPool004732A0 *)g_004FC438->m_c;
     if (!pool) {
         return 0;

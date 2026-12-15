@@ -1881,7 +1881,7 @@ bool CRakPeer::RunUpdateCycle()
                    packed layout. EH state 5 / sha scope and
                    semantics unchanged. */
                 { /* B20R93: nested scope, see CShaBlockL above */
-                CShaBlockL block;
+                __declspec(align(8)) CShaBlockL block; /* B20R100: align(8) on the block VARIABLE declarator, never tried (R77 bs type, R80/81 sha type, R86 cipher array, R88/91/93 aggregate type, R98 sha member, R99 POD-base prefix all dead; funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited). Orig low frame every boundary 8-aligned: decrypted esp+0x70, keystream esp+0x80 (Wrap lea ecx,[esp+0x80] 0x4596a2), sha esp+0xa0 (ctor lea ecx,[esp+0xa0] call 0x462940 0x459590, EH state 5 at 0x4595a3, dtor lea ecx,[esp+0xa0] 0x45975d), cipher esp+0x158 (lea edi,[esp+0x158] 0x459699), Huffman bs esp+0x178. Type-level align claims evidently seat with the EH-type region like the bs locals; a declarator-level alignspec is a distinct VC7.1 allocation attribute on this one local and may claim the aligned seat at esp+0x70 (sha +0x30 = ebp-0x890) without changing sizeof 0x108, member offsets, EH state 5, or semantics. Confirm: 0x4b0ff7 credits, 7 bs funclets retained. Refute: inert or size/EH shift, killing declarator-align as the axis. */
                 block.sha.Init();
                 block.sha.Update((unsigned char *)&id.m_0, 4);
                 block.sha.Update((unsigned char *)&id.m_4, 2);

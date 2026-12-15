@@ -1692,9 +1692,7 @@ void CUnk00487730::Wrap()
            does not touch m_2ff3, should hoist their
            loads above the arg setup into edx/eax. */
         /* B20R53: decl-init order y/z/x (orig loads 2ffb/2ff3/2ff7 into ECX/EDX/EAX = z/x/y, z pair, push 0/mov ecx,esi, x/y dest-grouped; obj exact size, only rotation at +0x4b/+0x50/+0x51/+0x56: x=ecx/z=eax/y=edx on decl z/x/y, preload B20R51 and call-resequence B20R52 left this rotation). Observed coloring maps decl pos1->eax, pos2->ecx, pos3->edx, so decl y/z/x seats y=eax/z=ecx/x=edx as orig. */
-        int y;
-        int z;
-        int x;
+        int y, z, x; /* B20R100: grouped declarator, one declaration node for y/z/x replacing three separate decl statements (orig loads z/x/y ECX/EDX/EAX 0x487779-85, z pair 0x48778b/91, push0/mov ecx,esi 0x487797/99 between pairs, dest-grouped x/y 0x48779b-ad; obj exact 166 scheduling rotated on decl y/z/x R53/R54 + full-comma R96/R97 + chained z pair R99 + tawgy pragmas; decl order, types, register/volatile/reference forms all varied, grouped-vs-separate declaration never). Three decl statements are three claimant-birth seams the scheduler can rotate loads/push around, as the separate load statements were before R97; one grouped node births all three claimants together in y/z/x order, keeping y=eax/z=ecx/x=edx coloring while loads materialise z/x/y inside the comma node and push/mov seats between pairs. Confirm: 166 orig load order/colors, push between pairs; refute: rotation persists or size changes. */
         /* B20R54: decl y/z/x kept for coloring (now z=ecx/x=edx/y=eax correct), assignments sequenced z/x/y -- decl-init y/z/x B20R53 loaded z/y/x, x/y load order swapped at +0x50/+0x56; orig loads z=ecx,x=edx,y=eax in that order, split decl/assign pins load sequence without changing claimant order. */
         /* B20R72: z/x/y assignments as one comma-expression
            statement (orig loads 2ffb/2ff3/2ff7 into ECX/EDX/EAX
@@ -2131,7 +2129,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
        pid should seat ahead of mov ecx,this with push
        id after. Confirm: 224 push/mov/push both sites;
        refute: push order unchanged or size changes. */
-    CPool00483AA0 *pool = g_pNet00483AA0->m_c;
+    register CPool00483AA0 *pool = g_pNet00483AA0->m_c; /* B20R100: register pool claimant at entry (orig mov ebp,[eax+0xc] 0x483aa6 pool home across both notify calls, site1 xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36, site2 movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73; obj exact 224 pushes id/uid ahead of mov ecx,this on pointer-copy pool R93 + const-Dummy R97 + t R98/y R99 pragmas; register tried on id/uid/pid/call-site this-temps, never on the entry pool decl itself). Push ebx/edi ahead of mov ecx,ebp/ebx says the id/uid claimants outrank the this-object copy in scheduling priority; a register claimant for pool from entry boosts its priority so mov ecx,ebp seats after push ecx and before push ebx, as orig. Confirm: 224 push/mov/push both sites; refute: push order unchanged or size changes. */
     if (m_30b5) {
         return;
     }
@@ -4657,6 +4655,7 @@ CUnk00487E90::AddAt00487E90(
    the 1024 test; refute: inert at 209 or tail loads
    reschedule. */
 #pragma optimize("w", on)
+#pragma optimize("y", on) /* B20R100: frame-omission y added to Wrap scope, completing tawgy there (orig push ebx/esi only 0x487e90/91, push ebp/edi 0x487ec6/c7 past scan/1024 return, movzx ebp,si 0x487ee3 after calloc, ebp=idx never a frame pointer; obj 209 vs 208 ebp at +0x1 on helper tawgy R99 + Wrap tawg R94/R95/R97 + named buf R96 + const helper s R98; y scoped over AddAt helper only R99, never over Wrap scan body where id=esi is born). If VC7.1 keeps per-function optimize attributes, the Wrap body still reserves ebp as frame claimant at entry; y there should free ebp to be purely the late idx claimant and shrink-wrap push ebp/edi past the -1 return, mirroring helper y. Restored by existing optimize("",on) after Wrap. Confirm: 208, ebp/edi only after 1024 test; refute: inert 209. */
 #pragma optimize("g", on) /* B20R95 0x00487e90: global g added Wrap scope (orig push ebx,esi only, push ebp,edi +0x36 past scan/1024 return, movzx ebp,si after calloc; obj 209 vs 208 ebp +0x1; g AddAt helper only B20R92, helper t B20R94, Wrap x/s/a/w never g). Global allocation scan body id=esi born + inlined helper claimants should sole entry callee-saved home shrink-wrap ebp/edi past -1 return. Restored existing optimize("",on). Confirm 208 ebp/edi after 1024 test; refute inert 209) */
 unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
                                   int c, int d,
