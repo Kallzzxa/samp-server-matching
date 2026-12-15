@@ -1238,7 +1238,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
             bitStream->Write0();
             needWrite0b = false;
         }
-        m_380 += WritePacket(bitStream, packet);
+        m_380 = m_380 + WritePacket(bitStream, packet); /* B20R96: explicit load-add-store at resend m_380 site (obj ~1593 vs orig 1595 through R95 volatile plugins; explicit form dosed/kept at m_318 R84, m_368 R89, m_378 R93, never here). Orig after WritePacket call 0x45e87a reloads m_380 lo/hi post-call mov ebx,[esi+0x380]/mov edi,[esi+0x384] at 0x45e87f, cdq, add ebx,eax/adc edi,edx, hi store before lo store 0x45e89e-0x45e8a4; fused += lets VC7.1 bind the m_380 address/value before the call and fold the add, shrinking ~2B. Spelling m_380 = m_380 + WritePacket(...) forces post-call lo/hi reload sequence orig shows. Same value stored, no frame/EH change. Confirm: obj toward 1595 with post-call ebx/edi reloads; refute: inert 1593 or overshoot/reshuffle. */
         packet->m_4 = m_6f8;
         *isBuffered = 1;
         sent++;

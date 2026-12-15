@@ -844,8 +844,7 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
     unsigned char *data, *volatile code;
     volatile cell hea;
     cell frm; /* B18R15: volatile frm +20 overshoot, reverted */
-    cell reset_hea; /* B18R16: volatile reset_hea +172, reverted */
-    cell reset_stk;
+    cell reset_hea, reset_stk; /* B18R16: volatile reset_hea +172, reverted */ /* B20R96: grouped comma declarator reset_hea+reset_stk (declaration-statement form, next adjacent plain pair; grouped data+code R91 and cip+pri R95, register operand R94, K&R/alias/decl-order/register-plain toggles R85-R93 all left +0x4 amx/data seat swap: orig 0x401c94 push edi / 0x401c95 mov edi,[esp+0x3c] amx=EDI, data=ESI claimed 0x401cd4 push esi / 0x401cd5 mov esi,[eax+0x10] dat; obj amx=ESI, data=EDI). reset_hea/reset_stk are the only remaining adjacent same-type plain locals still declared as two statements, sitting mid-claimant-list between frm and stk; orig slot-homes them adjacently (reset_stk [esp+0x1c] stored 0x401d11, reset_hea [esp+0x20] stored 0x401d15, CONT re-stores 0x401d5d/0x401d70) with pri=EBX/cip=EBP seated. Grouping them in one declaration statement, order/types/qualifiers/slots untouched, changes how the C front end builds the claimant list at this point and may rotate amx/data to orig EDI/ESI, size-neutral (esi/edi equal length), no frame/EH impact (both slot locals, &never taken). Confirm: entry push edi, amx=EDI, data=ESI, size unchanged; refute: swap persists (front end canonicalises declarator lists, inert like R91/R95 if so) or reset slots flip/cascade, then revert. Semantics identical. */
     cell stk;
     volatile cell alt;
     // B19R9: pri initialised at declaration (orig xor

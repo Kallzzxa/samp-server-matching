@@ -1638,7 +1638,32 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             s->messagesUnsplit,
             s->messageSplitsPerformed,
             (s->additionalEncryptionBits + 7) >> 3,
-            s->sequencedMessagesOutOfOrder,
+            /* B20R96: const cast on sequencedMessagesOutOfOrder
+               argument. Asm: sole cluster +0x380 orig mov
+               edi,[esi+0x108] queue load 0x44f490 BEFORE mov
+               [esp+0x78],ecx resent-low spill 0x44f496 and fmul
+               0.001 0x44f49a; obj spill first, queue load one
+               slot late (R95 const sequencedMessagesInOrder
+               field, R94 unsigned-long queue cast, R93
+               competitor header cast all inert). Const-field
+               walk has reached 0xcc; next load node outward in
+               reverse push order is this field, mov
+               edi,[esi+0xc8] at 0x44f500 immediately following
+               push edi (sequencedMessagesInOrder) at 0x44f4ff,
+               never const-dosed in any form. Dosed as an
+               in-body const cast on the argument rather than
+               the field declaration, so no file-scope decl /
+               matched-neighbour coupling: qualifier flags are
+               proven scheduler tie-break input at this slot
+               (B18R14), and a const node on this load is a
+               fresh IL flag combination at the swap. Top-level
+               const cast is value-preserving: load, push and
+               vararg slot bit-identical, size should stay
+               2341, no frame/EH impact. Confirm: cluster
+               +0x380 flips or first diff moves past it.
+               Refute: identical diff (cast canonicalized away)
+               or size change. */
+            (const unsigned int)s->sequencedMessagesOutOfOrder,
             s->sequencedMessagesInOrder,
             s->orderedMessagesOutOfOrder,
             s->orderedMessagesInOrder,

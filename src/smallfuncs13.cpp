@@ -1948,7 +1948,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                and size unchanged. Confirm: 93 B with SIB
                0x30/0x30/0x08; refute: 93 B with 0x06/0x01 (inert)
                or any size change (dst reloaded per store). */
-            unsigned char (&a)[256][1][1] = *(unsigned char (*)[256][1][1])dst; /* B20R95: unsigned-char array element (bound/dimension/provenance/helper and j/i/len type axes inert 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; store element signedness never varied, every form signed char. Orig j=eax SIB base like matched load s[i]=[edx+ebx]; unsigned element type-distinct from signed load/comparisons aiming flip three SIB bytes identical size/homes. Confirm 93B SIB 0x30/0x30/0x08; refute inert/size move) */
+            unsigned char (&a)[1][1][256] = *(unsigned char (*)[1][1][256])dst; /* B20R95: unsigned-char array element (bound/dimension/provenance/helper and j/i/len type axes inert 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; store element signedness never varied, every form signed char. Orig j=eax SIB base like matched load s[i]=[edx+ebx]; unsigned element type-distinct from signed load/comparisons aiming flip three SIB bytes identical size/homes. Confirm 93B SIB 0x30/0x30/0x08; refute inert/size move) */
             /* B20R53: o induction pointer dropped (R52 obj 1B short: jz disp +0x23 obj 2b vs orig 2c, SIB still [esi+eax]); direct dst load in esi as orig mov esi,[esp+0x10] */
             /* B20R47: natural for-loop instead of hand-rotated goto loop (R46 post-inc subscript in goto form obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; every addressing node/helper/o-pointer form inert or worse). Orig is a rotated natural loop: 7-byte lea esp,[esp] pad at 16-aligned head 0x60, bottom inc edx/cmp edx,edi/jne, j=eax induction value seated as SIB base with dst=esi index. A compiler-rotated for loop gives VC7.1 induction-variable recognition for i/j that the goto form bypasses, aiming to seat j as base and drop the extra byte. i/j zeroing and arm structure unchanged. */
             for (; i != len; ++i) {
@@ -2066,7 +2066,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
                 /* B20R48: 1-byte memcpy intrinsic store + separate j++ (natural for-loop B20R47 inert: obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; post-inc subscript B20R46 also 94, separate j++ was the 93-byte form; every direct/helper addressing node inert). Orig store mov [eax+esi],cl seats induction j=eax as SIB base with dst=esi index, like matched load s[i]=[edx+ebx]. A memcpy intrinsic expansion is a distinct addressing path from subscript/deref nodes: dest written (char *)(j + d) names j first, aiming to encode [eax+esi]; source s + i reuses the matched [edx+ebx] load already in cl for the range test. */
-                a[j][0][0] = s[i]; /* B20R93: direct s[i] store, c temp eliminated */ /* B20R89: j as FIRST-dimension subscript (R88 bare unsigned long j in middle dimension a[0][j][0] inert 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; every addressing node/helper/type axis inert). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats its sole subscript i; a middle-dimension subscript is scaled/offset-folded behind the array base claimant d, while the outermost subscript names j as the primary addressing operand, aiming to flip all three SIB bytes at identical size/homes. Terminators below same. */
+                a[0][0][j] = s[i]; /* B20R96: j as LAST-dimension subscript a[0][0][j], dims [1][1][256] both arms (first-dim R89 / middle-dim R88 / unsigned element R95 inert 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx] at 0x496c6d/0x496c76/0x496c85). Orig seats j=eax as SIB base exactly as matched innermost load s[i]=[edx+ebx] at 0x496c60 seats its sole subscript i=edx; first/middle-dimension j is an outer addressing node canonicalised behind dst, while last-dimension j is the innermost subscript node like s[i], aiming flip all three SIB bytes 0x06/0x06/0x01 -> 0x30/0x30/0x08 at identical 93B/homes, no frame/EH change. Confirm: 93B SIB orig; refute: 93B SIB inert or any size/home move. */ /* B20R93: direct s[i] store, c temp eliminated */ /* B20R89: j as FIRST-dimension subscript (R88 bare unsigned long j in middle dimension a[0][j][0] inert 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; every addressing node/helper/type axis inert). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats its sole subscript i; a middle-dimension subscript is scaled/offset-folded behind the array base claimant d, while the outermost subscript names j as the primary addressing operand, aiming to flip all three SIB bytes at identical size/homes. Terminators below same. */
                 j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
@@ -2082,11 +2082,11 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             }
             } /* B20R47: close natural for-loop; ++i/cmp/jne now compiler-generated at loop bottom as orig inc edx/cmp edx,edi/jne */
             /* B20R43: source-duplicated terminator/return per arm (orig duplicated epilogues: non-empty mov [eax+esi],0/pop esi/edi/ebx/ret, empty mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0/ret; shared *o terminator R41 obj 91 merged epilogue, shared subscript terminator R42 obj 94). Loop-arm terminator via o with return o-d; empty arm subscript with j=0 copy retained for mov eax,edx zeroing. */
-            a[j][0][0] = 0; /* B20R89: first-dimension j subscript, terminator */
+            a[0][0][j] = 0; /* B20R96: last-dimension j subscript, terminator, see store above */
             return (int)j;
         } else {
-            unsigned char (&a)[256][1][1] = *(unsigned char (*)[256][1][1])dst; /* B20R95: unsigned-char element, empty arm, see non-empty arm; orig mov ecx,[esp+0xc] / mov [eax+ecx],0 */
-            a[j][0][0] = 0; /* B20R89: first-dimension j subscript, empty terminator */
+            unsigned char (&a)[1][1][256] = *(unsigned char (*)[1][1][256])dst; /* B20R95: unsigned-char element, empty arm, see non-empty arm; orig mov ecx,[esp+0xc] / mov [eax+ecx],0 */
+            a[0][0][j] = 0; /* B20R96: last-dimension j subscript, empty terminator */
             return (int)j;
         }
     }

@@ -1662,9 +1662,42 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
            never dosed. One volatile read here forces the
            slot home + reload, expected +3..+6 bracketing
            4548; other state mentions stay plain. */
+        /* B20R96: commute main-loop repMatchPrice add (obj
+           4552 vs orig 4548, +4, frame sub 0x64 vs orig
+           0x6c; R95 volatile matchByte read restored under
+           R94 shadow newLen, guard shapes R87-R93 and
+           claimant flips R91/R92 all land 4552). Orig
+           0x48d01c-0x48d036: IsRep price lands in EDI
+           (mov edi,[ebp+edx*4+0x30d34]), matchPrice stays
+           in ECX, then ADD EDI,ECX at 0x48d02a -- the
+           GetPrice1 result is the LEFT addend, matchPrice
+           the right, opposite of source order here -- and
+           the two slot stores straddle the guard byte
+           loads: mov [esp+0x58],ecx (matchPrice) 0x48d02c,
+           mov cl,[esp+0x13] (matchByte) 0x48d030, cmp
+           cl,dl 0x48d034, mov [esp+0x48],edi
+           (repMatchPrice) 0x48d036. Operand order of this
+           add was never dosed (volatile/const/register
+           claimants, guard shapes and decl permutations
+           extensively, add-tree order at this site not);
+           writing GetPrice1(...) + matchPrice hands VC
+           the orig left/right tree, reseating which value
+           is the add destination and the store/load
+           interleave into the guard. GetPrice1 is a pure
+           inline prob-table lookup and the volatile state
+           read stays inside it, so semantics and the
+           sequenced read are unchanged; no new local, so
+           frame/EH impact is only via reseated slot
+           packing toward 0x6c. Expected -2..-6 bracketing
+           4548. Confirm: size drops to 4546-4550 or frame
+           grows toward 0x6c. Refute: inert at 4552 (c2
+           canonicalizes add operand order, as at the
+           StatisticsToString swap) -- then this tree is
+           closed and the +4 is elsewhere. */
         repMatchPrice =
-            matchPrice + GetPrice1(p, EW(p, 0x32588 +
-                *(volatile unsigned int *)&state * 2));
+            GetPrice1(p, EW(p, 0x32588 +
+                *(volatile unsigned int *)&state * 2)) +
+            matchPrice;
 
         /* B20R37: short-rep cluster back to index
            form, correctly braced (obj 4481 vs orig

@@ -719,10 +719,38 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                360. Refute: seats unchanged or an address
                materialises (size moves). Same calls. */
             HMODULE volatile *phAmxUnloadModule = &pPluginData->hModule;
-            *(AmxLoad_t volatile *)&pPluginData->AmxLoad =
-                (AmxLoad_t)(void *)GetProcAddress(
+            /* B20R96: plain direct Amx result stores
+               through the pointer aliases, volatile
+               result stores (R90) and void-pointer
+               result cast (R91) dropped (exact 360;
+               Amx reload seats orig edx/eax at
+               0x46a69e/0x46a6ab vs obj eax/ecx through
+               R95 register hint on the AmxLoad alias).
+               Orig stores are plain mov [esi+0x18],eax
+               at 0x46a6a8 / mov [esi+0x1c],eax at
+               0x46a6b5, identical in form to the
+               Unload/Supports/ProcessTick direct
+               assigns whose reloads seat ecx/edx/ecx.
+               R90 volatile stores and R91 cast were
+               added before the pointer aliases existed
+               (R93) and have ridden along since; plain
+               stores were last tried through the R86
+               reference alias (R87), never through
+               pointer aliases with both born early
+               (R94) + register hint (R95). The volatile
+               store makes each eax result an observable
+               live range ending at the store, an extra
+               allocator claimant upstream of the next
+               reload; plain stores restore the orig
+               claimant graph. Aliases, register hint,
+               calls and order unchanged; frame/EH
+               none. Confirm: 4 diff bytes
+               +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays
+               360. Refute: seats unchanged. */
+            pPluginData->AmxLoad =
+                (AmxLoad_t)GetProcAddress(
                     *phAmxLoadModule, "AmxLoad");
-            *(AmxUnload_t volatile *)&pPluginData->AmxUnload =
+            pPluginData->AmxUnload =
                 (AmxUnload_t)GetProcAddress(*phAmxUnloadModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig

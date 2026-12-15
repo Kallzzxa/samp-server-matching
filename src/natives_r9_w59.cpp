@@ -475,8 +475,10 @@ int Func0047EDF0(void * const amx, register int * const params) /* B20R92: const
            mov al,[ecx+0x96] test/and/store. Register
            hints tried on params/net/pool/playerid/
            objectid, never obj. Same getter/checks. */
-        register CObjW59 *obj = objPool->GetPlayer(
-            (unsigned short)params[1], objectid);
+        if ((unsigned short)params[1] >= 1000) { /* B20R96: object getter dropped, direct index with fresh-cast explicit re-check (getter param homes in every prior form; explicit objectid check R88/R89 + branch inversions R93-R95 kept the inlined getter). Orig cmp si,0x3e8/jae fail 0x47ee4d, movzx ecx,si/add ecx,0x3e9/imul ecx,0x7d0/movzx edx,di/add ecx,edx/mov ecx,[eax+ecx*4] 0x47ee58-0x47ee6c, eax=objPool from [ecx+0x14]. Fresh cast keeps the re-cmp un-CSEd (R33), direct (playerid+1001)*2000+objectid index removes getter id/oid param claimants, reseeding entry colouring aiming mov edx,[esp+8]/mov ecx,[g] before SEH pushes 0x47ee00. Frame/EH unchanged (bs scope untouched). Confirm: 8b542408 8b0d38c44f00 before 6aff, single re-cmp si, size 292; refute: inert, ecx=[g] still sunk, or duplicate cmp/size moves. Same checks/index/values. */ return 0; }
+        register CObjW59 *obj =
+            ((CObjW59 **)objPool)[(playerid + 1001) * 2000 +
+                                  objectid];
         if (!obj) { /* B20R94: inner object test inverted to early return, bare block retained; orig test ecx,ecx / je shared-fail at 0x47ee6f, and R93 inverted only the outer playerid/slot guard -- this inner test stayed nested-positive in every prior form. Branch-form reseed aiming to pull mov edx,[esp+8] / mov ecx,[g] into the prologue gap before the SEH pushes. Same checks/values/return. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx=[g] still sunk past SEH pushes, or duplicated fail epilogue grows size. */ return 0; }
         {
             /* B20R44: bitfield clone + member Write16.
@@ -860,7 +862,7 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
     if (*(unsigned short *)&params[2] >= 1000) {
         return 0;
     }
-    if (!pool->GetPlayer(*(unsigned short *)&params[2])) {
+    if (!pool->m_25d84[*(unsigned short *)&params[2]]) { /* B20R96: player slot indexed directly, GetPlayer getter dropped now that R90 explicit bound check guards the index (twin of R95 direct object slot; player getter kept in every prior form, its bound re-check CSEd). Orig mov ax,[esi+8]/cmp ax,0x3e8/mov ecx,[edx+8] pool/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je fail 0x47f82c-0x47f849 -- direct slot load, no getter claimant. Removing inline getter param home reseeds entry aiming mov edx,[g] 0x47f7e6 before SEH pushes, ecx=[edx+0x14] objPool. Frame/EH unchanged. Confirm: 8b1538c44f00 before 6aff, single 66 3d e8 03, size 481; refute: net/objPool seat swap persists or size moves. Same slot/checks/return. */
         return 0;
     }
     {
@@ -1764,6 +1766,11 @@ int Func0047F9D0(void *amx, register int * const params)
             {
                 bs.Method0044DF40((char *)&v, 8, 1);
             }
+            static __forceinline unsigned char Level(
+                int *p)
+            {
+                return *(unsigned char *)&p[2];
+            }
         };
         /* B20R95: const-ref Write8 bound to named
            byte local declared at orig al-load point,
@@ -1777,8 +1784,7 @@ int Func0047F9D0(void *amx, register int * const params)
            bits/order. Confirm: 8a4608 6a01 6a08
            8d4c240c 51 8d4c2414 88442410, size 230;
            refute: dl/eax seating persists/frame grows. */
-        unsigned char level =
-            *(unsigned char *)&params[2];
+        unsigned char level = W8Ref90::Level(params); /* B20R96: level byte via helper return value (named level local R95, cast-rvalue const-ref R90/R93, by-value/member/helper Write forms all seat dl value/eax temp; byte never a return claimant here). Orig mov al,[esi+8] 0x47fa2d FIRST after ctor, push 1/push 8/lea ecx,[esp+0xc] temp/push ecx/lea ecx,bs/mov [temp],al -- byte materialised in al, temp address in ecx. A return value is conventionally seated in eax/al, so Level() result should claim al and free ecx for the temp lea, const-ref Write retained. Frame/EH unchanged (level home below bs, same scope). Confirm: 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410, size 230; refute: dl/eax seating persists or extra home grows frame. Same byte/bits/order, one reload. */
         W8Ref90::Write(bs, level);
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
@@ -2114,7 +2120,8 @@ valid:
     if (playerid >= 1000) {
         return 1;
     }
-    if (!pool->GetSlotState(playerid)) { /* B20R35: retained pool eax, see above */
+    register void *e = pool->m_24de4[playerid]; /* B20R96: slot indexed directly into register temp, GetSlotState getter dropped now that R95 explicit bound check guards the index (getter return claimant in every prior form; direct slot never tried here, twin F7E0 R95/EDF0 direct R41). Orig cmp di,0x3e8/jae return-1/movzx ecx,di/push ebp/mov ebp,[eax+ecx*4+0x24de4]/test ebp/pop ebp/je return-1 0x47fb31-0x47fb4a -- dying slot value in callee-saved ebp push/pop while eax=pool/edx=net/esi=params/ebx=style/edi=playerid live. Named register e mirrors that dying claimant instead of getter int return folding to memory compare. Frame/EH unchanged (e dead before bs ctor). Confirm: push ebp/mov ebp,slot/test/pop ebp, size 333; refute: memory compare persists, size stays 335. Same slot/checks/return. */
+    if (!e) { /* B20R35: retained pool eax, see above */
         return 1;
     }
     {

@@ -129,16 +129,16 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
        claim a fifth seat.  First-use order below is
        orig: dictSize check, size shifts, m_40 store,
        pool a3+a4+a5, m_44 store, helper call. */
-    unsigned int size;
+    enum ESize0048AAD0 { ESize0048AAD0_ }; ESize0048AAD0 size; /* B20R96: enum-typed size (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; const hashBytes/numHashBytes late short-lived claimants cannot move entry push order). Asm size=eax from shr eax,1 at 0x48aaf5 through lea ecx,[ecx+eax+0x80000] at 0x48ab3d, eax then call arg -- caller-saved, dies at pool sum, one of only four callee-saved seats (edi dict/total, ebp a4/hashBytes, esi p, ebx alloc/history). Plain size declared pre-check is an equal mutable claimant from entry and may claim the fifth seat; enum class distinct from dictSize/total/historySize. No frame/EH change. Confirm: 374 push edi first, size eax; refute: 376 push ebp inert. */
     if (dictSize > 0xe0000000) {
         Helper0048AA90_424(p, alloc);
         return 0;
     }
-    size = dictSize >> 1;
+    size = (ESize0048AAD0)(dictSize >> 1);
     if (dictSize >= 0xc0000000)
-        size = dictSize >> 3;
+        size = (ESize0048AAD0)(dictSize >> 3);
     else if (dictSize >= 0x80000000)
-        size = dictSize >> 2;
+        size = (ESize0048AAD0)(dictSize >> 2);
     {
         /* R85: m_40/m_44 stores interleaved with the pool
            accumulation in asm order (orig ecx=a3, edx=dict+a3+1,
@@ -730,7 +730,6 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     unsigned int delta = pos - matchPos;
     while (cutValue-- != 0) {
         unsigned int cyclicPos;
-        unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
         unsigned int size = // B20R95: one volatile slot reload cyclicBufferSize per iteration into plain local (last plain param read twice source, loaded once orig mov eax,[size slot] 0x48af13 cmp edx,eax + and esi,eax; plain can claim callee-saved delete head reload, volatile param B18R7 old skeleton forces two loads; local-copy mirrors R92 cyclic reload untried for size. Confirm single head load size toward orig; refute duplicate load/frame)
@@ -759,7 +758,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
         cyclicPos = (cyclic < delta ? // B20R95: size local, see above
                      size : 0) - delta +
                     cyclic;
-        pair = son + (cyclicPos << 1);
+        unsigned int *const pair = son + (cyclicPos << 1); /* B20R96: const-pointer pair born at the lea (orig lea eax,[son+esi*8] pair at 0x48af2e, eax held unrewritten across the len loop to the limit stores 0x48afa8 and decide loads 0x48afe0/0x48b004, while ptr0/ptr1/len0/len1 own the frame slots and esi/edi/ebx rotate through pb/cur/distances; plain pair declared at loop head is an equal mutable claimant that can take a callee-saved seat or slot home and rotate those. Const-pointer locals dosed on end/hash in twins, never pair here; birth moved to assignment point only, same scope/values, frame 0x10 expected unchanged, no EH. Confirm: eax pair across len loop, size toward orig 373; refute: inert or frame grows) */
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
@@ -1291,7 +1290,6 @@ __declspec(noinline) void Func0048B030(
        is the untried axis). */
     register unsigned int *pair;
     while (cutValue != 0) {
-        const unsigned char *pb;
         unsigned int len;
         cutValue--;
         unsigned int size = cyclicBufferSize; // B20R95: one volatile slot reload each size/cyclicBufferPos per iteration into plain locals (orig size once loop head mov edi,[size slot] 0x48b075 cmp eax,edi+and edx,edi, cyclicBufferPos ecx entry/tail cmp ecx,eax/add edx,ecx; volatile params R90/R91 read twice source forcing duplicate loads orig lacks; single-reload locals twin 0x48aeb0 R92 untried here. Confirm single loads; refute duplicate/frame)
@@ -1321,7 +1319,7 @@ __declspec(noinline) void Func0048B030(
            refute: inert or curReg claims a callee-
            saved seat and rotates len0/len1). */
         const unsigned char *curReg = cur;
-        pb = curReg - delta;
+        const unsigned char *const pb = curReg - delta; /* B20R96: const-pointer pb born at assignment (obj 304 vs orig 301; const curReg is edx dead after first-byte cmp 0x48b0a5, pb is ecx born mov ecx,edx/sub ecx,eax 0x48b096-98 live through first byte 0x48b0a2, len loop and decide mov cl,[eax+ecx] 0x48b0f4 against esi/ebx len0/len1, ebp matchPos, edi pair). Split decl at loop top makes pb an equal mutable claimant from iteration start; write-once birth at use point may seat ecx and drop rotation. Frame 0xc, no EH. Confirm: ecx pb, size toward 301; refute: inert/pb slots. */
         len = len0 < len1 ? len0 : len1;
         if (curReg[len] == pb[len]) {
             /* B20R36: walking-pointer len loop (obj
@@ -1538,7 +1536,7 @@ unsigned int Func0048B210(CMf424 *p, register unsigned int *distances) /* B20R89
            the asm load order, dead after hash). */
         unsigned int c0 = cur[0];
         unsigned int c1 = cur[1];
-        unsigned int mask = p->m_2c;
+        const unsigned int mask = p->m_2c; /* B20R96: const mask (orig mov ebx,[esi+0x2c] 0x48b23c held across crc load/xor edi,ecx to and edx,ebx 0x48b259, ebx reused mov ebx,[esi+0x4] pos 0x48b25b; register mask B19 inflated frame, const never; register hash fights orig ecx caller-saved hash 0x48b256-0x48b277). Write-once claimant may seat ebx early without claiming a new callee-saved seat. Frame 0x8, no EH. Confirm: ebx mask/pos reuse, size toward 396; refute: inert. */
         /* B20R90: cur[2] shift named and born before
            hashValue (orig xor edx,edx / mov dh,[eax+2]
            at 0x48b245, edx=cur[2]<<8 held across xor
@@ -1980,7 +1978,7 @@ unsigned int Func0048B210(CMf424 *p, register unsigned int *distances) /* B20R89
 // Batch 17 R4: b3a0/b560 decl-order + no-pos changes reverted --
 // they trigger VC7.1 internal compiler error C1001 at the len loop.
 // ---- 0x0048b3a0 Bt4_GetMatches-like (GetMatchesSpec1) ----
-unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
+unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96: register p parameter (obj 444 vs orig 446; const end is edx short-lived 0x48b4a6-0x48b4be, p is orig push esi/mov esi,[esp+0x18] 0x48b3a3-a4 held for every field load and helper arg through advance tail, pop esi last; twin 0x48b560 register p R90, p itself never hinted here, only register pos/count/dist/hash). First claimant seating esi at entry may anchor remaining homes. Frame 0x10, no EH, mangling unchanged. Confirm: esi prefix, size toward 446; refute: inert or frame grows. */
 {
     /* B20R31: plain reconstruction, register hints,
        delta2 spill, Hash424 struct view and ternary
@@ -2457,7 +2455,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
        twin head; mask-before-hash3 on the current
        plain-cur/field-copy/sunk-lenLimitReg
        skeleton untried). */
-    unsigned int mask = p->m_2c;
+    const unsigned int mask = p->m_2c; /* B20R96: const mask (orig mov edx,[esi+0x2c] mask at 0x48b5ac, edx held across shl ecx,5/xor ecx,eax to and ecx,edx at 0x48b5ba, then edx reused for delta2 -- write-once caller-saved value while edi=pos, ebp=hash2, ebx=hash3 own callee-saved seats; plain mask is an equal claimant against pos/hash2/hash3 and can rotate the head seats. Mask birth position dosed R74/R79, const mask itself untried in any twin; frame 0x10 expected unchanged, no EH. Confirm: edx mask to the and, size toward orig 425; refute: inert, already edx-seated) */
     hash3Value = hashValue; /* B20R95: hash3 split, mask deferred between delta2/delta3, twin 0x48b3a0 R93 (orig mov ebx,eax unmasked 0x48b5bc after and ecx,edx, and ebx,0xffff 0x48b5ca after sub delta2 before delta3; early &0xffff lets VC drop ebx home across crc finalisation. R46 split confounded pre-register-pos/p, pre-const-hash, pre-guarded-loop frame 0x14; clean split current skeleton untried. Confirm ebx unmasked to delta2 size toward 425 frame 0x10; refute frame grows/inert) */
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= mask;

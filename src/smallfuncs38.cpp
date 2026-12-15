@@ -1662,7 +1662,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        ebx, then declaration order is not the allocator
        priority axis and register fn in last position
        is next) */
-    register unsigned char idx;
+    unsigned char idx; /* B20R96: plain idx, register dropped (orig 451ff6 mov edi,[data], 45202f cmp byte [edi],0x28, 45206c mov bl,al idx, 452091 mov edi,eax fn, onStack xor bl,bl 4520c5; obj seats data ebx at +0x24 in every dose through B20R95. idx has been register in every dose since B20R43 -- plain idx only existed before register lenCopy R87/R95, register self R88 and register buf R89 completed the claimant set. The first-declared register claimant may be what lets the allocator pre-color ebx for the idx/onStack chain and then reuse it for the earlier-dead data subrange; plain idx born from Method00460AC0's al should still seat bl, while data colors after the remaining register claimants to edi. Single-token, no decl-order/frame/EH/signature change, matched neighbors untouched. Confirm: +0x24 mov edi,[data], idx/onStack bl, self/buf esi; refute: data stays ebx or idx takes a slot) */
     /* R85: onStack is bool, not unsigned char (orig
        xor bl,bl / mov bl,1 / test bl,bl is the bool
        materialization pattern; onStack has been an
@@ -1990,7 +1990,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                 (*(unsigned int **)&broadcast)[c] = f.idx;
                 f.count = c + 1;
             }
-        } while (++f.idx < m_8);
+        } while ((f.idx = f.idx + 1) < m_8); /* B20R96: explicit idx assignment in scan tail (obj 771 vs orig 772; orig 453cc9 mov eax,[ebp-0x18] / 453ccc movzx ecx,word [esi+8] / 453cd0 inc eax / 453cd1 add edi,0xcb8 / 453cd7 cmp eax,ecx / 453cd9 mov [ebp-0x18],eax -- load/inc/cmp/store traffic. Pre-increment ++f.idx in every dose can fold to inc dword ptr [ebp-0x18] plus a separate cmp, merging the load/store pair orig emits. Scan count increment R93, scan-end count R92 and scan m_0 volatile test R95 claimed the neighboring scan traffic; the idx tail itself was never claimed. Body-local, same f layout, no new local/frame/EH change. Confirm: obj 772 with mov eax,[idx]/inc eax/mov [idx],eax tail; refute: stays 771 folded or grows past 772) */
         /* B20R92: scan-end count register local (771 vs 772; orig mov eax,[ebp-0x14]/test eax 5B, plain folds cmp dword 4B; scan count test never claimed). POD local dies at test, no frame/EH change. Confirm 772 mov/test; refute 771 folded/ecx. */
         register unsigned int cnt = f.count;
         if (!cnt)
@@ -2408,8 +2408,28 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             /* B20R92: scan m_0 test volatile view (obj ~705 vs 731; orig mov cl,[eax+ebx]/test cl,cl load+test 5B, plain can fold cmp byte 4B; scan test never claimed, other tests R88/R89). No new local/EH/frame. Confirm +1 mov cl/test, ebx walk kept; refute cmp byte remains/imul appears. */
             if (*(volatile unsigned char *)&m_33c[j].m_0 &&
                 m_33c[j].m_1.NotEqual(&id)) {
-                f.indices[f.count] = j;
-                f.count++;
+                /* B20R96: scan count claimed in a register
+                   local for the store+increment (obj ~705
+                   vs orig 731; orig 45536f mov eax,[count] /
+                   455372 mov edx,[indices] / 455375 mov
+                   [edx+eax*4],edi / 455378 inc eax / 455379
+                   mov [count],eax -- one count load feeds
+                   the index, then inc+store. Direct
+                   f.indices[f.count]=j; f.count++ on the
+                   volatile member can reload count for the
+                   index and fold the increment to inc
+                   dword [count], merging the traffic orig
+                   emits. Scan m_0 volatile test R92 and
+                   entry/broadcast/flag tests claimed; the
+                   scan count store+increment itself never
+                   claimed in this unit. POD local dies in
+                   the arm, no frame/EH/layout change.
+                   Confirm: mov eax,[count]/inc eax/mov
+                   [count],eax with obj growing toward 731;
+                   refute: obj unchanged or c spills). */
+                register unsigned int c = f.count;
+                f.indices[c] = j;
+                f.count = c + 1;
             }
         }
         // B19R11: !count return inside the broadcast arm
@@ -2841,8 +2861,8 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        inc al/mov bl,al; refute: stays 569 inc eax or
        grows with movzx/and). */
     /* B20R92: len via f.c scratch byte (569 vs 570 inc eax vs inc al; every len form R46-R91 kept inc eax, f.c itself never len storage). Byte store strlen+1 makes only al observable, may narrow inc al, forward bl, slot dead at f.c=0xc. Same decl position, no frame/EH change. Confirm 570 inc al/mov bl,al; refute 569/growth. */
-    register unsigned char len = /* B20R95: len from strlen on the array element directly, no f.c intermediate (orig name addr in eax, lea ecx,[eax+1] strlen loop, sub eax,ecx/inc al/mov bl,al; every len form through f.name/f.c/member/local B20R46-R92 kept inc eax, obj 569 vs orig 570) */
-        (unsigned char)(strlen(g_004E4838[(unsigned char)idx]) + 1);
+    register unsigned char len; /* B20R96: len assigned after declaration, not init-at-decl (obj 569 vs orig 570 = inc eax vs inc al; orig 4559f8 sub eax,ecx / 4559fa inc al / push 1 / 4559fe mov bl,al, movzx edx,bl at Write2 455a2f. Every len form B20R46-R95 -- signed/unsigned/register/plain/member/f.c, single-expr, cast-before-inc, +=1, ++, self-assign, array-element strlen R95 -- initialized len at its declaration or truncated in a prior step, all keeping inc eax. Decl-then-assign is the axis that moved lenCopy in 51fd0 R95 and bitsCopy in 4551a0 R85; a plain assignment conversion to the already-declared register byte may narrow the +1 to inc al on the truncated length before bl caching. Same decl position, no frame/EH/layout change. Confirm: obj 570 with inc al/mov bl,al; refute: stays 569 inc eax or grows with slot traffic) */
+    len = (unsigned char)(strlen(g_004E4838[(unsigned char)idx]) + 1);
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
@@ -3238,8 +3258,23 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
            from the load order. Confirm: obj 367, ebx/edi
            loads after the Equal test, two GetTime sites,
            shared tail; refute: inert or arms merge). */
-        char *bsdata = bs.m_c;
-        int bsbits = bs.m_0;
+        /* B20R96: const bsdata/bsbits pair (orig Equal
+           call 4562c4, test al, mov ebx,[bs.m_c] 4562cb /
+           mov edi,[bs.m_0] 4562cf held across each arm's
+           GetTime call 4562d5/45630c into the shared arg
+           tail, push edi/push ebx 4562fd/4562fe -- both
+           write-once, never reloaded. Register claimants
+           B20R14/R33 and plain pair B20R95 are recorded;
+           const homes for this pair are untried and may
+           force callee-saved ebx/edi seating instead of a
+           reload/spill around GetTime. Body-local, decl
+           order/position unchanged, no frame/EH change,
+           bs dtor state count untouched. Confirm: obj
+           367, ebx/edi loads after Equal test, two
+           GetTime sites, shared tail; refute: inert or
+           arms merge). */
+        char * const bsdata = bs.m_c;
+        const int bsbits = bs.m_0;
         if (eq) {
             /* B20R53: named now local in eq arm only
                (orig duplicates GetTime per arm: 4562d5
@@ -4028,7 +4063,29 @@ drain:
                    frame/EH change. Confirm: obj 362, two
                    Head sites, second before Push lea;
                    refute: still 350 merged, or overshoot). */
-                void *next = m_dd0.Head();
+                /* B20R96: register next (orig two Head
+                   sites: initial mov ecx,ebx/call Head
+                   457ce8/mov edi,eax/test edi,jz skip,
+                   body p=*node store [esp+0x10], Next
+                   457cfb, second Head 457d02 scheduled
+                   before lea/push &p 457d07, mov edi,eax,
+                   Push 457d10, test edi,jnz body, orig
+                   362 vs merged obj 350 = one Head site.
+                   Distinct plain next B20R95 is the
+                   current shape; a register claimant on
+                   next itself is untried -- register
+                   drainNode R83/R89 predates the distinct
+                   range and plain list/queue/packet
+                   drops R91/R92/R94. Claiming next may
+                   seat it in edi ahead of drainNode so
+                   the copy coalesces and un-rotating to
+                   one Head site would have to merge two
+                   separately claimed ranges across Push.
+                   Body-local, no frame/EH/local-count
+                   change. Confirm: obj 362, two Head
+                   sites, second before Push lea, node
+                   edi; refute: still 350 merged). */
+                register void *next = m_dd0.Head();
                 drainNode = next;
                 /* B20R88: Push via member m_de8 (orig lea
                    ebp,[esi+0xde8]/lea ebx,[esi+0xdd0] once,
@@ -4322,7 +4379,24 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
     // B19R7: direct dword store per rand call (orig
     // mov [esp+esi+0x18],eax / add esi,4 / cmp/jl;
     // number local + memcpy was -1).
-    for (int i = 0; i < 0x14; i += 4)
+    /* B20R96: register random-fill index i (orig xor
+       esi,esi 45858e, call rand 458590, mov
+       [esp+esi+0x18],eax 458595, add esi,4/cmp esi,0x14/
+       jl 458599-45859f -- i is a dedicated esi range
+       whose loop exit feeds straight into the
+       interleaved r/keyObj zeroing 4585a1-4586a4, obj
+       1023 vs orig 1024 with the 7-byte lea esp,[esp]
+       pad at 4586f9 short before the XOR loop head
+       458700. Register/const claimants were tried on j
+       and on remote/packet params R89/R91/R92, and
+       r-zero shape reshaped R95, but i has been plain
+       in every dose; claiming it reseeds allocator
+       priority at the head of the zeroing schedule and
+       may restore the pad byte. Body-local, loop
+       bound/step/store unchanged, no frame/EH/local
+       change. Confirm: obj 1024 with 7-byte pad, i in
+       esi; refute: inert 1023). */
+    for (register int i = 0; i < 0x14; i += 4)
         *(unsigned int *)((char *)random + i) = Helper0045AF90();
     /* B20R95: r zeroed by eight explicit scalar stores
        instead of the memset intrinsic (orig 4585a1 xor

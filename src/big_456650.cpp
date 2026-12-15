@@ -858,7 +858,34 @@ void __stdcall ProcessNetworkPacket(
            2991 (hint inert) or grows (revert).
            Semantics/EH/mangling unchanged, funclets
            4b0ea6/4b18db/4b1d10 untouched. */
-        unsigned char found = 0;
+        /* B20R96: volatile found (obj 2991 vs orig 2989,
+           +2 pad excess; R92 fallthrough return, R93 cookie
+           operand order, R94 sequential unhandled-id returns
+           and R95 const 0x19 pending all inert, register/
+           const claimant axes exhausted). Orig keeps found
+           purely slot-resident, never in a register:
+           0x45699f mov byte [esp+0x18],0 init, 0x4569cb mov
+           byte [esp+0x18],1 set inside the walk, 0x456a12
+           mov al,[esp+0x18] / test al,al after SetHead --
+           three memory accesses, no callee-saved claimant.
+           found shapes tried: buffer[0] alias (R6/R7/R10,
+           +15), register bool R73, register unsigned char
+           R78, plain unsigned char R91, all inert/hurt;
+           volatile was only ever dosed on parameters
+           (binaryAddress kept, data/port reverted), never
+           on a local. Volatile forces the orig memory-
+           resident byte (init/set/test each a real slot
+           access, no register promotion or store merging
+           across the PopNode/Equal calls) and drops found
+           from claimant coloring against the pending/first/
+           node trio, targeting the 2B pad. Confirm: obj
+           2989 or byte-match gain at 0x45699f-0x456a18;
+           refute: obj stays 2991 (volatile inert, calls
+           already forced slot accesses) or grows (revert).
+           Frame/EH unchanged (same byte slot, no new
+           scope), semantics/mangling unchanged, funclets
+           4b0ea6/4b18db/4b1d10 untouched. */
+        volatile unsigned char found = 0;
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {

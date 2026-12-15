@@ -1959,7 +1959,7 @@ static __declspec(noinline) void *Func004A974D( /* R85: noinline restored in pla
        order ebx/edi/esi/flag. Slots/values/EH unchanged.
        Confirm: 452B mov ebx,ecx first; refute: same +0xd
        rotation or any size/slot change. */
-    int flag = 0; // R80 plain flag
+    int flag = (int)result & 0; /* B20R96: flag initializer dependent on result, in current combo (452B exact size, +0xd rotation obj mov edi,[ebp+0xc]/mov esi,[ebp+8] ahead of orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and dword [ebp-0x48],0 at 0x4a974d-0x4a9765 through R95 shadows-early; dependency form was R52 under volatile est/shadows-late/no a-on, inert then, never with const est+pCatchIn+pExceptIn R90-R92, a-on R94 and shadows born right after result R95). Orig flag zero store is sequenced immediately after result slot store, i.e. with the ebx claim; (int)result & 0 keeps value 0 and and-flag,0 encoding while adding a true data dependency on ebx-held result at the flag declaration, so the ebx=result claim must schedule ahead of the flag store instead of behind the edi/esi homing loads. Same slot -0x48/values/mangling/EH shape. Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation inert or encoding/size change (mov imm flag store). */
     CFrameInfo974D frameBuf;
     /* B20R44: split R43's two changes. R43 made both
        flag and the savedCatch load plain and obj went

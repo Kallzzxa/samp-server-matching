@@ -544,7 +544,35 @@ __declspec(align(8)) struct CShaBlockL {
     CShaL sha;
     char cipher[32];
     /* B20R95: explicit empty ctor -- aggregate becomes ctor-bearing EH object instead of POD aggregate with EH member (member order/align(8) unchanged, R88-R93 all implicit-ctor forms, funclet 0x4b0ff7 lea ecx,[ebp-0x890] still uncredited); EH claim seat may shift block base to esp+0x70, sha at +0x30 = ebp-0x890. Confirm: 0x4b0ff7 credits, bs funclets kept; refute: inert or EH state/size shift. */
-    CShaBlockL() {}
+    /* B20R96: explicit empty dtor INSTEAD of the rejected
+       R95 explicit empty ctor -- the one EH-reconstruction
+       cell never tried (R88-R93 implicit ctor+dtor, R95
+       ctor-only). Orig destruction is a direct member-dtor
+       tail: funclet 0x4b0ff7 lea ecx,[ebp-0x890] / jmp
+       0x462950, scope exit lea ecx,[esp+0xa0] 0x45975d,
+       state -1 at 0x459764, call 0x462950; construction is
+       lea ecx,[esp+0xa0] / call sha ctor 0x462940 at
+       0x459590 with EH state 5 written only after it at
+       0x4595a3, i.e. implicit-ctor shape. All 7 credited
+       bs funclets destroy through a user-declared dtor
+       (~CBitStream); this block has only ever had an
+       implicit dtor over an EH member, so it may claim
+       its frame seat (or emit its funclet) as a
+       member-only aggregate instead of a dtor-bearing EH
+       object like the bs locals. A user-declared empty
+       ~CShaBlockL makes the block itself dtor-bearing
+       for the EH claim while the in-class empty body
+       should inline in funclet and scope exit to lea
+       ecx,[block+0x30] jmp/call ~CUnk00462950, orig's
+       exact form; implicit ctor keeps ctor-call-then-
+       state-5. Member order, align(8), sizeof 0x108 and
+       EH state 5/-1 transitions unchanged, no new state.
+       Confirm: 0x4b0ff7 credits (block base esp+0x70,
+       sha +0x30 = ebp-0x890), 7 bs funclets retained.
+       Refute: inert (dtor-bearing claim seats identically,
+       axis dead) or funclet/scope-exit calls an
+       out-of-line ~CShaBlockL / size grows. */
+    ~CShaBlockL() {}
 };
 
 // ---- RSA key object (RakPeer + 0xc3c) ----

@@ -629,8 +629,24 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                            push-mem) or copy claims a
                            callee-saved reg. */
                         register int iarg = i; /* B20R94: register iarg claimant (orig 0x493dc9 mov EAX,[ESP+0x10] i slot/push EAX/push EBX/call 0x465d60 -- volatile i loaded into EAX before both arg pushes; plain iarg since B20R87 can fold back to push dword [i] or slot. All callee-saved seats taken (EBX idd, EBP aa, ESI this, EDI ii), so the hint only claims the EAX load position, dies at the call, frame 0x14 unchanged. Claimants R74-R93 went to i/aa/idd/highest/i16/ii/pl/idu/p/check/pid, never iarg itself. Confirm: mov EAX,[i]/push EAX/push EBX, size toward 262; refute: inert, push-mem form, or seat/frame shift) */
-                        if (!Method00493CF0(p->Method00465D60(
-                                idd, iarg))) {
+                        /* B20R96: asm evidence: orig 0x493dd4
+                           fstp float [esp+0x28] (the a param
+                           slot, dead since aa=ebp copy at
+                           0x493d6c), 0x493dd8 mov ecx,
+                           [esp+0x28], push ecx, mov ecx,esi,
+                           call 0x493cf0. Nested float-arg form
+                           (R4 onward) lets VC pick its own
+                           fstp temp/push form. Explicit store
+                           through *(float *)&a then reload as
+                           the Method00493CF0 argument mirrors
+                           the param-slot reuse exactly; no new
+                           local, frame 0x14/EH unchanged (no EH
+                           in this unit). Confirm: fstp/mov/
+                           push via a slot, size toward 262.
+                           Refute: identical bytes (VC already
+                           reused a slot) or fstp temp moves. */
+                        *(float *)&a = p->Method00465D60(idd, iarg);
+                        if (!Method00493CF0(*(float *)&a)) {
                             /* B20R93: V58 result in a named
                                pid temp (temp-intro; orig lea
                                eax,[esp+0x18]/push edi/push eax/
@@ -1120,8 +1136,25 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                wrapped save. Confirm: push ebp at +0x91
                ahead of lea, size 274; refute: identical
                first diff. */
-            char (&bufp90)[18] = buf; /* B20R90: orig push ebp at +0x91 first insn of player block, then lea edx,[esp+0x14] buf arg, ebp load sunk past call; obj same size 274, lea scheduled ahead of ebp save. Gm decl position, register, const, for-init, self-assign comma, condition sequencing, scope removal, return axes R72-R89 inert, buf lea always bare array-decay arg. Named bufp90 born after gm declaration makes lea sequenced local init following gm birth, may pin shrink-wrapped push ebp ahead of lea; gm load and call unchanged. Confirm push ebp at +0x91 size 274; refute identical diff or bufp90 callee-saved */
-            player->Method004876A0(bufp90);
+            /* B20R96: asm evidence: orig push ebp at
+               0x495311 first insn of player block, then
+               0x495312 lea edx,[esp+0x14] buf arg, push
+               edx, mov ecx,ebx, call 0x4876a0, ebp=[esi]
+               load sunk to 0x495323 past the call; obj
+               same size 274, lea scheduled ahead of ebp
+               save. Bufp90 array-reference (R93) predates
+               gm-as-reference (R95): the reference binding
+               is a sequenced local birth between gm and
+               the call that may pull the lea's scheduling
+               ahead of the shrink-wrapped save. Direct
+               buf decay under gm-ref is the untried
+               pairing: lea is born only in call-arg setup,
+               after gm's birth, with no intervening
+               binding. Frame/EH state unchanged (bs dtor
+               state as before). Confirm: push ebp at
+               +0x91 ahead of lea edx, size stays 274.
+               Refute: identical first diff. */
+            player->Method004876A0(buf);
             if (m_4 && gm) {
                 if (!m_4->Method0046BF30(packet->m_0) ||
                     !((CGameMode35 *)gm)->Method0046EB60(packet->m_0)) {
@@ -1621,7 +1654,24 @@ void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add 
        eax,8 ahead of pair loads, seating unchanged.
        Confirm: obj 273, add eax,8 before edi/bx loads.
        Refute: add folds (270) or union gains stack home. */
-    CId35 pid = *(CId35 *)&1[(__int64 *)arg]; /* B20R95: commutative 8-byte-slot subscript (copy/assign/memcpy/cursor/union R35-R94 folded +8 into [eax+8], obj 270 vs orig 273; orig add eax,8 before edi lo/bx hi loads). Confirm: obj 273, add before pair loads; refute: folds 270 or lo reseats. */
+    /* B20R96: asm evidence: orig 0x4978ab mov eax,
+       [esp+0x124] arg, push ebx/esi, 0x4978b4 add
+       eax,8, push edi, 0x4978b8 mov edi,[eax] lo,
+       0x4978ba mov bx,[eax+4] hi before bs ctor at
+       0x4978be, esi=pool after ctor; obj 270 vs orig
+       273 = exactly the folded add eax,8 in every
+       copy-init/assign/memcpy/cursor/union/subscript
+       form R35-R95. Explicit functional-cast temporary
+       CId35(arg->m_8) as pid's initializer is the
+       untried form: the temp's copy construction takes
+       &arg->m_8 as a source value that may materialize
+       add eax,8 ahead of the edi/bx loads, temp then
+       copy-elided into pid's register pair; pool-ref-
+       before-pid seating (esi/edi/bx), bs EH state and
+       frame unchanged. Confirm: obj 273, add eax,8
+       before edi/bx loads. Refute: add folds (270) or
+       temp gains a stack home with slot reloads. */
+    CId35 pid(CId35(arg->m_8));
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2675,7 +2725,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        carry slot/lea per iter changes. */
     struct DivLoop0049B4C0 {
         static __forceinline unsigned int Run(
-            unsigned int (&dst)[100], unsigned int (&src)[100], int i, /* B20R95: whole-loop helper array-ref params (pointer params R93 folded diff, obj 235 vs orig 243; array-ref only tried per-step R84; orig edi=dst-src diff at loop entry, quot lea anchored at tmp base). Confirm: obj 243, diff at entry after jl; refute: still folded 235. */
+            CUnk0049B4C0 &dst, CUnk0049B4C0 &src, int i, /* B20R96: whole-loop helper struct-ref params (pointer params R93 and array-ref params R95 folded diff, obj 235 vs orig 243; orig 0x49b569 mov edi,edx(this)/0x49b56b lea eax,[esp+0x10](&tmp)/0x49b56f sub edi,eax byte-diff in edi after jl at 0x49b567, per iter tmp load [esp+esi*4+0x14], lea edx,[edi+esi*4]/lea eax,[esp+edx+0x14] quot anchored at tmp base). Same-type struct references are distinct IV bases whose member-array accesses may strength-reduce into the invariant dst-src diff in edi with quot anchored at the src stack base; carry/i/divisor by value, frame/EH unchanged (no EH in this unit). Confirm: obj 243, diff computed at loop entry after jl, quot lea via edi. Refute: diff folds (235) or carry slot/lea per iter changes. */
             unsigned int carry, unsigned int divisor)
         {
     if (i >= 0) do { // R85: guarded do-while loop form (orig jl entry test + dec esi/jns bottom); for-form IV folded edi diff in R84 array-ref step shape
@@ -2847,15 +2897,15 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                at entry, quot lea via edi. Refute: still
                folded (235). */
             /* B20R92: orig edi=this-tmp byte-diff at loop entry, quot lea anchored tmp base via edi; obj 235 vs 243, diff folded every quot spelling R35-R91 incl commutative quot R91. Commutative subscript on load side i[tmp.m_0], natural quot restored: index-first load may anchor quot at tmp base, hoist diff. Confirm 243 diff at entry; refute folded 235. */
-            Helper0049B1E0(carry, src[i], divisor,
-                           &dst[i], &carry);
+            Helper0049B1E0(carry, src.m_0[i], divisor,
+                           &dst.m_0[i], &carry); /* B20R96: struct-ref member access, see Run signature */
         }
     } while (--i >= 0); // R85 close guarded do-while
             return carry;
         }
     };
-    carry = DivLoop0049B4C0::Run(m_0, tmp.m_0, i, carry,
-                                 divisor);
+    carry = DivLoop0049B4C0::Run(*this, tmp, i, carry,
+                                 divisor); /* B20R96: struct-ref args, see Run signature */
     if (rem) {
         *rem = carry;
     }
@@ -3127,7 +3177,22 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
            before): select scheduling may restore the
            full loop/scan align pads. Confirm: obj 202,
            both pads, cmp/lea/jc/lea; refute: inert 201. */
-        register int ch = rem < 10 ? rem + '0' : rem + 0x37;
+        /* B20R96: factored ch select, rem + (rem<10?'0':
+           0x37) (orig 0x49b62f mov eax,[rem]/cmp eax,0xa/
+           lea edx,[eax+0x30]/jc/lea edx,[eax+0x37], ch in
+           edx across both data evals, push edx; obj 201
+           vs orig 202, one align-pad byte short, if-assign
+           R90 and ternary-of-sums R91 inert, register
+           claimants s/bufp/b/ch/j/q R86-R95 inert).
+           Factored form is a new DAG: one add of a selected
+           offset vs two speculative leas, rescheduling the
+           loop body between divide call and insert call,
+           which may restore the full lea ecx,[ecx] pad at
+           loop top 0x49b620 / lea ebx,[ebx] scan pad.
+           Frame 0x194, no EH, unchanged either way.
+           Confirm: obj 202, both pads, cmp/lea/jc/lea;
+           refute: inert 201 or add-form ch sequence. */
+        register int ch = rem + (rem < 10 ? '0' : 0x37);
         // Orig evaluates data() twice (eax and ecx, cap CSE'd)
         // and computes pos = p ? p - data() : 0 -- the inlined
         // insert(begin(), ...) iterator difference. Route p
@@ -3701,7 +3766,29 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
        the single zero in ebx. Confirm: push ebx, xor
        ebx,ebx, mov [esp+8],ebx first, push ebx pos,
        obj 140; refute: inert 144 or temp eliminated. */
-    CStr0049B860 s((CAlloc0049B860())); // B20R95 fix: extra parens, most-vexing-parse (CI C2664/C2440); explicit allocator temp argument (orig mov [esp+8],ebx zeroes temp below s first from single xor ebx,ebx spanning s size/buf/EH state/Assign pos/return-slot size/buf; obj 144 vs orig 140 one imm-zero rematerialised; default-arg temp R91 and named al R82 tried, explicit temp untried). Confirm: push ebx/xor ebx,ebx, mov [esp+8],ebx first, push ebx pos, obj 140; refute: inert 144.
+    /* B20R96: named allocator local al, s(al) (orig
+       0x49b878 push ebx/xor ebx,ebx/push esi/mov
+       [esp+8],ebx alloc temp zeroed first, then s
+       cap=15/size=ebx/buf=bl, ebx reused for EH state
+       [esp+0x38], push ebx Assign pos 0x49b8a9 and
+       return-slot size/buf; obj 144 vs orig 140, one
+       imm-zero dword store rematerialised, explicit
+       allocator temp R95 inert). Named al was tried
+       only at R82, before plain-inline copy/default/
+       Tidy/dtor/alloc family R84-R89, Tidy(z) R90,
+       alloc init-list R92 and copy-temp return R93.
+       Address-taken al cannot be dead-eliminated and
+       decl order seats it below s at [esp+8]; its
+       m_0 zero store, tied via Tidy(al.m_0) to s
+       size/buf, must schedule first as orig, which
+       may seat the single zero in ebx. Frame 0x20
+       and EH state-0-once unchanged (al is POD, no
+       dtor/EH tracking). Confirm: push ebx/xor
+       ebx,ebx, mov [esp+8],ebx first, push ebx pos,
+       obj 140; refute: inert 144 or al.m_0 load
+       survives. */
+    CAlloc0049B860 al;
+    CStr0049B860 s(al);
     /* R74: asm evidence: orig xor ebx,ebx once, ebx
        stored to EH state/s size/buf, push ebx as
        Assign pos, ebx to return-slot size/buf; obj
@@ -4067,7 +4154,24 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, register const char *name, /
            idx/this. Confirm: prefix 53 56 8b f1 8b 9e c1 00
            00 00 83 fb 10 0f 8d, obj 257; refute: prologue
            unchanged. */
-    void *old = m_e35[idx];
+    /* B20R96: register old claimant (orig 0x49dbc3
+       mov eax,[esi+ebx*4+0xe35]/test eax,eax/jz/push
+       eax/call free -- one load, eax temp dead at the
+       call, before ebp element/edi name blocks; obj
+       this=ebx/idx=ebp vs orig push ebx/push esi/mov
+       esi,ecx/mov ebx,[esi+0xc1] idx=ebx/this=esi
+       through decl-order/register/self-ref/loop/
+       volatile/const/getter/register-name/positive-if
+       R73-R93 and plain named old R95). Register old
+       is an early claimant born right after idx that
+       needs no callee-saved seat (dies at free call);
+       the hint perturbs claimant priority at the
+       prologue seating point, which may seat idx=ebx/
+       this=esi. No frame, no EH, value/CFG unchanged.
+       Confirm: prefix 53 56 8b f1 8b 9e c1 00 00 00
+       83 fb 10 0f 8d, obj 257; refute: prologue
+       unchanged or old takes a callee-saved seat. */
+    register void *old = m_e35[idx];
     if (old) {
         Helper0049F666(old);
     }

@@ -688,10 +688,39 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             }
 
             /* B20R87: ack seq-loop condition operand order (obj 2614 vs orig 2613 reloc shift +0x33e early region; R81/R82 stats, R85 temp, R86 i-reset inert). Orig entry min cmp bp,[eax]/jc 0x45fa0e, loop-head MAX cmp bp,[eax+2]/ja 0x45fa2a, tail inc ebp+min cmp bp,[eax]/jnc 0x45faa8, pad 0x45fa19. Min-first invites min at head reshuffling pad; max-first mirrors split. At() count/values unchanged. */
+            /* B20R96: seq loop split into tail-min
+               condition + head-max break (obj 2614 vs
+               orig 2613, +1, excess before +0x33e
+               cleanup reloc; R87 operand-order swap
+               inert, R88 ack do-while, R89 time decl,
+               R90 crypt identity, R95 stats order all
+               inert). Orig shape is not a two-term &&
+               condition: entry 0x45f9fc-0x45fa17 loads
+               seq=min, At(i) again, cmp bp,[eax] (min)
+               jc exit, jmp head; head 0x45fa20-0x45fa2e
+               At(i), cmp bp,[eax+2] (max) ja exit;
+               tail 0x45faa8 inc ebp, At(i), cmp
+               bp,[eax] (min) jnc head. So min is the
+               entry/tail condition and max is a
+               head-only break test, with the 0x45fa19
+               pad between entry jmp and head. The &&
+               form invites VC to evaluate both terms
+               at entry and tail (extra At(i)/cmp or a
+               reshuffled pad = the +1); writing min as
+               the for-condition and max as an explicit
+               head break mirrors orig evaluation
+               points exactly. At(i) call count/order
+               per iteration unchanged (min at
+               entry/tail, max at head), same seq
+               range/body/returns, frame/EH untouched.
+               Confirm: 2614 -> 2613, +0x33e shift
+               clears. Refute: still 2614 (VC already
+               rotated && into this split). */
             for (unsigned short seq = ackRanges.At(i)->m_0;
-                 seq <= ackRanges.At(i)->m_2 &&
                  seq >= ackRanges.At(i)->m_0;
                  seq++) {
+                if (seq > ackRanges.At(i)->m_2)
+                    break;
                 /* B20R47: ack-body statement order (obj
                    2614 vs orig 2613, +1; R46 two-identity
                    channel inert, R45 diffv alias inert).
