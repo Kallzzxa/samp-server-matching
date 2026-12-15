@@ -3843,3 +3843,28 @@ bytes 557273/652768 = 85.37%)**, total **4001/5243
 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 108 (2026-12-16)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+173-unit mismatch pool: 172 units dosed across 44 files
+(b4695f2), 1 skipped -- logprintf 0x492160 (x87-tail axes
+exhausted). No worker deaths. Packet_ClientJoin 0x49cea0:
+free AuthStr46 helper converted to __forceinline member
+accessor CStr46::Str46() on the B860 temporary (helper-call
+boundary lever); CI obj still 1649 vs orig 1646 -- inert,
+funclets 0x4b1cc0/1ccb/1cd6/1cf8 still uncredited, ebx role
+open. RunUpdateCycle 0x4587f0: sha reference alias
+CShaL &sha = block.sha for all Init/Update/Final/GetDigest
+calls; obj still 4727 vs orig 4780, funclet 0x4b0ff7 not
+credited -- inert. amx_Exec OP_EQ_C_ALT fused operand;
+ProcessNetworkPacket final-branch length << 3. CI run
+49650899953 success first try: byte-match summary 3824/4152
+(same as rounds 104-107), funclets 178/183, uncredited
+still 0x4b0ff7 + Packet_ClientJoin 4 -- zero gains, zero
+losses. matched.txt unchanged: samp-server **3562/3740
+(95.24%, bytes 557273/652768 = 85.37%)**, total
+**4001/5243 (76.31%, bytes 68.19%)**. Remaining: 178
+(173 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
