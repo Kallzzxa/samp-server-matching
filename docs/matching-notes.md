@@ -3438,3 +3438,33 @@ lowered 96 -> 48 by user 2026-12-15 14:25 WIB for
 faster rounds; applies from round 95. Plateau,
 satuan/round; 100% all-C++ not near, link step not
 done.
+
+## Batch 20 round 95 (2026-12-15)
+
+48 workers (6 file-partitioned coordinators x 8, first
+round at the user-lowered count) over the 174-unit
+mismatch pool: 172 units dosed across 44 files
+(612b257), 2 skipped -- Packet_ClientJoin 0x49cea0 (no
+new layout lever outside the STOP list; pair/struct-wrap
+adjacency merges EH states 0/1) and logprintf 0x492160
+(x87-tail structural axes exhausted through round 94).
+First CI run 49497542849 failed compile: smallfuncs35
+explicit allocator temp s(CAlloc0049B860()) most-vexing-
+parse (C2664/C2440); fixed with extra parens e845cf6.
+Final CI run 49497833224 success: byte-match summary
+3823/4152 (same as round 94), funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin
+0x4b1cc0/1ccb/1cd6/1cf8; zero gains, zero losses.
+Tried and rejected by CI byte-compare include:
+RunUpdateCycle explicit empty CShaBlockL ctor (funclet
+0x4b0ff7 still uncredited); volatile/register/const
+claimant sweeps smallfuncs32/39/40/41/42/43/44 + natives;
+lzma volatile-reload twins; pragma optimize axis flips
+smallfuncs22/33; fastcall dummy struct-temp 0x483aa0.
+matched.txt unchanged: samp-server **3561/3740
+(95.21%, bytes 557176/652768 = 85.36%)**, total
+**4000/5243 (76.29%, bytes 68.18%)**. Remaining: 179
+(174 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not
+done.
