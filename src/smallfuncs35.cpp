@@ -3701,7 +3701,7 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
        the single zero in ebx. Confirm: push ebx, xor
        ebx,ebx, mov [esp+8],ebx first, push ebx pos,
        obj 140; refute: inert 144 or temp eliminated. */
-    CStr0049B860 s(CAlloc0049B860()); // B20R95: explicit allocator temp argument (orig mov [esp+8],ebx zeroes temp below s first from single xor ebx,ebx spanning s size/buf/EH state/Assign pos/return-slot size/buf; obj 144 vs orig 140 one imm-zero rematerialised; default-arg temp R91 and named al R82 tried, explicit temp untried). Confirm: push ebx/xor ebx,ebx, mov [esp+8],ebx first, push ebx pos, obj 140; refute: inert 144.
+    CStr0049B860 s((CAlloc0049B860())); // B20R95 fix: extra parens, most-vexing-parse (CI C2664/C2440); explicit allocator temp argument (orig mov [esp+8],ebx zeroes temp below s first from single xor ebx,ebx spanning s size/buf/EH state/Assign pos/return-slot size/buf; obj 144 vs orig 140 one imm-zero rematerialised; default-arg temp R91 and named al R82 tried, explicit temp untried). Confirm: push ebx/xor ebx,ebx, mov [esp+8],ebx first, push ebx pos, obj 140; refute: inert 144.
     /* R74: asm evidence: orig xor ebx,ebx once, ebx
        stored to EH state/s size/buf, push ebx as
        Assign pos, ebx to return-slot size/buf; obj
