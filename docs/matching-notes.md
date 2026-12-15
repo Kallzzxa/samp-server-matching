@@ -3632,3 +3632,42 @@ bytes 557176/652768 = 85.36%)**, total **4000/5243
 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 101 (2026-12-15)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+174-unit mismatch pool: 170 units dosed across 43 files
+(fa01577), 4 skipped -- logprintf 0x492160 (x87-tail axes
+exhausted), RunUpdateCycle 0x4587f0 (no concrete EH-shape
+lever; placement/ctor/align/POD-base/member-order all dead),
+0x451fd0 (allocator coin-flip, axes exhausted), 0x48966f
+(mid-function fragment of matched 0x489660, 1B alignment pad
+not reproducible standalone; retire-row candidate).
+Packet_ClientJoin 0x49cea0: array bs[2] rejected a priori
+(ehvec_ctor cannot take 3-arg ctor; copy-init/placement break
+EH funclet shape); instead single struct-pair CBsPair46
+{in(data,bytes,0), out()} with direct member access, sole-
+member wrap removed, CBig46 _pad[0x188] kept. CI obj
+1669 -> 1651 vs orig 1646 (frame 0x748): adjacency lever
+moves size toward orig, funclets 0x4b1cc0/1ccb/1cd6/1cf8
+still uncredited, ebx role still open; pair form NOT inert
+this geometry (contrast R84 split suspicion). 0x4717e0 amx
+first param restored (orig arg2 stack load), units.csv
+mangling updated to ?Func004717E0@@YAHPAXQAUCDef004717E0@@@Z;
+CI judges it now: obj 200 vs orig 195. ProcessNetworkPacket
+ping-loop accessor de-caching moved obj 2979 -> 2973 vs orig
+2989 (wrong direction, note for next round). amx_Exec data
+ternary -> if/else assignment form. CI run 49571032446
+success first try: byte-match summary 3823/4152 (same as
+rounds 94-100), funclets 178/183, uncredited still 0x4b0ff7
++ Packet_ClientJoin 4; MATCH + MATCH-FUNCLET union 3972,
+identical to round 100 -- zero gains, zero losses. Dose axes
+this round were structural (branch polarity/layout, operand
+order/SIB, goto extraction, assignment-in-condition/address,
+loop form, callee identification) rather than claimant
+sweeps. matched.txt unchanged: samp-server **3561/3740
+(95.21%, bytes 557176/652768 = 85.36%)**, total **4000/5243
+(76.29%, bytes 68.18%)**. Remaining: 179 (174 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
