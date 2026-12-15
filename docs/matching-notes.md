@@ -3752,3 +3752,33 @@ Remaining: 178 (173 units + 5 funclets). samp-npc/announce
 regression check: no losses (392/1373, 47/130 unchanged).
 Plateau, satuan/round; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 105 (2026-12-16)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+173-unit mismatch pool: 172 units dosed across 44 files
+(c8765c4), 1 skipped -- logprintf 0x492160 (x87-tail axes
+exhausted). Four workers died on 429 (smallfuncs34/38/39
+units); all 16 units re-dosed by replacement workers before
+commit. Three compile-fix commits followed (enum cast via
+int, label statement, parens, VC7.1 __assume enum).
+Packet_ClientJoin 0x49cea0: bsIn split out of the CBsPair46
+adjacency block as its own EH local, folded block keeps
+{out,name,gpci,auth,big}; CI obj 1649 -> 1669 vs orig 1646
+-- split is a regression, adjacency fold was the right
+geometry, funclets 0x4b1cc0/1ccb/1cd6/1cf8 still
+uncredited. Next round: restore bsIn into the block and
+dose a different lever. RunUpdateCycle 0x4587f0: sha+cipher
+as named dtor-bearing base subobject CShaCipherL; obj
+4879 -> 4727 vs orig 4780 (overshoot, closer), funclet
+0x4b0ff7 not credited. ProcessNetworkPacket re-cache
+outData across ping loop; amx_Exec OP_ADD_C compound-assign
+fusion. CI run 49641572080 success: byte-match summary
+3824/4152 (same as round 104), funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin 4 -- zero
+gains, zero losses. matched.txt unchanged: samp-server
+**3562/3740 (95.24%, bytes 557273/652768 = 85.37%)**,
+total **4001/5243 (76.31%, bytes 68.19%)**. Remaining:
+178 (173 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
