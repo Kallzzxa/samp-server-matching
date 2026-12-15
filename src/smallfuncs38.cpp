@@ -1756,8 +1756,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
         return 0;
     if (rpc.m_4) /* B20R106: rpc.m_4 test as inverted goto extraction (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data]; orig 0x452097 mov eax,[rpc.m_4] / test eax,eax / jnz 0x4520b1 diff path, zero arm fallthrough lea rpc/push/mov rpc.m_0,0/call [edi+4]/jmp success cleanup; if(!rpc.m_4){...return 1} positive-zero block in every dose, R103/R105 gotos were the '(' and Read branches, rpc.m_4 polarity/layout never tried -- explicit jnz-to-diff mirrors orig CFG and may reseat the data/fn range live across it to edi). Confirm: +0x24 mov edi,[data], test/jnz to diff; refute: data stays ebx or obj grows. */
         goto hasData38;
-    rpc.m_0 = 0;
-    ((CRpcFn38 *)data)->Call(&rpc);
+    ((CRpcFn38 *)data)->Call((rpc.m_0 = 0, &rpc)); /* B20R112: rpc.m_0 stores as assignment-in-address at both fn Calls (obj data=ebx +0x24 vs orig mov edi,[data] 0x451ff6, mov edi,eax fn 0x452091; orig 0x45209e lea ecx,[rpc] / push ecx / mov dword [rpc],0 / call [edi+4], then 0x452116 lea eax,[rpc] / push eax / mov [rpc],esi buf / call [edi+4] -- both stores sunk after lea/push, store-then-Call in every dose schedules them as plain slot stores ahead of the pushes, assignment-in-address only tried on siblings 4551a0 R104 and 4558c0 R106, never here; tying each store to the address node may sink both as orig and reseat data/fn range to edi). Confirm: +0x24 mov edi,[data] with both rpc.m_0 stores sunk after lea/push; refute: data stays ebx or obj grows. */
     return 1;
 hasData38:
     ;
@@ -1784,8 +1783,7 @@ hasData38:
         goto readOk38;
     return 0;
 readOk38:
-    rpc.m_0 = buf;
-    ((CRpcFn38 *)data)->Call(&rpc);
+    ((CRpcFn38 *)data)->Call((rpc.m_0 = buf, &rpc)); /* B20R112: see zero-arm Call above */
     if (onStack || !buf) /* B20R110: cleanup guard inverted goto extraction (orig 0x452123 test bl,bl/jnz 0x452134 skip, 0x452127 test esi,esi/jz skip, push esi/call free fallthrough; positive if(!onStack&&buf) block in every dose, obj data=ebx +0x24 vs orig mov edi,[data] -- explicit skip-to-return mirrors orig CFG and may reseat data/fn range live across cleanup to edi; confirm +0x24 mov edi,[data] test bl/jnz+test esi/jz, refute data ebx/obj grows) */
         goto cleanupDone38;
     Helper004A1368(buf); /* B20R50: onStack test bl,bl */
@@ -1972,10 +1970,14 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         *(unsigned int **)&broadcast =
             (unsigned int *)_alloca(4);
         const int idx2 = Method004538A0(id, 1); /* B20R99: const idx2 (obj 771 vs 772; const bc R98, const bytes R97, scan-idx assign R96 inert, idx2 plain since B20R36 never const; orig cmp eax,-1 mov ecx,eax/imul ecx,0xcb8 indices[0] store). Confirm 772; refute 771/grows. */ /* B20R36: signed idx, cmp eax,-1/imul */
-        if (idx2 == -1 ||
-            m_33c[idx2].m_cb0 == 1 || m_33c[idx2].m_cb0 == 2 ||
-            m_33c[idx2].m_cb0 == 3)
+        if (idx2 == -1)
             return 0;
+        switch (m_33c[idx2].m_cb0) { /* B20R112: state check as switch, split from idx2==-1 (obj 771 vs orig 772; orig 0x453b2f cmp eax,-1/jz fail, 0x453b38 mov edx,[m_33c]/mov ecx,eax/imul ecx,0xcb8/mov ecx,[ecx+edx+0xcb0], then cmp ecx,1/jz, cmp ecx,2/jz, cmp ecx,3/jz fail 0x453b4d-0x453b62 -- standalone cmp/je chain, combined guard in every dose here, switch CFG only tried on sibling 4551a0 R108, never here; dispatch form may restore the merged byte in the cmp/je chain layout). Confirm: obj 772 with cmp/je x3 to fail; refute: stays 771 or grows past 772. */
+        case 1:
+        case 2:
+        case 3:
+            return 0;
+        }
         (*(unsigned int **)&broadcast)[0] = idx2;
         f.count = 1;
     } else {
@@ -2600,13 +2602,13 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                funclet slot untouched. Confirm: obj grows
                toward 731, lea/push before byte store;
                refute: inert ~705. */
-            ((unsigned char *)&broadcast)[3] = 0x28;
-            bs.Write((char *)&broadcast + 3, 8, 1);
+            bs.Write((((unsigned char *)&broadcast)[3] = 0x28,
+                       (char *)&broadcast + 3), 8, 1); /* B20R112: scratch byte stores as assignment-in-address at both byte Writes (obj ~705 vs orig 731; orig 0x455289 lea ecx,[ebp+0x6f] / push ecx / lea ecx,bs / 0x455293 mov byte [ebp+0x6f],0x28 / call Write, then 0x4552bb lea eax,[ebp+0x6f] / push eax / lea ecx,bs / 0x4552c5 mov byte [ebp+0x6f],0x14 / call Write -- both byte stores sunk after lea/push, store-then-Write in every dose schedules them as plain slot stores ahead of the pushes, R101 only subscripted the byte form and R104 assignment-in-address was the bitsCopy dword, byte-store form only tried on sibling 4558c0 R106, never here; tying each store to the address node may sink both as orig). Confirm: obj grows toward 731, lea/push before both byte stores; refute: inert ~705 or stores hoist/grow. */
             *(int *)&broadcast = Helper0044E910();
             bs.Write((char *)&broadcast, 32, 1);
         }
-        ((unsigned char *)&broadcast)[3] = 0x14; /* B20R101: see above */
-        bs.Write((char *)&broadcast + 3, 8, 1);
+        bs.Write((((unsigned char *)&broadcast)[3] = 0x14,
+                   (char *)&broadcast + 3), 8, 1); /* B20R112: see 0x28 byte Write above */
         /* R86: data/data2 read through volatile views
            (orig 4552ce mov ecx,[data]/push 1/push ecx
            and 4552fd mov eax,[data2]/push 0/push edi/
@@ -2754,7 +2756,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
         char _pad[2];
         union { int x; char *name; char *bsdata; };
     } f;
-    f.c = 0x22;
+    /* B20R112: 0x22 store moved into the Write address below */
     /* B20R36: int Write args are named int locals, not
        union punn stores (orig addr mov ecx,[edi+1]
        before the Write pushes with the slot store
@@ -2765,7 +2767,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        initialized before each Write schedule the
        load/store pair around the pushes as orig,
        byte writes keep the union scratch slot). */
-    bs.Write((char *)&f.c, 8, 1);
+    bs.Write((f.c = 0x22, (char *)&f.c), 8, 1); /* B20R112: initial 0x22 scratch store as assignment-in-address (obj 569 vs orig 570 inc eax vs inc al 0x4559fa, mov bl,al 0x4559fe; orig 0x4558f3 lea eax,[scratch] / push eax / lea ecx,bs / 0x45590a mov byte [scratch],0x22 / call Write -- store sunk after lea/push, store-then-Write in every dose schedules it as a plain slot store ahead of the pushes, R106 assignment-in-address covered only the bs2 byte Writes, this first bs Write never claimed; tying the store to the address node may sink it as orig and reseat claimant priority back to len inc al/mov bl,al). Confirm: obj 570 inc al/mov bl,al with 0x22 store sunk after lea/push; refute: stays 569 inc eax or grows. */
     CId38 *const id = &remote->m_1; /* B20R99: const id pointer (obj 569 vs 570 inc eax vs inc al/mov bl,al; const idx R98, register-const bsbits R97, decl-then-assign len R96 inert, id plain every dose; orig id esi whole function). Confirm 570 inc al/mov bl,al; refute 569/grows. */
     /* B20R37: volatile int scratch locals (orig every
        int Write goes through the one scratch slot:
@@ -3426,8 +3428,8 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
            367, ebx/edi loads after Equal test, two
            GetTime sites, shared tail; refute: inert or
            arms merge). */
-        char * const bsdata = bs.m_c;
-        const int bsbits = bs.m_0;
+        char * const bsdata(bs.m_c);
+        const int bsbits(bs.m_0); /* B20R112: bsdata/bsbits direct-initialized, copy-init in every prior dose (orig Equal call 4562c4, test al, mov ebx,[bs.m_c] 4562cb / mov edi,[bs.m_0] 4562cf held across each arm GetTime into shared tail push edi/push ebx; register pair B20R14/R33, plain B20R95, const B20R96, register broadcast R110 and register storedData R111 inert toward orig 367). Construction-form birth nodes for the ebx/edi pair may reseat their loads after the Equal test. Confirm obj toward 367, ebx/edi loads after test, two GetTime sites, shared tail; refute inert or arms merge. */
         if (eq) {
             /* B20R53: named now local in eq arm only
                (orig duplicates GetTime per arm: 4562d5
@@ -4343,7 +4345,7 @@ drain:
                    overshoot). */
                 m_de8.Push((void **)&p);
                 drainNode = next; /* R108: copy after Push */
-            } while (drainNode);
+            } while (drainNode != 0); /* B20R112: explicit drainNode bottom test, implicit truth test in every prior dose (orig second Head 457d02 before Push lea 457d07, mov edi,eax 457d0e, Push 457d10, test edi,edi/jnz body 457d15; obj 350 merged vs orig 362 two Head sites, register i R110 and subscript p R111 inert). Explicit comparison node at the rotation test may block un-rotation to one Head site. Confirm obj 362, two Head sites, second before Push lea; refute inert 350 merged. */
         }
     }
     /* B20R33: named size local (obj -2; orig Size()
@@ -4617,7 +4619,7 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
         p->m_c = 8;
         p->m_2 = remote->m_1;
         p->m_0 = (unsigned short)Method004538A0(remote->m_1, 1);
-        CList38 * const list38 = &m_dd0; /* B20R106: named const &m_dd0 claimant in reject arm (orig 0x45852e mov edi,[esp+0x14] this / 0x458566 add edi,0xdd0 / mov ecx,edi / call Alloc 0x458571 / mov [eax],esi / mov ecx,edi / call Push 0x45857a -- list address held in edi across both calls; member-addressed m_dd0.Alloc/Push in every dose, claimants R97-R99 covered only p/node, obj 1023 vs orig 1024 lea-esp pad short at 0x4586f9). Write-once claimant may seat edi=&m_dd0 across Alloc/Push as orig and reseed the pad byte. Confirm: obj 1024 with 7-byte pad, edi list across both calls; refute: inert 1023 or claimant spills. */
+        CList38 * const list38(&m_dd0); /* B20R112: list38 direct-initialized, copy-init since R106 (orig mov edi,this 45852e, add edi,0xdd0 458566, mov ecx,edi across Alloc 458571 and Push 45857a; obj 1023 vs orig 1024, 7-byte lea esp pad at 4586f9 short, guard-goto R107, register node R108, bound R109, prefix packet R110 and subscript payload R111 inert). Construction-form birth node for the edi claimant may reseat reject-arm scheduling and the alignment-pad choice. Confirm obj 1024 with 7-byte pad, edi list across both calls; refute inert 1023. */ /* B20R106: named const &m_dd0 claimant in reject arm (orig 0x45852e mov edi,[esp+0x14] this / 0x458566 add edi,0xdd0 / mov ecx,edi / call Alloc 0x458571 / mov [eax],esi / mov ecx,edi / call Push 0x45857a -- list address held in edi across both calls; member-addressed m_dd0.Alloc/Push in every dose, claimants R97-R99 covered only p/node, obj 1023 vs orig 1024 lea-esp pad short at 0x4586f9). Write-once claimant may seat edi=&m_dd0 across Alloc/Push as orig and reseed the pad byte. Confirm: obj 1024 with 7-byte pad, edi list across both calls; refute: inert 1023 or claimant spills. */
         register void * const node = list38->Alloc(); /* R108: register+const reject node (const-only R98, register p R97/R99, list38 R106, guard goto R107 inert, obj 1023 vs orig 1024 lea-esp pad short 4586f9; orig Alloc eax/mov [eax],esi/Push). Confirm 1024 7-byte pad; refute inert 1023. */
         *(void **)node = p;
         list38->Push(); /* R80 */

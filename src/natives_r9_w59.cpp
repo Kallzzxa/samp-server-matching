@@ -532,7 +532,7 @@ int Func0047EDF0(register void * const amx, register int * const params) /* B20R
                playerid/objectid/obj, never mf. Explicit
                register mf heads the byte claim before
                bs/Write16 temp claimants. Same flag. */
-            register const unsigned char mf = obj->m_96; /* B20R97: const added to register mf (obj toward orig 292; direct object index R96, mf early-return R95, register mf in current skeleton, const mf never tried). Orig mf is al write-once: mov al,[ecx+0x96], test al,1, je fail 0x47eefb, and al,0xfe clear store, while params edx, net ecx, playerid esi, objectid edi live before bs ctor. Mutable mf is an equal claimant against id/net chain and may rotate entry seating sinking mov ecx,[g] past SEH pushes; const write-once al claimant reseeds colouring aiming edx params and ecx net before SEH. Same flag/test/store, frame/EH unchanged. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert or mf spills. */
+            register unsigned char mf = obj->m_96; /* B20R112: const dropped from register mf (const-drop axis, twin obj R111 and FAC0 pool R89, player R111; const mf added R97, retained through goto R103, index-swap R104, implicit Write16 R105, fresh-g Send R106, bs-ref R107, mf-flatten R108, pointer-arith R109, mf-equality R110 and obj const-drop R111 -- plain register mf only in the pre-R97 skeleton). Orig mov al,[ecx+0x96], test al,1, je fail, and al,0xfe store, with mov edx,[esp+8] params and mov ecx,[g] net before the SEH pushes, size 292. Removing the write-once const al claimant reseeds entry colouring aiming that edx and ecx prologue seating. Same flag, test, store and order. Confirm: 8b542408 8b0d38c44f00 before 6aff, a801 je, size 292; refute: inert, ecx load still sunk past the SEH pushes, or size moves. */ /* B20R97: const added to register mf (obj toward orig 292; direct object index R96, mf early-return R95, register mf in current skeleton, const mf never tried). Orig mf is al write-once: mov al,[ecx+0x96], test al,1, je fail 0x47eefb, and al,0xfe clear store, while params edx, net ecx, playerid esi, objectid edi live before bs ctor. Mutable mf is an equal claimant against id/net chain and may rotate entry seating sinking mov ecx,[g] past SEH pushes; const write-once al claimant reseeds colouring aiming edx params and ecx net before SEH. Same flag/test/store, frame/EH unchanged. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert or mf spills. */
             /* B20R95: mf test inverted to early return,
                bare block retained (branch-form axis;
                R93 inverted outer playerid/slot guard,
@@ -803,7 +803,7 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
        swap seats or sink g load; register+const pins
        second claimant in orig order edx net, ecx
        objPool. Same guard/checks. */
-    register CObjPoolW59 * const objPool = net->m_14;
+    register CObjPoolW59 *objPool = net->m_14; /* B20R112: const dropped from register objPool (const-drop axis, twin EDF0 obj R111 and FAC0 player R111; register-const objPool since R86, retained through explicit checks, Send receiver and id forms, goto R105, slot births R106 and R107 and retest drops R110 and R111 -- plain register objPool only in the R35-era skeleton). Orig mov edx,[g] net before the SEH pushes, mov ecx,[edx+0x14] objPool after SEH registration, slot test off ecx, later mov ecx,[edx+8] pool, size 481: objPool is the transient ecx claimant, dead after the guard, while net stays edx. Removing its write-once const qualifier reseeds the net and objPool seat order toward edx net, ecx objPool. Same pool, guard and checks. Confirm: 8b1538c44f00 before 6aff, 8b4a14 objPool load, size 481; refute: inert, net and objPool seats still swapped, or size moves. */
     // B20R12: named ushort id locals (prior axes were
     // float-slot declaration order and int bit-cast
     // hoists; obj still +2).  Repeated inline casts of
@@ -1477,7 +1477,7 @@ int Func0047F9D0(register void *amx, register int * const params) /* B20R100: re
        R51/R52/R56) predates the R73 param-home
        write; nested ifs keep jae/je fail layout.
        Same checks/store/order. */
-    {
+    /* B20R112: outer bare block flattened, pool and player now at function scope, inner bs block kept (scope-depth axis, twin EDF0 mf flatten R108; the outer bare block stood in every F9D0 form through goto R106, player birth R107, bound-lvalue R108, byte-index store R109, byte-index Write8 R110 and retest drop R111). Orig single EH state, a1 eax,[g] interleaved before the fs:0 store, ecx=[eax+8] pool, ax guard, eax player test, cl store, ctor, mov al,[esi+8] Write8 with lea ecx,temp, size 230. Removing one scope level around pool and player reseeds EH-state and claimant seating toward al and ecx Write8 seating. Same checks, store, bits and order, no dtor on fail paths. Confirm: 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410, size 230; refute: inert, dl and eax seating persists, or size moves. */
       /* B20R79: inline GetPlayer getter restored.
          Asm: ax=[esi+4]/cmp ax,0x3e8/jae/movzx
          edx,ax/eax=[ecx+edx*4+0x25d84]/test eax/je,
@@ -1906,7 +1906,6 @@ int Func0047F9D0(register void *amx, register int * const params) /* B20R100: re
                                  2);
         return 1;
       }
-    }
 fail106:
     return 0;
 }
@@ -1972,7 +1971,7 @@ int Func0047FAC0(register void *amx, register int * const params) /* B20R103: re
        R52/R56/R59/R73/R76-R79; const definition
        (EDF0 net shape) can pin the g load in the
        SEH gap and the edx seating. Same value. */
-    register CNetW59 * const net = g_004FC438;
+    register CNetW59 *net = g_004FC438; /* B20R112: const dropped from register net (const-drop axis, twin pool R89, style and playerid R90, player R111; const net since R81, retained through switch R86, const params R87, goto R105, e birth R106, Write16 implicit R107, Write8 lvalue R108, pool-chain R109, e retest drop R110 and player const-drop R111 -- plain register net only in the pre-R81 skeleton). Orig mov edx,[g] net before the SEH pushes, eax=[edx+8] pool, edx retained to the eax=[edx+8] pool reload at 0x47fb50, then dead, size 333 against obj 335 class. Removing the write-once const edx claimant reseeds entry colouring aiming edx net seating in the prologue gap and closing the size gap. Same single g read, pool loads, checks and order. Confirm: 8b1538c44f00 before 6aff, size toward 333; refute: inert, net and pool seats swapped, or size moves. */
     /* R34: no pool local (obj -6; orig reloads
        eax=[edx+8] before the player-array load and
        seats the slot in ebp push/pop -- the pool local

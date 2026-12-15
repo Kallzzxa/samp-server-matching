@@ -677,7 +677,7 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
                 }
             }
         }
-    } while ((c = *++s));
+    } while ((c = *++s) != 0); /* B20R112: explicit nonzero outer advance (obj 154 vs orig 152, push esi first vs orig push ebx=ca; explicit ==0 dosed entry R108 and inner cb R111, outer advance implicit in every dose, scan advance untouched). Orig 0x468d02 mov cl,[esi+1]/inc esi/test cl,cl/jnz 0x468c92 is a raw byte zero test, no bool node beside ca/c claimants. Confirm: 152, first push ebx, advance test cl/jnz kept. Refute: inert 154 push esi first, or c homed/reloaded growing size. Semantics identical. */
 ret0:
     return 0;
 found: /* B20R77: found exit via end label after ret0, orig tail order ret0 468d0a then found 468d11; sole plain return left after R76 goto-ret0 */

@@ -870,7 +870,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                sequence orig shows and may sink the
                zero into the adc. Same value stored. */
             m_368 = m_368 + m_1c.Serialize(bitStream,
-                                    (mtuSize - 0x1c) * 8 - 1, 1);
+                                    mtuSize * 8 - 0xe1, 1); /* B20R112: Serialize bit-count in orig lea form (obj ~1593 vs orig 1595; explicit load-op-store series R84-R111 exhausted at adds/increments/maxBits sub+shift, this argument never respelled). Orig 0x45e681 lea edx,[ebx*8-0xe1] with ebx=mtuSize seated at entry 0x45e614, pushed directly 0x45e688 -- the folded scale-plus-displacement form, not a sub/shl/sub chain off a mtuSize-0x1c temp. Spelling mtuSize*8-0xe1 hands VC that exact lea node and may reseat the entry ebx/edi scheduling toward the missing 2B. Confirm: obj 1595 with lea edx,[ebx*8-0xe1]; refute: inert 1593 (already lea, canonicalised). Same value for every mtuSize, no frame/EH/mangling change. */
             // B19R14: i = ackBits in the Serialize arm
             // only (R12 i=0-at-decl inert, obj 1586 vs
             // orig 1595, still no EBX zero/adc edx,0).

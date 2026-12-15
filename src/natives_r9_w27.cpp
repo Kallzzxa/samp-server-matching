@@ -258,9 +258,8 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        speak only to that entry seating; guard, union
        id/dist overlay, copies, loop unchanged.
        Semantics identical. */
-    register CObjW27 *obj;
-    enum EIdx00474B40 { EIdx00474B40_ }; register EIdx00474B40 i; /* B20R97: enum-typed register loop index (still mismatched thru R96 guarded do-while and R95 const register pool; register/enum highest R90, int copies/frame, direct bound/volatile slot, pragma x, register obj/ppool/p tried, i type class never varied). Orig i is esi: xor esi,esi 0x474bdd, test ebx,ebx highest/jl skip, body cmp si,0x3e8/jae, tail inc esi/cmp esi,ebx/jle body 0x474c04-07, while obj ebp, ppool edi, highest ebx live. Plain int i can coalesce with int id/highest claimant chain and rotate esi/ebx seating; enum i distinct claimant claims esi at birth. Init/increment cast below, bound/index/method promote identically, no frame/EH change. Confirm: esi i, ebx highest, size toward 221; refute: inert. */
-    register CPlayerPoolW27 *ppool;
+    /* B20R112: obj/i/ppool declarations moved out of
+       entry to amid the rot copies below (see there). */
     /* B20R76: early-return guard combined with the
        R75 entry declarations. R57/R58 early returns
        had the union declared after the guard (or a
@@ -356,7 +355,31 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
     *(int *)&pos.y = params[3];
     *(int *)&pos.z = params[4];
     *(int *)&rot.x = params[5];
+    /* B20R112: register obj/i/ppool declarations
+       interleaved amid the rot copies at the orig
+       push points (still mismatched thru R111
+       int-view member stores; register/const/enum
+       claimants, pragma x, aggregate/array/member/
+       copy forms, guard/loop/dist forms all tried,
+       declaration position of the callee-saved
+       locals never varied -- entry-declared since
+       R76/R77). Orig push ebp 0x474b78 between the
+       rot.y load and store, push esi/edi
+       0x474b80-81 between the rot.z load and store:
+       the ebp/esi/edi seats are born amid the
+       copies, not at entry. Declaring obj before
+       the rot.y store and i/ppool before the rot.z
+       store is the closest statement-boundary form;
+       pos/rot/dist frame locals stay entry-declared
+       so the frame stays live before the pool test.
+       Same types/values/order, no frame/EH change.
+       Confirm: 221, push ebp amid rot stores and
+       push esi/edi before the rot.z store; refute:
+       pushes stay grouped, inert, or size moves. */
+    register CObjW27 *obj;
     *(int *)&rot.y = params[6];
+    enum EIdx00474B40 { EIdx00474B40_ }; register EIdx00474B40 i;
+    register CPlayerPoolW27 *ppool;
     *(int *)&rot.z = params[7];
     /* R85: dist call arg loaded direct from p[8]
        (orig mov edx,[eax+0x20] / mov eax,[eax+4] /

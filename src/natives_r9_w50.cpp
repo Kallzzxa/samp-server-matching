@@ -825,7 +825,20 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
        orig 8b35/8b15 seat instead of a1. Confirm: obj
        426, first g 8b35; refute: still 425. Same
        checks/order/values, bs EH scope unchanged. */
-    if (!pool->GetSlotState(pid)) return 0; {
+    /* B20R112: goto fail-tail extraction (obj 425 vs orig
+       426, one a1 seat; claimant type/register/volatile/
+       const/enum/long and guard-polarity R105-R107 axes
+       inert, goto never spelled here). Orig all four fail
+       branches share one out-of-line tail at 0x47ace0:
+       jae/je/jae/je to the same epilogue, success falls
+       through. Spelling the three early returns as gotos
+       to one labelled fail return renumbers the fail node
+       in the CFG ahead of tguard/tslot/player claimants,
+       aiming a g load takes its orig 8b35/8b15 seat
+       instead of a1. Confirm: obj 426, first g 8b35;
+       refute: still 425. Same checks/order/values, bs
+       EH scope unchanged, no object live at any goto. */
+    if (!pool->GetSlotState(pid)) goto fail0047AB50; {
         /* B20R48: eager tguard word local for target guard
            (asm mov dx,[ebx+8] / cmp dx,1000 / jae / movzx
            edx,dx / slot edi, distinct from ax pid guard and
@@ -854,7 +867,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
            ecx so a g load takes its orig 8b35/8b15 seat
            instead of a1. Confirm: obj 426; refute: still
            425 or slot seats edx). */
-        if (tguard >= (unsigned short)1000) return 0; else { /* B20R106: second-guard polarity inverted (obj 425 vs orig 426, one a1 seat; enum pid R103, tslot assignment-in-cond R104, first-guard polarity R105 inert, second-guard polarity never flipped). Orig both target-guard branches go to the out-of-line fail tail: mov dx,[ebx+8]/cmp dx,0x3e8/jae 0x47ace0 0x47ab9e-a7, slot mov edi,[ecx+edx*4+0x24de4]/test edi,edi/je 0x47ace0, success falls through. Early-return spelling renumbers the fail node ahead of the tslot/player/tid claimants, aiming a g load takes its orig 8b35/8b15 seat instead of a1. Confirm: obj 426, first g 8b35; refute: still 425. Same checks/order/values, bs EH scope unchanged. */ /* B20R100: 16-bit bound cast on second guard (obj 425 vs orig 426, one a1 seat; register/volatile/const claimants on pid/tguard/tid/net/pool/tpool/player/target/params, nested guard R96, const tid R97/tguard R98, Send-arg lvalue R99 all inert, bound width never respelled in this unit). Orig guard is a true 16-bit compare: mov dx,[ebx+8] 0x47ab9e / cmp dx,0x3e8 0x47aba2 / jae fail, slot edi via kept pool ecx; spelling the bound at ushort width pins the dx claimant form instead of an int-promotion conversion temp, reseeding colouring of net esi/pool ecx/player edi so a g load takes its orig 8b35/8b15/8b0d seat instead of a1. Confirm: obj 426, first g 8b35, fresh g 8b15, cmp dx,0x3e8 kept; refute: still 425. Same check/value/order, semantics identical. */ /* B20R96: nested second guard, flat && dropped (obj 425 vs orig 426, one a1 seat; register/volatile/const claimants on pid/tguard/tid/net/pool/tpool/player/target, bare scope R86, tslot drop R91, Write-lvalue R95 all inert, second-guard shape never varied). Orig has two separate fail branches: cmp dx,0x3e8/jae fail 0x47aba2-a7, slot load mov edi,[ecx+edx*4+0x24de4] 0x47abb0, test edi/je fail 0x47abb7-b9, then player getter re-check cmp ax,0x3e8 0x47abbf. Nested-if scope depth reseeds claim order of net esi/pool ecx/tguard dx/player edi so a g load takes its orig 8b35/8b15/8b0d seat instead of a1; checks, order, values and EH/bs scope unchanged. Confirm: obj 426, first g 8b35, fresh g 8b15; refute: still 425 or slot seats edx. */
+        if (tguard >= (unsigned short)1000) goto fail0047AB50; else { /* B20R112: goto shared fail tail, see above */ /* B20R106: second-guard polarity inverted (obj 425 vs orig 426, one a1 seat; enum pid R103, tslot assignment-in-cond R104, first-guard polarity R105 inert, second-guard polarity never flipped). Orig both target-guard branches go to the out-of-line fail tail: mov dx,[ebx+8]/cmp dx,0x3e8/jae 0x47ace0 0x47ab9e-a7, slot mov edi,[ecx+edx*4+0x24de4]/test edi,edi/je 0x47ace0, success falls through. Early-return spelling renumbers the fail node ahead of the tslot/player/tid claimants, aiming a g load takes its orig 8b35/8b15 seat instead of a1. Confirm: obj 426, first g 8b35; refute: still 425. Same checks/order/values, bs EH scope unchanged. */ /* B20R100: 16-bit bound cast on second guard (obj 425 vs orig 426, one a1 seat; register/volatile/const claimants on pid/tguard/tid/net/pool/tpool/player/target/params, nested guard R96, const tid R97/tguard R98, Send-arg lvalue R99 all inert, bound width never respelled in this unit). Orig guard is a true 16-bit compare: mov dx,[ebx+8] 0x47ab9e / cmp dx,0x3e8 0x47aba2 / jae fail, slot edi via kept pool ecx; spelling the bound at ushort width pins the dx claimant form instead of an int-promotion conversion temp, reseeding colouring of net esi/pool ecx/player edi so a g load takes its orig 8b35/8b15/8b0d seat instead of a1. Confirm: obj 426, first g 8b35, fresh g 8b15, cmp dx,0x3e8 kept; refute: still 425. Same check/value/order, semantics identical. */ /* B20R96: nested second guard, flat && dropped (obj 425 vs orig 426, one a1 seat; register/volatile/const claimants on pid/tguard/tid/net/pool/tpool/player/target, bare scope R86, tslot drop R91, Write-lvalue R95 all inert, second-guard shape never varied). Orig has two separate fail branches: cmp dx,0x3e8/jae fail 0x47aba2-a7, slot load mov edi,[ecx+edx*4+0x24de4] 0x47abb0, test edi/je fail 0x47abb7-b9, then player getter re-check cmp ax,0x3e8 0x47abbf. Nested-if scope depth reseeds claim order of net esi/pool ecx/tguard dx/player edi so a g load takes its orig 8b35/8b15/8b0d seat instead of a1; checks, order, values and EH/bs scope unchanged. Confirm: obj 426, first g 8b35, fresh g 8b15; refute: still 425 or slot seats edx. */
         int tslot; /* B20R109: int-typed tslot claimant (obj 425 vs orig 426 one a1 seat; tslot void* in every form, type class never varied). Orig mov edi,[ecx+edx*4+0x24de4]/test edi/je, edi reused by player, g loads 8b35/8b15/8b0d. Confirm obj 426, g seats; refute still 425 */ /* B20R104: assignment-in-condition
            slot claimant (obj 425 vs orig 426, one a1 seat;
            register tslot dropped R91, inline slot test since
@@ -866,7 +879,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
            g load takes its orig 8b35/8b15 seat instead of
            a1. Confirm: obj 426, first g 8b35; refute: still
            425 or slot seats edx. Same load/test/order. */
-        if ((tslot = (int)pool->m_24de4[tguard]) == 0) return 0; /* B20R109: int cast, see decl */ { /* B20R107: tslot guard polarity inverted to early return, block kept (obj 425 vs orig 426 one a1 seat; first/second guard polarity R105/R106, tslot assignment-in-cond R104 inert, tslot nested-positive in every form; orig mov edi,[ecx+edx*4+0x24de4]/test edi/je fail, edi reused by player). Confirm obj 426 first g 8b35; refute still 425. Same load/test/order, bs EH scope unchanged. */
+        if ((tslot = (int)pool->m_24de4[tguard]) == 0) goto fail0047AB50; /* B20R112: goto shared fail tail, see above */ /* B20R109: int cast, see decl */ { /* B20R107: tslot guard polarity inverted to early return, block kept (obj 425 vs orig 426 one a1 seat; first/second guard polarity R105/R106, tslot assignment-in-cond R104 inert, tslot nested-positive in every form; orig mov edi,[ecx+edx*4+0x24de4]/test edi/je fail, edi reused by player). Confirm obj 426 first g 8b35; refute still 425. Same load/test/order, bs EH scope unchanged. */
             /* B20R36: neg-form getter (orig cmp ax,1000 /
                jb / xor edi / jmp / movzx, pool ecx kept). */
             /* B20R37: getter raw params[1] not pid
@@ -1062,6 +1075,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
         }
         } /* B20R96 nested-guard close */
     }
+fail0047AB50: /* B20R112: single shared fail tail as orig 0x47ace0 */
     return 0;
 }
 
@@ -1334,7 +1348,22 @@ int Func0047AD00(void *amx, register int * const params) /* B20R92: register add
        the +1. Confirm: obj 289, edx=ds:g before SEH,
        dying pair kept; refute: still 290. Same
        checks/order/values, bs EH scope unchanged. */
-    if (!net->m_8) return 0; {
+    /* B20R112: goto fail-tail extraction (obj 290 vs orig
+       289; claimant type/register/volatile/const/enum/
+       long, clone pointer-return R103, pool-guard polarity
+       R105 axes inert, goto never spelled here). Orig all
+       three fail branches share one out-of-line tail at
+       0x47ae09: pool-null je, guard jae, slot je, success
+       epilogue separate. Spelling pool-null and slot-guard
+       fails as gotos to one labelled fail return (guard
+       polarity inverted, block kept) renumbers the fail
+       node ahead of pid/player/team claimants, aiming
+       drop the +1 while net edx/pool ecx keep the dying
+       ebx/edi clone pair. Confirm: obj 289, edx ds:g
+       before SEH, dying pair kept; refute: still 290 or
+       pair collapses. Same checks/order/values, bs EH
+       scope unchanged, no object live at either goto. */
+    if (!net->m_8) goto fail0047AD00; {
     /* B20R104: retained pid claimant (obj 290 vs orig
        289; guard/getter lvalue reads R86/R96, const
        net/player/team R81-R97 inert). Orig ax is one
@@ -1349,8 +1378,8 @@ int Func0047AD00(void *amx, register int * const params) /* B20R92: register add
     enum EPid0047AD00 { EPid0047AD00_ };
     register const EPid0047AD00 pid = /* B20R106: enum-typed pid claimant (obj 290 vs orig 289; clone pointer-return R103, retained ushort pid R104, pool-guard polarity R105 inert, pid type class never varied here). Orig pid is the single retained ax value: mov ax,[esi+4]/cmp ax,0x3e8 0x47ad34-38, dying ebx/edi slot pair, re-check cmp ax,0x3e8/jb/movzx eax,ax 0x47ad58-62, reload only at Write16 dx,[esi+4]. A ushort pid can coalesce with the clone idx/e conversion chain and materialise the extra movzx byte; a distinct enum claimant pins ax at birth against net edx/pool ecx, aiming to drop the +1. Guard/getter ushort parameters take the enum by integral conversion, mangling unchanged. Confirm: obj 289, ax retained to re-check, dying ebx/edi pair kept; refute: still 290 or getter re-check deleted. Same volatile word load/value/order. */
         (EPid0047AD00)*(volatile unsigned short *)&params[1];
-    if (((CPlayerPoolW50Team *)net->m_8)
-            ->GetSlotState(pid)) { /* B20R86: guard arg lvalue-read (cast-from-int since R48; const net/volatile team/Write-lvalue R84/register player R85 inert ~290 vs orig 289). Orig mov ax,[esi+4]/cmp ax,1000 ax retained for re-check; cast can materialise movzx eax,word 5B vs orig word load 4B, lvalue ushort pins ax form. Confirm 289; refute still 290. */
+    if (!((CPlayerPoolW50Team *)net->m_8)
+            ->GetSlotState(pid)) goto fail0047AD00; { /* B20R112: goto shared fail tail, see above */ /* B20R86: guard arg lvalue-read (cast-from-int since R48; const net/volatile team/Write-lvalue R84/register player R85 inert ~290 vs orig 289). Orig mov ax,[esi+4]/cmp ax,1000 ax retained for re-check; cast can materialise movzx eax,word 5B vs orig word load 4B, lvalue ushort pins ax form. Confirm 289; refute still 290. */
         /* B20R51: player getter via retained pool, not net->m_8 (asm evidence: orig mov edx,ds:g / mov ecx,[edx+8] pool / test ecx / ax guard with dying ebx/edi temps / getter cmp ax,1000 / jb / xor eax / movzx eax,ax / load [ecx+eax*4+0x25d84] -- pool ecx retained, NO [edx+8] reload, net edx dead after the pool load; obj +3 = exactly one 3-byte mov ecx,[edx+8] reload invited by the net->m_8 getter expression, shifting the dtor call at the SEH tail. Getter via pool local removes the reload; register params esi + clone register idx/e keep the ebx/edi dying-temp seat, cf. R38 getter-via-pool which predated register params and pool-first form). */
         /* B20R55: player getter via net->m_8, not pool (asm mov edx,ds:g 8b15 before SEH / mov ecx,[edx+8] pool / test ecx / push esi params / mov ax,[esi+4] / cmp ax,1000 / jae / push ebx / push edi / movzx edi,ax / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx / je / getter cmp ax,1000 / jb / movzx eax,ax / mov eax,[ecx+eax*4+0x25d84] via retained ecx, no reload -- net edx stays occupied through the clone guard so idx/e take dying ebx/edi, and pool ecx CSEs for the getter; obj 286 vs orig 289 = one missing dying push/pop pair plus a1 seat, R54 register net inert because net still dies at the guard expression freeing edx inside the accessor. Getter expression net->m_8 keeps register net live past the guard, forcing ebx/edi; combo with R54 register net + R53 int idx untried, R51 getter-via-pool predates both). */
         register CPlayerW50 *const player = /* B20R95: const added to register player (obj 290 vs orig 289; register player R85, const net R81, register+const net R94, const clone e R90, register+const params R92, nested guard R93 all inert, player itself never const here). Orig player is write-once: getter load mov eax,[ecx+eax*4+0x25d84], team store mov [eax+0x2fe9],cl, then dead, while net=edx/pool=ecx/params=esi force the dying ebx/edi clone pair; a const write-once claim on the eax seat reseeds colouring aiming to drop the extra byte. Confirm: obj 289, dtor call kept, dying pair kept; refute: still 290. Same getter/value/order. */ /* B20R85 register player claimant: orig getter load mov eax,[ecx+eax*4+0x25d84] then mov cl,[esi+8]/mov [eax+0x2fe9],cl, player dies at store while net edx/pool ecx/params esi seats force dying ebx/edi guard pair; register hints tried on net/params/idx/e, never player itself -- explicit claimant reshuffles global coloring seating net edx so clone idx/e take ebx/edi. Same getter/value. */
@@ -1448,5 +1477,6 @@ int Func0047AD00(void *amx, register int * const params) /* B20R92: register add
         return 1;
     }
     } /* B20R93: nested-if outer close */
+fail0047AD00: /* B20R112: single shared fail tail as orig 0x47ae09 */
     return 0;
 }

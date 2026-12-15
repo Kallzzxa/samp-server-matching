@@ -217,7 +217,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
             hashSizeSum = (EHashSum0048AAD0)(dictSize - 1); /* B20R105 enum assign */
             (unsigned int &)hashSizeSum |= (unsigned int)hashSizeSum >> 1; /* B20R109: compound-assign smear orig or ecx,eax mutated home 0x48ab6f (376 vs orig 374) */
             (unsigned int &)hashSizeSum |= (unsigned int)hashSizeSum >> 2; /* B20R111: compound-assign smear step 2 (orig 374 obj 376 extra push/pop push-ebp-first; orig mov eax,ecx/shr eax,2/or ecx,eax 0x48ab78-7d mutates the ecx home in place like every smear step; R109 compound-assigned only the >>1 step, >>2 stayed plain enum reassign which may birth a second claimant competing for the fifth callee-saved seat. Same value/order, frame/EH unchanged. Confirm: ecx home mutated through smear chain, size toward 374 push edi first; refute: inert 376/push ebp) */
-            hashSizeSum = (EHashSum0048AAD0)(hashSizeSum | ((unsigned int)hashSizeSum >> 4)); /* B20R105 enum smear, unsigned shift */
+            (unsigned int &)hashSizeSum |= (unsigned int)hashSizeSum >> 4; /* B20R112: compound-assign smear step >>4 continuing R109/R111 (orig mov eax,ecx/shr eax,4/or ecx,eax 0x48ab7f-84 mutates ecx home in place; plain enum reassign may birth second claimant for fifth seat, obj 376 vs orig 374 push-ebp-first. Confirm ecx home mutated through smear, size toward 374 push edi first; refute inert) */
             hashSizeSum = (EHashSum0048AAD0)(hashSizeSum | (((unsigned int)hashSizeSum | 0x1fffe00) >> 8)); /* B20R105 enum smear, unsigned shift */
             hashSizeSum = (EHashSum0048AAD0)((unsigned int)hashSizeSum >> 1); /* B20R105 enum shift, unsigned */
             if (hashSizeSum > 0x1000000) {
@@ -824,7 +824,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                    the two slot stores, jnz after them,
                    size toward orig 373; refute: bool
                    materialises (setcc/test) or inert). */
-                int limitHit = len == lenLimit;
+                const int limitHit = len == lenLimit; /* B20R112: const limitHit write-once (orig cmp ecx,edx 0x48af9c, slot stores, jnz 0x48afa6, flag never materialised; plain int since R93 is equal mutable claimant against len/dist seats, const never on limitHit. Confirm cmp+jnz with no setcc/home, size toward orig 373; refute inert) */
                 matchMinLen = len;
                 distances = dist;
                 if (limitHit) {
@@ -1140,7 +1140,7 @@ __declspec(noinline) void Func0048B030(
        ptr1/len0/len1/delta, never on this local;
        seating ebp at entry should pull the load
        behind push ebp past the +0x13 prefix). */
-    register unsigned int matchPosReg;
+    enum EMatchPos0048B030 { EMatchPos0048B030_ }; register EMatchPos0048B030 matchPosReg; /* B20R112: enum-typed register matchPosReg (obj 304 vs orig 301 frame 0xc; orig ebp=matchPos push ebp/mov ebp,[slot] 0x48b042 held whole body, decide reloads pair into ebp; register hint R79 plain type, enum delta/len/len0/len1/cyclicReg R98-R105 kept, matchPosReg type class never varied vs len0/len1/pair claimants. Cast assigns below, uses promote identically, frame 0xc expected unchanged. Confirm ebp matchPos chain, size toward 301; refute inert/frame grows) */
     enum EDelta0048B030 { EDelta0048B030_ }; register EDelta0048B030 delta; /* B20R100: enum-typed register delta (orig eax delta: sub eax,ebp 0x48b05b entry, cmp eax,edi size 0x48b079, cyclic chain, tail recompute 0x48b12e, caller-saved while esi/ebx len0/len1, ebp matchPos, edi pair; plain register delta equal claimant, enum cyclicReg R98/const size/cyclic/pb/curReg R96-R99 kept, delta type class never varied. Confirm eax delta entry/tail, size toward orig 301 frame 0xc; refute inert/frame grows) */
     unsigned int *&ptr0 = *(unsigned int **)&matchPos;
     /* B20R38: cyclicBufferPos evaluated first (obj
@@ -1255,7 +1255,7 @@ __declspec(noinline) void Func0048B030(
            stores -- delta born after the zeroing lets
            the scheduler sink the sub behind the stores
            and rotate the entry pushes). */
-        matchPosReg = matchPos;
+        matchPosReg = (EMatchPos0048B030)matchPos; /* B20R112 enum assign */
         len0 = (ELen00048B030)0; /* B20R104 enum zero */
         len1 = (ELen10048B030)0; /* B20R105 enum zero */
         delta = (EDelta0048B030)(pos - matchPosReg); /* B20R100 enum assign */
@@ -1383,12 +1383,12 @@ __declspec(noinline) void Func0048B030(
                from TU coupling elsewhere). */
             *ptr0 = matchPosReg;
             ptr0 = &pair[1]; /* B20R109: index-address orig lea edx,[edi+4] 0x48b109 sharing pair[1] load (304 vs orig 301) */
-            matchPosReg = pair[1];
+            matchPosReg = (EMatchPos0048B030)pair[1]; /* B20R112 enum assign */
             *(volatile unsigned int *)&len1 = len; /* B20R57: mov [esp+0x18],ebx slot store, ebx=len kept */
         } else {
             *ptr1 = matchPosReg;
             ptr1 = pair;
-            matchPosReg = pair[0];
+            matchPosReg = (EMatchPos0048B030)pair[0]; /* B20R112 enum assign */
             /* B20R78: len0 volatile spill store, symmetric
                with len1 above (asm mov [esp+0x14],esi at
                0x48b12a, esi=len kept, reload mov esi,
@@ -1471,7 +1471,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
        count hint lets count seat ebp and len/result
        edi as orig, differentiating the suffixes). */
     /* B20R43: register count, plain len below (R42 plain count inert obj378 vs orig396; asm count ebp xor ebp,ebp/mov ebp,2, len edi mov edi,2 then edi=result -- hint swap untried with field tail1: count priority seats ebp, len natural edi, differentiating exits so tails emit). */
-    register unsigned int count;
+    enum ECount0048B210 { ECount0048B210_ }; register ECount0048B210 count; /* B20R112: enum-typed register count, twin 0x48b560 R108 form (orig ebp=count xor ebp,ebp/mov ebp,2 at SkipMatches exit vs edi len/result, lea dist+count; register count plain type since R50, enum len R108/hash/delta kept, count type class never varied vs len/result claimants. Cast assigns below, uses promote identically, frame 0x8 expected unchanged. Confirm ebp count home apart from edi len, size toward orig 396; refute inert/frame grows) */
     /* B20R22: register len (obj 376 vs orig 396, -20 = one
        advance tail cross-jumped).  Decl/store order reversal,
        cmp-operand swap, MovePos form and len/result reuse
@@ -1650,7 +1650,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
     // Batch 18 R8: len set before count, as in
     // 0x48b3a0 (orig xor ebp,ebp for count, mov edi,2
     // for len; count-first swapped the pair, -2).
-    count = 0; /* R82: xor ebp,ebp before cmp edx,ecx; len=2 split into both arms below (mov edi,2 between cmp and jnc) */
+    count = (ECount0048B210)0; /* B20R112 enum assign */ /* R82: xor ebp,ebp before cmp edx,ecx; len=2 split into both arms below (mov edi,2 between cmp and jnc) */
     unsigned int lenLimitReg; /* B20R88: one lenLimit copy for both exits, born per-path below */
     if (delta2 < cycSize && *(cur - delta2) == cur[0]) { /* B20R107: combined delta/byte condition, single no-match arm (orig cmp edx,ecx/jnc 0x48b33a reload 0x48b28b-92, byte cmp/jnz 0x48b33a 0x48b29e-a0, mov edi,2 len preset; nested ifs with duplicated len=2/reload arms here. Confirm both jumps to one reload site, size toward orig 396 frame 0x8; refute inert or len preset lost) */ /* B20R101: pointer-deref delta2 first-byte compare, delta3 twin form (orig mov ecx,eax / sub ecx,edx / mov cl,[ecx] / cmp cl,[eax] at 0x48b298-9e, ecx scratch clobbered, eax=cur preserved; negative-index cur[-(int)delta2] before. Confirm sub into ecx + deref, size toward orig 396 frame 0x8; refute inert or cur clobbered/reloaded) */
         // Batch 17 R2: index len loop (original neg-delta
@@ -1776,7 +1776,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
            deref form untried on current shape). */
         *dist = len;
         *(dist + 1) = delta2;
-        count = 2;
+        count = (ECount0048B210)2; /* B20R112 enum assign */
         /* B20R55: plain lenLimit compare again (R54
            volatile compare overshot obj392->402 vs
            orig396; the single asm reload mov ecx,
@@ -2034,7 +2034,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
        toward orig 446; refute inert or frame grows
        past 0x10) */
     register unsigned int count;
-    unsigned int len;
+    enum ELen0048B3A0 { ELen0048B3A0_ }; ELen0048B3A0 len; /* B20R112: enum-typed len, twin 0x48b560 R110 form (obj 444 vs orig 446; orig len eax caller-saved whole unit: xor eax,eax 0x48b448, mov eax,2/3, pp seed, sub eax,ebx len, cmp eax,ecx lenLimit, cmp eax,3 clamp into call arg, while esi=p, edi=count/result, ebp=dist, ebx=cur own callee-saved seats; plain len always here, enum hash/delta R97-R108 and register count/p kept, len type class never varied vs count/result claimants. Cast assigns below, uses promote identically, frame 0x10 expected unchanged. Confirm eax len chain, size toward 446; refute inert 444) */
     if (lenLimit < 4) {
         Helper0048B160_424(p);
         return 0;
@@ -2139,7 +2139,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
         hash[0x10400 + hashValue] = pos;
     }
     const unsigned int cycSize = p->m_18; /* B20R99: const cycSize twin R97 form (orig ecx write-once cmp edx,ecx, ecx reused cur-delta2; plain here). Confirm ecx cmp frame 0x10; refute inert */ /* R81: mov ecx,[esi+0x18] at 0x48b445 before xor eax/edi, cmp edx,ecx; twin 0x48b210 R80 form, delta3 cmp stays direct cmp ecx,[esi+0x18] */
-    len = 0;
+    len = (ELen0048B3A0)0; /* B20R112 enum assign */
     count = 0;
     if (delta2 < cycSize && *(cur - delta2) == cur[0]) { /* B20R102: pointer-deref delta2 first-byte compare, twin 0x48b210 R101 form (orig mov ecx,ebx / sub ecx,edx / mov cl,[ecx] / cmp cl,[ebx] at 0x48b450-56, ecx scratch clobbered, ebx=cur preserved for the delta3 compare and pp seed; negative-index cur[-(int)delta2] here can preserve cur in a scratch address or fold to SIB form instead. R95 dosed this form at the delta3 compare only. Confirm sub into ecx + deref, size toward orig 446 frame 0x10; refute inert or cur clobbered/reloaded) */
         /* B20R36: literal 2 stores (obj 444 vs orig
@@ -2153,7 +2153,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
            mov eax,2 / mov [ebp],eax / mov edi,eax --
            count is a copy of the eax=2 len value, not
            a second literal 2 materialisation). */
-        len = 2;
+        len = (ELen0048B3A0)2; /* B20R112 enum assign */
         *dist = len; /* B20R111: dist stores in pointer-deref form, twin 0x48b210 R84 form (obj 444 vs orig 446; orig mov [ebp],eax 0x48b462 and mov [ebp+4],ecx 0x48b465, ebp=dist base with displacement only, no index register; index-form dist stores here since R36/R47 can strength-reduce or seat an index claimant rotating ebp/eax/ecx, deref form dosed only on the twin, never here. Same values/order, frame 0x10 expected unchanged, no EH. Confirm: displacement-only stores from ebp base, size toward 446; refute: inert 444) */
         *(dist + 1) = delta2 - 1;
         count = len;
@@ -2192,7 +2192,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
            store, mov eax,3, add edi,2 -- delta2
            materialises last from the slot reload,
            not before len/count). */
-        len = 3;
+        len = (ELen0048B3A0)3; /* B20R112 enum assign */
         count += 2;
         delta2 = (EDelta20048B3A0)delta3; /* B20R97 enum reassign */
     }
@@ -2255,7 +2255,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
             }
         }
         /* R83: volatile cur read at len calc (orig mov ebx,[esp+0x24] cur slot reload at 0x48b4c0 before sub eax,ebx; plain cur can stay register-resident through pp loop and miss reload; cur volatile axis untried, only plain/alias forms). */
-        len = (unsigned int)(pp - *(unsigned char *volatile *)&cur);
+        len = (ELen0048B3A0)(pp - *(unsigned char *volatile *)&cur); /* B20R112 enum assign */
         dist[count - 2] = len;
         if (len == lenLimitReg) {
             /* B20R52: cur arg reloaded from p->m_0 (obj444 vs orig446; asm mov edx,[esi] m_0 reload at 0x48b4dd before push edx for the 0x48b030 call -- cur local stays register-resident, missing the 2-byte field reload; mask local R51 moved 448->444, continue closing -2). */
@@ -2290,7 +2290,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
         }
     }
     if (len < 3)
-        len = 3;
+        len = (ELen0048B3A0)3; /* B20R112 enum assign */
     {
         register unsigned int *result; /* B20R109: register result twin forms orig edi result across tail 0x48b527 (444 vs orig 446) */
         /* B20R53: cur arg reloaded from p->m_0 at second call too (obj443 vs orig446; asm mov edx,[esi] at 0x48b514 before push edx 0x48b51a for 0x48aeb0 call, same field reload R52 added at first call 0x48b4dd -- cur local register-resident misses it, -2 of the -3). */
@@ -2506,8 +2506,8 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
            before len/count). */
         /* B20R48: len-copy stores, twin b3a0 R46/R47 form (obj419 vs orig425; asm mov eax,2 / mov [ebp],eax / lea ecx,[edx-1] / mov [ebp+4],ecx / mov edi,eax -- one eax=2 feeds len, dist[0] and count=edi, literal 2s here rematerialise). */
         len = (ELen0048B560)2; /* B20R110 enum assign */
-        dist[0] = len;
-        dist[1] = delta2 - 1;
+        *dist = len; /* B20R112: dist stores in pointer-deref form, twin 0x48b3a0 R111 form (orig mov [ebp],eax 0x48b622 and mov [ebp+4],ecx 0x48b625, ebp=dist base with displacement only, no index register; index-form dist stores here can strength-reduce or seat an index claimant rotating ebp/eax/ecx, deref form dosed only on twins 0x48b210 R84/0x48b3a0 R111, never here. Same values/order, frame 0x10 expected unchanged. Confirm displacement-only stores from ebp base, size toward orig 425; refute inert) */
+        *(dist + 1) = delta2 - 1;
         count = (ECount0048B560)len; /* B20R108 enum assign */
     }
     /* R81: volatile delta3 read at the condition,

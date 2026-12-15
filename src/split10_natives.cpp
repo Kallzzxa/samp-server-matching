@@ -435,7 +435,7 @@ int Func00471C40(register const SAmx00471C40 amx,
        slot-shared [ebp+8], dropping orig push ecx len
        slot; unreferenced cptr also colored the frame).
        register p retained for tail [ebx+4]. */
-    register int *p = params;
+    register int * const p = params; /* B20R112: const p claimant, register kept (orig 130B: push ecx len slot 0x471c43, mov ebx,[ebp+0xc] params 0x471c48 held body-wide, ecx=[ebx+8] 0x471c4b, tail eax=[ebx+4] 0x471c9f despite &params overwritten; obj 127, len coalesces into dead amx home [ebp+8] dropping push ecx/lea-mov [ebp-4]/lea esp,[ebp-0x10]; register str R111, const n R110, register/const amx+params all inert, p itself only ever register-hinted). Write-once const pins the single ebx home and reseeds claimant colouring against len/str/n, aiming len onto its own [ebp-4]. Confirm: push ecx at +0x3, lea/mov [ebp-4], size 130; refute: inert at 127. Semantics/mangling unchanged (local), twin 0x004774c0 untouched. */
     /* R33: authentic amx_StrParam macro shape --
        do { cell *amx_cstr_; int amx_length_; ... }
        while (0) with cptr/len declared inside the

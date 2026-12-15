@@ -1618,7 +1618,7 @@ void __stdcall ProcessNetworkPacket(
     // the orig shared queue+return tail. Predicted
     // 2996 -> ~2989 if VC was not already merging the
     // queue tail across the differing packet regs.
-    if (data[0] == 0x27 && (unsigned int)length >= 5 &&
+    if (pingId == 0x27 && (unsigned int)length >= 5 && /* B20R112: pingId reused at the 0x27 raw guard (obj ~2979 vs orig 2989, -10; R111 fused pingId in the ping guard only, raw guards still reload data[0], R107-R110 other regions). Orig mov al,[ebx] 0x456f54 cmp al,8/7, then cmp al,0x27 at 0x4570f0 with no reload and length retained in ecx -- one al claimant across the ping block. Extending pingId live range across the ping EH scopes adds claimant traffic toward 2989; 0x37 guard untouched. Confirm: obj up toward 2989, single al load feeding ping and 0x27 compares. Refute: inert ~2979, shrink, or overshoot past 2989, revert. data const and ping branch returns, so pingId equals data[0] here; semantics/EH/mangling unchanged, funclets untouched. */
         (unsigned int)length < 0x195) {
         packet = Alloc0044FD50(length);
         memcpy(packet->m_10, data, length);

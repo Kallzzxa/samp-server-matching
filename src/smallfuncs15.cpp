@@ -849,7 +849,7 @@ void Func0046D2A0(char **out, int *rem,
     if (prec >= 0) {
         if (prec > 0) {
             do {
-                if (!s[n])
+                if (!n[s]) /* B20R112: commuted subscript in bounded scan (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] 0x46d2a5 / prec=edx, scan cmp dword ptr [esi+eax*4],0 0x46d2c0 with s=esi base and n=eax scaled index; subscript operand order never varied on this unit, claimant/scan-layout/clamp/pad/copy doses R94-R111 all swapped). Index-first spelling puts the n claimant ahead of s in the address expression, reseeding base/index claim order so prec/pad claim edx and p falls to ecx. Confirm: size stays 126, entry mov ecx,[ebx], prec scan/clamp/pad in edx; refute: swap persists or size moves. Same address/value/checks/order. */
                     break;
                 n++;
             } while (n < prec);
@@ -1309,7 +1309,7 @@ int Func004715D0(void *amx, int *volatile params)
        sub esp,8 and size toward 121; refute: frame
        stays 0xc or the zero store duplicates. Same
        values/order (y is 0 on every fail path). */
-    int y = 0; /* R77: y home plain, x/z stay volatile (R76 y=0 shared zero/fail home still mismatched). Orig coord schedule interleaves: mov eax,[edx+8]/mov [esp+4],eax (x), mov eax,[edx+0xc] (y load), mov edx,[edx+0x10] (z load), mov [esp],eax (y store AFTER z load), mov eax,edx/push eax/mov [esp+0x14],edx z spill, x/y reload pushes. Volatile y forces its store sequenced before the z assignment, blocking that interleave; plain y (home still forced by =0 init, fail-path return y, and *(float*)&y at the call) lets the scheduler sink the y store past the z load exactly as orig, while volatile x/z keep their forced homes/spill. Confirm: frame stays sub esp,8, y store after z load, size toward 121; refute: y folds to a register/direct push or frame grows. Same values/order of observable accesses. */
+    long y = 0; /* B20R112: long-typed y coord/zero home (orig mov [esp],0 zero before pool jz, y load mov eax,[edx+0xc] sunk store mov [esp],eax after z load, reload push, fail tail mov eax,[esp], slot temp push/pop esi, size 121; long z R110 and long x R111 inert, y int in every shared-home form, its type class never varied). Same 32-bit dword home, zero init, store/reload and float-bit read; distinct claimant class vs int idx/e completing the long coord trio reseeds colouring aiming dying slot temp into esi. Confirm: push/pop esi slot test, sub esp,8, size toward 121; refute: inert or y folds/frame grows. */ /* R77: y home plain, x/z stay volatile (R76 y=0 shared zero/fail home still mismatched). Orig coord schedule interleaves: mov eax,[edx+8]/mov [esp+4],eax (x), mov eax,[edx+0xc] (y load), mov edx,[edx+0x10] (z load), mov [esp],eax (y store AFTER z load), mov eax,edx/push eax/mov [esp+0x14],edx z spill, x/y reload pushes. Volatile y forces its store sequenced before the z assignment, blocking that interleave; plain y (home still forced by =0 init, fail-path return y, and *(float*)&y at the call) lets the scheduler sink the y store past the z load exactly as orig, while volatile x/z keep their forced homes/spill. Confirm: frame stays sub esp,8, y store after z load, size toward 121; refute: y folds to a register/direct push or frame grows. Same values/order of observable accesses. */
     /* B20R76: fDistance local dropped, y home is the zero/fail home (see y decl). */
     /* B20R35: coord locals x/y/z DECLARED at top
        (uninitialised, assigned inside the obj branch;

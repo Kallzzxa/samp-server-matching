@@ -684,7 +684,7 @@ int Func00476F10(void *amx, register int *params) /* B20R96: register params for
                     if (256 <= td) { /* B20R111: constant-first td guard (obj 177 vs 176 g edx vs orig mov ecx,[g]; td>=256 every dose; orig cmp dx,0x100/jae 0x476f81). Confirm 176 mov ecx,[g] params edx; refute inert 177. */
                         return 0;
                     }
-                    if (!sub->m_pp[td]) {
+                    if (sub->m_pp[td] == 0) { /* B20R112: explicit slot compare (obj 177 vs orig 176, g edx vs orig mov ecx,[g] 0x476f10; negation form kept in every dose, explicit equality only sub==0 R110, constant-first only td bound R111). Orig cmp dword [ecx+eax*4],0 at 0x476f8f/je fail, sub ecx chain, params edx -- literal zero compare, no bool node. Confirm: 176, mov ecx,[g] prefix, params edx, cmp mem,0 kept. Refute: inert 177 g edx or size moves. Same check/order/semantics. */
                         return 0;
                     }
                     sub->Method0046FD60(td,

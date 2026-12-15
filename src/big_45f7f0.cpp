@@ -679,7 +679,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        untouched. Risk inert if VC already strength-
        reduces << 3 to the lea under ecx liveness. */
     m_3c8 += (__int64)(length * 8); // B20R95: bitsReceived before packetsReceived, mirroring orig 0x45f8ce-0x45f908 (m_3c8 lo/hi loaded and stored ahead of m_3c0 inc/store; R75 dosed only *8 form, R81 only fail-path order)
-    m_3c0++;
+    ++m_3c0; /* B20R112: prefix ++m_3c0 packets-received counter (obj 2614 vs orig 2613 +1 before +0x33e cleanup reloc; R105 prefix ++seq/R109 prefix ++i/R110 prefix ++m_414/R111 ackWindowElapsed direct-init inert, this counter never varied). Orig mov eax,[esi+0x3c0] 0x45f8eb / inc eax 0x45f8f6 interleaved with bs-ctor arg pushes, store sunk 0x45f908 after m_3c8/m_3cc stores -- incremented value itself is the claimant feeding the sunk store; prefix ties update result to m_3c0 node, reshuffling early pad allocation targeting -1. Confirm 2614->2613, +0x33e shift clears; refute still 2614 canonicalised. Value/order/EH unchanged. */
 
     /* B20R89: time declared before bs, assigned after
        its ctor (obj 2614 vs orig 2613, +1, frame
