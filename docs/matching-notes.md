@@ -3536,3 +3536,35 @@ total **4000/5243 (76.29%, bytes 68.18%)**. Remaining:
 regression check: no losses (392/1373, 47/130 unchanged).
 Plateau, satuan/round; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 98 (2026-12-15)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+174-unit mismatch pool: 164 units dosed across 44 files
+(5c0d72c), 10 skipped -- Packet_ClientJoin 0x49cea0 (no
+new layout lever outside the STOP list; bsOut adjacency +
+ebx role still open), logprintf 0x492160 (x87-tail axes
+exhausted), and 8 units whose G1 workers errored 429
+(0x494dc0/0x494fd0/0x495140/0x495490 smallfuncs43,
+0x48c070/0x48c320/0x48c6a0/0x48f000 smallfuncs34; other
+coordinators replaced their 429 workers). CI run
+49514232756 success first try: byte-match summary
+3823/4152 (same as rounds 94-97), funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin
+0x4b1cc0/1ccb/1cd6/1cf8; MATCH + MATCH-FUNCLET address
+union 3972, no pool gains, no matched losses -- zero
+gains, zero losses. No pool unit MISSING SYM. Tried and
+rejected by CI byte-compare include: RunUpdateCycle
+__declspec(align(8)) on the sha member of CShaBlockL
+(funclet 0x4b0ff7 still uncredited; type-align, ctor,
+dtor, member-init+dtor, member-align all dead);
+amx_Exec OP_IDXADDR operand-order flip; ProcessNetworkPacket
+register packet param; const/register/volatile/enum
+claimant completions smallfuncs32/35/38/39/40/41/42/43/44
++ natives + lzma; pragma optimize axis flips
+smallfuncs22/33. matched.txt unchanged: samp-server
+**3561/3740 (95.21%, bytes 557176/652768 = 85.36%)**,
+total **4000/5243 (76.29%, bytes 68.18%)**. Remaining:
+179 (174 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
