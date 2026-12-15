@@ -246,6 +246,7 @@ int Func0047B090(void *amx, int *params)
    Regalloc lever moved below: register playerPool
    local + vehicle pool direct through net. */
 
+#pragma optimize("x", on) /* B20R107: Pentium-Pro scheduling scoped to this unit, restore after it below (exact 486 sole diff playerPool=edx/vehiclePool=eax vs orig ecx/edx; claimant/const/register/decl-order sweep R83-R106 inert, no optimize pragma ever scoped in this TU). Orig mov ecx,[eax+8]/test/je then mov edx,[eax+0xc]/test/je 0x47b19a-b0, pools slot bases [ecx+eax*4+0x24de4]/[edx+ecx*4+0x2014]. Confirm: pool bytes flip ecx/edx at 486. Refute: same 4 bytes or size moves. Source/semantics/symbol unchanged. */
 int Func0047B180(void *amx, int *params)
 {
     /* B20R20: entry net temp (obj same size, only the
@@ -1032,6 +1033,7 @@ int Func0047B180(void *amx, int *params)
     }
     return 0;
 }
+#pragma optimize("", on) /* B20R107: restore defaults after Func0047B180, matched sibling below unaffected */
 
 // 0x0047bb00 (SetPlayerInterior)
 // Orig has the merged fail block inline right after the guard

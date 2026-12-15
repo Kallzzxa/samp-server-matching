@@ -732,10 +732,10 @@ void Func00497EF0(register CRpc44A *arg) /* B20R72: register hint on the arg par
             goto kickTail;
         }
         remote = (CRemoteLocal00497EF0 *)g_0051C18C44A->V36(sender); /* B20R90: cast to remote clone type, see decl */
-        if (remote) {
-            remote->m_cb6 = 1;
-            g_004FC43844A->Method00496740(id);
-        }
+        if (!remote)
+            return;
+        remote->m_cb6 = 1;
+        g_004FC43844A->Method00496740(id);
         return;
         }
     }
@@ -1114,7 +1114,6 @@ void Func00498340(CRpc44A *arg) /* B20R73: drop register hint on arg (parent mis
        game alone was tried on the pre-union baseline), which
        may seat game/filter in edi and pid in esi; the extra
        copy should fold to the single mov edi,[edi+4]. */
-    u.net = (CNetLocal00498340 *)u.pp[1];
     /* B20R76: filter born directly into the register filter local,
        dropping the R43 CFilterLocal00498340 clone temp filter44
        (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4,
@@ -1131,7 +1130,7 @@ void Func00498340(CRpc44A *arg) /* B20R73: drop register hint on arg (parent mis
        CI confirms if +0x19a.. diffs vanish at exact size; refuted
        if the same 4 reg bytes remain. */
     struct CFilterLocal00498340 : CFilter44A {}; /* B20R43: filter born through a local derived-class clone claimant (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si, later mov edi,[edi+4]; clone axes tried on pool here and bs/pool in 0x499090, filter was plain CFilter44A* with/without register hint). Orig game/filter share edi, one live range coalescing into pool's dead edi; a distinct derived type class for the filter birth claimant may seat that range in edi and leave pid in sender's dead esi. Layout/members inherited, semantics identical. */
-    filter = (CFilter44A *)(CFilterLocal00498340 *)u.net; /* B20R87: filter born directly through the local derived-class clone type, no temp (exact size, game/pid swap +0x19a..+0x1a4; R43 clone was an extra filter44 temp claimant, R76 direct plain birth and R79 plain-filter hint-drop inert, clone-cast direct birth never tried). Orig game/filter coalesce in pool's dead edi (0x4984d9 mov edi,[0x4fc438] / 0x4984df mov ecx,[edi+8] / 0x4984e2 mov esi,eax pid / 0x4984f6 mov edi,[edi+4] filter); a distinct derived type class at the filter birth itself, without R43's extra temp live range, reseats allocator priority for that coalesced range, which may seat game/filter in edi and leave sender's dead esi for pid. Layout/members inherited, semantics identical, bs seat unchanged for funclet 0x4b1c20. CI confirms if +0x19a diffs vanish at exact size; refuted if same reg bytes remain. */
+    filter = (CFilter44A *)(CFilterLocal00498340 *)u.pp[1]; /* B20R87: filter born directly through the local derived-class clone type, no temp (exact size, game/pid swap +0x19a..+0x1a4; R43 clone was an extra filter44 temp claimant, R76 direct plain birth and R79 plain-filter hint-drop inert, clone-cast direct birth never tried). Orig game/filter coalesce in pool's dead edi (0x4984d9 mov edi,[0x4fc438] / 0x4984df mov ecx,[edi+8] / 0x4984e2 mov esi,eax pid / 0x4984f6 mov edi,[edi+4] filter); a distinct derived type class at the filter birth itself, without R43's extra temp live range, reseats allocator priority for that coalesced range, which may seat game/filter in edi and leave sender's dead esi for pid. Layout/members inherited, semantics identical, bs seat unchanged for funclet 0x4b1c20. CI confirms if +0x19a diffs vanish at exact size; refuted if same reg bytes remain. */
     /* B20R20: filter assigned BEFORE gamemode (exact
        size, diffs only game/pid reg bytes +0x19a..
        +0x1a4, obj game=esi/pid=edi vs orig game=edi/
@@ -1703,7 +1702,6 @@ void Func00499090(CRpc44A *arg) /* B20R80: drop register hint on arg (exact size
         long id;
         unsigned short id16;
     } u44;
-    u44.id = sender.m_4;
     // B20R13: id truncated at birth on the int local
     // (orig mov ebx,eax / cmp bx,1000 / movzx edi,bx,
     // tick-i ebp; ushort-typed id and split id16 were
@@ -4255,8 +4253,11 @@ void *Func004A103544C(register void *const p, register unsigned int size) /* B20
                 }
                 result = Import004B21B044C(g_0051C93044C, 0, p, size);
             }
-            if (result || !g_0051C39C44C ||
-                !Helper004A535644C(size)) /* B20R105: else-loop tail as inverted-polarity break test inside do-while(1) (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, missing xor eax,eax head 0x4a11a6; comma result=0 R104, else-arm zero R103, crtheap do-while R102 inert, tail polarity always positive && continue). Orig tail cmp eax,ebx/jnz exit, cmp newmode,ebx/jz exit, call newh/test/jnz head 0x4a11a6: three exit-polarity branches with the head xor on the fall-through re-entry edge; break-form mirrors that branch layout and may force materializing eax=0 at the head (+2, disp 0x58). Same iterations/order/semantics. Confirm disp 0x58 prefix intact; refute unchanged/prefix breaks. */
+            if (result)
+                break;
+            if (!g_0051C39C44C)
+                break;
+            if (!Helper004A535644C(size)) /* B20R105: else-loop tail as inverted-polarity break test inside do-while(1) (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, missing xor eax,eax head 0x4a11a6; comma result=0 R104, else-arm zero R103, crtheap do-while R102 inert, tail polarity always positive && continue). Orig tail cmp eax,ebx/jnz exit, cmp newmode,ebx/jz exit, call newh/test/jnz head 0x4a11a6: three exit-polarity branches with the head xor on the fall-through re-entry edge; break-form mirrors that branch layout and may force materializing eax=0 at the head (+2, disp 0x58). Same iterations/order/semantics. Confirm disp 0x58 prefix intact; refute unchanged/prefix breaks. */
                 break;
         } while (1);
         return result;
@@ -4477,13 +4478,11 @@ havePw44D:
         goto cleanup;
     if (!dst)
         goto noDst44D;
-    {
         if (!Import004B205844D(cpDst, 0, pw, wlen, dst, dstlen, 0, 0))
             goto cleanup;
         result = dst;
         resultHome = result; /* B20R98: split chained dst assignment (obj 457 = orig span incl handler, seh-tail crosses +0x1b0; chained since R89 through R90-R97 doses, site never split). Orig mov eax,[dst] 0x4af7b0 / mov [ebp-0x34],eax / jmp cleanup two sequenced stores. Statement boundary distinct scheduling claimant beside __except handler. Frame/EH/semantics unchanged. Confirm crossing resolves 457; refute unchanged/grows. */
         goto cleanup;
-    }
 noDst44D:
     if (single) /* B20R106: third single test as goto over the WC2MB size query, not an if(!single) nest (obj 457 = orig span incl 23B handler, seh-tail crosses +0x1b0; GetCPInfo goto chain R103, second-single goto R105, calloc inversion R93, converted inversion R102 kept, this test polarity never varied). Orig cmp [ebp-0x3c],edi / jnz 0x4af7d3 jumps OVER the query block (pushes / call WC2MB / mov esi,eax / cmp esi,edi / jz cleanup) straight to the calloc, query purely fallthrough. The nest lets VC7.1 park the query out of line beside the __except handler, shifting the tail the relocation crosses. Explicit goto mirrors orig block order; semantics identical. Confirm seh-tail crossing resolves at 457; refute unchanged/grows. */
         goto haveWlen2_44D;
@@ -4946,15 +4945,23 @@ handlerTest:
         ((CSigHandler2_44D)handler)(8, ptd->m_5c);
     else
         handler(sig);
-    if (sig == 8 || sig == 11 || sig == 4) {
+    if (sig == 8)
+        goto restore44D;
+    if (sig == 11)
+        goto restore44D;
+    if (sig != 4)
+        goto restoreDone44D;
+restore44D:
         // Batch 18 R13: direct restore (orig mov
         // ecx,[saved58] / mov [ebx+0x58],ecx, eax for
         // saved5c; the R11 named tmp added a copy
         // beside the in-body __finally, +21).
         ptd->m_58 = saved58;
-        if (sig == 8)
-            ptd->m_5c = saved5c;
-    }
+        if (sig != 8)
+            goto restoreDone44D;
+        ptd->m_5c = saved5c;
+restoreDone44D:
+    ;
     return 0;
 }
 
@@ -5262,12 +5269,27 @@ ansiPath:
         register const int ansiCp = Helper004AF62A44D(localeLocal); /* B20R96: const ansiCp, register kept (obj 450 vs orig 421, +29 funclet wall, frame 0x20 vs orig 0x1c; register ansiCp R82, volatile probe/homes R85-R92, const n R94, const probeState R95 inert, ansiCp constness never varied). Orig ansiCp write-once eax-only: call __ansicp 0x4ac9b1, cmp eax,-1 0x4ac9b7, cmp eax,edi 0x4ac9c0, push eax convertcp 0x4ac9cf, no home slot; const claimant cannot coalesce with wide-block ranges across __try, may drop extra frame slot. Frame/EH state count unchanged, semantics identical. Confirm toward 421/frame 0x1c; refute 450/0x20 unchanged or grows. */ /* B20R82: register ansiCp (obj frame 0x20 vs orig 0x1c, wide slots shifted -4 per R81 note; ansi result reuse R81 kept, converted/localeLocal/cpLocal already register, ansiCp was the only plain ansi local). Orig ansiCp is eax-only: mov ebx,[locale]/mov edi,[cp]/call __ansicp/cmp eax,-1/cmp eax,edi/push eax for convertcp, no ansi slot at all (src/len param slots reused). Plain ansiCp is the remaining extra-slot claimant beside the __except funclet; register hint should seat eax and drop the slot. Semantics identical. */
         if (ansiCp == -1)
             return 0;
-        if (ansiCp != cpLocal) {
-            converted = Func004AF66D44D(cpLocal, ansiCp, src, &len, 0, 0);
-            if (!converted)
-                return 0;
-            src = converted;
-        }
+        /* B20R107: ansiCp==cpLocal goto over the convert
+           block, not an if(!=) nest (obj 450 vs orig 421
+           +29 funclet, frame 0x20 vs 0x1c; dispatch
+           sequential gotos R105, handler restore-drop
+           R106 kept, ansi convert polarity never varied
+           -- twin 0x4aee74 equalAnsi goto R103). Orig cmp
+           eax,edi at 0x4ac9c0/jz 0x4ac9e2 jumps OVER the
+           convertcp call + src param store straight to
+           the GetStringTypeA pushes, convert purely
+           fallthrough. The nest is the reverse block
+           order beside the __except funclet. Explicit
+           goto mirrors orig layout; semantics identical.
+           Confirm shrink toward 421/frame 0x1c; refute
+           unchanged/grows. */
+        if (ansiCp == cpLocal)
+            goto equalAnsi853;
+        converted = Func004AF66D44D(cpLocal, ansiCp, src, &len, 0, 0);
+        if (!converted)
+            return 0;
+        src = converted;
+    equalAnsi853:
         cpLocal = Import004B217844D(localeLocal, type, src, len, out); /* B20R81: orig mov edi,eax / mov eax,edi */
         if (converted)
             Helper0049F66644D(converted);
@@ -5584,15 +5606,32 @@ ansiPath2:
                 Helper004AB99944D();
                 buf2 = 0;
             }
+            /* B20R107: buf2 malloc fallback as goto over
+               the malloc block, not an if(!buf2) nest (obj
+               ~954 vs orig 902 funclet wall; pw1 fallback
+               goto R105, pw2 fallback goto R106 kept, buf2
+               fallback polarity never varied). Orig cmp
+               edi,ebx/jnz 0x4af1a8 jumps OVER the malloc
+               block (push [mlen]/call malloc/mov edi,eax/
+               cmp edi,ebx/jz 0x4af1c5 xor esi, memset,
+               mov [allocFlag],1) straight to the second
+               LCMapStringA, malloc purely fallthrough.
+               The nest lets VC7.1 park it out of line
+               beside the third __except(1) funclet.
+               Explicit goto mirrors orig block order;
+               semantics identical. Confirm shrink toward
+               902; refute unchanged/grows. */
+            if (buf2)
+                goto haveBuf2_44D;
+            buf2 = (char *)Helper0049F65444D(mlen);
             if (!buf2) {
-                buf2 = (char *)Helper0049F65444D(mlen);
-                if (!buf2) {
-                    mlen = 0; /* R82 w39: orig xor esi,esi */
-                    goto cleanup2;
-                }
-                memset(buf2, 0, mlen);
-                allocFlag = 1;
+                mlen = 0; /* R82 w39: orig xor esi,esi */
+                goto cleanup2;
             }
+            memset(buf2, 0, mlen);
+            allocFlag = 1;
+        haveBuf2_44D:
+            ;
             register const int mlen2 = /* B20R97: register+const mlen2 (obj ~954 vs orig 902, funclet wall; volatile ansiCp R96/allocFlag R95, const probeState R94 inert, mlen2 plain since introduction). Orig ansiCp pure slot [ebp-0x40] mov [ebp-0x40],eax 0x4af0f7 with memory reload push dword [ebp-0x40] at second convertcp 0x4af1d7, allocFlag slot [ebp-0x3c]; mlen2 is the write-once second LCMapStringA result feeding mlen and the zero test beside the third __except(1) funclet, and a hinted const claimant reseats allocator priority there, which may shrink toward 902. Frame/EH states/semantics unchanged. Confirm shrink toward 902; refute unchanged/grows. */ Import004B216044D(locale, flags, buf, srclen,
                                           buf2, mlen); /* R84: second LCMapStringA result in a plain eax temp, stored to mlen home then tested (orig mov [ebp-0x24],eax / cmp eax,ebx / jnz convert, esi only xor/mov after; mlen=call directly seated result in esi claimant beside third __except funclet, R83 volatile buf2Home kept) */
             mlen = mlen2;
@@ -6216,11 +6255,29 @@ manual:
                cmp [count],0/jbe exit (0x4a30a9/0x4a30e0);
                else-advance form emitted extra inc/branch
                traffic absent in orig (1139). */
-            while (*ampm) {
-                if (!*count)
-                    break;
-                COPYCHAR44D(ampm);
-            }
+            /* B20R107: case-'t' ampm loop as bottom-test
+               goto loop, not while (prefix exact to
+               +0x158, excess in manual loop, orig 1139;
+               quote goto R105, case-t uncombined R103,
+               signed-char first R106 kept, ampm loop form
+               never varied since R75 while). Orig cmp
+               edx,1/jnz 0x4a30e0 bottom test mov cl,[eax]/
+               test/jnz body 0x4a30a9 cmp [count],0/jbe
+               0x4a30e6 format=next, COPYCHAR body falls
+               back to the test; the while form lets VC7.1
+               peel/rotate differently. Goto mirrors orig
+               block order; semantics identical (*ampm==0
+               and count==0 both reach tDone). Confirm
+               shrink toward 1139/prefix intact; refute
+               unchanged/grows. */
+            goto tTest44D;
+        tBody44D:
+            if (!*count)
+                goto tDone44D;
+            COPYCHAR44D(ampm);
+        tTest44D:
+            if (*ampm)
+                goto tBody44D;
         tDone44D:
             fv.format = next;
             continue;
@@ -6734,8 +6791,23 @@ wsDone44D:
             break;
         case 7:              // exponent sign
             expFlag = 1;
-            while (c == '0')
-                c = *p++;
+            /* B20R107: case-7 zero-skip as bottom-test
+               goto loop, not while (obj 1029 vs orig 1028,
+               +1; whitespace goto R103, case-4 zero-skip
+               goto R105, shared eCheck R106 kept, case-7
+               loop form never varied). Orig mov
+               [expFlag],1 at 0x4add5a/jmp 0x4add66 test
+               cmp bl,'0'/jz 0x4add63 mov bl,[edi]/inc edi/
+               jmp test, fallthrough to the '1'-'9' range
+               test at 0x4add6b. Goto mirrors orig block
+               order; semantics identical. Confirm obj
+               drops to 1028; refute unchanged/grows. */
+            goto zero7Test44D;
+        zero7Body44D:
+            c = *p++;
+        zero7Test44D:
+            if (c == '0')
+                goto zero7Body44D;
             if (c >= '1' && c <= '9') {
                 state = 9;
                 p--;

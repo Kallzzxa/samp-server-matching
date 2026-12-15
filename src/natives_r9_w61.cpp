@@ -161,7 +161,7 @@ struct CPlayerPoolW61 {
            claimant and shift the push-esi/test/je
            scheduling; typed lvalue mirrors orig
            partial load. Same value/checks. */
-        void *slot; /* B20R105: named slot claimant via
+        register void *slot; /* B20R107: register slot claimant (size exact 345, sole diff push esi sunk below pool je; slot named plain R105, register never on it). Orig slot edx claimant 0x480dbd-c6, push esi between pool test/je 0x480d9d-9e, mov esi,params after je. Explicit register home reseeds shrink-wrap so esi save dominates pool branch. Confirm: push esi at +0x2d, size 345. Refute: push sinks, slot claims callee-saved seat, or size moves. */ /* B20R105: named slot claimant via
            assignment-in-condition (size exact 345, sole
            diff push esi sunk below pool je; enum id R104,
            && guard R103 inert, slot value always an
@@ -1139,7 +1139,7 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
            test ebp/jl + inc/cmp/jle loop shape.
            Refute: stays 484, drops, or a top-of-loop
            cmp/jg appears. */
-        if (i <= highest) { do {
+        if (highest >= 0) { do { /* B20R107: guard on highest alone, i dropped from guard compare (obj 484 vs orig 486, one missing push/pop pair; guarded do-while R93 spelled i<=highest, guard operand form never varied). Orig test ebp,ebp/jl 0x481131-33, i=0 xor esi 0x481014 never rewritten pre-loop, tail inc esi/cmp esi,ebp/jle. Confirm: obj 486, saves +0x23/+0x42/+0x7b/+0xb8, test ebp/jl head. Refute: stays 484 or top-of-loop cmp appears. */
             /* B20R31: player local for the m_25d84 load
                (asm loop: one mov eax,[edi+i*4+0x25d84]
                reused for the null test and as m_28dd

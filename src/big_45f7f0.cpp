@@ -263,7 +263,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                         int MTUSize, bool *isOfflineMessage)
 {
     (void)MTUSize;
-    *isOfflineMessage = false;
+    *isOfflineMessage = 0; /* B20R107: int literal 0, not bool false (obj 2614 vs orig 2613 +1 before +0x33e cleanup reloc; R98 entry guard, R102 hasAcks literal, R103 crypt &&, R105 prefix ++seq, R106 register firstPacket inert, this entry store's literal form never varied). Orig plain byte store mov byte ptr [eax],0 at 0x45f811 between prologue pushes; bool false adds a conversion node on the first store. Confirm 2614->2613, +0x33e shift clears; refute still 2614 canonicalised. */
     /* B20R98: combined entry guard (obj 2614 vs orig 2613, +1 before +0x33e cleanup reloc; R85-R97 doses were stats/temp/i-reset/seq/ack-loop/time/crypt/allocated/operand-flip, entry guard form never varied). Orig 0x45f814-0x45f82f: cmp length,1 / jle exit, then data loaded to ebx / test ebx,ebx / jz same exit -- two short-circuit jumps to ONE shared return, data untouched when length fails. Separate ifs invite duplicated return/cleanup materialisation (+1); single || mirrors the shared-exit CFG exactly, short-circuit preserves check order and *isOfflineMessage=false still precedes both. Confirm 2614->2613, +0x33e shift clears; refute still 2614 (already cross-jumped). */
     if (length <= 1 || !data)
         return true;

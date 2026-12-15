@@ -668,7 +668,11 @@ int Func00476F10(void *amx, register int *params) /* B20R96: register params for
                     }
                     register const unsigned short td =
                         *(unsigned short *)&params[2];
-                    if (td >= 256 || !sub->m_pp[td]) {
+                    /* B20R107: split td guard, not fused || (obj 177 vs orig 176, g edx vs orig mov ecx,[g] 0x476f10; fused td guard kept thru R106 reverse a-d decl). Orig cmp dx,0x100/jae 0x476f85-8a then cmp [ecx+eax*4],0/je 0x476f8f-93, sub ecx chain, params edx. Separate tests reseat td/sub claimants aiming g ecx. Confirm: 176, mov ecx,[g] prefix, params edx. Refute: inert 177 g edx or size moves. Same checks/order. */
+                    if (td >= 256) {
+                        return 0;
+                    }
+                    if (!sub->m_pp[td]) {
                         return 0;
                     }
                     sub->Method0046FD60(td,

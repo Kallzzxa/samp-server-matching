@@ -611,16 +611,39 @@ int Func00471C40(register const SAmx00471C40 amx,
        hoisted ahead of jle changing prefix. Semantics/
        mangling unchanged, twin untouched. */
     int n = len + 1;
-    if (len <= 0) {
+    /* B20R107: compound short-circuit condition with
+       assignment-in-condition (obj 127 vs orig 130,
+       len coalesces into dead amx home [ebp+8],
+       dropping orig push ecx len slot 0x471c43,
+       lea eax,[ebp-4] 0x471c5e, mov eax,[ebp-4]
+       reload, lea esp,[ebp-0x10] epilogue; len/amx
+       home kinds, union/align/register/pointer
+       claimant R95-R106, wrappers R89-R94, direct
+       calls R101, n-born-before-branch R104 all
+       inert). Orig is one short-circuit test:
+       test eax,eax / jle fail 0x471c6e, lea
+       edi,[eax+1], alloca probe, mov esi,esp /
+       test esi,esi / jz fail 0x471c82, GetString,
+       jmp done over mov esi,0x4fc400 -- both jumps
+       to the same fail label with str born inside
+       the second test (authentic amx_StrParam macro
+       shape). Current source splits it into two
+       separate if/goto tests plus a nested block.
+       Combined && was only tried B18-era direct-
+       params; the || goto form with assignment-in-
+       condition under the current aggregate-amx /
+       align-union-len / register-params shape was
+       never tried. Str interval opening inside the
+       condition, spanning the fail edge, perturbs
+       claimant colouring toward len claiming its
+       own [ebp-4] via push ecx. Confirm: push ecx
+       at +0x3, lea/mov [ebp-4], size 130; refute:
+       inert at 127. Semantics/mangling unchanged,
+       twin 0x004774c0 untouched. */
+    if (len <= 0 || !(str = (char *)_alloca(n))) {
         goto fail00471C40;
     }
-    {
-        str = (char *)_alloca(n);
-        if (!str) {
-            goto fail00471C40;
-        }
-        Helper00403350(str, (int)params, 0, n);
-    }
+    Helper00403350(str, (int)params, 0, n);
     goto done00471C40;
 fail00471C40:
     str = g_buf00471C40;

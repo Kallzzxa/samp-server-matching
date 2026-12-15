@@ -1529,10 +1529,26 @@ void CUnk00487730::Wrap()
         // [esi+0x2f61] at the loop setup; slot-first in
         // Batch 18 R12 emitted the lea first, same size).
         int i, *slot; /* B20R105: slot walk as for-loop, init/increment in the loop header, do-while with grouped decl-init before (orig xor edi,edi / lea ebx,[esi+0x2f61] 0x48775b-5d, loop cmp [ebx],0 / inc edi / add ebx,4 / cmp edi,0xa / jl bottom test, then z/x/y loads ECX/EDX/EAX 0x487779-85, z pair, push0/mov ecx,esi between pairs; obj exact 166 scheduling rotated thru R104 grouped decl-init + R103 early-return guard + R102 named pool + chained x/y R101 + tawgy pragmas; do-while form kept since Batch18 R12 through every dose). For-header init/increment is a distinct loop IL shape: counter/slot claimants are born and stepped inside the loop node itself rather than at decl/body seams, changing entry register pressure feeding the z/x/y rotation while the bottom-test layout is preserved. Same values/order/semantics, no frame/EH/mangling change. Confirm: 166, xor edi before lea ebx, orig z/x/y load order/colors, push0 between pairs; refute: rotation persists or size/layout changes. */
-        for (i = 0, slot = m_2f61; i < 10; i++, slot++) {
+        /* B20R107: while-form slot walk, init/increment as
+           body statements (orig cmp [ebx],0 head, inc edi/
+           add ebx,4/cmp edi,0xa/jl tail 0x487763-77, then
+           z/x/y ECX/EDX/EAX, push0/mov ecx,esi between
+           pairs; obj exact 166 scheduling rotated thru
+           R106 named pid + R105 for-loop + R103 guard;
+           do-while pre-R105 and for-header R105 tried,
+           while never). Pre-test while is a distinct loop
+           IL node: i/slot claimants born/stepped outside
+           the loop node may reseat entry pressure feeding
+           the z/x/y rotation, rotation keeps bottom test.
+           Confirm: 166, orig load order/colors, push0
+           between pairs; refute: rotation persists or a
+           head test grows size. */
+        i = 0, slot = m_2f61;
+        while (i < 10) {
             if (*slot) {
                 Method00486270(i);
             }
+            i++, slot++;
         }
         // Round 9: named locals declared z/x/y, z pair stored
         // first (orig loads 2ffb->ECX, 2ff3->EDX, 2ff7->EAX,
@@ -2167,7 +2183,19 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
     // size -- split live range should seat pid in ecx
     // and its push ahead of mov ecx,this at both
     // sites, no volatile over-pin).
-    if (flag) {
+    /* B20R107: goto-extracted flag branch, polarity
+       inverted (orig test al,al/jz notify 0x483af8-fa,
+       distance fallthrough, jp exit, then xor ecx/mov
+       cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36;
+       obj exact 224 pushes id ahead of mov ecx,this thru
+       R105 Id helper + dummy forms; nested if(flag)
+       kept through every dose, goto never in this unit).
+       Label boundary before notify site 1 mirrors orig
+       jz layout and may reseat push/mov/push at both
+       sites. Confirm: 224 push/mov/push both sites;
+       refute: order unchanged or size changes. */
+    if (!flag) goto notify00483AA0;
+    {
         // Batch 18 R14: threshold inlined into the compare
         // (orig fld/fmul, arg loads interleaved, fstp to
         // the slot after both pushes, fcomp that slot;
@@ -2200,6 +2228,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
             return;
         }
     }
+    notify00483AA0: ;
     // Round 8: pool/subA locals used at the call sites with
     // field-form pid (orig pool lives in EBP from entry --
     // mov eax,[g]/mov ebp,[eax+0xc] before the m_30b5 test --
@@ -4776,7 +4805,19 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // the early return, dropping the extra byte).
     /* B20R31: for+break scan (orig loop head movzx eax,si / mov ecx,[ebx+eax*4+0x8400] / test ecx,ecx / jz exit, tail inc esi / cmp si,0x400 / jc head: slot tested first, bound only in tail increment -- the for(id=0;id<1024;id++) if(!slot) break rotation, not while(id<1024 && slot) which tests bound first). */
     for (id = 0; id < 1024; id++) {
-        if (!m_8400[id]) {
+        /* B20R107: commuted subscript in scan test (orig
+           movzx eax,si/mov ecx,[ebx+eax*4+0x8400]/test/
+           jz body 0x487ea0-ac, push ebp/edi only at body
+           entry 0x487ec6-c7, movzx ebp,si after calloc;
+           obj 209 vs 208 ebp at +0x1 thru R106 plain idx
+           + R105 if-dispatch + R103 flag ptr-arith; scan
+           always field-index m_8400[id], commuted form
+           never). Swapped SIB operand roles in the scan
+           head may reseat id=esi so ebp/edi shrink-wrap
+           past the -1 return. Same address/value.
+           Confirm: 208, ebp/edi only after 1024 test;
+           refute: inert 209 or scan encoding changes. */
+        if (!id[m_8400]) {
             break;
         }
     }

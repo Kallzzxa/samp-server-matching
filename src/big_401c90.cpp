@@ -2073,8 +2073,20 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             pri = (pri >= alt);
             break;
         case OP_EQ_C_PRI:
-            operand = *cip++;
-            pri = (pri == operand);
+            /* B20R107: fused compare operand never homed
+               (orig 0x402843 mov eax,[ebp]/xor ecx,ecx/
+               add ebp,4/cmp ebx,eax/setz cl/mov ebx,ecx;
+               operand store + pri==(operand) in every
+               prior dose, R105/R106 fusion was ADD_C/
+               SMUL_C only). Fused load keeps operand a
+               pure EAX expression value as orig, fresh
+               claimant input vs amx/data seat swap.
+               Confirm: EQ_C_PRI block matches orig, size
+               toward orig/entry push edi amx=EDI
+               data=ESI; refute: canonicalised inert,
+               swap unchanged, or cascade. Same load/cmp,
+               cip advance identical. */
+            pri = (pri == *cip++);
             break;
         case OP_EQ_C_ALT:
             operand = *cip++;

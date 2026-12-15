@@ -2013,7 +2013,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
             unsigned int off = 0;
             do {
                 entry =
-                    (CEntry0044FF40 *)((char *)(CEntry0044FF40 *)m_33c + off);
+                    (CEntry0044FF40 *)(off + (char *)(CEntry0044FF40 *)m_33c); /* B20R107: SIB operand order off+base (orig 213: mov eax,[ecx+0x33c]/add eax,edx in out loop, test eax,eax/je at +0x6; base-first m_33c+off in every prior dose through const cnt R106, obj still hoists xor edx,edx/cmp eax,edx). Index-first spelling makes off the SIB base claimant and the m_33c reload the index, reseeding claimant graph behind shared zero. Confirm test eax,eax +0x6, size 213; refute inert or lea [edx+eax] growth. Semantics identical. */
                 /* B20R16: nested-positive entry tests
                    in the out branch (obj 212 vs orig
                    213; R15 nested only the else branch,
@@ -3381,8 +3381,7 @@ unsigned char CUnk00451910::Method(int a1, void *volatile a2, int a3, int a4, /*
            scheduler hoist its load before that push if
            seats allow, aiming drop ebp push/pop -> 174.
            Confirm push esi at +0x7 size 174; refute 175. */
-        int f0;
-        int f3;
+        int f0, f3; /* B20R107: grouped f0/f3 declarator (orig 174: edx=[a2]/eax=[a2+0xc] interleaved with edi tail pushes, push ebx/esi/edi, jz else; obj 175 push ebp +0x7 through volatile a2 R103, typed CArg R104, plain a1 R106, f0/f3 separate declarations in every dose, R83 only f3-first). One declaration node for the field pair mirrors paired birth and may reseat claimant union behind excess ebp seat. Confirm push esi +0x7, size 174; refute inert/canonicalised or 175 persists. Semantics identical. */
         return this->V21(a1, /* B20R106: plain a1 read if-branch (orig 174: test eax,eax, push ebx/esi/edi, jz else, edx=[a2]/eax=[a2+0xc] interleaved with edi tail pushes, a1 pushed last via eax=[esp+0x40] 00451960-64, seats ebx/esi/edi only; obj 175 push ebp at +0x7 vs orig push esi through plain a5-a12 reads R90-R105, a1 volatile-cast in every dose). The volatile home-slot read is excess claimant weight behind the ebp seat, exactly as plain a5-a12 removed theirs; plain a1 keeps the late eax shuttle push. Confirm push esi at +0x7, size 174; refute 175/push ebp persists or a1 load hoists above f0/f3 loads. */ /* B20R73: direct this dispatch */
                    f3,
                    f0,

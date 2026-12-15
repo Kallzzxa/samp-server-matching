@@ -1542,7 +1542,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        idx. rpc.m_8 stored before rpc.m_e: orig id
        dword store before the IgnoreBits(8) push,
        m_e and id word stores after the bs lea). */
-    struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
+    struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *);
+        __forceinline void Call(CRpc38 *r) { m_4(r); } }; /* B20R107: dummy-helper inline fn call (orig data/fn EDI mov edi,[data] 0x451ff6, mov edi,eax 0x452091, call [edi+4] both sites; obj data EBX +0x24 thru ~60 doses). Confirm mov edi,[data] entry; refute data stays EBX. */
     /* B20R43: register trio declared in orig push order
        ebx/esi/edi -- idx (bl, reused as onStack xor bl,bl),
        buf (esi, coalescing with this which dies before buf
@@ -1755,7 +1756,7 @@ skip38:
     if (rpc.m_4) /* B20R106: rpc.m_4 test as inverted goto extraction (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data]; orig 0x452097 mov eax,[rpc.m_4] / test eax,eax / jnz 0x4520b1 diff path, zero arm fallthrough lea rpc/push/mov rpc.m_0,0/call [edi+4]/jmp success cleanup; if(!rpc.m_4){...return 1} positive-zero block in every dose, R103/R105 gotos were the '(' and Read branches, rpc.m_4 polarity/layout never tried -- explicit jnz-to-diff mirrors orig CFG and may reseat the data/fn range live across it to edi). Confirm: +0x24 mov edi,[data], test/jnz to diff; refute: data stays ebx or obj grows. */
         goto hasData38;
     rpc.m_0 = 0;
-    ((CRpcFn38 *)data)->m_4(&rpc);
+    ((CRpcFn38 *)data)->Call(&rpc);
     return 1;
 hasData38:
     ;
@@ -1783,7 +1784,7 @@ hasData38:
     return 0;
 readOk38:
     rpc.m_0 = buf;
-    ((CRpcFn38 *)data)->m_4(&rpc);
+    ((CRpcFn38 *)data)->Call(&rpc);
     if (!onStack && buf)
         Helper004A1368(buf); /* B20R50: onStack test bl,bl */
     return 1;
@@ -2220,8 +2221,8 @@ sendLoop38:
                Confirm: obj 772, ecx/edx load+push pairs;
                refute: stays 771). */
             register unsigned char aa = (unsigned char)a; /* B20R88: a byte claimant first in else arm (obj 771 vs orig 772; orig 453cf0 mov al,[a]/test al,al 5 bytes ahead of flag/count tests and time loads, direct (unsigned char)a cast can collapse to cmp byte [a],0 4 bytes = missing byte; ch/pr/rl/b/dt/bt/etlo/ethi/remote claimants tried, a never claimed. Minimal non-EH, no frame/signature change. Confirm obj 772 with mov al,[a]/test al,al; refute stays 771 or aa spills across Send) */
-            register int ethi = *((int *)&time + 1);
-            register int etlo = *(int *)&time;
+            register int ethi = (int)(time >> 32); /* B20R107: time halves by shift/cast (obj 771 vs orig 772; orig else-arm mov ecx,[time+4]/mov edx,[time] 0x453d0e both halves in regs before pushes; address-punned halves can collapse to push dword [slot]. Confirm 772 both reg loads; refute 771) */
+            register int etlo = (int)time;
             /* B20R72: channel dword claimed in a register
                local before the Send (obj 771 vs orig 772;
                orig mov edx,[channel] ahead of test bl,bl /
@@ -2432,11 +2433,13 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         // B19R7: nested valid-target guard (orig separate
         // cmp/je to plugin check, indices[0]/count=1 only
         // on valid; single guard + state local was +10).
-        if (idx != -1 && m_33c[idx].m_cb0 != 1 &&
-            m_33c[idx].m_cb0 != 2 && m_33c[idx].m_cb0 != 3) {
-            f.indices[0] = idx;
-            f.count = 1;
-        } else {
+        if (idx == -1 || m_33c[idx].m_cb0 == 1 ||
+            m_33c[idx].m_cb0 == 2 || m_33c[idx].m_cb0 == 3)
+            goto plugin38; /* B20R107: polarity flip/goto extraction to shared count store (obj ~705 vs orig 731; orig invalid idx/state jumps cold plugin block 0x455314 usePlugin=1 jmp 0x45524b shared count=1 store, valid stores indices[0] falls into same store; positive if/else duplicated f.count=1. Confirm size toward 731 single shared store; refute unchanged/grows) */
+        f.indices[0] = idx;
+        goto haveCount38;
+    plugin38:
+        ;
             /* B20R88: m_c28 null test through volatile view (orig 455314 mov eax,[esi+0xc28]/test eax,eax/jz return0, load+test pair; plain member test may collapse to cmp dword [esi+0xc28],0. Flag/data/plugin args claimed B20R30/R86/R83, receiver test unclaimed. No new local/EH/frame. Confirm eax load+test obj+1; refute unchanged). */
             if (!*(CRemote38 *volatile *)&m_c28)
                 return 0;
@@ -2452,8 +2455,8 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             // (obj -2; orig plugin arm jmps to the
             // shared count=1 store -- missing it left
             // count 0 and merged the arm tail).
+    haveCount38:
             f.count = 1;
-        }
     } else {
         /* B20R76: plain for-loop scan bound directly on
            m_8, no cached n, no register/do-while j
@@ -2984,7 +2987,9 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        +1 to inc al where the cast node kept it dword).
        Confirm: obj 570 inc al/mov bl,al; refute: 569. */
     register const int slen = strlen(g_004E4838[(unsigned char)idx]); /* B20R104: named const strlen claimant split from len conversion (obj 569 vs orig 570 inc eax vs inc al at 0x4559fa, mov bl,al 0x4559fe, movzx edx,bl 0x455a2f; every len form R46-R103 and const id/idx/bsbits/fl R97-R100 inert, strlen result always anonymous inside the +1 -- a write-once claimant born in eax may let the assignment conversion narrow +1 to inc al before bl caching). Confirm: obj 570 inc al/mov bl,al; refute: 569 inc eax or slen slot traffic. */
-    len = slen + 1;
+    struct CLen38 { static __forceinline unsigned char Get(int n)
+        { return (unsigned char)(n + 1); } }; /* B20R107: dummy-helper inline byte len (obj 569 vs orig 570 sub eax,ecx/inc al/push 1/mov bl,al 0x4559f8 vs obj inc eax; every len form kept inc eax. Confirm 570 inc al/mov bl,al; refute 569) */
+    len = CLen38::Get(slen);
     bs2.Write((f.c = 0xc, (char *)&f.c), 8, 1); /* B20R106: scratch byte stores as assignment-in-address at both bs2 byte Writes (obj 569 vs orig 570 inc eax vs inc al 0x4559fa, mov bl,al 0x4559fe; orig 0x455a02 lea eax,[scratch] / push eax / lea ecx,bs2 / 0x455a0b mov byte [scratch],0xc / call Write, then 0x455a19 lea ecx,[scratch] / push ecx / lea ecx,bs2 / 0x455a22 mov [scratch],bl len store sunk after the pushes -- store-then-Write in every dose schedules both as plain slot stores ahead of the pushes, assignment-in-address was only tried on sibling 4551a0 bitsCopy R104, never here, and tying the len store to the address node may keep len in bl across the push sequence and narrow the earlier +1 to inc al). Confirm: obj 570 inc al/mov bl,al with both byte stores sunk after lea/push; refute: stays 569 inc eax or stores hoist/grow. */
     bs2.Write((f.c = len, (char *)&f.c), 8, 1);
     bs2.Write2(f.name, (unsigned char)len); /* B20R102: byte cast keeps movzx edx,bl with signed len */
@@ -3613,8 +3618,21 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                two V12 sites, eq edx id load and call
                [eax+0x30], obj ~367; refute: arms merge
                ~323 or obj unchanged). */
-            vt->m_30(self, (int)id.m_0, &bs, 0, 8, 0,
-                     id, 1);
+            /* B20R107: fake-vtable dummy call dropped,
+               plain virtual V12 in eq arm (orig 45632a
+               mov eax,[esi] vtable, 456347 lea ecx,[bs]/
+               push ecx, 45634c mov ecx,esi, 45634e call
+               [eax+0x30] jmp dtor; else arm lea eax,[bs]/
+               call [edx+0x30] fallthrough, orig 367.
+               Dummy vt call R87 predates const self/self2,
+               const eq, broadcast goto-done, const v and
+               storedData; those asymmetries may now keep
+               both V12 sites unmerged without the dummy
+               fastcall edx arg perturbing the id load.
+               Confirm: obj toward 367, two V12 sites, eq
+               lea ecx/call [eax+0x30]; refute: arms merge
+               ~323 or inert). */
+            self->V12(&bs, 0, 8, 0, id, 1);
             goto done;
         } else {
             // B20R4: volatile id copy in the else arm too,
@@ -3926,8 +3944,21 @@ void *CRak38::Method00457CA0()
        two Head sites; refute: still 350 merged) */
     if (!V10())
         return 0;
-    for (i = 0; i < m_3b8.m_4; i++)
-        ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
+    /* B20R107: first plugin loop as guarded do-while,
+       mirroring the second plugin loop below (orig
+       457cb4 mov eax,[esi+0x3bc]/xor edi,edi/test eax,
+       eax/jbe 457cda skip, body V03, 457ccf reload
+       count/inc edi/cmp edi,eax/jc body -- rotated
+       do-while CFG, not a for head test; for form in
+       every dose, obj 350 vs orig 362 merged Head).
+       Confirm: obj toward 362, two Head sites, first
+       loop jbe-skip/inc/cmp/jc; refute: inert 350). */
+    i = 0;
+    if (m_3b8.m_4) {
+        do {
+            ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
+        } while (++i < m_3b8.m_4);
+    }
     queue = &m_de8;
     /* B20R102: drain label between the queue and list
        assignments (orig lea ebp,[esi+0xde8] 457cda once
@@ -4539,9 +4570,21 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
        alignment pad shrinking 1, net +1. Confirm: obj
        1024 with lea edx id; refute: inert 1023 or
        overshoot 1025). */
-    if (m_d95 == 1 && !m_d94) if (
-        (memcmp(&id, &m_d70, sizeof(id)) != 0 ||
-         memcmp(m_d74, &in, sizeof(in)) != 0)) { /* R81: orig 45850f mov ecx,8/lea edi,[eax+0xd74]/lea esi,[esp+0x1b8]/xor edx,edx/repe cmpsd -- memcmp intrinsic loads EDI=first arg, so member m_d74 is first arg and in second; source order was reversed, swapping lea EDI/ESI encodings */
+    /* B20R107: guard inverted to goto extraction,
+       reject fallthrough (orig cmp m_d95,1/jnz 45858e,
+       test m_d94/jnz 45858e, id cmp jnz reject,
+       repe cmpsd/jz 45858e -- accept paths jump
+       forward, reject block falls through; nested
+       positive ifs in every dose, obj 1023 vs orig
+       1024 lea-esp pad short at 4586f9). Confirm:
+       obj 1024 with 7-byte pad, jnz/jz to accept;
+       refute: inert 1023). */
+    if (m_d95 != 1 || m_d94)
+        goto accept38;
+    if (memcmp(&id, &m_d70, sizeof(id)) == 0 &&
+        memcmp(m_d74, &in, sizeof(in)) == 0) /* R81: orig 45850f mov ecx,8/lea edi,[eax+0xd74]/lea esi,[esp+0x1b8]/xor edx,edx/repe cmpsd -- memcmp intrinsic loads EDI=first arg, so member m_d74 is first arg and in second; source order was reversed, swapping lea EDI/ESI encodings */
+        goto accept38;
+    {
         register CPacket38 * const p = (CPacket38 *)Helper0044FD50(1); /* B20R99: register+const reject packet p (register p R97, const node R98; orig mov esi,eax 458532 stores via esi, obj 1023 vs 1024 lea-esp pad short, p write-once dead at Push). Confirm 1024 7-byte pad p esi; refute inert 1023. */ /* B20R97: register reject packet p, minimal local (register random-fill i R96, eight scalar r stores R95 inert; p plain in every dose). Orig frame sub esp,0x1e8 with remote/packet register claimants, reject arm allocates packet, stores 0x23/len/id/index, Alloc/Push node and sets remote state 2 before return; p is that short-lived claimant dead at Push, and hinting it perturbs claimant priority in the reject arm without frame/EH/layout change, which may reseat the arm toward orig. Confirm size toward 1024 reject order intact; refute unchanged or p claims callee-saved with growth. */
         p->m_10[0] = 0x23;
         p->m_c = 8;
@@ -4554,6 +4597,7 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
         remote->m_cb0 = 2;
         return;
     }
+accept38:;
     // B19R6: upstream random loop with number local +
     // memcpy, and r zeroed at declaration via memset
     // (R5 late explicit zeroing hurt -16 -> -33; upstream

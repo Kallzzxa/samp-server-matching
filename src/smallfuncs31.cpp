@@ -1307,8 +1307,7 @@ void CUnk0045D840::Wrap()
        [eax+ebp*4-4] / xor ebx,ebx / store, head==0
        same load, else m_0[head-1]. Semantics
        identical. */
-    cap = q.m_c;
-    head = q.m_4;
+    cap = q.m_c, head = q.m_4; /* B20R107: comma-sequenced cap/head initial loads (orig 251: mov ebp,[q.m_c] 45d880 then mov ebx,[q.m_4] 45d884, paired reloads 45d8fa/45d8fe; two separate statements in every dose through grouped decl R101, assignment-in-condition pop R103, pointer-deref head-1 R106). One expression node for the paired birth may reseat ebx/ebp succession against e/self/i. Confirm paired cap-then-head loads, size toward 251; refute inert or reseat/spill. Semantics identical. */
     for (;;) {
         /* B20R74: register tail in fused context
            (register pp R59 + register head R57 still
@@ -2362,7 +2361,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        Int width + separate local is the untried cell
        between R54 i-reuse (250) and R55 byte pad (248).
        Semantics identical. */
-    register int pad = (unsigned char)(d[1] & 0xf); /* B20R95: register pad (orig 254: esi=i then mov al,[ebx+1]/and al,0xf/movzx esi,al, pad live in esi across ctx call into lea ecx,[eax+esi+1] and lea [esi+edi+2]; plain int pad since R56, register dosed on self/d/o/n but never pad). Register hint pins pad as the esi successor claimant. Confirm: movzx esi,al seat kept, size toward 254; refute: inert or pad spills. Semantics identical. */ /* R83: byte-width and via cast, int pad residence kept (uchar pad local R55 regressed, plain int pad R56+; orig MOV AL,[EBX+1]/AND AL,0xf/MOVZX ESI,AL) */
+    register int pad = (unsigned char)(*(d + 1) & 0xf); /* B20R107: pointer-deref pad load (orig 254: mov al,[ebx+1] 463cd6/and al,0xf/movzx esi,al, pad in esi through lea ecx,[eax+esi+1] and lea [esi+edi+2]; subscript d[1] in every prior dose, register pad R95, const hdr R101, tail polarity swap R106). Deref-of-sum ties pad birth to d base+disp claimant instead of subscript index form, may reseat esi succession from i. Confirm mov al,[ebx+1]/movzx esi,al kept, size toward 254; refute inert canonicalised or size moves. Semantics identical. */ /* B20R95: register pad (orig 254: esi=i then mov al,[ebx+1]/and al,0xf/movzx esi,al, pad live in esi across ctx call into lea ecx,[eax+esi+1] and lea [esi+edi+2]; plain int pad since R56, register dosed on self/d/o/n but never pad). Register hint pins pad as the esi successor claimant. Confirm: movzx esi,al seat kept, size toward 254; refute: inert or pad spills. Semantics identical. */ /* R83: byte-width and via cast, int pad residence kept (uchar pad local R55 regressed, plain int pad R56+; orig MOV AL,[EBX+1]/AND AL,0xf/MOVZX ESI,AL) */
     /* B20R103: len mutation folded into n birth below */
     /* B20R87: late-born register out alias (R86 late
        register dst kept; out still dereferenced from

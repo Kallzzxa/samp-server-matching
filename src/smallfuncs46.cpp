@@ -1876,9 +1876,10 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
                refute: bool materialised into the
                volatile byte or cleanup moved before
                the store. */
+            register bool failed = true; /* B20R107: failed claimant born before the auth expression (obj 1649 vs orig 1646, frame 0x748, CBsPair46 block R103/R106, AuthStr polarity R106 inert; temp expression forms exhausted, flag on stack + ebx=const 3 in obj). Orig mov ebx,1 after the s1 B860 (0x49d2b2), mov [esp+0x30],ebx flag store, s2 size cmp [eax+0x14],ebx (0x49d2db) -- flag register is the <=1 operand -- then flag=3 imm, mov ebx,[esp+0x30] reload both arms, test bl,2/test bl,1 cleanup. failed is the later ebx/bl home (neg/sbb/inc bl after AddPlayer) but was declared after the reason test (B20R26), leaving no claimant live across the B860 calls for the free callee-saved ebx (esi=playerId, edi=pool). Born here initialized true and used as the <= operand, its init should sink to first use after s1 and the compiler flag share ebx once the true value is dead, before failed is reassigned below. Confirm: mov ebx,1 + cmp [eax+0x14],ebx + flag store from ebx, size 1649 -> toward 1646, funclet leas unchanged; refute: const-folded inert (cmp imm 1 retained, no ebx init) or reason store becomes a register store. Same value/order, not mangled. */
             small.reason = (small.out != 0 ||
                 bsPair.big.Method0049B860(0x10).m_14 > 0x28 ||
-                bsPair.big.Method0049B860(0x10).m_14 <= 1) ? 1 : 0;
+                bsPair.big.Method0049B860(0x10).m_14 <= failed) ? 1 : 0;
         /* R86: reason test via plain byte copy (orig mov al,[esp+0x10]/test al,al/jz AddPlayer 0x49d329 after s1/s2 cleanup; volatile member test promotes to movzx+dword test, same lever as gpciLenCopy/nameLenByte/authLenByte, untried at reason site). */
         unsigned char reasonByte = small.reason;
         if (reasonByte) {
@@ -1921,7 +1922,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
            failed in-scope (B18R3) and s1/s2 scope
            shapes (B18R6/R10), never s-scope exit
            before the branch.  Semantics identical. */
-        register bool failed;
+        /* B20R107: failed declared before the auth expression above */
         /* B20R93: s as a full-expression temporary, one
            object slot for both EH states (relay structural
            finding: orig frame sub esp,0x748 / 1646B, s1
@@ -2945,9 +2946,8 @@ int Func0049E480(unsigned int ip,
         // alloc size, mov word [ptr],si); a plain
         // unsigned short competes for a frame
         // slot like buf/pool beside it.
-        register unsigned short players = /* B20R38: orig players in si (cmp si,0x64/ja, movzx eax,si alloc, mov word [ptr],si), no slot */
-            (unsigned short)pool->Count46(); // B19R4: case-local
-        if (players > 100)
+        register unsigned short players; /* B20R107: assignment-in-condition players (orig 1957; header struct copy R106, pool assignment-in-condition R104, passEnd R101, separate assign+test on players since B18R14/R38). Orig Count result homes straight in esi and is compared there: mov esi,eax / cmp si,0x64 / ja return-1 (0x49e796 c, 0x49e8ad d), then movzx eax,si alloc size and mov word [ptr],si. One value node feeding both the si home and the compare is the assignment-in-condition shape; the separate declaration-init plus test lets VC seat the compare on a reload/rematerialised node instead. Confirm: mov esi,eax + cmp si,0x64/ja at both case heads, no players slot, size toward 1957; refute: inert or players spills. Same value/order, not mangled. */
+        if ((players = (unsigned short)pool->Count46()) > 100)
             return 1;
         buf = (char *)Helper0049F654_46(players * 0x1d + 0xd);
         *(CHead46 *)buf = *(const CHead46 *)dataCopy; /* B20R106: struct header copy, see CHead46 */
@@ -3021,9 +3021,8 @@ int Func0049E480(unsigned int ip,
         // alloc size, mov word [ptr],si); a plain
         // unsigned short competes for a frame
         // slot like buf/pool beside it.
-        register unsigned short players = /* B20R38: orig players in si (cmp si,0x64/ja, movzx eax,si alloc, mov word [ptr],si), no slot */
-            (unsigned short)pool->Count46(); // B19R4: case-local
-        if (players > 100)
+        register unsigned short players; /* B20R107: assignment-in-condition players, see c case */
+        if ((players = (unsigned short)pool->Count46()) > 100)
             return 1;
         buf = (char *)Helper0049F654_46(players * 0x22 + 0xd);
         *(CHead46 *)buf = *(const CHead46 *)dataCopy; /* B20R106: struct header copy, see CHead46 */

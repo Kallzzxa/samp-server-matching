@@ -1267,7 +1267,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
         packet->m_4 = m_6f8;
         *isBuffered = 1;
         sent++;
-        m_370++;
+        m_370 = m_370 + 1; /* B20R107: explicit load-add-store at the resend m_370 increment (obj ~1593 vs orig 1595 through R106 m_374 explicit increment; explicit form dosed at 64-bit adds R84-R100, ackBits R98, size sites R99/R100, m_2f8[i] R105, m_374 R106, never at this plain member increment). Orig 0x45e8b8-0x45e8d6: eax=[esi+0x370] loaded before the m_700 lo/hi loads, inc ecx (sent) / inc eax paired at 0x45e8ca-0x45e8cb, sent slot store, then store [esi+0x370],eax interleaved ahead of the packet->m_28 add -- a register round-trip, unlike m_458++ at 0x45e90d and m_6f8++ at 0x45ec37, which orig emits as bare inc dword ptr memory ops. The fused postfix ++ here lets VC7.1 fold m_370 toward that inc-memory form and lose the interleaved load/store, plausibly the -2; spelling the load-add-store forces the eax round-trip orig shows. Same value/order, no frame/EH/mangling change. Confirm: obj 1595 with eax load/inc/store around the m_700 loads; refute: inert 1593 (already register form) or overshoot. */
         packet->m_28 = m_700 + currentTime;
         if (currentTime >= m_448 && packet->m_38 == m_450)
             m_458++;

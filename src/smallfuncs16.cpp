@@ -1983,7 +1983,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
            remaining value: edi homed [esp+0x10],
            cmp edi,edx / mov eax,edi, sub edi,edx;
            R77 copy->alias, alias->none untried). */
-        unsigned int n = (unsigned int)avail; /* B20R105: n
+        unsigned int n; /* B20R107: see assignment-in-condition below */ /* B20R105: n
            selection as init-then-conditional-assign, ternary
            dropped (obj 233 vs orig 228 through R104 tail
            assignment-in-condition; const n R99, unsigned n
@@ -1997,8 +1997,22 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
            remaining test, aiming shed the +5 excess traffic.
            Confirm: size toward 228, cmp edi,edx/jl kept;
            refute: inert 233 or reseat. Same values/order. */
-        if (remaining < avail)
-            n = (unsigned int)remaining; /* B20R101: unsigned n, memcpy-count type class (obj 233 vs orig 228 thru R100 pragma-x; register/const/volatile/enum claimant and pragma axes exhausted, n signedness never varied). Orig n is born eax (cmp edi,edx/mov eax,edi/jl/mov eax,edx signed remaining<avail), then consumed only as the memcpy count (mov ecx,eax/shr ecx,2 logical, rep movsd/movsb) and dest add ecx,eax -- a size_t count, never a signed operand. Unsigned claimant type is a fresh IL node on the eax value live across rep-movs; ternary compare stays signed (remaining/avail int), bits/values identical, no frame/EH change. Confirm: size toward 228, eax n with lea ecx pad/scheduling shift; refute: inert 233 (type canonicalizes) or reseat/size grows. */ /* B20R99: const write-once n (obj 233 vs 228 thru R98 const avail; register n B20R22 inert, plain since R80, const never on n; orig cmp edi,edx/mov eax,edi/jl/mov eax,edx n born eax live across rep-movs). Confirm toward 228; refute inert 233/reseat. */
+        /* B20R107: n born as remaining in the test,
+           avail overwrites only on the >= path (obj 233
+           vs orig 228 thru R106 walk form; orig cmp
+           edi,edx/mov eax,edi/jl 0x40e207-0f/mov
+           eax,edx -- remaining is the default eax
+           value; R105 avail-default init-then-overwrite
+           and the prior ternary both bind n to the
+           avail chain first). Assignment-in-condition
+           binds n's claimant to the edi remaining chain
+           as orig, aiming shed the +5 excess traffic.
+           Signed cast-back preserves the jl semantics
+           for negative remaining. Confirm: size toward
+           228, cmp edi,edx/mov eax,edi/jl kept; refute:
+           inert 233 or reseat. Same values/order. */
+        if ((int)(n = (unsigned int)remaining) >= avail)
+            n = (unsigned int)avail; /* B20R101: unsigned n, memcpy-count type class (obj 233 vs orig 228 thru R100 pragma-x; register/const/volatile/enum claimant and pragma axes exhausted, n signedness never varied). Orig n is born eax (cmp edi,edx/mov eax,edi/jl/mov eax,edx signed remaining<avail), then consumed only as the memcpy count (mov ecx,eax/shr ecx,2 logical, rep movsd/movsb) and dest add ecx,eax -- a size_t count, never a signed operand. Unsigned claimant type is a fresh IL node on the eax value live across rep-movs; ternary compare stays signed (remaining/avail int), bits/values identical, no frame/EH change. Confirm: size toward 228, eax n with lea ecx pad/scheduling shift; refute: inert 233 (type canonicalizes) or reseat/size grows. */ /* B20R99: const write-once n (obj 233 vs 228 thru R98 const avail; register n B20R22 inert, plain since R80, const never on n; orig cmp edi,edx/mov eax,edi/jl/mov eax,edx n born eax live across rep-movs). Confirm toward 228; refute inert 233/reseat. */
         /* B20R23: named register src local for the
            memcpy source (obj 225 vs orig 228, need
            +3; register n B20R22 inert). Register/

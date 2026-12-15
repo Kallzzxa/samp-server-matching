@@ -865,7 +865,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
            g load takes its orig 8b35/8b15 seat instead of
            a1. Confirm: obj 426, first g 8b35; refute: still
            425 or slot seats edx. Same load/test/order. */
-        if ((tslot = pool->m_24de4[tguard]) != 0) {
+        if ((tslot = pool->m_24de4[tguard]) == 0) return 0; { /* B20R107: tslot guard polarity inverted to early return, block kept (obj 425 vs orig 426 one a1 seat; first/second guard polarity R105/R106, tslot assignment-in-cond R104 inert, tslot nested-positive in every form; orig mov edi,[ecx+edx*4+0x24de4]/test edi/je fail, edi reused by player). Confirm obj 426 first g 8b35; refute still 425. Same load/test/order, bs EH scope unchanged. */
             /* B20R36: neg-form getter (orig cmp ax,1000 /
                jb / xor edi / jmp / movzx, pool ecx kept). */
             /* B20R37: getter raw params[1] not pid
@@ -1109,7 +1109,7 @@ struct CPlayerPoolW50Team {
            after R74 e-plain). Idx edi seat is forced by
            net edx / pool ecx / params esi / ax liveness;
            hint is redundant claimant, cf. R74). */
-        register const int idx = id; /* B20R102: register added to const clone idx (obj 290 vs orig 289; register idx dropped R75 plain era, const idx R98, register+const e R100, bound cast R99, select return R101 inert, register+const idx never combined). Orig idx is the write-once dying edi seat: push ebx/push edi 0x47ad42-43, movzx edi,ax 0x47ad44, mov ebx,[ecx+edi*4+0x24de4], pop edi/test ebx/pop ebx, je fail -- explicit register home on that claimant reseeds colouring of net edx/pool ecx/e ebx aiming to drop the extra byte. Confirm: obj 289, dtor +0xe9, dying ebx/edi pair kept; refute: still 290 or pair collapses. Same index/value/order, semantics identical. */ /* B20R98 const idx clone edi dies slot */
+        register const unsigned int idx = id; /* B20R107: clone idx unsigned (obj 290 vs orig 289; signed int idx since R53, register+const R102, pointer return R103, enum pid R106 inert; orig push ebx/push edi/movzx edi,ax/mov ebx,[ecx+edi*4+0x24de4]/pop edi/test ebx/pop ebx/je fail). Confirm obj 289 dying pair kept; refute still 290. Same bound/index/slot/order. */ /* B20R102: register added to const clone idx (obj 290 vs orig 289; register idx dropped R75 plain era, const idx R98, register+const e R100, bound cast R99, select return R101 inert, register+const idx never combined). Orig idx is the write-once dying edi seat: push ebx/push edi 0x47ad42-43, movzx edi,ax 0x47ad44, mov ebx,[ecx+edi*4+0x24de4], pop edi/test ebx/pop ebx, je fail -- explicit register home on that claimant reseeds colouring of net edx/pool ecx/e ebx aiming to drop the extra byte. Confirm: obj 289, dtor +0xe9, dying ebx/edi pair kept; refute: still 290 or pair collapses. Same index/value/order, semantics identical. */ /* B20R98 const idx clone edi dies slot */
         /* B20R74: e plain, register hint dropped
            (asm push ebx/push edi/movzx edi,ax/mov
            ebx,[ecx+edi*4+0x24de4]/pop edi/test ebx/

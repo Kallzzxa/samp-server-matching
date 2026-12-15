@@ -441,7 +441,7 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
             }
             case0_37A: {
                 int maxVal = max; /* B20R92: case-0 max/amx named temps (orig edx=max slot first, cmp count,edx, eax=amx slot in arm; case-1 loads pinned widthVal/amxVal/paramsVal/fillVal/chVal R87-R91, case-0 temps untried). Pin max load before cmp, amx after branch, toward 333. Confirm that order; refute inert/sunk/growth. */
-                if (*(volatile int *)&count >= maxVal) { // B20R95: single-site volatile-cast count read at case 0 (orig 00403f02 edx=max slot, 00403f09 cmp dword ptr [count slot],edx / jl -- count compared directly from its frame slot, never loaded to a register first; whole-local volatile count was tried/reverted B19R11/R12, but a one-site cast here is untried, cf. align-head cast 0x4066c0 B20R90). Forces the memory-operand cmp as orig while case-1 countBefore/return reads stay plain. Semantics identical.
+                if (*(volatile int *)&count < maxVal) goto tail_37A; { /* R107: case-0 polarity flip to orig cmp [count],edx/jl tail (00403f09) with RaiseError fallthrough + jmp tail; >=-guard form in every prior dose. Semantics identical. */ // B20R95: single-site volatile-cast count read at case 0 (orig 00403f02 edx=max slot, 00403f09 cmp dword ptr [count slot],edx / jl -- count compared directly from its frame slot, never loaded to a register first; whole-local volatile count was tried/reverted B19R11/R12, but a one-site cast here is untried, cf. align-head cast 0x4066c0 B20R90). Forces the memory-operand cmp as orig while case-1 countBefore/return reads stay plain. Semantics identical.
                     void *amxVal0 = *(void *volatile *)&amx;
                     Helper004030F0_37A(amxVal0, 10);
                 }
@@ -1334,9 +1334,9 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
                esi=src ptr; refute: VC evaluates LHS first
                (done/dst call first) or inert/growth. Semantics
                identical. (R76 comment block above becomes stale.) */
+            count = count - 1; /* R107: count statement moved ahead of start/done increments (orig 004067df count slot load first, then inc ebx/inc edi, dec/test/store sink after; R84 binary form kept, statement order never varied). Semantics identical: count/start/done independent. */
             start++;
             done++;
-            count = count - 1; /* R84: explicit load/dec/store for align-loop count (orig 004067df mov ecx,[count slot]/mov edx,[src slot]/inc ebx/inc edi/dec ecx/test bl,3/mov [count slot],ecx; count-- on the union slot can emit a direct dec dword ptr [slot] with no ecx load/store pair. Binary form forces the orig register load, dec and slot store; semantics identical) */
         } while (start & 3);
         // B19R14: dst copied to a named local before the
         // call (same size, diff at +0x137: orig mov
@@ -3268,9 +3268,8 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
             mutexTick->Unlock();
             return;
         }
-        i++;
         cur++;
-    } while (i < count);
+    } while (++i < count); /* R107: i increment fused into loop-tail test (orig inc edi/add ebp,4/cmp edi,edx/jc 00451a81; separate i++ statement in every prior dose). Semantics identical: one increment per non-hit iteration, compared after increment. */
     }
     mutex->Unlock();
     register CElem37E *const elem = (CElem37E *)operator new(8); /* B20R100: const register elem (register elem R77, const copy R96, const tick/count R97/R98; elem constness never varied, elem never reassigned). Orig esi=elem from first operator new (00451a9d mov esi,eax) held across second new, timeout load/test 00451aa4, m_0/m_4 stores, strcpy and push esi at Push 00451b25, never reloaded; write-once const strengthens the esi claimant against copy eax / to ecx. Confirm: esi seat kept, size toward 386 frame sub 0x10; refute: inert or extra slot. Semantics identical. */ /* B20R77: register elem (obj 402 vs orig 386 pre-R76 register-cur/plain-mutex, prefix push ebp vs orig push ebx; elem plain R29, volatile elem R28 overshot 374->394, register elem never tried). Orig esi=elem at tail (mov esi,eax 00451a9d, [esi]/[esi+4] stores, push esi to Push) with ebx=name, ebp=mutex/cur, edi=i pushed in that order; esi earlier is memcmp/strcmp temp. Hinting tail-born elem reserves esi for it, so name/cur/i seat ebx/ebp/edi without an extra claimant rotating push order, shedding excess. Semantics identical; confirm=push ebx first, size toward 386; refute=inert/growth. */ /* B20R29: plain

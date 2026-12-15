@@ -1331,9 +1331,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             while (len > EU(p, 0x30f34 + pairIndex * 4))
                 pairIndex += 2;
             dist = EU(p, 0x30f38 + pairIndex * 4);
-            price2 = price +
-                     EU(p, 0x32e6c + (posState * 0x110 + len) * 4) +
-                     GetDistPrice(p, len, dist);
+            price2 = EU(p, 0x32e6c + (posState * 0x110 + len) * 4) +
+                     price +
+                     GetDistPrice(p, len, dist); /* B20R107: commute initial main-match price2 add (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; commutes R96-R102 covered main-loop/head sites only, struct repPair R101, plain-temp claimants R103/R106, matchByte decl R105 all land 4552, this site's add-tree order never dosed). Orig 0x48cc15-0x48cc26: price slot mov eax,[esp+0x44], len-price mov edx,[edx] 0x48cc24, add edx,eax -- len-price is LEFT addend/destination, price the right, opposite of source order; dist price added to edx after. Volatile price read/GetDistPrice order unchanged, no new local. Confirm size drops toward 4548 or frame grows toward 0x6c; refute inert 4552 add canonicalised. */
             /* B20R50: initial main-match optimum[len] via bound
                element pointer (obj 4561 vs orig 4548, +13; R49
                pairIndex-alias inert, R48 repMaxIndex read
