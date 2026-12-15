@@ -3902,3 +3902,34 @@ total **4001/5243 (76.31%, bytes 68.19%)**. Remaining:
 regression check: no losses (392/1373, 47/130 unchanged).
 Plateau, satuan/round; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 110 (2026-12-16)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+173-unit mismatch pool: 172 units dosed across 44 files
+(1248abd), 1 skipped -- logprintf 0x492160 (x87-tail axes
+exhausted). No worker deaths. First CI 49657324273 failed
+compile: stray comment terminator inside the natives_r9_w08
+dose comment (void*/int), fixed 3e11976. Packet_ClientJoin
+0x49cea0: named intermediate CBig46 *bigPtr claimant live
+across the B860 calls competing for ebx vs the const-3;
+CI obj still 1649 vs orig 1646 -- inert, funclets
+0x4b1cc0/1ccb/1cd6/1cf8 still uncredited, ebx role open.
+RunUpdateCycle 0x4587f0: volatile currentTimeMS seat;
+obj 4730 -> 4720 vs orig 4780, funclet 0x4b0ff7 not
+credited. amx_Exec OP_BOUNDS fused compare (obj 5192 vs
+orig 5176); ProcessNetworkPacket connectMode OR-chain to
+fallthrough switch (obj 2986 vs orig 2989). CI run
+49657692119 success: byte-match summary 3824/4152 (same
+as rounds 104-109), funclets 178/183, uncredited still
+0x4b0ff7 + Packet_ClientJoin 4 -- zero gains, zero losses
+(MATCH set checked against matched.txt: none lost, none
+gained). One pool unit MISSING SYM unjudged (0x4717e0,
+top-level volatile param mangles RAX not PAX); units.csv
+row corrected to actual mangling in the record commit so
+the next CI judges it. matched.txt unchanged: samp-server
+**3562/3740 (95.24%, bytes 557273/652768 = 85.37%)**,
+total **4001/5243 (76.31%, bytes 68.19%)**. Remaining:
+178 (173 units + 5 funclets). samp-npc/announce regression
+check: no losses (392/1373, 47/130 unchanged). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
