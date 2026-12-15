@@ -1169,7 +1169,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
            refute: still 4552 (VC already kept EAX and
            sunk the volatile store for free). */
         unsigned int shortRepPrice =
-            repMatchPrice + GetShortRepPrice(state, p, posState);
+            GetShortRepPrice(state, p, posState) + repMatchPrice; /* B20R111: commute head short-rep price add (obj 4552 vs orig 4548, frame 0x64 vs 0x6c; commutes R96-R102/R107-R109 missed site, R103 plain temp kept operand order, R110 align(8) inert). Orig 0x48ca6e call GetShortRepPrice, result EAX, 0x48ca79 add eax,esi esi=repMatchPrice, call result LEFT addend/destination opposite source. Confirm size toward 4548 or frame toward 0x6c; refute inert 4552 canonicalised. Semantics/call order unchanged. */
         if (shortRepPrice < p->optimum[1].Price) {
             p->optimum[1].Price = shortRepPrice;
             p->optimum[1].BackPrev = 0;

@@ -1791,7 +1791,7 @@ void CUnk00487730::Wrap()
         (z = *(int *)((char *)this + 0x2ffb), /* R108: z/x/y loads via computed-address derefs, field m_2ff3.m_* before (orig mov ecx,[esi+0x2ffb]/mov edx,[esi+0x2ff3]/mov eax,[esi+0x2ff7] 0x487779-85, z pair, push0/mov ecx,esi between pairs, dest-grouped x/y; obj exact 166 scheduling rotated thru R107 while-walk + R106 named pid + grouped decl/comma/chained pairs; ptr-arith load nodes never dosed here, unlike pid R101/flag R103 in neighbours). Distinct SIB claimant nodes may materialise loads z/x/y in orig order/colors with push between pairs, same encodings. Confirm: 166 orig order; refute: rotation persists or lea/size change. */
          x = *(int *)((char *)this + 0x2ff3),
          y = *(int *)((char *)this + 0x2ff7),
-         m_2cfd.m_8 = m_84.m_8 = z, Method00484290(0), /* B20R99: chained z pair inside full comma (single node keeps z=ecx through both stores, push/mov seat after). Confirm orig order 166; refute rotation/size */
+         *(int *)((char *)this + 0x2d05) = *(int *)((char *)this + 0x8c) = z, Method00484290(0), /* B20R111: z pair stores via computed-address derefs, completing R108 ptr-arith loads and R110 ptr-arith x/y stores (orig z pair mov [esi+0x8c],ecx 0x48778b and mov [esi+0x2d05],ecx 0x487791, push 0/mov ecx,esi 0x487797-99 between pairs, dest-grouped x/y after; obj exact 166 scheduling rotated, chained z pair R99 kept but its LHS nodes are the last field-form store nodes in the comma expression while loads and x/y stores are ptr-arith). Distinct SIB store claimants matching the R108/R110 nodes may reseat push0/mov ecx,esi between the z pair and x/y stores with orig z/x/y load order and colors, same encodings/values/order, inner store first as orig. Confirm: 166, orig load order/colors, push between pairs; refute: rotation persists or lea/size change. */ /* B20R99: chained z pair inside full comma (single node keeps z=ecx through both stores, push/mov seat after). Confirm orig order 166; refute rotation/size */
         /* R83: Method00484290(0) sequenced here, between the z pair
            and the x/y stores (orig push 0/mov ecx,esi hoists there,
            x/y + m_3022/m_2cf9 stores follow, call after them, push 8/
@@ -2566,6 +2566,8 @@ void CUnk00483AA0::Wrap(register const int id, unsigned char flag) /* R109: cons
        deref from pinning push ecx ahead of mov
        ecx,pool). Site 2 comma unchanged. */
     {
+        /* B20R111: __assume(pool) before notify site 1 (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36; obj exact 224 pushes ebx ahead of mov ecx,ebp thru R110 register subB + R109 const register id + R105 Id-pid; __assume never in this unit). A sequenced assume node on the ebp pool home immediately before the call renumbers the this-copy claimant against the id/pid pushes, aiming mov ecx,ebp seats between push ecx and push ebx. Pool is dereferenced by this call regardless, same values/order. Confirm: 224, site 1 push pid/mov ecx,ebp/push ebx; refute: order unchanged or size moves. */
+        __assume(pool);
         /* R78: pid local dropped, field passed direct below */
         /* R77W25: callee this re-dereferenced through the
            global (orig xor ecx/mov cx,pid/push ecx/
@@ -4806,7 +4808,8 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // should seat id=esi and shrink-wrap ebp past
     // the early return, dropping the extra byte).
     /* B20R31: for+break scan (orig loop head movzx eax,si / mov ecx,[ebx+eax*4+0x8400] / test ecx,ecx / jz exit, tail inc esi / cmp si,0x400 / jc head: slot tested first, bound only in tail increment -- the for(id=0;id<1024;id++) if(!slot) break rotation, not while(id<1024 && slot) which tests bound first). */
-    for (id = 0; id < 1024; id++) {
+    /* B20R111: prefix ++id scan increment, postfix id++ before (orig push ebx/esi only 0x487e90/91, inc esi 0x487eae after slot test, cmp si,0x400/jc head, push ebp/edi only 0x487ec6/c7 past scan/1024 return, movzx ebp,si after calloc; obj 209 vs 208 ebp at +0x1 thru R110 explicit idx cast + R107 commuted subscript + R105 if-dispatch; scan increment spelling never varied). Prefix form renumbers the id=esi claimant at the loop tail against the inlined helper ebp/edi claimants, aiming both pushes shrink-wrap past the -1 return. Same scan values/order, id bounded by 1024. Confirm: 208, ebp/edi only after 1024 test; refute: inert 209. */
+    for (id = 0; id < 1024; ++id) {
         /* B20R107: commuted subscript in scan test (orig
            movzx eax,si/mov ecx,[ebx+eax*4+0x8400]/test/
            jz body 0x487ea0-ac, push ebp/edi only at body

@@ -605,7 +605,7 @@ int Func00480D70(void *amx, register int * const params) /* B20R91: register add
        reference appears, or size moves. */
     CPlayerPoolW61 * const &pool = g_004FC438->m_8; /* B20R98: const-qualified pool reference (size exact 345 sole diff push esi sunk below pool je vs orig between test/je; plain pool ref R93 params ref R95, const never; write-once alias at guard birth reseeds shrink-wrap). Confirm push esi +0x2d 345; refute sunk/temp/size moves. */
     int * const &par = params; /* B20R95: params reference alias (const-ref: params is int * const, plain int*& ill-formed) bound between g je and pool test; esi claimant region starts orig push-esi point, first read dominated pool je, mov esi,params stays after je (orig pool test/push esi/je pop-esi tail, mov esi,params only after je 0x480d9b-a4, size exact 345, sole diff push sunk below je; reference tried only pool R93 never params). Confirm push esi test/je gap size 345; refute push sinks/lea appears. */
-    if (pool->IsConnectedPoolW61(par)) { /* B20R89: params direct, see above */ /* B20R82 pool-level bool IsConnected, this-test first */
+    if (pool->IsConnectedPoolW61(par) != 0) { /* B20R111: explicit caller compare (exact 345, push esi sunk below pool je; orig test/push esi between test and je 0x480d9b-9e). Confirm push esi +0x2d size 345; refute sinks/canonicalised. */ /* B20R89: params direct, see above */ /* B20R82 pool-level bool IsConnected, this-test first */
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -1140,7 +1140,7 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
            test ebp/jl + inc/cmp/jle loop shape.
            Refute: stays 484, drops, or a top-of-loop
            cmp/jg appears. */
-        if (highest >= 0) { do { /* B20R107: guard on highest alone, i dropped from guard compare (obj 484 vs orig 486, one missing push/pop pair; guarded do-while R93 spelled i<=highest, guard operand form never varied). Orig test ebp,ebp/jl 0x481131-33, i=0 xor esi 0x481014 never rewritten pre-loop, tail inc esi/cmp esi,ebp/jle. Confirm: obj 486, saves +0x23/+0x42/+0x7b/+0xb8, test ebp/jl head. Refute: stays 484 or top-of-loop cmp appears. */
+        if (0 <= highest) { do { /* B20R111: constant-first highest guard (obj 484 vs 486 missing push/pop; orig push ebp 0x4810a8, ebp=highest, test ebp/jl 0x481131). Confirm 486 saves; refute 484. */ /* B20R107: guard on highest alone, i dropped from guard compare (obj 484 vs orig 486, one missing push/pop pair; guarded do-while R93 spelled i<=highest, guard operand form never varied). Orig test ebp,ebp/jl 0x481131-33, i=0 xor esi 0x481014 never rewritten pre-loop, tail inc esi/cmp esi,ebp/jle. Confirm: obj 486, saves +0x23/+0x42/+0x7b/+0xb8, test ebp/jl head. Refute: stays 484 or top-of-loop cmp appears. */
             /* B20R31: player local for the m_25d84 load
                (asm loop: one mov eax,[edi+i*4+0x25d84]
                reused for the null test and as m_28dd

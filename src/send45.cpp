@@ -806,7 +806,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
        that order. Independent locations, same values
        at the compare below. */
     *isBuffered = 0;
-    maxBits <<= 3;
+    maxBits = maxBits << 3; /* B20R111: explicit load-shift-store at maxBits shift (obj ~1593 vs orig 1595; explicit form at adds/increments/subtraction R84-R110, never this shift, R56 moved isBuffered store). Orig 0x45e639 sub edi,8, 0x45e64a shl edi,3, 0x45e64f mov [esp+0x24],edi, maxBits EDI value across isBuffered store, slot store last; fused shift-assign can fold toward slot. Confirm obj 1595, shl edi,3 before slot store; refute inert 1593. Same value/order. */
 
     if (currentTime > m_28) {
         if (m_1c.Size() > 0) {

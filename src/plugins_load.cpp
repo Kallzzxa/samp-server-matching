@@ -289,7 +289,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        shape) with no local to home. Keep assignment-in-
        condition (test eax / mov [esi],eax / jnz), memset
        imm0 else stores and duplicated Load-fail cleanup. */
-    pPluginData->Load =
+    ((Load_t *)pPluginData)[2] = /* B20R111: index-form stores extended to Load/Unload/Supports [2]/[3]/[4], completing R110 Amx [6]/[7] (exact 360; Amx hModule reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R110 Amx-only index/R109 Load-fail goto/R105 alias-drop; upstream stores stayed member-form in every dose). Orig reload rotation eax/ecx/edx for Load/Unload/Supports then edx/eax/ecx for AmxLoad/AmxUnload/ProcessTick, stores mov [esi+off],eax throughout. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360; refute: seats unchanged or size moves. */
         (Load_t)GetProcAddress(pPluginData->hModule, "Load");
     /* B20R39: orig reloads hModule from [esi] at
        every GetProcAddress after the first (mov
@@ -312,7 +312,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     /* B20R45: one reused GPA hModule temp (orig reloads
        [esi] into ecx/edx/eax per call, single frame slot;
        five distinct R41 temps dropped obj 345->341). */
-    pPluginData->Unload =
+    ((Unload_t *)pPluginData)[3] =
         (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
     /* B20R38: orig never reloads Supports from
        [esi+0x10]: GPA result stays in eax across
@@ -350,7 +350,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360.
        Refute: Supports reloads from [esi+0x10]
        (size grows) or seats unchanged. */
-    pPluginData->Supports =
+    ((Supports_t *)pPluginData)[4] =
         (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
     /* B20R43: orig block layout is goto-cleanup shaped,
        not nested-else (obj 341 vs orig 360, R42 polarity

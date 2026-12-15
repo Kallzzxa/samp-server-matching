@@ -1719,7 +1719,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
     }
     bs.Read((unsigned short *)&len, 8, 1);
     idx = self->m_80c.Method00460AC0(len);
-    *(unsigned char *)&data = idx;
+    ((unsigned char *)&data)[0] = idx; /* B20R111: idx store subscript form (obj data=ebx +0x24 vs orig mov edi,[data] 0x451ff6, mov bl,al idx, byte store sunk between ReadC pushes; deref-cast every dose). Confirm +0x24 mov edi, bl idx; refute data ebx/grows. */
     /* B20R93: check order split to orig shape (orig
        test al,jz fail after ReadC, then separate
        cmp bl,0xff,jz fail; combined idx==0xff||!data
@@ -2295,7 +2295,7 @@ sendLoop38:
                 i + 1 == f.count)
                 f.flag = true;
         }
-        if (rel != 8 && rel != 9 && rel != 10) /* B20R105: rel guard inverted goto extraction (orig cmp 8/jz, cmp 9/jz, cmp 10/jnz 0x453d6d to loop tail, timestamp body fallthrough; positive if(rel==8||9||10) block in every dose, obj 771 vs orig 772 -- explicit jnz-skip mirrors orig CFG/tail layout). Confirm obj 772 cmp/jnz tail; refute inert/grows. */
+        if (8 != rel && 9 != rel && 10 != rel) /* B20R111: rel guard constant-first (obj 771 vs 772; orig mov eax,[rel]/cmp eax,8/jz,9/jz,10/jnz 0x453d5d; rel-first every dose incl R105). Confirm 772 cmp chain; refute 771/grows. */ /* B20R105: rel guard inverted goto extraction (orig cmp 8/jz, cmp 9/jz, cmp 10/jnz 0x453d6d to loop tail, timestamp body fallthrough; positive if(rel==8||9||10) block in every dose, obj 771 vs orig 772 -- explicit jnz-skip mirrors orig CFG/tail layout). Confirm obj 772 cmp/jnz tail; refute inert/grows. */
             goto relDone38;
         {
             m_33c[(*(unsigned int **)&broadcast)[i]].m_780 =
@@ -2621,12 +2621,15 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
            unchanged or spills). */
         bs.Write2(*(char *volatile *)&data, 1);
         bs.WriteC((*(int *)&broadcast = bitsCopy, (char *)&broadcast), 32, 1); /* B20R104: assignment-in-address bitsCopy scratch store, edi cache kept (obj ~705 vs orig 731; orig 0x4552e3 lea edx,[broadcast] / push edx / lea ecx,bs / 0x4552ed mov [broadcast],edi / call WriteC -- address pushed before the store sinks; store-then-call in every dose schedules as a plain slot store ahead of the pushes, R101 only subscripted the byte scratch). Confirm: obj grows toward 731, lea/push before edi store; refute: inert ~705. */
-        if (bitsCopy > 0) { /* B20R59: unsigned test, see bitsCopy */
-            bs.Write(*(char *volatile *)&data2, bitsCopy, 0);
-        } else {
-            bits = 0;
-            bs.WriteC((char *)&bits, 32, 1);
-        }
+        if (!bitsCopy) /* B20R111: bitsCopy guard inverted goto extraction (obj ~705 vs 731; orig test edi,edi/jbe 0x45539d zero arm, Write fallthrough; positive if/else every dose, bits guard never extracted). Confirm toward 731 test/jbe; refute unchanged/grows. */
+            goto zeroBits38;
+        bs.Write(*(char *volatile *)&data2, bitsCopy, 0);
+        goto bitsDone38;
+    zeroBits38:
+        bits = 0;
+        bs.WriteC((char *)&bits, 32, 1);
+    bitsDone38:
+        ;
         if (!f.usePlugin) /* B20R110: usePlugin guard inverted goto extraction (obj ~705 vs orig 731; orig 0x4553b7 mov al,[usePlugin]/test al,al/jz 0x4553f6 V12 arm, plugin fallthrough then jmp 0x455439 tail; positive if(usePlugin){}else{} in every dose -- explicit jz-to-V12 mirrors orig block layout/join and may restore merged byte; confirm size toward 731 test/jz V12 plugin fallthrough, refute unchanged/grows) */
             goto v12Send38;
         {
@@ -3039,10 +3042,10 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
         /* B20R32: key copied as one struct assignment
            (orig lea eax,[edi+0x89c] then four [eax+N]
            dword stores from key in ecx). */
-        ((int *)remote->m_89c)[0] = ((int *)key)[0]; /* B20R110: key copy as four dword subscript stores (obj 569 vs orig 570 inc eax vs inc al; orig 0x455a93 lea eax,[edi+0x89c] then mov edx,[ecx]/mov [eax],edx, [ecx+4]/[eax+4], [ecx+8]/[eax+8], [ecx+0xc]/[eax+0xc], m_cb0=7 after; whole-struct assign since B20R32 lets VC schedule copy as one node -- explicit dword stores mirror orig lea+store sequence and reseat tail claimant priority back to len inc al/mov bl,al; confirm obj 570 inc al lea eax,[remote+0x89c] four stores, refute 569/grows) */
-        ((int *)remote->m_89c)[1] = ((int *)key)[1];
-        ((int *)remote->m_89c)[2] = ((int *)key)[2];
-        ((int *)remote->m_89c)[3] = ((int *)key)[3];
+        *(int *)remote->m_89c = *(int *)key; /* B20R111: key copy pointer-arith deref stores (obj 569 vs 570 inc eax vs inc al; orig lea eax,[edi+0x89c] 0x455a93 edx stores +0/+4/+8, ecx +0xc; whole-struct R32, subscript R110 only). Confirm 570 inc al four stores; refute 569/grows. */ /* B20R110: key copy as four dword subscript stores (obj 569 vs orig 570 inc eax vs inc al; orig 0x455a93 lea eax,[edi+0x89c] then mov edx,[ecx]/mov [eax],edx, [ecx+4]/[eax+4], [ecx+8]/[eax+8], [ecx+0xc]/[eax+0xc], m_cb0=7 after; whole-struct assign since B20R32 lets VC schedule copy as one node -- explicit dword stores mirror orig lea+store sequence and reseat tail claimant priority back to len inc al/mov bl,al; confirm obj 570 inc al lea eax,[remote+0x89c] four stores, refute 569/grows) */
+        *((int *)remote->m_89c + 1) = *((int *)key + 1);
+        *((int *)remote->m_89c + 2) = *((int *)key + 2);
+        *((int *)remote->m_89c + 3) = *((int *)key + 3);
         remote->m_cb0 = 7;
     }
 flagDone38:
@@ -3312,7 +3315,7 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
     // instead of CSE-ing the ctor-arg value across
     // the calls -- volatile read should force the
     // reload and restore the 9 bytes).
-    char * const storedData = m_c.m_c; /* B20R106: named const storedData claimant split from Write2 arg (orig 0x456296 mov edx,[esi+0xc] / 0x456299 mov eax,[esi+0x18] / add edx,7 / sar edx,3 / push edx / push eax -- data load interleaved inside the length recompute; inline m_c.m_c arg in every dose, only volatile length reload B20R11F tried, obj vs orig 367). Write-once claimant born before the call may seat the eax data load between the edx load and add/sar as orig. Confirm: obj toward 367, mov eax,[esi+0x18] between edx load and add; refute: inert or storedData spills/slot traffic. */
+    register char * const storedData = m_c.m_c; /* B20R111: register storedData (const-only since R106; orig mov edx,[esi+0xc]/mov eax,[esi+0x18]/add edx,7/sar edx,3/push edx/push eax 456296-a3, obj vs 367). Confirm toward 367 interleave; refute inert/spill. */ /* B20R106: named const storedData claimant split from Write2 arg (orig 0x456296 mov edx,[esi+0xc] / 0x456299 mov eax,[esi+0x18] / add edx,7 / sar edx,3 / push edx / push eax -- data load interleaved inside the length recompute; inline m_c.m_c arg in every dose, only volatile length reload B20R11F tried, obj vs orig 367). Write-once claimant born before the call may seat the eax data load between the edx load and add/sar as orig. Confirm: obj toward 367, mov eax,[esi+0x18] between edx load and add; refute: inert or storedData spills/slot traffic. */
     { CBit38 &bsRef = bs; /* R109: reference alias bs Write2 orig lea ecx,[esp+0x18] recomputed 4562a4 */
       bsRef.Write2(storedData, (*(volatile int *)&m_c.m_0 + 7) >> 3); }
     // B19R4: ternary broadcast arg (orig duplicates the
@@ -4260,7 +4263,7 @@ drain:
         void *drainNode;
         if ((drainNode = list->Head()) != 0) {
             do {
-                p = *(void **)drainNode;
+                p = ((void **)drainNode)[0]; /* B20R111: drain p subscript form (deref every dose, obj 350 merged vs 362 two Head sites; orig mov eax,[edi]/mov [esp+0x10],eax 457cf3-f7). Confirm 362 two Head; refute inert 350. */
                 /* B20R87: Next via member m_dd0 (orig mov ecx,ebx/call Next 457cf5 between p store and second Head 457d00, second Head before Push lea 457d07; R86 mixed only second Head, merged one Head obj 350 vs orig 362; Next addressing never mixed B20R39-R86, distinct this range may block un-rotation, CSE seats ecx=ebx. Confirm 362 two Head sites; refute 350 or lea overshoot. */
                 m_dd0.Next();
                 /* R86: second Head via member m_dd0, initial
@@ -4758,7 +4761,7 @@ xorLoop: /* B20R103: XOR loop as label+goto extraction,
        buf[0]=0x10, then buf+9/+0xd; named pay locals
        let VC schedule its own load/store order, part
        of obj -1). */
-    *(int *)(buf + 1) = *(int *)packet;
+    ((int *)(buf + 1))[0] = ((int *)packet)[0]; /* B20R111: first payload dword subscript (cast-deref since R74, obj 1023 vs 1024 pad short 4586f9; orig mov eax,[ebx]/mov [esp+0x181],eax). Confirm 1024 7-byte pad; refute inert 1023. */
     *(int *)(buf + 5) = *(int *)(packet + 4);
     *(int *)(buf + 17) = *(int *)(packet + 16);
     buf[0] = 0x10;

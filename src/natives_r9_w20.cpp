@@ -1174,7 +1174,7 @@ int Func004732A0(void *amx, int *params)
                arm. Named out after bits mirrors that
                three-move claimant sequence. Semantics
                identical. */
-            register int *out = cell;
+            register int *const out = cell; /* B20R111: const write-once out, zero arm, completing R108 const out angle arm (obj 241 vs orig 237, +4 extra reload; const pool R100/bits zero R109/p R110, out constness never varied in this arm, out never reassigned). Orig zero arm mov ecx,[esi+0x92] 0x473314 / mov edx,[esp+8] cell 0x47331a / mov [edx],ecx 0x47331e, cell pointer materialised in EDX between bits load and store. Write-once const makes out a distinct claimant against bits/veh, may drop the extra reload. Confirm 237, ecx bits / edx cell store; refute inert 241 or reshuffle. Semantics identical. */
             *out = bits;
             return 1;
         }

@@ -1311,8 +1311,10 @@ void __stdcall ProcessNetworkPacket(
         rakPeer->V25(rakPeer->V46(systemAddress), 0x2710);
         return;
     }
-    if ((data[0] == 0x08 || data[0] == 0x07) && length == 5) {
-        if (data[0] != 0x07 && !rakPeer->Method00450940())
+    /* B20R111: ping id fused one char claimant (obj ~2979 vs orig 2989 -10; R107-R110 other regions, ping guard never dosed; orig mov al,[ebx] 0x456f54 cmp al,8/7, cmp ecx,5, cmp al,7 no reload, source derefs data[0] 3x). Confirm toward 2989 single al load; refute inert ~2979/overshoot. */
+    char pingId = data[0];
+    if ((pingId == 0x08 || pingId == 0x07) && length == 5) {
+        if (pingId != 0x07 && !rakPeer->Method00450940())
             return;
         CBitB5 in(data, 5, 0);
         in.IgnoreBits(8);

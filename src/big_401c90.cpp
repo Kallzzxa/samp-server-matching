@@ -1523,8 +1523,8 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                 pri ^= sizeof(cell) - operand;
             break;
         case OP_ALIGN_ALT:
-            operand = *cip++;
-            if ((ucell)operand < sizeof(cell))
+            /* B20R111: assignment-in-condition, mirroring ALIGN_PRI R103 (operand-fusion R102-R110 left the +0x4 amx/data seat swap; ALIGN_ALT was always a separate operand store plus test). Orig 0x402169 mov eax,[ebp] / 0x40216c add ebp,4 / 0x40216f cmp eax,4 / 0x402172 jnc dispatch / mov edx,4 / sub edx,eax / xor [esp+0x14],edx: operand never homed, lives in EAX load through subtract, alt slot XORed in memory. Fusing the load into the condition keeps operand a pure expression value here instead of a statement store the allocator may home. Confirm ALIGN_ALT block matches orig with no operand-slot traffic, size toward 5176 and/or entry push edi; refute canonicalised inert or cascade, then revert. Semantics identical: same load, same unsigned test. */
+            if ((ucell)(operand = *cip++) < sizeof(cell))
                 /* Batch 18 round 11 (obj 5184 vs orig 5176,
                  * +8): round-10 SIGN+ALIGN volatile pair
                  * stayed 5184, so that pair's costs are

@@ -875,8 +875,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                Same unsigned compare/values, temp scoped to
                this test, EH/slots untouched. */
             unsigned int ackWindowElapsed =
-                (unsigned int)timeMs;
-            ackWindowElapsed -= (unsigned int)m_410;
+                (unsigned int)timeMs - (unsigned int)m_410; /* B20R111: direct subtraction initializer for ack-window elapsed temp (obj 2614 vs orig 2613, +1 before +0x33e cleanup reloc; orig mov eax,[esp+0x34] timeMs 0x45fab7 / mov ebp,[esi+0x410] / mov ecx,eax / sub ecx,ebp / cmp ecx,0x3e8 / jbe, eax keeping timeMs for m_410 store 0x45fad3). Inline cast expression pre-R57 and copy-then-subtract temp R76 both inert, prefix/literal doses R105-R110 inert; single subtraction initializer is the untried temp form, binding diff claimant at birth so it may take ECX home with EAX-preserved timeMs, reshuffling tail pad -1. Same unsigned values/compare/scope/EH/slots. Confirm 2614 to 2613, +0x33e shift clears; refute still 2614 canonicalised. */
             if (ackWindowElapsed > 1000) {
                 /* B20R52: ack-window load order (obj 2614
                    vs orig 2613, +1; R51 half-revert restored

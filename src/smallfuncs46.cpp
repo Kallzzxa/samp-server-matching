@@ -2856,7 +2856,10 @@ int Func0049E480(unsigned int ip,
         // ClampLen46 helper return assignment (obj
         // 1974 vs orig 1986) keeps the clamp in a
         // register and stores once.
-        frame.hostname = g_004FC43C_46->GetString46("hostname");
+        /* B20R111: hostname pointer as register local bound before frame store (orig 1957; assignment-in-condition hostLen R108, register gamemode R105, hostname always frame-member assign + strlen(frame.hostname) reload). Orig keeps hostname ptr in eax across slot store and strlen scan: mov [esp+0x1c],eax, lea edx,[eax+1], scan through eax, cmp eax,0x32, pre-jbe slot store, no slot reload before scan; register local dying into hostLen claims eax ptr-to-len chain, frame.hostname still owns slot for memcpy reload mov esi,[esp+0x1c] 0x49e6c6. Confirm slot store then scan through eax, no hostname reload, size toward 1957; refute inert or hostname spills rotating gamemode off ebp. Same value/order. */
+        register char *hostname =
+            g_004FC43C_46->GetString46("hostname");
+        frame.hostname = hostname;
         /* B20R108: assignment-in-condition hostLen clamp
            (orig 1957; assignment-in-condition dosed pool
            R104/players R107/passEnd R101, hostLen separate
@@ -2869,7 +2872,7 @@ int Func0049E480(unsigned int ip,
            Confirm: cmp eax,0x32 + pre-jbe slot store, size
            toward 1957; refute: inert. Same value/order. */
         if ((unsigned int)(hostLen =
-                (int)strlen(frame.hostname)) > 50)
+                (int)strlen(hostname)) > 50)
             hostLen = 50;
         /* B20R105: gamemode pointer as a register local
            bound before the frame store (orig 1957;

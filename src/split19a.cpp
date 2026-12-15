@@ -647,7 +647,7 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
                        bound to named cb; separate b[1]/++b
                        statements R80 still mismatch and
                        *++q was only tried unnamed R38). */
-                    if (!(cb = *++b)) /* R83: cb assignment in condition (orig mov dl,[ecx+1]/inc ecx/test dl/je found: preload, inc, test as one condition expression; separate cb=*++b statement + if(!cb) R81 lets scheduler split inc/test or reload cb) */
+                    if ((cb = *++b) == 0) /* B20R111: explicit inner cb compare (obj 154 vs 152 push esi first vs orig push ebx=ca; implicit negation since R83, explicit only entry R108; orig inner test dl/jz 0x468ce0). Confirm 152 push ebx first; refute inert 154. */ /* R83: cb assignment in condition (orig mov dl,[ecx+1]/inc ecx/test dl/je found: preload, inc, test as one condition expression; separate cb=*++b statement + if(!cb) R81 lets scheduler split inc/test or reload cb) */
                         goto found;
                     /* B20R101: inner branch polarity --
                        equal-continue / fallthrough break,

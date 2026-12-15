@@ -335,8 +335,29 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        Confirm: 221, pos+0x10/rot+0x4 slots, pushes amid
        rot stores, single eax params load; refute: inert,
        memcpy/rep-movs expansion, slot flip, size moves. */
-    pos = *(CVec00474B40 *)&params[2];
-    rot = *(CVec00474B40 *)&params[5];
+    /* B20R111: pos/rot filled by int-view member stores
+       on the float-member struct (still mismatched thru
+       R110 float aggregate copy; int-member scalar copies
+       R102, int aggregate copy R103, float aggregate copy
+       R110, scalar float assigns pre-R88 -- float members
+       with int-view member stores never). Orig seven GP
+       dword stores pos [esp+0x10/14/18] rot [esp+4/8/c]
+       with push ebp/esi/edi interleaved amid rot stores
+       0x474b55-82, params base eax throughout, model
+       loaded last: six independent named-member offset
+       claimants with GP loads, not one aggregate-copy
+       claimant whose expansion keeps pushes grouped, and
+       no x87 as float assigns would risk. Same slots,
+       values, order; dist/id union unchanged. Confirm:
+       221, pos+0x10/rot+0x4 slots, pushes amid rot
+       stores, single eax params load; refute: inert,
+       slot flip, or size moves. Bit-identical copies. */
+    *(int *)&pos.x = params[2];
+    *(int *)&pos.y = params[3];
+    *(int *)&pos.z = params[4];
+    *(int *)&rot.x = params[5];
+    *(int *)&rot.y = params[6];
+    *(int *)&rot.z = params[7];
     /* R85: dist call arg loaded direct from p[8]
        (orig mov edx,[eax+0x20] / mov eax,[eax+4] /
        push edx / mov [frame],edx: dist pushed from
