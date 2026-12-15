@@ -615,30 +615,6 @@ __declspec(align(8)) struct CBit46s {
                      unsigned char align);       // 0x0044df40
 };
 
-// Round 6: bsIn/bsOut as members of one struct.  The
-// single declaration (round 5) still interleaved the
-// arrays between them (obj frame 0x750 vs orig 0x748,
-// bsIn esp+0xb4, bsOut esp+0x4b8; orig bsIn esp+0x64,
-// bsOut esp+0x170, adjacent).  Struct members allocate
-// adjacently in declaration order by construction, and
-// the pair constructor forwards the bsIn arguments.
-struct CBsPair46 {
-    CBit46s in;
-    CBit46s out;
-    // Round 7: __forceinline.  The plain inline pair ctor
-    // was emitted out-of-line and called (obj: one call
-    // with 2 args at lea esp+0x1b0, no bsOut ctor call in
-    // the body, EH state movl $3, name allocated before
-    // the pair at esp+0xa8).  Orig calls both BitStream
-    // ctors in the body (bsIn esp+0x64 with push 0 copy
-    // flag, bsOut esp+0x170, EH state byte 1), so the
-    // pair ctor must inline into the caller.
-    __forceinline CBsPair46(char *data, int bytes)
-        : in(data, bytes, 0), out()
-    {
-    }
-};
-
 struct CBig46 {
     // Orig big object at esp+0x5c0 with frame top ~0x754;
     // 0x40 gave frame 0x5d0 vs orig 0x748.
@@ -711,6 +687,60 @@ struct CBig46 {
                        unsigned int *out);          // 0x0049b4c0
     CStr46 Method0049B860(int radix);               // 0x0049b860
 };
+
+// Round 6: bsIn/bsOut as members of one struct.  The
+// single declaration (round 5) still interleaved the
+// arrays between them (obj frame 0x750 vs orig 0x748,
+// bsIn esp+0xb4, bsOut esp+0x4b8; orig bsIn esp+0x64,
+// bsOut esp+0x170, adjacent).  Struct members allocate
+// adjacently in declaration order by construction, and
+// the pair constructor forwards the bsIn arguments.
+struct CBsPair46 {
+    CBit46s in;
+    CBit46s out;
+    /* B20R103: fold gap/name/gpci/auth/big into the pair
+       struct (adjacency geometry only; R101 pair alone
+       obj 1669 -> 1651 vs orig 1646, frame 0x748, 4
+       funclets uncredited, ebx open; separate arrays
+       R88/R89 + separate big left the whole large region
+       to allocator slot order). Orig ascending layout is
+       one span: bsIn esp+0x58, bsOut esp+0x170, 0x20 gap
+       (s2 temp esp+0x28c), name esp+0x2a8, gpci esp+0x3b0,
+       auth esp+0x4b8, big esp+0x5c0, top esp+0x748 --
+       exactly 0x118+0x118+0x20+0x108*3+0x188 = 0x6f0 from
+       bsIn. As members in that order the offsets are
+       fixed by construction relative to bsIn, so no array
+       or big can drift/reorder against the pair, and the
+       single 0x6f0 block anchors the ebp funclet leas
+       (bsIn ebp-0x708, bsOut ebp-0x5f0). CFrame46s held
+       gap+arrays with bs split out (R84), then separate
+       arrays (R88); big was never a member of either.
+       Confirm: name/gpci/auth/big leas at esp+0x2a8/
+       0x3b0/0x4b8/0x5c0 with bsOut esp+0x170, frame stays
+       0x748, size 1651 -> toward 1646, funclet leas land;
+       refute: s2 temp cannot take the gap home (frame
+       grows past 0x748 / temp lea moves) or size inert.
+       Same objects/order/uses via bsPair.*, not mangled;
+       definition moved below CBig46 for the big member. */
+    char _gap[0x20];
+    char name[0x108];
+    char gpci[0x108];
+    char auth[0x108];
+    CBig46 big;
+    // Round 7: __forceinline.  The plain inline pair ctor
+    // was emitted out-of-line and called (obj: one call
+    // with 2 args at lea esp+0x1b0, no bsOut ctor call in
+    // the body, EH state movl $3, name allocated before
+    // the pair at esp+0xa8).  Orig calls both BitStream
+    // ctors in the body (bsIn esp+0x64 with push 0 copy
+    // flag, bsOut esp+0x170, EH state byte 1), so the
+    // pair ctor must inline into the caller.
+    __forceinline CBsPair46(char *data, int bytes)
+        : in(data, bytes, 0), out()
+    {
+    }
+};
+
 
 // B20R6: frame struct for the large locals in orig
 // ascending order (bsIn, bsOut, name, gpci, auth).
@@ -1254,17 +1284,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        (funclets still uncredited / state traffic
        changes) or inert size. Same objects/order/uses,
        not mangled. */
-    CBsPair46 bsPair(data, dataLen / 8);
-    /* B20R88: name/gpci/auth as separate array locals, CFrame46s gap member dropped
-       (orig bsOut esp+0x170 ends esp+0x288, s2 temp dtor lea esp+0x28c, name esp+0x2a8,
-       gpci esp+0x3b0, auth esp+0x4b8, big esp+0x5c0; funclets bsIn ebp-0x708, bsOut
-       ebp-0x5f0, flag ebp-0x730, s1/s ebp-0x724; _gap reservation blocks temp from orig
-       home forcing second slot. Confirm: s2 dtor lea esp+0x28c, sub esp,0x748, funclet
-       leas on target; refute: name lands esp+0x288 or arrays reorder) */
-    char name[0x108];
-    char auth[0x108]; /* B20R89: auth declared before gpci (orig 1646, frame slots name esp+0x2a8, gpci esp+0x3b0, auth esp+0x4b8; separate arrays R88 kept name/gpci/auth declaration order. VC7.1 frame allocation may be reverse-declaration for large arrays, so auth-before-gpci may seat slots in orig order. Same buffers/uses) */
-    char gpci[0x108];
-    CBig46 big;
+    CBsPair46 bsPair(data, dataLen / 8); /* B20R103: gap/name/gpci/auth/big are pair members now (see CBsPair46); separate arrays R88/R89 and separate big dropped */
     // Round 7: no function-scope CStr46 locals.  Orig
     // copy-initializes s1/s2/s from the by-value return
     // (hidden temp pointer pushed, result used in place,
@@ -1278,7 +1298,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
 
     small.pool = g_004FC438_46->m_8;
     small.challenge = 0; // B20R11F: orig mov [esp+0x34],esi here
-    memset(name, 0, 0x100); // B19R8: orig memset 0x100, array 0x108
+    memset(bsPair.name, 0, 0x100); // B19R8: orig memset 0x100, array 0x108
     // B18R7: unsigned short playerId (reverts B18R2
     // int).  Orig mov esi,eax / movzx ebx,si after
     // GetIndex, but esi (the ushort) is what gets
@@ -1340,8 +1360,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
     // check retains the sret slot across the reads
     // and puts the lea on it, as orig.
     CAddr46 addr2 = g_0051C18C_46->GetAddress46(playerIdInt);
-    memset(auth, 0, 0x100); // B19R8: see name
-    memset(gpci, 0, 0x100); // B19R8: see name
+    memset(bsPair.auth, 0, 0x100); // B19R8: see name
+    memset(bsPair.gpci, 0, 0x100); // B19R8: see name
 
     // Orig zeroes the challenge slot and the
     // authLen/gpciLen bytes before the reads (declared
@@ -1370,8 +1390,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
     bsPair.in.ReadBits46((unsigned char *)&small.version, 0x20, 1);
     bsPair.in.ReadBits46((unsigned char *)&small.modByte, 8, 1);
     bsPair.in.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
-    bsPair.in.ReadCompressed46(name, small.nameLen);
-    name[small.nameLen] = 0;
+    bsPair.in.ReadCompressed46(bsPair.name, small.nameLen);
+    bsPair.name[small.nameLen] = 0;
     bsPair.in.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
     bsPair.in.ReadBits46((unsigned char *)&small.authLen, 8, 1);
 
@@ -1401,8 +1421,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
             goto done;
         }
     }
-    bsPair.in.ReadCompressed46(auth, small.authLen);
-    auth[small.authLen] = 0;
+    bsPair.in.ReadCompressed46(bsPair.auth, small.authLen);
+    bsPair.auth[small.authLen] = 0;
     /* B20R74: single gpciLen read into a plain copy.
        Orig loads the byte once (mov al,[esp+0x1d] at
        0x49d0be) and reuses al for cmp al,0x18, the
@@ -1448,11 +1468,11 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
            the explicit struct assignment forces the
            orig two-load/two-store shape. */
         struct CUnknown46 { int a; int b; };
-        *(CUnknown46 *)gpci =
+        *(CUnknown46 *)bsPair.gpci =
             *(const CUnknown46 *)"unknown";
     } else {
-        bsPair.in.ReadCompressed46(gpci, gpciLenCopy); // B20R74: orig movzx eax,al
-        gpci[small.gpciLen] = 0; // B20R74: orig slot reload for NUL
+        bsPair.in.ReadCompressed46(bsPair.gpci, gpciLenCopy); // B20R74: orig movzx eax,al
+        bsPair.gpci[small.gpciLen] = 0; // B20R74: orig slot reload for NUL
     }
 
     if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&addr2)) { // B20R10: &addr2 (above)
@@ -1575,11 +1595,11 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        both bounds is the orig byte-compare shape,
        same lever as the gpciLenCopy dose (B20R74). */
     unsigned char nameLenByte;
-    if ((int)strlen(name) != small.nameLen ||
-        Helper00468EE0_46(name) != 0 ||
+    if ((int)strlen(bsPair.name) != small.nameLen ||
+        Helper00468EE0_46(bsPair.name) != 0 ||
         (nameLenByte = small.nameLen) < 3 ||
         nameLenByte > 0x14 ||
-        (findResult = pool->FindByName46(name)) != 0) { // B20R5
+        (findResult = pool->FindByName46(bsPair.name)) != 0) { // B20R5
         // B20R10F: duplicated reject WriteBits tail for
         // the name arm only (obj 1626 vs orig 1646).
         // Orig 0x49d422: push 1 / push 8 / lea eax,
@@ -1597,10 +1617,10 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
 
         {
             small.out = (unsigned int)findResult; // B20R35: orig mov out,eax (above)
-            big.Method0049CD80(auth, 0x10,
+            bsPair.big.Method0049CD80(bsPair.auth, 0x10,
                                (unsigned char *)findResult,
                                (unsigned char *)findResult);
-            big.Method0049B4C0(0x3e9, &small.out);
+            bsPair.big.Method0049B4C0(0x3e9, &small.out);
             // B18R6: nested named s2.  B18R5's
             // expression-temporary s2 left obj 1566 vs
             // orig 1646: a temporary destructs at the
@@ -1790,8 +1810,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
                volatile byte or cleanup moved before
                the store. */
             small.reason = (small.out != 0 ||
-                big.Method0049B860(0x10).m_14 > 0x28 ||
-                big.Method0049B860(0x10).m_14 <= 1) ? 1 : 0;
+                bsPair.big.Method0049B860(0x10).m_14 > 0x28 ||
+                bsPair.big.Method0049B860(0x10).m_14 <= 1) ? 1 : 0;
         /* R86: reason test via plain byte copy (orig mov al,[esp+0x10]/test al,al/jz AddPlayer 0x49d329 after s1/s2 cleanup; volatile member test promotes to movzx+dword test, same lever as gpciLenCopy/nameLenByte/authLenByte, untried at reason site). */
         unsigned char reasonByte = small.reason;
         if (reasonByte) {
@@ -1862,8 +1882,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
            moves before the bool. Semantics identical:
            same B860 call, same authStr, same AddPlayer
            args/order. */
-        failed = pool->AddPlayer46(playerId, name,
-            AuthStr46(big.Method0049B860(0x10)), gpci,
+        failed = pool->AddPlayer46(playerId, bsPair.name,
+            AuthStr46(bsPair.big.Method0049B860(0x10)), bsPair.gpci,
             0) == 0;
             /* B20R88: swap the two addr arguments to orig:
                failed arm closes addr2 (mov edi,[esp+0x28]
@@ -2855,7 +2875,7 @@ int Func0049E480(unsigned int ip,
                esi retained with mov esi,eax name home
                and no name slot; refute: inert or name
                spills. Same value/order, not mangled. */
-            register char *name = pool->GetName46(i);
+            register char *const name = pool->GetName46(i); /* B20R103: const name, register kept (orig 1957; name homes esi both loops mov esi,eax 0x49e814/0x49e93e, strlen scan + rep movsb source through esi, esi reloaded with pool only after Score 0x49e84e; register name R91, register nameLen R92, const claimants on bufI/poolI/passLen/cmdLen R94/R96/R99/R100, name constness never varied). Write-once const claimant pins the single esi home across strlen/memcpy with no name slot. Confirm: mov esi,eax retained, no slot store/reload, size toward 1957; refute: inert or name spills. Same value/order, not mangled. */
             register unsigned char nameLen = /* B20R92: register nameLen in the c/d loops (orig 1957; nameLen was always plain while register went to buf/ptr/players/i/poolI/passLen/cmdLen and name R91). Orig homes nameLen in edx/cl in both loops with no slot: movzx edx,cl at 0x49e829 c and 0x49e94e d, mov byte [ebp],cl, rep-movs memcpy count from edx, add ebp,edx. A plain nameLen competes for a frame slot beside pool. Confirm: movzx edx,cl home retained, no nameLen slot, size toward 1957; refute: inert or nameLen spills. Same value/order, not mangled. */
                 (unsigned char)strlen(name);
             *ptr++ = nameLen;
@@ -2917,7 +2937,7 @@ int Func0049E480(unsigned int ip,
             if (!pool->Method00466020(i))
                 continue;
             *ptr++ = (char)i;
-            register char *name = pool->GetName46(i); /* B20R91: see c loop, orig mov esi,eax at 0x49e93e */
+            register char *const name = pool->GetName46(i); /* B20R103: const name, see c loop */ /* B20R91: see c loop, orig mov esi,eax at 0x49e93e */
             register unsigned char nameLen = /* B20R92: see c loop, orig movzx edx,cl at 0x49e94e */
                 (unsigned char)strlen(name);
             *ptr++ = nameLen;

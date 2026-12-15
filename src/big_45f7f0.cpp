@@ -626,9 +626,24 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        (crypt already edi-homed, scope inert). */
     {
     CCrypt0045F7F0 *crypt = &m_484;
-    if (crypt->Enabled()) {
-        if (!crypt->Decrypt((unsigned char *)data, length,
-                            (unsigned char *)data, &length)) {
+    /* B20R103: crypt guard combined into one && (obj 2614
+       vs orig 2613, +1 before +0x33e cleanup reloc; R90
+       crypt identity, R100 crypt scope, R98 entry-guard
+       combine all inert, this guard's nesting never
+       varied). Orig 0x45f872-0x45f891: Enabled test al,al
+       / jz 0x45f8ce, then Decrypt test al,al / jnz
+       0x45f8ce -- both outcomes jump to the SAME stats
+       continuation, one shared-exit CFG. Nested ifs give
+       VC two branch targets to materialise separately
+       (the +1 pad reshuffle); single && with short-circuit
+       mirrors the shared target exactly, call order/args
+       and &length write-back unchanged, Decrypt still
+       skipped when disabled. Confirm: 2614 -> 2613,
+       +0x33e shift clears; refute: still 2614 (VC already
+       cross-jumped the nested form). */
+    if (crypt->Enabled() &&
+        !crypt->Decrypt((unsigned char *)data, length,
+                        (unsigned char *)data, &length)) {
             /* B20R81: decrypt-fail stats order (obj 2614
                vs orig 2613, +1, excess at/before the
                +0x33e cleanup reloc). Orig 0x45f893-
@@ -648,7 +663,6 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_3c4++;
             m_3d0 += (__int64)(length << 3);
             return false;
-        }
     }
     } // B20R100: crypt scope ends (see above)
     /* R75 w04: bits-received as length * 8 (obj 2614 vs

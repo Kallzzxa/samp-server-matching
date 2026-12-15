@@ -251,7 +251,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
            mov ecx,ebx preset are the missing +2;
            hashBytes was last judged without the
            R33 cyclic local, flag never named). */
-        unsigned int total; /* B20R90: plain late total, register hint dropped (late declaration R76 kept). Asm: orig only four callee-saved regs -- edi=dictSize then total born as lea edi,[ecx+eax] at 0x48abeb reusing dictSize's edi after its last use in the m_50 store, ebp=a4 then hashBytes, esi=p, ebx=alloc/m_44/history; obj 376 vs orig 374 with push ebp first instead of push edi=dictSize. Register total (R83) predates the split aab0-fail exit (R87), asm-order pool accumulation (R88) and in-place hashSizeSum mutation (R89); its hint may claim total a distinct callee-saved seat (ebp, hence the push-ebp-first prefix and extra push/pop) instead of letting total reuse edi once dictSize dies. Plain total in this exact context is untried. Confirm: 374 with push edi first and total=edi via lea edi,[ecx+eax]; refute: still 376/push ebp (extra seat is historySize/alloc2 or elsewhere) or total slots. */
+        enum ETotal0048AAD0 { ETotal0048AAD0_ }; ETotal0048AAD0 total; /* B20R103: enum-typed total (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; plain late total R90, register total R83 dropped, enum size/pool/history R96-R98 and const numHashBytes/hashBytes/flag R94/R99 kept, total type class never varied). Orig total is lea edi,[ecx+eax] at 0x48abeb reusing dictSize's edi after its m_50 store, held across aa70/aab0, one of only four callee-saved seats (edi dict/total, ebp a4/hashBytes, esi p, ebx alloc/history/alloc2); plain total is an equal mutable claimant that may claim the fifth seat (ebp, push-ebp-first) instead of coalescing into edi once dictSize dies. Enum class distinct from dictSize/hashSizeSum/cyclic; single cast assignment below, uses promote identically, no frame/EH change. Confirm: 374 push edi first, lea edi,[ecx+eax] total; refute: inert 376/push ebp, extra seat is alloc2/hashSizeSum) */ /* B20R90: plain late total, register hint dropped (late declaration R76 kept). Asm: orig only four callee-saved regs -- edi=dictSize then total born as lea edi,[ecx+eax] at 0x48abeb reusing dictSize's edi after its last use in the m_50 store, ebp=a4 then hashBytes, esi=p, ebx=alloc/m_44/history; obj 376 vs orig 374 with push ebp first instead of push edi=dictSize. Register total (R83) predates the split aab0-fail exit (R87), asm-order pool accumulation (R88) and in-place hashSizeSum mutation (R89); its hint may claim total a distinct callee-saved seat (ebp, hence the push-ebp-first prefix and extra push/pop) instead of letting total reuse edi once dictSize dies. Plain total in this exact context is untried. Confirm: 374 with push edi first and total=edi via lea edi,[ecx+eax]; refute: still 376/push ebp (extra seat is historySize/alloc2 or elsewhere) or total slots. */
         {
             const unsigned int hashBytes = EU424(p, 0x54); /* B20R99: const hashBytes write-once ebp 0x48abd1-0x48abd7, plain mutable may claim fifth seat. Confirm 374 push edi first; refute 376/push-ebp */
             const unsigned char flag = EB424(p, 0x1d); /* B20R100: const flag write-once (orig mov dl,[esi+0x1d] 0x48abd4, test dl,dl 0x48abd9, dl dead after jz 0x48abe6 while edi=dict/total, ebp=hashBytes, esi=p, ebx=history own seats; plain flag is equal mutable claimant, const byte local never tried here, const numHashBytes/hashBytes R94/R99 kept. Confirm dl flag, size toward orig 374 push edi first; refute inert 376/push ebp) */
@@ -319,7 +319,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                 unsigned int cyclic = historySize;
                 if (flag)
                     cyclic = historySize + historySize;
-                total = cyclic + hashSizeSum; /* B20R89: see above */
+                total = (ETotal0048AAD0)(cyclic + hashSizeSum); /* B20R103 enum assign */ /* B20R89: see above */
             }
         }
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
@@ -732,7 +732,6 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     enum EDelta0048AEB0 { EDelta0048AEB0_ }; EDelta0048AEB0 delta = (EDelta0048AEB0)(pos - matchPos); /* B20R97: enum-typed delta (obj toward orig 373; const pair R96, volatile size reload R95, volatile params/pair forms tried, delta type class never varied). Orig delta is edx: sub edx,ebp 0x48aedb entry, cmp edx,eax size 0x48af18, cmp edi,edx and sub esi,edx cyclic chain 0x48af20-2a, tail recompute into edx, while ptr0/ptr1/len0/len1 own frame slots and esi/edi/ebx rotate pb/cur/distances. Plain delta is an equal mutable claimant against those and may take a callee-saved seat or slot home rotating them; enum delta distinct from pos/matchPos/size claimants seats edx. Uses promote identically, frame 0x10 expected unchanged, no EH. Confirm: edx delta entry and tail, size toward 373; refute: inert or frame grows. */
     while (cutValue-- != 0) {
         unsigned int cyclicPos;
-        const unsigned char *pb;
         unsigned int len;
         const unsigned int size = // B20R98 const size reload eax write-once // B20R95: one volatile slot reload cyclicBufferSize per iteration into plain local (last plain param read twice source, loaded once orig mov eax,[size slot] 0x48af13 cmp edx,eax + and esi,eax; plain can claim callee-saved delete head reload, volatile param B18R7 old skeleton forces two loads; local-copy mirrors R92 cyclic reload untried for size. Confirm single head load size toward orig; refute duplicate load/frame)
             *(volatile unsigned int *)&cyclicBufferSize;
@@ -762,7 +761,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                     cyclic;
         struct Pair424 { unsigned int lo; unsigned int hi; }; /* B20R102: pair born via pair-struct index, struct def moved up from decide (orig mov eax,[son slot] 0x48af26, lea eax,[eax+esi*8] 0x48af2e -- son base, cyclicPos scaled by 8-byte pair; son+(cyclicPos<<1) element arithmetic before, struct view only at decide pp R30, twin 0x48b030 pair-struct index R44. SIB scale form may reseat son/cyclicPos claimants at the lea. Confirm lea eax,[son+cyclicPos*8], size toward orig 373 frame 0x10; refute inert/frame grows) */
         unsigned int *const pair = &((Pair424 *)son)[cyclicPos].lo; /* B20R96: const-pointer pair born at the lea (orig lea eax,[son+esi*8] pair at 0x48af2e, eax held unrewritten across the len loop to the limit stores 0x48afa8 and decide loads 0x48afe0/0x48b004, while ptr0/ptr1/len0/len1 own the frame slots and esi/edi/ebx rotate through pb/cur/distances; plain pair declared at loop head is an equal mutable claimant that can take a callee-saved seat or slot home and rotate those. Const-pointer locals dosed on end/hash in twins, never pair here; birth moved to assignment point only, same scope/values, frame 0x10 expected unchanged, no EH. Confirm: eax pair across len loop, size toward orig 373; refute: inert or frame grows) */
-        pb = cur - delta;
+        const unsigned char *const pb = cur - delta; /* B20R103: const-pointer pb born at assignment, twin 0x48b030 R96 form (orig mov esi,[cur slot] 0x48af31 / sub esi,edx pb, esi held unrewritten through the len loop to decide mov dl,[ecx+esi] 0x48afc7, while ptr0/ptr1/len0/len1 own frame slots and edi/ebx/ebp rotate cur/distances/len1/cutValue; split plain pb decl at loop head before, equal mutable claimant from iteration start that can take a callee-saved seat or slot home and rotate those. Const-pointer pair R96/oldMatchPos R100 kept, pb type/birth never varied here. Same scope/values, frame 0x10 expected unchanged, no EH. Confirm: esi pb across len loop, size toward orig 373; refute: inert or frame grows) */
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
             // B20R11: break-form len loop on the
@@ -1294,7 +1293,7 @@ __declspec(noinline) void Func0048B030(
        is the untried axis). */
     register unsigned int *pair;
     while (cutValue != 0) {
-        unsigned int len;
+        enum ELen0048B030 { ELen0048B030_ }; ELen0048B030 len; /* B20R103: enum-typed len (obj 304 vs orig 301 frame 0xc; plain len always, register hints only on len0/len1 R48/R50 dropped, enum delta/cyclicReg R98/R100 and const size/cyclic/pb/curReg R96-R99 kept, len type class never varied). Orig len is eax caller-saved: min mov eax,esi/ebx 0x48b09c-a0, inc eax peeled steps 0x48b0ae/0x48b0cb and pp loop, cmp eax,lenLimit, decide byte index [eax+ecx], while esi/ebx len0/len1, ebp matchPos, edi pair own callee-saved seats. Plain len is an equal mutable claimant against those and may take a callee-saved seat or slot home rotating them; enum len distinct from len0/len1/delta seats eax. Cast reassigns below (no enum ++ in C++98), uses promote identically, frame 0xc expected unchanged, no EH. Confirm: eax len min/inc/cmp chain, size toward 301; refute: inert or frame grows) */
         cutValue--;
         const unsigned int size = cyclicBufferSize; /* B20R97: const size and cyclic reload locals (obj 304 vs orig 301; const pb R96, plain size/cyclic reloads R95, volatile params R90/R91 tried, const on the reload pair never tried). Orig size is edi write-once per iteration: mov edi,[size slot] 0x48b075, cmp eax,edi 0x48b079, and edx,edi in cyclic chain, dies at pair lea; cyclic is ecx entry cmp ecx,eax/add edx,ecx, both single-assignment caller-saved values against esi/ebx len0/len1, ebp matchPos, edi pair. Plain reload locals are equal mutable claimants that can claim callee-saved seats or slot homes and rotate those; const write-once claimants seat edi/ecx as orig. Same single volatile reloads, frame 0xc expected unchanged, no EH. Confirm: edi size, ecx cyclic, size toward 301; refute: inert or frame grows. */ // B20R95: one volatile slot reload each size/cyclicBufferPos per iteration into plain locals (orig size once loop head mov edi,[size slot] 0x48b075 cmp eax,edi+and edx,edi, cyclicBufferPos ecx entry/tail cmp ecx,eax/add edx,ecx; volatile params R90/R91 read twice source forcing duplicate loads orig lacks; single-reload locals twin 0x48aeb0 R92 untried here. Confirm single loads; refute duplicate/frame)
         if (delta >= size)
@@ -1324,7 +1323,7 @@ __declspec(noinline) void Func0048B030(
            saved seat and rotates len0/len1). */
         const unsigned char *const curReg = cur; /* B20R99: const-pointer curReg write-once edx 0x48b092-0x48b0a5 feeding pb+cmp. Confirm edx curReg frame 0xc; refute slot/callee-saved */
         const unsigned char *const pb = curReg - delta; /* B20R96: const-pointer pb born at assignment (obj 304 vs orig 301; const curReg is edx dead after first-byte cmp 0x48b0a5, pb is ecx born mov ecx,edx/sub ecx,eax 0x48b096-98 live through first byte 0x48b0a2, len loop and decide mov cl,[eax+ecx] 0x48b0f4 against esi/ebx len0/len1, ebp matchPos, edi pair). Split decl at loop top makes pb an equal mutable claimant from iteration start; write-once birth at use point may seat ecx and drop rotation. Frame 0xc, no EH. Confirm: ecx pb, size toward 301; refute: inert/pb slots. */
-        len = len0 < len1 ? len0 : len1;
+        len = (ELen0048B030)(len0 < len1 ? len0 : len1); /* B20R103 enum assign */
         if (curReg[len] == pb[len]) {
             /* B20R36: walking-pointer len loop (obj
                293 vs orig 301; asm esi=lenLimit then
@@ -1353,11 +1352,11 @@ __declspec(noinline) void Func0048B030(
                before the loop and at each iteration end, not in
                the loop condition; R84 pair scope kept, loop form
                is the rotated axis) */
-            len++;
+            len = (ELen0048B030)(len + 1); /* B20R103 enum inc */
             while (len != lenLimit) {
                 if (cur[len] != pb[len]) /* B20R101: len-loop compare operands swapped to cur-first, twin 0x48aeb0/upstream form (orig mov bl,[edx+esi] pb byte / cmp bl,[esi] cur byte at 0x48b0c0-c3, pb-first source before; operand order may reseat cur/pb claimants in peeled/pointer loop. Confirm pb byte load + cmp cur, size toward orig 301 frame 0xc; refute inert or load order flips) */
                     break;
-                len++;
+                len = (ELen0048B030)(len + 1); /* B20R103 enum inc */
             }
             if (len == lenLimit) {
                 *ptr0 = pair[0];
@@ -1598,7 +1597,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
         // the delta load and hash store; plain hash2
         // stayed in a register, -2 bytes).
         // B18R12: no hash2Value spill, hashValue spill kept.
-        hashValue ^= c2shift; /* B20R90: xor edx,ecx at 0x48b254 */
+        hashValue = c2shift ^ hashValue; /* B20R103: c2shift-fold xor operands swapped c2shift-first (orig xor edx,ecx at 0x48b254 destination is edx=c2shift seat, ecx=hashValue preserved from xor ecx,edi 0x48b24a/mov edi,ecx hash2 copy, then and edx,ebx mask 0x48b259 and mov ebp,edx spill seat 0x48b25e; hashValue ^= c2shift form before seats hashValue as xor destination claimant, R90 dosed c2shift temp, R93 its birth order, R102 only the first c1^crc xor swap, this second fold order never varied. Confirm xor into c2shift reg then and/mov ebp from it, size toward orig 396 frame 0x8; refute inert or hashValue home rotates) */
         hash = p->m_24; /* R81: mov ecx,[esi+0x24] at 0x48b256, between xor edx,ecx and and edx,ebx */
         hashValue &= mask; /* B20R72: and edx,ebx */
         /* B20R51: hashValue volatile spill store (obj378 vs orig396; asm ebp=hashValue mov [esp+0x14],ebp 0x48b260 before matchPos load, reload mov edi,[esp+0x14] 0x48b273 for hash store, negDelta reuses same slot 0x48b2aa -- plain hashValue + negDelta alias R46 keeps value register-only, slot store/reload pair missing; spill doses on pre-alias shapes inert, untried with alias+field tail+both-register R50 inert). */
@@ -2113,7 +2112,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
        ebx held unmasked to delta2, size toward 446;
        refute frame grows/inert) */
     hash3Value = hashValue;
-    hashValue ^= p->m_60[cur[3]] << 5;
+    hashValue = (p->m_60[cur[3]] << 5) ^ hashValue; /* B20R103: crc3 xor operands swapped shifted-crc-first, twin 0x48b560 R101 form (orig movzx ecx,cur[3]/mov ecx,[esi+ecx*4+0x60] crc3 0x48b3db-df, shl ecx,5 0x48b3ef, xor ecx,eax 0x48b3f8 destination crc3 seat, and ecx,edx mask 0x48b3fa, ecx final hash into hash[0x10400+ecx] store; hashValue ^= form before seats hashValue eax as xor destination claimant. R101 swapped only the first cur[1]^crc xor here, R93 hash3 split/mask position kept. Confirm ecx final hash, size toward orig 446 frame 0x10; refute inert) */
     hashValue &= mask; /* B20R51: and ecx,edx mask reg */
     register unsigned int *dist; /* R85: asm mov ebp,[esp+0x28] distances between hash stores at 0x48b42f, ebp kept for both dist stores, lea [ebp+edi*4] and sub edi,ebp; dist copy load position R44 dosed, register hint on dist itself untried here */
     {
@@ -2494,7 +2493,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
     const unsigned int cycSize = p->m_18; /* B20R97: const cycSize (obj toward orig 425; const mask and hash3 split R95/R96, register/const claimants on p/pos/dist/hash tried, cycSize constness never varied here). Orig cycSize is ecx write-once: mov ecx,[esi+0x18] 0x48b605, cmp edx,ecx delta2 0x48b60c, ecx reused cur-delta2 0x48b610, while esi=p, edi=pos/len, ebp=hash2/matchPos/dist, ebx=hash3/cur own callee-saved seats. Plain cycSize is an equal mutable claimant that may claim a seat or slot and rotate those; const write-once claimant seats ecx and dies at the compare. Same load/value/order, frame 0x10 expected unchanged, no EH. Confirm: ecx cycSize cmp, size toward 425; refute: inert. */ /* R82: mov ecx,[esi+0x18] at 0x48b605 before xor eax/edi, cmp edx,ecx; twin 0x48b3a0 R81 form, delta3 cmp stays direct cmp ecx,[esi+0x18] */
     len = 0;
     count = 0;
-    if (delta2 < cycSize && cur[-(int)delta2] == cur[0]) {
+    if (delta2 < cycSize && *(cur - delta2) == cur[0]) { /* B20R103: pointer-deref delta2 first-byte compare, twin 0x48b210 R101/0x48b3a0 R102 form (orig mov ecx,ebx / sub ecx,edx / mov cl,[ecx] / cmp cl,[ebx] at 0x48b610-16, ecx scratch clobbered, ebx=cur preserved for delta3 compare and pp seed; negative-index cur[-(int)delta2] here can preserve cur in a scratch address or fold to SIB form instead. R93 dosed this form at the delta3 compare only. Confirm sub into ecx + deref, size toward orig 425 frame 0x10; refute inert or cur clobbered/reloaded) */
         /* B20R37: literal 2 stores + len/count before
            delta2=delta3, twin 0x48b3a0 R35/R36 form
            (obj 426 vs orig 425, frame sub 0x14 vs

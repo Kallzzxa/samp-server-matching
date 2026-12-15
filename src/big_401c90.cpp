@@ -1499,8 +1499,27 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             pri += alt;
             break;
         case OP_ALIGN_PRI:
-            operand = *cip++;
-            if ((ucell)operand < sizeof(cell))
+            /* B20R103: assignment-in-condition (statement-form
+               axis; R98/R99 scaled-term flips, R100 register
+               codesize, R101 data if/else, R102 LIDX_B single
+               expression all left the +0x4 amx/data seat swap,
+               and ALIGN_PRI was always a separate operand store
+               plus test). Orig 0x402148 mov eax,[ebp] /
+               0x40214b add ebp,4 / 0x40214e cmp eax,4 /
+               0x402151 jnc dispatch / mov ecx,4 / sub ecx,eax /
+               xor ebx,ecx: the operand is never homed, it lives
+               in EAX from load through the subtract. Fusing the
+               load into the condition is the source form that
+               keeps operand a pure expression value here instead
+               of a statement-level store the allocator may home,
+               a fresh claimant-form input that may also rotate
+               amx/data to orig EDI/ESI. Confirm: ALIGN_PRI block
+               matches orig load/cmp/sub/xor with no operand-slot
+               traffic, size toward 5176 and/or entry push edi;
+               refute: canonicalised inert (swap and block
+               unchanged) or cascade, then revert. Semantics
+               identical: same load, same unsigned test. */
+            if ((ucell)(operand = *cip++) < sizeof(cell))
                 pri ^= sizeof(cell) - operand;
             break;
         case OP_ALIGN_ALT:

@@ -744,8 +744,29 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
        across the net load, forcing net esi 8b35 not
        eax a1. Confirm: obj 426, first g 8b35; refute:
        still 425. Semantics identical. */
-    register const unsigned short pid =
-        *(volatile unsigned short *)&params[1];
+    /* B20R103: enum-typed register const pid claimant
+       (obj 425 vs orig 426, one a1 seat; register/
+       volatile/const claimants on pid/tguard/tid/net/
+       pool/tpool/player/target/params, nested guard
+       R96, bound cast R100, getter-via-pid R101,
+       spectate local R102 all inert, no enum claimant
+       ever in this TU). Orig pid is the ax seat held
+       across the net load: mov ax,[ebx+4]/cmp ax,0x3e8,
+       push esi, mov esi,ds:g 8b35, mov ecx,[esi+8] pool,
+       push edi, jae fail, movzx edx,ax slot. A ushort
+       pid can coalesce with the tguard/tid ushort
+       claimant chain and free eax for the a1 g load;
+       an enum pid is a distinct claimant class that may
+       pin ax at birth, forcing net esi 8b35. Same
+       volatile word load/value; guard/getter ushort
+       parameters take the enum by integral conversion,
+       mangling unchanged. Confirm: obj 426, first g
+       load 8b35, ax pid retained to movzx edx,ax;
+       refute: still 425 or a movzx pid materialisation
+       appears. */
+    enum EPid0047AB50 { EPid0047AB50_ };
+    register const EPid0047AB50 pid =
+        (EPid0047AB50)*(volatile unsigned short *)&params[1];
     /* B20R57: register net local, dead after pool load,
        guard/getter stay via pool (asm mov ax,[ebx+4] /
        cmp ax,1000 / push esi / mov esi,ds:g 8b35 /
@@ -1032,7 +1053,27 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
 struct CPlayerPoolW50Team {
     char _pad[0x24de4];
     void *m_24de4[1000];
-    __forceinline int GetSlotState(unsigned short id)
+    /* B20R103: clone guard returns the slot pointer
+       itself, not an int boolean (obj 290 vs orig 289
+       thru R102 register+const idx, R101 select return
+       e!=0, R100 register+const e, bound cast R99).
+       Orig never materialises a 0/1 result: push ebx/
+       push edi, movzx edi,ax, mov ebx,[ecx+edi*4+
+       0x24de4], pop edi, test ebx,ebx, pop ebx, je fail
+       0x47ad42-52 -- the slot value itself is tested at
+       the fail branch. R101's e!=0 select still asks
+       VC7.1 to booleanise the dying ebx value for an
+       int return; returning e as void* spells the
+       orig dying-value test directly in the caller,
+       cf. w27 R79 pointer-return accessor forcing the
+       load to materialise for the caller test. Clone
+       accessor is exclusive to this unit, shared pool
+       structs and matched siblings untouched; same
+       bound/index/slot/order, mangling of the native
+       unchanged. Confirm: obj 289, dtor +0xe9, ebx=e/
+       edi=idx push/pop pair, single je fail; refute:
+       still 290 or the pair collapses. */
+    __forceinline void *GetSlotState(unsigned short id)
     {
         if (id >= (unsigned short)1000) { /* B20R99: 16-bit bound cast clone accessor (obj 290 vs 289; getter-lvalue R96, const team R97, const clone idx R98 inert, bound width never respelled; orig mov ax,[esi+4]/cmp ax,0x3e8/jae movzx edi,ax after branch). Confirm 289 dtor +0xe9 ebx/edi pair; refute 290. */
             return 0;
@@ -1072,7 +1113,7 @@ struct CPlayerPoolW50Team {
         // 290 or a sete/materialised 1 appears. Same
         // checks/values/order. Clone accessor exclusive
         // to this unit, no matched risk.
-        return e != 0;
+        return e; /* B20R103: pointer return, see above */
     }
 };
 

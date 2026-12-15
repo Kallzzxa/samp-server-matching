@@ -341,9 +341,23 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
        merge size change. Semantics identical. */
     CElemW49 * const elem = /* B20R89: const elem pointer in condition (orig mov esi,eax elem/test esi, GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest push eax/ecx/edx, add esi,0xd name, size 95; obj rotated edx/eax/ecx R21-R88 incl. register elem R22 era, const params twin-only). Write-once esi claimant untried; reseeds colouring priority vs addr/amx/&dest aiming ecx/edx/eax. Confirm: rotation flips, size 95; refute: same rotation. Semantics identical. */
             g_004FC444->Method00496EE0(params[1]);
-    if (!elem) {
-        return 0;
-    }
+    /* B20R103: goto extraction to trailing fail
+       label (orig 0x479f32 je 0x479f69 fail epilogue
+       AFTER success return 1 at 0x479f60, g-fail
+       inline early, GetAddr ecx=[edi+8] addr /
+       edx=amx / lea eax=&dest push eax/ecx/edx,
+       size 95; obj rotated edx/eax/ecx through
+       claimant/wrapper/cast axes R21-R101 and
+       R102 sequential if(!elem) return 0, goto
+       form never tried on either twin). Explicit
+       goto mirrors orig block layout exactly
+       (fail last, success inline), reseeding
+       elem/dest liveness + colouring aiming addr
+       ecx, amx edx, &dest lea eax. Confirm:
+       rotation flips, size 95; refute: same
+       rotation (layout inert) or jump growth.
+       Semantics identical, mangling unchanged. */
+    if (!elem) goto failW49a;
     {
         /* B20R50: asm evidence: orig has exactly one
            frame slot (push ecx at entry) and GetAddr
@@ -459,6 +473,8 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
         Helper00403250(dest, &elem->m_d[0], 0, 0, params[3]); /* B20R99: address-of-subscript name claimant. Confirm rotation flips ecx/edx/eax; refute same. */ /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, SetString eax=params[3] first, ecx=dest reload, add esi,0xd at push; obj GetAddr rotated edx/eax/ecx through R21-R78 incl. direct (int *)&dest. Drop SetStrW49 reverse wrapper: its len/name/dest parameter homes are claimants in the same colouring; direct+direct original-source shape on current skeleton unjudged. Confirm: flip to ecx/edx/eax, size 95; refute: same rotation. Semantics identical. */
         return 1;
     }
+failW49a: /* B20R103 goto target: fail epilogue last, as orig 0x479f69 */
+    return 0;
 }
 
 // 0x00479f70 FindTextureFileNameFromCRC
@@ -623,11 +639,8 @@ int Func00479F70(register void * const amx, register int * const params) /* B20R
        seats eax, addr ecx, amx edx as orig. Confirm: 4 rotated
        bytes flip to ecx/edx/eax, size 98; refute: same rotation.
        Semantics identical. */
-    CElemW49 * const elem = /* B20R101: branch polarity + elem temp scope (orig 0x479f90 test esi,esi / 0x479f92 je 0x479fcc fail epilogue at end, success return 1 inline 0x479fc4, g-fail inline early, GetAddr ecx=[edi+8]/edx=amx/lea eax=&dest push eax/ecx/edx size 98; obj rotated edx/eax/ecx, elem always condition-scoped nested-positive on current skeleton R50-R100). Sequential pool-fail return: elem function-scoped, if(!elem) return 0, body in bare scope, return 1 fallthrough -- block layout + elem liveness scope reseeds colouring aiming addr ecx, amx edx, &dest eax. Confirm rotation flips size 98; refute same rotation or size change from fail-block merge. Semantics identical. */ /* B20R89: const elem in condition (plain elem in every dose; const params R86/operator holder R87/helper-return dest R88 kept, obj rotated edx/eax/ecx vs orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, size 98). Write-once esi claimant reseeds colouring vs addr/amx/dest aiming ecx/edx/eax, twin 479f10 same axis this round. Confirm flip size 98; refute same rotation. Coordinator dose, worker 429. */
-            g_004FC444->Method00496F20(*(params + 1)); /* B20R102: pointer-arithmetic deref operand form for all params cells in this unit (orig mov eax,[edi+4] crc / mov ecx,[edi+8] addr / mov eax,[edi+0xc] len, GetAddr ecx addr/edx amx/lea eax=&dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx, params cells subscript-form in every dose R21-R101 incl enum addr R100 and sequential polarity R101). *(params+n) is a distinct address-computation claimant from params[n] subscript (disp folded off edi either way), reseeding colouring aiming addr ecx, amx edx, &dest lea eax. Confirm rotation flips size 98; refute same rotation (operand form inert). Same cells/order/semantics, mangling unchanged. */
-    if (!elem) {
-        return 0;
-    }
+    CElemW49 *elem; /* B20R103: assignment-in-condition elem (orig 0x479f90 test esi,esi / je 0x479fcc fail-end, GetAddr ecx=[edi+8] addr / edx=amx / lea eax=&dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx through R21-R100, R101 sequential polarity with const function-scope elem init, R102 ptr-arith cells -- elem always born by declaration-init or condition-declaration R72, never predeclared + assigned inside the branch test). Assignment claimant born in the test itself reseeds esi/addr/amx/&dest colouring aiming ecx/edx/eax; const elem R89 dropped as assignment requires it. Confirm: rotation flips, size 98; refute: same rotation. Semantics identical, mangling unchanged. */ if (!(elem = /* B20R101: branch polarity + elem temp scope (orig 0x479f90 test esi,esi / 0x479f92 je 0x479fcc fail epilogue at end, success return 1 inline 0x479fc4, g-fail inline early, GetAddr ecx=[edi+8]/edx=amx/lea eax=&dest push eax/ecx/edx size 98; obj rotated edx/eax/ecx, elem always condition-scoped nested-positive on current skeleton R50-R100). Sequential pool-fail return: elem function-scoped, if(!elem) return 0, body in bare scope, return 1 fallthrough -- block layout + elem liveness scope reseeds colouring aiming addr ecx, amx edx, &dest eax. Confirm rotation flips size 98; refute same rotation or size change from fail-block merge. Semantics identical. */ /* B20R89: const elem in condition (plain elem in every dose; const params R86/operator holder R87/helper-return dest R88 kept, obj rotated edx/eax/ecx vs orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, size 98). Write-once esi claimant reseeds colouring vs addr/amx/dest aiming ecx/edx/eax, twin 479f10 same axis this round. Confirm flip size 98; refute same rotation. Coordinator dose, worker 429. */
+            g_004FC444->Method00496F20(*(params + 1)))) return 0; /* B20R103 assignment-in-condition close; sequential fail return kept */ /* B20R102: pointer-arithmetic deref operand form for all params cells in this unit (orig mov eax,[edi+4] crc / mov ecx,[edi+8] addr / mov eax,[edi+0xc] len, GetAddr ecx addr/edx amx/lea eax=&dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx, params cells subscript-form in every dose R21-R101 incl enum addr R100 and sequential polarity R101). *(params+n) is a distinct address-computation claimant from params[n] subscript (disp folded off edi either way), reseeding colouring aiming addr ecx, amx edx, &dest lea eax. Confirm rotation flips size 98; refute same rotation (operand form inert). Same cells/order/semantics, mangling unchanged. */
     {
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
@@ -1024,8 +1037,32 @@ int Func0047A120(void * const amx, register int * const params) /* B20R94: const
        entry colouring so g seats eax a1 and pool ecx
        as orig. Confirm: obj 263, a1 at +0xe; refute:
        still 264/8b0d. Semantics identical. */
-    register CVehicleW49 * const veh = /* B20R99: register+const veh combo. Confirm obj 263 a1 at +0xe; refute 264/8b0d. */
-            CVehiclePoolW49::GetVehicleW49(pool, id);
+    /* B20R103: direct array slot + explicit bound
+       in body, getter extraction removed (orig
+       0x47a12e mov eax,ds:g a1 / 0x47a13a mov
+       ecx,[eax+0xc] pool, mov ax,[esi+4] cmp
+       ax,0x7d0 jae fail-end, movzx edx,ax, slot
+       eax=[ecx+edx*4+0x3f54] test eax je fail-end,
+       size 263; obj 264 8b0d g coalesced into pool
+       ecx through direct-array R74-R76 on old
+       skeletons and getter forms R78-R102 incl
+       template/fastcall getter R82/R91 and goto
+       R102 -- direct SIB slot with explicit
+       in-body bound was never combined with
+       register-const pool/id, helper-return g,
+       volatile m_c and goto fail). Removing the
+       fastcall-template parameter homes and
+       seating bound/index/slot as body claimants
+       in orig order aims g eax a1, pool ecx,
+       index edx. Confirm: obj 263, a1 at +0xe;
+       refute: still 264/8b0d (getter homes inert)
+       or bound re-test growth. Semantics
+       identical (same bound, slot, fails),
+       mangling unchanged; veh loses const as it
+       is assigned after the bound goto. */
+    register CVehicleW49 *veh;
+    if (id >= 2000) goto failW49;
+    veh = pool->m_3f54[id];
     if (!veh) goto failW49; /* B20R102: goto extraction to end fail block (orig cmp ax,0x7d0 jae 0x47a20f and test eax,eax je 0x47a20f -- both fails land on the single fail epilogue AFTER the success return 1 at 0x47a1f4, mov eax,ds:g a1 / mov ecx,[eax+0xc] pool, size 263; obj 264 8b0d g coalesced into pool ecx through claimant axes R74-R100 and R101 sequential early return 0, goto never tried here). Explicit goto to a trailing fail label mirrors orig block layout exactly (fail epilogue last, success inline), reseeding entry colouring / bs EH-state liveness aiming g eax a1, pool ecx. Confirm obj 263 a1 at +0xe; refute still 264/8b0d (layout inert) or jump-size growth. Semantics identical, signature untouched. */ /* B20R101: pool-fail branch polarity (orig 0x47a12e mov eax,ds:g a1 / 0x47a13a mov ecx,[eax+0xc] pool, cmp ax,0x7d0 jae fail-end 0x47a20f, test eax,eax je fail-end, success return 1 inline, size 263; obj 264 8b0d g coalesced into pool ecx through claimant axes R74-R100, veh always nested-positive if(veh){...return 1} return 0). Sequential if(!veh) return 0, body in bare scope, return 1 fallthrough: fail-block layout + veh/bs liveness reseeds entry colouring aiming g eax a1, pool ecx. Confirm obj 263 a1 at +0xe; refute 264/8b0d or layout size change. Semantics identical, signature untouched. */
     {
         veh->m_a2 = params[2];

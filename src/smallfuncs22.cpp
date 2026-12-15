@@ -1509,7 +1509,8 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
 #pragma optimize("y", on)
 void CUnk00487730::Wrap()
 {
-    if (m_301b) {
+    /* B20R103: early-return guard polarity, body in bare block (orig test eax,eax/jz 0x4877d4 epilogue 0x487739-3b, body fallthrough, push ebx/edi only inside body at 0x487753-54, z/x/y ECX/EDX/EAX 0x487779-8b; obj exact 166 scheduling rotated thru R102 named pool + R101 chained x/y + tawgy pragmas, positive if(m_301b){body} nesting kept through every dose). Negated guard + bare block is a distinct IL block boundary: pool/ebx/edi claimants born in straight-line code after a return edge, not inside a taken branch, which may reseat entry pressure feeding z/x/y rotation while jz-to-epilogue layout is preserved. Confirm: 166, jz epilogue, orig load order/colors, push0 between pairs; refute: rotation persists or size/layout changes. */
+    if (!m_301b) return; {
         CPool00487730 *pool = (CPool00487730 *)g_p004FC438->m_8; /* B20R102: named pool temp for the first call, inline global-deref cast before (orig mov ecx,[0x4fc438]/mov ecx,[ecx+8] 0x487741-47 pool seated in ecx BEFORE xor eax/mov ax,[esi+0x2d53] pid load and push ebx/push edi/push eax; obj exact 166 but scheduling rotated thru R101 chained x/y + R100 grouped decl + tawgy pragmas; a named pool local was never declared in this unit -- every dose was on the z/x/y tail, slot walk or pragmas). A distinct pool claimant born at the branch top should pin the ecx pool load ahead of the pid load/pushes exactly as orig and change entry register pressure feeding the z/x/y rotation. Same value/order/semantics, no frame/EH/mangling change. Confirm: 166 with pool loads before pid load and orig z/x/y load order; refute: rotation persists or size changes. */
         pool->Method00465EA0(m_2d53);
         // Batch 18 R11: explicit slot-pointer walk (orig
@@ -2637,8 +2638,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
        With esi/edi/ebp/ebx callee-saved homes taken,
        the subB reference needs the 4-byte frame slot;
        a pointer lives in ecx exactly as orig. */
-    CSub00483AA0B *subB =
-        (CSub00483AA0B *)g_pNet00483AA0->m_4;
+    CSub00483AA0B *subB; /* B20R103: assignment-in-condition below, decl-init before (orig mov ecx,[eax+4]/test ecx,ecx/mov ebx,[eax] subA/jz 0x483b65 0x483b4e-65, site2 movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73; obj exact 224 pushes uid ahead of mov ecx,ebx thru R102 member-storing dummy + R101 pointer-arith pid + R100 register pool; subB decl-init + separate if(subB) test kept through every dose, assignment-in-condition never tried in this unit). Birthing subB inside the condition node sequences its ecx load/test with the subA ebx load exactly as orig interleaving, changing claimant birth/priority of the ebx home feeding site2 mov ecx,ebx between pushes. Same value/branch/semantics. Confirm: 224 push/mov/push both sites; refute: order unchanged or size changes. */
     // B19R3: subA loaded inside the subB branch, before
     // the call (orig one mov eax,[g], subB into ECX,
     // test ecx, mov ebx,[eax] subA between test and jz,
@@ -2646,7 +2646,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
     // after the call in R2 forced a global reload or a
     // callee-saved net home, 225 vs 224).
     CSub00483AA0A *subA;
-    if (subB) { /* B20R44: pointer test, see above */
+    if ((subB = (CSub00483AA0B *)g_pNet00483AA0->m_4)) { /* B20R103: assignment-in-condition, see decl above */ /* B20R44: pointer test, see above */
         subA = (CSub00483AA0A *)g_pNet00483AA0->m_0;
         subB->Method0046C0A0(uid, m_2d53);
     } else {
@@ -4625,7 +4625,7 @@ CUnk00487E90::AddAt00487E90(
     }
     /* B20R76: via late idx above; B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
     /* R84: call arg via widened idx, not ushort id (orig push esi/mov ax,si, ebp/edi shrink-wrapped past scan; obj 209 vs 208 ebp at +0x1, switch dispatch R83 inert). Helper id param stays live across the whole tail solely for this call, a second claimant beside idx=ebp; passing idx (==id) kills that live range right after idx=id, leaving scan id=esi + late idx=ebp, so push ebp should sink past the -1 return; copy-prop may still push esi. */
-    Method00487CE0((m_8400[idx] = 1, idx)); /* B20R102: flag store comma-sequenced inside the call argument, separate store statement before (orig push esi/mov ecx,ebx 0x487f43-44, THEN mov dword [ebx+ebp*4+0x8400],1 0x487f46, then call 0x487ce0 -- the flag store sits between arg/this setup and the call, not before the setup; obj 209 vs 208 ebp push at +0x1 thru R101 idx split-assign + R100 Wrap-y + helper tawgy). Comma-in-argument was never dosed in this unit: sequencing the store inside the argument expression makes it part of the call-setup DAG node instead of a prior statement, which may reseat push esi/mov ecx/flag-store in orig order and change tail register pressure so push ebp/edi shrink-wrap past the 1024 return. Flag still stored before the call executes; semantics/mangling unchanged. Confirm: 208, ebp/edi only after 1024 test, flag store between push/mov and call; refute: inert 209 or store hoists ahead of push. */ // B20R39: member
+    Method00487CE0((*(int *)((char *)this + 0x8400 + idx * 4) = 1, idx)); /* B20R103: flag store via computed pointer-arithmetic address, m_8400[idx] field-index before (orig push esi/mov ecx,ebx 0x487f43-44, mov dword [ebx+ebp*4+0x8400],1 0x487f46, call 0x487ce0, push ebp/edi only 0x487ec6-c7 past scan/1024 return; obj 209 vs 208 ebp at +0x1 thru R102 comma flag + R101 idx split + tawgy pragmas; computed-address access never tried in this unit, every elem/flag store field-indexed). Explicit (char*)this+0x8400+idx*4 is a distinct SIB claimant node (base ebx, index ebp, scale 4, disp 0x8400 as orig encoding) born inside the R102 comma call-arg node, which may reseat tail pressure so push ebp/edi shrink-wrap past -1 return. Same address/value/order, mangling unchanged. Confirm: 208, ebp/edi only after 1024 test, flag store between push/mov and call; refute: inert 209 or lea/address materialises/size changes. */ /* B20R102: flag store comma-sequenced inside the call argument, separate store statement before (orig push esi/mov ecx,ebx 0x487f43-44, THEN mov dword [ebx+ebp*4+0x8400],1 0x487f46, then call 0x487ce0 -- the flag store sits between arg/this setup and the call, not before the setup; obj 209 vs 208 ebp push at +0x1 thru R101 idx split-assign + R100 Wrap-y + helper tawgy). Comma-in-argument was never dosed in this unit: sequencing the store inside the argument expression makes it part of the call-setup DAG node instead of a prior statement, which may reseat push esi/mov ecx/flag-store in orig order and change tail register pressure so push ebp/edi shrink-wrap past the 1024 return. Flag still stored before the call executes; semantics/mangling unchanged. Confirm: 208, ebp/edi only after 1024 test, flag store between push/mov and call; refute: inert 209 or store hoists ahead of push. */ // B20R39: member
     /* B20R37: no return value, Wrap returns id. */
 }
 #pragma optimize("", on)

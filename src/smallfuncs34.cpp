@@ -694,7 +694,25 @@ static void Func0048C020(unsigned int *prices)
            ebx,[edx+edi*4] at size 64; refute: reversed
            pair persists or size moves. Same math/values;
            signature/mangling/anchor unchanged) */
-        register int term = (int)((symbol >> 7) & 1); /* B20R99: signed term local (orig neg ebx/sar ebx,4 signed chain, xor edi,ebx, mov ebx,[edx+edi*4]; obj 64 exact, pair reversed through register+const prices R97/hint-swap R96). Signed term only tried pre-64 layout; signed claimant may reseat term=ebx/idx=edi. Same math/order, mangling unchanged. Confirm 64 xor edi,ebx; refute reversed pair or size moves. */ /* B20R96: ALTERNATIVE paired hint swap, term claimed + idx plain below (orig term=ebx born first 0x48c080-0x48c096, idx=edi 0x48c088-0x48c09c xor edi,ebx, 0x48c09e mov ebx,[edx+edi*4]; obj 64 exact with idx=ebx/term=edi reversed ModRM pair through split term R91/register idx R92/shift forms R94-R95, hint pair never swapped). Register idx gives idx first-claimant priority into ebx; claiming first-born term and dropping idx hint mirrors orig seat order at same claimant count/size. No frame/EH. Confirm xor edi,ebx + mov ebx,[edx+edi*4] at 64; refute reversed pair persists or size moves. */
+        /* B20R103: term/idx as a sole struct-pair local
+           (orig 0x48c080 ebx=bit-term chain, 0x48c088
+           edi=idx/prob chain, 0x48c09c xor edi,ebx,
+           0x48c09e mov ebx,[edx+edi*4]; obj 64 exact
+           xor/index ModRM reversed idx=ebx/term=edi
+           through split-shift R102/compound-subscript
+           R101/signed idx R100/term R99/hint shuffles;
+           two separate scalar claimants in every form,
+           struct-pair adjacency never tried here).
+           One aggregate claimant with term-then-idx
+           member order mirrors the orig ebx/edi chain
+           birth order and may reseat term=ebx/idx=edi
+           with orig xor direction. Confirm 64 xor
+           edi,ebx + mov ebx,[edx+edi*4]; refute
+           reversed pair persists or size/frame moves.
+           Same math/order, mangling/anchor unchanged. */
+        struct CPair70 { int term; int idx; };
+        CPair70 v;
+        v.term = (int)((symbol >> 7) & 1); /* B20R99: signed term local (orig neg ebx/sar ebx,4 signed chain, xor edi,ebx, mov ebx,[edx+edi*4]; obj 64 exact, pair reversed through register+const prices R97/hint-swap R96). Signed term only tried pre-64 layout; signed claimant may reseat term=ebx/idx=edi. Same math/order, mangling unchanged. Confirm 64 xor edi,ebx; refute reversed pair or size moves. */ /* B20R96: ALTERNATIVE paired hint swap, term claimed + idx plain below (orig term=ebx born first 0x48c080-0x48c096, idx=edi 0x48c088-0x48c09c xor edi,ebx, 0x48c09e mov ebx,[edx+edi*4]; obj 64 exact with idx=ebx/term=edi reversed ModRM pair through split term R91/register idx R92/shift forms R94-R95, hint pair never swapped). Register idx gives idx first-claimant priority into ebx; claiming first-born term and dropping idx hint mirrors orig seat order at same claimant count/size. No frame/EH. Confirm xor edi,ebx + mov ebx,[edx+edi*4] at 64; refute reversed pair persists or size moves. */
         /* B20R88: xor fused into idx initializer,
            term-reuse kept (orig edi=prob chain
            movzx edi,word[esi+edi*2]/shr edi,4, then
@@ -711,9 +729,9 @@ static void Func0048C020(unsigned int *prices)
            ebx,[edx+edi*4] exactly as orig. Same
            math/values; signature/mangling/anchor
            unchanged. */
-        int idx = pr[symbol >> 8]; /* B20R102: idx shift split out and moved after the term neg/sar/and below, orig statement order (0x48c08d movzx edi,word[esi+edi*2] prob load, 0x48c091 neg ebx/0x48c093 sar ebx,4/0x48c096 and ebx,0x7f term, only then 0x48c099 shr edi,4, 0x48c09c xor edi,ebx, 0x48c09e mov ebx,[edx+edi*4]; obj 64 exact xor/index ModRM reversed idx=ebx/term=edi through compound-assign-in-subscript R101/signed idx R100/signed term R99; shift fused into idx init since R95, in-place shift R94 sat immediately after the load before the xor, never interleaved after the term chain). Keeping idx unshifted across the term computation extends the edi prob chain live range over ebx's neg/sar/and exactly as orig, expected idx=edi/term=ebx with orig xor direction at 64. Same math/order of values, mangling/anchor unchanged. Confirm 64 xor edi,ebx + mov ebx,[edx+edi*4]; refute reversed pair persists or size moves. */ /* B20R100: signed idx (orig 0x48c08d movzx edi,word[esi+edi*2]/0x48c099 shr edi,4/0x48c09c xor edi,ebx/0x48c09e mov ebx,[edx+edi*4], term=ebx signed neg/sar chain; obj 64 exact xor/index ModRM reversed through signed term R99/register+const prices R97/hint-swap R96; signed price/prob/term tried, idx itself always unsigned). A signed idx claimant matching signed term may reseat idx=edi/term=ebx; values non-negative (<0x1000 xor <0x80), same math/order, mangling unchanged. Confirm 64 xor edi,ebx+mov ebx,[edx+edi*4]; refute reversed pair persists or size moves. */ /* B20R96: plain idx, see term hint swap above */ /* B20R95: idx born shifted (orig movzx edi,word[esi+edi*2]/shr edi,4/xor edi,ebx/mov ebx,[edx+edi*4]; obj 64 xor/index ModRM reversed through in-place shift+xor R94/split term R91/register idx R92; fused-shift init only tried with fused xor R88/fused term R83, never split-term + idx^=term) */ /* B20R92: register idx, worker-rate-limit fallback dose by coordinator (idx plain since born at prob load R90, term split R91, register symbol R89, fused idx init R88; obj 64 size exact, xor/index ModRM pair reversed vs orig xor edi,ebx then mov ebx,prices-indexed). Orig edi is one continuous prob-shift-xor-index chain, ebx bit-term reused as addend. A register claim on idx at its prob-load birth raises its allocator priority over term, may seat idx=edi and term/addend=ebx with orig xor direction. Confirm 64 xor edi,ebx plus indexed load into ebx; refute reversed pair or extra move. Same math/order, mangling unchanged. */ /* B20R90: idx born at probability load, shift split out (orig movzx edi,word[esi+edi*2], shr edi,4, xor edi,ebx, mov ebx,[edx+edi*4], edi one continuous prob-shift-xor-index chain, ebx bit-term reused for addend; obj 64 exact xor/index ModRM reversed through register symbol R89, fused idx init R88 born as xor result, R83 born after prob shift). Naming idx at load extends live range over shift, coalescing with edi prob chain, term/addend ebx. Confirm xor edi,ebx plus indexed load ebx; refute reversed pair or extra move. Same math/order. */
-        term = (unsigned int)((-(int)term >> 4) & 0x7f); /* B20R91: see above */
-        idx >>= 4; /* B20R102: see idx birth above */
+        v.idx = pr[symbol >> 8]; /* B20R102: idx shift split out and moved after the term neg/sar/and below, orig statement order (0x48c08d movzx edi,word[esi+edi*2] prob load, 0x48c091 neg ebx/0x48c093 sar ebx,4/0x48c096 and ebx,0x7f term, only then 0x48c099 shr edi,4, 0x48c09c xor edi,ebx, 0x48c09e mov ebx,[edx+edi*4]; obj 64 exact xor/index ModRM reversed idx=ebx/term=edi through compound-assign-in-subscript R101/signed idx R100/signed term R99; shift fused into idx init since R95, in-place shift R94 sat immediately after the load before the xor, never interleaved after the term chain). Keeping idx unshifted across the term computation extends the edi prob chain live range over ebx's neg/sar/and exactly as orig, expected idx=edi/term=ebx with orig xor direction at 64. Same math/order of values, mangling/anchor unchanged. Confirm 64 xor edi,ebx + mov ebx,[edx+edi*4]; refute reversed pair persists or size moves. */ /* B20R100: signed idx (orig 0x48c08d movzx edi,word[esi+edi*2]/0x48c099 shr edi,4/0x48c09c xor edi,ebx/0x48c09e mov ebx,[edx+edi*4], term=ebx signed neg/sar chain; obj 64 exact xor/index ModRM reversed through signed term R99/register+const prices R97/hint-swap R96; signed price/prob/term tried, idx itself always unsigned). A signed idx claimant matching signed term may reseat idx=edi/term=ebx; values non-negative (<0x1000 xor <0x80), same math/order, mangling unchanged. Confirm 64 xor edi,ebx+mov ebx,[edx+edi*4]; refute reversed pair persists or size moves. */ /* B20R96: plain idx, see term hint swap above */ /* B20R95: idx born shifted (orig movzx edi,word[esi+edi*2]/shr edi,4/xor edi,ebx/mov ebx,[edx+edi*4]; obj 64 xor/index ModRM reversed through in-place shift+xor R94/split term R91/register idx R92; fused-shift init only tried with fused xor R88/fused term R83, never split-term + idx^=term) */ /* B20R92: register idx, worker-rate-limit fallback dose by coordinator (idx plain since born at prob load R90, term split R91, register symbol R89, fused idx init R88; obj 64 size exact, xor/index ModRM pair reversed vs orig xor edi,ebx then mov ebx,prices-indexed). Orig edi is one continuous prob-shift-xor-index chain, ebx bit-term reused as addend. A register claim on idx at its prob-load birth raises its allocator priority over term, may seat idx=edi and term/addend=ebx with orig xor direction. Confirm 64 xor edi,ebx plus indexed load into ebx; refute reversed pair or extra move. Same math/order, mangling unchanged. */ /* B20R90: idx born at probability load, shift split out (orig movzx edi,word[esi+edi*2], shr edi,4, xor edi,ebx, mov ebx,[edx+edi*4], edi one continuous prob-shift-xor-index chain, ebx bit-term reused for addend; obj 64 exact xor/index ModRM reversed through register symbol R89, fused idx init R88 born as xor result, R83 born after prob shift). Naming idx at load extends live range over shift, coalescing with edi prob chain, term/addend ebx. Confirm xor edi,ebx plus indexed load ebx; refute reversed pair or extra move. Same math/order. */
+        v.term = (unsigned int)((-(int)v.term >> 4) & 0x7f); /* B20R91: see above */
+        v.idx >>= 4; /* B20R102: see idx birth above */
         /* B20R95: shift fused into idx init above */ /* B20R94: in-place shift then xor on idx (orig shr edi,4 at 0x48c099 / xor edi,ebx at 0x48c09c / mov ebx,[edx+edi*4] at 0x48c09e, edi one continuous prob-shift-xor-index chain, ebx bit-term reused as addend; obj 64 size-exact with xor/index ModRM pair reversed idx=ebx/term=edi through split term B20R91, register idx B20R92 and body shift B20R93). The fused (idx>>4)^term RHS names an anonymous temp as the xor destination, which the allocator seats in ebx, pushing term to edi; two in-place ops name idx itself as destination twice, mirroring the orig edi chain. idx^=term was only tried with idx born already shifted (R83/R87, pre-load-birth R90/pre-split-term), never with idx born at the prob load plus both ops in place. Confirm: 64 with xor edi,ebx + mov ebx,[edx+edi*4]; refute: reversed pair persists or size moves. Same math/values; signature/mangling/anchor unchanged) */
         /* B20R101: xor fused as compound-assign inside the prices subscript below (orig 0x48c09c xor edi,ebx idx dest / 0x48c09e mov ebx,[edx+edi*4] load into dead term reg; obj 64 exact, xor/index ModRM pair reversed idx=ebx/term=edi through signed idx R100/signed term R99/register+const prices R97/hint-swap R96; separate idx^=term then term=prices[idx] since R87, fused plain idx^term in subscript R86 pre-split-term, compound-assign-in-subscript never tried). Naming idx as in-place xor dest inside the addressing expression ties its live range to the index register and term's to the load dest, expected idx=edi/term=ebx with orig xor direction. Same math/order, mangling/anchor unchanged. Confirm 64 xor edi,ebx + mov ebx,[edx+edi*4]; refute reversed pair persists or size moves. */
         /* B20R87: xor split out of the index expression,
@@ -731,7 +749,7 @@ static void Func0048C020(unsigned int *prices)
            orig chains, expected xor edi,ebx + mov
            ebx,[edx+edi*4]. Same math/values;
            signature/mangling/anchor unchanged. */
-        term = prices[idx ^= term]; /* B20R101: see above */
+        v.term = prices[v.idx ^= v.term]; /* B20R101: see above */
         /* B20R93: symbol shifted in the body before the
            price add, plain condition test (orig
            0x48c0a1 shl ecx,1 / 0x48c0a3 add eax,ebx /
@@ -748,7 +766,7 @@ static void Func0048C020(unsigned int *prices)
            pair persists or size moves. Same math/values;
            signature/mangling/anchor unchanged. */
         symbol <<= 1;
-        price += term;
+        price += v.term;
     } while (symbol < 0x10000);
     return price;
 }
@@ -1187,10 +1205,28 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     if (i < c) {
         unsigned short *base3 =
             (unsigned short *)((char *)probs + 0x204);
-        for (; i < c; i++) {
+        /* B20R103: loop 3 as do-while, entry guaranteed
+           by the enclosing if (i < c) (orig 0x48c3ec
+           ebp=num/0x48c3f0 cmp ebx,ebp/0x48c3f2 jnc
+           exit, body head 0x48c400 lea edx,[ebx-0x10],
+           0x48c418 inc ebx/0x48c419 cmp ebx,ebp/0x48c41b
+           jc body head -- rotated form, c test only at
+           guard and bottom; obj 263 vs orig 261
+           pushes-first through loop-2 do-while R102/
+           grouped b/a R101/register+const p0 R100;
+           loop 3 stayed for-form in every dose, its
+           header duplicating the i<c test orig has
+           only as guard+bottom). Mirroring the orig
+           rotation may drop the +2 and restore the
+           mov edx,[probs] prologue. Same iterations/
+           values/order, frame/mangling/caller
+           unchanged. Confirm 261 mov edx before
+           pushes; refute 263 pushes-first/growth. */
+        do {
             out[i] = Func0048C1A0(base3, 8, i - 0x10,
                                   prices) + b;
-        }
+            i++;
+        } while (i < c);
     }
 }
 
@@ -1602,7 +1638,21 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        decls mirror orig edi/ebp tail homes across iterations
        and may restore loop-head alignment (+1 to 209).
        Same loads/stores/order. */
-    register unsigned int oldNext; /* B20R45: register oldNext (orig tail mov edi,edx oldNext/test edi,edi early, edx=nn/ebp=nnBack indexed loads, slot stores, mov esi,edi last, jnz loop head with nop align at 0x48c6c0, edi also cur base in loop head, push edi delayed after initial loads; obj 208 vs orig 209 missing align nop, register cur B20R44/tail decls B20R42/do-while B20R41 inert). oldNext was plain in every clean form; claiming its edi home across iterations mirrors orig edi claimant shared cur->oldNext and may restore push-edi placement/loop-head alignment (+1 to 209). Same loads/stores/order. */
+    register int oldNext; /* B20R103: signed oldNext (orig
+       0x48c72d mov edi,edx oldNext/0x48c72f test edi,edi
+       early/0x48c74f mov esi,edi/0x48c751 jnz nop-aligned
+       head, entry 0x48c6b9 add eax,ecx base materialisation
+       + 0x48c6bf nop; obj 206 vs orig 209 missing add+nop
+       through body-bound index R102/grouped signed
+       next/nextBack R101/signed nextBack R100; signedness
+       applied to next/nextBack/savedBack domain but
+       oldNext stayed unsigned in every form). A signed
+       edi claimant matching signed next may reseat the
+       tail/entry claimant set and force base
+       materialisation + align, +3 to 209. Same bits/
+       loads/stores/order, mangling/anchor unchanged.
+       Confirm 209 add eax,ecx + nop, enc ecx unsaved;
+       refute 206 folded or spill/sign growth. */ /* B20R45: register oldNext (orig tail mov edi,edx oldNext/test edi,edi early, edx=nn/ebp=nnBack indexed loads, slot stores, mov esi,edi last, jnz loop head with nop align at 0x48c6c0, edi also cur base in loop head, push edi delayed after initial loads; obj 208 vs orig 209 missing align nop, register cur B20R44/tail decls B20R42/do-while B20R41 inert). oldNext was plain in every clean form; claiming its edi home across iterations mirrors orig edi claimant shared cur->oldNext and may restore push-edi placement/loop-head alignment (+1 to 209). Same loads/stores/order. */
     /* R75: dead register nn/nnBack decls dropped (unused since
        B20R57 tail-direct loads into next/nextBack; orig tail
        claimants are only edi=oldNext, edx=next, ebp=nextBack,
@@ -1737,7 +1787,7 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
                 tail->m_550 = savedBack;
             }
         }
-        index = oldNext; /* B20R102: index bound in the body, plain oldNext condition below (orig 0x48c72d mov edi,edx oldNext/0x48c72f test edi,edi early, indexed loads/stores, 0x48c74f mov esi,edi index copy last, 0x48c751 jnz on the early test flags to the nop-aligned head 0x48c6c0; obj 206 vs orig 209 missing entry add eax,ecx + align nop through grouped signed next/nextBack R101/signed nextBack R100; assignment-in-condition since R84, body binding only in pre-R84 shapes at obj 206-208 with different claimant sets). Separating the esi copy from the test mirrors orig mov esi,edi before jnz with flags from the early test, which may restore the loop-head align nop (+1 toward 209). Same values/order, mangling/anchor unchanged. Confirm 207+ nop align at head; refute 206 folded. */
+        index = (unsigned int)oldNext; /* B20R102: index bound in the body, plain oldNext condition below (orig 0x48c72d mov edi,edx oldNext/0x48c72f test edi,edi early, indexed loads/stores, 0x48c74f mov esi,edi index copy last, 0x48c751 jnz on the early test flags to the nop-aligned head 0x48c6c0; obj 206 vs orig 209 missing entry add eax,ecx + align nop through grouped signed next/nextBack R101/signed nextBack R100; assignment-in-condition since R84, body binding only in pre-R84 shapes at obj 206-208 with different claimant sets). Separating the esi copy from the test mirrors orig mov esi,edi before jnz with flags from the early test, which may restore the loop-head align nop (+1 toward 209). Same values/order, mangling/anchor unchanged. Confirm 207+ nop align at head; refute 206 folded. */
     } while (oldNext != 0); /* R84: index
        assignment moved into the loop condition (orig
        tail mov edi,edx oldNext/test edi,edi early,
@@ -2286,8 +2336,24 @@ static __forceinline void Tail0048F000(float y, float z,
        or size moves. Same values/order/stores,
        signature/mangling unchanged. */
     float *volatile p21, *volatile p12; /* B20R93: split p21/p12 decl (helper top) from assignment after sums below; see assignment note. */
-    register float yz = *(volatile float *)&y * *(volatile float *)&z; /* B20R100: register yz/wx pair inside tail helper (orig 0x48f0a0 fstp st0, 0x48f0a2 fld y/fmul z=yz, 0x48f0aa fld w/fmul x=wx retained st1/st2, 0x48f0b2 fld st0/fadd st2/fadd st0,st0 doubling, only then 0x48f0b8 mov ecx,[esp+0x30] m21/0x48f0bc mov edx,[esp+0x28] m12 paired; obj 205 hoists m21 into fstp slot through register s21 R99/volatile z R97/x R96; register yz/wx only in body pre-helper B20R14, plain/const inside helper). Claimed x87 product live ranges may bar the hoist slot. Same values/order/stores, mangling unchanged. Confirm 205 fstp +0xa0 paired loads +0xb8; refute hoist unchanged or size moves. */ /* B20R97: volatile z read in yz inside tail helper (obj 205 = orig size, hoists m21 load into +0xa0 fstp slot; volatile x R96/w R92/y R91, dead s12 drop R95, split p21/p12 R93 inert, z the last product operand never volatile-read). Orig fstp st0 at +0xa0, fld y/fmul z=yz, fld w/fmul x=wx, fld st0/fadd st2/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; a volatile z sequence point in yz bars the volatile m21 slot read from hoisting above the products. Same values/order/stores, no frame/EH, mangling unchanged. Confirm 205 fstp +0xa0 paired loads late +0xb8; refute hoist unchanged or size moves. */
-    register float wx = *(volatile float *)&w * *(volatile float *)&x; /* B20R100: register wx, see yz above */ /* B20R96: volatile x read in wx inside tail helper (orig fstp st0 at +0xa0, fld y/fmul z=yz, fld w/fmul x=wx, fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj 205 hoists m21 load into +0xa0 fstp slot through dead-s12-drop B20R95, split p21/p12 B20R93, volatile w B20R92/y B20R91). Volatile operand reads were tried on y and w only; a volatile x read is the last sequence point before the doubling that the volatile m21 slot read cannot cross, expected fstp st0 at +0xa0 with paired loads late at +0xb8. Confirm: 205 with that order; refute: hoist unchanged or size moves (x no longer folds into fmul dword mem). Same values/order/stores, no frame/EH impact, signature/mangling unchanged. */ /* B20R92: volatile w read in wx inside tail helper (orig fstp st0 at +0xa0, yz/wx products, fld st0/fadd st2/fadd st0,st0 doubling at +0xb2, only then paired m21/m12 slot loads at +0xb8; obj 205 hoists m21 load into +0xa0 fstp slot, volatile y R91/volatile p21-p12 R90/const R88/plain yz-wx R86 inert, volatile w inside helper untried). Second volatile sequence point right before the doubling bars the volatile m21 slot read from hoisting above it, expected fstp st0 at +0xa0 and paired loads late. Confirm 205 with that order; refute hoist unchanged or size moves. Same values/order/stores, mangling unchanged. */
+    /* B20R103: register+const yz/wx pair inside tail
+       helper (orig 0x48f0a0 fstp st0, 0x48f0a2 fld
+       y/fmul z=yz, 0x48f0aa fld w/fmul x=wx retained,
+       0x48f0b2 fld st0/fadd st2/fadd st0,st0 doubling,
+       only then 0x48f0b8 mov ecx,[esp+0x30] m21/
+       0x48f0bc mov edx,[esp+0x28] m12 paired; obj 205
+       exact hoists m21 into fstp slot through
+       assignment-order swap R102/helper param order
+       R101/register yz/wx R100/register s21 R99; const
+       tail temps only in body R72/pre-helper, register
+       inside helper R100, register+const combo never).
+       Immutable claimed x87 product live ranges may
+       bar the hoist slot and pair loads late. Same
+       values/order/stores, mangling unchanged.
+       Confirm 205 fstp +0xa0 paired loads +0xb8;
+       refute hoist unchanged or size moves. */
+    register const float yz = *(volatile float *)&y * *(volatile float *)&z; /* B20R100: register yz/wx pair inside tail helper (orig 0x48f0a0 fstp st0, 0x48f0a2 fld y/fmul z=yz, 0x48f0aa fld w/fmul x=wx retained st1/st2, 0x48f0b2 fld st0/fadd st2/fadd st0,st0 doubling, only then 0x48f0b8 mov ecx,[esp+0x30] m21/0x48f0bc mov edx,[esp+0x28] m12 paired; obj 205 hoists m21 into fstp slot through register s21 R99/volatile z R97/x R96; register yz/wx only in body pre-helper B20R14, plain/const inside helper). Claimed x87 product live ranges may bar the hoist slot. Same values/order/stores, mangling unchanged. Confirm 205 fstp +0xa0 paired loads +0xb8; refute hoist unchanged or size moves. */ /* B20R97: volatile z read in yz inside tail helper (obj 205 = orig size, hoists m21 load into +0xa0 fstp slot; volatile x R96/w R92/y R91, dead s12 drop R95, split p21/p12 R93 inert, z the last product operand never volatile-read). Orig fstp st0 at +0xa0, fld y/fmul z=yz, fld w/fmul x=wx, fld st0/fadd st2/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; a volatile z sequence point in yz bars the volatile m21 slot read from hoisting above the products. Same values/order/stores, no frame/EH, mangling unchanged. Confirm 205 fstp +0xa0 paired loads late +0xb8; refute hoist unchanged or size moves. */
+    register const float wx = *(volatile float *)&w * *(volatile float *)&x; /* B20R100: register wx, see yz above */ /* B20R96: volatile x read in wx inside tail helper (orig fstp st0 at +0xa0, fld y/fmul z=yz, fld w/fmul x=wx, fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj 205 hoists m21 load into +0xa0 fstp slot through dead-s12-drop B20R95, split p21/p12 B20R93, volatile w B20R92/y B20R91). Volatile operand reads were tried on y and w only; a volatile x read is the last sequence point before the doubling that the volatile m21 slot read cannot cross, expected fstp st0 at +0xa0 with paired loads late at +0xb8. Confirm: 205 with that order; refute: hoist unchanged or size moves (x no longer folds into fmul dword mem). Same values/order/stores, no frame/EH impact, signature/mangling unchanged. */ /* B20R92: volatile w read in wx inside tail helper (orig fstp st0 at +0xa0, yz/wx products, fld st0/fadd st2/fadd st0,st0 doubling at +0xb2, only then paired m21/m12 slot loads at +0xb8; obj 205 hoists m21 load into +0xa0 fstp slot, volatile y R91/volatile p21-p12 R90/const R88/plain yz-wx R86 inert, volatile w inside helper untried). Second volatile sequence point right before the doubling bars the volatile m21 slot read from hoisting above it, expected fstp st0 at +0xa0 and paired loads late. Confirm 205 with that order; refute hoist unchanged or size moves. Same values/order/stores, mangling unchanged. */
     /* R75: s21 sum computed before the m21/m12 slot
        reads (orig fld st0 wx dup/fadd st2 yz/fadd
        st0,st0 doubling at +0xb2, only then paired
@@ -2864,7 +2930,22 @@ struct CBit34 {
     ~CBit34();
     void Method0044DF40(char *data, int bits, int flag);
     /* B20R101: by-value Write16 temp (see 0x48f600 call) */
-    template <class T> void Write16(T var)
+    /* B20R103: register by-value Write16 parameter
+       (orig 0x48f63c xor ecx,ecx/0x48f63e mov cx,
+       [ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/
+       EH-state store 0x48f64e/mov [x],ecx full-dword
+       store; obj 266 vs orig 268 movzx fold through
+       Write16<unsigned short> R102/<int> R101 and every
+       caller-side x form; the callee temp itself was
+       plain in both). A register-claimed address-taken
+       ushort parameter must materialise its slot at
+       the call point, the matched-natives xor+mov cx
+       + dword-slot-store shape, +2 to 268. Same 16
+       bits, EH scope of bs unchanged, CBit34 used
+       only by this unit, mangling unchanged. Confirm
+       268 xor+mov cx no movzx frame 0x118; refute
+       266 movzx persists or frame grows. */
+    template <class T> void Write16(register T var)
     {
         Method0044DF40((char *)&var, 0x10, 1);
     }

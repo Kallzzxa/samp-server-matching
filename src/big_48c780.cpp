@@ -1132,9 +1132,33 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         GetPrice1(p, EW(p, 0x32408 + ((state << 4) + posState) * 2));
     repMatchPrice = matchPrice + GetPrice1(p, EW(p, 0x32588 + state * 2));
     if (matchByte == curByte) {
-        price = repMatchPrice + GetShortRepPrice(state, p, posState);
-        if (price < p->optimum[1].Price) {
-            p->optimum[1].Price = price;
+        /* B20R103: head short-rep price in a plain temp,
+           not the volatile price local (obj 4552 vs orig
+           4548, +4, frame sub 0x64 vs orig 0x6c; volatile
+           price B18R11, add commutes R96-R102 and struct
+           repPair R101 all land 4552, this head site's
+           claimant never varied). Orig 0x48ca69-0x48ca8e:
+           call GetShortRepPrice, add eax,esi
+           (repMatchPrice), cmp eax,[ebp+0x564]
+           optimum[1].Price, store eax straight to
+           optimum[1].Price -- no price slot store or
+           reload at all, value EAX-resident. Assigning
+           through volatile price forces a slot store
+           (mov [esp+disp],eax, the +4) plus reload for
+           the compare/store. The value is dead after
+           this test on every path (price is overwritten
+           in the initial rep loop, initial main match
+           and main loop before any read), so a plain
+           temp is semantics-identical and mirrors the
+           orig EAX home; operand order kept to isolate
+           the claimant axis. Confirm: 4552 -> 4548 (or
+           toward it), frame 0x64/0x6c either way;
+           refute: still 4552 (VC already kept EAX and
+           sunk the volatile store for free). */
+        unsigned int shortRepPrice =
+            repMatchPrice + GetShortRepPrice(state, p, posState);
+        if (shortRepPrice < p->optimum[1].Price) {
+            p->optimum[1].Price = shortRepPrice;
             p->optimum[1].BackPrev = 0;
             p->optimum[1].Prev1IsChar = 0;
         }

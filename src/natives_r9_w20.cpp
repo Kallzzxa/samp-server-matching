@@ -385,12 +385,31 @@ int Func004732A0(void *amx, int *params)
        return 0; mirrors both orig branches and the
        slot load born in ESI between them. Semantics
        identical. */
+    /* B20R103: goto extraction to one shared fail
+       label for the bound and veh guards, pool guard
+       keeping its own early return (obj 241 vs orig
+       237, +4 extra reload; early-return guards in
+       every form since R20, nested/&&/ternary guard
+       forms and R101/R102 operand swaps all left it,
+       goto form never tried in this unit). Orig has
+       two distinct fail tails: pool test je to its
+       own xor eax/add esp,8/ret at 0x4732af before
+       push esi, while bound jae 0x4732c2 and veh je
+       0x4732d4 both jump to the shared tail
+       0x473386 xor eax/pop esi/add esp,8/ret. Two
+       return statements let VC7.1 split/coalesce the
+       guard block graph per return (extra reload in
+       body); one labelled fail block after the body
+       matches the orig shared-tail graph exactly.
+       Confirm: 237, shared pop-esi fail tail, extra
+       reload gone; refute: inert 241 or reshuffle.
+       Same loads/tests/order/values. */
     if (id >= 2000) {
-        return 0;
+        goto fail004732A0;
     }
     veh = pool->m_3f54[id];
     if (!veh) {
-        return 0;
+        goto fail004732A0;
     }
     /* B20R93: reference alias to *veh for every field
        access below (ref vs copy; still mismatched thru
@@ -1163,6 +1182,8 @@ int Func004732A0(void *amx, int *params)
             return 1;
         }
     }
+fail004732A0: /* B20R103: shared fail tail, see bound guard */
+    return 0;
 }
 
 #pragma optimize("", on) /* B20R91: restore defaults, see above */

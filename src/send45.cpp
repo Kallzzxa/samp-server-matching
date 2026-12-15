@@ -1020,7 +1020,32 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
         // proceeds iff nextActionTime < time (jg exit
         // / jl proceed / jae exit). Expected reload
         // bytes toward 1595, packet-slot pressure.
-        if (!(m_58.Peek()->m_28 < currentTime)) // B19R9
+        /* B20R103: direct >= polarity at the resend
+           second-Peek time test (obj ~1593 vs orig
+           1595 through R101 const seq; the !( < )
+           spelling was installed B19R8/R9 replacing a
+           wrong packet->m_28 > currentTime form, and
+           the direct >= spelling was never tried --
+           polarity/operand axes elsewhere were delete
+           test R45, plugin guards R46/R53, Size CFG
+           R16/R37-R40/R50). Orig 0x45e750-0x45e76c:
+           second Peek reload head/array/packet, edx =
+           packet->m_28 hi, cmp edx,ebp (currentTime
+           hi), jg exit 0x45e94a, jl proceed 0x45e772,
+           lo cmp eax,[esp+0x4c], jnc exit -- a signed
+           >= exit test with m_28 as the left cmp
+           operand, not a negated <. The negation
+           invites VC7.1 to canonicalise to the <
+           proceed form with swapped jump senses,
+           plausibly folding the 2B deficit; spelling
+           >= directly mirrors the orig cmp/jump
+           senses. Same signed __int64 semantics,
+           exact negation, no frame/EH/mangling
+           change. Confirm: obj 1595 with cmp hi /
+           jg exit / jl proceed / jnc exit; refute:
+           inert 1593 (negation already canonicalised
+           to this) or shrink. */
+        if (m_58.Peek()->m_28 >= currentTime)
             break;
         packet = m_58.Pop();
         // B19R9: upstream nextPacketBitLength local

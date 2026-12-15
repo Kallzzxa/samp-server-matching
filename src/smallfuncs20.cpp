@@ -1961,7 +1961,27 @@ char *Func004056E0(register const int amx, register CUnk004056E0 *bParam) /* B20
     struct CLen004056E0 {
         int m_0;
     } len;
-    register void *result = 0; /* R81: void* result (char/int classes closed; orig mov esi,[edi+4] stores m_4 void* direct into result and matched sibling 0x404a00 uses register void* result beside register bOld) */
+    /* B20R103: enum-typed register result claimant
+       (orig mov edx,[ebp+8] amx first, push esi/push edi,
+       mov edi,[ebp+0xc] bOld, mov ecx,[edi+8], lea
+       eax,[ebp+0xc], push eax,ecx,edx, xor esi,esi result,
+       143B; obj still bOld=esi/result=edi b-load-first thru
+       R102 literal-0 return, R101 alias-drop, R100 const
+       amx, gws R99, register cell R98. Result type class
+       was void* (R81), char* and int (pre-R81 swaps), all
+       pointer/scalar classes that coalesce with the bOld
+       pointer claimant chain; an enum result is a distinct
+       claimant class never tried in this unit, cf. w27
+       enum i/highest seating. It may claim esi at its
+       zeroing birth ahead of bOld's born-in-argument load,
+       seating edi=bOld and freeing edx for the amx load.
+       Casts at the alloca/helper assignments and tail
+       return only; values, order, frame and mangling
+       unchanged. Confirm: 143B, mov edx,[ebp+8] first,
+       esi=result/edi=bOld; refute: same swap inert or any
+       size change. */
+    enum EResult004056E0 { EResult004056E0_ };
+    register EResult004056E0 result = (EResult004056E0)0; /* R81: void* result (char/int classes closed; orig mov esi,[edi+4] stores m_4 void* direct into result and matched sibling 0x404a00 uses register void* result beside register bOld) */
     // B18R14: plen named local dropped, &len.m_0
     // passed directly (B18R13 b seeded before bOld:
     // obj 144 vs orig 143). plen dates from B18R2,
@@ -2179,13 +2199,13 @@ char *Func004056E0(register const int amx, register CUnk004056E0 *bParam) /* B20
     register int *cell = (int *)bParam; /* B20R98 register cell eax claimant reseat esi/edi */
     if (*(unsigned int *)cell > 0xffffff) {
         /* B20R87: alloca folded into result, buf dropped (R80-R86 axes seat bOld=esi/result=edi vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/push eax,ecx,edx/xor esi,esi esi=result edi=bOld). Orig alloca lea eax,[ecx+1]/add 3/and ~3/call 0x0049f570/mov eax,esp/test eax/jz/push [edi+4]/push eax/call 0x0049fc99/mov esi,eax -- alloca ptr eax temp, result written by strcpy return. Extra result def/test/arg raises priority esi. Null leaves result=0 tail mov eax,esi. Mangling unchanged. */
-        if ((result = (char *)_alloca(len.m_0 + 1)) != 0) {
-            return (char *)(result = Helper0049FC99((char *)result, bOld->m_4)); /* R84: assign-in-return (orig mov esi,eax then epilogue with eax unchanged, no mov eax,esi; separate assign+return result asks VC to reload esi into eax, +2) */ /* B20R57: literal three-exit CFG (R56 nested-if single tail: obj 139 vs orig 143, -4). Orig has three separate epilogues: len==0 xor eax,eax/lea esp,[ebp-0xc]/pop edi/pop esi/mov esp,ebp/pop ebp/ret; alloca arm mov esi,eax then its own identical epilogue (no jmp to tail, no mov eax,esi); else/buf-null tail mov eax,esi + epilogue. Single return result lets VC7.1 share/fold exits (-4); explicit return in the alloca arm, return result at the end of the nested len block, and return 0 outside it mirror the three orig exits exactly. Mangling unchanged. */
+        if ((result = (EResult004056E0)(int)_alloca(len.m_0 + 1)) != 0) { /* B20R103 enum cast */
+            return (char *)(int)(result = (EResult004056E0)(int)Helper0049FC99((char *)(int)result, bOld->m_4)); /* B20R103 enum cast */ /* R84: assign-in-return (orig mov esi,eax then epilogue with eax unchanged, no mov eax,esi; separate assign+return result asks VC to reload esi into eax, +2) */ /* B20R57: literal three-exit CFG (R56 nested-if single tail: obj 139 vs orig 143, -4). Orig has three separate epilogues: len==0 xor eax,eax/lea esp,[ebp-0xc]/pop edi/pop esi/mov esp,ebp/pop ebp/ret; alloca arm mov esi,eax then its own identical epilogue (no jmp to tail, no mov eax,esi); else/buf-null tail mov eax,esi + epilogue. Single return result lets VC7.1 share/fold exits (-4); explicit return in the alloca arm, return result at the end of the nested len block, and return 0 outside it mirror the three orig exits exactly. Mangling unchanged. */
         }
     } else {
-        result = Helper00405120(cell, (int *)bOld->m_4, 1); /* B20R88: m_4 direct as cells argument, intermediate result def dropped (orig else mov esi,[edi+4]/push 1/call 0x00405120/add esp,4/mov esi,eax with eax=cell held from cmp [eax],0xffffff; current result=bOld->m_4 then Helper(cell,result,1) makes result a separate node seating edi under the bOld=esi/result=edi swap R80-R87, copied into the dummy esi cells seat only for the call). B20R43 added cell and the result intermediate together; direct m_4 beside cell untried. Loading [edi+4] straight into the esi cells seat should coalesce with the mov esi,eax return write, seating result=esi/bOld=edi and freeing edx for mov edx,[ebp+8]. Mangling unchanged. */
+        result = (EResult004056E0)(int)Helper00405120(cell, (int *)bOld->m_4, 1); /* B20R103 enum cast */ /* B20R88: m_4 direct as cells argument, intermediate result def dropped (orig else mov esi,[edi+4]/push 1/call 0x00405120/add esp,4/mov esi,eax with eax=cell held from cmp [eax],0xffffff; current result=bOld->m_4 then Helper(cell,result,1) makes result a separate node seating edi under the bOld=esi/result=edi swap R80-R87, copied into the dummy esi cells seat only for the call). B20R43 added cell and the result intermediate together; direct m_4 beside cell untried. Loading [edi+4] straight into the esi cells seat should coalesce with the mov esi,eax return write, seating result=esi/bOld=edi and freeing edx for mov edx,[ebp+8]. Mangling unchanged. */
     }
-    return (char *)result; /* B20R93: single tail after early len==0 return above, mov eax,esi epilogue. */
+    return (char *)(int)result; /* B20R103 enum cast */ /* B20R93: single tail after early len==0 return above, mov eax,esi epilogue. */
 }
 #pragma optimize("", on) /* R85: restore, see Func004056E0 above */
 

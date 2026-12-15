@@ -1174,9 +1174,33 @@ void __stdcall ProcessNetworkPacket(
         }
     }
 
-    remote =
-        rakPeer->Method00453950(systemAddress, 1, 1);
-    if (remote) {
+    /* B20R103: assignment-in-condition at the Handle
+       remote fetch (post-R102 base; grouped first/node
+       R100 flipped allocation -12 to 2979, ping de-cache
+       R101 wrong direction to 2973, R102 restored cached
+       pair with plain outData; remote register hint R47,
+       rss split/const R75/R99 and every claimant axis
+       inert, but this fetch was always written as a
+       separate assignment statement followed by if
+       (remote) -- assignment-in-condition never tried
+       anywhere in the function). Orig tests the call
+       result in its callee-saved home immediately:
+       0x456a87 call Method00453950, 0x456a8c mov esi,eax,
+       0x456a8e test esi,esi, 0x456a90 jz 0x456ec0 (the
+       no-remote V08 tail), with esi then live as remote
+       through the m_cb0==7 test and Handle call. Folding
+       the assignment into the condition presents remote's
+       def+test as one node, reseeding its claimant
+       coloring against packet/ba on the flipped base.
+       Confirm: obj moves toward orig 2989 or byte gain
+       at 0x456a87-0x456a96 with remote homed in esi;
+       refute: obj unchanged (CFG normalized identical,
+       axis inert) or overshoots past 2991 (revert).
+       Semantics/EH/mangling unchanged (remote is the
+       top-level register claimant, no new scope),
+       funclets 4b0ea6/4b18db/4b1d10 untouched. */
+    if ((remote =
+             rakPeer->Method00453950(systemAddress, 1, 1)) != 0) {
         if (remote->m_cb0 == 7 && length >= 8 &&
             length % 8 == 0)
             remote->m_10.Wrap((int)remote->m_89c);

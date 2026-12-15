@@ -2077,11 +2077,34 @@ __declspec(noinline) int Func0047D7A0(void *amx, /* B20R89: noinline on the nati
                orig edi shrink-wrap. */
             register const int flag = p[2]; /* B20R99: register+const flag (register since B20R74, const never, R98 assume(p) removed; orig push edi/mov edi,[esi+8] 47d800 test edi/pop edi after Write16; obj 250 exact only +0x1c..1f push esi shrink-wrapped). Confirm +0x1c=56 8d 4c 24 size 250; refute diff stays. */
             bs.Write16((unsigned short)p[1]);
-            if (flag || pool->m_2de6c[(unsigned short)p[1]]) {
-                g_p0047D7A0_004FC438->SendC00493A40(
-                    g_sz0047D7A0_004BE944, &bs,
-                    (unsigned short)p[1], 2);
-            }
+            /* B20R103: SendC branch as goto extraction mirroring
+               orig CFG (test edi/pop edi/jnz SendC 0x47d81a-1d,
+               movzx/m_2de6c load/test/jz Send 0x47d81f-2c,
+               fallthrough SendC, then Send; obj 250 exact, only
+               +0x1c..1f push esi shrink-wrapped past lea ecx,bs
+               vs orig push ebx/push esi/lea ecx,[esp+0xc]).
+               Positive flag||present if since the plain body,
+               through split exit guards R96/R97, assume-removal
+               R98, register-const flag R99, direct-init pool
+               R100, int-pad bs R101 and align(8) bs R102, all
+               inert; goto was only used for the three exit
+               guards, never for this branch. Stating the two
+               forward branches directly changes the CFG node
+               the flag/pool/params claimants are colored and
+               shrink-wrapped against, which may claim the esi
+               save in the prologue while the params load still
+               sinks past the pool jz. Same tests/order/sends,
+               no init skipped. Confirm +0x1c=56 8d 4c 24 size
+               250; refute diff stays +0x1c..1f or reshuffle. */
+            if (flag)
+                goto sendc0047D7A0;
+            if (!pool->m_2de6c[(unsigned short)p[1]])
+                goto send0047D7A0;
+        sendc0047D7A0:
+            g_p0047D7A0_004FC438->SendC00493A40(
+                g_sz0047D7A0_004BE944, &bs,
+                (unsigned short)p[1], 2);
+        send0047D7A0:
             g_p0047D7A0_004FC438->Send00493C10(
                 g_sz0047D7A0_004BE944, &bs,
                 (unsigned short)p[1], 2);
@@ -3353,9 +3376,27 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
                    as a claimant; naming it may shift loop-head
                    alignment onto the 2-byte pad (+1). */
                 register const unsigned char state0048966F = e->m_2f95; /* R80 */  /* B20R52: register state (R50 plain state local inert obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs obj nop +0x10). Orig mov al,[eax+0x2f95]/cmp al,2/je/cmp al,3/je: register claim on the al claimant itself untried (register present/e/id/i/highest all tried), may shift head alignment onto 2-byte pad (+1). */
-                if (state0048966F == 2 || state0048966F == 3) {
+                /* B20R103: state test split into two positive
+                   ifs, each with its own return-1 edge (orig
+                   mov al,[eax+0x2f95]/cmp al,2/jz found
+                   0x4896ad-b5, cmp al,3/jz found 0x4896b7-b9,
+                   found = separate pop/mov eax,1 exit; obj 95
+                   vs orig 96, only delta loop-head pad mov
+                   edi,edi head +0x11 vs nop head +0x10).
+                   Positive || chain since R84 through assume
+                   R96/R97, optimize xat R98, const-pointee e
+                   R99 and +=1 increment R100, all inert;
+                   inverted && guard-continue was B20R10F and
+                   switch B19R6, but two positive return edges
+                   never tried. The extra CFG edge may shift
+                   loop-head alignment onto the 2-byte pad.
+                   Same tests/order/exits. Confirm size 96,
+                   pad 8b ff, head +0x11; refute still 95 or
+                   body bytes move. */
+                if (state0048966F == 2)
                     return 1;
-                }  /* R84: positive || state test (guard-continue inverted && form since B20R10F; || chain only tried in twin nested-if shape B19R7, never on current register-const claimant base; obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10). Orig cmp al,2/je found/cmp al,3/je found is the positive form; branch/block layout change may shift loop-head alignment onto 2-byte pad (+1). */
+                if (state0048966F == 3)
+                    return 1;  /* R84: positive || state test (guard-continue inverted && form since B20R10F; || chain only tried in twin nested-if shape B19R7, never on current register-const claimant base; obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10). Orig cmp al,2/je found/cmp al,3/je found is the positive form; branch/block layout change may shift loop-head alignment onto 2-byte pad (+1). */
             }
     }
     } /* B20R93 enclosing highest>=0 guard */
@@ -3423,7 +3464,7 @@ static __forceinline void Write16U0048A230(CBit0048A230 *bs,
 // COORDINATOR mangling ?Wrap@CUnk0048A230@@QAEXHG@Z
 // -> ?Wrap@CUnk0048A230@@QAEXHH@Z.
 #pragma optimize("awx", on) /* B20R98 0x0048a230: x PPro scheduling added (obj 261 exact only self/slot esi/edi swapped; a R94 aw R95 plain/assume/register forms inert, x never scoped; interleaved saves are scheduling artifact). Confirm +0x28=57 +0x4a=56 261; refute swap persists. */ /* B20R95 0x0048a230: no-aliasing-across-calls w added a->aw (orig push edi/mov edi,ecx between cmp bx,0x3e8 and jc, push esi/lea esi,[ecx+edi+0xb7]; obj 261 exact, only self=esi/slot=edi swapped, optimize a R94 and every register/const/volatile claimant, guard, decl-order, __assume(slot) and int-w dose inert, w never scoped here). Slot lives from the lea across ctor/Method/Send to the final *slot=0 store while self feeds the lea and both m_64 reads; dropping cross-call aliasing may seat slot=esi, self=edi. Restored by existing optimize("",on) after Wrap. Confirm +0x28=57, +0x4a=56, size 261; refute swap persists. */ /* B20R94: assume-no-aliasing scoped Wrap only (size exact 261 only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc, push esi/lea esi,[ecx+edi+0xb7]; register/const/volatile claimant guard decl __assume(slot) R91 int-w R93 inert, optimize pragma never scoped here). Slot into self while m_64 read via this and &w/&bs escape, coloring tie-break on aliasing model a (not in /O2) changes; may seat slot=esi self=edi. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */
-void CUnk0048A230::Wrap(register const int a1, register const int model) /* B20R100: register-const params, register-only since R40/R86, const never on a1/model (orig ebx=model 0x48a24c full-width, cmp bx,3e8/push edi/mov edi,ecx 0x48a253-59/jc, push esi/lea esi,[ecx+edi+b7] 0x48a27a/7b, a1 loaded late 0x48a2de; obj 261 exact only self=esi/slot=edi swapped, unsigned idx R99, optimize awx R98, assume self R97 inert). Invariant ebx claimant priority shift may recolor self=edi/slot=esi; top-level const, mangling HH unchanged. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */  /* B20R40: see below */ /* R86: register a1 (model register since B20R40, a1 claimant untried; may reorder self/slot esi/edi swap) */
+__declspec(noinline) void CUnk0048A230::Wrap(register const int a1, register const int model) /* B20R103: noinline on the Wrap definition (orig cmp bx,0x3e8/push edi/mov edi,ecx/jc 0x48a253-5b, cmp bx,0x4a9/ja, push esi/lea esi,[ecx+edi+0xb7] 0x48a27a-7b; obj 261 exact, only self=esi/slot=edi swapped, through register-const params R100, int-pad bs R101 and c-exit goto extraction R102, all inert; noinline never scoped on this unit, though it is on D7A0/8966F in this file). Orig is a standalone thiscall method reached by call, never inlined; formalising that changes the entry/coloring context the self and slot claimants are allocated in, which may seat self=edi (saved between the compares) ahead of slot=esi (at the lea). Mangling ?Wrap@CUnk0048A230@@QAEXHH@Z unchanged (noinline/register/top-level const not mangled), body/frame/EH unchanged. Confirm +0x28=57, +0x4a=56, size 261; refute swap persists. */ /* B20R100: register-const params, register-only since R40/R86, const never on a1/model (orig ebx=model 0x48a24c full-width, cmp bx,3e8/push edi/mov edi,ecx 0x48a253-59/jc, push esi/lea esi,[ecx+edi+b7] 0x48a27a/7b, a1 loaded late 0x48a2de; obj 261 exact only self=esi/slot=edi swapped, unsigned idx R99, optimize awx R98, assume self R97 inert). Invariant ebx claimant priority shift may recolor self=edi/slot=esi; top-level const, mangling HH unchanged. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */  /* B20R40: see below */ /* R86: register a1 (model register since B20R40, a1 claimant untried; may reorder self/slot esi/edi swap) */
 {
     // R9: explicit self alias (orig this=EDI, p=ESI; R7/R8
     // implicit this took ESI and p EDI, same size). Alias is

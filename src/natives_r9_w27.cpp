@@ -302,12 +302,28 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        twin's int claimants; bit patterns, copy
        order and the R85 direct dist arg unchanged.
        Semantics identical. */
-    pos.x = p[2]; /* B20R102: member copies, see decl */
-    pos.y = p[3];
-    pos.z = p[4];
-    rot.x = p[5];
-    rot.y = p[6];
-    rot.z = p[7];
+    /* B20R103: pos/rot filled by whole-struct copy
+       assignment from the params cells, not six scalar
+       member stores (still mismatched thru R102 member-
+       struct decl + scalar member copies, R101 separate
+       locals/array copies, R100 register params formal).
+       Orig seven scalar dword stores pos
+       [esp+0x10/14/18], rot [esp+4/8/c] with push
+       ebp/esi/edi interleaved amid the rot stores and
+       params base in eax throughout, model loaded last
+       mov eax,[eax+4] -- the expansion shape of copying
+       two CVector aggregates out of the params array,
+       as the real native reads pos/rot vectors, not six
+       independent scalar claimants whose scheduling
+       keeps the pushes grouped. Aggregate-copy claimant
+       form never tried here (aggregate decl, union,
+       array and member-scalar forms all were). Same
+       slots/values/order, dist/id union unchanged.
+       Confirm: 221, pos+0x10/rot+0x4 slots, pushes amid
+       rot stores, single eax params load; refute: inert,
+       memcpy/rep-movs expansion, slot flip, size moves. */
+    pos = *(CVec00474B40 *)&p[2];
+    rot = *(CVec00474B40 *)&p[5];
     /* R85: dist call arg loaded direct from p[8]
        (orig mov edx,[eax+0x20] / mov eax,[eax+4] /
        push edx / mov [frame],edx: dist pushed from

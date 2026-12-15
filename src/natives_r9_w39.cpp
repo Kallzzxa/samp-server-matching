@@ -288,12 +288,35 @@ static __forceinline int __fastcall TrySetPreviewRotW39(
     }
     {
         register const unsigned short td = *(unsigned short *)&params[2]; /* B20R99: register const td on R98 ushort-lvalue base (obj 177 vs orig 176, g rotates edx vs orig mov ecx,[g] 0x476f10; const claimants tried id R92/e R94/player R95, td only lvalue R98). Orig dx word claimant shares params edx. Confirm 176 mov ecx,[g]; refute inert 177. */
-        if (td < 256 && sub->m_pp[td]) {
-            sub->Method0046FD60(td,
-                                *(int *)&a, *(int *)&b,
-                                *(int *)&c, *(int *)&d);
-            return 1;
+        /* B20R103: td guard polarity -- early
+           return, not nested positive (orig dx=
+           [edx+8] 0x476f81 cmp 0x100 jae fail tail
+           0x476fb9, cmp [ecx+eax*4],0 je SAME tail
+           0x476f93, call fallthrough 0x476faa,
+           params edx / ecx chain g-pool-player-sub;
+           obj 177 vs orig 176, g rotates edx
+           through claimant doses R82-R100, helper
+           sub guard flipped early R101 and caller
+           guards flipped early R102, td guard always
+           nested-positive &&). Early td return
+           makes td-fail/slot-fail one shared exit
+           dominating the call/return-1 tail,
+           reseeding whole-function colouring so g
+           loads ecx and params falls to edx. Same
+           checks/values/order; a-d stores stay
+           before sub je as orig. Confirm: 176,
+           mov ecx,[g] prefix, params edx, je past
+           a-d stores. Refute: inert 177 g edx, or
+           stores sink below je / size moves.
+           Helper static/inlined, only caller
+           Func00476F10; siblings untouched. */
+        if (td >= 256 || !sub->m_pp[td]) {
+            return 0;
         }
+        sub->Method0046FD60(td,
+                            *(int *)&a, *(int *)&b,
+                            *(int *)&c, *(int *)&d);
+        return 1;
     }
     return 0;
 }

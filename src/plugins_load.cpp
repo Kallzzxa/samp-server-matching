@@ -448,8 +448,35 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            two reloads without a value copy or frame slot.
            Confirm: 4 diff bytes at +0xcf/+0xd5/+0xdc/+0xe2
            clear, size stays 360. Refute: seats unchanged. */
-        if (pPluginData->dwSupportFlags &
-            SUPPORTS_AMX_NATIVES) {
+        /* B20R103: Amx flag branch as inverted-guard
+           goto extraction, nested if/else dropped
+           (exact 360; Amx reload seats orig edx/eax
+           0x46a69e/0x46a6ab vs obj eax/ecx through
+           R101 swapped alias declaration order and
+           R100 iVersion local). Orig CFG is literally
+           test dword [esi+4],0x10000 / jz 0x46a6ba
+           (else NULL stores) with the Amx pair falling
+           through and jmp 0x46a6c8 over the else arm.
+           Every dose R72-R101 perturbed claimants
+           inside the nested if/else (captures, hModule
+           temps, plain/volatile reference and pointer
+           aliases, register/const, casts, chain order,
+           declaration order); goto was tried only for
+           the outer cleanup tail (R43) and polarity
+           only on the Load guard (R42), never on this
+           flag branch. Mirroring the orig jump layout
+           in source changes the CFG/allocator graph
+           for exactly the two reloads while calls,
+           stores and order stay identical. Confirm:
+           4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear,
+           size stays 360; refute: seats unchanged
+           (VC normalises goto back to if/else) or
+           layout/size moves. */
+        if (!(pPluginData->dwSupportFlags &
+              SUPPORTS_AMX_NATIVES)) {
+            goto amx_null;
+        }
+        {
             /* B20R86: hAmxModule alias born inside branch
                (exact 360; Amx reload seats orig edx/eax
                0x46a69e/0x46a6ab vs obj eax/ecx through
@@ -777,7 +804,10 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                     *phAmxLoadModule, "AmxLoad");
             pPluginData->AmxUnload =
                 (AmxUnload_t)GetProcAddress(*phAmxUnloadModule, "AmxUnload");
-        } else {
+        }
+        goto amx_done;
+    amx_null:
+        {
             /* B20R54: volatile else-arm NULL stores. Orig
                0x46a6ba/0x46a6c1/0x46a6e0: imm mov dword
                [esi+0x18/0x1c/0x14],0 (7B each), no ebx
@@ -792,6 +822,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             *(AmxLoad_t volatile *)&pPluginData->AmxLoad = NULL;
             *(AmxUnload_t volatile *)&pPluginData->AmxUnload = NULL;
         }
+    amx_done:
         if (pPluginData->dwSupportFlags &
             SUPPORTS_PROCESS_TICK) {
             pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");

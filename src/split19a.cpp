@@ -586,9 +586,37 @@ char *Func00468C80(/* B20R97: register s formal added to R96 register sub (orig 
                tried pre-twin on subc/inner-LHS (158),
                never on the peel RHS of this base.
                Semantics identical. */
-            if ((char)Helper00468C60_19(
-                    (unsigned char)*s) ==
-                (char)Helper00468C60_19(
+            /* B20R103: peel LHS assigned to named ca
+               (obj 154 vs orig 152, push esi first vs
+               orig push ebx through R102 scan operand
+               swap / R101 inner polarity / R100 x-pragma
+               / R95-R99 ca-init, register formals, const
+               diff). Orig peel result mov dl,al 0x468cc7
+               cmp dl,al 0x468cd7 and inner result mov
+               bl,al 0x468cf4 cmp bl,al 0x468cfe: one
+               named ca assigned at the peel (live across
+               the helper(*sub) re-call, dl preserved by
+               the visible helper) then reassigned inner,
+               where dl is taken by the cb preload so ca
+               lands in bl -- the dl/bl split needs no
+               unnamed peel temp. Peel LHS was unnamed in
+               every explicit-peel dose R38-R102 (named
+               subc/d/r were scan/peel temps on pre-peel
+               bases, dropped R37), so ca's first use
+               stayed deep in the inner loop and s claimed
+               esi ahead of ebx=ca. Assigning ca at the
+               peel starts its live range at the outer
+               loop head, seating ebx first. Confirm:
+               152, first push ebx, peel mov dl,al/cmp
+               dl,al and inner mov bl,al kept. Refute:
+               inert 154 push esi first, or ca homed in
+               ebx at the peel (mov bl,al there) growing
+               the shuffle. Byte equality unchanged
+               (both sides unsigned char), mangling
+               unchanged. */
+            if ((ca = (unsigned char)Helper00468C60_19(
+                     (unsigned char)*s)) ==
+                (unsigned char)Helper00468C60_19(
                     (unsigned char)*
                         (volatile const char *)sub)) {
                 /* B20R87: named diff = s - sub inside the
