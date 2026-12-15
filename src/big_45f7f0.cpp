@@ -802,7 +802,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                    orig order; both writes precede the
                    call and neither reads the other,
                    semantics identical. */
-                m_414++;
+                ++m_414; /* B20R110: prefix ++m_414 ack-body counter (obj 2614 vs orig 2613 +1 before +0x33e cleanup reloc; R105 prefix ++seq/R109 prefix ++i/R102 hasAcks literal/R107-R108 literal stores inert, member-counter increment form never varied). Orig mov edx,[esi+0x414] 0x45fa34/inc edx 0x45fa40, store sunk 0x45fa49 after arg pushes -- incremented value itself is the claimant feeding the store; prefix ties update result to m_414 node, reshuffling pad allocation targeting -1. Confirm 2614->2613, +0x33e shift clears; refute still 2614 canonicalised. */
                 hasAcks = 1; /* B20R102: int literal 1, not
                    bool true (obj 2614 vs orig 2613 +1;
                    R95-R101 stats/seq/operand/entry/decl/

@@ -116,7 +116,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                     Register alloc B20R23 inert; volatile
                     alloc untried, top-level volatile on
                     the pointer is unmangled). */
-                 unsigned int a5, CAlloc424 *alloc)
+                 const unsigned int a5, CAlloc424 *alloc) /* B20R110: const a5 (orig edx=[a5 slot] 0x48ab2b write-once, add ecx,edx pool 0x48ab2f, lea ebx,[edx+ebp] m_44 0x48ab31, dead after, while edi=dict ebp=a4 esi=p ebx=alloc own seats; const a3 R108, register a5 dropped R31, const a5 never tried -- plain mutable a5 may claim fifth seat behind obj 376 vs orig 374 push-ebp-first; top-level const scalar unmangled. Confirm 374 push edi first, edx a5 chain; refute inert 376/push ebp) */
 {
     /* B20R31: plain upstream form, all register hints
        and the CEncHead424 box dropped.  Asm: push edi
@@ -914,7 +914,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
            gains slot reads and overshoots). */
         if (pb[len] < cur[len]) {
             *ptr0 = oldMatchPos;
-            ptr0 = &pp->hi;
+            ptr0 = &pair[1]; /* B20R110: index-address ptr0 reseat (orig lea esi,[eax+4] 0x48afdd, mov eax,[esi] pp->hi 0x48afe0, ptr0 slot store [esp+0x10],esi 0x48afe8 -- address and load share the +4 form off eax=pair; &pp->hi struct-member form before, twin 0x48b030 index-address R109, never here. Confirm lea [pair+4] feeding both slot store and hi load, size toward orig 373 frame 0x10; refute inert/frame grows) */
             newMatchPos = pp->hi;
             *(volatile unsigned int *)&len1 = len;
         } else {
@@ -1328,7 +1328,7 @@ __declspec(noinline) void Func0048B030(
         const unsigned char *const curReg = cur; /* B20R99: const-pointer curReg write-once edx 0x48b092-0x48b0a5 feeding pb+cmp. Confirm edx curReg frame 0xc; refute slot/callee-saved */
         const unsigned char *const pb = curReg - delta; /* B20R96: const-pointer pb born at assignment (obj 304 vs orig 301; const curReg is edx dead after first-byte cmp 0x48b0a5, pb is ecx born mov ecx,edx/sub ecx,eax 0x48b096-98 live through first byte 0x48b0a2, len loop and decide mov cl,[eax+ecx] 0x48b0f4 against esi/ebx len0/len1, ebp matchPos, edi pair). Split decl at loop top makes pb an equal mutable claimant from iteration start; write-once birth at use point may seat ecx and drop rotation. Frame 0xc, no EH. Confirm: ecx pb, size toward 301; refute: inert/pb slots. */
         len = (ELen0048B030)(len0 < len1 ? len0 : len1); /* B20R103 enum assign */
-        if (curReg[len] == pb[len]) {
+        if (pb[len] == curReg[len]) { /* B20R110: first-byte compare operands swapped to pb-first (orig mov bl,[eax+ecx] pb byte 0x48b0a2 / cmp bl,[eax+edx] cur byte 0x48b0a5, jnz decide; cur-first source before, len-loop swap R101 was the inner loop only, first-byte site never varied -- load order may reseat ecx=pb/edx=curReg claimants. Confirm pb byte load + cmp cur, size toward orig 301 frame 0xc; refute inert or load order flips) */
             /* B20R36: walking-pointer len loop (obj
                293 vs orig 301; asm esi=lenLimit then
                lea esi,[eax+edx] pp=cur+len, edx=pb-cur
@@ -1802,12 +1802,12 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
                reaches 396 the push-mem account was
                right; overshoot means copies took
                slot homes instead). */
-            unsigned int bCut = p->m_30;
-            unsigned int bCycSize = p->m_18;
-            unsigned int bCyc = p->m_14;
-            unsigned int *bSon = p->m_28;
-            unsigned char *bCur = p->m_0;
-            unsigned int bPos = p->m_4;
+            const unsigned int bCut = p->m_30; /* B20R110: const field-arg copies both calls, twin 0x48b560 R109 form (orig each copy write-once edx/eax load then push 0x48b2e5-0x48b301 and 0x48b33e-0x48b35e, never retained; plain copies R59/R76 are equal mutable claimants vs len/count/result and may take callee-saved/slot homes rotating push chain, const type class never varied here. Confirm edx/eax mov+push pairs, size toward orig 396 frame 0x8; refute inert) */
+            const unsigned int bCycSize = p->m_18;
+            const unsigned int bCyc = p->m_14;
+            unsigned int *const bSon = p->m_28;
+            unsigned char *const bCur = p->m_0;
+            const unsigned int bPos = p->m_4;
             Func0048B030(lenLimitReg, *(volatile unsigned int *)&matchPos, bPos, bCur, bSon, /* B20R95: volatile matchPos read first call too (orig reloads matchPos slot both calls mov edx,[matchPos slot] 0x48b2fb push edx here, 0x48b359 second; only second volatile R86 half-dose; plain here can push-mem/reuse register missing mov+push toward orig 396. Confirm mov+push; refute push-mem/inert) */ /* B20R88: push ecx last */
                          bCyc, bCycSize, bCut);
             /* B20R41: first advance tail in plain field-increment MovePos form (obj 376 vs orig 396, -20 = one tail cross-jumped; asm tail1 ebx=m_14/edi=m_0/edx=m_4/ecx=m_8 loads, inc ebx/edi/edx, stores m_14/m_0/m_4, mov eax,edx cmp eax,ecx, literal mov eax,2 return -- while tail2 ebp=m_14/ebx=m_0 with edi=result live. Spelled-locals tail1 + differentiated tail2 (decl/store reversal, volatile, fused, register, reference, diff-zero R20-R30) canonicalise identical and merge; field increments here were only ever paired with a plain tail2 (B17), never with the current differentiated tail2, so this suffix shape cannot cross-jump into it and both tails emit). */
@@ -1892,10 +1892,10 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
        VC emit 3-byte push-mem, -2 per arg. Copies
        born in load order force mov+push / slot-push
        traffic; cur/matchPos/lenLimitReg forms kept). */
-    unsigned int aCut = p->m_30;
-    unsigned int aCycSize = p->m_18;
-    unsigned int aCyc = p->m_14;
-    unsigned int *aSon = p->m_28;
+    const unsigned int aCut = p->m_30; /* B20R110 const field-arg copies, second call (see bCut) */
+    const unsigned int aCycSize = p->m_18;
+    const unsigned int aCyc = p->m_14;
+    unsigned int *const aSon = p->m_28;
     /* B20R77: aCur field copy at the second call
        too, born between aSon and aPos in asm load
        order (pre-R76 obj 390 vs orig 396; asm
@@ -1916,8 +1916,8 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
        size reaches 396 the missing mov+push
        account was right; overshoot means aCur
        took a slot home instead). */
-    unsigned char *aCur = p->m_0;
-    unsigned int aPos = p->m_4;
+    unsigned char *const aCur = p->m_0; /* B20R110 const field-arg copies */
+    const unsigned int aPos = p->m_4;
     /* R86: volatile matchPos read at second call only (asm mov edx,[esp+0x2c] 0x48b359 push edx; first call plain, half-dose per twin b3a0 R55/R56) */
     register unsigned int *result = Func0048AEB0(
         lenLimitReg, *(volatile unsigned int *)&matchPos, aPos,
@@ -2276,12 +2276,12 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
                [esi+X]; direct field args compress to
                push-mem -2 each across both calls). */
             {
-                unsigned int aCut = p->m_30;
-                unsigned int aCycSize = p->m_18;
-                unsigned int aCyc = p->m_14;
-                unsigned int *aSon = p->m_28;
-                unsigned char *aCur = p->m_0;
-                unsigned int aPos = p->m_4;
+                const unsigned int aCut = p->m_30; /* B20R110: const field-arg copies both calls, twin 0x48b560 R109 form (obj 444 vs orig 446; orig each copy write-once edx/eax load then push 0x48b4ce-0x48b4ea and 0x48b4ff-0x48b521, never retained, len eax/count edi/lenLimitReg ecx own seats; plain copies R59 are equal mutable claimants and may take callee-saved/slot homes rotating push chain, const type class never varied here. Confirm edx/eax mov+push pairs, size toward 446 frame 0x10; refute inert 444) */
+                const unsigned int aCycSize = p->m_18;
+                const unsigned int aCyc = p->m_14;
+                unsigned int *const aSon = p->m_28;
+                unsigned char *const aCur = p->m_0;
+                const unsigned int aPos = p->m_4;
                 Func0048B030(lenLimitReg, matchPos,
                              aPos, aCur, aSon,
                              aCyc, aCycSize, aCut);
@@ -2305,12 +2305,12 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
            matchPos slot reload push last-but-one;
            direct fields push-mem compress). */
         {
-            unsigned int aCut = p->m_30;
-            unsigned int aCycSize = p->m_18;
-            unsigned int aCyc = p->m_14;
-            unsigned int *aSon = p->m_28;
-            unsigned char *aCur = p->m_0;
-            unsigned int aPos = p->m_4;
+            const unsigned int aCut = p->m_30; /* B20R110 const field-arg copies, second call (see first) */
+            const unsigned int aCycSize = p->m_18;
+            const unsigned int aCyc = p->m_14;
+            unsigned int *const aSon = p->m_28;
+            unsigned char *const aCur = p->m_0;
+            const unsigned int aPos = p->m_4;
             result = Func0048AEB0(
                 lenLimitReg,
                 matchPos,
@@ -2420,7 +2420,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
        Register len was tried on twin-adjacent
        0x48b210, never here; decl order unchanged
        for the ICE-prone head). */
-    unsigned int len; /* B20R51: plain len, twin of count above (asm len eax xor eax,eax/mov eax,2/3/clamp, natural home; register len R36 inert on old frame) */
+    enum ELen0048B560 { ELen0048B560_ }; ELen0048B560 len; /* B20R110: enum-typed len (orig len eax caller-saved whole unit: xor eax,eax 0x48b608, mov eax,2/3, pp seed add eax,ebx 0x48b664, sub eax,ebx len 0x48b684, cmp eax,edx, cmp eax,3 clamp 0x48b6a1 into adc0 arg, while esi=p, edi=count/result, ebp=dist, ebx=cur own callee-saved seats; plain len R51/register len R36 dropped, enum count R108/hash/delta kept, len type class never varied vs count/result claimants. Cast assigns below, uses promote identically, frame 0x10 expected unchanged, no EH. Confirm eax len chain, size toward orig 425; refute inert) */ /* B20R51: plain len, twin of count above (asm len eax xor eax,eax/mov eax,2/3/clamp, natural home; register len R36 inert on old frame) */
     if (lenLimit < 4) {
         Helper0048B160_424(p);
         return 0;
@@ -2490,7 +2490,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
         hash[0x10400 + hashValue] = pos;
     }
     const unsigned int cycSize = p->m_18; /* B20R97: const cycSize (obj toward orig 425; const mask and hash3 split R95/R96, register/const claimants on p/pos/dist/hash tried, cycSize constness never varied here). Orig cycSize is ecx write-once: mov ecx,[esi+0x18] 0x48b605, cmp edx,ecx delta2 0x48b60c, ecx reused cur-delta2 0x48b610, while esi=p, edi=pos/len, ebp=hash2/matchPos/dist, ebx=hash3/cur own callee-saved seats. Plain cycSize is an equal mutable claimant that may claim a seat or slot and rotate those; const write-once claimant seats ecx and dies at the compare. Same load/value/order, frame 0x10 expected unchanged, no EH. Confirm: ecx cycSize cmp, size toward 425; refute: inert. */ /* R82: mov ecx,[esi+0x18] at 0x48b605 before xor eax/edi, cmp edx,ecx; twin 0x48b3a0 R81 form, delta3 cmp stays direct cmp ecx,[esi+0x18] */
-    len = 0;
+    len = (ELen0048B560)0; /* B20R110 enum zero */
     count = (ECount0048B560)0; /* B20R108 enum zero */
     if (delta2 < cycSize && *(cur - delta2) == cur[0]) { /* B20R103: pointer-deref delta2 first-byte compare, twin 0x48b210 R101/0x48b3a0 R102 form (orig mov ecx,ebx / sub ecx,edx / mov cl,[ecx] / cmp cl,[ebx] at 0x48b610-16, ecx scratch clobbered, ebx=cur preserved for delta3 compare and pp seed; negative-index cur[-(int)delta2] here can preserve cur in a scratch address or fold to SIB form instead. R93 dosed this form at the delta3 compare only. Confirm sub into ecx + deref, size toward orig 425 frame 0x10; refute inert or cur clobbered/reloaded) */
         /* B20R37: literal 2 stores + len/count before
@@ -2505,7 +2505,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
            dist[0]/count nor delta2 assigned
            before len/count). */
         /* B20R48: len-copy stores, twin b3a0 R46/R47 form (obj419 vs orig425; asm mov eax,2 / mov [ebp],eax / lea ecx,[edx-1] / mov [ebp+4],ecx / mov edi,eax -- one eax=2 feeds len, dist[0] and count=edi, literal 2s here rematerialise). */
-        len = 2;
+        len = (ELen0048B560)2; /* B20R110 enum assign */
         dist[0] = len;
         dist[1] = delta2 - 1;
         count = (ECount0048B560)len; /* B20R108 enum assign */
@@ -2531,7 +2531,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
         /* R83: volatile delta3 read at dist store, twin 0x48b3a0 R82 form (orig second slot reload mov edx,[esp+0x10] at 0x48b643 feeding lea ecx,[edx-1]/store; R81 dosed only condition reload at 0x48b62a, plain delta3 here can stay register-resident). */
         dist[count + 1] =
             *(volatile unsigned int *)&delta3 - 1;
-        len = 3;
+        len = (ELen0048B560)3; /* B20R110 enum assign */
         count = (ECount0048B560)(count + 2); /* B20R108 enum add */
         delta2 = (EDelta20048B560)delta3; /* B20R99 enum reassign */
     }
@@ -2586,8 +2586,8 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
                 } while (pp != end);
             }
         }
-        len = (unsigned int)(pp -
-            *(unsigned char *volatile *)&cur); /* B20R94: volatile cur read at len calc, twin 0x48b3a0 R83 form (orig mov ebx,[esp+0x24] cur slot reload at 0x48b680 on pp-loop exit, then sub eax,ebx at 0x48b684; plain cur here can stay register-resident through the pp loop and miss the slot reload, while the R88/R93 volatile cur read covers only the delta3 compare at 0x48b63b. Confirm: cur slot reload before the pp sub, size toward orig 425, frame 0x10; refute: inert (reload already emitted under negDelta clobber pressure) or reload hoisted onto the pp==end guard path that orig skips via jz 0x48b684, overshooting. Same values/order, mangling unchanged) */
+        len = (ELen0048B560)(pp -
+            *(unsigned char *volatile *)&cur); /* B20R110 enum assign */ /* B20R94: volatile cur read at len calc, twin 0x48b3a0 R83 form (orig mov ebx,[esp+0x24] cur slot reload at 0x48b680 on pp-loop exit, then sub eax,ebx at 0x48b684; plain cur here can stay register-resident through the pp loop and miss the slot reload, while the R88/R93 volatile cur read covers only the delta3 compare at 0x48b63b. Confirm: cur slot reload before the pp sub, size toward orig 425, frame 0x10; refute: inert (reload already emitted under negDelta clobber pressure) or reload hoisted onto the pp==end guard path that orig skips via jz 0x48b684, overshooting. Same values/order, mangling unchanged) */
         dist[count - 2] = len;
         if (len == lenLimitReg) { /* B20R59: cmp eax,edx */
             /* R84: son store via field copies in orig load order (asm mov edx,[esi+0x14] / mov eax,[esi+0x28] / mov ecx,[esp+0x18] matchPos / mov [eax+edx*4],ecx at 0x48b68e-0x48b698; direct p->m_28[p->m_14] form can fold to a single indexed store with different reg seats -- field-copy form proven at both calls, untried at this store). */
@@ -2603,7 +2603,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
         lenLimitReg = *(volatile unsigned int *)&lenLimit;
     }
     if (len < 3)
-        len = 3;
+        len = (ELen0048B560)3; /* B20R110 enum clamp */
     /* R33: result-block form mirroring twin 0x48b3a0
        (obj 428 vs orig 425, frame sub 0x14 vs orig
        0x10; asm edi=eax result, sub edi,ebp

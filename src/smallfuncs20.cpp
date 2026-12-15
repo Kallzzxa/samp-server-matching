@@ -1981,7 +1981,7 @@ char *Func004056E0(register const int amx, CUnk004056E0 *bParam) /* B20R108: reg
        esi=result/edi=bOld; refute: same swap inert or any
        size change. */
     enum EResult004056E0 { EResult004056E0_ };
-    register EResult004056E0 result = (EResult004056E0)0; /* R81: void* result (char/int classes closed; orig mov esi,[edi+4] stores m_4 void* direct into result and matched sibling 0x404a00 uses register void* result beside register bOld) */
+    register EResult004056E0 result = EResult004056E0_; /* B20R110: result zeroed via its enum enumerator instead of (EResult004056E0)0 cast (143B bOld=esi/result=edi b-load-first thru R109 register buf/R108 plain bParam/R103 enum result; enumerator declared R103 but never used as the zero). Orig xor esi,esi result after push esi/push edi/mov edi,[ebp+0xc] bOld, mov edx,[ebp+8] amx leading; enumerator-constant birth is a distinct value node from cast-zero, may claim esi ahead of bOld seating edi and freeing edx. Same value/order/frame/mangling. Confirm: 143B mov edx first, esi=result/edi=bOld; refute: same swap inert or size change. */ /* R81: void* result (char/int classes closed; orig mov esi,[edi+4] stores m_4 void* direct into result and matched sibling 0x404a00 uses register void* result beside register bOld) */
     // B18R14: plen named local dropped, &len.m_0
     // passed directly (B18R13 b seeded before bOld:
     // obj 144 vs orig 143). plen dates from B18R2,

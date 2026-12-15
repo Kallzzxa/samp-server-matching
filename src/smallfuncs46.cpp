@@ -1690,10 +1690,36 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
 
         {
             small.out = (unsigned int)findResult; // B20R35: orig mov out,eax (above)
-            bsPair.big.Method0049CD80(bsPair.auth, 0x10,
+            /* B20R110: named intermediate for the big
+               sub-object address, used at every big call
+               site below (orig lea ecx,[esp+0x5d0] CD80
+               0x49d26d, lea ecx,[esp+0x5c8] B4C0 0x49d287,
+               lea ecx,[esp+0x5c8] B860 s1/s2/s 0x49d2a2/
+               0x49d2cf/0x49d36f, all frame+0x5c0; obj 1649
+               vs orig 1646, frame 0x748, ebx=const 3 for
+               the EH flag instead of orig mov ebx,1 flag
+               store + cmp [eax+0x14],ebx + flag reloads).
+               Every prior dose addressed big through the
+               bsPair member path, so no named value is
+               live across the CD80/B4C0/B860 calls to
+               compete for the free callee-saved ebx
+               (esi=playerId, edi=pool) against the flag
+               constant; a plain bigPtr born here and used
+               at all five sites is that claimant, reseeding
+               colouring in the auth block only. Confirm:
+               mov ebx,1 + flag store from ebx + cmp
+               [eax+0x14],ebx with flag reloads, size
+               1649 -> toward 1646, funclet leas unchanged;
+               refute: inert (lea ecx,[esp+0x5c8] rematerialised
+               at every site, ebx=const 3 retained) or bigPtr
+               homed in ebx replacing the leas with mov
+               ecx,ebx and size dropping well under 1646.
+               Same object/calls/order, not mangled. */
+            CBig46 *bigPtr = &bsPair.big;
+            bigPtr->Method0049CD80(bsPair.auth, 0x10,
                                (unsigned char *)findResult,
                                (unsigned char *)findResult);
-            bsPair.big.Method0049B4C0(0x3e9, &small.out);
+            bigPtr->Method0049B4C0(0x3e9, &small.out);
             // B18R6: nested named s2.  B18R5's
             // expression-temporary s2 left obj 1566 vs
             // orig 1646: a temporary destructs at the
@@ -1884,8 +1910,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
                the store. */
             register bool failed = true; /* B20R107: failed claimant born before the auth expression (obj 1649 vs orig 1646, frame 0x748, CBsPair46 block R103/R106, AuthStr polarity R106 inert; temp expression forms exhausted, flag on stack + ebx=const 3 in obj). Orig mov ebx,1 after the s1 B860 (0x49d2b2), mov [esp+0x30],ebx flag store, s2 size cmp [eax+0x14],ebx (0x49d2db) -- flag register is the <=1 operand -- then flag=3 imm, mov ebx,[esp+0x30] reload both arms, test bl,2/test bl,1 cleanup. failed is the later ebx/bl home (neg/sbb/inc bl after AddPlayer) but was declared after the reason test (B20R26), leaving no claimant live across the B860 calls for the free callee-saved ebx (esi=playerId, edi=pool). Born here initialized true and used as the <= operand, its init should sink to first use after s1 and the compiler flag share ebx once the true value is dead, before failed is reassigned below. Confirm: mov ebx,1 + cmp [eax+0x14],ebx + flag store from ebx, size 1649 -> toward 1646, funclet leas unchanged; refute: const-folded inert (cmp imm 1 retained, no ebx init) or reason store becomes a register store. Same value/order, not mangled. */
             small.reason = (small.out != 0 ||
-                bsPair.big.Method0049B860(0x10).m_14 > 0x28 ||
-                bsPair.big.Method0049B860(0x10).m_14 <= failed) ? 1 : 0;
+                bigPtr->Method0049B860(0x10).m_14 > 0x28 ||
+                bigPtr->Method0049B860(0x10).m_14 <= failed) ? 1 : 0; /* B20R110: bigPtr, see declaration above */
         /* R86: reason test via plain byte copy (orig mov al,[esp+0x10]/test al,al/jz AddPlayer 0x49d329 after s1/s2 cleanup; volatile member test promotes to movzx+dword test, same lever as gpciLenCopy/nameLenByte/authLenByte, untried at reason site). */
         unsigned char reasonByte = small.reason;
         if (reasonByte) {
@@ -1957,8 +1983,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
            same B860 call, same authStr, same AddPlayer
            args/order. */
         failed = pool->AddPlayer46(playerId, bsPair.name,
-            bsPair.big.Method0049B860(0x10).Str46(), bsPair.gpci,
-            0) == 0;
+            bigPtr->Method0049B860(0x10).Str46(), bsPair.gpci,
+            0) == 0; /* B20R110: bigPtr, see declaration above */
             /* B20R88: swap the two addr arguments to orig:
                failed arm closes addr2 (mov edi,[esp+0x28]
                under sub esp,8 = frame+0x20, the
@@ -2868,8 +2894,8 @@ int Func0049E480(unsigned int ip,
         register char *gamemode =
             g_004FC43C_46->GetString46("gamemodetext");
         frame.gamemode = gamemode;
-        gameLen = (int)strlen(gamemode);
-        gameLen = (unsigned int)gameLen > 30 ? 30 : gameLen; /* R85: ternary clamp form for ebp-resident gameLen (orig cmp ebp,0x1e/jbe/mov ebp,0x1e at 0x49e5e2, no slot store unlike hostLen/langLen; if-form clamp through R84 store-order/slot-alias doses may emit test/store sequence seating gameLen off ebp; ternary value-form keeps result in ebp) */
+        /* B20R110: assignment-in-condition gameLen clamp (orig sub ebp,ecx strlen result in ebp 0x49e5e0, cmp ebp,0x1e/jbe/mov ebp,0x1e 0x49e5e2-e7, no slot store; separate assign + ternary clamp since R85, assignment-in-condition dosed hostLen R108/langLen R109/pool R104/players R107, never gameLen). One ebp node feeding cmp and clamp store, mirroring host/lang shape but register-resident. Confirm cmp ebp,0x1e + jbe + mov ebp,0x1e, size toward 1957; refute inert/gameLen spills. Same value/order. */ if ((unsigned int)(gameLen = (int)strlen(gamemode)) > 30)
+            gameLen = 30; /* R85: ternary clamp form for ebp-resident gameLen (orig cmp ebp,0x1e/jbe/mov ebp,0x1e at 0x49e5e2, no slot store unlike hostLen/langLen; if-form clamp through R84 store-order/slot-alias doses may emit test/store sequence seating gameLen off ebp; ternary value-form keeps result in ebp) */
         frame.language = g_004FC43C_46->GetString46("language");
         /* B20R109: assignment-in-condition langLen clamp (hostLen R108, players R107, pool R104; orig 0x49e60a-15 strlen eax/cmp eax,0x1e/store [esp+0x10],eax before jbe, imm32 store over arm -- one eax node cmp+store). Confirm cmp eax,0x1e + pre-jbe store toward 1957; refute inert. */
         if ((unsigned int)(langLen =

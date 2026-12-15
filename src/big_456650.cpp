@@ -1086,12 +1086,40 @@ void __stdcall ProcessNetworkPacket(
                drops one coloring claimant, targeting the 2B
                pad excess. No call between the compares, so
                semantics/EH unchanged. */
-            if (rss->m_cb0 == 8 || rss->m_cb0 == 1 ||
-                rss->m_cb0 == 2) {
+            /* B20R110: connectMode test as fallthrough
+               switch cases, not an OR chain (obj ~2979
+               vs orig 2989, -10; R49 removed the mode
+               local leaving the OR form, R107-R109
+               shift spellings inert/other regions, and
+               switch was never tried anywhere in this
+               function). Orig is three equality branches
+               to one target off a single load reusing
+               the dead rss register: 0x456cd0 mov
+               esi,[esi+0xcb0], cmp esi,8 / jz 0x456ce9,
+               cmp esi,1 / jz 0x456ce9, cmp esi,2 / jnz
+               Handle -- exactly the fallthrough-case
+               shape, while the OR chain presents three
+               separate short-circuit nodes. Switch
+               presents one branch tree over the esi
+               claimant, reseeding its coloring/pad on
+               the -10 base. Confirm: obj up toward 2989
+               or byte gain at 0x456cd0-0x456ce9 with the
+               8/1/2 cmp order kept; refute: obj unchanged
+               ~2979 (tree canonicalised to the OR chain)
+               or a jump table/overshoot past 2991,
+               revert. Semantics/EH/mangling unchanged,
+               funclets 4b0ea6/4b18db/4b1d10 untouched. */
+            switch (rss->m_cb0) {
+            case 8:
+            case 1:
+            case 2:
                 buffer[0] = 0x1d;
                 buffer[1] = 0;
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
                                   ba, port);
+                break;
+            default:
+                break;
             }
         } else {
             if (rakPeer->Method004507C0(ba) > 0x1e) {

@@ -843,10 +843,11 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                none. Confirm: 4 diff bytes
                +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays
                360. Refute: seats unchanged. */
-            pPluginData->AmxLoad =
+            /* B20R110: Amx stores via function-pointer array index [6]/[7] instead of member access (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R109 Load-fail goto/R105 alias-drop/R96 plain member stores; destination index form never tried, hModule-alias/cast/volatile-store axes were source-side). Orig stores mov [esi+0x18],eax / mov [esi+0x1c],eax; index addressing gives the store DAG a scaled-offset node distinct from member-offset, reseating preceding hModule reloads edx then eax. Same calls/order/values. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360; refute: seats unchanged or size moves. */
+            ((AmxLoad_t *)pPluginData)[6] =
                 (AmxLoad_t)GetProcAddress(
                     pPluginData->hModule, "AmxLoad");
-            pPluginData->AmxUnload =
+            ((AmxLoad_t *)pPluginData)[7] =
                 (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         }
         goto amx_done;

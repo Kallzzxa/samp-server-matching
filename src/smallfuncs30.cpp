@@ -2044,7 +2044,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                         if (*cnt > count) { /* B20R97: bound relational flipped memory-operand-first (obj 213 hoists xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, pre-check flip R96 and register index R95 inert; orig bound movzx ebx,word [ebp] 0x44ff96, cmp dword [esp+0x18],ebx count slot vs bound, jge skip 0x44ff9e). count-first spelling invites cmp ebx,[slot]/jle canonicalisation sharing the edx zero; *cnt-first mirrors orig slot-vs-bound cmp operand order. Same test/values, frame/EH unchanged. Confirm test eax,eax/je prefix or bound cmp [slot],ebx/jge at 213; refute inert canonicalised. */
                             *out = entry->m_id;
                         }
-                        ++count;
+                        count++; /* B20R110: postfix count out-branch (orig inc ebx/mov [esp+0x18],ebx discarded at 0x44ffad-b2, xor ebx count zero in-branch, test eax,eax/je +0x6, size 213; ++count in every prior dose, postfix only found/entry else R108/R109). Discarded-value form renumbers count claimant behind shared edx zero. Confirm +0x6 85 c0 size 213; refute inert/xor edx persists. */
                         ++out;
                     }
                 }
@@ -3524,7 +3524,7 @@ else00451910: { /* B20R102: goto target, see dispatch above */
            seat (+2 push/pop -> 174) symmetric to
            the if branch. */
         /* R77W27: direct this dispatch in else branch, self copy left unused (t11 dropped R76 + idd/idw dropped R75 still obj 175 vs orig 174, +0x7 push ebp vs orig push esi; if branch went direct-this B20R73, else kept the plain self copy from B20R53, added as register claimant B34 in the 172 one-seat-short context). Orig else keeps ecx=this untouched through the eax shuttle pushes until mov edx,[ecx] vtable load, seats only esi=a6/si word with ebx/edi pushes unused. A named self live to the dispatch is an excess claimant in the function-wide callee-saved union forcing the ebp seat; dispatching through this directly drops it, aiming push ebx/esi/edi and size 174. Semantics identical. */
-        return this->V21(*(volatile int *)&a1, 0, 0,
+        return this->V21(a1, 0, 0, /* B20R110: plain a1 read else-branch (orig 174: else mov eax,[esp+0x38]/push 0/push 0/push eax a1 last 0x4519ac-b4, seats esi=a6/si, edx=vtable, ebx/edi unused; obj 175 push ebp +0x7 vs orig push esi; plain a1 if R106, plain else a5/a8-a12 R93-R105, else a1 volatile-cast in every dose). Volatile home-slot claimant spans whole else push sequence forcing excess ebp; plain same-slot read drops that weight. Confirm push esi +0x7 size 174; refute 175 persists. If-branch untouched. */
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    a5, /* B20R105: plain a5 read in else branch, mirroring plain if-branch a5 R101 (else a5 volatile in every prior dose; obj 175 push ebp +0x7 vs orig 174 push esi). Orig else pushes a5 via eax shuttle after in-place id build, seats ebx/esi/edi only; volatile home-slot read is excess claimant spanning id build. Confirm push esi +0x7, size 174; refute 175/push ebp persists. Semantics identical. */
                    /* B20R51: else id dword also a6 (esi=[esp+0x28] after push ebx/esi/edi+a12 only, esp=-0x10, slot=entry+0x18=a6; si=a7 word late) */

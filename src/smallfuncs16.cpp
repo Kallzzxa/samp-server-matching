@@ -2043,7 +2043,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
            class) without touching ternary
            polarity or the loop-tail order. Same
            address/semantics. */
-        register char *src = rem + (char *)(node + 1); /* R86: src operand order flipped, rem first (orig lea esi,[esi+ebx+4] at 0x40e21a: SIB base=esi=rem, index=ebx=node; node-first spelling since B20R23/R82 asks base=node/index=rem, opposite SIB byte. Split-vs-single src tried B20R24/R82, operand order never. Same address/semantics) */
+        register char *const src = rem + (char *)(node + 1); /* B20R110: const write-once src (obj 233 vs orig 228 thru R109 register avail; register src R23, split R24, operand-order R86, const dosed on pp/cachedLo/avail/n/offset but never src). Orig lea esi,[esi+ebx+4] 0x40e21a births src in esi once, rep movsd/movsb consume it, never reseated in source. Const claimant may pin esi birth against rem (also esi) coalescing and shed homing toward 228. Confirm: size toward 228, lea esi,[esi+ebx+4] before rep movs; refute: inert 233 or reseat/size grows. Same address/semantics. */ /* R86: src operand order flipped, rem first (orig lea esi,[esi+ebx+4] at 0x40e21a: SIB base=esi=rem, index=ebx=node; node-first spelling since B20R23/R82 asks base=node/index=rem, opposite SIB byte. Split-vs-single src tried B20R24/R82, operand order never. Same address/semantics) */
         memcpy(dest2, src, n); /* B20R51: dest2 slot reload edi */
         /* B20R25: remaining update before dest2
            update (obj 225 vs orig 228, need +3).

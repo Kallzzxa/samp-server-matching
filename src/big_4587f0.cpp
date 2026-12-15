@@ -945,7 +945,25 @@ bool CRakPeer::RunUpdateCycle()
     int error;
     int result;
     __int64 time;
-    unsigned int currentTimeMS;
+    /* B20R110: volatile currentTimeMS (orig slot-resident
+       [esp+0x20]: zero stores 0x458878/0x458b3e, division
+       stores 0x4589f5/0x458bb5/0x4592be, tick store
+       0x459424, reloads mov ecx,[esp+0x20] 0x4589f9/
+       0x458bbf, add eax,[esp+0x20] 0x458c29, mov
+       esi,[esp+0x20] 0x458cc3/0x458d1b before the timeout
+       compares; volatile was tried on bits/i/ping/
+       lastPing/numberOfBitsUsed/condition1/isState5/allow/
+       cipher, never on currentTimeMS, whose ~20 reads/
+       writes across requested/remote/pong/0x06 loops can
+       ride a register pair cache in obj -- obj 4730 vs
+       orig 4780, -50 since the R105-R107 dtor-bearing-base
+       split; confirm obj grows toward 4780 with [esp+0x20]
+       store/reload at the timeout/ping sites and 7 bs
+       funclets retained, refute inert 4730 or overshoot
+       past 4780, killing volatile-currentTimeMS as the
+       missing-code axis). Semantics identical; address
+       never taken, declaration seat/EH scopes unchanged. */
+    volatile unsigned int currentTimeMS;
     CId id;
     CBufferedPacket *buffered;
     // B19R10: callerDataAllocationUsed is unsigned

@@ -546,7 +546,7 @@ int Func0047EDF0(register void * const amx, register int * const params) /* B20R
                values. Confirm: 8b542408 8b0d38c44f00
                before 6aff, size 292; refute: inert or
                duplicated fail epilogue grows size. */
-            if (!(mf & 1)) { goto fail103; }
+            if ((mf & 1) == 0) { goto fail103; } /* B20R110: mf explicit equality-to-zero test vs negated bit test (orig mov al,[ecx+0x96]/test al,1/je fail, edx=params/ecx=[g] before SEH pushes; confirm 8b542408 8b0d38c44f00 before 6aff, a801 je, size 292; refute unchanged/inert, ecx=[g] still sunk) */
             {
                 obj->m_96 = mf & 0xfe;
                 CBitW59 bs;
@@ -885,9 +885,7 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
        6aff, single 66 3d d0 07, size 481; refute:
        net/objPool seat swap persists/size moves. */
     register CObjW59 *objectSlot; if (!(objectSlot = objPool->m_f46280[*(unsigned short *)&params[1]])) { goto fail105; } /* B20R107: objectSlot assignment-in-condition birth (twin playerSlot R106; statement decl+test/const since R99). Orig movzx eax,ax/mov eax,[ecx+eax*4+0xf46280]/test/je fail, edx=[g] before SEH, size 481. Confirm 8b1538c44f00 before 6aff size 481; refute inert/swap/size moves. */ /* B20R99: typed objectSlot, void* conversion dropped (orig eax slot test/je, net edx before SEH pushes, ecx objPool, esi params; named slot R98 void*, typed playerSlot twin never dosed). Same slot/check/order, size 481; refute inert or net/objPool seat swap. */ /* B20R98: named const register objectSlot (twin R97 playerSlot, object slot never named; orig mov eax,[ecx+eax*4+0xf46280]/test eax/je, net edx/objPool ecx/params esi). Inline memory test may fold compare rotating seats; named write-once register temp eax claimant reseeds entry mov edx,[g] before SEH. Same check/order/frame/EH. Confirm load before 6aff eax test 481; refute memory compare/swap. */
-    if (!objectSlot) {
-        goto fail105;
-    }
+    /* B20R110: redundant objectSlot retest dropped, assignment-condition test sole (orig single mov eax,[ecx+eax*4+0xf46280]/test eax/je fail, edx=[g] before SEH pushes; confirm 8b1538c44f00 before 6aff, single eax test, size 481; refute unchanged/inert or seat swap) */
     /* B20R85: pool loaded through the const register
        net local, not a fresh g_004FC438 chain (chain-
        form axis on top of R84 const net; pool has read
@@ -1875,7 +1873,7 @@ int Func0047F9D0(register void *amx, register int * const params) /* B20R100: re
            6a08 8d4c240c 51 8d4c2414 88442410, size 230;
            refute: dl/eax seating persists or frame
            grows. */
-        bs.Method0044DF40(*(unsigned char *)&params[2]); /* B20R104: Write8 fed the genuine byte lvalue instead of cast truncation (byte-materialization axis; member uchar overload fed (unsigned char)params[2] since R101, through direct-slot R103 -- deref form, as used for the m_301f store above, never at this site). Orig mov al,[esi+8] after ctor/push 1/push 8/lea ecx,temp/push ecx/lea ecx,bs/mov [temp],al, size 230: byte reload claims al, freeing ecx for the temp lea. Same byte/bits/order. Confirm: 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410, size 230; refute: dl/eax seating persists or frame grows. */
+        bs.Method0044DF40(((unsigned char *)params)[8]); /* B20R110: Write8 byte-index load vs ushort-cell byte lvalue (orig mov al,[esi+8] after ctor, push1/push8/lea ecx,temp/push ecx/lea ecx,bs/mov [temp],al; confirm 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410, size 230; refute unchanged/dl-eax seating) */ /* B20R104: Write8 fed the genuine byte lvalue instead of cast truncation (byte-materialization axis; member uchar overload fed (unsigned char)params[2] since R101, through direct-slot R103 -- deref form, as used for the m_301f store above, never at this site). Orig mov al,[esi+8] after ctor/push 1/push 8/lea ecx,temp/push ecx/lea ecx,bs/mov [temp],al, size 230: byte reload claims al, freeing ecx for the temp lea. Same byte/bits/order. Confirm: 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410, size 230; refute: dl/eax seating persists or frame grows. */
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
            FC10/EDF0 siblings all direct). Asm: mov
@@ -2213,9 +2211,7 @@ valid:
         goto done105;
     }
     register void *e; if (!(e = pool->m_24de4[playerid])) { goto done105; } /* B20R106: slot e born by assignment-in-condition (claimant-birth axis; statement decl + separate test since direct slot R96/const e R97, through register-amx R103/second-Send-via-net R104/goto R105, assignment-in-condition never in FAC0). Orig movzx ecx,di/push ebp/mov ebp,[eax+ecx*4+0x24de4]/test ebp,ebp/pop ebp/je 0x47fbf0 at 0x47fb3c-4a -- dying slot consumed by its own test in a push/pop callee-saved seat while pool eax/net edx/params esi/style ebx/playerid edi live, mov edx,[g] before SEH pushes 0x47fac6, size 333 (obj 335 class). Condition-birth ties e to the branch, aiming at the ebp push/pop form and edx net seating; retained if(!e) below CSEs to nothing. Same slot/checks/order/return. Confirm: push ebp/mov ebp,slot/test ebp/pop ebp, 8b1538c44f00 before 6aff, size toward 333; refute: memory compare, duplicate test, size stays 335, or inert. */ /* B20R97: const added to register slot temp e (obj toward orig 333; direct slot register e R96, explicit playerid bound R95, register/const net/pool/params/style/playerid forms tried, const e never tried here). Orig cmp di,0x3e8/jae return-1/movzx ecx,di/push ebp/mov ebp,[eax+ecx*4+0x24de4]/test ebp/pop ebp/je return-1 0x47fb31-4a, dying slot ebp while pool eax, net edx, params esi, style ebx, playerid edi live. Mutable e is an equal claimant that may fold to memory compare; const write-once register e mirrors dying ebp claimant and reseeds colouring. Same slot/check/order, frame/EH unchanged, e dead before bs ctor. Confirm: push ebp/mov ebp,slot/test/pop ebp, size toward 333; refute: memory compare or inert. */ /* B20R96: slot indexed directly into register temp, GetSlotState getter dropped now that R95 explicit bound check guards the index (getter return claimant in every prior form; direct slot never tried here, twin F7E0 R95/EDF0 direct R41). Orig cmp di,0x3e8/jae return-1/movzx ecx,di/push ebp/mov ebp,[eax+ecx*4+0x24de4]/test ebp/pop ebp/je return-1 0x47fb31-0x47fb4a -- dying slot value in callee-saved ebp push/pop while eax=pool/edx=net/esi=params/ebx=style/edi=playerid live. Named register e mirrors that dying claimant instead of getter int return folding to memory compare. Frame/EH unchanged (e dead before bs ctor). Confirm: push ebp/mov ebp,slot/test/pop ebp, size 333; refute: memory compare persists, size stays 335. Same slot/checks/return. */
-    if (!e) { /* B20R35: retained pool eax, see above */
-        goto done105;
-    }
+    /* B20R35: retained pool eax, see above */ /* B20R110: redundant e retest dropped, assignment-condition test sole (orig push ebp/mov ebp,[eax+ecx*4+0x24de4]/test ebp/pop ebp/je done, edx=[g] before SEH pushes; confirm 8b1538c44f00 before 6aff, single ebp test, size toward 333; refute unchanged/size 335) */
     {
         /* B20R52: player local split from store. Asm:
            eax=[edx+8] reload, eax=[eax+ecx*4+0x25d84]

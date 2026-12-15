@@ -1637,7 +1637,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // the first callee home ebx, rotating len to edi
     // and the late dst load to esi, restoring orig
     // push order and the +3 duplicated empty epilogue.
-    register char *s = src;
+    register char *const s = src; /* B20R110: const-pointer s (register plain s since B19R8; const claimant never tried in this unit). Orig push ebx / mov ebx,[esp+0x10] src 00496c30 / mov eax,ebx strlen scan, ebx kept as loop index in matched load mov cl,[edx+ebx] 00496c60 while j=eax is SIB base in stores mov [eax+esi],cl 00496c6d and terminators [eax+esi]/[eax+ecx]. Write-once const on the longest-lived claimant changes its identity against len/i/j/dst, aiming to seat j as SIB base in all three stores at identical size/homes. Confirm 93 B, SIB 0x30/0x30/0x08; refute 93 B SIB inert or size/home move. Semantics identical: s never reassigned. */
     // B19R6: unsigned len/i/j (R5 for-loop rotation
     // REGRESSED obj 90 -> 77 vs orig 93, reverted to
     // the R4 goto-loop shape below). strlen returns

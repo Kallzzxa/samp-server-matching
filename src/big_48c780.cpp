@@ -508,7 +508,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     struct CRepPair101 {
         unsigned int repLens[kNumReps];
         unsigned int reps[kNumReps];
-    } repPair101;
+    };
+    __declspec(align(8)) CRepPair101 repPair101; /* B20R110: align(8) on repPair struct local (orig sub esp,0x6c 0x48c780, size 4548; obj 4552 frame 0x64, struct grouping R101 inert on frame, commutes R96-R109 land 4552). 8-aligned 32-byte aggregate cannot pack into 4-aligned gaps beside byte claimants, forcing alignment padding toward frame 0x6c (+8) and reseating array slots. Confirm frame 0x6c, size toward 4548, no and esp,-8 realign; refute inert 4552/0x64 or realign grows. Mentions unchanged via macros. */
 #define repLens repPair101.repLens
 #define reps repPair101.reps
     /* B19R3 (obj 4539 vs orig 4548, -9, /Ob1):

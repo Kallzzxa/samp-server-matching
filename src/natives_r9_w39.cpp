@@ -675,7 +675,7 @@ int Func00476F10(void *amx, register int *params) /* B20R96: register params for
                     c = *(float *)&params[5];
                     b = *(float *)&params[4];
                     a = *(float *)&params[3];
-                    if (!sub) {
+                    if (sub == 0) { /* B20R110: explicit sub==0 compare (!sub in every dose; guard polarity flips R101-R103 and split td guard R107 kept !sub form, a-d decl/assign order R106/R108, optimize-g R109; orig mov ecx,[ecx+0x2d4b]/test ecx,ecx 476f5e-64, a-d stores [esp+0x10..0x4] 476f66-7b, je fail delayed 476f7f, ecx chain g/pool/player/sub with params edx, obj 177 vs orig 176 g edx). Explicit equality node may reseat test/je scheduling across the a-d stores and entry colouring so g loads ecx. Confirm 176, mov ecx,[g] prefix, params edx, test ecx with je past stores; refute inert 177 g edx). */
                         return 0;
                     }
                     register const unsigned short td =

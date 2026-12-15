@@ -2222,8 +2222,8 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             }
             break;
         case OP_BOUNDS:
-            operand = *cip++;
-            if ((ucell)pri > (ucell)operand)
+            /* B20R110: fused bounds compare, operand never homed at this site (orig 0x402a99 mov eax,[ebp]/add ebp,4/cmp ebx,eax/jbe dispatch, no operand-slot store; operand statement store in every prior dose, R107/R108 fusion was EQ_C_PRI/ALT setz form, R109 XCHG temp). Confirm BOUNDS block matches orig load/cmp/jbe, size toward orig/entry push edi amx=EDI data=ESI; refute canonicalised inert, swap unchanged, or cascade. Same load/cmp, cip advance identical. */
+            if ((ucell)pri > (ucell)*cip++)
                 RETURN_ERROR(AMX_ERR_BOUNDS);
             break;
         case OP_SYSREQ_PRI:

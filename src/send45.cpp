@@ -788,7 +788,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
-        maxBits -= 8;
+        maxBits = maxBits - 8; /* B20R110: explicit load-sub-store at maxBits site (orig lea edi,[ebx-0x1c] 0x45e62d, test al,jz, sub edi,0x8 0x45e639, shl edi,3, slot store [esp+0x24] 0x45e64f, size 1595; obj ~1593; explicit form dosed at adds/increments R84-R109, never this entry subtraction). Naming maxBits as value operand may seat the edi node across Get() call vs fused -= folding into slot. Confirm sub edi,8 + shl edi,3, size 1595; refute inert 1593. Same value/order. */
     /* B20R56: *isBuffered = 0 BEFORE maxBits <<= 3
        (obj 1593 vs orig 1595; R55 literal i = 0 before
        Serialize inert, and every prior axis was i/j

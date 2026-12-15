@@ -292,7 +292,7 @@ int Func004732A0(void *amx, int *params)
        the guard into the arg loads, mirroring the
        register-veh seating in ESI. Semantics
        identical. */
-    register int *p = params;
+    register int *const p = params; /* B20R110: const write-once p (orig mov edx,[esp+0x10] once 0x4732b5, mov ax,[edx+4] id, mov edx,[edx+8] p[2] before amx reload 0x4732da, veh esi across call; register p R42, const pool R100/out R108/bits R109, p constness never varied, obj 241 vs orig 237 +4 extra reload); confirm 237, single edx params seat, no extra reload; refute inert 241. Same value/uses/order, p never reseated. */
     id = (EId004732A0)(unsigned short)p[1]; /* B20R97 enum assign, ushort truncation kept */ /* B20R96 split-decl assignment, see entry decl */
     /* B20R21: drop the Is() slot re-check, keep only
        At() (obj 241 vs orig 237, prefix diff +0x24 in

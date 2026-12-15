@@ -1468,8 +1468,7 @@ void CUnk0045D840::Wrap()
                 pp += 4;
                 lim++; /* B20R93: lim increment as its own statement after i/pp increments, test i<lim (orig 251 bottom: mov eax,[esi+4] / inc edi / add ebx,4 / inc eax / cmp edi,eax / jl -- the +1 is an in-place inc on the eax claimant after both increments, not a lim+1 expression value; R92 named lim but kept while(i<lim+1), letting VC7.1 lea/fold the +1 or hoist it ahead of inc edi). Statement form mirrors orig succession exactly; lim is reloaded each iteration so semantics identical. Confirm inc eax after add ebx,4 before cmp edi,eax, size toward 251; refute inert or inc hoisted. */
             } while (i < lim);
-            cap = q.m_c;
-            head = q.m_4;
+            cap = q.m_c, head = q.m_4; /* B20R110: comma-sequenced cap/head reload after inner loop (orig mov ebp,[esp+0x20] 45d8fa/mov ebx,[esp+0x18] 45d8fe paired reloads; R107 comma was initial loads only, reload always two statements; confirm paired reload order, size toward 251; refute inert) */
         } }
         release: ;
         self->Method0045C910(e);
@@ -2338,7 +2337,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        dead src slot as orig. Semantics identical. */
     /* B20R86: late-born register dst alias (entry claimants inert/hoisted; orig mov ebx,[esp+0x28] after loop) */
     register unsigned char *const d = dst; /* B20R99: const register dst alias (orig 254: mov ebx,[esp+0x28] 0x463ccc after loop, ebx never rewritten through hdr/pad loads, ctx call, cmp edi,ebx 0x463d0d, both copy arms; plain register d since R86, through register o R87, named/register n R88/R89, subscript tail R90, single i birth R91, compound xor R92, late/const self R93/R94, register pad R95, store forms R96/R97, &src[1] R98, all mismatch; const dosed on self but never d). Write-once const mirrors the orig single-load ebx residence and reseeds colouring against pad/n/o/src. Confirm: single mov ebx,dst after loop kept, size toward 254; refute: inert or d spills/reseats. Semantics identical. */
-    const unsigned char hdr = d[0]; /* B20R101: const hdr (orig 254: mov al,[ebx] 463cd0, mov [esp+0x20],al stack home across ctx call, cmp cl,byte [esp+0x20] 463d07 -- write-once byte homed because ebx/ebp/esi/edi all taken; plain hdr since R74, volatile R56, register hdr in old shapes, const never tried for hdr through const self/d/o R94/R99/R100). Write-once const claimant may pin the home-slot residence and reseed colouring against pad/n/o. Confirm: byte store to reused src slot + memory cmp kept, size toward 254; refute: inert, hdr register-resident, or size moves. Semantics identical. */
+    const unsigned char hdr = *d; /* B20R110: hdr via pointer deref *d vs subscript d[0] (orig mov al,[ebx] 463cd0/mov [esp+0x20],al, ebx=dst; pad deref R107, hdr subscript in every dose; confirm mov al,[ebx]+slot store kept, size toward 254; refute inert) */ /* B20R101: const hdr (orig 254: mov al,[ebx] 463cd0, mov [esp+0x20],al stack home across ctx call, cmp cl,byte [esp+0x20] 463d07 -- write-once byte homed because ebx/ebp/esi/edi all taken; plain hdr since R74, volatile R56, register hdr in old shapes, const never tried for hdr through const self/d/o R94/R99/R100). Write-once const claimant may pin the home-slot residence and reseed colouring against pad/n/o. Confirm: byte store to reused src slot + memory cmp kept, size toward 254; refute: inert, hdr register-resident, or size moves. Semantics identical. */
     /* B20R55: separate unsigned char pad local born
        after the loop, succeeding i (obj 250 vs orig
        254; plain-body/outLen R54 restored the 250

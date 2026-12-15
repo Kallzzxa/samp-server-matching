@@ -903,7 +903,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
                Confirm: obj 426, first g 8b35, movzx ecx
                store kept; refute: still 425. Same volatile
                reload/value/order, semantics identical. */
-            register const int spectate =
+            register const long spectate = /* B20R110: long-typed spectate claimant (orig movzx ecx,word [ebx+8] 0x47abd3/mov [edi+0x30ad],ecx full-dword store, then mov ax,[ebx+8] tid, mov edx,ds:g 8b15 tpool, size 426 vs obj 425 one a1 seat; spectate int since R102, enum pid R103/tid R108, guard polarities R105-R107, int tslot R109 inert, spectate type class never varied). Distinct long claimant in the ecx store seat reseeds colouring so a g load takes orig 8b35/8b15/8b0d seat instead of a1. Confirm: obj 426, fresh g 8b15; refute: still 425. Same volatile reload/value/store. */
                 *(volatile unsigned short *)&params[2];
             player->m_30ad = spectate;
             player->m_30ac = 1;
@@ -1370,7 +1370,8 @@ int Func0047AD00(void *amx, register int * const params) /* B20R92: register add
            extra byte; volatile read kept so the cl load
            stays sequenced at the store. Confirm: obj 289
            dtor +0xe9; refute: still 290 or byte seats dl). */
-        register const unsigned char team = *(volatile unsigned char *)&params[2]; /* B20R97: const register team-byte local (obj 290 vs orig 289; getter lvalue R96, const register player R95, register+const net R94, nested guard, const clone e tried, register team R87 and team-local dropped R91, const team never tried, const+register combination never tried). Orig mov cl,[esi+8] 0x47ad6c, mov [eax+0x2fe9],cl, cl dies at store, byte reloaded 0x47ada5 for Write8, while net edx, pool ecx, params esi, player eax and dying ebx/edi clone pair live. Inline volatile read is a memory claimant that may rotate clone pair seating; named write-once const register team is the cl claimant orig shows, reseeding colouring aiming drop extra byte. Same volatile read/value/order, frame/EH unchanged. Confirm: obj 289, cl team store, dtor kept; refute: still 290 or team seats dl. */
+        enum ETeam0047AD00 { ETeam0047AD00_ }; /* B20R110: enum-typed team claimant (orig mov cl,[esi+8] 0x47ad6c/mov [eax+0x2fe9],cl, byte reloaded 0x47ada5 Write8, net edx/pool ecx/params esi, dying ebx/edi clone pair, size 289 vs obj 290; enum pid R106/idx R108, int clone e R109, const/register team R87/R97 inert, team type class never varied). Distinct enum cl claimant reseeds colouring aiming drop the +1. Confirm: obj 289, cl team store, dying pair kept; refute: still 290 or team seats dl. Same volatile byte read/value/store. */
+        register const ETeam0047AD00 team = (ETeam0047AD00)*(volatile unsigned char *)&params[2]; /* B20R97: const register team-byte local (obj 290 vs orig 289; getter lvalue R96, const register player R95, register+const net R94, nested guard, const clone e tried, register team R87 and team-local dropped R91, const team never tried, const+register combination never tried). Orig mov cl,[esi+8] 0x47ad6c, mov [eax+0x2fe9],cl, cl dies at store, byte reloaded 0x47ada5 for Write8, while net edx, pool ecx, params esi, player eax and dying ebx/edi clone pair live. Inline volatile read is a memory claimant that may rotate clone pair seating; named write-once const register team is the cl claimant orig shows, reseeding colouring aiming drop extra byte. Same volatile read/value/order, frame/EH unchanged. Confirm: obj 289, cl team store, dtor kept; refute: still 290 or team seats dl. */
         player->m_2fe9 = team;
         /* B20R47: by-value Write overloads, x/b temps
            dropped (asm Write16 xor edx,edx / mov
