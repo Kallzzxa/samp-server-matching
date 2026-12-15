@@ -1983,8 +1983,19 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             pri = ~pri;
             break;
         case OP_ADD_C:
-            operand = *cip++;
-            pri += operand;
+            /* B20R105: compound-assign fusion, operand
+               never homed (orig 0x4026d2 mov eax,[ebp]/
+               add ebp,4/add ebx,eax/mov [esp+0x10],ebx;
+               statement operand store + pri += operand in
+               every prior dose, R103/R104 assignment-in-
+               condition/switch were ALIGN_PRI/SCTRL).
+               Fused load keeps operand a pure expression
+               value in EAX as orig, fresh claimant input
+               vs amx/data seat swap. Confirm ADD_C block
+               matches orig, size toward 4579/entry push
+               edi; refute canonicalised inert/cascade.
+               Same load/add, cip advance identical) */
+            pri += *cip++;
             break;
         case OP_SMUL_C:
             operand = *cip++;

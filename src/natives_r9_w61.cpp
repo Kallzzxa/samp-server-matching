@@ -161,8 +161,22 @@ struct CPlayerPoolW61 {
            claimant and shift the push-esi/test/je
            scheduling; typed lvalue mirrors orig
            partial load. Same value/checks. */
+        void *slot; /* B20R105: named slot claimant via
+           assignment-in-condition (size exact 345, sole
+           diff push esi sunk below pool je; enum id R104,
+           && guard R103 inert, slot value always an
+           anonymous !=0 temp in the flat chain). Orig
+           slot is a named-value claimant in edx: mov
+           edx,[eax+ecx*4+0x24de4]/test edx,edx/je tail
+           0x480dbd-c6, push esi between pool test and je
+           0x480d9d-9e, mov esi,params after je. Binding
+           slot in the chain gives that dying edx value a
+           claimant node after id, reseeding shrink-wrap
+           so the esi save dominates the pool branch.
+           Confirm: push esi at +0x2d, size 345; refute:
+           push sinks or size moves. Same checks/order. */
         return this != 0 && id < 1000 &&
-               m_24de4[id] != 0;
+               (slot = m_24de4[id]) != 0;
     }
 };
 
@@ -1142,7 +1156,21 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
                index) with playerPool in edi -- the twin
                flat shape is what seats params in ebx. */
             /* B20R37: loop on playerPool (edi), pp only highest */
-            CPlayerW61 *player; /* B20R104: assignment-in-
+            register CPlayerW61 *player; /* B20R105: register
+               hint on the R104 player claimant (obj 484 vs
+               orig 486, one missing push/pop pair; plain
+               player assignment-in-condition R104 inert,
+               register never on this loop player). Orig
+               player load eax,[edi+i*4+0x25d84] 0x48114a
+               test eax, base for m_28dd byte, par ebx /
+               playerPool edi / highest ebp / i esi saves
+               at +0x42/+0x7b/+0xb8/+0x23. Explicit register
+               claimant in the loop body reseeds callee-saved
+               seating order aiming restore the fourth save
+               pair. Confirm: obj 486, four saves; refute:
+               stays 484 or player claims a saved seat and
+               size moves. Same values/order. */
+            /* B20R104: assignment-in-
                condition player claimant (obj 484 vs orig
                486, one missing push/pop pair; enum i/
                highest R96/R97, polarity R101/R103, bs

@@ -287,7 +287,21 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        model loaded last mov eax,[eax+4]); plain params
        param in every prior dose may reload from its
        stack slot amid the copies/push interleave. */
-    register int *const p = params; /* B20R98: const register p, orig eax params held across copies, p plain-register since R83 const only pool R95. Confirm single eax load 221; refute inert. */
+    /* B20R105: p copy dropped, params used direct
+       (still mismatched thru R104 grouped pos/rot;
+       register p since R83, const R98, register
+       params formal R100 -- two claimants for one
+       value never collapsed). Orig loads params
+       once mov eax,[esp+0x24] 0x474b55 and holds
+       eax across all seven pos/rot/dist copies,
+       model last mov eax,[eax+4]; the p copy is a
+       second birth seam competing with the hinted
+       formal for that eax seat amid push ebp/esi/
+       edi interleave. Dropping it (Flag-dummy-drop
+       axis) leaves the single formal claimant.
+       Same loads/values/order. Confirm: 221,
+       single eax params load, pushes amid rot
+       stores; refute: inert or params reloads. */
     /* B20R88: pos/rot/dist frame copies as int dword
        copies, twin 0x474c20 form (int rot/offset
        members, plain params[n] assigns). Orig copies
@@ -321,18 +335,18 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        Confirm: 221, pos+0x10/rot+0x4 slots, pushes amid
        rot stores, single eax params load; refute: inert,
        memcpy/rep-movs expansion, slot flip, size moves. */
-    pos = *(CVec00474B40 *)&p[2];
-    rot = *(CVec00474B40 *)&p[5];
+    pos = *(CVec00474B40 *)&params[2];
+    rot = *(CVec00474B40 *)&params[5];
     /* R85: dist call arg loaded direct from p[8]
        (orig mov edx,[eax+0x20] / mov eax,[eax+4] /
        push edx / mov [frame],edx: dist pushed from
        the params load register, frame store after
        the push; L.dist arg form may reload-push
        from the frame slot instead). */
-    dist = p[8]; /* B20R101: separate dist local, see decl */
-    id = pool->Method00465380(p[1], (void *)&pos,
+    dist = params[8]; /* B20R101: separate dist local, see decl */
+    id = pool->Method00465380(params[1], (void *)&pos,
                               (void *)&rot,
-                              *(float *)&p[8]);
+                              *(float *)&params[8]);
     if ((unsigned short)id != 0xffff) {
         /* B20R74: net local dropped, direct g chain
            (R58/R59 kept the named net claimant;

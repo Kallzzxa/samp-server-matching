@@ -1205,8 +1205,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            should stay 2341. Risk: grouping canonicalizes. */
         { /* R84W01: nested scope around kbits pair + call */
         register const double kbitsPerSecondSent =
-                sentBits * inverseElapsedTime * 0.001,
-            kbitsPerSecondReceived =
+                sentBits * inverseElapsedTime * 0.001; /* B20R105: kbits pair split into separate declarations, sent first (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 before mov [esp+0x78],ecx spill/fmul 0.001 0x44f49a, obj spill first; grouped order swap R104 inert). Grouped declarators were every prior form; separate statements give each FP tree its own sequenced declaration boundary, changing scheduler queue order at the swap. Confirm cluster flips/past +0x380 size 2341; refute inert canonicalised) */
+        register const double kbitsPerSecondReceived =
                 receivedBits * inverseElapsedTime; /* B20R104: grouped declarator order swapped, sent first (exact 2341, sole cluster +0x380 queue load sinks past spill; orig sent-kbits fstp precedes received-kbits completion). Confirm queue load flips ahead of spill; refute inert canonicalised. */ /* B20R58: revert B20R52 sent-scaling-to-arg; scaling back in local */
         /* B20R4: messagesInQueue plain, moved AFTER
          * both kbits locals (last forest position

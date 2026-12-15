@@ -181,143 +181,6 @@ int Func00476E90(void *amx, int *params)
     return 0;
 }
 
-/* B20R82: a-d/sub/td-guard/call in a __forceinline
-   helper, float locals initialized before the
-   sub/td guard (matched twin 0x00476430 w35 scope
-   shape: float locals before if(pool) materialise
-   frame copies between test ecx and its je, never
-   sink). Caller-side forms all failed: top inits
-   deref params before the g test (g in edx, 177),
-   inner/split assigns sink into the call branch
-   (157). a init before sub load = orig eax=
-   params[3] interleave at 0x476f5b; b-d after sub
-   load, je delayed past stores at 0x476f7f. */
-static __forceinline int __fastcall TrySetPreviewRotW39(
-    register CSubW39 * const sub, int *params) /* B20R100: register const helper sub formal (obj 177 vs orig 176, g rotates edx vs orig mov ecx,[g] 0x476f10; register/const claimants tried on id R91/R92, e R94, player R90/R95, td R99 and params formal R96, sub only ever seated by __fastcall R89, never hinted). Orig sub is the write-once end of the ecx chain: mov ecx,[ecx+0x2d4b] 0x476f5e, test ecx 0x476f64, je delayed past a-d stores to 0x476f7f, m_pp base cmp [ecx+eax*4] 0x476f8f, thiscall ecx=sub 0x476faa, params edx throughout. An immutable register claimant on that final link reseeds whole-function colouring so the chain head g loads ecx and params falls to edx. Helper is static/inlined: exported symbol/mangling and semantics unchanged. Confirm: 176, mov ecx,[g] prefix, ecx chain through sub test; refute: inert 177 g edx, or size moves. */
-{
-    /* B20R89: helper takes sub directly, not player
-       (orig 176; R82-R88 helper took player and
-       loaded sub inside, after the float decls).
-       Orig ecx chain ends at sub: ecx=player load
-       0x476f54, eax=params[3], ecx=[ecx+0x2d4b] sub
-       at 0x476f5e, test ecx, a-d frame stores,
-       sub-null je delayed to 0x476f7f, ecx=sub
-       thiscall at 0x476faa; player is dead the
-       instant sub loads and params stays edx.
-       __fastcall sub=ecx / params=edx makes sub
-       the helper's first claimant, seated before
-       the float frame locals exist, exactly the
-       orig coloring; caller evaluates
-       player->m_2d4b as the argument so the sub
-       load still precedes every frame store.
-       Confirm: mov ecx,[ecx+0x2d4b] + test before
-       stores, je past stores, size 176; refute:
-       same diff (arg identity inert inlined) or
-       stores sink ahead of the sub load. */
-    /* R86: sub load first, then all four float
-       locals, then if(sub) -- the matched twin
-       0x00476430 (w35) scope shape (pool load,
-       float x/y/z/zoom, if(pool)). Orig test
-       ecx,ecx at 0x476f64 precedes every frame
-       store (0x476f66-7b), sub-null je delayed
-       to 0x476f7f past all stores; only the
-       params[3] load into eax at 0x476f5b is
-       hoisted ahead of the sub load at 0x476f5e,
-       a scheduler hoist, not source order. The
-       R82 split a/sub/b-d interleave sequences
-       a's store before the sub test and introduces
-       a frame claimant before sub; sub-first
-       makes sub the first claimant (ecx chain
-       g/pool/player/sub/thiscall as orig, params
-       edx). A-d-after-sub was only tried in the
-       caller inside if(e) (R48-R77, copies sank,
-       obj 157), never in this helper scope. */
-    /* B20R88: a-d declared before sub, assigned
-       after the sub load (orig sub esp,0x10 frame
-       reserved at entry, stores [esp+0x10..0x4]
-       after test ecx, je delayed past stores).
-       Frame locals as helper's first claimants,
-       init/store order unchanged. Confirm: frame
-       stores materialise pre-je at orig slots,
-       size 176; refute: copies sink (157) or
-       same diff (decl order inert in helper). */
-    float a, b, c, d; /* B20R104: grouped declarator for the a-d frame locals, four decl statements before (orig mov ecx,[g] 0x476f10, sub esp,0x10, ecx chain pool/player/sub, test ecx 0x476f64, a-d stores [esp+0x10..0x4] 0x476f66-7b, sub-null je delayed to 0x476f7f, params edx throughout; obj 177 vs 176 g rotates edx thru R103 td-guard polarity + R102 caller early returns + R101 helper early return + claimant doses R82-R100, a-d always four separate declarations). Four decl statements are four frame-claimant birth seams the scheduler can rotate the g/params colouring around; one grouped node births all four frame slots together ahead of the assignments, reseeding whole-function colouring so g loads ecx and params falls to edx. Helper static/inlined, sole caller Func00476F10, matched siblings untouched, same values/order/semantics, no EH/mangling change. Confirm: 176, mov ecx,[g] prefix, params edx, je past a-d stores; refute: inert 177 g edx, or stores sink/size moves. */
-    a = *(float *)&params[3];
-    b = *(float *)&params[4];
-    c = *(float *)&params[5];
-    d = *(float *)&params[6];
-    /* B20R83: single-load td inside the R82 helper
-       (orig dx=params[2] word once at 0x476f81,
-       cmp dx,256, movzx eax,dx for m_pp index,
-       push edx; current helper touches params[2]
-       three times). Single-load td was judged
-       only in pre-helper caller layouts (R51/R74),
-       never with the R82 float-locals-before-guard
-       helper scope; removing two params touches
-       reseeds params vs g/sub colouring. */
-    /* R85: td scoped inside the sub guard (orig
-       je sub-null at 0x476f7f BEFORE mov dx,
-       [edx+8] at 0x476f81; td init above the flat
-       guard lets VC schedule the dx load ahead of
-       the je/stores). Single-load td kept. */
-    /* B20R101: helper branch polarity -- sub guard
-       as early return, not nested positive (orig
-       mov ecx,[g] 0x476f10, ecx chain pool/player/
-       sub, test ecx 0x476f64, a-d stores, sub-null
-       je delayed past stores to fail tail
-       0x476f7f, params edx throughout; obj 177
-       vs orig 176, g rotates edx through claimant
-       doses R82-R100, helper sub guard always
-       nested positive since R82). Early-return
-       layout keeps a-d stores before the branch
-       in source order but makes td/call/return-1
-       dominate the fail tail, reseeding whole-
-       function colouring so g loads ecx and
-       params falls to edx. Same checks/values/
-       order. Confirm: 176, mov ecx,[g] prefix,
-       params edx, je past a-d stores. Refute:
-       inert 177 g edx, or stores sink below je /
-       size moves. Helper static/inlined, only
-       caller Func00476F10; matched siblings
-       untouched. */
-    if (!sub) {
-        return 0;
-    }
-    {
-        register const unsigned short td = *(unsigned short *)&params[2]; /* B20R99: register const td on R98 ushort-lvalue base (obj 177 vs orig 176, g rotates edx vs orig mov ecx,[g] 0x476f10; const claimants tried id R92/e R94/player R95, td only lvalue R98). Orig dx word claimant shares params edx. Confirm 176 mov ecx,[g]; refute inert 177. */
-        /* B20R103: td guard polarity -- early
-           return, not nested positive (orig dx=
-           [edx+8] 0x476f81 cmp 0x100 jae fail tail
-           0x476fb9, cmp [ecx+eax*4],0 je SAME tail
-           0x476f93, call fallthrough 0x476faa,
-           params edx / ecx chain g-pool-player-sub;
-           obj 177 vs orig 176, g rotates edx
-           through claimant doses R82-R100, helper
-           sub guard flipped early R101 and caller
-           guards flipped early R102, td guard always
-           nested-positive &&). Early td return
-           makes td-fail/slot-fail one shared exit
-           dominating the call/return-1 tail,
-           reseeding whole-function colouring so g
-           loads ecx and params falls to edx. Same
-           checks/values/order; a-d stores stay
-           before sub je as orig. Confirm: 176,
-           mov ecx,[g] prefix, params edx, je past
-           a-d stores. Refute: inert 177 g edx, or
-           stores sink below je / size moves.
-           Helper static/inlined, only caller
-           Func00476F10; siblings untouched. */
-        if (td >= 256 || !sub->m_pp[td]) {
-            return 0;
-        }
-        sub->Method0046FD60(td,
-                            *(int *)&a, *(int *)&b,
-                            *(int *)&c, *(int *)&d);
-        return 1;
-    }
-    return 0;
-}
-
 // 0x00476f10 (PAWN native: PlayerTextDrawSetPreviewRot)
 int Func00476F10(void *amx, register int *params) /* B20R96: register params formal (obj 177 vs orig 176, g rotates to edx vs orig mov ecx,[g] 0x476f10; register/const claimants tried on locals id R91/R92, e R94, player R90/R95 and helper sub/a-d forms, but the params formal itself was never hinted). Orig params is the second claimant seated edx: mov edx,[esp+0x1c] 0x476f22 after the g test, ax=[edx+4] id, dx=[edx+8] td at 0x476f81, push edx as helper arg 0x476fa9, live across the whole guard chain while g/pool/player/sub run the ecx chain. An explicit register home on the formal claims that edx seat at entry and reseeds colouring so g loads ecx instead of params out-claiming the chain. Hint only, mangling/semantics unchanged, frame/EH unchanged. Confirm: 176, mov ecx,[g] prefix, params edx; refute: inert 177 g edx, or params spill/size moves. */
 {
@@ -756,8 +619,45 @@ int Func00476F10(void *amx, register int *params) /* B20R96: register params for
                    size 176, call then mov eax,1 with no
                    test eax; refute: same diff (wrapper
                    already merged) or size moves. */
-                return TrySetPreviewRotW39(player->m_2d4b,
-                                           params);
+                /* B20R105: __fastcall helper dropped, body
+                   inlined here (obj 177 vs orig 176, g edx
+                   vs orig mov ecx,[g] 0x476f10 thru R104
+                   grouped a-d; helper seam since R82, but
+                   caller/helper/td guards all flipped to
+                   early-return R101-R103 since -- direct
+                   body never retried under that polarity).
+                   Orig one ecx chain g/pool/player/sub,
+                   test ecx 0x476f64, a-d stores
+                   [esp+0x10..0x4], sub je delayed 0x476f7f,
+                   params edx throughout: no fastcall
+                   arg-binding seam reseeding colouring.
+                   Sub/a-d/td forms kept verbatim from
+                   helper. Confirm: 176, mov ecx,[g]
+                   prefix, params edx, je past stores;
+                   refute: inert 177 g edx, stores sink. */
+                {
+                    register CSubW39 *const sub =
+                        player->m_2d4b;
+                    float a, b, c, d;
+                    a = *(float *)&params[3];
+                    b = *(float *)&params[4];
+                    c = *(float *)&params[5];
+                    d = *(float *)&params[6];
+                    if (!sub) {
+                        return 0;
+                    }
+                    register const unsigned short td =
+                        *(unsigned short *)&params[2];
+                    if (td >= 256 || !sub->m_pp[td]) {
+                        return 0;
+                    }
+                    sub->Method0046FD60(td,
+                                        *(int *)&a,
+                                        *(int *)&b,
+                                        *(int *)&c,
+                                        *(int *)&d);
+                    return 1;
+                }
                 /* B20R75: clone/forwarder removal in the
                    R59+R74 layout (no top copies,
                    single-load id/td). Orig 0x476f81-aa

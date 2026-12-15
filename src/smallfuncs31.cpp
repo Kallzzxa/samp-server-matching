@@ -1369,7 +1369,7 @@ void CUnk0045D840::Wrap()
             /* R85W35: volatile element load in wrap arm only (R84 direct e load still mismatch; orig duplicates the 5-byte mov esi,[eax+ebp*4-4] in wrap and head==0 arms, wrap copy before xor ebx,ebx/store -- plain loads cross-jump/sink into one). A volatile read cannot sink past the head store or merge with the plain head==0 load, forcing the duplicated in-place load; same instruction/addressing. */
             e = (CElem0045D840 *)*(void * volatile *)&q.m_0[cap - 1];
             q.m_4 = head = 0; /* B20R99: chained wrap zero (orig 251: mov esi,[eax+ebp*4-4] 0x45d8ad, xor ebx,ebx 0x45d8b1, mov [q.m_4],ebx 0x45d8b3 -- zero born in head register, stored from it; two-statement head=0/q.m_4=head since fused body, through volatile wrap load R85, else-if R88, const self R94, volatile base R95, pp member-address R96, register lim R97, const tail R98, all mismatch). Chained assignment ties the q.m_4 store value to the head claimant's residence instead of letting an immediate-0 memory store decouple from head zeroing. Confirm: xor ebx,ebx then mov [q.m_4],ebx in wrap arm, size toward 251; refute: inert/canonicalised or immediate store remains. Semantics identical. */
-        } else if (head == 0) { /* B20R88: flattened else-if pop chain (orig wrap fallthrough, test ebx/jnz head-1 arm, fallthrough duplicate cap-1 load; nested else/if form still mismatch vs orig 251) */
+        } else if (!head) { /* B20R105: truthiness head test (orig 251: test ebx,ebx 0x45d8b9 / jnz 0x45d8c7 head-1 arm, fallthrough duplicate cap-1 load; explicit head==0 since flattened else-if R88 through goto-release R104 can emit cmp ebx,0 or reseat the zero compare against cap arm). Bare !head mirrors orig test/jnz polarity exactly. Semantics identical (unsigned head). Confirm: 85 db test ebx,ebx + 75 jnz, size toward 251; refute: inert (already test form) or size moves. */ /* B20R88: flattened else-if pop chain (orig wrap fallthrough, test ebx/jnz head-1 arm, fallthrough duplicate cap-1 load; nested else/if form still mismatch vs orig 251) */
             e = (CElem0045D840 *)q.m_0[cap - 1];
         } else {
             e = (CElem0045D840 *)q.m_0[head - 1];
@@ -2388,7 +2388,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     {
         unsigned char h = (unsigned char)ctx.m_8;
         if ((h ^= (unsigned char)(h << 4)) != hdr) { /* B20R104: assignment-in-condition h xor check (orig 254: mov al,[ctx.m_8]/mov cl,al/shl cl,4/xor cl,al/cmp cl,byte ptr [esp+0x20]/jnz fail -- xor result in cl feeds memory compare immediately, no h home/reload between; compound xor as separate statement since R92 through const hdr R101/src!=0 R102/assignment-expression n R103, assignment-in-condition never tried for h). Folding ties xor result to compare node, mirroring orig xor/cmp adjacency. Semantics identical, h dead after. Confirm xor cl,al/cmp cl,slot adjacency, size toward 254; refute inert or h reseats. */
-            return 0;
+            goto fail; /* B20R105: h-mismatch jumps to shared fail block (orig 254: cmp cl,byte ptr [esp+0x20] 0x463d07 / jnz 0x463d52 fail epilogue at very end, same block guard jz/jl/jnz target; separate return 0 here since nested-guard form through assignment-in-condition R104 lets VC7.1 duplicate or hoist a second fail epilogue). Goto mirrors orig single shared fail continuation. Semantics identical, no EH scope crossed (ctx POD). Confirm: near jnz to end fail block, one xor al,al epilogue, size toward 254; refute: inert (already cross-jumped) or block duplication. */
         }
     }
     /* B20R90: address-of-subscript source in both copy arms (orig 254B, asm func_00463c60.s: cmp edi,ebx / jnz memcpy arm; memmove arm lea eax,[esi+edi+2] push eax push ebx call Helper004A0850, memcpy arm lea esi,[esi+edi+2] then rep movsd/movsb -- pad in esi is the index, src in edi the base, in both arms). Prior: subscript form was only dosed on the loop call (R84, Method004639C0(&src[i], &src[i+4])); the tail arms kept pointer-add src+pad+2 through R85 folded store, R86 register d, R87 register o, R88 named n, R89 register n, all still mismatch. Subscript addressing in the tail mirrors the orig index+base lea shape and may reseat the lea/push order and the esi succession out of pad. Semantics identical. Confirm: lea [esi+edi+2] in both arms, size toward 254; refute: same bytes/size as R89 (inert) or any size growth. */
@@ -2399,6 +2399,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     memcpy(d, &src[pad + 2], *o);
     return 1;
     }
+    fail: /* B20R105: shared fail label, see h check above */
     return 0;
 }
 // ---- 0x004645d0 (pool slot allocation) ----

@@ -690,8 +690,7 @@ int Func0047EDF0(register void * const amx, register int * const params) /* B20R
                                            16, 1);
                     }
                 };
-                W16Ref100::Write(&bs,
-                                 (unsigned int)objectid);
+                W16Ref100::Write(&bs, objectid); /* B20R105: Write16 const-uint& fed objectid by implicit conversion, explicit cast dropped (temp-birth axis; cast form since R100 const-ref Write, through goto R103/index-swap R104). Orig mov [temp],edi dword store of retained objectid, edx=params/ecx=[g] before SEH pushes, size 292. Implicit-conversion temp claimant reseeds entry colouring aiming at that prologue gap. Same value/bits/order. Confirm: 8b542408 8b0d38c44f00 before 6aff, dword temp store, size 292; refute: inert, ecx=[g] still sunk, or word store. */
                 net->Send00493C10(g_sz004BE95C, &bs,
                                   playerid, 2);
                 return 1;
@@ -871,8 +870,8 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
        [esi+4]/[esi+8] forces ax load/cmp form.
        Same ids/checks/order. */
     /* B20R94: explicit objectid bound check before getter (twin of R90 explicit playerid check, never applied to the object guard: bound cmp lived only inside inlined GetObjectW59 in every prior form). Orig mov ax,[esi+4] / cmp ax,0x7d0 / jae fail / movzx eax,ax / slot test at 0x47f80c; explicit check at guard head mirrors that order and reseeds entry claimants aiming mov edx,[g] before the SEH pushes with ecx=[edx+0x14] objPool. Getter re-check should CSE away (id proven <2000). Same checks/values/return. Confirm: 8b1538c44f00 before 6aff, single 66 3d d0 07, size 481; refute: duplicate cmp ax,0x7d0, net/objPool seat swap persists, or size moves. */
-    if (*(unsigned short *)&params[1] >= 2000) {
-        return 0;
+    if (*(unsigned short *)&params[1] >= 2000) { /* B20R105: goto extraction to one shared fail epilogue (branch-layout axis, twin EDF0 R103; no goto in F7E0 in any prior form -- early returns R16 through send-id lvalue R104 all separate return 0 statements). Orig all four guards (ax jae 0x47f814, object je 0x47f826, ax jae 0x47f837, player je 0x47f849) and success fall into the ONE epilogue at 0x47f9a9 xor eax. Routing guards to a single fail label mirrors that layout, reseeding entry colouring aiming mov edx,[g] before SEH pushes, ecx=[edx+0x14] objPool, size 481. Same checks/order/values, bs never constructed on fail paths. Confirm: all fail branches target one epilogue, 8b1538c44f00 before 6aff, size 481; refute: inert seat swap or duplicated epilogue/size moves. */
+        goto fail105;
     }
     /* B20R95: object slot indexed directly, getter
        dropped now that R94 explicit bound check
@@ -888,7 +887,7 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
        net/objPool seat swap persists/size moves. */
     register CObjW59 * const objectSlot = objPool->m_f46280[*(unsigned short *)&params[1]]; /* B20R99: typed objectSlot, void* conversion dropped (orig eax slot test/je, net edx before SEH pushes, ecx objPool, esi params; named slot R98 void*, typed playerSlot twin never dosed). Same slot/check/order, size 481; refute inert or net/objPool seat swap. */ /* B20R98: named const register objectSlot (twin R97 playerSlot, object slot never named; orig mov eax,[ecx+eax*4+0xf46280]/test eax/je, net edx/objPool ecx/params esi). Inline memory test may fold compare rotating seats; named write-once register temp eax claimant reseeds entry mov edx,[g] before SEH. Same check/order/frame/EH. Confirm load before 6aff eax test 481; refute memory compare/swap. */
     if (!objectSlot) {
-        return 0;
+        goto fail105;
     }
     /* B20R85: pool loaded through the const register
        net local, not a fresh g_004FC438 chain (chain-
@@ -917,11 +916,11 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
     register CPlayerPoolW59 * const pool = net->m_8;
     /* B20R90: explicit playerid bound check after pool decl (twin EDF0 R89, never F7E0). Orig mov ax,[esi+8] 0x47f82c, cmp ax,0x3e8 0x47f830, mov ecx,[edx+8] pool 0x47f834 interleaved cmp and jae 0x47f837, movzx edx,ax, eax=[ecx+edx*4+0x25d84] slot test. Tried De Morgan R20, pool-at-load R40, split guard R41, ushort-lvalue ids R79, pool-via-net R85, register-const pool R87, const-register params R89; bound cmp only inside inlined GetPlayer after pool load. Explicit check after decl frees scheduler interleave cmp/load/jae as orig; getter re-check CSEs away id below 1000, slot test return 0 unchanged. Confirm: 66 3d e8 03 8b 4a 08 0f 83 order size 481; refute: duplicate cmp ax, pool load before cmp or after jae, size moves */
     if (*(unsigned short *)&params[2] >= 1000) {
-        return 0;
+        goto fail105;
     }
     register CPlayerW59 * const playerSlot = pool->m_25d84[*(unsigned short *)&params[2]]; /* B20R100: typed playerSlot, void* conversion dropped (twin of R99 typed objectSlot, never applied to player slot: void* since R97 named slot). Orig mov ax,[esi+8]/cmp ax,0x3e8/mov ecx,[edx+8] pool/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je fail 0x47f82c-0x47f849, symmetric with object slot mov eax,[ecx+eax*4+0xf46280]/test eax/je, net edx=[g] before SEH pushes 0x47f7e6, objPool ecx, params esi. The void* conversion is an extra claimant form the typed objectSlot twin removed; typed write-once eax slot reseeds entry colouring aiming mov edx,[g] before 6aff. Same slot/check/order/frame/EH, size 481. Confirm: 8b1538c44f00 before 6aff, eax slot test, size 481; refute: inert or net/objPool seat swap persists. */ /* B20R97: named const register player slot temp (obj toward orig 481; direct player slot R96, direct object slot R95, register amx, explicit bound check, register-const net/objPool/pool tried, slot value never a named local here). Orig mov ax,[esi+8]/cmp ax,0x3e8/mov ecx,[edx+8] pool/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je fail 0x47f82c-49, slot value eax dying at test while net edx, objPool ecx, params esi live. Inline slot test is a memory claimant VC7.1 can fold to memory compare rotating net/objPool seating; named write-once register temp is the eax claimant orig shows, reseeding entry aiming mov edx,[g] 0x47f7e6 before SEH pushes. Same slot/check/order, frame/EH unchanged. Confirm: 8b1538c44f00 before 6aff, eax slot test, size 481; refute: memory compare or seat swap persists. */
     if (!playerSlot) { /* B20R96: player slot indexed directly, GetPlayer getter dropped now that R90 explicit bound check guards the index (twin of R95 direct object slot; player getter kept in every prior form, its bound re-check CSEd). Orig mov ax,[esi+8]/cmp ax,0x3e8/mov ecx,[edx+8] pool/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je fail 0x47f82c-0x47f849 -- direct slot load, no getter claimant. Removing inline getter param home reseeds entry aiming mov edx,[g] 0x47f7e6 before SEH pushes, ecx=[edx+0x14] objPool. Frame/EH unchanged. Confirm: 8b1538c44f00 before 6aff, single 66 3d e8 03, size 481; refute: net/objPool seat swap persists or size moves. Same slot/checks/return. */
-        return 0;
+        goto fail105;
     }
     {
         // B20R11: f4/f5 declared before bs (orig slots
@@ -1366,6 +1365,7 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
             g_sz004BE974, &bs,
             (unsigned short)params[2], 2);
     }
+fail105:
     return 0;
 }
 
@@ -1602,7 +1602,7 @@ int Func0047F9D0(register void *amx, register int * const params) /* B20R100: re
           return 0;
       }
       register CPlayerW59 * const player =
-          pool->m_25d84[(unsigned short)params[1]]; /* B20R103: player slot indexed directly, GetPlayer getter dropped now that R92 explicit bound check guards the index (direct-index axis, twin F7E0 R95/R96, EDF0 R96, FAC0 R96; direct array here only R59 double-index era, before explicit check R92/const pool R99/register amx R100/member-Write8 R101 skeleton -- getter param claimant in every form since R79). Orig mov ax,[esi+4]/cmp ax,0x3e8/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je 0x47f9fb-0x47fa15, ecx=pool, esi=params. Removing inline getter reseeds colouring aiming mov al,[esi+8] Write8 lea ecx,temp seating. Same slot/checks/order. Confirm: 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410, size 230; refute: inert, dl/eax seating persists, or duplicate cmp. */ /* B20R98: const register player early-return form (orig player eax test, dead before bs, al/ecx Write8; const player only R87 condition-declared positive-if, plain since R91 negated guard through R92-R97). Same getter/checks/store/order, const unmangled. Confirm mov al,[esi+8] lea ecx,temp 230; refute dl/eax persists. */
+          pool->m_25d84[*(unsigned short *)&params[1]]; /* B20R105: slot index via genuine ushort lvalue, bound guard keeps cast (index-materialization asymmetry axis; direct index fed cast since R103, through Write8 byte-lvalue R104 -- lvalue index with cast guard never combined). Orig mov ax,[esi+4]/cmp ax,0x3e8/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax, ecx=pool, esi=params, mov al,[esi+8] Write8 lea ecx,temp, size 230. Typed lvalue index claimant reseeds colouring aiming al/ecx Write8 seating. Same slot/checks/order. Confirm: single ax cmp, movzx edx,ax slot, 8a4608 lea ecx,temp, size 230; refute: duplicate ax load/cmp, dl/eax seating persists, or inert. */ /* B20R103: player slot indexed directly, GetPlayer getter dropped now that R92 explicit bound check guards the index (direct-index axis, twin F7E0 R95/R96, EDF0 R96, FAC0 R96; direct array here only R59 double-index era, before explicit check R92/const pool R99/register amx R100/member-Write8 R101 skeleton -- getter param claimant in every form since R79). Orig mov ax,[esi+4]/cmp ax,0x3e8/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je 0x47f9fb-0x47fa15, ecx=pool, esi=params. Removing inline getter reseeds colouring aiming mov al,[esi+8] Write8 lea ecx,temp seating. Same slot/checks/order. Confirm: 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410, size 230; refute: inert, dl/eax seating persists, or duplicate cmp. */ /* B20R98: const register player early-return form (orig player eax test, dead before bs, al/ecx Write8; const player only R87 condition-declared positive-if, plain since R91 negated guard through R92-R97). Same getter/checks/store/order, const unmangled. Confirm mov al,[esi+8] lea ecx,temp 230; refute dl/eax persists. */
       if (!player) {
           return 0;
       }
@@ -2209,12 +2209,12 @@ valid:
        Confirm: single 66 81 ff e8 03 before slot
        load, size 333; refute: duplicate cmp di or
        size stays 335. */
-    if (playerid >= 1000) {
-        return 1;
+    if (playerid >= 1000) { /* B20R105: goto extraction to one shared return-1 epilogue (branch-layout axis, twin EDF0 R103/F7E0 R105; style fail/valid gotos since R83/R86 but playerid/slot guards kept separate return 1 statements in every prior form, through second-Send-via-net R104). Orig cmp di,0x3e8/jae 0x47fbf0, slot test je 0x47fbf0, success falls into same epilogue mov eax,1 -- one shared block, mov edx,[g] before SEH pushes, size 333 (obj 335 class). Routing both guards to a single done label mirrors that layout and may drop duplicated epilogue bytes. Same checks/order/values, bs never constructed on guard paths. Confirm: both guard branches target one epilogue, 8b1538c44f00 before 6aff, size toward 333; refute: inert, size stays 335, or net/pool seat swap. */
+        goto done105;
     }
     register void * const e = pool->m_24de4[playerid]; /* B20R97: const added to register slot temp e (obj toward orig 333; direct slot register e R96, explicit playerid bound R95, register/const net/pool/params/style/playerid forms tried, const e never tried here). Orig cmp di,0x3e8/jae return-1/movzx ecx,di/push ebp/mov ebp,[eax+ecx*4+0x24de4]/test ebp/pop ebp/je return-1 0x47fb31-4a, dying slot ebp while pool eax, net edx, params esi, style ebx, playerid edi live. Mutable e is an equal claimant that may fold to memory compare; const write-once register e mirrors dying ebp claimant and reseeds colouring. Same slot/check/order, frame/EH unchanged, e dead before bs ctor. Confirm: push ebp/mov ebp,slot/test/pop ebp, size toward 333; refute: memory compare or inert. */ /* B20R96: slot indexed directly into register temp, GetSlotState getter dropped now that R95 explicit bound check guards the index (getter return claimant in every prior form; direct slot never tried here, twin F7E0 R95/EDF0 direct R41). Orig cmp di,0x3e8/jae return-1/movzx ecx,di/push ebp/mov ebp,[eax+ecx*4+0x24de4]/test ebp/pop ebp/je return-1 0x47fb31-0x47fb4a -- dying slot value in callee-saved ebp push/pop while eax=pool/edx=net/esi=params/ebx=style/edi=playerid live. Named register e mirrors that dying claimant instead of getter int return folding to memory compare. Frame/EH unchanged (e dead before bs ctor). Confirm: push ebp/mov ebp,slot/test/pop ebp, size 333; refute: memory compare persists, size stays 335. Same slot/checks/return. */
     if (!e) { /* B20R35: retained pool eax, see above */
-        return 1;
+        goto done105;
     }
     {
         /* B20R52: player local split from store. Asm:
@@ -2481,6 +2481,7 @@ valid:
         g_004FC438->Send00493A40(g_sz004BE97C, &bs, *(unsigned short *)&params[1], 2);
         net->Send00493C10(g_sz004BE97C, &bs, (unsigned short)params[1], 2); /* B20R104: second Send receiver through register-const net, first stays direct-g (callee-identification axis; first receiver direct-g since R101, second direct-g in every prior form -- net liveness extended to the second site only, twin of F7E0 R103 mirrored, never tried here). Orig A40 mov ecx,[g] before xor edx/mov dx,[esi+4], C10 xor ecx/mov cx,[esi+4] before mov ecx,[g], mov edx,[g] before SEH pushes, size 333. Extending net liveness across the A40 call reseeds entry colouring aiming edx net seating in the prologue gap. Same receiver/args/order. Confirm: 8b1538c44f00 before 6aff, size toward 333; refute: net takes callee-saved seat/push-pop or inert. */
     }
+done105:
     return 1;
 }
 

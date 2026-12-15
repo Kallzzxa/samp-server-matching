@@ -1776,8 +1776,10 @@ skip38:
     } else {
         buf = (char *)Helper004A12F1(diff2);
     }
-    if (!bs.Read((unsigned short *)buf, rpc.m_4, 0))
-        return 0;
+    if (bs.Read((unsigned short *)buf, rpc.m_4, 0)) /* B20R105: Read success goto polarity (orig 0x4520fc test al,al / jnz 0x452116 success, fail cleanup fallthrough; if(!Read) return success-fallthrough in every dose, data ebx +0x24 vs orig edi -- explicit jnz-to-success mirrors orig layout, may reseat data/fn range). Confirm +0x24 mov edi,[data], jnz success; refute data ebx/obj grows. */
+        goto readOk38;
+    return 0;
+readOk38:
     rpc.m_0 = buf;
     ((CRpcFn38 *)data)->m_4(&rpc);
     if (!onStack && buf)
@@ -2284,7 +2286,9 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                 i + 1 == f.count)
                 f.flag = true;
         }
-        if (rel == 8 || rel == 9 || rel == 10) {
+        if (rel != 8 && rel != 9 && rel != 10) /* B20R105: rel guard inverted goto extraction (orig cmp 8/jz, cmp 9/jz, cmp 10/jnz 0x453d6d to loop tail, timestamp body fallthrough; positive if(rel==8||9||10) block in every dose, obj 771 vs orig 772 -- explicit jnz-skip mirrors orig CFG/tail layout). Confirm obj 772 cmp/jnz tail; refute inert/grows. */
+            goto relDone38;
+        {
             m_33c[(*(unsigned int **)&broadcast)[i]].m_780 =
                 /* R83: time halves read through volatile views
                    in the Helper call (orig 453d6f mov ecx,[time
@@ -2301,6 +2305,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                                *((int volatile *)&time + 1),
                                1000, 0);
         }
+relDone38:
         } while (f.count > ++i); /* B20R104: main-loop tail operand order, count first (obj 771 vs orig 772; orig 0x453d9c mov eax,[count] / 0x453d9f inc edi / 0x453da0 cmp edi,eax / jc body -- count reload precedes the increment, ++i < f.count R102 evaluates inc first and lets VC merge a byte of tail traffic; operand flip on this tail never tried). Confirm: obj 772, count load before inc edi; refute: stays 771 or grows past 772. */
     return f.flag;
 }
@@ -2679,8 +2684,9 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             V12(&bs, pr, rl, ch,
                 m_33c[ridx].m_1, 0);
         }
-        f.i = f.i + 1; /* B20R98: explicit i assignment loop bottom (obj ~705 vs orig 731 load/inc/cmp/store ebx; f.i++ can fold inc dword [i]; guarded do-while R95, register idx R97 inert, explicit form untried here). Confirm tail traffic toward 731; refute folded/grows. */
-        } while (f.i < f.count);
+        /* B20R105: loop-tail assignment-in-condition + count-first operand order below (orig 0x455439 mov ebx,[i]/mov eax,[count]/inc ebx/cmp ebx,eax/store i/jc body; separate f.i=f.i+1 then while(f.i<f.count) since R98, obj ~705 vs orig 731 -- tying increment to count-first test births i/count ranges as orig tail). Confirm obj toward 731 load-count/inc/cmp/store; refute inert/spills. */
+        /* B20R98: explicit i assignment loop bottom (obj ~705 vs orig 731 load/inc/cmp/store ebx; f.i++ can fold inc dword [i]; guarded do-while R95, register idx R97 inert, explicit form untried here). Confirm tail traffic toward 731; refute folded/grows. */
+        } while (f.count > (f.i = f.i + 1));
     }
     return 1;
 }
@@ -3000,13 +3006,17 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     register const unsigned char fl = /* B20R100: const fl (obj 569 vs orig 570 inc eax vs inc al; const id R99, const idx R98, register-const bsbits R97 inert, fl register plain since R93 never const; orig 0x455a79 mov al,[flag]/0x455a80 test al,al/0x455a82 mov [remote+0x8ac],al). Write-once const tail claimant may reseed allocator priority back to len inc al/mov bl,al. Confirm 570 inc al; refute 569/grows. */
         *(volatile unsigned char *)&flag;
     remote->m_8ac = fl;
-    if (fl) {
+    if (!fl) /* B20R105: flag guard inverted goto extraction (orig 0x455a79 mov al,[flag]/test al,al/store m_8ac/jz 0x455ab7 end, key-copy fallthrough; if(fl){copy} positive block in every dose, obj 569 vs orig 570 -- explicit jz-to-end mirrors orig layout, away from exhausted len forms). Confirm obj 570 jz end; refute inert/grows. */
+        goto flagDone38;
+    {
         /* B20R32: key copied as one struct assignment
            (orig lea eax,[edi+0x89c] then four [eax+N]
            dword stores from key in ecx). */
         *(CBig4 *)remote->m_89c = *key;
         remote->m_cb0 = 7;
     }
+flagDone38:
+    ;
 }
 
 // ---- 0x00455b00 (send disconnection notification) ----
@@ -3259,7 +3269,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
        store/EH state -- plain byte local is the
        upstream ID-byte shape). */
     const unsigned char v = 0x29; /* B20R104: const v (plain since R75, decl-init R101; const doses R94-R103 covered eq/bsdata/now/self/vt/self2, never v; orig mov byte [esp+0x18],0x29 at 45628c sunk after bs ctor 45626f amid EH-state/Write setup -- const known-value store may sink to use as orig. Confirm obj toward 367, store after ctor; refute inert/hoisted/.rdata). */ /* B20R101: v initialized at declaration, separate assign dropped (orig mov byte [esp+0x18],0x29 at 45628c interleaved between EH-state store 456281 and Write call 456291, after bs ctor 45626f; plain v R75 kept decl-then-assign after bs in every dose, const/register eq/bsdata/now/self/vt R94-R100 inert). Declaration-init ties the byte store to v's lifetime start before bs construction, a different scheduling node than the post-ctor assignment statement, which may reseat the store/EH-state interleave and the broadcast/Equal branch split. Confirm: obj toward 367, 0x29 store after bs ctor amid Write setup; refute: store hoisted before ctor or inert). */
-    CBit38 bs(((m_c.m_0 + 7) >> 3) + 1);
+    CBit38 bs(1 + ((m_c.m_0 + 7) >> 3)); /* B20R105: ctor size operand order, 1 first (orig 0x45625f mov eax,[m_c.m_0]/add 7/sar 3/inc eax/push eax bs ctor; ((x+7)>>3)+1 in every dose, obj vs orig 367 -- left-operand 1 may birth inc before shift/add scheduling as orig). Confirm obj toward 367 add/sar/inc order; refute inert/reorders. */
     // B19R3: padded byte struct declared after bs and bs
     // fields passed directly per branch (orig duplicates
     // the Equal/GetTimeMS sequence per branch with a shared
@@ -4294,8 +4304,10 @@ drain:
         return 0;
     packet = queue->Pop();
     CPacket38 * const pkt = (CPacket38 *)packet; /* B20R98: const pkt alias (orig packet=edi Pop->guard/plugin loop, 362 vs obj merged 350; pkt plain every dose). Confirm 362 two Head sites edi; refute 350 merged. */
-    if ((unsigned int)pkt->m_8 >= 5 && pkt->m_10[0] == 0x28)
-        Method00455DC0(pkt->m_10 + 1, pkt->m_2);
+    if ((unsigned int)pkt->m_8 < 5 || pkt->m_10[0] != 0x28) /* B20R105: 0x28 guard inverted goto extraction (orig cmp [edi+8],5/jc 0x457d91 skip, cmp byte [eax],0x28/jnz skip, call fallthrough; positive >=5 && ==0x28 block in every dose, obj 350 vs orig 362 merged Head -- explicit jc/jnz-skip mirrors orig guard layout). Confirm toward 362 two Head sites; refute inert/grows. */
+        goto skip28_38;
+    Method00455DC0(pkt->m_10 + 1, pkt->m_2);
+skip28_38:
     if (pkt->m_10[0] == 0x15) {
         Method00450870(pkt->m_10, pkt->m_8, pkt->m_2);
         V15(packet);
@@ -4701,6 +4713,7 @@ xorLoop: /* B20R103: XOR loop as label+goto extraction,
        drops below the R76 size, then half-struct was
        load-bearing and the missing byte is elsewhere) */
     memcpy(buf + 0x15, &res, sizeof(res));
+    register const unsigned int now38 = (unsigned int)Helper0044E910(); /* B20R105: named const now claimant split from Send arg (orig rep movsd 0x458798 then call GetTime 0x45879a, eax pushed amid arg setup; inline (unsigned int)Helper arg in every dose, obj 1023 vs orig 1024 lea-esp pad short -- write-once claimant born in eax may reseat arg-push scheduling/pad). Confirm obj 1024 7-byte pad; refute inert/spills. */
     Method00453AC0(buf, 0x1a8, 0, 6, 0, remote->m_1, 0, 0,
-                   (unsigned int)Helper0044E910());
+                   now38);
 }

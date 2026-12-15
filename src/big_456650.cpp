@@ -1570,7 +1570,7 @@ void __stdcall ProcessNetworkPacket(
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(outData, outBytes,
                                        systemAddress);
-        g_004F6331.SendTo2(rakPeer->m_c18, out.GetData(), outBytes,
+        g_004F6331.SendTo2(rakPeer->m_c18, outData, outBytes, /* B20R105: SendTo2 reuses cached outData instead of direct out.GetData() (obj ~2979 vs orig 2989 -10; R101 ping-loop de-caching shrank 2979->2973 wrong direction, R102 restored cached pair plain outData but SendTo2 stayed direct since R35 on old +2 base; orig loads edi from out.m_c slot at SendTo2 site 0x457088). Extending plain outData claimant live range across V07 loop to SendTo2 adds claimant traffic this allocation base needs to grow toward orig, opposite axis to R101. Confirm obj up toward 2989; refute inert 2979 or overshoot >2991 revert. out.m_c cannot change across loop (stack object, only data ptr escapes), semantics/EH unchanged. */
                            rakPeer->V46(systemAddress),
                            systemAddress.m_4);
         return;

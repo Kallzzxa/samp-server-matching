@@ -813,7 +813,19 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
        if the R75/R76 hints broke the net->m_8 CSE, cf.
        AD00 R76 reload after hint changes. Confirm:
        obj 426; refute: back to 425 a1 net seat). */
-    if (pool->GetSlotState(pid)) {
+    /* B20R105: first guard polarity inverted to early
+       return, block scope kept (obj 425 vs orig 426, one
+       a1 seat; enum pid R103, tslot assignment-in-cond
+       R104 inert, guard polarity never flipped here).
+       Orig both first-guard branches go to the out-of-line
+       fail tail: cmp ax,0x3e8/jae 0x47ace0, slot test
+       je 0x47ace0, success falls through. Early-return
+       spelling renumbers the fail node ahead of the
+       tguard/player claimants, aiming a g load takes its
+       orig 8b35/8b15 seat instead of a1. Confirm: obj
+       426, first g 8b35; refute: still 425. Same
+       checks/order/values, bs EH scope unchanged. */
+    if (!pool->GetSlotState(pid)) return 0; {
         /* B20R48: eager tguard word local for target guard
            (asm mov dx,[ebx+8] / cmp dx,1000 / jae / movzx
            edx,dx / slot edi, distinct from ax pid guard and
@@ -1308,7 +1320,18 @@ int Func0047AD00(void *amx, register int * const params) /* B20R92: register add
        player eax without touching branch shape, values
        or mangling. Confirm: obj 289, dtor +0xe9, dying
        pair kept; refute: still 290 or pair collapses. */
-    if (net->m_8) {
+    /* B20R105: pool-null guard polarity inverted to
+       early return, block scope kept (obj 290 vs orig
+       289; nested-if R93, retained pid R104 inert, outer
+       guard polarity never flipped). Orig test ecx,ecx /
+       je fail tail 0x47ad24-27 with success falling
+       through to params esi / ax guard / dying ebx-edi
+       pair; early-return spelling renumbers the fail
+       node ahead of pid/player claimants, aiming drop
+       the +1. Confirm: obj 289, edx=ds:g before SEH,
+       dying pair kept; refute: still 290. Same
+       checks/order/values, bs EH scope unchanged. */
+    if (!net->m_8) return 0; {
     /* B20R104: retained pid claimant (obj 290 vs orig
        289; guard/getter lvalue reads R86/R96, const
        net/player/team R81-R97 inert). Orig ax is one

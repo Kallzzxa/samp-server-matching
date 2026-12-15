@@ -700,7 +700,7 @@ void Func00497EF0(register CRpc44A *arg) /* B20R72: register hint on the arg par
             unsigned char reason = 1;
             bsOut.Write((char *)&reason, 8, 1);
         }
-    } else if (b27 != g_004FC43844A->m_6b) { /* B20R76: bare byte, see decl */
+    } else if (g_004FC43844A->m_6b != b27) { /* B20R105: b27 comparison operand order swapped, global byte first (obj 1095 vs orig 1089, +6; nested reason block R104, goto name chain R103, union local R96 all inert, b27 operand order never varied). Orig 0x498139 mov eax,[g]/mov dl,[esp+0x27] b27/cmp dl,[eax+0x6b]/jz name arm: global load scheduled ahead of the b27 byte load at the head of the last reject arm, whose reason-3 suffix jmp 0x4981f2 joins the shared Write tail; global-first source order reschedules that load pair and the chain claimant order, which may let the suffixes cross-jump as orig and remove the +6. Semantics identical. Confirm size 1089; refute still 1095. */ /* B20R76: bare byte, see decl */
         // Batch 18 R11: serial branch member WriteByte
         // like version (orig serial byte esp+0x10 jmps
         // to the version lea ecx tail at 0x4981f2; R8
@@ -1186,7 +1186,7 @@ void Func00498340(CRpc44A *arg) /* B20R73: drop register hint on arg (parent mis
         if (!f.gamemode) { /* R85: inverted gamemode branch, player arm first in source (exact size, game/pid swap +0x19a..+0x1a4; R84 filter-call conversion/R83 length-long inert, branch-order never tried). Orig test ecx,[esp+0x14]/jz player arm with filter=edi, pid=movzx esi,si; player-arm-first source order changes pid/player claimant priority ahead of gamemode call, may seat pid in sender dead esi leaving pool dead edi for game/filter. Semantics unchanged. */
             player->Method00484EB0(f.buf, f.len);
         } else {
-            f.gamemode->Method0046DE60(pid, f.buf); // B20R10F
+            f.gamemode->Method0046DE60((int)pid, f.buf); /* B20R105: explicit int conversion of wrapper pid at gamemode call (exact size, game/pid swap +0x19a..+0x1a4, obj game=esi/pid=edi vs orig game/filter=edi pid=esi; pid trunc assignment-in-filter-arg R104, player assignment-in-condition R103, filter flatten R102 inert, explicit conversion only ever at filter call R84, gamemode site always implicit SPid->EPid->int). Orig pid=mov esi,eax/movzx esi,si pushed for both calls with game/filter coalesced edi; a conversion temp at the second call site extends pid claimant weighting past the filter test, which may seat pid in sender dead esi leaving pool dead edi for game/filter. Value unchanged. Confirm diffs vanish exact size; refute same reg bytes. */ // B20R10F
         }
     /* B20R102: outer filter-if close removed, see guard above */
 }
@@ -1876,7 +1876,7 @@ void Func00499090(CRpc44A *arg) /* B20R80: drop register hint on arg (exact size
     if (!pool->Method00466120((int)u44.id))
         return;
     if ((long)highest.v -
-            ((long *)pool)[0x109d + (unsigned short)u44.id] <
+            ((long *)pool)[(unsigned short)u44.id + 0x109d] < /* B20R105: commutative index swap at tick READ, id first, matching R102 store form (exact size, id/tick-i swap +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; goto-next loop R104, flattened guard R103, store index swap R102 inert, read kept const-first 0x109d+id since R29). Orig mov eax,[esi+edi*4+0x4274] at 0x499142: SIB base=esi pool, index=edi id16, disp=0x4274, same addressing as the store; id-first operand order may pin base/index roles at the read too and reseat id in sender dead ebx, tick/i in ebp. Same address/value. Confirm reg bytes flip exact size; refute inert. */
         2000)
         return;
     ((long *)pool)[u44.id16 + 0x109d] = (long)highest; /* B20R102: commutative index swap at tick store only, id16 first (exact size, id/tick-i swap +0x77/+0x85/+0x89/+0x92; const-first 0x109d+id since B20R29 raw-array form, Bad read keeps const-first). Orig mov [ESI+EDI*4+0x4274],EBP at 0x499159: SIB base=ESI pool, index=EDI id16, disp=0x4274; operand order may pin base/index roles and reseat id=ebx tick/i=ebp. Same address/value. Confirm reg bytes flip exact size; refute inert. */ /* R84: explicit long conversion of wrapper highest at tick store (exact size, id/tick-i swap +0x77/+0x85/+0x89/+0x92; R83 register-bs inert, highest wrapper/enum/hint and guard ref/clone axes tried but tick-store conversion always implicit SHighest->EHighest->long; orig mov [esi+edi*4+0x4274],ebp tick with id=ebx cmp bx,1000, explicit conversion temp at store is distinct claimant just before highest reload/loop-i coalesce, may seat tick/i in ebp leaving sender dead ebx for id; stored value unchanged) */ // B19R14: tick in highest
@@ -4254,8 +4254,10 @@ void *Func004A103544C(register void *const p, register unsigned int size) /* B20
                 }
                 result = Import004B21B044C(g_0051C93044C, 0, p, size);
             }
-        } while (!result && g_0051C39C44C &&
-                 Helper004A535644C(size));
+            if (result || !g_0051C39C44C ||
+                !Helper004A535644C(size)) /* B20R105: else-loop tail as inverted-polarity break test inside do-while(1) (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, missing xor eax,eax head 0x4a11a6; comma result=0 R104, else-arm zero R103, crtheap do-while R102 inert, tail polarity always positive && continue). Orig tail cmp eax,ebx/jnz exit, cmp newmode,ebx/jz exit, call newh/test/jnz head 0x4a11a6: three exit-polarity branches with the head xor on the fall-through re-entry edge; break-form mirrors that branch layout and may force materializing eax=0 at the head (+2, disp 0x58). Same iterations/order/semantics. Confirm disp 0x58 prefix intact; refute unchanged/prefix breaks. */
+                break;
+        } while (1);
         return result;
     }
 }
@@ -4406,11 +4408,28 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
         ;
     } else
         wlen = wlenHome; /* R84: orig !single edge mov esi,[ebp-0x38] at 0x4af6f0, then cmp single again */
-    if (!single) {
-        wlenHome = wlen = Import004B205444D(cpSrc, 1, src, srcLen, 0, 0); /* R84: orig mov esi,eax / mov [ebp-0x38],esi; late WC2MB size-query wlen= stays register-only (no home store at 0x4af7cd) */
-        if (!wlen)
-            return 0;
-    }
+    /* B20R105: second single test as goto over the MB2WC
+       size query, not an if(!single) nest (obj 457 = orig
+       span incl 23B handler, seh-tail crosses +0x1b0;
+       GetCPInfo goto chain R103, dst goto R104, calloc
+       inversion R93, converted inversion R102 kept, this
+       test polarity never varied). Orig cmp [ebp-0x3c],edi
+       / jnz 0x4af712 jumps OVER the query block (pushes /
+       call MB2WC / mov esi,eax / mov [ebp-0x38],esi / cmp
+       esi,edi / jz return-0 stub) straight to the EH state
+       store, query purely fallthrough. The nest lets VC7.1
+       park the query out of line beside the __except
+       handler, shifting the tail the relocation crosses.
+       Explicit goto mirrors orig block order; semantics
+       identical. Confirm seh-tail crossing resolves at
+       457; refute unchanged/grows. */
+    if (single)
+        goto haveWlen44D;
+    wlenHome = wlen = Import004B205444D(cpSrc, 1, src, srcLen, 0, 0); /* R84: orig mov esi,eax / mov [ebp-0x38],esi; late WC2MB size-query wlen= stays register-only (no home store at 0x4af7cd) */
+    if (!wlen)
+        return 0;
+haveWlen44D:
+    ;
     // Batch 18 R12: __except(1) alloca guard (crt_big
     // precedent: the outlined funclet gap fits a
     // constant-1 filter; the _exception_code compare
@@ -4873,7 +4892,22 @@ handlerTest:
                 ptd->m_5c = 0x8c;
             }
         }
-        if (sig == 8) {
+        /* B20R105: sig==8 loop / slot-clear as goto layout,
+           not if/else (obj 377 vs orig 356 +21 funclet wall;
+           handler=global direct R104, register dispatch
+           R103, iHome head-store R95 kept, this polarity
+           never varied). Orig cmp eax,8 / jnz 0x4afe2e jumps
+           OVER the i loop to mov [esi],ecx slot-clear parked
+           after it, loop exit jge 0x4afe30 jumps over that
+           block into the guard end, slot-clear falls through
+           to it. The if/else lets VC7.1 park the else block
+           beside the guard EH scope / rotate slot=esi vs
+           i=eax. Explicit gotos mirror orig block order;
+           semantics identical. Confirm shrink toward 356;
+           refute unchanged/grows. */
+        if (sig != 8)
+            goto slotClear44D;
+        {
             // Batch 18 R5: plain int i (orig i=eax with
             // one slot store, globals reloaded, signed
             // jge; slot-struct i reloaded per iteration).
@@ -4891,9 +4925,12 @@ handlerTest:
                 ptd->m_54[i * 3 + 2] = 0; // B20R11F: orig mov [esi+edx*4+8],ecx
                 ++i;
             }
-        } else {
-            *slot = (CSigHandler44D)0; // B20R11F: orig mov [esi],ecx
         }
+        goto guardEnd44D;
+    slotClear44D:
+        *slot = (CSigHandler44D)0; // B20R11F: orig mov [esi],ecx
+    guardEnd44D:
+        ;
     }
     if (sig == 8)
         ((CSigHandler2_44D)handler)(8, ptd->m_5c);
@@ -4984,7 +5021,24 @@ int Func004AC85344D(register const int type, const char *src, int len, /* B20R10
        test order and semantics identical. */
     {
         register const int probeState = g_0051C60C44D;
-        if (probeState == 2 || probeState == 0)
+        /* B20R105: dispatch as two sequential goto tests,
+           not combined || (obj 450 vs orig 421 +29
+           funclet, frame 0x20 vs 0x1c; probeState
+           register R86/const R95/scope-out R101 and
+           localeLocal if-form R103 kept, combined
+           condition never varied). Orig mov eax,[g]
+           0x4ac89e/cmp eax,2/jz ansi 0x4ac8a6, then
+           cmp eax,esi (zero reg)/jz ansi 0x4ac8ac, cmp
+           eax,1/jnz return -- two separate branch
+           nodes to the one ansi block, second against
+           esi. Combined || lets VC7.1 fold/reorder the
+           tests beside the __except funclet. Sequential
+           gotos mirror orig branch tree; semantics
+           identical. Confirm shrink toward 421/frame
+           0x1c; refute unchanged/grows. */
+        if (probeState == 2)
+            goto ansiPath;
+        if (probeState == 0)
             goto ansiPath;
         if (probeState != 1)
             return 0;
@@ -5345,12 +5399,30 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
             Helper004AB99944D();
             pw1 = 0;
         }
-        if (!pw1) {
-            pw1 = (unsigned short *)Helper0049F65444D(wlen * 2);
-            if (!pw1)
-                return 0;
-            alloc1 = 1;
-        }
+        /* B20R105: pw1 malloc fallback as goto over the
+           malloc block, not an if(!pw1) nest (obj ~954 vs
+           orig 902 funclet wall; flags-byte goto R104,
+           equalAnsi goto R103, trim goto R101, dispatch
+           polarity R102 kept, pw1 fallback polarity never
+           varied -- af66d calloc R93 / ac853 pw R104
+           precedent). Orig cmp [ebp-0x1c],ebx / jnz
+           0x4afa6 jumps OVER the malloc block (lea eax,
+           [esi+esi] / push / call malloc / mov [ebp-0x1c],
+           eax / cmp eax,ebx / jz return-0 stub / mov
+           [ebp-0x38],1) straight to the MB2WC convert,
+           malloc purely fallthrough. The nest lets VC7.1
+           park it out of line beside the first __except(1)
+           funclet. Explicit goto mirrors orig block order;
+           semantics identical. Confirm shrink toward 902;
+           refute unchanged/grows. */
+        if (pw1)
+            goto havePw1_44D;
+        pw1 = (unsigned short *)Helper0049F65444D(wlen * 2);
+        if (!pw1)
+            return 0;
+        alloc1 = 1;
+    havePw1_44D:
+        ;
         if (!Import004B205444D(cp, 1, src, srclen, pw1, wlen))
             goto cleanup1;
         resultHome = result = Import004B215C44D(locale, flags, pw1, wlen, 0, 0); /* R79: orig mov edi,eax / mov [ebp-0x2c],edi */
@@ -6003,7 +6075,23 @@ manual:
             if (!(run & 1))
                 continue;
             register const char *q = fv.format; /* B20R94: register q (prefix exact to +0x158; q plain since R79 cache, register count/out/tmManual/fmt/run R88-R92 inert, hint on q never tried). Orig q eax/al across quote loop, no home slot; hint mirrors eax claimant beside volatile fv.format store-backs. Confirm size toward 1139 prefix intact; refute unchanged/grows. */
-            while (*q) {
+            /* B20R105: quote loop as bottom-test goto loop,
+               not top-test while (prefix exact to +0x158,
+               excess in manual loop, orig 1139; q cache
+               R79/register R94 and count-exit R101 kept,
+               loop form never varied). Orig entry mov
+               eax,[format] 0x4a2f73 then jmp 0x4a2fc5
+               mov al,[eax]/test al/jnz 0x4a2f78 body --
+               the *q test sits at the loop bottom after
+               each COPYCHAR tail, al carried into body.
+               A while form lets VC7.1 peel/rotate with a
+               separate entry test and reload. Goto form
+               mirrors orig single bottom test; exits and
+               semantics identical. Confirm shrink toward
+               1139/prefix intact; refute unchanged/grows. */
+            goto quoteTest44D;
+        quoteBody44D:
+            {
                 /* B20R101: quote count==0 exit via the loop
                    bottom test, not a direct return (prefix
                    exact to +0x158, excess in manual loop,
@@ -6034,6 +6122,9 @@ manual:
                 }
                 COPYCHAR44D(q);
             }
+        quoteTest44D:
+            if (*q)
+                goto quoteBody44D;
             fv.format = q;
         quoteDone44D:
             continue;
@@ -6541,11 +6632,29 @@ wsDone44D:
             // stores so no 1-claimant register is kept.
             valid = 1;
             fracFlag = 1;
+            /* B20R105: case-4 zero-skip as bottom-test goto
+               loop, not while (obj ~1020/frame 0x54 pre-
+               R101 doses vs orig 1028/0x5c, p=esi/edi
+               hoist; bound respell R101, rollback-from-p
+               R102, whitespace goto R103 kept, this loop
+               form never varied). Orig shared-1 stores
+               valid/fracFlag 0x4adcb1, cmp ndigits,0
+               before them, jnz digit loop 0x4adcdd, else
+               jmp 0x4adcc1 cmp bl,'0'/jz 0x4adcbb dec
+               exp10/load bl/inc edi/jmp test -- single
+               bottom test, c=bl/p=edi carried. While form
+               lets VC7.1 peel/rotate beside the dispatch;
+               goto mirrors orig layout. Semantics
+               identical. Confirm p=edi/size toward 1028;
+               refute unchanged/grows. */
             if (ndigits == 0) {
-                while (c == '0') {
-                    exp10--;
-                    c = *p++;
-                }
+                goto zeroSkipTest44D;
+            zeroSkip44D:
+                exp10--;
+                c = *p++;
+            zeroSkipTest44D:
+                if (c == '0')
+                    goto zeroSkip44D;
             }
             for (;;) {
                 if (Helper0049F7F544D((unsigned char)c)) {

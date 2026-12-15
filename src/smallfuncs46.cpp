@@ -696,7 +696,32 @@ struct CBig46 {
 // adjacently in declaration order by construction, and
 // the pair constructor forwards the bsIn arguments.
 struct CBsPair46 {
-    CBit46s in;
+    /* B20R105: bsIn split out of the block as its own
+       local (declared at the site below); this struct
+       keeps out+gap+name/gpci/auth+big. Orig EH is two
+       separate objects: state dword 0 stored between
+       the bsOut lea and its ctor call (0x49cf09-17),
+       state byte 1 after it (0x49cf55), done destroys
+       out under state 0 then in under state -1
+       (0x49d4d1-0x49d4f4), funclets 0x4b1cc0 lea
+       [ebp-0x708] in / 0x4b1ccb lea [ebp-0x5f0] out,
+       each an 11-byte lea+jmp dtor. One pair object
+       (R101/R103, obj 1649 vs orig 1646, frame 0x748,
+       funclets uncredited) makes in/out members of a
+       single EH object, so the state-1 funclet must
+       destroy the whole block, not out alone. Separate
+       bsIn (state 0) + this block (state 1, only out
+       destructible) is the orig sequencing; adjacency
+       now rests on declaration order of two locals,
+       but the block's first use is the early name
+       memset, unlike bsOut alone whose late reject
+       use let it drift after the arrays pre-R101.
+       Confirm: bsIn esp+0x58 / block esp+0x170 with
+       name/gpci/auth/big unchanged, frame 0x748,
+       state 0/1 stores and both 11-byte funclets
+       credit, size toward 1646; refute: block
+       allocated before/away from bsIn or inert.
+       Same objects/order/uses, not mangled. */
     CBit46s out;
     /* B20R103: fold gap/name/gpci/auth/big into the pair
        struct (adjacency geometry only; R101 pair alone
@@ -727,16 +752,11 @@ struct CBsPair46 {
     char gpci[0x108];
     char auth[0x108];
     CBig46 big;
-    // Round 7: __forceinline.  The plain inline pair ctor
-    // was emitted out-of-line and called (obj: one call
-    // with 2 args at lea esp+0x1b0, no bsOut ctor call in
-    // the body, EH state movl $3, name allocated before
-    // the pair at esp+0xa8).  Orig calls both BitStream
-    // ctors in the body (bsIn esp+0x64 with push 0 copy
-    // flag, bsOut esp+0x170, EH state byte 1), so the
-    // pair ctor must inline into the caller.
-    __forceinline CBsPair46(char *data, int bytes)
-        : in(data, bytes, 0), out()
+    /* B20R105: forceinline default ctor, out alone
+       member-constructed (see above); forceinline
+       kept from R7 so the block ctor inlines and the
+       bsOut ctor call stays in the body. */
+    __forceinline CBsPair46()
     {
     }
 };
@@ -1284,7 +1304,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        (funclets still uncredited / state traffic
        changes) or inert size. Same objects/order/uses,
        not mangled. */
-    CBsPair46 bsPair(data, dataLen / 8); /* B20R103: gap/name/gpci/auth/big are pair members now (see CBsPair46); separate arrays R88/R89 and separate big dropped */
+    CBit46s bsIn(data, dataLen / 8, 0); /* B20R105: own EH object, state 0 (see CBsPair46) */
+    CBsPair46 bsPair; /* B20R105: out+gap+name/gpci/auth+big block, state 1; R103 folded form minus bsIn */
     // Round 7: no function-scope CStr46 locals.  Orig
     // copy-initializes s1/s2/s from the by-value return
     // (hidden temp pointer pushed, result used in place,
@@ -1405,13 +1426,13 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        version slot / push / lea bsIn / call, with
        authLen/gpciLen zero stores interleaved,
        before modByte/nameLen reads. */
-    bsPair.in.ReadBits46((unsigned char *)&small.version, 0x20, 1);
-    bsPair.in.ReadBits46((unsigned char *)&small.modByte, 8, 1);
-    bsPair.in.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
-    bsPair.in.ReadCompressed46(bsPair.name, small.nameLen);
+    bsIn.ReadBits46((unsigned char *)&small.version, 0x20, 1);
+    bsIn.ReadBits46((unsigned char *)&small.modByte, 8, 1);
+    bsIn.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
+    bsIn.ReadCompressed46(bsPair.name, small.nameLen);
     bsPair.name[small.nameLen] = 0;
-    bsPair.in.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
-    bsPair.in.ReadBits46((unsigned char *)&small.authLen, 8, 1);
+    bsIn.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
+    bsIn.ReadBits46((unsigned char *)&small.authLen, 8, 1);
 
     /* B20R77: authLen zero test via a plain byte copy
        (orig mov al,[esp+0x1f] / test al,al at 0x49d025,
@@ -1439,7 +1460,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
             goto done;
         }
     }
-    bsPair.in.ReadCompressed46(bsPair.auth, small.authLen);
+    bsIn.ReadCompressed46(bsPair.auth, small.authLen);
     bsPair.auth[small.authLen] = 0;
     /* B20R74: single gpciLen read into a plain copy.
        Orig loads the byte once (mov al,[esp+0x1d] at
@@ -1459,8 +1480,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        stays 0, so the unknown fill is reached as
        orig's jmp past the test. */
     unsigned char gpciLenCopy = 0;
-    if (bsPair.in.m_0 - *(int *)((char *)&bsPair.in + 8) > 0) {
-        bsPair.in.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
+    if (bsIn.m_0 - *(int *)((char *)&bsIn + 8) > 0) {
+        bsIn.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
         gpciLenCopy = small.gpciLen;
         if (gpciLenCopy > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
@@ -1489,7 +1510,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
         *(CUnknown46 *)bsPair.gpci =
             *(const CUnknown46 *)"unknown";
     } else {
-        bsPair.in.ReadCompressed46(bsPair.gpci, gpciLenCopy); // B20R74: orig movzx eax,al
+        bsIn.ReadCompressed46(bsPair.gpci, gpciLenCopy); // B20R74: orig movzx eax,al
         bsPair.gpci[small.gpciLen] = 0; // B20R74: orig slot reload for NUL
     }
 
@@ -2758,8 +2779,30 @@ int Func0049E480(unsigned int ip,
         hostLen = (int)strlen(frame.hostname);
         if ((unsigned int)hostLen > 50)
             hostLen = 50;
-        frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        gameLen = (int)strlen(frame.gamemode);
+        /* B20R105: gamemode pointer as a register local
+           bound before the frame store (orig 1957;
+           frame-member assign + strlen(frame.gamemode)
+           since the frame struct, ternary clamp R85,
+           pool/buf/ptr/name claimants R91-R104).
+           Orig homes the gamemode pointer itself in
+           ebp: mov ebp,eax / mov [esp+0x20],eax slot
+           store / lea ecx,[ebp+1] / strlen scan through
+           ebp / sub ebp,ecx gameLen in ebp (0x49e5cf-
+           0x49e5e0) -- ptr and length share the ebp
+           home, unlike hostname/language whose scans
+           ride eax into slot lengths. A register
+           pointer local dying into gameLen is the
+           claimant for that ptr->len ebp chain; the
+           frame member reload can seat the scan in
+           eax/ecx and move gameLen off ebp. Confirm:
+           mov ebp,eax + scan through ebp + cmp ebp,0x1e
+           clamp, size toward 1957; refute: inert or
+           gamemode local spills to a slot. Same
+           value/order, not mangled. */
+        register char *gamemode =
+            g_004FC43C_46->GetString46("gamemodetext");
+        frame.gamemode = gamemode;
+        gameLen = (int)strlen(gamemode);
         gameLen = (unsigned int)gameLen > 30 ? 30 : gameLen; /* R85: ternary clamp form for ebp-resident gameLen (orig cmp ebp,0x1e/jbe/mov ebp,0x1e at 0x49e5e2, no slot store unlike hostLen/langLen; if-form clamp through R84 store-order/slot-alias doses may emit test/store sequence seating gameLen off ebp; ternary value-form keeps result in ebp) */
         frame.language = g_004FC43C_46->GetString46("language");
         langLen = (int)strlen(frame.language);

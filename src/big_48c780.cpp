@@ -969,6 +969,18 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        be single encoder claimant in orig EBP home, frame
        back to 0x6c. */
     unsigned char curByte;
+    /* B20R105: matchByte declared beside curByte,
+       before GetData/rep loop (obj 4552 vs orig 4548
+       +4, frame 0x64 vs 0x6c; matchByte born at its
+       repData[-1] init after the initial rep loop in
+       every dose, volatile-read R95 only). Orig homes
+       matchByte in byte slot [esp+0x13] and curByte in
+       dead-arg byte [esp+0x80]; seeding both byte
+       claimants before the rep-loop temps reseeds
+       frame packing toward 0x6c. Confirm size/frame
+       move toward 4548/0x6c; refute inert 4552/0x64.
+       Semantics identical, init site unchanged. */
+    unsigned char matchByte;
     data = GetData(p);
     curByte = data[0];
     repMaxIndex = 0;
@@ -1064,7 +1076,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        expected +1..+3 (sub/disp8 materialisation)
        bracketing 4548.  Semantics identical. */
     unsigned char *repData = data - reps[0];
-    unsigned char matchByte = repData[-1];
+    matchByte = repData[-1]; /* B20R105 decl hoisted above */
     if (lenMain < 2 && curByte != matchByte && repMaxLen < 2) {
         *backRes = 0xffffffff;
         return 1;

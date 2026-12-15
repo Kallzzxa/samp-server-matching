@@ -667,8 +667,9 @@ char *Func00468C80(/* B20R97: register s formal added to R96 register sub (orig 
                        push ebx, cmp bl,al/je inner head.
                        Refute: inert 154 push esi first,
                        or jne-to-advance layout. */
+                    /* B20R105: inner load written diff[b], SIB base/index swapped (obj 154 vs orig 152, push esi first vs orig push ebx=ca; operand-order doses were scan compare R102 and inner polarity R101, subscript order never swapped). Orig inner load is mov al,[edi+ecx] 0x468cea: edi=diff is the SIB base, ecx=b the index, while b[diff] seats b as base claimant ahead of ca. diff[b] is the identical address/value with diff written as base, mirroring orig claimant roles toward ebx=ca first. Confirm: 152, first push ebx, mov al,[edi+ecx] kept. Refute: inert 154 push esi first (canonicalised). Semantics/mangling unchanged. */
                     if ((ca = (unsigned char)Helper00468C60_19(
-                             (unsigned char)b[diff])) ==
+                             (unsigned char)diff[b])) ==
                         (unsigned char)Helper00468C60_19(cb))
                         continue;
                     break;

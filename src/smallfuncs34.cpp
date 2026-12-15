@@ -749,7 +749,8 @@ static void Func0048C020(unsigned int *prices)
            orig chains, expected xor edi,ebx + mov
            ebx,[edx+edi*4]. Same math/values;
            signature/mangling/anchor unchanged. */
-        v.term = prices[v.idx ^= v.term]; /* B20R101: see above */
+        v.idx ^= v.term; /* R105: xor split out of prices subscript in struct-pair layout, orig xor edi,ebx then mov ebx,[edx+edi*4] separate ops */
+        v.term = prices[v.idx];
         /* B20R93: symbol shifted in the body before the
            price add, plain condition test (orig
            0x48c0a1 shl ecx,1 / 0x48c0a3 add eax,ebx /
@@ -1139,7 +1140,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     i = 0; /* R104: loop 1 do-while rotation, orig xor ebx,ebx / jmp num test, 8-test only at bottom */
     do {
         if (i >= num) {
-            return;
+            goto c320_done; /* R105: shared goto exit, orig both num tests jnc to common epilogue 0x48c41d */
         }
         /* R83: loop-1 argument as char* pointer add
            (orig mov eax,[posState]/shl eax,4/lea
@@ -1195,7 +1196,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
            refute 263 pushes-first/growth. */
         do {
             if (i >= num) {
-                return;
+                goto c320_done; /* R105: shared goto exit, see loop 1 */
             }
             out[i] = Func0048C1A0(
                 (unsigned short *)((char *)base2 + 0x104),
@@ -1230,6 +1231,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
             i++;
         } while (i < c);
     }
+c320_done: ;
 }
 
 // 0x0048c430 (orig: esi=len, edi=index, stack=prices, ret 4)
@@ -1663,7 +1665,8 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        steer allocator coloring/alignment; removing them is
        the untried claimant-elimination in the current layout.
        Same loads/stores/order, signature/mangling unchanged. */
-    do {
+    { /* R105: goto loop-head form, orig nop align before head 0x48c6c0 / jnz back */
+    c6a0_loop: ;
         /* B20R43: named cur element-base local at loop head
            (orig lea eax,[esi+esi*2]/shl eax,4/lea edi,[eax+ecx]
            cur base held in edi across the if for the m_8/m_c
@@ -1790,7 +1793,8 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
             }
         }
         index = (unsigned int)oldNext; /* B20R102: index bound in the body, plain oldNext condition below (orig 0x48c72d mov edi,edx oldNext/0x48c72f test edi,edi early, indexed loads/stores, 0x48c74f mov esi,edi index copy last, 0x48c751 jnz on the early test flags to the nop-aligned head 0x48c6c0; obj 206 vs orig 209 missing entry add eax,ecx + align nop through grouped signed next/nextBack R101/signed nextBack R100; assignment-in-condition since R84, body binding only in pre-R84 shapes at obj 206-208 with different claimant sets). Separating the esi copy from the test mirrors orig mov esi,edi before jnz with flags from the early test, which may restore the loop-head align nop (+1 toward 209). Same values/order, mangling/anchor unchanged. Confirm 207+ nop align at head; refute 206 folded. */
-    } while (oldNext != 0); /* R84: index
+        if (oldNext != 0) goto c6a0_loop; /* R105: goto loop tail, see head */
+    } /* R84: index
        assignment moved into the loop condition (orig
        tail mov edi,edx oldNext/test edi,edi early,
        indexed nn/nnBack loads and slot stores, mov
@@ -2382,7 +2386,7 @@ static __forceinline void Tail0048F000(float y, float z,
        schedulable slot for the independent volatile
        m21 load, pairing it late with m12 as orig.
        Same value/order/stores, signature unchanged. */
-    register float s21 = wx + yz; s21 += s21; /* B20R99: register s21 inside tail helper (orig fstp st0 +0xa0, yz/wx products, fld st0/fadd st2/fadd st0,st0 doubling +0xb2, paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 +0xb8; obj 205 hoists m21 into fstp slot through volatile z R97/x R96). Register s21 only tried in body pre-helper; claimed doubling live range may bar the hoist. Same values/order/stores, mangling unchanged. Confirm 205 fstp +0xa0 paired loads +0xb8; refute hoist unchanged. */ /* R84: compound self-add s21 inside tail helper (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; const (t)+(t) s21 R78-R83 inside helper still hoists m21 load into +0xa0 fstp slot, compound form only tried in body pre-helper B20R42). Mutating the loaded sum temp mirrors orig fadd st0,st0 as a sequenced step before p21/p12 reads, expected paired loads late. Same value/order/stores. */
+    register float s21 = wx; s21 += yz; s21 += s21; /* R105: s21 born as wx copy + compound yz add, orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 sequenced chain before paired m21/m12 loads */ /* B20R99: register s21 inside tail helper (orig fstp st0 +0xa0, yz/wx products, fld st0/fadd st2/fadd st0,st0 doubling +0xb2, paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 +0xb8; obj 205 hoists m21 into fstp slot through volatile z R97/x R96). Register s21 only tried in body pre-helper; claimed doubling live range may bar the hoist. Same values/order/stores, mangling unchanged. Confirm 205 fstp +0xa0 paired loads +0xb8; refute hoist unchanged. */ /* R84: compound self-add s21 inside tail helper (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; const (t)+(t) s21 R78-R83 inside helper still hoists m21 load into +0xa0 fstp slot, compound form only tried in body pre-helper B20R42). Mutating the loaded sum temp mirrors orig fadd st0,st0 as a sequenced step before p21/p12 reads, expected paired loads late. Same value/order/stores. */
     /* R77: register p21/p12 inside the tail helper
        (orig fstp st0 at +0xa0, yz/wx products, fld
        st0 wx dup/fadd st2/fadd st0,st0 doubling,
@@ -3251,7 +3255,7 @@ void CUnk0048F600::Method()
            orig, expected +2 toward 268. Same address/value,
            EH scope of bs unchanged. */
         /* B20R101: x via by-value Write16<int> temp below (orig 0x48f63c xor ecx,ecx/0x48f63e mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store 0x48f64e/mov [x],ecx full-dword store 0x48f655; obj 266 vs orig 268 movzx fold through named const x R100/memcpy R99/prvalue temp R98/const-ref R95/halves R86-R93 -- every form was a caller-side local/temp, never a callee-side by-value parameter temp). Write<T> by-value temp is the proven late-store idiom: the int param slot materialises xor+mov cx with the dword store interleaved after the arg pushes/EH-state store as orig, +2 to 268. Same 16 bits read (hi zero), EH scope of bs unchanged, CBit34 used only by this unit. Confirm 268 xor+mov cx no movzx frame 0x118; refute 266 movzx persists or frame grows. */ /* B20R100: named const dword x, memcpy form dropped (orig 0x48f63c xor ecx,ecx/0x48f63e mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store 0x48f64e/mov [x],ecx full-dword store 0x48f655; obj 266 vs orig 268 movzx fold through memcpy R99, prvalue-cast temp R98, const-ref temp R95, comma-assign ushort x R93, array halves R91-R92, volatile lo half R89; a named address-taken const dword local was never tried). Const materialisation at the Write16 use point should emit xor+mov cx exact-width load with single dword slot store interleaved after pushes, +2 to 268. Confirm 268 xor ecx,ecx/mov cx no movzx/word store frame 0x118; refute 266 movzx persists or growth. Same slot/value (hi zero, lo=m_d5), EH scope of bs unchanged, x trivial, mangling unchanged. */
-        bs.Write16<unsigned short>(m_d5); /* B20R102: by-value Write16<unsigned short> temp, width narrowed from R101 int temp (orig 0x48f63c xor ecx,ecx/0x48f63e mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx full-dword store, obj 266 vs orig 268 movzx fold; int temp R101 and every named ushort x form tried, but callee-side by-value ushort param temp whose address is taken inside Write16 was not -- address-taken ushort materialisation is the matched-natives xor+mov cx+dword-slot-store shape, and ushort is the orig Write<T> width. Confirm 268 xor+mov cx no movzx frame 0x118; refute 266 movzx persists or word-store/frame growth. Same 16 bits, EH scope of bs unchanged) */ /* B20R101: see above */ /* B20R99: x via zeroed dword + 2-byte intrinsic memcpy from volatile m_d5 (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx full-dword store; obj 266 vs orig 268 movzx fold through prvalue-cast temp R98, const-ref temp R95, comma-assign ushort x R93, array halves R91-R92, volatile lo half R89, halves comma R86-R88; memcpy materialisation never tried). Store-merging the dword zero with the word copy should emit xor+mov cx with the single dword store after the pushes, +2 to 268. Confirm 268 xor ecx,ecx/mov cx no movzx/word store frame 0x118; refute 266 movzx or unmerged-store overshoot. Same slot/value (hi zeroed, lo = m_d5), EH scope of bs unchanged, x trivial. */ /* B20R98: prvalue cast temp, orig xor ecx/mov cx,[ebp+0xd5] dword temp store, obj266 orig268; const-ref-to-volatile-lvalue forms inert. Confirm 268; refute movzx/growth. */ /* B20R95: const-ref temp (orig xor ecx,ecx/mov cx,[ebp+0xd5]/pushes/lea edx,temp/EH-state store/mov [temp],ecx dword store; obj 266 vs orig 268 movzx fold through comma-assign ushort x R93/array halves R91-R92/volatile lo R89; volatile-to-const-ref binding requires a temp copy materialised at use point, never tried) */ /* B20R93: see x decl above */ /* B20R90: chained x dword assign from ushort-half assign (orig xor ecx,ecx/mov cx,[ebp+0xd5]/pushes/lea x/mov [x],ecx full-dword; obj 266 vs orig 268 movzx fold, halves comma hi-first R88/lo-first R86/volatile lo R89/pointer-cast R72/union/aggregate forms inert or overshoot). Dword store consuming zero-extended ushort assignment value should materialise xor+mov cx with single dword store after pushes, +2. Confirm 268 xor+mov cx no word store; refute movzx 266 or extra store. x.i equals m_d5, hi zeroed by dword assign. */ /* B20R88: x-halves comma fill hi-first (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx; R86 lo-first comma fill inert, hi-first only tried standalone R83). Zeroing hi before the volatile lo load mirrors orig zero-whole-register-then-cx-load sequencing, expected halves merge to xor+mov cx+dword store interleaved after pushes, +2 toward 268. Same slot/value, EH scope of bs unchanged. */
+        bs.Write16<int>(m_d5); /* R105: int-width Write16 temp with register+volatile param (R104), orig xor ecx/mov cx + full-dword slot store; hi zero, same 16 bits */ /* B20R102: by-value Write16<unsigned short> temp, width narrowed from R101 int temp (orig 0x48f63c xor ecx,ecx/0x48f63e mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx full-dword store, obj 266 vs orig 268 movzx fold; int temp R101 and every named ushort x form tried, but callee-side by-value ushort param temp whose address is taken inside Write16 was not -- address-taken ushort materialisation is the matched-natives xor+mov cx+dword-slot-store shape, and ushort is the orig Write<T> width. Confirm 268 xor+mov cx no movzx frame 0x118; refute 266 movzx persists or word-store/frame growth. Same 16 bits, EH scope of bs unchanged) */ /* B20R101: see above */ /* B20R99: x via zeroed dword + 2-byte intrinsic memcpy from volatile m_d5 (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx full-dword store; obj 266 vs orig 268 movzx fold through prvalue-cast temp R98, const-ref temp R95, comma-assign ushort x R93, array halves R91-R92, volatile lo half R89, halves comma R86-R88; memcpy materialisation never tried). Store-merging the dword zero with the word copy should emit xor+mov cx with the single dword store after the pushes, +2 to 268. Confirm 268 xor ecx,ecx/mov cx no movzx/word store frame 0x118; refute 266 movzx or unmerged-store overshoot. Same slot/value (hi zeroed, lo = m_d5), EH scope of bs unchanged, x trivial. */ /* B20R98: prvalue cast temp, orig xor ecx/mov cx,[ebp+0xd5] dword temp store, obj266 orig268; const-ref-to-volatile-lvalue forms inert. Confirm 268; refute movzx/growth. */ /* B20R95: const-ref temp (orig xor ecx,ecx/mov cx,[ebp+0xd5]/pushes/lea edx,temp/EH-state store/mov [temp],ecx dword store; obj 266 vs orig 268 movzx fold through comma-assign ushort x R93/array halves R91-R92/volatile lo R89; volatile-to-const-ref binding requires a temp copy materialised at use point, never tried) */ /* B20R93: see x decl above */ /* B20R90: chained x dword assign from ushort-half assign (orig xor ecx,ecx/mov cx,[ebp+0xd5]/pushes/lea x/mov [x],ecx full-dword; obj 266 vs orig 268 movzx fold, halves comma hi-first R88/lo-first R86/volatile lo R89/pointer-cast R72/union/aggregate forms inert or overshoot). Dword store consuming zero-extended ushort assignment value should materialise xor+mov cx with single dword store after pushes, +2. Confirm 268 xor+mov cx no word store; refute movzx 266 or extra store. x.i equals m_d5, hi zeroed by dword assign. */ /* B20R88: x-halves comma fill hi-first (orig xor ecx,ecx/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,x/push edx/EH-state store/mov [x],ecx; R86 lo-first comma fill inert, hi-first only tried standalone R83). Zeroing hi before the volatile lo load mirrors orig zero-whole-register-then-cx-load sequencing, expected halves merge to xor+mov cx+dword store interleaved after pushes, +2 toward 268. Same slot/value, EH scope of bs unchanged. */
         {
             // B18R11: count declared at its load point
             // inside the EH scope (orig push ebx only

@@ -781,7 +781,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                rotated && into this split). */
             for (unsigned short seq = ackRanges.At(i)->m_0;
                  seq >= ackRanges.At(i)->m_0;
-                 seq++) {
+                 ++seq) { /* B20R105: prefix ++seq in seq for-update (obj 2614 vs orig 2613 +1 before +0x33e reloc; R96 split/R97 operand flip/R103 crypt &&/R104 assignment-in-condition inert, postfix seq++ in every seq-loop form). Orig tail inc ebp at 0x45faa8 feeds min cmp bp,[eax] directly -- incremented seq itself is the tail-condition claimant; prefix ties update result to seq node, reshuffling pad allocation targeting -1. Confirm 2614->2613; refute inert 2614. Seq range/At(i) count/order/EH unchanged. */
                 if (ackRanges.At(i)->m_2 < seq) /* B20R97: head max-break relational flipped memory-operand-first (obj 2614 vs orig 2613 +1; seq-loop split R96, stats order R95, operand-order R87 all inert; orig head 0x45fa20-0x45fa2e At(i), cmp bp,[eax+2] max, ja exit -- memory operand first, seq in bp). seq-first spelling invites cmp [eax+2],bp canonicalisation or a reshuffled pad = the +1; m_2-first mirrors orig cmp operand order exactly. At(i) count/order, seq range/body/returns, frame/EH unchanged. Confirm 2614 to 2613, +0x33e shift clears; refute still 2614 canonicalised. */
                     break;
                 /* B20R47: ack-body statement order (obj

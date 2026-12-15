@@ -1458,7 +1458,28 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
             // (mov edi,0 / adc ecx,edi) before the plugin
             // loop; j declared in the for-init gave
             // adc ecx,0 and xor edi,edi after the division.
-            m_2f8[i]++;
+            /* B20R105: explicit load-add-store at the
+               m_2f8[i] increment (obj ~1593 vs orig 1595
+               through R104 reliable switch; explicit
+               form dosed at the 64-bit adds R84-R100
+               and ackBits R98, never at an int array
+               increment). Orig 0x45ea64-0x45ea77 is
+               asymmetric: m_2f8[i] is load/inc/store
+               through the m_308 induction pointer
+               (eax=[esp+0x20], edx=[eax-0x10], inc edx,
+               reliable cl load/test interleaved, store
+               [eax-0x10],edx) while m_308[i] is a bare
+               inc dword ptr [eax]. The fused postfix
+               ++ lets VC7.1 fold m_2f8[i] toward an
+               inc-memory form and lose the interleaved
+               reliable test, plausibly the -2; spelling
+               the load-add-store forces the register
+               round-trip orig shows. m_308[i]++ left
+               fused (orig inc-mem). Same value/order,
+               no frame/EH/mangling change. Confirm:
+               obj 1595 with edx load/inc/store around
+               the reliable test; refute: inert 1593. */
+            m_2f8[i] = m_2f8[i] + 1;
             if (reliable)
                 m_308[i]++;
             /* B20R47: j = 0 moved BEFORE the m_318

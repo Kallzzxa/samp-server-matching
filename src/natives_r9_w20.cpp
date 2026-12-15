@@ -426,7 +426,7 @@ int Func004732A0(void *amx, int *params)
        orig. Semantics identical: same object, same
        fields, same order. Confirm: 237 with esi field
        loads throughout. Refute: inert or reshuffle. */
-    CVehicleW20 &v = *veh;
+    /* B20R105: veh reference alias v dropped, direct veh-> field access below (alias since R93 thru R104 combined-|| guard, obj 241 vs orig 237 +4 extra reload; alias-drop under current goto/||/operand-swap skeleton never tried, cf. R104 Flag-dummy drop win). Orig veh esi across Helper00403100, fields fld [esi+0x1c]/[esi+0x20], mov ecx,[esi+0x92], no extra claimant/reload. Confirm 237 esi field loads, reload gone; refute inert 241/reshuffle. Same fields/order/values. */
     {
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
@@ -818,8 +818,8 @@ int Func004732A0(void *amx, int *params)
            fucompp). Matched twin 0x467860 writes
            elem->m_1c != g_004B2700 and emits fld const /
            fld [esi+0x1c] as orig here. Semantics same. */
-        if (v.m_1c != g_004B2700 ||
-            v.m_20 != g_004B2700) {
+        if (veh->m_1c != g_004B2700 ||
+            veh->m_20 != g_004B2700) {
             // R9 fix4: angle through a reference alias to a
             // struct member (smallfuncs40 vehicle-sync angle
             // B19R5 shape: same m_1c/m_20 atan2 + 0/360
@@ -1121,7 +1121,7 @@ int Func004732A0(void *amx, int *params)
                reads frame.angle directly. */
             /* R84: ang plain local declared with frame */
             float ang = g_004BB33C *
-                    atan2(-v.m_1c, v.m_20); /* B20R102: multiply operand-order swap, constant as left factor (obj 241 vs orig 237, +4 extra reload; comparison-operand swap R101, register/const/enum claimants R97-R100, alias/frame/volatile/adjust forms all left it, multiply factor order never varied -- atan2(...)*const in every form). Orig angle arm 0x47332a fld [esi+0x1c]/fchs/fld [esi+0x20]/fpatan/fmul ds:0x4bb33c/fst [esp+4]/fcomp 0/fld [esp+4] single reload feeding fadd/fcomp-360, only fsub arm reloads again. Seating the constant as the left operand changes which side VC7.1 keeps as the x87 ST0/memory operand through the inline fpatan and how the product is stacked into the fst/fcomp/reload sequence, a fresh input at exactly the extra-reload site. Confirm: 237 with single fld reload; refute: inert 241 (canonicalised) or fld-const reshuffle/cascade. Semantics identical: float*double multiplication commutes exactly. */ /* B20R80 cast-free */
+                    atan2(-veh->m_1c, veh->m_20); /* B20R102: multiply operand-order swap, constant as left factor (obj 241 vs orig 237, +4 extra reload; comparison-operand swap R101, register/const/enum claimants R97-R100, alias/frame/volatile/adjust forms all left it, multiply factor order never varied -- atan2(...)*const in every form). Orig angle arm 0x47332a fld [esi+0x1c]/fchs/fld [esi+0x20]/fpatan/fmul ds:0x4bb33c/fst [esp+4]/fcomp 0/fld [esp+4] single reload feeding fadd/fcomp-360, only fsub arm reloads again. Seating the constant as the left operand changes which side VC7.1 keeps as the x87 ST0/memory operand through the inline fpatan and how the product is stacked into the fst/fcomp/reload sequence, a fresh input at exactly the extra-reload site. Confirm: 237 with single fld reload; refute: inert 241 (canonicalised) or fld-const reshuffle/cascade. Semantics identical: float*double multiplication commutes exactly. */ /* B20R80 cast-free */
             /* B20R101: comparison-operand swap with flipped
                operators in the angle adjust (obj 241 vs orig
                237, +4 extra reload; register/const/enum
@@ -1157,7 +1157,7 @@ int Func004732A0(void *amx, int *params)
             *out = bits;
             return 1;
         } else {
-            register int bits = *(int *)&v.m_92; /* R81: m_92 bits in register temp before volatile cell reload; orig mov ecx,[esi+0x92] / mov edx,[esp+8] / mov [edx],ecx load order, direct store lets volatile cell load first */
+            register int bits = *(int *)&veh->m_92; /* R81: m_92 bits in register temp before volatile cell reload; orig mov ecx,[esi+0x92] / mov edx,[esp+8] / mov [edx],ecx load order, direct store lets volatile cell load first */
             /* B20R87: named register out temp for the
                zero-arm store, declared after bits (R81
                bits temp zero arm, R82/R83 out+bits angle
