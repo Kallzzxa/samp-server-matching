@@ -279,6 +279,7 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
     // walk, eax=i; hoisted pair held slots/registers across
     // the format branch, +19)
     if (!params) {
+        int i = 0; /* R104: i born before *cells guard, orig xor eax,eax before guard test */
         // B20R6: *cells checked before p is born (orig
         // ecx=cells/edx=*cells/xor eax, esi=cells copy only
         // inside the loop; p-first seated p in esi at entry,
@@ -294,7 +295,6 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
            shed the extra byte. Prior axes: decl order,
            count/state homes and zeroing, switch/loop-
            tail/test forms, addr temp. */
-            int i = 0;
             register int *p = cells; /* R81: register hint on no-params walk p (format-branch p hinted R76, this p never hinted); orig seats walk in esi (mov esi,ecx, add esi,4 loop) with i in eax and ebx=0/edi=count, plain p can lose esi seat to count/amx claims */
             do {
                 buf[i] = *(char *)p; /* B20R102: byte-pointer deref instead of (char) cast of dword cell (cast form in every prior dose; orig 00403e30 mov cl,byte ptr [ecx] / mov [esp+eax+0x24],cl -- a direct byte load of the cell low byte, no dword load/truncate). Width-explicit source should pin the byte load addressing and change the walk claimant set. Confirm mov cl,byte [reg] at loop head toward 333; refute inert/already byte load. Semantics identical: low byte stored. */ /* B20R23: store and i increment split into separate statements (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i scoping, switch and loop-tail/test forms and the addr temp; the fused buf[i++] post-increment index form was never split. Fused form forces VC7.1 to keep the pre-increment index live through the store addressing, costing the extra byte; splitting lets the store use i directly and the inc follow as orig's walk does. Semantics identical. */
@@ -1309,7 +1309,7 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
                save. Confirm: size down toward 386, esi=src
                ptr across the done/dst call; refute: inert or
                growth. Semantics identical. */
-            { char c79 = *Helper0040617037B(start, (char *)src);
+            { char *const sp79 = Helper0040617037B(start, (char *)src); /* R104: const src-pointer temp, orig mov esi,eax live across dst call */
               /* R79: char-temp align copy (orig 004067c7 src
                  call first, esi=src ptr across done/dst call,
                  mov cl,[esi]/mov [eax],cl; fused form leaves
@@ -1319,7 +1319,7 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
                  Confirm: src call first, size toward 386;
                  refute: slot spill or growth. */
               { char *d88 = (char *)dst; /* B20R88: dst pointer temp born after c79 char temp (orig 004067c7 start/src packed-ptr call, 004067ce mov edx,[dst slot] between calls, esi=src ptr, eax=done, 004067d6 done/dst call, mov cl,[esi]/mov [eax],cl; inline (char*)dst in the second call arg leaves the volatile dst slot load timing to VC arg setup. Prior axes sp split R76/char temp R79/fused copy R78/pack-call dst temps -- align-loop dst temp untried. Semantics identical) */
-                *Helper0040617037B(done, d88) = c79; } }
+                *Helper0040617037B(done, d88) = *sp79; } }
             /* B20R78: fused align copy restored, superseding the
                R76 named-sp split, in the R77 register amx+params+
                start / plain done shape (obj 396 vs orig 386
@@ -3248,7 +3248,7 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
                    // before call, edi=i/ebp=mutex; obj
                    // ebp=i/esi=mutex/edi=cur, +4)
     // B18R8: orig vec load inside count guard.
-    if (const unsigned int count = this->m_3ac.m_4) { /* B20R98: const count, orig edx held across strcmp loop cmp edi,edx; plain since R40. Confirm edx held frame 0x10 toward 386; refute inert/frame grows. */ /* B20R40: count born in condition as orig edx load after Lock; unsigned nonzero == count>0, scope covers loop */
+    if (const unsigned int count = this->m_3ac.m_4) if (count > 0) { /* R104: explicit unsigned >0 guard, orig test edx/jbe */ /* B20R98: const count, orig edx held across strcmp loop cmp edi,edx; plain since R40. Confirm edx held frame 0x10 toward 386; refute inert/frame grows. */ /* B20R40: count born in condition as orig edx load after Lock; unsigned nonzero == count>0, scope covers loop */
     cur = vec = this->m_3ac.m_0; do { /* B20R93: explicit do-while loop form (for-loop through R92; register/const sweeps rejected R92). Orig is purely bottom-tested: vec load mov ebp,eax 00451a43 falls straight into loop head 00451a45 with no entry cmp/jmp, increments inc edi/add ebp,4 then cmp edi,edx/jc at 00451a81-00451a87, entry safety from count jbe guard 00451a37 alone. A for-loop invites VC7.1 to emit an entry test/jump-to-condition orig lacks; do-while inside the existing count guard mirrors the orig shape exactly. Confirm: no head test, bottom cmp/jc only, size toward 386; refute: inert (already rotated) or growth. Semantics identical: count>0 and i=0 guarantee first iteration, hit arms return. */ /* B20R27: vec slot restored via assignment in the for-init (obj 374 vs orig 386, -12 after volatile mutex B20R26; vec elimination B20R25 shrank below orig and left the vec declaration dead). Prior axes were register hints on name/i/cur/count, decl-order permutations, self/tick slot-struct forms, volatile timeout/tick/mutex and vec elimination; the chained vec assignment at the loop birth was never tried. Orig keeps vec in a frame slot ([esp+10]) beside mutex/self/tick, so storing the base there as cur is born restores that slot store and frame layout, growing back toward orig. Semantics identical: vec aliases cur's base. */ /* B20R25: vec local eliminated, cur walks m_3ac.m_0 directly and expiry stores go through *cur (same size, frame sub 0x14 vs orig 0x10, slot displacements off: one local too many spills). Prior axes hinted name/i/cur/count, permuted decl order and restructured self/tick slots, but vec -- a pure alias of cur's base, with vec[i] identical to *cur -- was never removed. Dropping its frame slot should restore sub 0x10 and realign mutex/self/tick displacements. Semantics identical. */
         if (strcmp(name, (*cur)->m_0) == 0) {
             /* B20R12: ternary expiry, zero arm first (obj 390 vs orig 386, prefix matches through the strcmp/null/empty checks, first diff is the early-return jump distance +4; B18R10 if/else zero-first shape at both expiry sites duplicates test/store/add sequences -- !timeout ternary keeps zero-first ordering while letting VC7.1 merge each site into a single conditional store, ~2 bytes per site) */

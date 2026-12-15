@@ -1875,9 +1875,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                                the orig slot store/reload
                                shape.  Same semantics: head
                                m_12 tested before Extract. */
-                            CPacket0045F7F0 *extracted =
-                                heap->m_8->m_0;
-                            if (extracted->m_12 == *expected) {
+                            CPacket0045F7F0 *extracted; /* B20R104: head load as assignment-in-condition (obj 2614 vs orig 2613; orig test-consumed head load cmp ax,[ebp] 0x45ffe9). Confirm 2613; refute inert 2614. */
+                            if ((extracted = heap->m_8->m_0)->m_12 == *expected) {
                                 extracted =
                                     (CPacket0045F7F0 *)
                                     heap->Extract();

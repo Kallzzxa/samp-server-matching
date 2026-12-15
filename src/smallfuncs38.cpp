@@ -1750,8 +1750,7 @@ skip38:
        refuted). */
     if (idx == 0xff)
         return 0;
-    data = (char *)self->m_80c.Method00460AB0(*(int *)&data);
-    if (!data)
+    if (!(data = (char *)self->m_80c.Method00460AB0(*(int *)&data))) /* B20R104: assignment-in-condition fn lookup (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data], 0x452091 mov edi,eax / 0x452093 test edi,edi / jz fail; separate assign-then-test in every dose R31-R103, all claimant/goto shuffles inert -- tying the null test to the assignment node births the data/fn range tested in edi). Confirm: +0x24 mov edi,[data]; refute: data stays ebx or slot store appears. */
         return 0;
     if (!rpc.m_4) {
         rpc.m_0 = 0;
@@ -2302,7 +2301,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                                *((int volatile *)&time + 1),
                                1000, 0);
         }
-        } while (++i < f.count); /* B20R102: guarded do-while tail, see loop head */
+        } while (f.count > ++i); /* B20R104: main-loop tail operand order, count first (obj 771 vs orig 772; orig 0x453d9c mov eax,[count] / 0x453d9f inc edi / 0x453da0 cmp edi,eax / jc body -- count reload precedes the increment, ++i < f.count R102 evaluates inc first and lets VC merge a byte of tail traffic; operand flip on this tail never tried). Confirm: obj 772, count load before inc edi; refute: stays 771 or grows past 772. */
     return f.flag;
 }
 
@@ -2597,8 +2596,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
            with ecx/eax load+push pairs; refute: obj
            unchanged or spills). */
         bs.Write2(*(char *volatile *)&data, 1);
-        *(int *)&broadcast = bitsCopy; /* B20R57: edi cache, see above */
-        bs.WriteC((char *)&broadcast, 32, 1);
+        bs.WriteC((*(int *)&broadcast = bitsCopy, (char *)&broadcast), 32, 1); /* B20R104: assignment-in-address bitsCopy scratch store, edi cache kept (obj ~705 vs orig 731; orig 0x4552e3 lea edx,[broadcast] / push edx / lea ecx,bs / 0x4552ed mov [broadcast],edi / call WriteC -- address pushed before the store sinks; store-then-call in every dose schedules as a plain slot store ahead of the pushes, R101 only subscripted the byte scratch). Confirm: obj grows toward 731, lea/push before edi store; refute: inert ~705. */
         if (bitsCopy > 0) { /* B20R59: unsigned test, see bitsCopy */
             bs.Write(*(char *volatile *)&data2, bitsCopy, 0);
         } else {
@@ -2972,7 +2970,8 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        the already-declared register byte may narrow the
        +1 to inc al where the cast node kept it dword).
        Confirm: obj 570 inc al/mov bl,al; refute: 569. */
-    len = strlen(g_004E4838[(unsigned char)idx]) + 1;
+    register const int slen = strlen(g_004E4838[(unsigned char)idx]); /* B20R104: named const strlen claimant split from len conversion (obj 569 vs orig 570 inc eax vs inc al at 0x4559fa, mov bl,al 0x4559fe, movzx edx,bl 0x455a2f; every len form R46-R103 and const id/idx/bsbits/fl R97-R100 inert, strlen result always anonymous inside the +1 -- a write-once claimant born in eax may let the assignment conversion narrow +1 to inc al before bl caching). Confirm: obj 570 inc al/mov bl,al; refute: 569 inc eax or slen slot traffic. */
+    len = slen + 1;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
@@ -3259,7 +3258,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
        aggregate address-taken scheduling of the byte
        store/EH state -- plain byte local is the
        upstream ID-byte shape). */
-    unsigned char v = 0x29; /* B20R101: v initialized at declaration, separate assign dropped (orig mov byte [esp+0x18],0x29 at 45628c interleaved between EH-state store 456281 and Write call 456291, after bs ctor 45626f; plain v R75 kept decl-then-assign after bs in every dose, const/register eq/bsdata/now/self/vt R94-R100 inert). Declaration-init ties the byte store to v's lifetime start before bs construction, a different scheduling node than the post-ctor assignment statement, which may reseat the store/EH-state interleave and the broadcast/Equal branch split. Confirm: obj toward 367, 0x29 store after bs ctor amid Write setup; refute: store hoisted before ctor or inert). */
+    const unsigned char v = 0x29; /* B20R104: const v (plain since R75, decl-init R101; const doses R94-R103 covered eq/bsdata/now/self/vt/self2, never v; orig mov byte [esp+0x18],0x29 at 45628c sunk after bs ctor 45626f amid EH-state/Write setup -- const known-value store may sink to use as orig. Confirm obj toward 367, store after ctor; refute inert/hoisted/.rdata). */ /* B20R101: v initialized at declaration, separate assign dropped (orig mov byte [esp+0x18],0x29 at 45628c interleaved between EH-state store 456281 and Write call 456291, after bs ctor 45626f; plain v R75 kept decl-then-assign after bs in every dose, const/register eq/bsdata/now/self/vt R94-R100 inert). Declaration-init ties the byte store to v's lifetime start before bs construction, a different scheduling node than the post-ctor assignment statement, which may reseat the store/EH-state interleave and the broadcast/Equal branch split. Confirm: obj toward 367, 0x29 store after bs ctor amid Write setup; refute: store hoisted before ctor or inert). */
     CBit38 bs(((m_c.m_0 + 7) >> 3) + 1);
     // B19R3: padded byte struct declared after bs and bs
     // fields passed directly per branch (orig duplicates
@@ -4287,10 +4286,10 @@ drain:
        exactly the mov eax,ecx materialization the
        inlined Size() return test optimizes away). */
     register unsigned int size; /* B20R99: register size (plain since B20R36 Size expansion; orig sub ecx,edx/mov eax,ecx 457d23 wrap mov eax,[ebp+0xc]/sub/add 457d29 test eax,eax; obj 350 merged vs 362; register next R96, register+const pluginResult R97, const pkt R98). Confirm toward 362 size eax two Head sites; refute inert 350. */
-    if (queue->m_4 <= queue->m_8)
-        size = queue->m_8 - queue->m_4;
-    else
+    if (queue->m_4 > queue->m_8) /* B20R104: size branch polarity swapped to orig (cmp edx,ecx/ja wrap 457d1f, diff fallthrough sub/mov eax,ecx 457d23; <= polarity in every dose since B20R36, register size R99 inert, obj 350 vs orig 362 merged Head). Confirm toward 362 two Head sites ja-to-wrap; refute inert 350). */
         size = queue->m_c - queue->m_4 + queue->m_8;
+    else
+        size = queue->m_8 - queue->m_4;
     if (!size)
         return 0;
     packet = queue->Pop();
@@ -4663,7 +4662,7 @@ xorLoop: /* B20R103: XOR loop as label+goto extraction,
         remote->m_89c[j] = packet[j + 1] ^ ((unsigned char *)random)[j];
     if (++j < 16) goto xorLoop; /* B20R103: goto bottom test, see above */ // B20R11F: indexing dest + packet-first (obj -1, lea-esp pad short; pointer-dest operand/register/bound doses inert, indexing form untried) /* B20R87: unsigned byte random operand (orig xor eax,eax/7-byte lea esp,[esp] pad 4586f7-4586f9, unrolled mov cl,[ebx+eax+1]/xor cl,[esp+eax+0x18]/mov [eax+ebp+0x89c],cl 458700; j/operand/indexing B20R3-B20R15 inert obj 1023 vs orig 1024, byte signedness never tried. Confirm 1024 pad; refute 1023) */
     remote->m_8ac = 1;
-    packet++;
+    packet += 1; /* B20R104: compound-assign packet increment (postfix ++ in every dose; update forms exhausted only for j R88/R93, loop form R102/R103, obj 1023 vs orig 1024 lea-esp pad short at 4586f9; orig inc ebx 45874b after m_8ac store 458744 before payload loads). Confirm 1024 with 7-byte pad; refute inert 1023). */
     // B18R15: named payload dwords loaded in orig order
     // (eax,ecx,edx,[ebx+0xc],[ebx+0x10]), stores 1,5,17,0,9,13.
     /* B20R74: payload dwords stored direct to buf in

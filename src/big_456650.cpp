@@ -1597,7 +1597,8 @@ void __stdcall ProcessNetworkPacket(
         packet->m_2.m_4 = systemAddress.m_4;
         packet->m_0 = (unsigned short)
             rakPeer->Method004538A0(systemAddress, 1);
-        goto queue_raw_packet;
+        rakPeer->QueuePacket(packet); /* B20R104: raw-packet tail un-shared, own QueuePacket+return (obj ~2979 vs orig 2989; orig shares only QueuePacket at 0x4571db, shared tail is a size sink on this base). Confirm obj up toward 2989; refute overshoot >2991 or re-merged unchanged, revert. */
+        return;
     }
     if (data[0] == 0x37 && length >= 2 && length < 0x192) {
         packet = Alloc0044FD50(length);
@@ -1607,7 +1608,6 @@ void __stdcall ProcessNetworkPacket(
         packet->m_2.m_4 = systemAddress.m_4;
         packet->m_0 = (unsigned short)
             rakPeer->Method004538A0(systemAddress, 1);
-    queue_raw_packet:
         rakPeer->QueuePacket(packet);
         /* B20R92: drop the explicit return after the shared
            raw-packet QueuePacket tail (obj 2991 vs orig 2989,

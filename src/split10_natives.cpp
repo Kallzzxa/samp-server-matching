@@ -570,11 +570,30 @@ int Func00471C40(register const SAmx00471C40 amx, int *params)
        reseat the entry scheduling coin flip (push
        ecx len slot at 0x471c43, edx=amx, ebx=params,
        ecx=[ebx+8]). Semantics identical. */
+    /* B20R104: n born before the len branch (obj 127 vs
+       orig 130, len coalesces into dead amx home [ebp+8],
+       dropping orig push ecx len slot 0x471c43, lea
+       eax,[ebp-4] 0x471c5e, mov eax,[ebp-4] reload,
+       lea esp,[ebp-0x10] epilogue; len/amx home kinds,
+       union/align/register/pointer claimant R95-R103,
+       wrappers R89-R94, direct calls R101 all inert).
+       Orig keeps edi=n (lea edi,[eax+1] 0x471c72) live
+       across alloca/GetString to push edi, a distinct
+       claimant overlapping len/str; n was always born
+       inside the success block after the branch, so its
+       interval never overlapped the len test. Birthing
+       n before the branch opens its interval across the
+       test/fail edge, perturbing slot coloring toward
+       len claiming its own [ebp-4]. Confirm: push ecx
+       at +0x3, lea/mov [ebp-4], size 130; refute: inert
+       127 (n rematerialised after branch) or lea edi
+       hoisted ahead of jle changing prefix. Semantics/
+       mangling unchanged, twin untouched. */
+    int n = len + 1;
     if (len <= 0) {
         goto fail00471C40;
     }
     {
-        int n = len + 1;
         str = (char *)_alloca(n);
         if (!str) {
             goto fail00471C40;

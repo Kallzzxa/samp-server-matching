@@ -493,9 +493,9 @@ int Func0047EDF0(register void * const amx, register int * const params) /* B20R
            hints tried on params/net/pool/playerid/
            objectid, never obj. Same getter/checks. */
         /* B20R96: object getter dropped, direct index with fresh-cast explicit re-check (getter param homes in every prior form; explicit objectid check R88/R89 + branch inversions R93-R95 kept the inlined getter). Orig cmp si,0x3e8/jae fail 0x47ee4d, movzx ecx,si/add ecx,0x3e9/imul ecx,0x7d0/movzx edx,di/add ecx,edx/mov ecx,[eax+ecx*4] 0x47ee58-0x47ee6c, eax=objPool from [ecx+0x14]. Fresh cast keeps the re-cmp un-CSEd (R33), direct (playerid+1001)*2000+objectid index removes getter id/oid param claimants, reseeding entry colouring aiming mov edx,[esp+8]/mov ecx,[g] before SEH pushes 0x47ee00. Frame/EH unchanged (bs scope untouched). Confirm: 8b542408 8b0d38c44f00 before 6aff, single re-cmp si, size 292; refute: inert, ecx=[g] still sunk, or duplicate cmp/size moves. Same checks/index/values. */ if ((unsigned short)params[1] >= 1000) { goto fail103; }
-        register CObjW59 * const obj =
-            ((CObjW59 **)objPool)[(playerid + 1001) * 2000 +
-                                  objectid]; /* B20R99: const register obj (orig ecx=obj write-once, test ecx je fail, al=[ecx+0x96]; direct index R96, const mf R97, register-const amx R98, obj mutable in all). Write-once ecx claimant reseeds entry colouring aiming mov edx,[esp+8]/mov ecx,[g] before SEH pushes, size 292; refute inert/ecx load still sunk. */
+        register CObjW59 * const obj = /* B20R104: index add operands swapped, objectid first (operand-order axis; product-first in every direct-index form since R96, through goto-extraction R103). Orig movzx ecx,si/add ecx,0x3e9/imul ecx,0x7d0/movzx edx,di/add ecx,edx/mov ecx,[eax+ecx*4], edx=params/ecx=[g] before SEH pushes, size 292. Birthing the objectid claimant ahead of the product chain reseeds entry colouring aiming at that prologue gap. Same index/checks/values. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx=[g] still sunk, or add seating flips. */
+            ((CObjW59 **)objPool)[objectid +
+                                  (playerid + 1001) * 2000]; /* B20R99: const register obj (orig ecx=obj write-once, test ecx je fail, al=[ecx+0x96]; direct index R96, const mf R97, register-const amx R98, obj mutable in all). Write-once ecx claimant reseeds entry colouring aiming mov edx,[esp+8]/mov ecx,[g] before SEH pushes, size 292; refute inert/ecx load still sunk. */
         /* B20R94: inner object test inverted to early return, bare block retained; orig test ecx,ecx / je shared-fail at 0x47ee6f, and R93 inverted only the outer playerid/slot guard -- this inner test stayed nested-positive in every prior form. Branch-form reseed aiming to pull mov edx,[esp+8] / mov ecx,[g] into the prologue gap before the SEH pushes. Same checks/values/return. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx=[g] still sunk past SEH pushes, or duplicated fail epilogue grows size. */ if (!obj) { goto fail103; }
         {
             /* B20R44: bitfield clone + member Write16.
@@ -1347,9 +1347,9 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
            before 6aff, 33d2 668b5608 at A40, size 481;
            refute: movzx id form, net/objPool seat swap
            persists, or size moves. */
-        net->Send00493A40(
+        net->Send00493A40( /* B20R104: first Send id via ushort lvalue deref, second keeps cast (send-id asymmetry axis; first id direct cast since R101, both receivers via net since R103 -- lvalue-first/cast-second, the FAC0 shape, never combined with this skeleton). Orig A40 push 2/mov ecx,[g]/xor edx/mov dx,[esi+8], C10 xor ecx/mov cx,[esi+8], mov edx,[g] before SEH pushes, size 481. Typed lvalue reload reseeds id claimant order against the cast second site. Same id/receiver/order. Confirm: 8b1538c44f00 before 6aff, 33d2 668b5608 at A40, size 481; refute: movzx id form or seat swap persists. */
             g_sz004BE974, &bs,
-            (unsigned short)params[2], 2);
+            *(unsigned short *)&params[2], 2);
         /* B20R88: second Send id via cast of int cell,
            first keeps Id54 helper + ushort lvalue
            (FAC0 R84 asymmetry transplant; F7E0 Sends
@@ -1877,7 +1877,7 @@ int Func0047F9D0(register void *amx, register int * const params) /* B20R100: re
            6a08 8d4c240c 51 8d4c2414 88442410, size 230;
            refute: dl/eax seating persists or frame
            grows. */
-        bs.Method0044DF40((unsigned char)params[2]);
+        bs.Method0044DF40(*(unsigned char *)&params[2]); /* B20R104: Write8 fed the genuine byte lvalue instead of cast truncation (byte-materialization axis; member uchar overload fed (unsigned char)params[2] since R101, through direct-slot R103 -- deref form, as used for the m_301f store above, never at this site). Orig mov al,[esi+8] after ctor/push 1/push 8/lea ecx,temp/push ecx/lea ecx,bs/mov [temp],al, size 230: byte reload claims al, freeing ecx for the temp lea. Same byte/bits/order. Confirm: 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410, size 230; refute: dl/eax seating persists or frame grows. */
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
            FC10/EDF0 siblings all direct). Asm: mov
@@ -2479,7 +2479,7 @@ valid:
            refute: net retained in callee-saved seat,
            size stays 335, or order inert. */
         g_004FC438->Send00493A40(g_sz004BE97C, &bs, *(unsigned short *)&params[1], 2);
-        g_004FC438->Send00493C10(g_sz004BE97C, &bs, (unsigned short)params[1], 2);
+        net->Send00493C10(g_sz004BE97C, &bs, (unsigned short)params[1], 2); /* B20R104: second Send receiver through register-const net, first stays direct-g (callee-identification axis; first receiver direct-g since R101, second direct-g in every prior form -- net liveness extended to the second site only, twin of F7E0 R103 mirrored, never tried here). Orig A40 mov ecx,[g] before xor edx/mov dx,[esi+4], C10 xor ecx/mov cx,[esi+4] before mov ecx,[g], mov edx,[g] before SEH pushes, size 333. Extending net liveness across the A40 call reseeds entry colouring aiming edx net seating in the prologue gap. Same receiver/args/order. Confirm: 8b1538c44f00 before 6aff, size toward 333; refute: net takes callee-saved seat/push-pop or inert. */
     }
     return 1;
 }

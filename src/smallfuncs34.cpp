@@ -710,7 +710,7 @@ static void Func0048C020(unsigned int *prices)
            edi,ebx + mov ebx,[edx+edi*4]; refute
            reversed pair persists or size/frame moves.
            Same math/order, mangling/anchor unchanged. */
-        struct CPair70 { int term; int idx; };
+        struct CPair70 { int idx; int term; }; /* R104: pair member-order reversal, orig xor edi,ebx / mov ebx,[edx+edi*4] */
         CPair70 v;
         v.term = (int)((symbol >> 7) & 1); /* B20R99: signed term local (orig neg ebx/sar ebx,4 signed chain, xor edi,ebx, mov ebx,[edx+edi*4]; obj 64 exact, pair reversed through register+const prices R97/hint-swap R96). Signed term only tried pre-64 layout; signed claimant may reseat term=ebx/idx=edi. Same math/order, mangling unchanged. Confirm 64 xor edi,ebx; refute reversed pair or size moves. */ /* B20R96: ALTERNATIVE paired hint swap, term claimed + idx plain below (orig term=ebx born first 0x48c080-0x48c096, idx=edi 0x48c088-0x48c09c xor edi,ebx, 0x48c09e mov ebx,[edx+edi*4]; obj 64 exact with idx=ebx/term=edi reversed ModRM pair through split term R91/register idx R92/shift forms R94-R95, hint pair never swapped). Register idx gives idx first-claimant priority into ebx; claiming first-born term and dropping idx hint mirrors orig seat order at same claimant count/size. No frame/EH. Confirm xor edi,ebx + mov ebx,[edx+edi*4] at 64; refute reversed pair persists or size moves. */
         /* B20R88: xor fused into idx initializer,
@@ -1136,7 +1136,8 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     b += t;
     c += t;
     register unsigned int i; /* B20R90: register hint on i (orig mov edx,probs before push ebx,ebp,esi, xor ebx,ebx after b store, ebx=i across all three loops/calls; obj +2 over orig 261 pushes first through register a R89/c R88/ushort p1 R87/xor intermediates R86/prices R84/probs R80; i only loop claimant never register-hinted, plain since R31, while prices esi/p1 edi/c ebp claimed). Claiming ebx home completes orig claimant set, may schedule probs load ahead of pushes dropping +2. Confirm 261 mov edx before pushes; refute 263 pushes-first or growth. */
-    for (i = 0; i < 8; i++) {
+    i = 0; /* R104: loop 1 do-while rotation, orig xor ebx,ebx / jmp num test, 8-test only at bottom */
+    do {
         if (i >= num) {
             return;
         }
@@ -1154,7 +1155,8 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
             (unsigned short *)((char *)probs +
                                (posState << 4) + 4),
             3, i, prices) + a;
-    }
+        i++;
+    } while (i < 8);
     if (i < 0x10) {
         /* R79: base2 in orig add order (orig mov
            eax,[posState]/mov edx,[probs]/shl eax,4/
@@ -1616,7 +1618,7 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        store), forcing the add eax,ecx base as orig,
        expected +2/+3 toward 209. Same values; store
        still before the loop as orig. */
-    EI(e, 0x18) = (int)index;
+    EI((CEnc34 *)((char *)opt - index * 0x30), 0x18) = (int)index; /* R104: m_18 address from opt base, force orig dead add eax,ecx */
     /* nextBack grouped with next above (B20R101) */ /* B20R100: signed nextBack (orig 0x48c6b2 mov ebp,[eax+ecx+0x550] nextBack in ebp, 0x48c6b9 add eax,ecx entry base, 0x48c6bf nop align loop head, tail 0x48c738 mov ebx,ebp savedBack/0x48c73a mov ebp,[eax+ecx+0x550], m_550 also holds -1 sentinel stored 0x48c6eb; obj 206 vs orig 209 missing add+nop through tail lea/shl R99/register+const savedBack R97/m4off R96; next/nextBack/oldNext always unsigned). Signed ebp claimant mirroring the -1 sentinel domain may force entry base materialisation+align, +3 to 209. Same bits/loads/stores/order, mangling unchanged. Confirm 209 add eax,ecx+nop enc ecx unsaved; refute 206 folded or spill growth. */
     /* B20R41: do-while(index) loop form (orig nop
        align at loop head 0x48c6c0, tail mov edi,edx
@@ -2335,7 +2337,7 @@ static __forceinline void Tail0048F000(float y, float z,
        paired loads +0xb8; refute hoist unchanged
        or size moves. Same values/order/stores,
        signature/mangling unchanged. */
-    float *volatile p21, *volatile p12; /* B20R93: split p21/p12 decl (helper top) from assignment after sums below; see assignment note. */
+    register float *volatile p21, *volatile p12; /* R104: register+volatile combo on tail pointers */ /* B20R93: split p21/p12 decl (helper top) from assignment after sums below; see assignment note. */
     /* B20R103: register+const yz/wx pair inside tail
        helper (orig 0x48f0a0 fstp st0, 0x48f0a2 fld
        y/fmul z=yz, 0x48f0aa fld w/fmul x=wx retained,
@@ -2945,7 +2947,7 @@ struct CBit34 {
        only by this unit, mangling unchanged. Confirm
        268 xor+mov cx no movzx frame 0x118; refute
        266 movzx persists or frame grows. */
-    template <class T> void Write16(register T var)
+    template <class T> void Write16(register volatile T var) /* R104: register+volatile by-value param, orig xor ecx/mov cx slot store */
     {
         Method0044DF40((char *)&var, 0x10, 1);
     }

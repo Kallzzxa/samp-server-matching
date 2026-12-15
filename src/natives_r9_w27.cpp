@@ -230,8 +230,7 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        pushes amid rot member stores; refute: inert,
        slot order flips, or size moves. */
     struct CVec00474B40 { int x; int y; int z; };
-    CVec00474B40 pos;
-    CVec00474B40 rot;
+    CVec00474B40 pos, rot; /* B20R104: grouped pos/rot declarators (orig frame 0x1c pos [esp+0x10/14/18] rot [esp+4/8/c], push ebp/esi/edi interleaved amid rot stores, size 221; separate/array/member/copy aggregate forms R101-R103 still mismatched, grouped declaration never tried). Confirm 221 pos+0x10/rot+0x4 pushes amid stores; refute inert or slot flip. */
     union {
         int dist;
         int id;

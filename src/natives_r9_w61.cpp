@@ -115,7 +115,20 @@ struct CPlayerPoolW61 {
            mov esi/cx hoist above pool test, or
            size moves. Helper used only by
            Func00480D70; matched siblings untouched. */
-        unsigned short id = *(unsigned short *)&par[1];
+        enum EId00480D70 { EId00480D70_ };
+        register const EId00480D70 id = /* B20R104:
+           enum id claimant (size exact 345, sole diff
+           push esi sunk below pool je; guard shapes/par
+           birth/pool+par references/enum model R37-R103
+           inert, helper id always plain ushort). Orig cx
+           seat: mov cx,[esi+4]/cmp cx,0x3e8/movzx ecx,cx
+           slot edx, push esi between pool test and je.
+           Enum id is a distinct claimant class pinning
+           the cx claim, reseeding shrink-wrap so the esi
+           save dominates the pool branch. Confirm: push
+           esi at +0x2d, mov esi after je, size 345;
+           refute: push sinks or size moves. */
+            (EId00480D70)*(unsigned short *)&par[1];
         /* B20R103: guard as ONE && return expression,
            not three early returns (orig pool test
            0x480d9b / push esi BETWEEN test and je
@@ -1129,12 +1142,24 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
                index) with playerPool in edi -- the twin
                flat shape is what seats params in ebx. */
             /* B20R37: loop on playerPool (edi), pp only highest */
+            CPlayerW61 *player; /* B20R104: assignment-in-
+               condition player claimant (obj 484 vs orig
+               486, one missing push/pop pair; enum i/
+               highest R96/R97, polarity R101/R103, bs
+               copy-init R100 inert, player local only in
+               nested loop R31-R34). Orig one eax load
+               [edi+i*4+0x25d84] 0x48114a serves null test
+               and m_28dd base [ecx+eax+0x28dd]; spelling
+               that single claimant in the flat && chain
+               reseeds seating of par ebx/playerPool edi/
+               highest ebp aiming restore the fourth save.
+               Confirm: obj 486, saves +0x23/+0x42/+0x7b/
+               +0xb8; refute: stays 484 or ebx/edi swap. */
             if ((unsigned short)i < 1000 &&
                 playerPool->m_24de4[(unsigned short)i] &&
-                playerPool->m_25d84[(unsigned short)i] &&
+                (player = playerPool->m_25d84[(unsigned short)i]) &&
                 (unsigned short)par[1] < 1000 &&
-                playerPool->m_25d84[(unsigned short)i]
-                    ->m_28dd[(unsigned short)par[1]]) {
+                player->m_28dd[(unsigned short)par[1]]) {
                 g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
             }
             } while ((i = (EIdx00480FF0)(i + 1)) <= highest); /* B20R97 enum increment */

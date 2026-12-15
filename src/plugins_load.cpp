@@ -394,12 +394,31 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         int iVersion =
             (int)((pPluginData->dwSupportFlags = pPluginData->Supports()) &
                   SUPPORTS_VERSION_MASK);
-        if (iVersion > 0x220) {
-            logprintf("  Unsupported version - This plugin requires version %x.",
-                      pPluginData->dwSupportFlags &
-                          SUPPORTS_VERSION_MASK);
-            goto cleanup_plugin;
+        /* B20R104: version branch as inverted-guard goto
+           extraction (exact 360; Amx reload seats orig
+           edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx through
+           R103 Amx-flag goto). Orig CFG is cmp eax,0x220 /
+           jle 0x46a695 proceed, version log fallthrough,
+           jmp cleanup -- the proceed path is the branch
+           target, not the fallthrough the current
+           if (iVersion > 0x220) block spells. Goto was
+           tried on the cleanup tail (R43) and Amx flag
+           branch (R103), never on this version branch
+           directly upstream of the Amx pair; mirroring
+           orig jump layout changes CFG/allocator graph
+           for the two reloads, calls/stores/order same.
+           Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2
+           clear, size stays 360; refute: seats unchanged
+           (VC normalises goto back) or layout/size moves. */
+        if (iVersion <= 0x220) {
+            goto version_ok;
         }
+        logprintf("  Unsupported version - This plugin requires version %x.",
+                  pPluginData->dwSupportFlags &
+                      SUPPORTS_VERSION_MASK);
+        goto cleanup_plugin;
+    version_ok:
+        ;
         /* B20R44: plain-member flag/else segments (obj 341
            vs orig 360, R43 goto inert). Orig flag checks
            are test dword [esi+4],0x10000 / 0x20000 (f7 /0

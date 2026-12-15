@@ -2072,8 +2072,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
         rem = 0;
         if (remaining < 0)
             break;
-        node = node->m_0;
-    } while (node && remaining > 0);
+    } while ((node = node->m_0) && remaining > 0); /* B20R104: node advance as assignment-in-condition in the do-while tail (obj 233 vs orig 228 through R103 assume-avail; register/const/volatile/decl-order/operand-order/selection/pragma/assume axes dosed, tail advance form never varied). Orig tail sub edi,edx/mov esi,0/js tail 0x40e240, mov ebx,[ebx]/test ebx,ebx/jz tail 0x40e242, test edi,edi/jg head: advance+test is one tail node after the remaining<0 exit. Assignment-in-condition binds that node at the back-edge, renumbering node against remaining/rem. Confirm size toward 228; refute inert 233. Same semantics: node advances when remaining==0, not when remaining<0. */
     /* B20R93: endPos temp eliminated, m_18 sum store
        written before m_20 store (obj 233 vs orig 228
        through R92 register endPos). Orig tail: len

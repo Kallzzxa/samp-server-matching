@@ -908,15 +908,13 @@ void Func0046D2A0(char **out, int *rem,
             s++;
         } while (--i);
     }
-    if (prec > 0) {
-        do {
-            if (!*r)
-                break;
-            (*r)--;
-            prec--;
-            *p = ' ';
-            p++;
-        } while (prec > 0);
+    while (prec > 0) { /* B20R104: pad loop as while head-test, if+do-while dropped (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] 0x46d2a5 / prec=edx; scan/clamp/copy forms dosed R101-R103, pad loop form never varied). Orig pad is head-test: test edx,edx/jle exit 0x46d2302, head mov eax,[edi]/test eax,jz exit, dec store, dec edx, mov [ecx],0x20, inc ecx, test edx,edx/jg head 0x46d2314. While spelling puts prec's test at the loop head as orig, renumbering the prec/pad claimant ahead of the body so prec/pad should claim edx and p fall to ecx. Confirm size 126, entry mov ecx,[ebx], prec/pad edx; refute swap persists or size moves. Same checks/order/values. */
+        if (!*r)
+            break;
+        (*r)--;
+        prec--;
+        *p = ' ';
+        p++;
     }
     *out = p; /* B20R76: orig final mov [ebx],ecx */
 }
@@ -1422,7 +1420,8 @@ int Func004715D0(void *amx, int *volatile params)
         register const int idx = id; /* B20R98: const idx (orig 121 push/pop esi slot test pool=eax params=edx idx=ecx; register idx R90 const pool R94 const e R95 assume e R97 inert, const never on idx write-once). Confirm push/pop esi toward 121; refute inert/movzx dup. */
         register const int e = pool->m_2014[idx]; /* B20R95: const slot temp e in direct-access/guard-flatten shape (orig push esi / mov esi,[eax+ecx*4+0x2014] / test esi,esi / pop esi / jz fail with pool=eax, params=edx, idx=ecx live, size 121; register e R91, register idx R90, guard flatten R93, const pool R94 all inert, e itself never const here). E is write-once and dies at the test; a const write-once claim strengthens its callee-saved esi seat instead of letting it fold into a caller-saved seat. Confirm: push/pop esi slot test, size toward 121; refute: inert or e still folds. Same checks/order/values. */ /* B20R91: named register slot temp e in the caller direct-access shape (R89 direct bound/slot/obj access and R90 register idx still mismatched vs orig 121; caller e R45/R53 was judged only in the helper/volatile-coord shapes, helper e R56/R84 and int array R88 inert, and since R89 dropped the inlinees the slot value has been an anonymous condition temp). Orig slot value is a dying named-value claimant in callee-saved esi while pool=eax, params=edx and idx=ecx stay live: push esi / mov esi,[eax+ecx*4+0x2014] / test esi,esi / pop esi / jz fail, then obj overwrites ecx. A register local born after idx and dying at the test spells that exact lifetime, forcing push/pop esi instead of letting the anonymous temp die in a caller-saved seat. Confirm: push esi slot load/test/pop esi before obj load in ecx, size toward 121; refute: e folds into eax/ecx with no esi push/pop or size moves away. Same values/checks/order: bound, slot, then obj. */
         if (!e) goto fail004715D0; /* B20R89: direct bound+slot array access in caller, GetSlotState/GetObject inlinees dropped at this call site (R88 int m_2014 array still mismatched vs orig 121; helper shape since B20R10, every register/volatile/coord-order dose inside it inert). Orig is one flat sequence: test eax,eax pool / mov cx,[edx+4] / cmp cx,0x7d0 / jnc fail / push esi / mov esi,[eax+ecx*4+0x2014] / test esi,esi / pop esi / jz fail / mov ecx,[eax+ecx*4+0x3f54] / test ecx,ecx, with pool=eax/params=edx/id=ecx live forcing the dying slot value into esi. Spelling bound, slot load and obj load directly in the caller (no inlinee frame/numbering for e/o) matches that flat claimant set. Same values/checks/order: bound once, slot then obj. */
-        if ((obj = pool->m_3f54[idx]) == 0) goto fail004715D0;
+        obj = pool->m_3f54[idx]; /* B20R104: obj load split from its null test, assignment-in-condition dropped (mismatched vs orig 121 through R103 goto extraction; obj assignment-in-condition kept through guard-flatten R93 and goto R103, claimant/const/assume doses R94-R101 inert). Orig mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx 0x471605, ecx retained as Wrap this across coord loads/pushes, slot temp e dying push/pop esi 0x4715f8-0x471602 with pool=eax/params=edx live. A separate obj assignment node renumbers the retained-this claimant against dying e, aiming e into esi. Confirm push/pop esi, size toward 121; refute inert. Same load/test/order. */
+        if (!obj) goto fail004715D0;
         __assume(e); /* B20R97: assume-use of e after obj load/test replacing R96 redundant re-test (mismatched vs orig 121 through R95 const e; orig cmp cx,0x7d0 0x4715ee, movzx ecx,cx, push esi, mov esi,[eax+ecx*4+0x2014] slot test, pop esi, jz fail, mov ecx,[eax+ecx*4+0x3f54] obj overwriting idx, test ecx, jz fail, pool=eax/params=edx live). Redundant branch R96 dead; assume extends e live range across obj birth with no code/branch, raising its claimant weight beside pool/params so slot temp needs push/pop esi as orig. Semantics identical, e nonzero here. Confirm push esi slot temp + size toward 121; refute inert or assume canonicalised away. */ /* B20R96: redundant e re-test after obj load/test, extending e live range across obj birth (mismatched vs orig 121 through R95 const e; orig cmp cx,0x7d0 0x4715ee, movzx ecx,cx 0x4715f5, push esi 0x4715f8, mov esi,[eax+ecx*4+0x2014] 0x4715f9 slot, test esi, pop esi, jz fail, mov ecx,[eax+ecx*4+0x3f54] 0x471605 obj overwriting idx, test ecx, jz fail, pool=eax/params=edx live). Register/const e R91/R95, register idx R90, guard flatten R93, const pool R94 all let e die at its test in a caller-saved seat; e lifetime extension was never tried. Re-testing const e (known nonzero, branch should fold away) keeps e live while idx/obj claims ECX, pool EAX and params EDX, so e needs the callee-saved push/pop esi seat orig shows, then dies before coord loads. Frame/EH unchanged (sub esp,8, no new local). Confirm push/pop esi slot test, size toward 121, no extra test bytes; refute inert (retest folded before coloring, e still caller-saved) or extra test grows size. Same checks/order/values. */
             /* B20R28: float coord locals x/y/z born
                INSIDE the obj branch (B20R27 int x/y

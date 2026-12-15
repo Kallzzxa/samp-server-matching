@@ -1204,10 +1204,10 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            values and instruction multiset unchanged, size
            should stay 2341. Risk: grouping canonicalizes. */
         { /* R84W01: nested scope around kbits pair + call */
-        register const double kbitsPerSecondReceived =
-                receivedBits * inverseElapsedTime,
-            kbitsPerSecondSent =
-                sentBits * inverseElapsedTime * 0.001; /* B20R58: revert B20R52 sent-scaling-to-arg; scaling back in local */
+        register const double kbitsPerSecondSent =
+                sentBits * inverseElapsedTime * 0.001,
+            kbitsPerSecondReceived =
+                receivedBits * inverseElapsedTime; /* B20R104: grouped declarator order swapped, sent first (exact 2341, sole cluster +0x380 queue load sinks past spill; orig sent-kbits fstp precedes received-kbits completion). Confirm queue load flips ahead of spill; refute inert canonicalised. */ /* B20R58: revert B20R52 sent-scaling-to-arg; scaling back in local */
         /* B20R4: messagesInQueue plain, moved AFTER
          * both kbits locals (last forest position
          * before the call; B20R3 between-kbits kept

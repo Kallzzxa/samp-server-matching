@@ -679,8 +679,10 @@ void Func00497EF0(register CRpc44A *arg) /* B20R72: register hint on the arg par
             bsOut.Write((char *)&reason, 8, 1);
         }
     } else if (v38 != 0xfde) { /* R85W89: version check split into two else-if arms with identical reason-1 bodies (orig cmp [v38],0xfde/jnz 0x4981ed and xor 0xfde/cmp g/jnz same out-of-line reason block after name block; combined || arm was the form through all claimant/clone/enum doses, obj +6). Separate arms give VC7.1 two identical suffixes to cross-jump into the one shared block at orig placement, which may remove the +6. Semantics identical. */
-        unsigned char reason = 1;
-        bsOut.Write((char *)&reason, 8, 1);
+        {
+            unsigned char reason = 1;
+            bsOut.Write((char *)&reason, 8, 1);
+        }
     } else if (g_004FC47044A != (local.m_0 ^ 0xfde)) {
         // Batch 18 R14: revert R13 plain Write (1085 ->
         // 1106 regression) back to member WriteByte,
@@ -1176,11 +1178,10 @@ void Func00498340(CRpc44A *arg) /* B20R73: drop register hint on arg (parent mis
     // frame (orig movzx esi,si in place; separate
     // pid16 live range may pin id to edi, in-place
     // was only tried on the fresh-pid frame B18R12).
-    pid = (EPid00498340)(unsigned short)pid; /* B20R39: enum pid in-place truncation, orig movzx esi,si */
     // B20R6: no casts at uses (id already truncated in
     // place above; obj re-truncated movzx eax,di/movzx
     // edi,ax, +3 = whole delta; orig movzx esi,si once).
-    if (!filter->Method0046B200((int)pid, f.buf)) /* B20R102: filter guard flattened to early return, gamemode/player nest un-nested (exact size, game/pid swap +0x19a..+0x1a4; R85 inverted only inner gamemode arm, outer filter test always positive nest). Orig call 0x46b200/test EAX,EAX/jz 0x498533 exit at 0x498504-0x49850b, then gamemode test/jz player arm -- early-exit polarity matches orig branch layout and changes block placement of both call arms, may reseat game/filter=edi pid=esi. Semantics identical. Confirm diffs vanish exact size; refute same reg bytes/size shift. */
+    if (!filter->Method0046B200((int)(pid = (EPid00498340)(unsigned short)pid), f.buf)) /* B20R102: filter guard flattened to early return, gamemode/player nest un-nested (exact size, game/pid swap +0x19a..+0x1a4; R85 inverted only inner gamemode arm, outer filter test always positive nest). Orig call 0x46b200/test EAX,EAX/jz 0x498533 exit at 0x498504-0x49850b, then gamemode test/jz player arm -- early-exit polarity matches orig branch layout and changes block placement of both call arms, may reseat game/filter=edi pid=esi. Semantics identical. Confirm diffs vanish exact size; refute same reg bytes/size shift. */
         return; /* R84: explicit int conversion of wrapper pid at filter call (exact size, game/pid swap +0x19a..+0x1a4; R83 length-long inert, pid wrapper/enum/hint/clone axes all tried but conversion at this call always implicit via SPid->EPid->int; orig movzx esi,si/push esi pid with game/filter coalesced edi mov edi,[edi+4], explicit conversion temp is a distinct call-arg claimant born after filter load, may seat pid in sender dead esi leaving pool dead edi for game/filter; value unchanged) */ // B20R10F
         if (!f.gamemode) { /* R85: inverted gamemode branch, player arm first in source (exact size, game/pid swap +0x19a..+0x1a4; R84 filter-call conversion/R83 length-long inert, branch-order never tried). Orig test ecx,[esp+0x14]/jz player arm with filter=edi, pid=movzx esi,si; player-arm-first source order changes pid/player claimant priority ahead of gamemode call, may seat pid in sender dead esi leaving pool dead edi for game/filter. Semantics unchanged. */
             player->Method00484EB0(f.buf, f.len);
@@ -1914,8 +1915,11 @@ void Func00499090(CRpc44A *arg) /* B20R80: drop register hint on arg (exact size
     if ((int)highest >= 0) { /* B20R101: broadcast loop as highest>=0-guarded do-while instead of for (exact size, id/tick-i swap +0x77/+0x85/+0x89/+0x92; claimant/register/const/volatile/enum/guard axes inert, loop form always for). Orig xor ebp i/test eax highest/jl exit, body cmp bp,1000, bottom inc ebp/movzx edi,bp/cmp edi,eax/jle head -- the guarded do-while shape; i born inside the guard as tick's coalescing partner may seat tick/i in ebp leaving sender's dead ebx for id (mov ebx,eax/cmp bx,1000/mov ebp,eax). Same iterations/order/semantics. Confirm reg bytes flip at exact size; refute same swap/size change. */
         SI00499090 i = (EI00499090)0;
         do {
-        if ((unsigned short)i < 1000 &&
-            pool->m_24de4[(unsigned short)i]) {
+        if ((unsigned short)i >= 1000)
+            goto next00499090;
+        if (!pool->m_24de4[(unsigned short)i])
+            goto next00499090;
+        {
                 v.x = i;
                 bs.Write((char *)&v.x, 16, 1);
                 v.x = pool->m_1394[(unsigned short)i];
@@ -1924,6 +1928,8 @@ void Func00499090(CRpc44A *arg) /* B20R80: drop register hint on arg (exact size
                     *g_0051C18C44A->V58(&w.pid, (unsigned short)i));
                 bs.Write((char *)&v.x, 32, 1);
             }
+        next00499090:
+            ;
         } while ((i = (EI00499090)(i + 1)) <= highest);
     }
     // Batch 18 R11: Write16U helper above (orig xor
@@ -4242,13 +4248,11 @@ void *Func004A103544C(register void *const p, register unsigned int size) /* B20
            do-while form should force the explicit head xor
            (+2, jz disp 0x58). Semantics identical. */
         do { /* B20R103: else-loop result zeroed in the else arm of the size check, not at loop head (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56, missing xor eax,eax head 0x4a11a6; conditional else-assign tried R76-R83 only with separate result2, shared-result do-while R101 + crtheap do-while R102 kept head result=0 which VC7.1 folds away). Orig xor eax,eax at loop head 0x4a11a6 before cmp esi,-0x20/ja tail cmp eax,ebx: authentic CRT form zeroes result only when size>_HEAP_MAXREQ, forcing the compiler to materialize eax=0 ahead of the ja path (+2, disp 0x58). Confirm disp 0x58 prefix intact; refute if unchanged/prefix breaks. */
-            if (size <= 0xffffffe0) {
+            if ((result = 0, size) <= 0xffffffe0) {
                 if (!size) {
                     size = 1;
                 }
                 result = Import004B21B044C(g_0051C93044C, 0, p, size);
-            } else {
-                result = 0;
             }
         } while (!result && g_0051C39C44C &&
                  Helper004A535644C(size));
@@ -4451,13 +4455,16 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
 havePw44D:
     if (!Import004B205444D(cpSrc, 1, src, savedLen, pw, wlen))
         goto cleanup;
-    if (dst) {
+    if (!dst)
+        goto noDst44D;
+    {
         if (!Import004B205844D(cpDst, 0, pw, wlen, dst, dstlen, 0, 0))
             goto cleanup;
         result = dst;
         resultHome = result; /* B20R98: split chained dst assignment (obj 457 = orig span incl handler, seh-tail crosses +0x1b0; chained since R89 through R90-R97 doses, site never split). Orig mov eax,[dst] 0x4af7b0 / mov [ebp-0x34],eax / jmp cleanup two sequenced stores. Statement boundary distinct scheduling claimant beside __except handler. Frame/EH/semantics unchanged. Confirm crossing resolves 457; refute unchanged/grows. */
         goto cleanup;
     }
+noDst44D:
     if (!single) {
         wlen = Import004B205844D(cpDst, 0, pw, wlen, 0, 0, 0, 0);
         if (!wlen)
@@ -4819,15 +4826,15 @@ int Func004AFD1644D(register const int sig) /* B20R97: register+const sig combo 
     }
 sig22_44D:
         slot = &g_0051C6B844D; // B20R6: slot born as address, handler deref (orig mov esi,addr/mov edi,[addr]; obj handler=ebx/slot=edi)
-        handler = *slot;
+        handler = g_0051C6B844D;
         goto globalTail; // B19R14: merged tail, see above
 sig21_44D:
         slot = &g_0051C6B444D; // B20R6: slot born as address, handler deref (orig mov esi,addr/mov edi,[addr]; obj handler=ebx/slot=edi)
-        handler = *slot;
+        handler = g_0051C6B444D;
         goto globalTail; // B19R14: merged tail, see above
 sig15_44D:
         slot = &g_0051C6BC44D; // B20R6: slot born as address, handler deref (orig mov esi,addr/mov edi,[addr]; obj handler=ebx/slot=edi)
-        handler = *slot;
+        handler = g_0051C6BC44D;
         goto globalTail; // B19R14: merged tail, see above
 sig4811_44D:
         ptd = Helper004A577D44D();
@@ -4842,7 +4849,7 @@ sig4811_44D:
         goto handlerTest; /* B20R93: siglookup jumps straight to handlerTest, post-switch goto trampoline eliminated (obj 377 = orig span incl. 21B funclet gap, +21 funclet wall; guard/noinline/noreturn/split/volatile/register doses R82-R92 kept, siglookup exit was always break + goto after the switch). Orig block order: siglookup case ends xor ecx,ecx / jmp 0x4afdad handlerTest at 0x4afd96, case 2 block, then globalTail mov [global],1 at 0x4afda3 immediately after it falling into handlerTest -- no trampoline jmp between switch end and globalTail. Source break landed on a goto handlerTest parked between the switch and globalTail label, an extra jmp the compiler may keep beside the guard EH scope, shifting the tail. Direct goto mirrors orig layout (global cases still goto globalTail, default returns, nothing falls into globalTail); semantics identical. Refuted if obj unchanged/grows past 377 or trampoline was already folded. */
 sig2_44D:
         slot = &g_0051C6B044D; // B20R6: slot born as address, handler deref (orig mov esi,addr/mov edi,[addr]; obj handler=ebx/slot=edi)
-        handler = *slot;
+        handler = g_0051C6B044D;
         goto globalTail; // B19R14: merged tail, see above
 globalTail:
     global = 1; // B19R14: orig merged global=1 tail
@@ -5082,12 +5089,14 @@ int Func004AC85344D(register const int type, const char *src, int len, /* B20R10
             pw = 0; /* B20R76: orig handler xor esi,esi only, no slot store */
             wlen = wlenHome; /* B20R87: orig handler tail mov edi,[ebp-0x28] at 0x4ac93d, after xor esi,esi/or state; volatile home read forces the load at orig position, wlenHome holds pre-try wlen, semantics identical */
         }
-        if (!pw) {
-            pw = (unsigned short *)Helper004A1F7C44D(2, wlen); /* B20R77: orig push edi */
-            if (!pw)
-                return 0;
-            allocFlag = 1;
-        }
+        if (pw)
+            goto havePw853;
+        pw = (unsigned short *)Helper004A1F7C44D(2, wlen); /* B20R77: orig push edi */
+        if (!pw)
+            return 0;
+        allocFlag = 1;
+    havePw853:
+        ;
         // Batch 18 R5: second call length is the first
         // call's return in eax (orig push eax; wlen slot
         // reload differed).
@@ -5350,12 +5359,17 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         // Batch 18 R11: flags high-byte test (orig
         // test byte ptr [ebp+0xd],0x4; flags & 0x400
         // emitted a dword test/and in the prefix).
-        if (((unsigned char *)&flags)[1] & 4) {
-            if (dstlen && result <= dstlen)
-                Import004B215C44D(locale, flags, pw1, wlen,
-                                  (unsigned short *)dst, dstlen);
+        if (!(((unsigned char *)&flags)[1] & 4))
+            goto pw2Alloc44D;
+        if (!dstlen)
             goto cleanup1;
-        }
+        if (result > dstlen)
+            goto cleanup1;
+        Import004B215C44D(locale, flags, pw1, wlen,
+                          (unsigned short *)dst, dstlen);
+        goto cleanup1;
+    pw2Alloc44D:
+        ;
         // Batch 18 R12: __except(1) alloca guard
         // (crt_big precedent; three _exception_code
         // compares inflated the funclets, +106).
@@ -6099,8 +6113,11 @@ manual:
                cmp [count],0/jbe exit (0x4a30a9/0x4a30e0);
                else-advance form emitted extra inc/branch
                traffic absent in orig (1139). */
-            while (*ampm && *count > 0)
+            while (*ampm) {
+                if (!*count)
+                    break;
                 COPYCHAR44D(ampm);
+            }
         tDone44D:
             fv.format = next;
             continue;
@@ -6395,10 +6412,19 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
        identical. Confirm p=edi/size toward 1028; refute
        peel persists/unchanged/grows. */
 wsLoop44D:
-    if (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') {
-        p++;
-        goto wsLoop44D;
-    }
+    if (*p == ' ')
+        goto wsInc44D;
+    if (*p == '\t')
+        goto wsInc44D;
+    if (*p == '\n')
+        goto wsInc44D;
+    if (*p != '\r')
+        goto wsDone44D;
+wsInc44D:
+    p++;
+    goto wsLoop44D;
+wsDone44D:
+    ;
     for (;;) {
         c = *p++;
         switch (state) {

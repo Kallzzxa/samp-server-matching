@@ -241,10 +241,7 @@ static __forceinline int __fastcall TrySetPreviewRotW39(
        stores materialise pre-je at orig slots,
        size 176; refute: copies sink (157) or
        same diff (decl order inert in helper). */
-    float a;
-    float b;
-    float c;
-    float d;
+    float a, b, c, d; /* B20R104: grouped declarator for the a-d frame locals, four decl statements before (orig mov ecx,[g] 0x476f10, sub esp,0x10, ecx chain pool/player/sub, test ecx 0x476f64, a-d stores [esp+0x10..0x4] 0x476f66-7b, sub-null je delayed to 0x476f7f, params edx throughout; obj 177 vs 176 g rotates edx thru R103 td-guard polarity + R102 caller early returns + R101 helper early return + claimant doses R82-R100, a-d always four separate declarations). Four decl statements are four frame-claimant birth seams the scheduler can rotate the g/params colouring around; one grouped node births all four frame slots together ahead of the assignments, reseeding whole-function colouring so g loads ecx and params falls to edx. Helper static/inlined, sole caller Func00476F10, matched siblings untouched, same values/order/semantics, no EH/mangling change. Confirm: 176, mov ecx,[g] prefix, params edx, je past a-d stores; refute: inert 177 g edx, or stores sink/size moves. */
     a = *(float *)&params[3];
     b = *(float *)&params[4];
     c = *(float *)&params[5];

@@ -1425,10 +1425,35 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                does not have; reliable assignment form was
                never varied (only volatile/type axes
                B20R2-R5). Same value at every test site. */
-            reliable = false;
-            if (packet->m_c == 8 || packet->m_c == 10 ||
-                packet->m_c == 9)
+            /* B20R104: reliable classification as switch
+               dispatch (obj ~1593 vs orig 1595 through
+               R103 resend >= polarity; explicit-add series
+               R84-R100, const seq R101 exhausted). Orig
+               0x45ea48-0x45ea64: cmp eax,8 / jz set1,
+               cmp eax,10 / jz set1, cmp eax,9, mov byte
+               [esp+0x13],0 sunk after third cmp, jnz done,
+               set1: mov byte [esp+0x13],1 -- a three-way
+               dispatch on packet->m_c in 8/10/9 order with
+               the false store sunk into the last compare.
+               R52 spelled this as default-store + || chain;
+               a switch with cases in orig order is a
+               distinct CFG/dispatch shape VC7.1 may lay out
+               with the sunk default store, plausibly the
+               missing 2B. Same value at every test site,
+               no frame/EH/mangling change. Confirm: obj
+               1595 with cmp 8/10/9 chain + sunk byte-0
+               store; refute: inert 1593 (switch canonicalised
+               to the || chain) or jump-table/overshoot. */
+            switch (packet->m_c) {
+            case 8:
+            case 10:
+            case 9:
                 reliable = true;
+                break;
+            default:
+                reliable = false;
+                break;
+            }
             // Orig zeroes edi (j) inside the m_318 add
             // (mov edi,0 / adc ecx,edi) before the plugin
             // loop; j declared in the for-init gave

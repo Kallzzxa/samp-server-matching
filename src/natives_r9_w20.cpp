@@ -404,11 +404,7 @@ int Func004732A0(void *amx, int *params)
        Confirm: 237, shared pop-esi fail tail, extra
        reload gone; refute: inert 241 or reshuffle.
        Same loads/tests/order/values. */
-    if (id >= 2000) {
-        goto fail004732A0;
-    }
-    veh = pool->m_3f54[id];
-    if (!veh) {
+    if (id >= 2000 || !(veh = pool->m_3f54[id])) { /* B20R104: combined || guard, assignment-in-condition (obj 241 vs orig 237; orig jae + je to one shared fail tail, slot born esi). Confirm 237 shared tail; refute inert 241 or merged single test. */
         goto fail004732A0;
     }
     /* B20R93: reference alias to *veh for every field

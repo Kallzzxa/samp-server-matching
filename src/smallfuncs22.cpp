@@ -1527,8 +1527,7 @@ void CUnk00487730::Wrap()
         // pointer (orig xor edi,edi before lea ebx,
         // [esi+0x2f61] at the loop setup; slot-first in
         // Batch 18 R12 emitted the lea first, same size).
-        int i = 0;
-        int *slot = m_2f61;
+        int i = 0, *slot = m_2f61; /* B20R104: grouped declarator for the slot-walk pair, two decl statements before (orig xor edi,edi / lea ebx,[esi+0x2f61] 0x48775b-5d, loop cmp [ebx],0 / inc edi / add ebx,4 / cmp edi,0xa / jl, then z/x/y loads ECX/EDX/EAX 0x487779-85, z pair, push0/mov ecx,esi between pairs; obj exact 166 scheduling rotated thru R103 early-return guard + R102 named pool + grouped y/z/x R100 + tawgy pragmas; grouped decl dosed on the tail locals only, loop pair always two statements). Two decl statements are two claimant-birth seams ahead of the loop that the scheduler can rotate entry pressure around; one grouped node births counter=edi and slot=ebx together in orig order, reseating the register pressure feeding the z/x/y rotation. Same values/order/semantics, no frame/EH/mangling change. Confirm: 166, xor edi before lea ebx, orig z/x/y load order/colors, push0 between pairs; refute: rotation persists or size changes. */
         do {
             if (*slot) {
                 Method00486270(i);
@@ -2645,7 +2644,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
     // call subB with ecx already set; loading subA
     // after the call in R2 forced a global reload or a
     // callee-saved net home, 225 vs 224).
-    CSub00483AA0A *subA;
+    register CSub00483AA0A *subA; /* B20R104: register subA claimant (orig mov ebx,[eax] subA between test ecx,ecx and jz 0x483b51-65, ebx home live across the subB call, site2 movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73, site1 xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36; obj exact 224 pushes uid/id ahead of mov ecx,this thru R103 assignment-in-condition subB + R102 member-storing dummy + R101 pointer-arith pid + R100 register pool; register tried on pool/id/uid/pid/this-temps, never on subA). Push edi ahead of mov ecx,ebx says the uid claimant outranks the this-copy; a register claimant for the ebx home from its birth boosts its scheduling priority so mov ecx,ebx seats after push eax and before push edi, as orig, reseeding site1 likewise. Hint only, same values/order/semantics, no frame/EH/mangling change. Confirm: 224 push/mov/push both sites; refute: push order unchanged or size changes. */
     if ((subB = (CSub00483AA0B *)g_pNet00483AA0->m_4)) { /* B20R103: assignment-in-condition, see decl above */ /* B20R44: pointer test, see above */
         subA = (CSub00483AA0A *)g_pNet00483AA0->m_0;
         subB->Method0046C0A0(uid, m_2d53);
@@ -4429,7 +4428,7 @@ CUnk00487E90::AddAt00487E90(
        refute inert or movzx hoisted pre-calloc. */
     register int idx; /* R80 */
     /* B20R96 0x00487e90: calloc result via named buf temp, idx=id sequenced only after the call (orig push ebx/esi only 0x487e90/91, push ebp/edi 0x487ec6/c7 past scan/1024 return, edi=s, calloc 0x487ede, movzx ebp,si 0x487ee3 after calloc, elem store, edi=buf copy; obj 209 vs 208 ebp at +0x1 on helper tawg/Wrap sawg R91-R95, idx assigned in calloc-store subscript since R79). Subscript assignment node claims widened idx before RHS call in inlined body, pulling ebp save to entry; explicit buf sequence births idx strictly post-calloc as orig movzx, shrink-wrapping ebp/edi past -1 return. Buf dead after store, strcpy member form kept, no frame/EH change. Confirm 208 ebp/edi after 1024 test; refute inert 209/buf claimant reshuffles. */
-    register char *buf00487E90 =
+    char *buf00487E90 = /* B20R104: plain buf temp, register dropped (orig push ebx/esi only 0x487e90/91, push ebp/edi 0x487ec6/c7 past scan/1024 return, edi=s, calloc 0x487ede, movzx ebp,si 0x487ee3, buf stored [ecx] 0x487ef2, only then mov edi,eax 0x487ef4; obj 209 vs 208 ebp at +0x1 thru R101 separate idx assignment + helper/Wrap tawgy R99/R100 + named register buf R96 + const helper s R98; register buf dosed since R72 and kept when the named temp arrived R96, plain named buf never). Orig buf is a short-lived eax value copied to edi only after the elem store; a register claimant born at the calloc in the inlined helper competes for a callee-saved home from birth and can pull the ebp/edi saves into the prologue. Plain buf should let edi stay s until the copy and shrink-wrap push ebp/edi past the -1 return. Same value/order/semantics, sole caller Wrap, no frame/EH/mangling change. Confirm: 208, ebp/edi only after the 1024 test, mov edi,eax after elem store; refute: inert 209 or buf spills/reshuffles tail. */
         (char *)Helper004A1F7C(1, strlen(s) + 1);
     idx = id; /* B20R101: idx assigned as separate statement before elem store, assignment-in-subscript m_elem[idx=id] before (orig push ebx/esi only 0x487e90/91, push ebp/edi 0x487ec6/c7 past scan/1024 return, calloc 0x487ede, movzx ebp,si 0x487ee3, imul ecx,ebp,0x21, store buf [ecx] 0x487ef2; obj 209 vs 208 ebp at +0x1 on helper/Wrap tawgy R99/R100 + named buf R96). Subscript-assignment node claims widened idx inside elem-address computation, pulling ebp save to entry; separate copy births idx strictly post-calloc as orig movzx, then address calc reads it, shrink-wrapping push ebp/edi past -1 return. Confirm 208 ebp/edi only after 1024 test; refute inert 209 or idx claimant reshuffles tail. */
     m_elem[idx].m_0 = buf00487E90;

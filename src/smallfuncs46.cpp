@@ -1361,7 +1361,6 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
     // and puts the lea on it, as orig.
     CAddr46 addr2 = g_0051C18C_46->GetAddress46(playerIdInt);
     memset(bsPair.auth, 0, 0x100); // B19R8: see name
-    memset(bsPair.gpci, 0, 0x100); // B19R8: see name
 
     // Orig zeroes the challenge slot and the
     // authLen/gpciLen bytes before the reads (declared
@@ -1379,6 +1378,25 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        lacks (obj +7). */
     small.authLen = 0;
     small.gpciLen = 0; // B20R11F: orig mov [esp+0x1d],al
+    /* B20R104: gpci memset dest is gpci+4, scheduled
+       between the version ReadBits arg pushes (orig
+       1646, obj 1649, frame 0x748, CBsPair46 block
+       R103; push 1 at 0x49cf90, lea edi,[esp+0x3b4]
+       rep stosd ecx=0x40 at 0x49cf92-0x49cf9e, then
+       push 0x20 / lea version / push / lea bsIn with
+       the authLen/gpciLen zero stores interleaved).
+       Name/auth memsets are exact-base (esp+0x2a8 /
+       0x4b8); only gpci (base esp+0x3b0 per the
+       unknown fill and ReadCompressed dest) memsets
+       at +4, and the memset sat before the zero
+       stores in source, blocking the push interleave.
+       gpci[0..3] are always overwritten by
+       ReadCompressed or the unknown fill before any
+       read. Confirm: push 1 / lea edi,[esp+0x3b4] /
+       rep stosd / push 0x20 at the version read, size
+       toward 1646; refute: inert or lea stays 0x3b0.
+       Same block geometry/EH, not mangled. */
+    memset(bsPair.gpci + 4, 0, 0x100);
     // Orig read order is version, modByte, nameLen: the byte
     // at esp+0x2b (read second) is compared against m_6b,
     // the byte at esp+0x1e (read third) is the name length.
@@ -2825,8 +2843,7 @@ int Func0049E480(unsigned int ip,
             return 1;
         if (Helper0049E360_46(ipCopy))
             return 1;
-        pool = g_004FC438_46c->m_8;
-        if (!pool)
+        if (!(pool = g_004FC438_46c->m_8)) /* B20R104: assignment-in-condition pool bind, orig test ecx,ecx / mov [esp+0x44],ecx / jz at 0x49e785; separate assign+test since the len-slot alias, passEnd R101 same axis */
             return 1;
         // Orig players is unsigned short (cmp si,0x64 / ja,
         // movzx eax,si for the alloc size, mov word [ptr],si).
@@ -2904,8 +2921,7 @@ int Func0049E480(unsigned int ip,
             return 1;
         if (Helper0049E360_46(ipCopy))
             return 1;
-        pool = g_004FC438_46c->m_8;
-        if (!pool)
+        if (!(pool = g_004FC438_46c->m_8)) /* B20R104: assignment-in-condition pool bind, orig test ecx,ecx / mov [esp+0x44],ecx / jz at 0x49e89c, see c case */
             return 1;
         // B18R14: register players (size already
         // = orig; R13 register maxPlayers inert).

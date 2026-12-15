@@ -1576,8 +1576,20 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             }
             break;
         case OP_SCTRL:
-            operand = *cip++;
-            switch (operand) {
+            /* B20R104: assignment-in-switch discriminant
+               (operand statement store + switch(operand)
+               in every prior dose; R103 assignment-in-
+               condition was OP_ALIGN_PRI only). Orig
+               0x402202 mov eax,[ebp]/add eax,-2/add
+               ebp,4/cmp eax,4/ja dispatch: operand never
+               homed, pure expression value range-folded
+               in EAX. Fused discriminant mirrors that
+               claimant form and may rotate amx/data to
+               orig EDI/ESI. Confirm: SCTRL block matches
+               orig load/add/cmp/ja, entry push edi,
+               size toward orig; refute: canonicalised
+               inert or cascade, revert. Same load/cases. */
+            switch (operand = *cip++) {
             case 2:
                 hea = pri;
                 break;
