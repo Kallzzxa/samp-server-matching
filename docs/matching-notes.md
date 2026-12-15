@@ -3374,3 +3374,39 @@ Remaining: 179 (174 units + 5 funclets). samp-npc/announce
 regression check: no losses (392/1373, 47/130 unchanged).
 Plateau, satuan/round; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 93 (2026-12-15)
+
+Recovered interrupted working tree (164 B20R93 doses,
+41 files, 07:02-07:12 WIB) over the 174-unit mismatch
+pool, plus the relay structural rewrite for
+Packet_ClientJoin 0x49cea0: s changed from a named
+CStr46 local in its own block to a full-expression
+temporary bound into the AddPlayer argument via a
+forceinline AuthStr46 accessor, targeting one object
+slot for EH state2 (s1/s2 temps, flag ebp-0x730, s1
+ebp-0x724) and state3 (s, same ebp-0x724 in orig;
+orig frame 0x748/1646B, obj was 0x760/1670B with the
+named s home). No volatile/register/align/pad/
+decl-order dosing on that function. First CI run
+49458762936: byte-match summary 3823/4152 (same as
+round 92), funclets 177/183 -- funclet 0x4b1690 lost
+to smallfuncs41.cpp TU coupling; that file reverted
+to round-92 state (0c706f0). Final CI run
+49459167068: 3823/4152, funclets 178/183, uncredited
+still 0x4b0ff7 + Packet_ClientJoin
+0x4b1cc0/1ccb/1cd6/1cf8; zero gains, zero losses.
+Packet_ClientJoin obj 1670 -> 1669 vs orig 1646
+(seh-tail reloc crossing at +0x66c): the temporary
+rewrite alone did not collapse the frame to 0x748,
+so the extra 0x18 is not (only) the named-s home --
+next structural step is measuring obj .text$x lea
+offsets for bsIn/bsOut/s1/s2/s against orig
+ebp-0x708/-0x5f0/-0x724/-0x730 before more dosing.
+matched.txt unchanged: samp-server **3561/3740
+(95.21%, bytes 557176/652768 = 85.36%)**, total
+**4000/5243 (76.29%, bytes 68.18%)**. Remaining: 179
+(174 units + 5 funclets). samp-npc/announce
+regression check: no losses (392/1373, 47/130
+unchanged). Plateau, satuan/round; 100% all-C++
+not near, link step not done.
