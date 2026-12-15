@@ -3782,3 +3782,34 @@ total **4001/5243 (76.31%, bytes 68.19%)**. Remaining:
 178 (173 units + 5 funclets). samp-npc/announce regression
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 106 (2026-12-16)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+173-unit mismatch pool: 172 units dosed across 44 files
+(6581aaf), 1 skipped -- logprintf 0x492160 (x87-tail axes
+exhausted). No worker deaths. Packet_ClientJoin 0x49cea0:
+bsIn restored into the CBsPair46 adjacency block (R103
+folded {in,out,gap,name,gpci,auth,big}) plus AuthStr46
+branch polarity flip (>= 0x10 ? m_4 : m_buf); CI obj back
+to 1649 vs orig 1646 -- restore recovered the R105 split
+regression, polarity lever inert on size, funclets
+0x4b1cc0/1ccb/1cd6/1cf8 still uncredited, ebx role open.
+RunUpdateCycle 0x4587f0: sha-only in dtor-bearing base
+CShaCipherL, cipher as trailing member; obj still 4727 vs
+orig 4780, funclet 0x4b0ff7 not credited -- inert.
+CI run 49644883046 success first try: byte-match summary
+3824/4152 (same as rounds 104-105), funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin 4 -- zero
+gains, zero losses (pool/matched sets verified identical
+from CI log). One pool unit MISSING SYM unjudged
+(0x469670, const-pointer param QAE mangling new this
+round); units.csv row corrected to
+?Func00469670@@YAXPAUCSha40b@@QAE@Z in the record commit
+so the next CI judges it. matched.txt unchanged:
+samp-server **3562/3740 (95.24%, bytes 557273/652768 =
+85.37%)**, total **4001/5243 (76.31%, bytes 68.19%)**.
+Remaining: 178 (173 units + 5 funclets). samp-npc/announce
+regression check: no losses (392/1373, 47/130 unchanged).
+Plateau, satuan/round; 100% all-C++ not near, link step
+not done.
