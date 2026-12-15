@@ -707,7 +707,15 @@ struct CBig46 {
 // bsOut esp+0x170, adjacent).  Struct members allocate
 // adjacently in declaration order by construction, and
 // the pair constructor forwards the bsIn arguments.
-struct CBsPair46 {
+/* B20R109: bsIn as base subobject of adjacency block (obj 1649 vs orig 1646, frame 0x748, funclets 0x4b1cc0/1ccb/1cd6/1cf8 uncredited, ebx open; bsIn split own local R105 regressed 1669, member accessor R108/register failed R107/polarity R106 inert, temp/volatile/register/align/pad/decl exhausted). Orig EH two objects: state dword 0 between bsOut lea and ctor 0x49cf09-17, state byte 1 0x49cf55, done destroys out state 0 then in state -1 0x49d4d1-0x49d4f4, funclets single-object lea+jmp dtors. Base subobject holding in constructed as own phase before out member, destroyed after it, adjacency/offsets unchanged (in +0, out +0x118). Confirm state stores/funclet leas ebp-0x708/-0x5f0, size toward 1646; refute inert/frame grows. */
+struct CBsIn46 {
+    CBit46s in;
+    __forceinline CBsIn46(char *data, int bytes)
+        : in(data, bytes, 0)
+    {
+    }
+};
+struct CBsPair46 : CBsIn46 {
     /* B20R106: bsIn restored into the adjacency block
        (R103 folded {in,out,gap,name,gpci,auth,big},
        obj 1649 vs orig 1646, frame 0x748; R105 split
@@ -719,7 +727,7 @@ struct CBsPair46 {
        back to ~1649 or better with frame 0x748 and
        funclet leas ebp-0x708/-0x5f0; refute: obj stays
        ~1669 (restore not the regression cause). */
-    CBit46s in;
+    /* B20R109: in is the CBsIn46 base member above */
     /* B20R105 (superseded by B20R106 above): bsIn split out of the block as its own
        local (declared at the site below); this struct
        keeps out+gap+name/gpci/auth+big. Orig EH is two
@@ -783,7 +791,7 @@ struct CBsPair46 {
        0x44d930, lea esp+0x170/call 0x44d8a0); see
        B20R106 restore note at the in member. */
     __forceinline CBsPair46(char *data, int bytes)
-        : in(data, bytes, 0), out()
+        : CBsIn46(data, bytes), out() /* B20R109: base phase, see CBsIn46 */
     {
     }
 };
@@ -2863,8 +2871,9 @@ int Func0049E480(unsigned int ip,
         gameLen = (int)strlen(gamemode);
         gameLen = (unsigned int)gameLen > 30 ? 30 : gameLen; /* R85: ternary clamp form for ebp-resident gameLen (orig cmp ebp,0x1e/jbe/mov ebp,0x1e at 0x49e5e2, no slot store unlike hostLen/langLen; if-form clamp through R84 store-order/slot-alias doses may emit test/store sequence seating gameLen off ebp; ternary value-form keeps result in ebp) */
         frame.language = g_004FC43C_46->GetString46("language");
-        langLen = (int)strlen(frame.language);
-        if ((unsigned int)langLen > 30)
+        /* B20R109: assignment-in-condition langLen clamp (hostLen R108, players R107, pool R104; orig 0x49e60a-15 strlen eax/cmp eax,0x1e/store [esp+0x10],eax before jbe, imm32 store over arm -- one eax node cmp+store). Confirm cmp eax,0x1e + pre-jbe store toward 1957; refute inert. */
+        if ((unsigned int)(langLen =
+                (int)strlen(frame.language)) > 30)
             langLen = 30;
         /* B20R77: 'i'-case pool is a register local, not
            the len-slot alias: orig mov esi,[ecx+8] with

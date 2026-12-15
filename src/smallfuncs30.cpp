@@ -2097,7 +2097,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                    ebp/esi/edi seating untouched. */
                 if (entry->m_0) {
                     if (entry->m_cb0 == eight) /* B20R102: see eight birth above */
-                        ++found;
+                        found++; /* B20R109: postfix found else-branch (preinc always; orig inc ebx 44fff1 discarded, guard test eax,eax +0x6, size213 vs obj hoisted xor edx). Discarded-value renumbers found claimant behind shared zero, distinct entry++ R108. Confirm +0x6 85 c0 size213; refute inert. */
                 }
                 entry++; /* R108: postfix entry walk else-branch (preinc always; orig add eax,0xcb8/dec ecx/jnz, guard test eax,eax +0x6, xor edx in-branch, size213 vs obj hoisted xor). Discarded-value form renumbers entry claimant behind shared zero. Confirm +0x6 85 c0 size213; refute inert. Same walk. */
             } while (--i);
@@ -3386,7 +3386,7 @@ unsigned char CUnk00451910::Method(int a1, void *volatile a2, int a3, int a4, /*
                    f3,
                    f0,
                    a3, /* R108: plain a3 read if-branch (plain a1/a5-a12 R90-R106 inert obj175 push ebp vs orig174 push esi; a3/a4 volatile-cast always). Orig a3 late eax shuttle push, seats ebx/esi/edi only; dropping volatile home claimant reseeds ebp seat. Confirm push esi +0x7 size174; refute 175 persists. Else untouched. */
-                   *(volatile int *)&a4,
+                   a4, /* B20R109: plain a4 read if-branch, last volatile-cast there (a1 R106/a3 R108/a5-a12 plain, obj175 push ebp vs orig174 push esi; orig a4 edi-shuttle push 451954, seats ebx/esi/edi). Confirm push esi +0x7 size174; refute 175 persists. Else untouched. */
                    a5, /* B20R101: plain a5 read if-branch (orig mov edi,[esp+0x3c]/push edi sixth-arg after in-place id build, seats ebx/esi/edi only; obj 175 vs 174 push ebp +0x7 vs push esi through plain tail a8-a12 R90-R100, a5 volatile in both branches since B18). Plain a5 keeps edi shuttle push while dropping volatile claimant spanning id build, aiming drop excess ebp seat. Confirm push esi +0x7 size 174; refute 175 push ebp or push-from-memory shrink. */
                    /* B20R51: id dword is a6 (ebx=[esp+0x28] loaded BEFORE push a11: esp=-0x10 after push ebx/esi/edi+a12, slot=entry+0x18=a6; R50 miscounted esp=-0x14; a5 is sixth-arg push only) */
                    CId30(a6, /* R75W33: idd/idw claimants dropped both branches, ctor reads a6/a7 direct (plain idd/idw R72/R74 inert obj 175 vs orig 174, push ebp vs orig push esi; t11 claimant kept). Orig seats only ebx=a6/bx word, esi=vtable/else a6, edi=shuttle; idd/idw are excess callee-saved claimants forcing ebp, direct ctor reads keep ebx/bx late load with t11 holding the third seat. */ /* R85: plain a7 word cast in if branch only (volatile ushort read since B19R6 both branches; f0/f3 slot-assign R84 still obj 175 vs orig 174, push ebp vs orig push esi = one excess callee-saved seat). Orig mov bx,word a7 late at in-place id build reusing ebx=a6 low half, seats only ebx/esi/edi; volatile word read is a claimant in f0/f3 body seating ebp shuttle, plain cast at same RTL ctor slot keeps late 16-bit load while dropping that weight, aiming push esi and 174. Else keeps volatile. */

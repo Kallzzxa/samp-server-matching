@@ -1774,11 +1774,11 @@ hasData38:
        first and push data to edi, fn reusing edi). */
     onStack = OS38_OFF;
     /* B20R50: onStack separate register byte, see above */
-    if (diff2 < 0x100000) {
+    if (diff2 >= 0x100000) { /* B20R109: alloca/heap polarity orig cmp eax,0x100000/jge heap 0x4520c7 alloca fallthrough; may reseat data ebx->edi */
+        buf = (char *)Helper004A12F1(diff2);
+    } else {
         buf = (char *)_alloca(diff2);
         onStack = OS38_ON;
-    } else {
-        buf = (char *)Helper004A12F1(diff2);
     }
     if (bs.Read((unsigned short *)buf, rpc.m_4, 0)) /* B20R105: Read success goto polarity (orig 0x4520fc test al,al / jnz 0x452116 success, fail cleanup fallthrough; if(!Read) return success-fallthrough in every dose, data ebx +0x24 vs orig edi -- explicit jnz-to-success mirrors orig layout, may reseat data/fn range). Confirm +0x24 mov edi,[data], jnz success; refute data ebx/obj grows. */
         goto readOk38;
@@ -2071,7 +2071,8 @@ sendLoop38:
                    Confirm: obj 772 or SIB flips to [eax+edx]
                    with per-iter data reload; refute: inert
                    771, then collapse is elsewhere. */
-                m_3c4.m_18[(unsigned char)*(j + data)]++;
+                m_3c4.m_18[(unsigned char)*(j + data)] = /* B20R109: explicit self-assign vs postfix++ (771 vs orig 772; orig load/lea/inc edx/store data reload per iter 0x453b90) */
+                    m_3c4.m_18[(unsigned char)*(j + data)] + 1;
                 while (++j < (unsigned int)bytes);
             m_3c4.m_420 += bytes;
         }
@@ -2517,7 +2518,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                 f.indices[c] = j;
                 f.count = c + 1;
             }
-        } while (++j < m_8);
+        } while (m_8 > ++j); /* B20R109: tail bound-first orig movzx eax,[m_8] before inc edi 0x45537c (~705 vs orig 731) */
         // B19R11: !count return inside the broadcast arm
         // (orig test count at arm end, xor al/jmp
         // epilogue; shared broadcast&&!count check after
@@ -2795,7 +2796,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        ebx*2] directly, obj -1 -- cast restores the
        movzx while int idx keeps the signed %256
        sequence and ebx home). */
-    f.name = g_004E4838[(unsigned char)idx];
+    f.name = *(g_004E4838 + (unsigned char)idx); /* B20R109: pointer-arith deref vs subscript (569 vs orig 570 inc al; orig movzx/lea/shl/lea name entry feeding strlen) */
     /* B20R46: register len incremented right after
        strlen (orig sub eax,ecx / inc al / push 1 /
        mov bl,al, len in bl across both byte Writes
@@ -3300,7 +3301,8 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
     // the calls -- volatile read should force the
     // reload and restore the 9 bytes).
     char * const storedData = m_c.m_c; /* B20R106: named const storedData claimant split from Write2 arg (orig 0x456296 mov edx,[esi+0xc] / 0x456299 mov eax,[esi+0x18] / add edx,7 / sar edx,3 / push edx / push eax -- data load interleaved inside the length recompute; inline m_c.m_c arg in every dose, only volatile length reload B20R11F tried, obj vs orig 367). Write-once claimant born before the call may seat the eax data load between the edx load and add/sar as orig. Confirm: obj toward 367, mov eax,[esi+0x18] between edx load and add; refute: inert or storedData spills/slot traffic. */
-    bs.Write2(storedData, (*(volatile int *)&m_c.m_0 + 7) >> 3);
+    { CBit38 &bsRef = bs; /* R109: reference alias bs Write2 orig lea ecx,[esp+0x18] recomputed 4562a4 */
+      bsRef.Write2(storedData, (*(volatile int *)&m_c.m_0 + 7) >> 3); }
     // B19R4: ternary broadcast arg (orig duplicates the
     // Equal/GetTimeMS sequence per branch with a shared
     // arg tail; nested-if form was +5).
@@ -4366,10 +4368,12 @@ skip28_38:
         do {
             register const int pluginResult = /* B20R97: register+const pluginResult, minimal local (register next R96, distinct plain next R95 inert; pluginResult plain since introduction). Orig head 0x457ca4 mov esi,ecx this/0x457ca6 mov eax,[esi]/call dword [eax+0x28] V10 test, drain loop with two Head evaluations feeding Push, then plugin loop V04 result tested 0/2 per iteration; pluginResult is that write-once per-iteration claimant, and hinted const reseats allocator priority at the loop tail without touching drain/queue seating. No frame/EH/layout change. Confirm size toward 362 with drain order intact; refute unchanged or grows. */
                 ((CPlugin38 **)m_3b8.m_0)[i]->V04(this, packet);
-            if (pluginResult == 0)
+            switch (pluginResult) { /* R109: dispatch switch orig test/jz + cmp2/jz 457de2 */
+            case 0:
                 goto v15_38;
-            if (pluginResult == 2)
+            case 2:
                 goto drain;
+            }
         } while (++i < m_3b8.m_4);
     }
     return packet;
@@ -4631,7 +4635,7 @@ accept38:;
        bound/step/store unchanged, no frame/EH/local
        change. Confirm: obj 1024 with 7-byte pad, i in
        esi; refute: inert 1023). */
-    for (register int i = 0; i < 0x14; i += 4)
+    for (register int i = 0; i != 0x14; i += 4) /* R109: bound != orig cmp esi,0x14/jl 45859c (1023 vs orig 1024 pad) */
         *(unsigned int *)((char *)random + i) = Helper0045AF90();
     /* B20R95: r zeroed by eight explicit scalar stores
        instead of the memset intrinsic (orig 4585a1 xor

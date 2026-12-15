@@ -718,7 +718,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                    seat inc/truncation in edx and derive
                    edi by movzx as orig, same size/values. */
                 i16 = (unsigned short)++i; ii = i16; /* R105: bottom carriers as two sequenced statements, i16 (dx) primary then ii=movzx derived (chained i16=ii R81/R102 and ii=i16 forms, obj short 8-byte align pad vs orig 262; orig bottom mov edx,[i]/inc edx/movzx edi,dx/cmp edi,eax). Separate statements spell dx-then-edi derivation exactly, may restore loop recognition/pad. Confirm obj 262 with pad; refute identical. */ /* B20R102: bottom carrier assignment split out of the condition, compare on ii (chained assignment-in-condition since R77/R79/R81, obj short the 8-byte loop-align pad vs orig 262; guard polarity R101, nested-if top R95, claimant doses R91-R100 inert). Orig bottom is separate sequenced steps: mov edx,[i] 0x493e24 / mov eax,[highest] / inc edx / movzx edi,dx / cmp edi,eax / mov [i],edx / jle loop top -- the compare operand is edi=ii (movzx result), not the dx word carrier. Splitting the assignment into its own statement and comparing ii spells that order, aiming loop recognition emits the align pad. Confirm obj 262 with pad, cmp edi,eax/jle; refute identical bytes or size move. Same values/order. */
-            } while (ii <= highest);
+            } while (!(ii > highest)); /* R109: negated-greater bottom test, orig jle over align pad */
 }
 
 // 0x00493e50 (send RPC to players streaming in vehicle)
@@ -1169,7 +1169,7 @@ void CUnk00495280::Wrap(register CPacket35 *const packet) /* B20R100: register+c
                +0x91 ahead of lea edx, size stays 274.
                Refute: identical first diff. */
             /* B20R106: register gm in current goto-cleanup+nested-if shape (obj 274=orig, lea edx buf ahead of push ebp +0x91 vs orig push ebp 0x495311 first then lea edx,[esp+0x14]; plain entry-born gm R105, direct m_0 R101/R104, register gm only in pre-goto/pre-nested shapes R72/R88/R89, all lea ahead of ebp save). Orig ebp=gm write-once, load sunk between test ecx(m_4)/jz after Method004876A0, pop ebp 0x495363: a register claimant born at player-block entry whose value is born in the second nested test may raise shrink-wrapped ebp-save scheduling priority ahead of the buf lea. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */ /* R105: gm claimant declared at player-block entry, assigned in nested condition below (direct m_0 R101/R104, gm decl/assign forms R72-R100 predate nested-if+goto-cleanup shape; orig push ebp first at +0x91 before lea edx buf, ebp=[esi] sunk between test ecx/jz). Entry-born gm whose value is born in the second nested test may shrink-wrap ebp save ahead of buf lea. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */
-            do { player->Method004876A0(buf); /* R107: do-while(0) region entry = player-block entry (for-wrapper R94, goto guards R102/R103, register gm R106 all lea ahead of push ebp +0x91; orig push ebp first then lea edx buf). Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */
+            do { player->Method004876A0(&buf[0]); /* R109: element-address arg, sink lea behind push EBP */ /* R107: do-while(0) region entry = player-block entry (for-wrapper R94, goto guards R102/R103, register gm R106 all lea ahead of push ebp +0x91; orig push ebp first then lea edx buf). Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */
             if (m_4) if ((gm = m_0) != 0) { /* R105: assignment-in-nested-condition, see gm decl */ /* R104: nested sequential tests, orig jz/jz to pop ebp */
                 if (!m_4->Method0046BF30(packet->m_0) ||
                     !gm->Method0046EB60(packet->m_0)) {
@@ -1355,7 +1355,7 @@ __forceinline CId00497890 *Sender00497890(CArg00497890 *a)
     return (CId00497890 *)((char *)a + 8);
 }
 
-void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add eax,8 before edi/bx sender loads; every address form (R35-R85) folded +8 into [eax+8] (270/273), register tried on lo/hi/pool but never on the arg parameter itself. Register-hinted head parameter may materialize add eax,8 for the pointer-ctor loads, pool/pid claimant order unchanged. Confirm: obj 273, add eax,8 before edi/bx loads. Refute: lo reseats to esi or add still folds (270). */
+void Func00497890(register CArg00497890 *arg) /* R109: register arg (const dropped pre-commit: top-level const mangles QAU vs units PAU), orig add EAX,8 materialised */ /* R86: orig arg born in eax, add eax,8 before edi/bx sender loads; every address form (R35-R85) folded +8 into [eax+8] (270/273), register tried on lo/hi/pool but never on the arg parameter itself. Register-hinted head parameter may materialize add eax,8 for the pointer-ctor loads, pool/pid claimant order unchanged. Confirm: obj 273, add eax,8 before edi/bx loads. Refute: lo reseats to esi or add still folds (270). */
 {
     /* B20R35: asm evidence: eax=arg, add eax,8,
        edi=[eax], bx=[eax+4] before bs ctor is struct-copy
@@ -2750,7 +2750,7 @@ int CUnk0049B4C0::Wrap(register const unsigned int divisor, unsigned int *rem) /
        jl, quot lea via edi. Refute: diff folds (235) or
        carry slot/lea per iter changes. */
     struct DivLoop0049B4C0 {
-        static __forceinline unsigned int Run(
+        static __forceinline void Run( /* R109: void Run, carry by ref only, no eax return claimant */
             const CUnk0049B4C0 &src, CUnk0049B4C0 &dst, register int i, /* R105: Run param order swapped, src claimant born before dst (dst-first since R96, quot src-anchored R104, obj 235 vs orig 243 edi diff folded; orig mov edi,edx this/lea eax,[esp+0x10] tmp/sub edi,eax at loop entry, quot lea via edi anchored tmp base). Src-first birth order may anchor IV at src stack base and hoist dst-src diff into edi. Confirm obj 243 diff at entry; refute folds 235. */ /* B20R99: register helper i (obj 235 vs orig 243 diff folded; const src R98/struct-ref R96/register sp R97, helper i plain since R93). Orig esi=i counter, edi=this-&tmp diff at loop entry after jl, quot lea via edi. Confirm obj 243 diff at entry; refute folds 235. */ /* B20R98: const src ref whole-loop helper (obj 235 vs orig 243; struct-ref R96/array-ref R95/pointer R93/commutative R91-92 folded dst-src diff, const src never). Orig sub edi,eax byte-diff edi loop entry, quot lea via edi; src read-only, const vs mutable dst distinct bases may hoist diff. Semantics unchanged. Confirm 243 diff entry; refute folds 235. */ /* B20R96: whole-loop helper struct-ref params (pointer params R93 and array-ref params R95 folded diff, obj 235 vs orig 243; orig 0x49b569 mov edi,edx(this)/0x49b56b lea eax,[esp+0x10](&tmp)/0x49b56f sub edi,eax byte-diff in edi after jl at 0x49b567, per iter tmp load [esp+esi*4+0x14], lea edx,[edi+esi*4]/lea eax,[esp+edx+0x14] quot anchored at tmp base). Same-type struct references are distinct IV bases whose member-array accesses may strength-reduce into the invariant dst-src diff in edi with quot anchored at the src stack base; carry/i/divisor by value, frame/EH unchanged (no EH in this unit). Confirm: obj 243, diff computed at loop entry after jl, quot lea via edi. Refute: diff folds (235) or carry slot/lea per iter changes. */
             unsigned int &carry, register const unsigned int divisor) /* R108: carry by reference in Run (by-value since R93; obj 235 vs orig 243, edi this-&tmp diff folded). Orig per-iter lea ecx,[esp+0xc] push &carry slot; named reference makes carry address a loop value/claimant, may keep invariant dst-src diff in edi. Confirm obj 243 diff at entry, quot lea via edi; refute folds 235. */ /* B20R106: register+const Run divisor param (obj 235 vs orig 243, edi this-&tmp diff folded in every quot/helper/claimant form R35-R105; Wrap divisor register+const R100 but Run divisor plain since helper extraction, src-first params R105, src-anchored quot R104). Orig 0x49b4c7 mov ebx,[divisor] write-once, ebx pushed per iteration inside loop, diff mov edi,edx/lea eax,[esp+0x10]/sub edi,eax at loop entry after jl, quot lea via edi anchored at tmp base: hinting the divisor claimant at the loop-body boundary reseats allocator priority (ebx taken), which may keep the invariant dst-src diff in edi instead of folding. Forceinline-only, no mangling/frame change. Confirm obj 243, diff at entry, quot lea via edi; refute folds 235. */
         {
@@ -2945,10 +2945,10 @@ int CUnk0049B4C0::Wrap(register const unsigned int divisor, unsigned int *rem) /
         }
     if (--i >= 0) goto loopDiv49b4c0; /* B20R102: dec/jns bottom, see head */
     doneDiv49b4c0:;
-            return carry;
+            return; /* R109: see Run signature */
         }
     };
-    carry = DivLoop0049B4C0::Run(tmp, *this, i, carry,
+    DivLoop0049B4C0::Run(tmp, *this, i, carry, /* R109: see Run signature */
                                  divisor); /* R105: src-first args, see Run signature */
     if (rem) {
         *rem = carry;
@@ -3357,7 +3357,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
            blocks the it==q proof, and identical bufp
            anchoring may restore the missing byte. */
         it = s->dataFrom(bufp); // B20R72
-        register char *q = s->data(); /* B20R95: register q claimant (orig second _Myptr() eval born in ecx, cap CSE'd in ecx, sub eax,ecx, q dead before insert call; obj 201 vs orig 202 one align-pad byte short, register claimants tried s/bufp/b/ch/j R86-R92, q never). R84 mixed route unchanged. Confirm: obj 202, both pads; refute: inert 201. */
+        register char *const q = s->data(); /* R109: const register q write-once ecx */ /* B20R95: register q claimant (orig second _Myptr() eval born in ecx, cap CSE'd in ecx, sub eax,ecx, q dead before insert call; obj 201 vs orig 202 one align-pad byte short, register claimants tried s/bufp/b/ch/j R86-R92, q never). R84 mixed route unchanged. Confirm: obj 202, both pads; refute: inert 201. */
         /* R83: pos as the ternary iterator-difference form
            (orig test eax,eax/jz straight to push edx with
            eax still 0, sub eax,ecx on the nonzero arm; obj
@@ -3472,7 +3472,7 @@ struct CAlloc0049B860 {
        push ebx/xor ebx,ebx, mov [esp+8],ebx, obj 140;
        refute: inert 144. */
     /* B20R92: allocator ctor zero via init list (body store R89, Tidy R90, default-arg temp R91 leave 144 vs 140, imm-zero rematerialised; init-list untried). Orig xor ebx,ebx, [esp+8]=ebx temp zero first, ebx reused EH state/pos/size. Constructed zero feeding Tidy may seat ebx. Confirm ebx zero first, 140; refute inert 144. */
-    CAlloc0049B860() throw() : m_0(0) {} // B20R92: init-list zero
+    CAlloc0049B860() : m_0(0) {} /* R109: alloc ctor throw() dropped, orig single ebx zero */ // B20R92: init-list zero
 };
 
 struct CStr0049B860 {
@@ -4439,10 +4439,10 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, register const char *name, /
        c1 00 00 00 83 fb 10 0f 8d, single imul 0xd7,
        obj 257; refute prologue unchanged this=ebx/
        idx=ebp or a second imul survives. */
-    (*(CElemView *)((char *)this + idx * 0xd7)).m_1 = a1;
-    (*(CElemView *)((char *)this + idx * 0xd7)).m_0 = 2;
-    (*(CElemView *)((char *)this + idx * 0xd7)).m_8a = a3;
-    Helper004A1970((*(CElemView *)((char *)this + idx * 0xd7)).m_8b, a4, 0x40);
+    e->m_1 = a1; /* R109: stores via named e single ebp claimant, orig idx=ebx/this=esi */
+    e->m_0 = 2;
+    e->m_8a = a3;
+    Helper004A1970(e->m_8b, a4, 0x40);
     /* B20R46: asm evidence: orig after strncpy loads
        al=a6, dl=a5, ecx=a7, stores m_cd, loads al=a9,
        stores m_cc, loads edx=a8, stores m_d6/m_ce/m_d2:
@@ -4539,13 +4539,13 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, register const char *name, /
         unsigned char t6 = *(volatile unsigned char *)&a6;
         unsigned char t5 = *(volatile unsigned char *)&a5;
         int t7 = *(volatile int *)&a7;
-        (*(CElemView *)((char *)this + idx * 0xd7)).m_cd = t6; /* B20R106: same explicit-base form as m_1 store above, tail stores on the unified ebp base; confirm [ebp+0x191..0x19b] stores, obj 257; refute second base/imul appears. */
+        e->m_cd = t6; /* R109: tail stores via e */ /* B20R106: same explicit-base form as m_1 store above, tail stores on the unified ebp base; confirm [ebp+0x191..0x19b] stores, obj 257; refute second base/imul appears. */
         unsigned char t9 = *(volatile unsigned char *)&a9;
-        (*(CElemView *)((char *)this + idx * 0xd7)).m_cc = t5;
+        e->m_cc = t5;
         int t8 = *(volatile int *)&a8;
-        (*(CElemView *)((char *)this + idx * 0xd7)).m_d6 = t9;
-        (*(CElemView *)((char *)this + idx * 0xd7)).m_ce = t7;
-        (*(CElemView *)((char *)this + idx * 0xd7)).m_d2 = t8;
+        e->m_d6 = t9;
+        e->m_ce = t7;
+        e->m_d2 = t8;
     }
     /* B20R89: orig 257B; obj prologue this=ebx/idx=ebp vs
        orig push ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1]

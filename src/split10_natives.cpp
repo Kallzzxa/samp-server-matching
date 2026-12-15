@@ -611,7 +611,8 @@ int Func00471C40(register const SAmx00471C40 amx,
        127 (n rematerialised after branch) or lea edi
        hoisted ahead of jle changing prefix. Semantics/
        mangling unchanged, twin untouched. */
-    int n = len + 1;
+    register int n = len + 1;
+    /* B20R109: register n claimant (orig push ecx len slot 0x471c43, lea eax,[ebp-4] &len, lea edi,[eax+1] n live to push edi, size 130; obj 127 len coalesces into dead amx [ebp+8], register hinted amx/params/p/str/len never n, pragma-x R108 kept). Confirm push ecx +3, [ebp-4], 130; refute inert 127. */
     /* B20R107: compound short-circuit condition with
        assignment-in-condition (obj 127 vs orig 130,
        len coalesces into dead amx home [ebp+8],

@@ -494,7 +494,7 @@ int Func0047EDF0(register void * const amx, register int * const params) /* B20R
            objectid, never obj. Same getter/checks. */
         /* B20R96: object getter dropped, direct index with fresh-cast explicit re-check (getter param homes in every prior form; explicit objectid check R88/R89 + branch inversions R93-R95 kept the inlined getter). Orig cmp si,0x3e8/jae fail 0x47ee4d, movzx ecx,si/add ecx,0x3e9/imul ecx,0x7d0/movzx edx,di/add ecx,edx/mov ecx,[eax+ecx*4] 0x47ee58-0x47ee6c, eax=objPool from [ecx+0x14]. Fresh cast keeps the re-cmp un-CSEd (R33), direct (playerid+1001)*2000+objectid index removes getter id/oid param claimants, reseeding entry colouring aiming mov edx,[esp+8]/mov ecx,[g] before SEH pushes 0x47ee00. Frame/EH unchanged (bs scope untouched). Confirm: 8b542408 8b0d38c44f00 before 6aff, single re-cmp si, size 292; refute: inert, ecx=[g] still sunk, or duplicate cmp/size moves. Same checks/index/values. */ if ((unsigned short)params[1] >= 1000) { goto fail103; }
         register CObjW59 * const obj = /* B20R104: index add operands swapped, objectid first (operand-order axis; product-first in every direct-index form since R96, through goto-extraction R103). Orig movzx ecx,si/add ecx,0x3e9/imul ecx,0x7d0/movzx edx,di/add ecx,edx/mov ecx,[eax+ecx*4], edx=params/ecx=[g] before SEH pushes, size 292. Birthing the objectid claimant ahead of the product chain reseeds entry colouring aiming at that prologue gap. Same index/checks/values. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx=[g] still sunk, or add seating flips. */
-            ((CObjW59 **)objPool)[objectid +
+            ((CObjW59 **)objPool + objectid)[ /* B20R109: pointer-arith base vs index orig ecx scaled-index chain */
                                   (playerid + 1001) * 2000]; /* B20R99: const register obj (orig ecx=obj write-once, test ecx je fail, al=[ecx+0x96]; direct index R96, const mf R97, register-const amx R98, obj mutable in all). Write-once ecx claimant reseeds entry colouring aiming mov edx,[esp+8]/mov ecx,[g] before SEH pushes, size 292; refute inert/ecx load still sunk. */
         /* B20R94: inner object test inverted to early return, bare block retained; orig test ecx,ecx / je shared-fail at 0x47ee6f, and R93 inverted only the outer playerid/slot guard -- this inner test stayed nested-positive in every prior form. Branch-form reseed aiming to pull mov edx,[esp+8] / mov ecx,[g] into the prologue gap before the SEH pushes. Same checks/values/return. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx=[g] still sunk past SEH pushes, or duplicated fail epilogue grows size. */ if (!obj) { goto fail103; }
         /* B20R108: mf bare block flattened (scope-depth axis; bare block retained through R94/R95 inversions, goto R103, index-swap R104, bs-ref R107). Orig single EH state, test ecx,ecx/je fail, mov al,[ecx+0x96]/test al,1/je fail, edx=params/ecx=[g] before SEH pushes, size 292. Removing one scope level around mf (bs block kept) reseeds EH-state/claimant seating toward that prologue. Same checks/values/order, no dtor on fail. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx=[g] still sunk. */
@@ -1170,7 +1170,7 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
            never combined. Same 16 bits/slot/order. */
         bs.Method0044DF40((char *)&(*(int *)&fs.f3 = (unsigned short)params[1]), 16, 1);
         bs.Method0044DF40((char *)&(*(int *)&fs.f3 = (unsigned short)params[2]), 16, 1);
-        fs.f3 = *(float *)&params[3];
+        fs.f3 = *(float *)(params + 3); /* B20R109: pointer arith orig fld [esi+0xc] displacement */
         *(int *)&fs.f4 = params[4];
         *(int *)&fs.f6 = params[6];
         *(int *)&fs.f5 = params[5];
@@ -1617,7 +1617,7 @@ int Func0047F9D0(register void *amx, register int * const params) /* B20R100: re
            lvalue at both sites mirrors orig cl/al
            partial-byte loads and claim order. Same
            byte stored/written. */
-        player->m_301f = *(unsigned char *)&params[2];
+        player->m_301f = ((unsigned char *)params)[8]; /* B20R109: byte-index orig mov cl,[esi+0x8] */
         /* B20R36: byte temp v declared BEFORE bs (assigned
            after ctor below).  Asm: bs lea ecx,[esp+8], temp
            at esp+4 (lea ecx,[esp+0xc] after two pushes),
@@ -2238,7 +2238,7 @@ valid:
            R77 ushort playerid, R78 typed inits.
            Same reload/index/store/bits/order. */
         register CPlayerW59 * const player =
-            net->m_8->m_25d84[playerid];
+            pool->m_25d84[playerid]; /* B20R109: pool local vs net-chain orig pool eax retained [eax+ecx*4+0x25d84] */
         player->m_3020 = style; /* B20R99: named const register player for direct store (orig eax player retained across lea ecx,bs to mov [eax+0x3020],bl before ctor; direct chain R98 unnamed, setter param home R79-R97). Same reload/index/store/order, unchecked player, size 333; refute store sinks below ctor or player spills. */ /* B20R98: direct chained store inline setter dropped (orig pool reload/player eax ecx=movzx di, lea ecx,bs, mov [eax+0x3020],bl, ctor; direct chain only pre-R52, setter R79/R88, current R91-R97 set never with direct chain). Removing setter param-copy claimants untried axis. Same reload/index/store/order unchecked player. Confirm lea+store before ctor 333; refute sinks/size moves. */ /* B20R88: style-first setter params (asm mov bl,[esi+8] 0x47faef before mov di,[esi+4] 0x47faf3, ecx=movzx di retained through slot test to eax=[edx+8]/eax=[eax+ecx*4+0x25d84] player load, lea ecx,bs, mov [eax+0x3020],bl, call ctor; id-first setter params since R79 through switch R86/negated guard R85/send asymmetry R84). Style-first param homes mirror the bl-before-di claimant order so the index stays in ecx and the byte store seats before the ctor lea/call as in orig. Same reload/index/store/bits/order. Confirm: lea ecx,bs + mov [eax+0x3020],bl before ctor call, size 333. Refute: store sinks below ctor call or size moves. */
         CBitW59 bs;
         /* B20R38: Write16 via member by-value overload.

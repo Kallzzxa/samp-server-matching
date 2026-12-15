@@ -1614,11 +1614,13 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_MOVE_ALT:
             alt = pri;
             break;
-        case OP_XCHG:
-            operand = pri;
+        case OP_XCHG: {
+            /* B20R109: block-local swap temp, operand claimant removed at this site (operand-fusion R104-R108 left amx/data seat swap; XCHG never dosed). Orig mov eax,ebx / mov ebx,[esp+0x14] alt / mov [esp+0x10],ebx pri / mov [esp+0x14],eax alt: temp pure EAX value, never homed in operand slot. Scoped temp mirrors short lifetime, fresh allocator input, size-neutral. Confirm XCHG eax-temp form, amx=EDI/data=ESI, size unchanged; refute frame slot/inert/cascade. C89 declaration at block start under /TC. */
+            cell _pri = pri;
             pri = alt;
-            alt = operand;
+            alt = _pri;
             break;
+        }
         case OP_PUSH_PRI:
             stk -= sizeof(cell);
             *(cell *)(data + stk) = pri;

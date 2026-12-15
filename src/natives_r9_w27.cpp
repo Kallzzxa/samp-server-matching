@@ -448,7 +448,7 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
                      &ppool->m_24de4[(unsigned short)i]) {
                 obj->Method0049DFC0(i);
             }
-            } while ((i = (EIdx00474B40)(i + 1)) <= highest); } /* B20R97 enum increment */ /* B20R96 guarded do-while close */
+            } while (++(int &)i <= highest); } /* R109: in-place pre-increment of i, orig inc esi/cmp esi,ebx/jle 0x474c04-07 (enum assign-of-add since R97 births an add-temp claimant; still mismatched thru R108 dist fused arg). In-place node pins i as the esi claimant. Confirm 221 inc/cmp/jle, pushes amid rot stores; refute inert/size moves. */ /* B20R96 guarded do-while close */
     }
     return (unsigned short)id;
 }

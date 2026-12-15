@@ -1324,7 +1324,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         pairIndex = 0; /* B20R45: function-scope pairIndex */
         if (len < 2)
             len = 2;
-        price = matchPrice + GetPrice(p, EW(p, 0x32588 + state * 2));
+        price = GetPrice(p, EW(p, 0x32588 + state * 2)) + matchPrice; /* B20R109: commute initial-main-match price add (obj 4552 vs orig 4548, frame 0x64 vs 0x6c; commutes R96-R102/R107/R108 missed site). Orig GetPrice EAX 0x48cba4, matchPrice ECX [esp+0x3c] 0x48cb99, add eax,ecx 0x48cbab. Confirm size/frame toward 4548/0x6c; refute inert 4552. */
         while (len <= lenMain) {
             unsigned int dist;
             unsigned int price2;

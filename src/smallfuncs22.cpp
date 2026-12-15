@@ -1528,7 +1528,7 @@ void CUnk00487730::Wrap()
         // pointer (orig xor edi,edi before lea ebx,
         // [esi+0x2f61] at the loop setup; slot-first in
         // Batch 18 R12 emitted the lea first, same size).
-        int i, *slot; /* B20R105: slot walk as for-loop, init/increment in the loop header, do-while with grouped decl-init before (orig xor edi,edi / lea ebx,[esi+0x2f61] 0x48775b-5d, loop cmp [ebx],0 / inc edi / add ebx,4 / cmp edi,0xa / jl bottom test, then z/x/y loads ECX/EDX/EAX 0x487779-85, z pair, push0/mov ecx,esi between pairs; obj exact 166 scheduling rotated thru R104 grouped decl-init + R103 early-return guard + R102 named pool + chained x/y R101 + tawgy pragmas; do-while form kept since Batch18 R12 through every dose). For-header init/increment is a distinct loop IL shape: counter/slot claimants are born and stepped inside the loop node itself rather than at decl/body seams, changing entry register pressure feeding the z/x/y rotation while the bottom-test layout is preserved. Same values/order/semantics, no frame/EH/mangling change. Confirm: 166, xor edi before lea ebx, orig z/x/y load order/colors, push0 between pairs; refute: rotation persists or size/layout changes. */
+        register int i, *slot; /* R109: register slot-walk pair, orig i=edi slot=ebx */ /* B20R105: slot walk as for-loop, init/increment in the loop header, do-while with grouped decl-init before (orig xor edi,edi / lea ebx,[esi+0x2f61] 0x48775b-5d, loop cmp [ebx],0 / inc edi / add ebx,4 / cmp edi,0xa / jl bottom test, then z/x/y loads ECX/EDX/EAX 0x487779-85, z pair, push0/mov ecx,esi between pairs; obj exact 166 scheduling rotated thru R104 grouped decl-init + R103 early-return guard + R102 named pool + chained x/y R101 + tawgy pragmas; do-while form kept since Batch18 R12 through every dose). For-header init/increment is a distinct loop IL shape: counter/slot claimants are born and stepped inside the loop node itself rather than at decl/body seams, changing entry register pressure feeding the z/x/y rotation while the bottom-test layout is preserved. Same values/order/semantics, no frame/EH/mangling change. Confirm: 166, xor edi before lea ebx, orig z/x/y load order/colors, push0 between pairs; refute: rotation persists or size/layout changes. */
         /* B20R107: while-form slot walk, init/increment as
            body statements (orig cmp [ebx],0 head, inc edi/
            add ebx,4/cmp edi,0xa/jl tail 0x487763-77, then
@@ -2126,7 +2126,7 @@ struct CUnk00483AA0 {
 /* B20R91 0x00483aa0: global optimization added for this Wrap only (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94 and movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1, pool held in ebp from entry across both notify calls; obj pushes id/uid ahead of mov ecx,this at both sites, exact 224, on optimize-s plus no-alias B20R89 plus across-calls B20R90, optimize-x R84 inert). The global-optimization axis is untried here: global register allocation and CSE should treat ebp pool and ebx subA as long-lived homes and pid as a short-lived ecx/eax value, seating push pid ahead of mov ecx,this with push id/uid after at both sites. Restored by existing optimize("",on) after Wrap. Confirm: 224 with push/mov/push at both sites; refute: push order unchanged or size changes. */
 #pragma optimize("g", on)
 #pragma optimize("y", on) /* B20R99: frame omission Wrap-only, ebp=pool orig, reseat mov ecx between pushes. Confirm 224 push/mov/push; refute inert */
-void CUnk00483AA0::Wrap(register int id, unsigned char flag)
+void CUnk00483AA0::Wrap(register const int id, unsigned char flag) /* R109: const register id formal, orig ebx home */
 {
     // Round 9: pool/subA as references (orig mov ecx,ebp /
     // mov ecx,ebx sit between the arg pushes at both notify
@@ -4643,11 +4643,11 @@ CUnk00487E90::AddAt00487E90(
        after 1024 test, tail load/store order orig;
        refute: inert 209 or tail reschedules. */
     {
-        unsigned char hv = h;
+        const unsigned char hv = h; /* R109: const hv/fv/gv short-lived temps */
         m_elem[idx].m_14 = e;
-        unsigned short fv = f;
+        const unsigned short fv = f;
         m_elem[idx].m_18 = hv;
-        unsigned short gv = g;
+        const unsigned short gv = g;
         m_elem[idx].m_19 = -1;
         m_elem[idx].m_1d = fv;
         m_elem[idx].m_1f = gv;

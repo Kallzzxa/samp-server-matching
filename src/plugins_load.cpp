@@ -878,11 +878,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL; /* B20R54: imm mov [esi+0x14],0 as orig */
     tick_done:
         ;
-        if (!pPluginData->Load(m_pPluginData)) {
-            FreeLibrary(pPluginData->hModule);
-            delete (PluginData_s *)pPluginData;
-            return FALSE;
-        }
+        if (!pPluginData->Load(m_pPluginData)) /* B20R109: Load-fail goto shared cleanup, duplicated FreeLibrary/delete/return dropped (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R108 split guard/R107 inverted/R106 tick goto). Orig test al/jnz 0x46a6eb-ed, failure jmp 0x46a720 shared tail bypassing conform log. Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged/layout moves. */
+            goto cleanup_plugin;
         m_Plugins.push_back((PluginData_s *)pPluginData);
         return TRUE;
     }

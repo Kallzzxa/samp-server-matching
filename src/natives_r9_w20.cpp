@@ -1158,7 +1158,7 @@ int Func004732A0(void *amx, int *params)
             *out = bits;
             return 1;
         } else {
-            register int bits = *(int *)&veh->m_92; /* R81: m_92 bits in register temp before volatile cell reload; orig mov ecx,[esi+0x92] / mov edx,[esp+8] / mov [edx],ecx load order, direct store lets volatile cell load first */
+            register const int bits = *(int *)&veh->m_92; /* B20R109: const write-once bits, zero arm (plain register bits since R81; const out angle R108, register ang R107, non-compound R106, alias-drop R105 inert 241 vs orig 237 +4 reload; const never on zero-arm bits). Orig mov ecx,[esi+0x92]/mov edx,[esp+8]/mov [edx],ecx 0x473314, bits write-once ECX transient; immutable claimant reseeds veh ESI vs cell/out order. Confirm 237, no extra reload; refute inert 241. */ /* R81: m_92 bits in register temp before volatile cell reload; orig mov ecx,[esi+0x92] / mov edx,[esp+8] / mov [edx],ecx load order, direct store lets volatile cell load first */
             /* B20R87: named register out temp for the
                zero-arm store, declared after bits (R81
                bits temp zero arm, R82/R83 out+bits angle

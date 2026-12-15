@@ -906,7 +906,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 *isOfflineMessage = true;
                 return true;
             }
-            i++;
+            ++i; /* B20R109: prefix ++i ack-loop tail (obj 2614 vs orig 2613 +1 before +0x33e cleanup; R105 ++seq, R106-108 register/literal inert, this i never varied). Orig inc edi 0x45fafd feeds Size cmp edi,eax directly. Confirm 2613; refute inert 2614. */
         } while (i < ackRanges.Size());
     }
 

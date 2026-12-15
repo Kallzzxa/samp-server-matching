@@ -175,8 +175,8 @@ struct CPlayerPoolW61 {
            so the esi save dominates the pool branch.
            Confirm: push esi at +0x2d, size 345; refute:
            push sinks or size moves. Same checks/order. */
-        return this != 0 && id < 1000 &&
-               (slot = m_24de4[id]) != 0;
+        return this && id < 1000 && /* B20R109: implicit-truth guard chain, explicit !=0 dropped both ends (exact 345, sole diff push esi sunk below pool je; optimize-s R108, register slot R107, enum id R104, flat && R103 always !=0). Orig pool test/push esi BETWEEN test and je 0x480d9b-9e, slot test edx/je 0x480dc4-c6. Confirm push esi +0x2d size 345; refute push sinks/size moves. */
+               (slot = m_24de4[id]);
     }
 };
 
@@ -1025,7 +1025,7 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
            only tried alone in the old R21 shape, never
            with the other three orig claimants explicit.
            Body/loop unchanged. */
-        register CPlayerPoolW61 * const playerPool = g_004FC438->m_8; /* B20R99: register+const playerPool combo. Confirm obj 486 four saves; refute stays 484. */ /* B20R95: const-init playerPool, write-once edi claimant (obj 484 vs orig 486 one missing push/pop; orig edi=playerPool write-once push edi 0x48106b before Method, mov edi,[g+8] 0x481087, loop base across Send -- const tried par/pool/id/highest/actor never playerPool; const-init load point removes mutable split-decl stack-home claimant edi save shrink-wraps ahead Method. Confirm obj 486 saves +0x23/+0x42/+0x7b/+0xb8; refute 484) */ /* B20R51: assign split-declared register playerPool after Method (asm mov edi,[g+8] 0x481087) */
+        CPlayerPoolW61 * const &playerPool = g_004FC438->m_8; /* B20R109: playerPool const reference alias (obj 484 vs orig 486 missing push/pop; enum id R108, highest-guard R107, optimize-t R106, register player R105, register+const copy R99). Orig push edi 0x48106b, mov edi,[g+8] after Method 0x481087, edi loop base 0x48113f/14a. Confirm obj 486 saves +0x23/+0x42/+0x7b/+0xb8; refute 484/reloads. */ /* B20R99: register+const playerPool combo. Confirm obj 486 four saves; refute stays 484. */ /* B20R95: const-init playerPool, write-once edi claimant (obj 484 vs orig 486 one missing push/pop; orig edi=playerPool write-once push edi 0x48106b before Method, mov edi,[g+8] 0x481087, loop base across Send -- const tried par/pool/id/highest/actor never playerPool; const-init load point removes mutable split-decl stack-home claimant edi save shrink-wraps ahead Method. Confirm obj 486 saves +0x23/+0x42/+0x7b/+0xb8; refute 484) */ /* B20R51: assign split-declared register playerPool after Method (asm mov edi,[g+8] 0x481087) */
         if (!playerPool) {
             return 0;
         }

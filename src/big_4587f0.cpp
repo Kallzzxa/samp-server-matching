@@ -1936,6 +1936,7 @@ bool CRakPeer::RunUpdateCycle()
                 { /* B20R93: nested scope, see CShaBlockL above */
                 __declspec(align(8)) CShaBlockL block; /* B20R100: align(8) on the block VARIABLE declarator, never tried (R77 bs type, R80/81 sha type, R86 cipher array, R88/91/93 aggregate type, R98 sha member, R99 POD-base prefix all dead; funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited). Orig low frame every boundary 8-aligned: decrypted esp+0x70, keystream esp+0x80 (Wrap lea ecx,[esp+0x80] 0x4596a2), sha esp+0xa0 (ctor lea ecx,[esp+0xa0] call 0x462940 0x459590, EH state 5 at 0x4595a3, dtor lea ecx,[esp+0xa0] 0x45975d), cipher esp+0x158 (lea edi,[esp+0x158] 0x459699), Huffman bs esp+0x178. Type-level align claims evidently seat with the EH-type region like the bs locals; a declarator-level alignspec is a distinct VC7.1 allocation attribute on this one local and may claim the aligned seat at esp+0x70 (sha +0x30 = ebp-0x890) without changing sizeof 0x108, member offsets, EH state 5, or semantics. Confirm: 0x4b0ff7 credits, 7 bs funclets retained. Refute: inert or size/EH shift, killing declarator-align as the axis. */
                 CShaL &sha = block.sha; /* B20R108: reference alias to block.sha, all sha calls via alias (base-subobject shapes R105-R107 inert obj 4727 vs orig 4780, funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited; alias axis never tried on this block). Orig lea ecx,[esp+0xa0] at ctor 0x459590/Init/Final/GetDigest, lea ecx,[esp+0xa8] at Update, dtor lea ecx,[esp+0xa0] 0x45975d, cipher esp+0x158, Huffman bs esp+0x178. An address-taken alias claimant live across the whole scope may claim the full block extent below Huffman (base esp+0x70, sha ebp-0x890) where base/member claim forms did not; alias inlines to the same lea ecx forms, offsets/sizeof/EH state 5/semantics unchanged. Confirm 0x4b0ff7 credits, 7 bs funclets retained, obj toward 4780. Refute inert 4727 (alias canonicalised) or pointer slot materialises/cascade. */
+                volatile char (&cipher)[32] = block.cipher; /* B20R109: cipher array reference alias beside R108 sha alias, full-scope claimant (sha alias inert obj 4727 vs orig 4780, funclet 0x4b0ff7 lea ecx,[ebp-0x890] uncredited; base splits R105-R107 inert). Orig cipher esp+0x158 lea edi 0x459699, Wrap lea edx,[esp+0x15c] 0x4596aa, sha esp+0xa0, Huffman bs esp+0x178. Confirm 0x4b0ff7 credits, 7 bs funclets kept, obj toward 4780; refute inert 4727/pointer slot. */
                 sha.Init();
                 sha.Update((unsigned char *)&id.m_0, 4);
                 sha.Update((unsigned char *)&id.m_4, 2);
@@ -1951,8 +1952,8 @@ bool CRakPeer::RunUpdateCycle()
                         goto sha_done;
                 }
                 {
-                    memcpy((char *)block.cipher, data + 0x15, 32); /* B20R103: cast volatile away, orig lea edi,[esp+0x158] rep movsd */
-                    m_c3c.Wrap((int)(char *)block.cipher, (int)block.keystream);
+                    memcpy((char *)cipher, data + 0x15, 32); /* B20R103: cast volatile away, orig lea edi,[esp+0x158] rep movsd */
+                    m_c3c.Wrap((int)(char *)cipher, (int)block.keystream);
                     int j;
                     for (j = 0; j < 16; j++)
                         block.decrypted[j] = block.keystream[j] ^ data[j + 1];

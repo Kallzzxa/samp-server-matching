@@ -1618,7 +1618,7 @@ void __stdcall ProcessNetworkPacket(
     if (data[0] == 0x37 && length >= 2 && length < 0x192) {
         packet = Alloc0044FD50(length);
         memcpy(packet->m_10, data, length);
-        packet->m_c = length * 8;
+        packet->m_c = length << 3; /* B20R109: 0x37-branch m_c shift, 0x27 keeps length * 8 (obj ~2979 vs orig 2989; R104 un-shared tail/R106 aggregate m_2 failed vs cross-jump; R107/R108 shifts banned/final sites). Orig duplicates raw blocks 0x457101-15f vs 0x457172-1cc, share from 0x4571d0; asymmetric operator defeats merge. Confirm obj toward 2989 both blocks; refute inert ~2979/overshoot >2991. */
         packet->m_2.m_0 = systemAddress.m_0;
         packet->m_2.m_4 = systemAddress.m_4;
         packet->m_0 = (unsigned short)
