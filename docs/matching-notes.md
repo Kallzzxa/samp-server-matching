@@ -3596,3 +3596,39 @@ bytes 68.18%)**. Remaining: 179 (174 units + 5 funclets).
 samp-npc/announce regression check: no losses (392/1373,
 47/130 unchanged). Plateau, satuan/round; 100% all-C++
 not near, link step not done.
+
+## Batch 20 round 100 (2026-12-15)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+174-unit mismatch pool: 173 units dosed across 44 files
+(af630b7), 1 skipped -- logprintf 0x492160 (x87-tail axes
+exhausted). Packet_ClientJoin 0x49cea0 got the relay
+construction lever: bsOut as sole member of a local struct
+(CBsOutWrap46) at the same declaration point; CI obj still
+1669 vs orig 1646, struct-wrap inert on size/slot, bsOut
+adjacency + ebx role still open. RunUpdateCycle
+__declspec(align(8)) on the CShaBlockL block variable
+declarator (type/member align, ctor, dtor, member-init+dtor
+all dead before) did not credit funclet 0x4b0ff7; obj 4879
+vs orig 4780. amx_Exec register codesize, ProcessNetworkPacket
+grouped declarators first/node (obj 2979 vs orig 2989).
+CI run 49564541032 success first try: byte-match summary
+3823/4152 (same as rounds 94-99), funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin
+0x4b1cc0/1ccb/1cd6/1cf8 -- zero gains, zero losses. Three
+pool units were MISSING SYM unjudged (0x474420/0x477ed0/
+0x4a1035, top-level const param Q-mangling new this round);
+units.csv rows corrected to actual VC7.1 mangling in the
+record commit so the next CI judges them. Tried and
+rejected by CI byte-compare include: register+const /
+const-pointer claimant completions smallfuncs32/35/38/39/
+40/41/42/43/44 + natives; enum-typed lzma claimants;
+grouped declarators smallfuncs15/22/38 + lzma33; pragma
+optimize axis flips smallfuncs16/22 + natives w49/w61 +
+split19a; volatile claimant forms smallfuncs41/44.
+matched.txt unchanged: samp-server **3561/3740 (95.21%,
+bytes 557176/652768 = 85.36%)**, total **4000/5243
+(76.29%, bytes 68.18%)**. Remaining: 179 (174 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
