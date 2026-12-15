@@ -3671,3 +3671,22 @@ sweeps. matched.txt unchanged: samp-server **3561/3740
 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 102 (2026-12-16)
+
+Recovered interrupted round: 37 files of uncommitted doses
+found in working tree (coordinator stale ~4h, no commit),
+committed as-is (26a11535) and CI-verified instead of
+re-dosing. Files: big_401c90/44f110/456650/45f7f0/48c780,
+lzma33/42, natives w08/w20/w27/w39/w49/w50/w51, smallfuncs
+7/10/13/15/16/20/22/30-44, split19a. Packet_ClientJoin
+(smallfuncs46) not in this dose set. CI run 49627217559
+success first try: byte-match summary 3823/4152 (same as
+rounds 94-101) -- zero gains, zero losses. matched.txt
+unchanged: samp-server **3561/3740 (95.21%, bytes
+557176/652768 = 85.36%)**, total **4000/5243 (76.29%,
+bytes 68.18%)**. Remaining: 179 (174 units + 5 funclets:
+0x4b0ff7 + 4 Packet_ClientJoin). samp-npc/announce
+regression check: no losses (392/1373, 47/130 unchanged).
+Plateau, satuan/round; 100% all-C++ not near, link step
+not done.
