@@ -3496,3 +3496,43 @@ total **4000/5243 (76.29%, bytes 68.18%)**. Remaining:
 regression check: no losses (392/1373, 47/130
 unchanged). Plateau, satuan/round; 100% all-C++ not
 near, link step not done.
+
+## Batch 20 round 97 (2026-12-15)
+
+48 workers (6 file-partitioned coordinators x 8 partitions;
+coordinators at depth limit executed their 8 partitions
+sequentially) over the 174-unit mismatch pool: 172 units
+dosed across 44 files (f00d6b2), 2 skipped --
+Packet_ClientJoin 0x49cea0 (no new layout lever outside
+the STOP list; bsOut adjacency + ebx role still open) and
+logprintf 0x492160 GetElapsedTime (x87-tail axes
+exhausted). First CI run 49503818759 failed compile:
+smallfuncs35 const idx assigned at tail (C3892); fixed
+59375b1 via fresh const idxNext97 local. Final CI run
+49511291010 success: byte-match summary 3823/4152 (same
+as rounds 94-96), funclets 178/183, uncredited still
+0x4b0ff7 + Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8;
+MATCH + MATCH-FUNCLET address set identical to round 96
+CI log (3972 unique) -- zero gains, zero losses. Four
+pool units were MISSING SYM unjudged (0x470990/0x474420
+volatile-param RAX mangling new this round, 0x473c80/
+0x47a120 carried from round 96); units.csv rows corrected
+to actual VC7.1 mangling in the record commit so the next
+CI judges them. Tried and rejected by CI byte-compare
+include: RunUpdateCycle CShaBlockL member-init ctor
+`: sha()` combined with the round-96 explicit dtor
+(funclet 0x4b0ff7 still uncredited; ctor-only R95,
+dtor-only R96, combo R97 all dead); amx_Exec triple
+grouped declarator frm/reset_hea/reset_stk;
+ProcessNetworkPacket found = 1 literal in volatile-found
+form; GetOptimum commute add GetPrice1 + price;
+const/register/volatile claimant completions and combos
+smallfuncs32/35/38/39/40/41/42/43/44 + natives; enum-typed
+lzma claimants; pragma optimize gw/t axis flips
+smallfuncs22. matched.txt unchanged: samp-server
+**3561/3740 (95.21%, bytes 557176/652768 = 85.36%)**,
+total **4000/5243 (76.29%, bytes 68.18%)**. Remaining:
+179 (174 units + 5 funclets). samp-npc/announce
+regression check: no losses (392/1373, 47/130 unchanged).
+Plateau, satuan/round; 100% all-C++ not near, link step
+not done.
