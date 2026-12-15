@@ -2305,7 +2305,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                                *((int volatile *)&time + 1),
                                1000, 0);
         }
-relDone38:
+relDone38: ;
         } while (f.count > ++i); /* B20R104: main-loop tail operand order, count first (obj 771 vs orig 772; orig 0x453d9c mov eax,[count] / 0x453d9f inc edi / 0x453da0 cmp edi,eax / jc body -- count reload precedes the increment, ++i < f.count R102 evaluates inc first and lets VC merge a byte of tail traffic; operand flip on this tail never tried). Confirm: obj 772, count load before inc edi; refute: stays 771 or grows past 772. */
     return f.flag;
 }

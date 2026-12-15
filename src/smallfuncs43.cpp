@@ -5274,7 +5274,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R95: plain packet in all-plain
                 m_4->Method0046C6D0(
                     *(unsigned short *)buf,
                     packet->m_0, (unsigned char)buf[2], vehicle,
-                                   (char *)&buf[0x1b], (char *)&buf[0x27]))
+                                   (char *)&buf[0x1b], (char *)&buf[0x27])))
                 goto done495490;
             if (!( /* R104: script args as address-of-element, both calls (orig lea edx,[esp+0x43]/lea eax,[esp+0x3b] frame leas at 0x49561c-0x49562a and twin pair 0x495641-0x49564f; obj ~571 vs orig 566). Pointer-add form in every prior dose here; &buf[off] only tried on sibling helper args R102/R103. Element-address nodes may reseat buf-base derivation vs gm/vehicle claimants and trim +5. Confirm obj toward 566; refute inert ~571. Same pointers/values. */
                 // Batch 18 R7: casts on the second script
@@ -5283,7 +5283,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R95: plain packet in all-plain
                 gm495490->Method0046F1C0( /* B20R103: gm receiver, see assignment-in-condition above */
                     *(unsigned short *)buf,
                     packet->m_0, (unsigned char)buf[2], vehicle,
-                                   (char *)&buf[0x1b], (char *)&buf[0x27]))
+                                   (char *)&buf[0x1b], (char *)&buf[0x27])))
                 goto done495490;
             { /* R104: second script call address-of-element, see first call above */
                 /* B20R76: first arg is the id slot, not
