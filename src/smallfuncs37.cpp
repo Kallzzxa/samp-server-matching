@@ -429,7 +429,7 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
                 break;
             case 0: {
                 int maxVal = max; /* B20R92: case-0 max/amx named temps (orig edx=max slot first, cmp count,edx, eax=amx slot in arm; case-1 loads pinned widthVal/amxVal/paramsVal/fillVal/chVal R87-R91, case-0 temps untried). Pin max load before cmp, amx after branch, toward 333. Confirm that order; refute inert/sunk/growth. */
-                if (count >= maxVal) {
+                if (*(volatile int *)&count >= maxVal) { // B20R95: single-site volatile-cast count read at case 0 (orig 00403f02 edx=max slot, 00403f09 cmp dword ptr [count slot],edx / jl -- count compared directly from its frame slot, never loaded to a register first; whole-local volatile count was tried/reverted B19R11/R12, but a one-site cast here is untried, cf. align-head cast 0x4066c0 B20R90). Forces the memory-operand cmp as orig while case-1 countBefore/return reads stay plain. Semantics identical.
                     void *amxVal0 = *(void *volatile *)&amx;
                     Helper004030F0_37A(amxVal0, 10);
                 }
@@ -1182,7 +1182,8 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
     // (orig ebx=start pushed late in packed branch, edi=done;
     // R2 plain hoisted start pushed ebx at entry, amx lost ebp, +1)
     /* B20R44: result local eliminated properly, branch-local r at tail (obj 387 vs orig 386, +0x3 push ebx vs orig push ebp; R43 attempt dropped untested for compile-fail, R42 dst-direct moved 388->387). Orig result lives only in eax (call, test eax/jz count tail at 00406822, push eax/call RaiseError), ebx=start pushed late in packed branch 004067ae, ebp=amx/esi=params at entry. Function-scope result live across both calls is a callee-saved claimant seated ebx at entry. */
-    Helper0040310037B(amx, params->m_8, (int **)&src); /* B20R51: cast for volatile src member, mirroring dst cast below */
+    int srcAddr = params->m_8; /* B20R95: src address materialised before first GetAddr (orig 004066cd ecx=[esi+8] loaded before push edi / lea eax,&src / push eax,ecx,ebp; inline params->m_8 as middle call arg lets VC evaluate right-to-left, lea/push &src ahead of the m_8 load). Named temp pins the ecx load ahead of the &src lea as orig; entry register/volatile axes and later setup temps tried, this birth untried. Semantics identical. */
+    Helper0040310037B(amx, srcAddr, (int **)&src); /* B20R51: cast for volatile src member, mirroring dst cast below */
     Helper0040310037B(amx, params->m_4, (int **)&dst); // B20R2 volatile dst
     Helper004031D037B(src, &len);
     // B20R10F: len register temp for the clamps (obj 394 vs
@@ -3233,7 +3234,8 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
                 mutexHit->Unlock();
                 return;
             }
-            vecBase[i]->m_4 = tick + hitTo;
+            int expiry = tick + hitTo; /* B20R95: tick-arm expiry materialised before elem store (orig 00451adf ecx=[tick slot] / add ecx,eax, then 00451ae5 eax=[edx+edi*4] elem load, store, ecx=mutex slot reload; fused vecBase[i]->m_4 = tick+hitTo lets VC load the elem pointer first and compute tick+hitTo after. Zero-arm mutex temp B20R94 pinned that arm's asymmetry; tick-arm expiry temp untried). Semantics identical. */
+            vecBase[i]->m_4 = expiry;
             mutex->Unlock();
             return;
         }

@@ -494,8 +494,8 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 // index; every pointer[ int ] form gave
                 // SIB 11 and the compound && loaded the
                 // player after the bound branch (+3).
-                if (i16 < 1000 && (p = m_8)->m_24de4[ii] && // R84
-                    i16 != (unsigned short)idd) { // R80
+                if (i16 < 1000) if ((p = m_8)->m_24de4[ii]) // B20R95: nested-if loop-top (&& chain since R84; orig three sequential tests jnc/jz/jz to bottom, obj short the 8-byte align pad). Confirm: pad appears, obj 262; refute: identical bytes.
+                    if (i16 != (unsigned short)idd) { // R80
                   register int pl = (int)p->m_25d84[ii]; /* R86: int-typed player local (orig raw dword in eax, never null-tested, SIB 02; pointer-typed in every R74-R85 form, int form used in sibling 493e50 B19R9). Confirm: speculative load before jnc, cmp byte [edx+eax+0x155], obj toward 262. Refute: inert or SIB flips to 11. */ /* R85: register player (orig mov eax,[ecx+edi*4+0x25d84] speculative before jnc, cmp byte [edx+eax+0x155] flag SIB with player held in eax, ebp=aa/ebx=idd/edi=ii; pl plain in every R74-R84 form, register claim only on aa/idd/i16). Claiming the eax home mirrors orig single-base SIB seating and may pin the speculative load before the id bound branch. */
                   // B19R9: idu widened in its own statement
                   // after the pl load (orig cmp bx,1000 /
@@ -1030,7 +1030,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
            refute: identical first diff. */
         if (player) for (;;) { /* B20R94: loop region wraps player block (gm decl/register/const/for-init/condition/scope/return/bufp axes R72-R93 all left lea edx buf ahead of push ebp at +0x91; orig push ebp first, then lea edx,[esp+0x14], ebp load sunk past call). for(;;) head = player-block entry, existing return keeps it single-pass; shrink-wrapped ebp save dominating loop head may schedule ahead of buf lea. Confirm: push ebp at +0x91, size stays 274. Refute: identical first diff (loop wrapper optimized away) or added jump grows obj. */
             /* B20R92: plain int gm, register dropped (int gm R91 was register; orig push ebp first in player block, lea edx buf after, ebp load sunk past call, obj lea ahead of save, size 274). Plain raw-int may let shrink-wrapped ebp save schedule ahead of buf lea. Confirm push ebp +0x91 size 274; refute identical diff. Coordinator dose, worker 429. */
-            int gm = (int)m_0; /* B20R91: int-typed gm (pointer-typed register/const/for-init/self-assign/condition/scope/return/bufp axes R72-R90 all left lea edx buf ahead of push ebp at +0x91; orig ebp is a raw dword, mov ebp,[esi] sunk past the call, test ebp, mov ecx,ebp for Method0046EB60). Raw-int claimant, cast back only at the call, may change shrink-wrapped ebp save scheduling ahead of the buf lea; value/load point unchanged. Confirm: push ebp at +0x91, size stays 274; refute: identical first diff. */ /* B20R89: plain register gm, const dropped (R88 register-const gm entry-init inert, obj same size lea edx buf ahead of push ebp at +0x91 vs orig push ebp first; const gm R84/R87/R88 all left save sunk, plain register entry-init untried pairing. Mutable claimant live across call may raise shrink-wrapped save priority ahead of lea. Confirm push ebp +0x91 size 274; refute identical diff) */
+            int &gm = *(int *)&m_0; /* B20R95: gm as reference, not value claimant (R72-R94 all value forms left lea edx buf ahead of push ebp at +0x91; orig push ebp first, mov ebp,[esi] sunk past call). Confirm: push ebp at +0x91, size 274; refute: identical first diff or ebp seats &m_0. */ /* B20R91: int-typed gm (pointer-typed register/const/for-init/self-assign/condition/scope/return/bufp axes R72-R90 all left lea edx buf ahead of push ebp at +0x91; orig ebp is a raw dword, mov ebp,[esi] sunk past the call, test ebp, mov ecx,ebp for Method0046EB60). Raw-int claimant, cast back only at the call, may change shrink-wrapped ebp save scheduling ahead of the buf lea; value/load point unchanged. Confirm: push ebp at +0x91, size stays 274; refute: identical first diff. */ /* B20R89: plain register gm, const dropped (R88 register-const gm entry-init inert, obj same size lea edx buf ahead of push ebp at +0x91 vs orig push ebp first; const gm R84/R87/R88 all left save sunk, plain register entry-init untried pairing. Mutable claimant live across call may raise shrink-wrapped save priority ahead of lea. Confirm push ebp +0x91 size 274; refute identical diff) */
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
                between test ecx (m_4) and its jz, test ebp,
@@ -1621,10 +1621,7 @@ void Func00497890(register CArg00497890 *arg) /* R86: orig arg born in eax, add 
        eax,8 ahead of pair loads, seating unchanged.
        Confirm: obj 273, add eax,8 before edi/bx loads.
        Refute: add folds (270) or union gains stack home. */
-    union U00497890 { CArg00497890 *a; char *p; } u94;
-    u94.a = arg;
-    u94.p += 8;
-    CId35 pid = *(CId35 *)u94.p;
+    CId35 pid = *(CId35 *)&1[(__int64 *)arg]; /* B20R95: commutative 8-byte-slot subscript (copy/assign/memcpy/cursor/union R35-R94 folded +8 into [eax+8], obj 270 vs orig 273; orig add eax,8 before edi lo/bx hi loads). Confirm: obj 273, add before pair loads; refute: folds 270 or lo reseats. */
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(*(CId35 *)&pid);
     if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
@@ -2678,7 +2675,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        carry slot/lea per iter changes. */
     struct DivLoop0049B4C0 {
         static __forceinline unsigned int Run(
-            unsigned int *dst, unsigned int *src, int i,
+            unsigned int (&dst)[100], unsigned int (&src)[100], int i, /* B20R95: whole-loop helper array-ref params (pointer params R93 folded diff, obj 235 vs orig 243; array-ref only tried per-step R84; orig edi=dst-src diff at loop entry, quot lea anchored at tmp base). Confirm: obj 243, diff at entry after jl; refute: still folded 235. */
             unsigned int carry, unsigned int divisor)
         {
     if (i >= 0) do { // R85: guarded do-while loop form (orig jl entry test + dec esi/jns bottom); for-form IV folded edi diff in R84 array-ref step shape
@@ -3217,7 +3214,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
            blocks the it==q proof, and identical bufp
            anchoring may restore the missing byte. */
         it = s->dataFrom(bufp); // B20R72
-        char *q = s->data(); // R84: opposite mixed route (it=dataFrom, q=data); B20R59/R72 tried it=data/q=dataFrom and unified dataFrom, orig both evals anchored edi=&buf cap CSE'd in ecx, test eax/sub eax,ecx
+        register char *q = s->data(); /* B20R95: register q claimant (orig second _Myptr() eval born in ecx, cap CSE'd in ecx, sub eax,ecx, q dead before insert call; obj 201 vs orig 202 one align-pad byte short, register claimants tried s/bufp/b/ch/j R86-R92, q never). R84 mixed route unchanged. Confirm: obj 202, both pads; refute: inert 201. */
         /* R83: pos as the ternary iterator-difference form
            (orig test eax,eax/jz straight to push edx with
            eax still 0, sub eax,ecx on the nonzero arm; obj
@@ -3704,7 +3701,7 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
        the single zero in ebx. Confirm: push ebx, xor
        ebx,ebx, mov [esp+8],ebx first, push ebx pos,
        obj 140; refute: inert 144 or temp eliminated. */
-    CStr0049B860 s; // B20R91: default-arg allocator temp
+    CStr0049B860 s(CAlloc0049B860()); // B20R95: explicit allocator temp argument (orig mov [esp+8],ebx zeroes temp below s first from single xor ebx,ebx spanning s size/buf/EH state/Assign pos/return-slot size/buf; obj 144 vs orig 140 one imm-zero rematerialised; default-arg temp R91 and named al R82 tried, explicit temp untried). Confirm: push ebx/xor ebx,ebx, mov [esp+8],ebx first, push ebx pos, obj 140; refute: inert 144.
     /* R74: asm evidence: orig xor ebx,ebx once, ebx
        stored to EH state/s size/buf, push ebx as
        Assign pos, ebx to return-slot size/buf; obj
@@ -4061,8 +4058,18 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, register const char *name, /
        prefix 53 56 8b f1 8b 9e c1 00 00 00 83 fb 10
        0f 8d, obj 257; refute: prologue unchanged. */
     if (idx < 0x10) {
-    if (m_e35[idx]) {
-        Helper0049F666(m_e35[idx]);
+    /* B20R95: named old local for the free check (orig
+           mov eax,[esi+ebx*4+0xe35]/test eax,jz/push eax --
+           one load, eax temp, before ebp element/edi name
+           blocks; obj this=ebx/idx=ebp vs orig idx=ebx/
+           this=esi through R73-R93, double m_e35[idx] access
+           in every form). Named early claimant may reseat
+           idx/this. Confirm: prefix 53 56 8b f1 8b 9e c1 00
+           00 00 83 fb 10 0f 8d, obj 257; refute: prologue
+           unchanged. */
+    void *old = m_e35[idx];
+    if (old) {
+        Helper0049F666(old);
     }
     /* R79: asm evidence: orig push ebx/push esi/mov
        esi,ecx/mov ebx,[esi+0xc1] (ebx=idx, esi=this,

@@ -514,7 +514,21 @@ int Func0047EDF0(void * const amx, register int * const params) /* B20R92: const
                register mf heads the byte claim before
                bs/Write16 temp claimants. Same flag. */
             register unsigned char mf = obj->m_96;
-            if (mf & 1) {
+            /* B20R95: mf test inverted to early return,
+               bare block retained (branch-form axis;
+               R93 inverted outer playerid/slot guard,
+               R94 inner obj test -- mf test stayed
+               nested-positive in every prior form).
+               Orig mov al,[ecx+0x96] / test al,0x1 /
+               je shared-fail 0x47eefb, success falls
+               through clear/ctor/Write16/Send/return 1;
+               bs not yet constructed on fail path, so
+               early return runs no dtor. Same checks/
+               values. Confirm: 8b542408 8b0d38c44f00
+               before 6aff, size 292; refute: inert or
+               duplicated fail epilogue grows size. */
+            if (!(mf & 1)) { return 0; }
+            {
                 obj->m_96 = mf & 0xfe;
                 CBitW59 bs;
                 /* B20R46: int-wrapper temp declared after
@@ -802,8 +816,19 @@ int Func0047F7E0(register void *amx, register int *params) /* B20R93: register h
     if (*(unsigned short *)&params[1] >= 2000) {
         return 0;
     }
-    if (!GetObjectW59(objPool,
-                      *(unsigned short *)&params[1])) {
+    /* B20R95: object slot indexed directly, getter
+       dropped now that R94 explicit bound check
+       guards the index (getter restoration R15 and
+       every form since kept inlined getter as extra
+       ushort-param claimant; direct slot last tried
+       before explicit checks). Orig mov ax,[esi+4] /
+       cmp ax,0x7d0 / jae fail / movzx eax,ax /
+       mov eax,[ecx+eax*4+0xf46280] / test eax /
+       je fail. Same slot/checks/return (id <2000
+       proven above). Confirm: 8b1538c44f00 before
+       6aff, single 66 3d d0 07, size 481; refute:
+       net/objPool seat swap persists/size moves. */
+    if (!objPool->m_f46280[*(unsigned short *)&params[1]]) {
         return 0;
     }
     /* B20R85: pool loaded through the const register
@@ -1740,8 +1765,21 @@ int Func0047F9D0(void *amx, register int * const params)
                 bs.Method0044DF40((char *)&v, 8, 1);
             }
         };
-        W8Ref90::Write(bs,
-                       (unsigned char)params[2]);
+        /* B20R95: const-ref Write8 bound to named
+           byte local declared at orig al-load point,
+           after bs ctor (R90/R93 bound const-ref to
+           cast-rvalue temporary; named level locals
+           R43/R57 by-value era only -- combination
+           never tried). Orig mov al,[esi+8] reload
+           after ctor / push 1 / push 8 / lea ecx,temp
+           / push ecx / lea ecx,bs / mov [temp],al:
+           byte home below bs IS temp slot. Same byte/
+           bits/order. Confirm: 8a4608 6a01 6a08
+           8d4c240c 51 8d4c2414 88442410, size 230;
+           refute: dl/eax seating persists/frame grows. */
+        unsigned char level =
+            *(unsigned char *)&params[2];
+        W8Ref90::Write(bs, level);
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
            FC10/EDF0 siblings all direct). Asm: mov
@@ -2062,6 +2100,20 @@ valid:
        guard scope; negated return + bare block mirrors
        orig branch layout and bs scope depth. Same
        checks/store/bits/order. */
+    /* B20R95: explicit playerid bound check before
+       GetSlotState (twin EDF0 R88/F7E0 R90/F9D0 R92,
+       never FAC0: bound cmp only inside inlined
+       getter through R93). Orig cmp di,0x3e8 /
+       jae return-1 0x47fbf0 / movzx ecx,di /
+       ebp=[eax+ecx*4+0x24de4] / test ebp / je
+       return-1. Getter re-check CSEs away
+       (playerid proven <1000), same checks/return.
+       Confirm: single 66 81 ff e8 03 before slot
+       load, size 333; refute: duplicate cmp di or
+       size stays 335. */
+    if (playerid >= 1000) {
+        return 1;
+    }
     if (!pool->GetSlotState(playerid)) { /* B20R35: retained pool eax, see above */
         return 1;
     }

@@ -211,20 +211,19 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         EU424(p, 0x54) = 0;
         if (numHashBytes == 2) {
             hashSizeSum = 0xffff;
-        } else {
-            unsigned int v = dictSize - 1;
-            v |= v >> 1;
-            v |= v >> 2;
-            v |= v >> 4;
-            v |= (v | 0x1fffe00) >> 8;
-            v >>= 1;
-            if (v > 0x1000000) {
+        } else { // B20R95: upstream form, hashSizeSum mutated directly, no v local (orig ecx/eax chain 0x48ab6f-0x48aba9 one value ending eax=hashSizeSum; separate v extra claimant may be fifth callee-saved seat obj 376 vs orig 374 push-ebp-first; direct mutation LZMA SDK form untried, R89 in-place only later sum. Confirm size toward 374 prefix order; refute inert/seat shift)
+            hashSizeSum = dictSize - 1;
+            hashSizeSum |= hashSizeSum >> 1;
+            hashSizeSum |= hashSizeSum >> 2;
+            hashSizeSum |= hashSizeSum >> 4;
+            hashSizeSum |= (hashSizeSum | 0x1fffe00) >> 8;
+            hashSizeSum >>= 1;
+            if (hashSizeSum > 0x1000000) {
                 if (numHashBytes == 3)
-                    v = 0xffffff;
+                    hashSizeSum = 0xffffff;
                 else
-                    v >>= 1;
+                    hashSizeSum >>= 1;
             }
-            hashSizeSum = v;
         }
         EU424(p, 0x2c) = hashSizeSum;
         hashSizeSum++;
@@ -734,7 +733,9 @@ __declspec(noinline) unsigned int *Func0048AEB0(
         unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
-        if (delta >= cyclicBufferSize)
+        unsigned int size = // B20R95: one volatile slot reload cyclicBufferSize per iteration into plain local (last plain param read twice source, loaded once orig mov eax,[size slot] 0x48af13 cmp edx,eax + and esi,eax; plain can claim callee-saved delete head reload, volatile param B18R7 old skeleton forces two loads; local-copy mirrors R92 cyclic reload untried for size. Confirm single head load size toward orig; refute duplicate load/frame)
+            *(volatile unsigned int *)&cyclicBufferSize;
+        if (delta >= size)
             break;
         // Batch 17 R5: faithful LzFind form -- unsigned
         // cyclicPos, wrap test against cyclicBufferSize
@@ -755,8 +756,8 @@ __declspec(noinline) unsigned int *Func0048AEB0(
            can seat the mask/difference in the wrong
            register and reschedule the son reload). */
         unsigned int cyclic = *(volatile unsigned int *)&cyclicBufferPos; /* B20R92: one volatile slot reload of cyclicBufferPos per iteration into a plain local (orig mov edi,[cyclicBufferPos slot] at loop head 0x48af0b, edi reused for cmp edi,edx at 0x48af20 and add esi,edi at 0x48af2c, edi then overwritten by cur/distances traffic; entry load mov edi,[slot] 0x48aec3 for the ptr0 lea stays the plain param read). cyclicBufferPos and cyclicBufferSize are the only plain params left after R87-R91 volatile matchMinLen/newMatchPos/oldMatchPos/len-spills/pos; plain cyclicBufferPos read every iteration can claim a callee-saved seat across the loop and delete the head reload. Volatile on the parameter itself would force two slot loads per iteration since the expression reads it for both the compare and the add, where orig loads once -- the local copy is the orig shape. Volatile cyclicBufferPos last judged Batch 18 R8 on the old skeleton; twin 0x48b030 dosed it at its R91. Confirm: single mov edi,[cyclicBufferPos slot] at the loop head feeding cmp/add, size toward orig 373; refute: inert (already slot-reloaded once under pressure) or address-taken param grows the frame/pins a home and overshoots. */
-        cyclicPos = (cyclic < delta ?
-                     cyclicBufferSize : 0) - delta +
+        cyclicPos = (cyclic < delta ? // B20R95: size local, see above
+                     size : 0) - delta +
                     cyclic;
         pair = son + (cyclicPos << 1);
         pb = cur - delta;
@@ -1293,15 +1294,17 @@ __declspec(noinline) void Func0048B030(
         const unsigned char *pb;
         unsigned int len;
         cutValue--;
-        if (delta >= cyclicBufferSize)
+        unsigned int size = cyclicBufferSize; // B20R95: one volatile slot reload each size/cyclicBufferPos per iteration into plain locals (orig size once loop head mov edi,[size slot] 0x48b075 cmp eax,edi+and edx,edi, cyclicBufferPos ecx entry/tail cmp ecx,eax/add edx,ecx; volatile params R90/R91 read twice source forcing duplicate loads orig lacks; single-reload locals twin 0x48aeb0 R92 untried here. Confirm single loads; refute duplicate/frame)
+        unsigned int cyclic = cyclicBufferPos;
+        if (delta >= size)
             break;
         /* B20R40: pair index in asm order (asm cmp ecx,eax cyclic<delta, sbb edx,edx/and edx,size, sub edx,eax delta, add edx,ecx cyclic, mov ecx,son, lea edi,[ecx+edx*8] -- ternary term first, then -delta +cyclic, byte scale 8; source cyclic-delta+ternary <<1 computes in opposite order). */
         /* B20R44: pair via pair-struct index (asm mov
            ecx,[esp+0x30] son, lea edi,[ecx+edx*8] pair --
            son base, computed index scaled by pair size). */
-        pair = &((Pair424 *)son)[(cyclicBufferPos < delta ?
-                cyclicBufferSize : 0) - delta +
-                cyclicBufferPos].a;
+        pair = &((Pair424 *)son)[(cyclic < delta ? // B20R95: size/cyclic locals, see above
+                size : 0) - delta +
+                cyclic].a;
         /* B20R93: cur copy for pb + first byte only
            (orig mov edx,[cur slot] 0x48b092 once,
            mov ecx,edx / sub ecx,eax pb, then cmp
@@ -1802,7 +1805,7 @@ unsigned int Func0048B210(CMf424 *p, register unsigned int *distances) /* B20R89
             unsigned int *bSon = p->m_28;
             unsigned char *bCur = p->m_0;
             unsigned int bPos = p->m_4;
-            Func0048B030(lenLimitReg, matchPos, bPos, bCur, bSon, /* B20R88: push ecx last */
+            Func0048B030(lenLimitReg, *(volatile unsigned int *)&matchPos, bPos, bCur, bSon, /* B20R95: volatile matchPos read first call too (orig reloads matchPos slot both calls mov edx,[matchPos slot] 0x48b2fb push edx here, 0x48b359 second; only second volatile R86 half-dose; plain here can push-mem/reuse register missing mov+push toward orig 396. Confirm mov+push; refute push-mem/inert) */ /* B20R88: push ecx last */
                          bCyc, bCycSize, bCut);
             /* B20R41: first advance tail in plain field-increment MovePos form (obj 376 vs orig 396, -20 = one tail cross-jumped; asm tail1 ebx=m_14/edi=m_0/edx=m_4/ecx=m_8 loads, inc ebx/edi/edx, stores m_14/m_0/m_4, mov eax,edx cmp eax,ecx, literal mov eax,2 return -- while tail2 ebp=m_14/ebx=m_0 with edi=result live. Spelled-locals tail1 + differentiated tail2 (decl/store reversal, volatile, fused, register, reference, diff-zero R20-R30) canonicalise identical and merge; field increments here were only ever paired with a plain tail2 (B17), never with the current differentiated tail2, so this suffix shape cannot cross-jump into it and both tails emit). */
             /* B20R47: spelled tail1 locals in asm load
@@ -2172,8 +2175,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        overshoot past 446. Same values/order. */
     if (delta2 != *(volatile unsigned int *)&delta3 &&
         delta3 < p->m_18 &&
-        cur[-(int)delta3] ==
-            (*(unsigned char *volatile *)&cur)[0]) { /* R86: volatile cur read RHS compare, reload slot 0x48b47b before cmp 0x48b481 */
+        *(cur - delta3) ==
+            (*(unsigned char *volatile *)&cur)[0]) { /* B20R95: pointer-deref delta3 compare, twin 0x48b560 R93 form (orig sub ebx,ecx 0x48b477 clobbers ebx=cur cur-delta3, mov cl,[ebx], mov ebx,[esp+0x24] cur reload before cmp cl,[ebx] 0x48b481, unlike delta2 mov ecx,ebx/sub ecx,edx preserving cur; negative-index can preserve cur ebx scratch address deleting clobber/reload. Confirm sub into cur reg + slot reload size toward orig 446; refute inert/frame grows) */
         /* R82: volatile delta3 read at the dist store
            (orig second slot reload mov edx,[esp+0x10]
            at 0x48b483 feeding lea ecx,[edx-1]/store,
@@ -2455,13 +2458,14 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
        plain-cur/field-copy/sunk-lenLimitReg
        skeleton untried). */
     unsigned int mask = p->m_2c;
-    hash3Value = hashValue & 0xffff;
+    hash3Value = hashValue; /* B20R95: hash3 split, mask deferred between delta2/delta3, twin 0x48b3a0 R93 (orig mov ebx,eax unmasked 0x48b5bc after and ecx,edx, and ebx,0xffff 0x48b5ca after sub delta2 before delta3; early &0xffff lets VC drop ebx home across crc finalisation. R46 split confounded pre-register-pos/p, pre-const-hash, pre-guarded-loop frame 0x14; clean split current skeleton untried. Confirm ebx unmasked to delta2 size toward 425 frame 0x10; refute frame grows/inert) */
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= mask;
     register unsigned int *dist; /* B20R87: register dist local, twin 0x48b3a0 R85 form (orig mov ebp,[esp+0x28] distances between hash stores at 0x48b5ef, ebp kept for both dist stores, lea ecx,[ebp+edi*4] at 0x48b6ab and sub edi,ebp at 0x48b6d4; register distances parameter R40 inert and copy load position R44 dosed, register hint on the dist local itself untried here) */
     {
         unsigned int *const hash = p->m_24; /* B20R89: const-pointer hash local (plain hash prior, R88 volatile cur read, R87 register dist; orig hash base invariant across delta loads/stores; write-once claimant may reseat hash base and restore reload order toward orig 425. Confirm size toward 425; refute inert) */
         delta2 = pos - hash[hash2Value];
+        hash3Value &= 0xffff; /* B20R95: and ebx,0xffff at 0x48b5ca, between delta2/delta3 subs */
         delta3 = pos - hash[0x400 + hash3Value];
         *(volatile unsigned int *)&delta3 = delta3; /* R80 delta3 spill */
         matchPos = hash[0x10400 + hashValue];

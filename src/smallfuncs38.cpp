@@ -1620,7 +1620,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        of the pushes -- a len temp born first claims the
        eax load slot and leaves data to edi; register
        decl shuffles B20R43-R52 all inert at +0x24) */
-    register int lenCopy = len; /* B20R87: register lenCopy (plain since B20R54; hints only idx/onStack/buf/fn/data-param B20R43-R86, data splits ebx +0x24). Orig MOV EAX,[len] before PUSH EBX/ESI/EDI, MOV EDI,[data], PUSH 0/PUSH EAX/MOV ESI,ECX/PUSH EDI ctor, CMP byte [EDI],0x28, fn MOV EDI,EAX, idx bl, this esi. Register lenCopy claiming ebx in overlap blocks data sharing ebx with idx, leaving edi data/fn. Minimal non-EH no decl-order/frame/scope. Confirm mov edi,[data]; refute data ebx. */
+    register int lenCopy; /* B20R95: lenCopy assigned just before bs ctor, not init-at-decl (orig mov eax,[len] before push ebx/esi/edi, then mov edi,[data]; init-at-decl in every dose since B20R54 seats data ebx at +0x24) */ /* B20R87: register lenCopy (plain since B20R54; hints only idx/onStack/buf/fn/data-param B20R43-R86, data splits ebx +0x24). Orig MOV EAX,[len] before PUSH EBX/ESI/EDI, MOV EDI,[data], PUSH 0/PUSH EAX/MOV ESI,ECX/PUSH EDI ctor, CMP byte [EDI],0x28, fn MOV EDI,EAX, idx bl, this esi. Register lenCopy claiming ebx in overlap blocks data sharing ebx with idx, leaving edi data/fn. Minimal non-EH no decl-order/frame/scope. Confirm mov edi,[data]; refute data ebx. */
     /* B20R72: fn is the same variable as data, declared
        after lenCopy (orig mov edi,[data] after the
        pushes, cmp byte [edi],0x28, later mov edi,eax
@@ -1692,6 +1692,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        whose data subrange split into ebx before idx
        was born. Confirm: +0x24 mov edi,[data];
        refute: data stays ebx or a slot store appears. */
+    lenCopy = len; /* B20R95 */
     CBit38 bs(data, lenCopy, 0);
     rpc.m_8.m_0 = id.m_0; /* R84: split id copy in orig store order, minimal non-EH store-order axis (R83 was plain buf). Orig stores id dword [ebp+0x4c] first, then rpc.m_e=this [ebp+0x52], then id word [ebp+0x50], interleaved with IgnoreBits(8) push/lea; whole-struct rpc.m_8=id lets VC emit dword+word together before m_e. Member-wise stores mirror orig sequence. Semantics identical. Confirm: dword store, m_e store, word store order; refute: inert/coalesced. */
     rpc.m_e = self;
@@ -1968,7 +1969,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         if (!n)
             return 0;
         do {
-            if (m_33c[f.idx].m_0 &&
+            if (*(volatile unsigned char *)&m_33c[f.idx].m_0 && /* B20R95: scan m_0 test through volatile view (orig 453c88 mov cl,[eax+edi]/test cl,cl load+test pair; plain byte test can fold to cmp byte [eax+edi],0, one byte short at obj 771 vs orig 772; scan count/end claimed R92/R93, the m_0 test itself never claimed) */
                 m_33c[f.idx].m_1.NotEqual(&id) &&
                 m_33c[f.idx].m_1.NotEqual(&g_004CAC3C)) {
                 /* B20R93: scan count claimed in a register
@@ -2442,8 +2443,10 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
        locals, same slots. Confirm: edi load after jbe;
        refute: load order unchanged or edi spills). */
     register unsigned int bitsCopy;
-    for (f.i = 0, bitsCopy = (unsigned int)bits;
-         f.i < f.count; f.i++) {
+    f.i = 0; /* B20R95: main loop as guarded do-while (orig count load/test/jbe at entry, bits load mov edi,[bits] on the entry edge only, bottom mov ebx,[i]/mov eax,[count]/inc ebx/cmp ebx,eax/store/jc back to Reset; the for-loop form lets VC merge the i slot traffic, obj ~705 vs orig 731) */
+    if (f.i < f.count) {
+        bitsCopy = (unsigned int)bits;
+        do {
         bs.Reset();
         /* B20R30: flag param re-read through a volatile
            view each iteration (obj 698 vs orig 731, -33;
@@ -2559,6 +2562,8 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             V12(&bs, pr, rl, ch,
                 m_33c[ridx].m_1, 0);
         }
+        f.i++; /* B20R95: bottom increment, see loop head */
+        } while (f.i < f.count);
     }
     return 1;
 }
@@ -2836,8 +2841,8 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        inc al/mov bl,al; refute: stays 569 inc eax or
        grows with movzx/and). */
     /* B20R92: len via f.c scratch byte (569 vs 570 inc eax vs inc al; every len form R46-R91 kept inc eax, f.c itself never len storage). Byte store strlen+1 makes only al observable, may narrow inc al, forward bl, slot dead at f.c=0xc. Same decl position, no frame/EH change. Confirm 570 inc al/mov bl,al; refute 569/growth. */
-    f.c = (unsigned char)(strlen(f.name) + 1);
-    register unsigned char len = f.c;
+    register unsigned char len = /* B20R95: len from strlen on the array element directly, no f.c intermediate (orig name addr in eax, lea ecx,[eax+1] strlen loop, sub eax,ecx/inc al/mov bl,al; every len form through f.name/f.c/member/local B20R46-R92 kept inc eax, obj 569 vs orig 570) */
+        (unsigned char)(strlen(g_004E4838[(unsigned char)idx]) + 1);
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len;
@@ -3219,8 +3224,22 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
            and bits in edi, pushed edi then ebx in the
            shared tail -- bsbits-first seats them
            swapped and lets the arms merge short). */
-        register char *bsdata = bs.m_c;
-        register int bsbits = bs.m_0;
+        /* B20R95: plain bsdata/bsbits, register dropped
+           (orig Equal call, test al, then mov ebx,[bs.m_c] /
+           mov edi,[bs.m_0] held across each arm's GetTime
+           into the shared arg tail, push edi/push ebx;
+           register claimants date from B20R14/R33, before
+           plain v R75, named-now-in-else R79 and the
+           fake-vtable eq arm R87/R88, and are the last
+           register claims in the function -- every claimant
+           drop since R89 was either kept or inert, never a
+           regression, and plain named fields in this exact
+           context are untried. VC can seat ebx/edi itself
+           from the load order. Confirm: obj 367, ebx/edi
+           loads after the Equal test, two GetTime sites,
+           shared tail; refute: inert or arms merge). */
+        char *bsdata = bs.m_c;
+        int bsbits = bs.m_0;
         if (eq) {
             /* B20R53: named now local in eq arm only
                (orig duplicates GetTime per arm: 4562d5
@@ -3989,7 +4008,28 @@ drain:
                    Confirm: obj 362, two Head sites, second
                    before Push lea; refute: still 350 merged,
                    or lea ecx,[esi+0xdd0] overshoot. */
-                drainNode = m_dd0.Head();
+                /* B20R95: second Head into a distinct next
+                   range, copied to drainNode before Push
+                   (orig two Head sites: initial mov ecx,ebx/
+                   call Head/test edi/jz skip, body p=*node,
+                   Next, second Head 457d02 scheduled before
+                   lea/push &p, mov edi,eax, Push, test edi/
+                   jnz body, orig 362 vs merged obj 350 = one
+                   Head site. Distinct next was only tried as
+                   for(;;)+break-after-Push B20R50, which
+                   overshot +30 duplicating the body, and as
+                   goto with next assigned after Push B20R54,
+                   which merged; a distinct next range with
+                   the copy before Push and the do-while test
+                   still on drainNode is the untried
+                   combination -- un-rotating to one Head site
+                   would have to coalesce next/drainNode
+                   across the Push call. Body-local, no
+                   frame/EH change. Confirm: obj 362, two
+                   Head sites, second before Push lea;
+                   refute: still 350 merged, or overshoot). */
+                void *next = m_dd0.Head();
+                drainNode = next;
                 /* B20R88: Push via member m_de8 (orig lea
                    ebp,[esi+0xde8]/lea ebx,[esi+0xdd0] once,
                    second Head 457d02 before lea/push &p
@@ -4284,7 +4324,25 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
     // number local + memcpy was -1).
     for (int i = 0; i < 0x14; i += 4)
         *(unsigned int *)((char *)random + i) = Helper0045AF90();
-    memset(&r, 0, sizeof(r));
+    /* B20R95: r zeroed by eight explicit scalar stores
+       instead of the memset intrinsic (orig 4585a1 xor
+       eax,eax then r zero stores interleaved one-by-one
+       with the random loads/stores and the keyObj Clear
+       zeroing through 4586a4, obj 1023 vs orig 1024 with
+       the 7-byte lea esp,[esp] pad at 4586f9 short before
+       the XOR loop head. The r memset shape dates from
+       B19R6 and was never reshaped -- B20R24 reshaped only
+       the r payload memcpy, B20R25 only the keyObj tail
+       memset, R85 only Clear/memcpy order. Individual
+       scalar stores are separate scheduling nodes VC can
+       interleave with the random/keyObj traffic as orig,
+       where the intrinsic node may block as one block and
+       cost the pad byte. Same 32 bytes zeroed, upper
+       limbs stay zero under the 20-byte memcpy.
+       Body-local, no frame/EH/local change. Confirm:
+       obj 1024 with 7-byte pad; refute: inert 1023). */
+    r.m[0] = 0; r.m[1] = 0; r.m[2] = 0; r.m[3] = 0;
+    r.m[4] = 0; r.m[5] = 0; r.m[6] = 0; r.m[7] = 0;
     /* B20R24: r payload filled by one 20-byte memcpy
        from random (obj 1020 vs orig 1024, -4; guard
        layouts, declaration placement, j-loop shape and

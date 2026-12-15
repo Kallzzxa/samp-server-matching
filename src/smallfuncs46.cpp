@@ -3017,7 +3017,16 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                     if (lenCopy >= passEnd + 2) {
                         register unsigned short cmdLen = /* B20R73: see passLen */
                             *(unsigned short *)dataCopy;
-                        dataCopy += 2;
+                        /* B20R95: no dataCopy advance past cmdLen:
+                           orig never adds 2 to ebx here -- cmdLen
+                           movzx ebp,word [ebx] (0x49eb44), then the
+                           memcpy source is lea esi,[ebx+2]
+                           (0x49eb68), unlike the pass arm where
+                           ebx+=2 (0x49eab1) and ebx+=passLen are
+                           real advances. data is dead after this
+                           memcpy (cleanup only zeroes globals), so
+                           the +2 belongs in the memcpy source
+                           expression, not in the ebx home. */
                         if (lenCopy >= passEnd + 2 + cmdLen) {
                             /* B20R82: cmd aliases the dead len
                                parameter slot: orig stores the
@@ -3035,7 +3044,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                             char *&cmd = *(char **)&len;
                             cmd = (char *)
                                 Helper0049F654_46(cmdLen + 1);
-                            memcpy(cmd, dataCopy, cmdLen);
+                            memcpy(cmd, dataCopy + 2, cmdLen); /* B20R95: +2 in source expr, see above */
                             cmd[cmdLen] = 0;
                             if (g_004FC43C_46) {
                                 g_0051C1A0_46 = 1;

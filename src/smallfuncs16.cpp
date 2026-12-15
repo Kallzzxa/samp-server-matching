@@ -1450,7 +1450,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
        eax/ecx). Short-lived register claimant born
        first, before node/dest2/remaining. */
     /* B20R53: plain cachedLo, register hint dropped (orig mov ecx,[edx+0x18] short-lived cmp ecx,ebp operand, eax=dest next; CI +0x6 obj 42 vs orig 4a = register claimant seats cachedLo in eax, dest in ecx). Plain local in current plain-dest2/volatile-dest-read combo asks ecx for the cmp temp and eax for dest. */
-    int cachedLo = *(volatile int *)&pp->m_18;
+    const int cachedLo = *(volatile int *)&pp->m_18; /* B20R95: const write-once cachedLo (obj 233 vs orig 228 through R93; register cachedLo B20R47 seated it in eax, plain B20R53 restored, volatile read kept, but const never dosed on this local). Orig mov ecx,[edx+0x18] / mov eax,dest / cmp ecx,ebp: cachedLo is a single-assignment short-lived cmp operand in ecx while dest takes eax. Const claimant flag may pin that ecx seat/entry order without a register hint. Same volatile read, value and compares. Confirm: size toward 228, ecx=cachedLo/eax=dest; refute: inert or seats swap again. */
     /* B20R37: plain remaining, register hint dropped.
        Orig prologue: mov ecx,[edx+0x18] cachedLo,
        mov eax,[esp+0xc] dest, push ebx/ebp,

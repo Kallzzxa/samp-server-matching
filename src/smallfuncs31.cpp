@@ -925,7 +925,7 @@ struct CElem0045D840 {
 };
 
 struct CQueue0045D840 {
-    void **m_0;
+    void *volatile *m_0; /* B20R95: volatile queue base (orig 251: base reloaded mov eax,[q.m_0] in both cap-1 arms and mov ecx,[q.m_0] in head-1 arm, never cached across arms/iterations; volatile head m_4 R41 and volatile wrap element load R85 tried, base field never). Volatile base forces the per-arm reload and blocks cross-jumping the duplicated cap-1 loads. Confirm: duplicated base+element loads in wrap/head==0 arms, size toward 251; refute: inert or size moves. Layout/mangling unchanged, semantics identical. */
     /* B20R41: volatile head field (obj 246 vs orig
        251, R40 register pp first claimant inert).
        Orig treats q.m_4 as memory-resident every
@@ -2365,7 +2365,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        Int width + separate local is the untried cell
        between R54 i-reuse (250) and R55 byte pad (248).
        Semantics identical. */
-    int pad = (unsigned char)(d[1] & 0xf); /* R83: byte-width and via cast, int pad residence kept (uchar pad local R55 regressed, plain int pad R56+; orig MOV AL,[EBX+1]/AND AL,0xf/MOVZX ESI,AL) */
+    register int pad = (unsigned char)(d[1] & 0xf); /* B20R95: register pad (orig 254: esi=i then mov al,[ebx+1]/and al,0xf/movzx esi,al, pad live in esi across ctx call into lea ecx,[eax+esi+1] and lea [esi+edi+2]; plain int pad since R56, register dosed on self/d/o/n but never pad). Register hint pins pad as the esi successor claimant. Confirm: movzx esi,al seat kept, size toward 254; refute: inert or pad spills. Semantics identical. */ /* R83: byte-width and via cast, int pad residence kept (uchar pad local R55 regressed, plain int pad R56+; orig MOV AL,[EBX+1]/AND AL,0xf/MOVZX ESI,AL) */
     len -= pad;
     /* B20R87: late-born register out alias (R86 late
        register dst kept; out still dereferenced from

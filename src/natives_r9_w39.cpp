@@ -567,7 +567,7 @@ int Func00476F10(void *amx, int *params)
                    through sub test; refute: same diff
                    (hint inert in helper layout) or
                    size moves. */
-                register CPlayerW39 *player =
+                register CPlayerW39 * const player = /* B20R95: const register player, write-once ecx-chain link (orig one ecx chain g->pool->player->sub mov ecx,[g] 0x476f10, player load 0x476f54, sub 0x476f5e, params edx; obj rotates g edx; register player R90 never const, const only id R92/e R94 -- immutable register claimant claims ecx chain middle link g loads ecx params edx. Confirm 176 mov ecx,[g] prefix; refute inert/size moves) */
                     g_004FC438->m_8->GetPlayer(params[1]);
                 /* B20R76: a-d moved up inside if(g),
                    before the id load (see there). */

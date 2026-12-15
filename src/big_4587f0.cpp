@@ -543,6 +543,8 @@ __declspec(align(8)) struct CShaBlockL {
     char keystream[32];
     CShaL sha;
     char cipher[32];
+    /* B20R95: explicit empty ctor -- aggregate becomes ctor-bearing EH object instead of POD aggregate with EH member (member order/align(8) unchanged, R88-R93 all implicit-ctor forms, funclet 0x4b0ff7 lea ecx,[ebp-0x890] still uncredited); EH claim seat may shift block base to esp+0x70, sha at +0x30 = ebp-0x890. Confirm: 0x4b0ff7 credits, bs funclets kept; refute: inert or EH state/size shift. */
+    CShaBlockL() {}
 };
 
 // ---- RSA key object (RakPeer + 0xc3c) ----

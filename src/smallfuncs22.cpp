@@ -1499,7 +1499,7 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
 /* R84: Pentium Pro scheduling for this Wrap only (orig loads z/x/y into ECX/EDX/EAX in that order, z pair, push 0/mov ecx,esi, x/y dest-grouped, m_3022/m_2cf9, call 484290; obj exact 166 but load/push scheduling still rotated through decl-order/volatile/comma/barrier/call-resequence R83 forms). Optimize x is the untried scheduling-model axis; restored after Wrap below. */
 /* B20R89: size-favour scheduling replaces optimize-x for this Wrap only (orig loads z/x/y into ECX/EDX/EAX in that order at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, x/y dest-grouped; obj exact 166 but load/push scheduling still rotated through barrier-free R87 and dest-grouped R88 on the optimize-x R84 base). Optimize s is the untried cost-model axis here (/O2 default is t; x was inert); restored after Wrap below. Confirm: 166 with orig load order/colors and push between pairs; refute: rotation persists. */
 /* B20R90: assume-no-aliasing added for this Wrap only (orig loads z/x/y into ECX/EDX/EAX in that order at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, x/y dest-grouped; obj exact 166 but load/push scheduling still rotated on the barrier-free R87, dest-grouped R88 and optimize-s B20R89 base, optimize-x R84 inert). Aliasing model never changed for this unit: no-alias frees the m_2ff3 loads and m_84/m_2cfd stores from assumed aliasing with each other and the dummy call between the pairs, so loads should seat z/x/y in ecx/edx/eax with push 0 between pairs. Restored by existing optimize("",on) after Wrap. Confirm: 166 with orig load order/colors and push between pairs; refute: rotation persists or size changes. */
-#pragma optimize("s", on)
+#pragma optimize("t", on) /* B20R95 0x00487730: speed t replaces size s Wrap (orig loads z/x/y ECX/EDX/EAX, z pair, push0/mov ecx,esi between pairs, dest-grouped x/y; obj exact 166 scheduling rotated, s since B20R89 never removed after a B20R90/w B20R91/comma B20R93/g B20R94 layered, t never scoped though orig /O2 speed. Confirm 166 orig load order/colors push between pairs; refute rotation/size change) */
 #pragma optimize("a", on)
 /* B20R91 0x00487730: assume-no-aliasing-across-calls added for this Wrap only (orig loads z/x/y into ECX/EDX/EAX at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, x/y dest-grouped after, call 484290 only after m_3022/m_2cf9; obj exact 166 but load/push scheduling still rotated on optimize-s B20R89 plus no-alias B20R90, optimize-x R84 inert). The across-call aliasing model is untried here: x/y values loaded before the sequenced dummy call and stored after it are freed from assumed clobbering by that call, so their loads should seat x=edx/y=eax beside z=ecx with push 0 between pairs instead of rotating around the call node. Restored by existing optimize("",on) after Wrap. Confirm: 166 with orig load order/colors and push between pairs; refute: rotation persists or size changes. */
 #pragma optimize("w", on)
@@ -2384,9 +2384,13 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
        push before mov ecx,this seats, id push after the
        register claimants. Dummy=id/uid, unused inline. */
     /* B20R94 0x00483aa0: fastcall helper stack args swapped (pid,id) both sites (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx and movzx eax,pid/push eax/mov ecx,ebx/push edi; obj pushes id/uid ahead mov ecx,this exact 224). (id,pid) order since B20R87 never swapped on fastcall this+dummy form; right-to-left (pid,id) creates id claimant before pid load, pid load/push may seat ahead mov ecx,this, inlined body keeps real layout. Confirm 224 push/mov/push; refute unchanged. */
+    /* B20R95 0x00483aa0: fastcall dummy struct-by-value temp both notify sites (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx and movzx eax,pid/push eax/mov ecx,ebx/push edi; obj pushes id/uid ahead mov ecx,this exact 224; dummy value/order B20R92/B20R94 type never). User-defined temporary node edx claimant sequenced between this and pid/id stack args should reseat mov ecx,this between pushes; call sites unchanged 0 converts, dummy dead inline. Confirm 224 push/mov/push both; refute order unchanged/temp materialises frame) */
+    struct Dummy00483AA0 {
+        Dummy00483AA0(int) {}
+    };
     struct Notify1_00483AA0 {
         static __forceinline void __fastcall Call(
-            CPool00483AA0 *pool, int dummy,
+            CPool00483AA0 *pool, Dummy00483AA0 dummy,
             unsigned short pid, int id)
         {
             pool->Method00467860U(id, pid);
@@ -2394,7 +2398,7 @@ void CUnk00483AA0::Wrap(register int id, unsigned char flag)
     };
     struct Notify2_00483AA0 {
         static __forceinline int __fastcall Call(
-            CSub00483AA0A *sub, int dummy,
+            CSub00483AA0A *sub, Dummy00483AA0 dummy,
             unsigned short pid, unsigned short id)
         {
             return sub->Method0046ECA0U(id, pid);
@@ -4647,6 +4651,7 @@ CUnk00487E90::AddAt00487E90(
    the 1024 test; refute: inert at 209 or tail loads
    reschedule. */
 #pragma optimize("w", on)
+#pragma optimize("g", on) /* B20R95 0x00487e90: global g added Wrap scope (orig push ebx,esi only, push ebp,edi +0x36 past scan/1024 return, movzx ebp,si after calloc; obj 209 vs 208 ebp +0x1; g AddAt helper only B20R92, helper t B20R94, Wrap x/s/a/w never g). Global allocation scan body id=esi born + inlined helper claimants should sole entry callee-saved home shrink-wrap ebp/edi past -1 return. Restored existing optimize("",on). Confirm 208 ebp/edi after 1024 test; refute inert 209) */
 unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
                                   int c, int d,
                                   int e, unsigned short f,

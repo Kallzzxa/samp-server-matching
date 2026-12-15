@@ -1975,14 +1975,15 @@ __declspec(noinline) int Func0047D7A0(void *amx, /* B20R89: noinline on the nati
        (orig push ebx/push esi/lea ecx,[esp+0xc]/call ctor)
        while the actual esi load still sinks to the first p->
        use after the pool je. Confirm +0x1c = 56 8d 4c 24. */
-    { /* R82W43: explicit inner EH scope around bs/pool/p/guard/return
-       (all claimant doses B19R3-B20R79 shrink-wrapped push esi past
-       lea ecx,bs at +0x1c, size exact 250; orig push ebx/push esi/
-       lea ecx,[esp+0xc]/ctor, mov esi,[esp+0x134] only after pool
-       je). Scope nesting is the untried axis: bs dtor scope becomes
-       this block and the return moves inside it, changing the EH
-       scope tree seen by shrink-wrapping while decl order/loads/
-       semantics stay identical. Confirm +0x1c = 56 8d 4c 24. */
+    /* B20R95 0x0047d7a0: R82 inner EH scope removed on the current
+       base (scope added pre-R93 inverted-guard+goto CFG and pre
+       optimize axwtg R88-R94; obj 250 exact, only +0x1c..1f push esi
+       shrink-wrapped past lea ecx,bs vs orig push ebx/push esi/lea
+       ecx,[esp+0xc]/call ctor, mov esi,[esp+0x134] only after pool
+       jz). Bs dtor scope becomes the whole function again, changing
+       the EH scope tree seen by shrink-wrapping on this CFG/optimize
+       base; decl order, loads, semantics identical. Confirm +0x1c =
+       56 8d 4c 24 size 250; refute diff stays +0x1c..1f. */
     CBit0047D7A0 bs; /* B20R77: bs declared before the p claimant (register const p before bs since B20R56, through register-const pool B20R75 + flat guard B20R76: push esi still shrink-wrapped past lea ecx,bs at +0x1c, size exact; bs-first was only tried B20R47 in the claimant-zoo p-reference shape). Orig emission is push ebx/push esi/lea ecx,[esp+0xc]/call bs ctor, pool=ebx after the ctor, mov esi,[esp+0x134] only after the pool je. Declaring bs first mirrors that emission order, with the register p claimant born after bs, which may claim the esi save in the prologue while the params load still sinks past the pool test. Semantics identical. Confirm: +0x1c becomes 56 8d 4c 24; refute: diff stays at +0x1c..1f. */
     /* B20R78: p as register const-pointee const-pointer
        (bs-first R77 + register-const p + register
@@ -2083,8 +2084,7 @@ __declspec(noinline) int Func0047D7A0(void *amx, /* B20R89: noinline on the nati
     }
 done0047D7A0:;
     return 1;
-    } /* R82W43 inner scope */
-}
+} /* B20R95: inner scope removed, see bs above */
 #pragma optimize("", on) /* R83W11 restore command-line opts */
 
 
@@ -3020,7 +3020,7 @@ struct CUnk0048966F {
    0x48966f is misaligned mid-function, head 16-aligned at 0x489680;
    all loop/register/const/switch/guard doses inert at 95). Mirroring
    the entry alignment may restore the 2-byte pad (+1 -> 96). */
-#pragma optimize("xa", on) /* B20R88: add assume-no-aliasing "a" to R87 optimize("x") (x alone inert 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10; every loop/register/const/switch/guard/goto/align/noinline/prefix-++/const-pointee dose inert). Orig loop loads present/e/id/state through pool/e/self pointers with no aliasing reloads; "a" is not in /O2 and was never scoped here, and the changed aliasing/scheduling model may shift loop-head pad selection onto the 2-byte form (+1 -> 96). Confirm size 96 head +0x11; refute still 95 or body bytes move. */ /* B20R87: Pentium Pro scheduling scoped to this function only (restored after it). Obj 95 vs orig 96, only delta loop-head pad: orig mov edi,edi at 0x48967e, head cmp si,0x3e8 at +0x11/0x489680; obj nop head +0x10. Every loop form, register/const claimant, switch/guard/goto, align(1) R82 (C2024), noinline R83, prefix-++ R85 and const-pointee present R86 stayed 95; the scheduling-model axis was never scoped here, and mov edi,edi is the PPro alignment pad, so optimize("x") may shift loop-head pad selection onto the 2-byte form (+1 -> 96). Confirm size 96 head +0x11; refute still 95. */
+#pragma optimize("xas", on) /* B20R95 0x0048966f: size-favour s added xa->xas (orig mov edi,edi 2-byte pad, head cmp si,0x3e8 at +0x11; obj 95 vs orig 96, only delta loop-head pad nop/head +0x10, optimize x R87 and xa R88 inert, every loop/register/const/switch/guard/goto/align/noinline/assume dose inert, s never scoped here). Loop-head pad/rotation selection is a cost-model decision; the size model may re-pad the head onto the 2-byte form. Restored by existing optimize("",on) after the function. Confirm size 96 head +0x11; refute still 95 or body bytes move. */ /* B20R88: add assume-no-aliasing "a" to R87 optimize("x") (x alone inert 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10; every loop/register/const/switch/guard/goto/align/noinline/prefix-++/const-pointee dose inert). Orig loop loads present/e/id/state through pool/e/self pointers with no aliasing reloads; "a" is not in /O2 and was never scoped here, and the changed aliasing/scheduling model may shift loop-head pad selection onto the 2-byte form (+1 -> 96). Confirm size 96 head +0x11; refute still 95 or body bytes move. */ /* B20R87: Pentium Pro scheduling scoped to this function only (restored after it). Obj 95 vs orig 96, only delta loop-head pad: orig mov edi,edi at 0x48967e, head cmp si,0x3e8 at +0x11/0x489680; obj nop head +0x10. Every loop form, register/const claimant, switch/guard/goto, align(1) R82 (C2024), noinline R83, prefix-++ R85 and const-pointee present R86 stayed 95; the scheduling-model axis was never scoped here, and mov edi,edi is the PPro alignment pad, so optimize("x") may shift loop-head pad selection onto the 2-byte form (+1 -> 96). Confirm size 96 head +0x11; refute still 95. */
 __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs orig 96, only delta loop-head pad orig mov edi,edi head +0x11 vs obj nop +0x10; align(1) R82 rejected C2024, all loop/register/const/guard/switch doses inert). Orig is a mid-function entry never inlined into its twin; noinline formalises that and may change function-entry/loop-head alignment allocation onto the 2-byte pad (+1 -> 96). */(register CUnk0048966F * const self, /* B20R89: const-pointer fastcall params (optimize xa R88 inert obj 95 vs orig 96, only delta loop-head pad orig mov edi,edi head +0x11 vs obj nop head +0x10; register params R75, register-const highest/idx/present/e/id/state, noinline, align, switch/guard/goto all 95, const-pointer on the ecx/edx params themselves untried). Orig ecx=self/edx=pool are loaded once and never reassigned through the loop; fully invariant param claimants may raise allocator priority and shift loop-head alignment onto the 2-byte pad (+1 to 96). Top-level const, mangling unchanged. Confirm size 96 head +0x11; refute still 95. */
                             register CPool0048966F * const pool)
 {
@@ -3417,7 +3417,7 @@ static __forceinline void Write16U0048A230(CBit0048A230 *bs,
 // slot reference below for the missing byte.
 // COORDINATOR mangling ?Wrap@CUnk0048A230@@QAEXHG@Z
 // -> ?Wrap@CUnk0048A230@@QAEXHH@Z.
-#pragma optimize("a", on) /* B20R94: assume-no-aliasing scoped Wrap only (size exact 261 only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc, push esi/lea esi,[ecx+edi+0xb7]; register/const/volatile claimant guard decl __assume(slot) R91 int-w R93 inert, optimize pragma never scoped here). Slot into self while m_64 read via this and &w/&bs escape, coloring tie-break on aliasing model a (not in /O2) changes; may seat slot=esi self=edi. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */
+#pragma optimize("aw", on) /* B20R95 0x0048a230: no-aliasing-across-calls w added a->aw (orig push edi/mov edi,ecx between cmp bx,0x3e8 and jc, push esi/lea esi,[ecx+edi+0xb7]; obj 261 exact, only self=esi/slot=edi swapped, optimize a R94 and every register/const/volatile claimant, guard, decl-order, __assume(slot) and int-w dose inert, w never scoped here). Slot lives from the lea across ctor/Method/Send to the final *slot=0 store while self feeds the lea and both m_64 reads; dropping cross-call aliasing may seat slot=esi, self=edi. Restored by existing optimize("",on) after Wrap. Confirm +0x28=57, +0x4a=56, size 261; refute swap persists. */ /* B20R94: assume-no-aliasing scoped Wrap only (size exact 261 only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc, push esi/lea esi,[ecx+edi+0xb7]; register/const/volatile claimant guard decl __assume(slot) R91 int-w R93 inert, optimize pragma never scoped here). Slot into self while m_64 read via this and &w/&bs escape, coloring tie-break on aliasing model a (not in /O2) changes; may seat slot=esi self=edi. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */
 void CUnk0048A230::Wrap(register int a1, register int model)  /* B20R40: see below */ /* R86: register a1 (model register since B20R40, a1 claimant untried; may reorder self/slot esi/edi swap) */
 {
     // R9: explicit self alias (orig this=EDI, p=ESI; R7/R8

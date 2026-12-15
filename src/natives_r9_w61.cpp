@@ -535,7 +535,8 @@ int Func00480D70(void *amx, register int * const params) /* B20R91: register add
        Refute: push still sinks, a lea for the
        reference appears, or size moves. */
     CPlayerPoolW61 *&pool = g_004FC438->m_8;
-    if (pool->IsConnectedPoolW61(params)) { /* B20R89: params direct, see above */ /* B20R82 pool-level bool IsConnected, this-test first */
+    int * const &par = params; /* B20R95: params reference alias (const-ref: params is int * const, plain int*& ill-formed) bound between g je and pool test; esi claimant region starts orig push-esi point, first read dominated pool je, mov esi,params stays after je (orig pool test/push esi/je pop-esi tail, mov esi,params only after je 0x480d9b-a4, size exact 345, sole diff push sunk below je; reference tried only pool R93 never params). Confirm push esi test/je gap size 345; refute push sinks/lea appears. */
+    if (pool->IsConnectedPoolW61(par)) { /* B20R89: params direct, see above */ /* B20R82 pool-level bool IsConnected, this-test first */
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -830,7 +831,7 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
            Split decl/assign starts the edi claimant
            region ahead of the call so its save lands
            at 0x48106b while the load stays after. */
-        CPlayerPoolW61 *playerPool; /* B20R84: plain playerPool, register hint dropped under R82 volatile-vec+R83 register-i/plain-actor shape (orig push edi 0x48106b, edi=[g+8] 0x481087 loop base across Send, push ebp 0x4810a8 highest; obj 484 vs 486 missing push/pop pair; register playerPool R50/R51 predates volatile vec and R83 claimant swap, matched twin playerPool is plain -- hint saturates priority and displaces highest's ebp pair, plain lets loop liveness seat edi and highest claim ebp, +2) */
+        /* B20R95: playerPool split decl removed, const-init at load below */ /* B20R84: plain playerPool, register hint dropped under R82 volatile-vec+R83 register-i/plain-actor shape (orig push edi 0x48106b, edi=[g+8] 0x481087 loop base across Send, push ebp 0x4810a8 highest; obj 484 vs 486 missing push/pop pair; register playerPool R50/R51 predates volatile vec and R83 claimant swap, matched twin playerPool is plain -- hint saturates priority and displaces highest's ebp pair, plain lets loop liveness seat edi and highest claim ebp, +2) */
         /* B20R57: three separate int locals x/y/z, not a
            struct copy (asm: x=[ebx+8] stored [esp+0xc]
            0x48105a-60, y=[ebx+0xc] stored [esp+0x10]
@@ -906,7 +907,7 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
            only tried alone in the old R21 shape, never
            with the other three orig claimants explicit.
            Body/loop unchanged. */
-        playerPool = g_004FC438->m_8; /* B20R51: assign split-declared register playerPool after Method (asm mov edi,[g+8] 0x481087) */
+        CPlayerPoolW61 * const playerPool = g_004FC438->m_8; /* B20R95: const-init playerPool, write-once edi claimant (obj 484 vs orig 486 one missing push/pop; orig edi=playerPool write-once push edi 0x48106b before Method, mov edi,[g+8] 0x481087, loop base across Send -- const tried par/pool/id/highest/actor never playerPool; const-init load point removes mutable split-decl stack-home claimant edi save shrink-wraps ahead Method. Confirm obj 486 saves +0x23/+0x42/+0x7b/+0xb8; refute 484) */ /* B20R51: assign split-declared register playerPool after Method (asm mov edi,[g+8] 0x481087) */
         if (!playerPool) {
             return 0;
         }

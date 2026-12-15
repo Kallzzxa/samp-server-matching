@@ -1106,10 +1106,12 @@ int Func004732A0(void *amx, int *params)
             /* R84: ang plain local declared with frame */
             float ang = atan2(-v.m_1c, v.m_20) *
                     g_004BB33C; /* B20R80 cast-free */
-            if (ang < g_004B2700) {
+            if (ang < g_004B2700) { /* B20R95: nested-else adjust, else-if dropped (obj 241 orig 237 R94 +4 extra reload; every adjust R10F-R55/R79-R90 if/else-if tree). Orig fst [esp+4]/fcomp 0/fld [esp+4]/fnstsw/test ah,5/jp fcomp 360, fadd jmp shared fstp, fcomp-360 consumes reload only fsub reloads fld again -- >=360 nested not-negative arm in-range falls to bits store no extra fld/fstp. Else-if keeps ang live both compares extra reload; nesting mirrors two-level tree. Confirm 241 toward 237 single fld fsub only; refute 241) */
                 ang += g_004BB338;
-            } else if (ang >= g_004BB338) {
-                ang -= g_004BB338;
+            } else {
+                if (ang >= g_004BB338) {
+                    ang -= g_004BB338;
+                }
             }
             register int *out = cell;
             enum EBits004732A0 { EBits004732A0_ }; register EBits004732A0 bits = (EBits004732A0)*(int *)&ang; /* B20R90: bits local enum type (still mismatched thru R89 branch-local ang; register int bits angle arm R82/R83, register out zero arm R87, volatile cell R78/R86, decl-order swaps R85/R88 all inert, bits type class never varied). Orig angle-arm store: mov eax,[esp+8] cell reload first, mov ecx,[esp+4] ang bits second, mov [eax],ecx, no copy between. Int bits can coalesce with the out pointer and int store chain, rotating the eax/ecx seating; an enum bits is a distinct allocator claimant that may seat ecx while out keeps eax as orig. Store promotes bits back to int identically, bit pattern and order unchanged. Confirm: 237 with eax cell / ecx bits store. Refute: unchanged mismatch. */

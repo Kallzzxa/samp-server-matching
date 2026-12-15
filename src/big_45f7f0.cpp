@@ -615,8 +615,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        << 3. Value identical for all length, slots/EH
        untouched. Risk inert if VC already strength-
        reduces << 3 to the lea under ecx liveness. */
+    m_3c8 += (__int64)(length * 8); // B20R95: bitsReceived before packetsReceived, mirroring orig 0x45f8ce-0x45f908 (m_3c8 lo/hi loaded and stored ahead of m_3c0 inc/store; R75 dosed only *8 form, R81 only fail-path order)
     m_3c0++;
-    m_3c8 += (__int64)(length * 8);
 
     /* B20R89: time declared before bs, assigned after
        its ctor (obj 2614 vs orig 2613, +1, frame

@@ -501,7 +501,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                        unsigned char * volatile isBuffered,
                        __int64 currentTime,
                        int addrIp, int addrPort,
-                       CPlugins45 *plugins)
+                       CPlugins45 * volatile plugins) /* B20R95: volatile plugins parameter (obj ~1593 vs orig 1595; volatile axes tried: ackBits/reliable/needWrite0b/size/sent/plugin base+count/addr reads/isBuffered R87, ushort seq R94 -- a volatile plugins parameter never tried). Orig never caches plugins: pointer reloaded from its arg slot at both guards and every plugin-loop iteration (mov ecx,[esp+0x5c] class at 0x45e7c4 resend guard, 0x45ea8e priority guard, loop tails 0x45e8xx/0x45eae2), exactly the slot-reload pattern volatile isBuffered forced at its three stores. Top-level volatile on the definition parameter only: mangling unchanged, declaration untouched. Confirm: obj 1595 with arg-slot reload at both guards; refute: inert or per-iteration reload overshoot. */
 {
     // B19R7: full upstream GenerateDatagram mirror
     // (ReliabilityLayer.cpp): ackBits volatile slot

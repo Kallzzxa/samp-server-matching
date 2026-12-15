@@ -1721,7 +1721,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
            to 4545-4548. Refute: inert at 4552, meaning the
            +7 is alignment padding elsewhere and the guard
            shape is closed. Semantics identical. */
-        if (matchByte == curByte &&
+        if (*(volatile unsigned char *)&matchByte == curByte && /* B20R95: volatile matchByte read restored under the R94 shadow-newLen claimant (obj 4552 vs orig 4548, +4, frame sub 0x64 vs orig 0x6c; flat guard + plain read R93 and guard shapes R87-R90 all land 4552, while flat guard + volatile read was the 4545 pre-R87 base -- but that was before the R91 matchPrice claimant swap and the R94 phase-2 shadow newLen gave phase 2 its own slot claimant). Orig 0x48d023-0x48d050 reloads matchByte from its packed byte slot [esp+0x13] (mov cl,[esp+0x13] / cmp dl,cl / jnz out) off the single EBX=p+cur*0x30 base. Restoring the single volatile read now, with the extra shadow claimant in the frame, should drop the +7 guard-shape cost while keeping the R94 slot, bracketing 4548. Confirm: size drops to 4546-4549; refute: back to 4545 (shadow inert, guard closed) or inert at 4552. Semantics identical. */
             !(p->optimum[cur + 1].PosPrev < cur &&
               p->optimum[cur + 1].BackPrev == 0)) {
             const unsigned int price2 =
