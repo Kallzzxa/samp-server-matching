@@ -1179,7 +1179,25 @@ fallback: /* B20R47: QPF-failure entry, see above */
        the init continuation should emit in full
        instead of cross-jumping to the steady tail.
        Same object/value/order. */
-    return prev_time(cur_sec);
+    /* B20R93: named elapsed temp born from the functor
+       call, returned separately (direct return of the
+       call in every functor form R88-R92; named result
+       locals were only tried for the plain subtraction
+       tail, never holding the post-guard call result).
+       Orig duplicates init fld st0/fld st1/fsubrp/fxch/
+       fstp prev_time at 0x492240 and steady fld
+       prev_time/fld st1/fsubrp/fxch/fstp prev_time at
+       0x49225a, obj 264 vs orig 272 merged. A named
+       result local sequenced after the static-init
+       guard makes the call continuation a distinct
+       assignment statement on each guard path instead
+       of a return expression VC cross-jumps into one
+       shared tail, aiming to emit both tails in full
+       (+8 to 272). Confirm: 272 with both tails;
+       refute: inert 264 or a frame spill past 272.
+       Same value/order; perf branch untouched. */
+    double elapsed = prev_time(cur_sec);
+    return elapsed;
 #if 0
     double result = cur_sec - prev_time.Get();
     // B20R4: prev_time store comma-sequenced in the

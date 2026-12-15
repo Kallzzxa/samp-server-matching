@@ -2072,9 +2072,27 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
             break;
         node = node->m_0;
     } while (node && remaining > 0);
-    register __int64 endPos = len + offset; /* B20R92: register hint on tail-sum temp (obj 233 vs orig 228 through R91 node-decl-first; R83 flipped sum operand order, R84 named plain endPos, register hints tried on remaining/node/rem/off/pos/src/cachedLo/pp/len but never endPos). Orig tail sum into retained pair ecx/edx, then p reloaded eax, stores m_20/m_18/m_1c interleaved pops, xor eax last. Plain endPos may coalesce with dying off pair or slot-home; register claimant born at tail asks seat sum in ecx/edx across p reload/stores without extending off/remaining. Confirm: sum ecx/edx, p eax after, stores interleaved pops, toward 228; refute: inert, new slot, or claims ebp/esi. */ /* R84: named tail-sum temp born before stores (orig computes len+offset into ecx/edx first, then reloads p into eax and stores m_20, m_18, m_1c interleaved with pops; R83 only flipped operand order, statement order still stored m_20 before the sum) */
+    /* B20R93: endPos temp eliminated, m_18 sum store
+       written before m_20 store (obj 233 vs orig 228
+       through R92 register endPos). Orig tail: len
+       reloaded eax, cdq, ecx=len, offset-hi eax,
+       add ecx,esi / adc edx,eax (sum in ecx/edx), p
+       reloaded eax, pops interleaved with stores
+       m_20=ebx, m_18=ecx, m_1c=edx, xor eax last.
+       R83 flipped sum operands, R84 named plain
+       endPos born before stores, R92 register endPos
+       -- the named temp is an extra claimant/home
+       orig never pays, and inline sum was only ever
+       written after the m_20 store (pre-R84), forcing
+       p reload/store ahead of the sum. Writing the
+       inline sum store first asks VC to compute
+       ecx/edx first, reload p into eax, then emit
+       the three independent stores in orig
+       interleaved order. Confirm: size toward 228,
+       sum before p reload; refute: inert or stores
+       emitted m_18/m_1c before m_20 (size same). */
+    *(__int64 *)&p->m_18 = len + offset;
     p->m_20 = node;
-    *(__int64 *)&p->m_18 = endPos;
     return 0;
 }
 

@@ -517,7 +517,28 @@ typedef CUnk00462950 CShaL; /* B20R85: alias, not derived (see _padL above) */
    Semantics identical: all accesses are member
    accesses, buffers stay distinct, EH state 5 and
    implicit-dtor identity unchanged. */
-struct CShaBlockL {
+/* B20R93: align(8) restored on the aggregate (R92
+   decrypted/keystream/sha/cipher order WITHOUT it
+   measured 4879 vs orig 4780, rejected; member order
+   kept, it is orig-exact at base esp+0x70) plus one
+   lever: sha block nested one scope deeper. Orig
+   EH slots show deeper scope claiming lower frame:
+   0x06 out (depth 3) esp+0x3a8 below its bs
+   esp+0x808, 0x22 out esp+0x290 below its bs
+   esp+0x4c0, Huffman bs esp+0x178 lowest bs, sha
+   esp+0xa0 / funclet 0x4b0ff7 lea ecx,[ebp-0x890]
+   below that. The aggregate at plain if-depth
+   (R88-R92) never credited 0x4b0ff7, so it is not
+   seating under Huffman; nesting it (free(data)
+   moved inside the scope at sha_done so orig order
+   free -> state -1 -> dtor is preserved) targets
+   the deep-scope low claim for the whole 0x108
+   block at esp+0x70..0x178. Confirm: 0x4b0ff7
+   credits, 7 bs funclets retained, size back
+   toward ~4802/4780. Refute: size/funclet inert,
+   killing scope depth as the axis. Semantics, EH
+   state 5, dtor identity unchanged. */
+__declspec(align(8)) struct CShaBlockL {
     char decrypted[16];
     char keystream[32];
     CShaL sha;
@@ -1826,7 +1847,8 @@ bool CRakPeer::RunUpdateCycle()
                    remaining claim-order difference vs that
                    packed layout. EH state 5 / sha scope and
                    semantics unchanged. */
-                CShaBlockL block; /* B20R88: aggregate EH local, see CShaBlockL above */
+                { /* B20R93: nested scope, see CShaBlockL above */
+                CShaBlockL block;
                 block.sha.Init();
                 block.sha.Update((unsigned char *)&id.m_0, 4);
                 block.sha.Update((unsigned char *)&id.m_4, 2);
@@ -1851,6 +1873,7 @@ bool CRakPeer::RunUpdateCycle()
                 }
             sha_done:
                 Helper004A1368(data);
+                } /* B20R93: block dtor here, after free, as orig */
                 goto next_packet;
             }
 

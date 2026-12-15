@@ -1233,7 +1233,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
             }
         }
         m_374++;
-        m_378 += packet->m_30;
+        m_378 = m_378 + packet->m_30; /* R93: explicit load-add-store at the m_378 resend data-bits site (obj ~1593 vs orig 1595 after R90/R91 forceinline Size/Peek; explicit form was dosed and kept at m_318 R84 and m_368 R89, never here, and no volatile/register twin this round). Orig 0x45e833-0x45e85e: ecx=packet slot, edi=m_378 lo, al=needWrite0b, inc/store m_374, edx=packet->m_30, ecx=m_37c hi, add edi,edx, adc ecx,0, test al, store lo then hi -- both halves materialised in registers around the needWrite0b test. The fused += lets VC7.1 bind the m_378 address once and fold toward direct-memory add/adc, skipping the lo/hi register pair orig shows; spelling the load-add-store forces that pair and its store order, with no call in the RHS to disturb evaluation order. Same value stored. Confirm: obj moves to 1595 / edi+ecx lo-hi pair at this site; refute: inert (already register form) or overshoot. */
         if (needWrite0b) {
             bitStream->Write0();
             needWrite0b = false;

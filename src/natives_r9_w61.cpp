@@ -514,7 +514,28 @@ int Func00480D70(void *amx, register int * const params) /* B20R91: register add
        Confirm: push esi at +0x2d, size stays 345.
        Refute: mov esi hoists above pool je or push
        still sinks. */
-    if (g_004FC438->m_8->IsConnectedPoolW61(params)) { /* B20R89: params direct, see above */ /* B20R82 pool-level bool IsConnected, this-test first */
+    /* B20R93: pool as reference-to-member, not a
+       copy/direct load (asm: g test/je no-pop
+       0x480d90-92, pool load/test, push esi BETWEEN
+       test and je 0x480d98-9e to pop-esi tail,
+       mov esi,params only after je 0x480da4; obj
+       exact 345 sole diff push esi sunk below pool
+       je through guard shapes/par birth/inline
+       guards/params-direct/const/register-const
+       R37-R92, pool copy local R78 and direct
+       g->m_8 load both sank it). A reference bound
+       between the g je and the pool test starts a
+       claimant region exactly at the orig save
+       point without materialising an address (sole
+       use is the this load [g+8]), reseeding
+       shrink-wrap so the esi save dominates the
+       pool branch while mov esi,params stays
+       dominated by the je. Confirm: push esi in
+       test/je gap, mov esi after je, size 345.
+       Refute: push still sinks, a lea for the
+       reference appears, or size moves. */
+    CPlayerPoolW61 *&pool = g_004FC438->m_8;
+    if (pool->IsConnectedPoolW61(params)) { /* B20R89: params direct, see above */ /* B20R82 pool-level bool IsConnected, this-test first */
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -979,7 +1000,27 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
            early-declared register highest. */
         pp = g_004FC438->m_8; /* B20R81 pp reload at orig point */
         register const int highest = pp->m_30d50; /* B20R87: register const highest (asm: push ebp 0x4810a8 (+0xb8) immediately before bs ctor lea/call 0x4810a9-ad, ebp assigned once 0x48112b after WriteT calls, cmp esi,ebp 0x481187 in loop, pop ebp 0x48119f; obj 484 vs orig 486 = one missing push/pop pair. Register split-decl highest R78 and plain const-init highest R86 each alone stayed 484; register+const combined is untried). Const-init at the orig load point plus explicit register hint should seat highest in ebp with its save shrink-wrapped ahead of the ctor, restoring the missing pair. Confirm: obj 486, push ebp at +0xb8. Refute: obj stays 484, or push ebp lands after the writes. */ /* B20R86: const highest (asm push ebp 0x4810a8 before bs ctor, ebp assigned once 0x48112b, cmp esi,ebp 0x481187; obj 484 vs orig 486 missing push/pop pair through volatile pp R85). Split-declared register highest R78 + later assignment is a mutable stack-home claimant; const-init at the orig load point is the untried qualifier form and should seat highest in ebp with the save shrink-wrapped before the ctor. Confirm: obj 486, push ebp at +0xb8. Refute: obj stays 484, or 486 with push ebp sunk after the writes. */
-        for (i = 0; i <= highest; i++) {
+        /* B20R93: guarded do-while loop form, not
+           for (asm: ebp=highest 0x48112b, test
+           ebp/ jl exit 0x481131-33 with esi=i=0
+           from 0x481014 and never re-initialised,
+           body head cmp si,0x3e8 0x481135, inc esi/
+           cmp esi,ebp/jle body head 0x481186-89;
+           obj 484 vs orig 486 = one missing
+           callee-saved push/pop pair through every
+           register/const/volatile claimant shape
+           R25-R92, loop always for). Removing the
+           for-init/re-test region and making i's
+           sole birth the entry xor, with the
+           increment in the do-while condition as
+           orig's bottom cmp, reseeds i/highest
+           live ranges across the bs scope so the
+           missing save pair returns. Confirm: obj
+           486, saves at +0x23/+0x42/+0x7b/+0xb8,
+           test ebp/jl + inc/cmp/jle loop shape.
+           Refute: stays 484, drops, or a top-of-loop
+           cmp/jg appears. */
+        if (i <= highest) { do {
             /* B20R31: player local for the m_25d84 load
                (asm loop: one mov eax,[edi+i*4+0x25d84]
                reused for the null test and as m_28dd
@@ -1005,6 +1046,7 @@ int Func00480FF0(void *amx, register int * const par) /* B20R91: top-level const
                     ->m_28dd[(unsigned short)par[1]]) {
                 g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
             }
+            } while (++i <= highest);
         }
         return 1;
     }

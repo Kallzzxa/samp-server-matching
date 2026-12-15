@@ -732,7 +732,19 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
        pid untried -- prior pid axes decl order /
        register only, cf. volatile tid below.
        Confirm: obj 426; refute: still 425). */
-    register unsigned short pid =
+    /* B20R93: const pid claimant (orig mov ax,[ebx+4] /
+       cmp ax,1000, push esi, mov esi,ds:g 8b35, mov
+       ecx,[esi+8] pool retained, push edi, jae fail,
+       movzx edx,ax slot edx, size 426; obj 425 = one
+       a1 seat after register/volatile pid R78/R82,
+       register/volatile tguard/tid/net, const pool
+       R90/player R88/target R89/tpool R87, tslot drop
+       R91, const params R92 -- pid itself never const).
+       Write-once const strengthens the ax claim held
+       across the net load, forcing net esi 8b35 not
+       eax a1. Confirm: obj 426, first g 8b35; refute:
+       still 425. Semantics identical. */
+    register const unsigned short pid =
         *(volatile unsigned short *)&params[1];
     /* B20R57: register net local, dead after pool load,
        guard/getter stay via pool (asm mov ax,[ebx+4] /
@@ -1193,8 +1205,23 @@ int Func0047AD00(void *amx, register int * const params) /* B20R92: register add
        Combo guard-pool/getter-pool/Send-net untried.
        Confirm: obj 289 dtor +0xe9; refute: dying
        pair collapses). */
-    if (net->m_8 &&
-        ((CPlayerPoolW50Team *)net->m_8)
+    /* B20R93: split the && guard into nested ifs (orig
+       test ecx,ecx / push esi / je fail, mov ax,[esi+4] /
+       cmp ax,1000 / jae fail, dying ebx/edi pair, je fail
+       -- three separate fail branches to the shared
+       epilogue, asm func_0047ad00.s 289B; obj 290 after
+       const net R81, Write-lvalue R84, register player
+       R85, guard-lvalue R86, register team R87, bare
+       scope R88, const params R89, const clone e R90,
+       team-local drop R91, register+const params R92,
+       all inert). The && form has been in place since
+       R32; nested-if scope depth reseeds allocator claim
+       order for net edx / pool ecx / clone ebx-edi /
+       player eax without touching branch shape, values
+       or mangling. Confirm: obj 289, dtor +0xe9, dying
+       pair kept; refute: still 290 or pair collapses. */
+    if (net->m_8) {
+    if (((CPlayerPoolW50Team *)net->m_8)
             ->GetSlotState(*(unsigned short *)&params[1])) { /* B20R86: guard arg lvalue-read (cast-from-int since R48; const net/volatile team/Write-lvalue R84/register player R85 inert ~290 vs orig 289). Orig mov ax,[esi+4]/cmp ax,1000 ax retained for re-check; cast can materialise movzx eax,word 5B vs orig word load 4B, lvalue ushort pins ax form. Confirm 289; refute still 290. */
         /* B20R51: player getter via retained pool, not net->m_8 (asm evidence: orig mov edx,ds:g / mov ecx,[edx+8] pool / test ecx / ax guard with dying ebx/edi temps / getter cmp ax,1000 / jb / xor eax / movzx eax,ax / load [ecx+eax*4+0x25d84] -- pool ecx retained, NO [edx+8] reload, net edx dead after the pool load; obj +3 = exactly one 3-byte mov ecx,[edx+8] reload invited by the net->m_8 getter expression, shifting the dtor call at the SEH tail. Getter via pool local removes the reload; register params esi + clone register idx/e keep the ebx/edi dying-temp seat, cf. R38 getter-via-pool which predated register params and pool-first form). */
         /* B20R55: player getter via net->m_8, not pool (asm mov edx,ds:g 8b15 before SEH / mov ecx,[edx+8] pool / test ecx / push esi params / mov ax,[esi+4] / cmp ax,1000 / jae / push ebx / push edi / movzx edi,ax / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx / je / getter cmp ax,1000 / jb / movzx eax,ax / mov eax,[ecx+eax*4+0x25d84] via retained ecx, no reload -- net edx stays occupied through the clone guard so idx/e take dying ebx/edi, and pool ecx CSEs for the getter; obj 286 vs orig 289 = one missing dying push/pop pair plus a1 seat, R54 register net inert because net still dies at the guard expression freeing edx inside the accessor. Getter expression net->m_8 keeps register net live past the guard, forcing ebx/edi; combo with R54 register net + R53 int idx untried, R51 getter-via-pool predates both). */
@@ -1291,5 +1318,6 @@ int Func0047AD00(void *amx, register int * const params) /* B20R92: register add
         } /* B20R88: bare-scope close, return outside scope */
         return 1;
     }
+    } /* B20R93: nested-if outer close */
     return 0;
 }

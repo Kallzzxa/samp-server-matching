@@ -1920,7 +1920,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
            the slot cmp/inc traffic; refuted if CI shrinks
            below 213 (count homed in ebx alone). */
         unsigned int index; /* R85: index declared before count (R84 scoped index into out branch, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, size 213; declaration order count-first never swapped in plain-count body). Orig seats ebx=count zero then edi=index zero inside out branch with edx offset zeroed only after m_8 pre-check; declaring induction index first changes claimant birth order so its zero/induction is not materialised in edx ahead of guard, aiming test eax,eax/je and in-branch xor edx, size kept. */
-        int count;
+        register int count; /* B20R93: register count local (register index/out/cnt/entry/count-param all tried R45/R86-R90, count local itself always plain; obj 213 hoists xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, xor ebx count/xor edi index/xor edx off all in-branch). Claiming count's ebx seat at declaration reseeds claimant priorities behind the shared-zero materialisation, aiming test eax in place and edx zeroed in-branch, size 213. Confirm +0x6 85 c0; refute xor edx persists or count homing moves size. */
         /* B20R52: cached zero derived from out (literal cached=0 R51 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx inside out branch after esi=out load, no zero live across guard). Sole literal zero in function is cached; deriving it from the already-loaded out pointer ties materialisation to in-branch esi, so guard should test eax in place. */
         /* B20R53: volatile found seeded first, cached/index derived from volatile read (cached=out-out R52 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx/mov [esp+0x18],ebx slot store, edi zero separate). A compiler-provable zero in cached is CSE-shared into edx above guard; volatile slot is orig's found home, seeding it first ties zero to ebx/slot store and cached/index loads cannot const-propagate across guard. */
         /* B20R54: single volatile found read seeding both cached and index (two separate volatile reads R53 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig has one ebx zero stored to found slot and edi zeroed separately in-branch, no second slot read). One chained read removes the extra claimant/zero value the allocator materialises in edx above guard. */
@@ -3525,7 +3525,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                          (unsigned short)a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
-                   *(volatile int *)&a12);
+                   a12); /* B20R93: plain a12 read in else branch only (plain a9/a10 doses R90/R92 were if-branch only, else tail reads all volatile since B18; obj 175 vs orig 174, push ebp +0x7 vs orig push esi). Orig else pushes a12 first via eax shuttle, seats esi=a6/si word, edx=vtable only; the volatile a12 home-slot read is the longest-lived else claimant spanning every push, forcing the excess ebp seat. Plain same-slot read keeps eax shuttle, drops that weight. Confirm push esi size 174; refute 175 persists or push-from-memory below 174. If branch untouched. */
     }
 }
 #pragma optimize("", on) /* B20R91: restore, see Method above */

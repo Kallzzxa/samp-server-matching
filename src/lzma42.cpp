@@ -169,7 +169,22 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
     }
     {
         unsigned int numHashBytes = EU424(p, 0x48);
-        unsigned int historySize = dictSize + 1; /* B20R91: plain historySize, register hint dropped (R81 register kept through R87 split aab0-fail exit, R88 asm-order pool accumulation, R89 in-place hashSizeSum, R90 plain total; obj 376 vs orig 374, push ebp first vs orig push edi=dictSize). Orig historySize is lea ebx,[edi+1] at 0x48ab59 reusing alloc/m_44 ebx after the a7e0 call, one of only four callee-saved regs (edi dictSize/total, ebp a4/hashBytes, esi p, ebx alloc/history). The register hint may claim historySize a distinct callee-saved seat in allocator order instead of coalescing into ebx, behind the extra push/pop +2 -- the refute path R90 itself named. Confirm: 374 push edi first, history lea ebx,[edi+1]; refute: still 376/push ebp, extra seat is alloc2 or elsewhere. R81: register historySize. */
+        /* B20R93: historySize birth deferred to the
+           m_50/m_58/m_18 store block below (reorder;
+           obj 376 vs orig 374, push ebp first vs orig
+           push edi=dictSize, extra callee-saved seat).
+           Born here it spans the whole hashSizeSum
+           computation as a long-lived claimant; orig
+           lea ebx,[edi+1] at 0x48ab59 reuses the ebx
+           alloc/m_44 seat. Late birth shortens the
+           live range to the stores/cyclic sum, letting
+           it coalesce into ebx and freeing the fifth
+           seat so dictSize may reseat edi. Scheduler
+           can still hoist the lea once ebx frees after
+           the a7e0 call. Confirm: 374, push edi first,
+           lea ebx,[edi+1]; refute: still 376/push ebp
+           or lea sinks past the m_18 store. */
+        /* B20R91: plain historySize, register hint dropped (R81 register kept through R87 split aab0-fail exit, R88 asm-order pool accumulation, R89 in-place hashSizeSum, R90 plain total; obj 376 vs orig 374, push ebp first vs orig push edi=dictSize). Orig historySize is lea ebx,[edi+1] at 0x48ab59 reusing alloc/m_44 ebx after the a7e0 call, one of only four callee-saved regs (edi dictSize/total, ebp a4/hashBytes, esi p, ebx alloc/history). The register hint may claim historySize a distinct callee-saved seat in allocator order instead of coalescing into ebx, behind the extra push/pop +2 -- the refute path R90 itself named. Confirm: 374 push edi first, history lea ebx,[edi+1]; refute: still 376/push ebp, extra seat is alloc2 or elsewhere. R81: register historySize. */
         unsigned int hashSizeSum;
         /* B20R32: no hashBytes/cyclic locals (asm:
            ebp=[esi+0x54] added straight into eax,
@@ -262,6 +277,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                push edi first; refute: still 376/push ebp,
                VC coalesced sum into eax already). */
             hashSizeSum += hashBytes;
+            unsigned int historySize = dictSize + 1; /* B20R93: late birth, see above */
             EU424(p, 0x50) = dictSize;
             EU424(p, 0x58) = hashSizeSum;
             EU424(p, 0x18) = historySize;
@@ -783,9 +799,29 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                    0x48af9e, mov [distances slot],edi
                    0x48afa2, jnz 0x48afa6 -- both slot
                    stores precede the return branch). */
+                /* B20R93: limitHit temp, lenLimit read
+                   before the volatile stores (orig mov
+                   edx,[lenLimit slot] 0x48af95 / cmp
+                   ecx,edx 0x48af9c, only then mov
+                   [matchMinLen slot],ecx 0x48af9e / mov
+                   [distances slot],edi 0x48afa2 / jnz
+                   decide -- R79 put the assignments
+                   before the check in source, so the
+                   volatile lenLimit load is sequenced
+                   after both volatile stores and cannot
+                   schedule ahead of them; naming the
+                   comparison result between the dist
+                   writes and the stores restores the
+                   orig volatile order with the stores
+                   still shared before the branch.
+                   Confirm: lenLimit load+cmp ahead of
+                   the two slot stores, jnz after them,
+                   size toward orig 373; refute: bool
+                   materialises (setcc/test) or inert). */
+                int limitHit = len == lenLimit;
                 matchMinLen = len;
                 distances = dist;
-                if (len == lenLimit) {
+                if (limitHit) {
                     *ptr0 = pair[0];
                     *ptr1 = pair[1];
                     /* R83: return the local dist, not the
@@ -1266,9 +1302,25 @@ __declspec(noinline) void Func0048B030(
         pair = &((Pair424 *)son)[(cyclicBufferPos < delta ?
                 cyclicBufferSize : 0) - delta +
                 cyclicBufferPos].a;
-        pb = cur - delta;
+        /* B20R93: cur copy for pb + first byte only
+           (orig mov edx,[cur slot] 0x48b092 once,
+           mov ecx,edx / sub ecx,eax pb, then cmp
+           bl,[eax+edx] first byte reuses edx -- the
+           volatile cur parameter read in both pb
+           and the compare forces two slot loads;
+           twin 0x48aeb0 reloads cur for its first
+           byte at 0x48af40, this unit does not.
+           Len loop and decide keep reading the
+           volatile parameter, matching the orig
+           cur reloads at 0x48b0b3/0x48b0f7.
+           Confirm: one cur load feeding pb and the
+           first-byte cmp, size toward orig 301;
+           refute: inert or curReg claims a callee-
+           saved seat and rotates len0/len1). */
+        const unsigned char *curReg = cur;
+        pb = curReg - delta;
         len = len0 < len1 ? len0 : len1;
-        if (cur[len] == pb[len]) {
+        if (curReg[len] == pb[len]) {
             /* B20R36: walking-pointer len loop (obj
                293 vs orig 301; asm esi=lenLimit then
                lea esi,[eax+edx] pp=cur+len, edx=pb-cur
@@ -1497,8 +1549,21 @@ unsigned int Func0048B210(CMf424 *p, register unsigned int *distances) /* B20R89
            Confirm xor edx,edx/mov dh before the crc
            xor, size toward 396; refute inert or the
            temp takes a slot home) */
+        /* B20R93: crc load split out, c2shift born
+           after it (orig mov edi,[esi+edx*4+0x60] crc
+           at 0x48b241 consumes edx=c0, only then xor
+           edx,edx / mov dh,[eax+2] reuses edx for
+           c2shift, xor ecx,edi folds c1 -- R90 births
+           c2shift before the crc load, so c0 and
+           c2shift are simultaneously live and cannot
+           share edx, rotating the head seats. Temp
+           intro + reorder, no volatile/register.
+           Confirm edx=c0 index then edx=c2shift,
+           edi=crc, size toward orig 396; refute
+           inert, scheduler already sequenced it) */
+        unsigned int crc = p->m_60[c0];
         unsigned int c2shift = (unsigned int)cur[2] << 8;
-        hashValue = p->m_60[c0] ^ c1;
+        hashValue = crc ^ c1;
         hash2Value = hashValue & 0x3ff;
         // B19R7: hash2Value spill restored on top of
         // the register mask + hashValue spill (orig
@@ -2031,7 +2096,18 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        448->444, R54 mask after hash3Value inert;
        exact asm birth order untried). */
     unsigned int mask = p->m_2c;
-    hash3Value = hashValue & 0xffff;
+    /* B20R93: hash3 split, mask deferred to between
+       delta2/delta3 below (orig mov ebx,eax unmasked
+       copy at 0x48b3fc after and ecx,edx final hash,
+       and ebx,0xffff only at 0x48b40a after sub edx
+       delta2, before delta3 sub; early &0xffff birth
+       here lets VC drop the ebx home across the crc
+       finalisation. R45 split was confounded with
+       mask/crc3 temps and inflated 444->468; clean
+       split on current skeleton untried. Confirm
+       ebx held unmasked to delta2, size toward 446;
+       refute frame grows/inert) */
+    hash3Value = hashValue;
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= mask; /* B20R51: and ecx,edx mask reg */
     register unsigned int *dist; /* R85: asm mov ebp,[esp+0x28] distances between hash stores at 0x48b42f, ebp kept for both dist stores, lea [ebp+edi*4] and sub edi,ebp; dist copy load position R44 dosed, register hint on dist itself untried here */
@@ -2039,6 +2115,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         register unsigned int *hash = p->m_24; /* B20R89: register hash local (plain hash in all prior forms, R88 cur2 xor ordering; orig hash base held across delta2/delta3/matchPos loads and hash stores; register claimant may seat hash base callee-saved and restore store scheduling toward orig 446. Confirm size toward 446; refute inert) */
         /* B20R49: R48 hash2 self-assign spill removed (regressed obj444->458 vs orig446); slot store moved to hash2Value birth below instead. */
         delta2 = pos - hash[hash2Value];
+        hash3Value &= 0xffff; /* B20R93: and ebx,0xffff at 0x48b40a, between delta2/delta3 subs */
         delta3 = pos - hash[0x400 + hash3Value];
         *(volatile unsigned int *)&delta3 = delta3; /* R79: mov [esp+0x10],ebp at 0x48b419, before matchPos load */
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
@@ -2445,8 +2522,8 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
        refute: inert or overshoot. Same values. */
     if (delta2 != *(volatile unsigned int *)&delta3 &&
         delta3 < p->m_18 &&
-        cur[-(int)delta3] ==
-            (*(unsigned char *volatile *)&cur)[0]) { /* B20R88: volatile cur read RHS compare, twin 0x48b3a0 R86 form (orig mov ebx,[esp+0x24] cur slot reload 0x48b63b before cmp cl,[ebx] 0x48b63f; plain cur[0] can stay register-resident and miss the reload) */
+        *(cur - delta3) ==
+            (*(unsigned char *volatile *)&cur)[0]) { /* B20R93: pointer-deref delta3 compare (orig sub ebx,ecx at 0x48b637 clobbers ebx=cur with cur-delta3, mov cl,[ebx], then mov ebx,[esp+0x24] cur reload before cmp cl,[ebx] -- unlike delta2 branch mov ecx,ebx/sub ecx,edx preserving cur; negative-index cur[-(int)delta3] form here can preserve cur in ebx and compute the address in a scratch reg, deleting the clobber/reload pair. Pointer subtraction form untried in this unit. Confirm sub into cur's register + slot reload, size toward orig 425; refute inert/frame grows. Same short-circuit order/values) */
         /* R83: volatile delta3 read at dist store, twin 0x48b3a0 R82 form (orig second slot reload mov edx,[esp+0x10] at 0x48b643 feeding lea ecx,[edx-1]/store; R81 dosed only condition reload at 0x48b62a, plain delta3 here can stay register-resident). */
         dist[count + 1] =
             *(volatile unsigned int *)&delta3 - 1;

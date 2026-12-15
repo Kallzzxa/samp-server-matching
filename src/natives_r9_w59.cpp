@@ -342,7 +342,27 @@ int Func0047EDF0(void * const amx, register int * const params) /* B20R92: const
        register params R37+R40) and ecx=[g] sank past SEH
        pushes (CI +0xa); removing the getter claimant
        heads the net->pool->slot chain in prologue gap. */
-    if (playerid < 1000 && pool->m_24de4[playerid]) { /* B20R43: retained pool eax, see decl */
+    /* B20R93: outer guard inverted to negated
+       conjunction with early return (branch-form
+       axis; prior sweeps were claimant/register/
+       const/ref/volatile forms and Write16/Send
+       forms, nested-positive guard in every form).
+       Orig: si cmp 0x3e8 jae fail, movzx edi,si,
+       eax=[eax+edi*4+0x24de4], test eax je fail,
+       success fallthrough to shared fail epilogue
+       at end. Early-return layout reseeds block
+       placement/prologue scheduling aiming
+       8b542408 8b0d38c44f00 before SEH pushes.
+       Same checks/order (short-circuit keeps slot
+       access guarded), same return values.
+       Confirm: cmp si,0x3e8 jae + test eax je to
+       fail epilogue, size 292; refute: inert,
+       ecx=[g] still sunk past SEH pushes, or a
+       duplicate fail epilogue grows size. */
+    if (playerid >= 1000 || !pool->m_24de4[playerid]) {
+        return 0;
+    }
+    { /* B20R43: retained pool eax, see decl */
         /* B20R48: objectid widened to unsigned int.
            Asm: mov di,[esi+8] cmp di,0x7d0, Write16
            mov [temp],edi full dword store -- edi upper
@@ -625,7 +645,7 @@ static __forceinline CObjW59 *GetObjectW59(CObjPoolW59 *pool,
 // locals before the float writes, orig hoists params[4..8]
 // into stack slots), sends to streamed-in players then to
 // the player; returns 0 on every path.
-int Func0047F7E0(void *amx, register int *params) /* B20R92: drop const from params, restore PAH mangling. units.csv expects ?Func0047F7E0@@YAHPAXPAH@Z but R89 int-pointer-const mangles QAH, so the unit cannot match at any size; EDF0/F9D0/FAC0 are QAH in units.csv, F7E0 is PAH. Orig esi=params retained unmodified, mov edx,[g] net 0x47f7e6 before SEH pushes, ecx=[edx+0x14] objPool, ax guards and xor+mov16 reloads off esi. Register hint kept (R43 form) under R90 explicit check and R91 Send-through-net layering, never combined with those. Confirm: symbol ?Func0047F7E0@@YAHPAXPAH@Z emitted, 8b1538c44f00 before 6aff, size 481; refute: QAH symbol persists or net/objPool seat swap returns. */ /* B20R89: const-qualified register params (twin EDF0 R87/F9D0 R86, never here: register params R43 only). Orig 481B: mov edx,[g] net before SEH pushes, mov ecx,[edx+0x14] objPool, mov esi,[esp+0x148] params retained unmodified whole function -- ax=[esi+4]/[esi+8] guards, xor+mov16 Write16 reloads, [esi+0xc..0x20] float hoists, xor edx/mov dx,[esi+8] and xor ecx/mov cx,[esi+8] Send reloads. Write-once esi claimant heads claim order ahead of register-const net/objPool/pool R84-R87, pinning edx net seating in SEH gap. Top-level const/register unmangled, same values/checks. Confirm: 8b1538c44f00 before 6aff, esi=params single load; refute: params spill/reload from frame or net seat swap persists */
+int Func0047F7E0(register void *amx, register int *params) /* B20R93: register hint on unused amx formal (entry-claimant axis, twin of EDF0 R92 const-amx but register-only so PAX mangling preserved; amx plain in every prior form, register/const claimants tried on params/net/objPool/pool only). Orig mov edx,[g] net 0x47f7e6 before SEH pushes, ecx=[edx+0x14] objPool, esi=params after frame alloc. Extra write-once formal claimant reseeds entry colouring aiming edx=[g] in prologue gap. Top-level register unmangled, same values/checks. Confirm: ?Func0047F7E0@@YAHPAXPAH@Z, 8b1538c44f00 before 6aff, size 481; refute: inert or net/objPool seat swap. */ /* B20R92: drop const from params, restore PAH mangling. units.csv expects ?Func0047F7E0@@YAHPAXPAH@Z but R89 int-pointer-const mangles QAH, so the unit cannot match at any size; EDF0/F9D0/FAC0 are QAH in units.csv, F7E0 is PAH. Orig esi=params retained unmodified, mov edx,[g] net 0x47f7e6 before SEH pushes, ecx=[edx+0x14] objPool, ax guards and xor+mov16 reloads off esi. Register hint kept (R43 form) under R90 explicit check and R91 Send-through-net layering, never combined with those. Confirm: symbol ?Func0047F7E0@@YAHPAXPAH@Z emitted, 8b1538c44f00 before 6aff, size 481; refute: QAH symbol persists or net/objPool seat swap returns. */ /* B20R89: const-qualified register params (twin EDF0 R87/F9D0 R86, never here: register params R43 only). Orig 481B: mov edx,[g] net before SEH pushes, mov ecx,[edx+0x14] objPool, mov esi,[esp+0x148] params retained unmodified whole function -- ax=[esi+4]/[esi+8] guards, xor+mov16 Write16 reloads, [esi+0xc..0x20] float hoists, xor edx/mov dx,[esi+8] and xor ecx/mov cx,[esi+8] Send reloads. Write-once esi claimant heads claim order ahead of register-const net/objPool/pool R84-R87, pinning edx net seating in SEH gap. Top-level const/register unmangled, same values/checks. Confirm: 8b1538c44f00 before 6aff, esi=params single load; refute: params spill/reload from frame or net seat swap persists */
     /* B20R43: register hint on params. Asm: esi=params
        sole callee-saved claimant, [esi+4]/[esi+8] guard
        and Write16 reloads, [esi+0xc..0x20] float hoists,
@@ -1693,14 +1713,29 @@ int Func0047F9D0(void *amx, register int * const params)
            Confirm: 8a4608 then 6a01 6a08 8d4c240c 51
            8d4c2414 and 88442410 size 230; refute:
            dl/eax seating persists. */
+        /* B20R93: bs by reference, value const-ref
+           retained (R50 bs-reference was by-value
+           uchar era; R90 const-ref value kept bs as
+           pointer claimant, dl/eax seating class).
+           Orig mov al,[esi+8] first, push 1, push 8,
+           lea ecx,temp, push ecx, lea ecx,bs,
+           mov [temp],al -- bs address claimed last
+           into ecx (this), byte temp materialised
+           in al before it. Reference bs binds the
+           object itself, so its lea is the this-load
+           after the temp lea, not an early pointer
+           claimant taking eax. Same byte/bits/order.
+           Confirm: 8a4608 6a01 6a08 8d4c240c 51
+           8d4c2414 88442410, size 230; refute:
+           dl/eax seating or size moves. */
         struct W8Ref90 {
             static __forceinline void Write(
-                CBitW59 *bs, const unsigned char &v)
+                CBitW59 &bs, const unsigned char &v)
             {
-                bs->Method0044DF40((char *)&v, 8, 1);
+                bs.Method0044DF40((char *)&v, 8, 1);
             }
         };
-        W8Ref90::Write(&bs,
+        W8Ref90::Write(bs,
                        (unsigned char)params[2]);
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
@@ -2231,7 +2266,23 @@ valid:
            the second only is the untried call-form
            axis (send-id form never dosed here).
            Same value/order/bits. */
-        g_004FC438->Send00493A40(g_sz004BE97C, &bs, *(unsigned short *)&params[1], 2);
+        /* B20R93: first Send through the register
+           const net local, second stays direct-g
+           (twin F7E0 R91; FAC0 both Sends direct-g
+           through R92, net dead after SetStyle).
+           Orig SendA40 mov ecx,[g] BEFORE xor edx/
+           mov dx,[esi+4], push 2, lea eax,bs; then
+           SendC10 xor ecx/mov cx,[esi+4] BEFORE
+           mov ecx,[g] -- receiver rematerialised
+           from g ahead of the id at the first site
+           only. Extending net's live range to the
+           first Send forces that ecx=[g] claim
+           order; same receiver/args/order.
+           Confirm: 8b0d38c44f00 33d2 668b5604 at
+           A40, 33c9 668b4e04 before 8b0d at C10,
+           size 333; refute: net takes a callee-
+           saved seat, size moves, or order inert. */
+        net->Send00493A40(g_sz004BE97C, &bs, *(unsigned short *)&params[1], 2);
         g_004FC438->Send00493C10(g_sz004BE97C, &bs, (unsigned short)params[1], 2);
     }
     return 1;

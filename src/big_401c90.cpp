@@ -678,7 +678,9 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
     persists (front end canonicalizes to list order, inert)
     or index/retval claim a callee-saved seat and cascade,
     then revert. Semantics identical. */
-    register cell *retval; /* B20R92: register hint on the retval
+    cell *retval; /* B20R93: register dropped, plain restored
+    (R92 obj 5208 vs orig 5176, seat swap persisted). R92 was
+    the register hint on the retval
     parameter (register-claimant completeness axis; K&R form R85,
     alias first/last/plain R86/R88/R89, param-home checks R87,
     K&R declaration order R90 and grouped data+code declarator
@@ -755,7 +757,24 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
        to orig EDI/ESI, size-neutral. &amx never taken, alias
        slotless, amx_ dead after the copy. Risk: coalesces
        inert (swap persists) or extra copy/cascade, revert. */
-    cell codesize;
+    ucell codesize; /* B20R93: local type axis, never dosed
+       (register/const/alias/K&R/grouped-declarator doses
+       R85-R92 all left the +0x4 amx/data seat swap, and
+       R92 register retval overshot to 5208, reverted
+       above). Stock src/amx/amx.c declares `ucell
+       codesize;`; this file always had signed cell with
+       explicit (ucell) casts at the RET/RETN bounds
+       checks, where orig compares unsigned (0x402421
+       cmp ebp,ecx / 0x402423 jnc). The signedness of the
+       entry EDX claimant (0x401cd8 mov edx,esi /
+       0x401cda sub edx,ecx) is a fresh allocator input
+       that may rotate amx/data to orig EDI/ESI,
+       size-neutral (same width/slot, esi/edi equal
+       length). Semantics identical: same bit pattern,
+       unsigned subtraction wraps as before, casts at
+       the checks become no-ops. Confirm: entry push
+       edi, amx=EDI, data=ESI; refute: swap persists
+       (inert) or entry schedule cascades, then revert. */
     /* B19R2 (obj 5168 vs orig 5176, -8): volatile
      * hdr pointer, fresh non-RMW dose (codesize
      * inert, frm +20, reset_hea +172, stk +220).

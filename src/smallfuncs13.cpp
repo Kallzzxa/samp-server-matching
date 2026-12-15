@@ -1952,7 +1952,22 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             /* B20R53: o induction pointer dropped (R52 obj 1B short: jz disp +0x23 obj 2b vs orig 2c, SIB still [esi+eax]); direct dst load in esi as orig mov esi,[esp+0x10] */
             /* B20R47: natural for-loop instead of hand-rotated goto loop (R46 post-inc subscript in goto form obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; every addressing node/helper/o-pointer form inert or worse). Orig is a rotated natural loop: 7-byte lea esp,[esp] pad at 16-aligned head 0x60, bottom inc edx/cmp edx,edi/jne, j=eax induction value seated as SIB base with dst=esi index. A compiler-rotated for loop gives VC7.1 induction-variable recognition for i/j that the goto form bypasses, aiming to seat j as base and drop the extra byte. i/j zeroing and arm structure unchanged. */
             for (; i != len; ++i) {
-            char c = s[i];
+            /* B20R93: c temp eliminated, s[i] read directly
+               in the range test and the store below (named
+               char c in every form; type/width, subscript,
+               helper and provenance axes all inert at 93,
+               SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/
+               [eax+ecx]). Orig loads once mov cl,[edx+ebx],
+               cmp cl,0x2d jl / cmp cl,0x7a jg, stores cl at
+               [eax+esi] -- one CSE'd load, no named temp
+               claimant between the matched load subscript
+               i=edx base and the store subscript j=eax.
+               Removing the temp ties the store value
+               directly to the s[i] addressing node, aiming
+               to seat j as SIB base in all three stores at
+               identical size/homes. Confirm: 93 B, SIB
+               0x30/0x30/0x08; refute: 93 B SIB inert or a
+               reload/size change. */
         // B19R10: stores written *(j + d) / *(j + dst),
         // j incremented as its own statement (R9 plain
         // d copy fixed the homes s=ebx/len=edi/dst=esi
@@ -1972,7 +1987,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // restoring mov ecx,dst / mov [eax+ecx],0 and
         // dropping the xor (-1, to 93). Mangling
         // unchanged.
-            if (c >= '-' && c <= 'z') {
+            if (s[i] >= '-' && s[i] <= 'z') { /* B20R93: direct s[i], c temp eliminated, see above */
                 // B20R2: reversed subscript ((char *)d)[(int)j]
                 // (R14 j[d].c inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]). VC7.1
@@ -2051,7 +2066,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
                 /* B20R48: 1-byte memcpy intrinsic store + separate j++ (natural for-loop B20R47 inert: obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; post-inc subscript B20R46 also 94, separate j++ was the 93-byte form; every direct/helper addressing node inert). Orig store mov [eax+esi],cl seats induction j=eax as SIB base with dst=esi index, like matched load s[i]=[edx+ebx]. A memcpy intrinsic expansion is a distinct addressing path from subscript/deref nodes: dest written (char *)(j + d) names j first, aiming to encode [eax+esi]; source s + i reuses the matched [edx+ebx] load already in cl for the range test. */
-                a[j][0][0] = c; /* B20R89: j as FIRST-dimension subscript (R88 bare unsigned long j in middle dimension a[0][j][0] inert 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; every addressing node/helper/type axis inert). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats its sole subscript i; a middle-dimension subscript is scaled/offset-folded behind the array base claimant d, while the outermost subscript names j as the primary addressing operand, aiming to flip all three SIB bytes at identical size/homes. Terminators below same. */
+                a[j][0][0] = s[i]; /* B20R93: direct s[i] store, c temp eliminated */ /* B20R89: j as FIRST-dimension subscript (R88 bare unsigned long j in middle dimension a[0][j][0] inert 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; every addressing node/helper/type axis inert). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats its sole subscript i; a middle-dimension subscript is scaled/offset-folded behind the array base claimant d, while the outermost subscript names j as the primary addressing operand, aiming to flip all three SIB bytes at identical size/homes. Terminators below same. */
                 j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/

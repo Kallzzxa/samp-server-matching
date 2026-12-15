@@ -932,8 +932,27 @@ void __stdcall ProcessNetworkPacket(
         register unsigned short cookie = /* R81: register+ushort combo untried (R50 widened plain ushort to register uint, inert); orig 0x456bc4 mov si,word [ebx+1] then xor eax,esi/cmp ax,dx -- no movzx */
             *(unsigned short *)(data + 1);
         if (Func00491E30()) {
-            if ((unsigned short)(g_004CAC38 ^ cookie) !=
-                (unsigned short)(ba ^ g_004FC474)) {
+            /* B20R93: cookie compare operand order flipped
+               (obj 2991 vs orig 2989, +2 pad excess; R92
+               fallthrough return drop rejected, register/
+               decl/found axes exhausted through R91).
+               Orig evaluates the ba side first: 0x456bd1
+               mov eax,[g_004FC474] (moffs), 0x456bd6 mov
+               edx,edi (ba), xor edx,eax, then 0x456bda mov
+               eax,[g_004CAC38], xor eax,esi (cookie), cmp
+               ax,dx / jz pass. Source wrote the g_004CAC38
+               side first, inviting the reverse load order;
+               this site is proven size-sensitive (R6 +1
+               from the xor register flip moffs -> disp32).
+               Writing ba ^ g_004FC474 as the left operand
+               mirrors orig load/xor scheduling and targets
+               the 2B pad. Confirm: obj 2989 or byte gain
+               at the cookie xor; refute: obj stays 2991
+               (scheduling inert) or grows (revert).
+               Semantics/EH/mangling unchanged, funclets
+               4b0ea6/4b18db/4b1d10 untouched. */
+            if ((unsigned short)(ba ^ g_004FC474) !=
+                (unsigned short)(g_004CAC38 ^ cookie)) {
                 if (Func00491E40())
                     logprintf("[connection] %s requests "
                               "connection cookie.",

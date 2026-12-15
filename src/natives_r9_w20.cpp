@@ -391,6 +391,26 @@ int Func004732A0(void *amx, int *params)
     if (!veh) {
         return 0;
     }
+    /* B20R93: reference alias to *veh for every field
+       access below (ref vs copy; still mismatched thru
+       R92 optimize xa). Orig homes the vehicle pointer
+       in ESI from the slot load across Helper00403100
+       and reads every field straight off it: fld
+       [esi+0x1c]/[esi+0x20] in both zero checks and
+       the atan2 arm, mov ecx,[esi+0x92] in the zero
+       arm, no pointer reload or copy anywhere. Alias
+       claimants demonstrably move this unit (cell/ang
+       aliases swung obj 241<->233, R74-R77) but the
+       alias was only ever put on the angle/cell slots,
+       never on veh itself, which stayed a plain
+       register pointer copy. A reference local is a
+       distinct allocator claimant born right after the
+       null test, live across the call and both arms,
+       seating the field loads off the ESI home as
+       orig. Semantics identical: same object, same
+       fields, same order. Confirm: 237 with esi field
+       loads throughout. Refute: inert or reshuffle. */
+    CVehicleW20 &v = *veh;
     {
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
@@ -782,8 +802,8 @@ int Func004732A0(void *amx, int *params)
            fucompp). Matched twin 0x467860 writes
            elem->m_1c != g_004B2700 and emits fld const /
            fld [esi+0x1c] as orig here. Semantics same. */
-        if (veh->m_1c != g_004B2700 ||
-            veh->m_20 != g_004B2700) {
+        if (v.m_1c != g_004B2700 ||
+            v.m_20 != g_004B2700) {
             // R9 fix4: angle through a reference alias to a
             // struct member (smallfuncs40 vehicle-sync angle
             // B19R5 shape: same m_1c/m_20 atan2 + 0/360
@@ -1084,7 +1104,7 @@ int Func004732A0(void *amx, int *params)
                zero checks or the zero arm; final store
                reads frame.angle directly. */
             /* R84: ang plain local declared with frame */
-            float ang = atan2(-veh->m_1c, veh->m_20) *
+            float ang = atan2(-v.m_1c, v.m_20) *
                     g_004BB33C; /* B20R80 cast-free */
             if (ang < g_004B2700) {
                 ang += g_004BB338;
@@ -1096,7 +1116,7 @@ int Func004732A0(void *amx, int *params)
             *out = bits;
             return 1;
         } else {
-            register int bits = *(int *)&veh->m_92; /* R81: m_92 bits in register temp before volatile cell reload; orig mov ecx,[esi+0x92] / mov edx,[esp+8] / mov [edx],ecx load order, direct store lets volatile cell load first */
+            register int bits = *(int *)&v.m_92; /* R81: m_92 bits in register temp before volatile cell reload; orig mov ecx,[esi+0x92] / mov edx,[esp+8] / mov [edx],ecx load order, direct store lets volatile cell load first */
             /* B20R87: named register out temp for the
                zero-arm store, declared after bits (R81
                bits temp zero arm, R82/R83 out+bits angle

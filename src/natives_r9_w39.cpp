@@ -671,10 +671,27 @@ int Func00476F10(void *amx, int *params)
                    loads. a-before-sub-load interleave
                    and R51 single-load id/td kept. Same
                    values/order/semantics, bit-exact. */
-                if (TrySetPreviewRotW39(player->m_2d4b,
-                                        params)) {
-                    return 1;
-                }
+                /* B20R93: direct return of the helper
+                   result (temp/branch elimination, not
+                   a claimant sweep). Orig tail: call
+                   0x46fd60, mov eax,1, pop esi,
+                   add esp,0x10, ret; shared fail xor
+                   eax,eax -- no test of an intermediate
+                   result and no second materialisation
+                   of 1 in the caller. The if(...) {
+                   return 1; } wrapper makes the inlined
+                   helper's 1/0 a tested temporary with
+                   its own success block. Returning it
+                   directly lets the helper's return 1
+                   (after the call) and return 0 (sub/
+                   td guards) be the function's own
+                   tails, exactly orig's two exits.
+                   Same values/order/semantics. Confirm:
+                   size 176, call then mov eax,1 with no
+                   test eax; refute: same diff (wrapper
+                   already merged) or size moves. */
+                return TrySetPreviewRotW39(player->m_2d4b,
+                                           params);
                 /* B20R75: clone/forwarder removal in the
                    R59+R74 layout (no top copies,
                    single-load id/td). Orig 0x476f81-aa

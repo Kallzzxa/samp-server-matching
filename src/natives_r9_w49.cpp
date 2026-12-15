@@ -253,7 +253,7 @@ int Func00479F10(void * const amx, int * const params) /* B20R92: top-level cons
        volatile-qualified dest pointer never). Volatile dest makes
        &dest/reload volatile claimants, reseeding allocator order
        aiming &dest eax, addr ecx, amx edx; reload already orig. */
-    int *dest;
+    register int *dest; /* B20R93: register dest (orig lea eax,[esp+8] &dest push eax, ecx=[edi+8] addr, edx=amx reload, size 95; obj rotated addr edx/amx eax/&dest ecx through R21-R92 incl register elem/params/wrapper-params, const amx+params R91/R92, member-fastcall+reference-out+return wrapper R86-R90 -- register hint never on the address-taken dest local itself). Register claimant raises &dest colouring priority aiming lea eax, addr ecx, amx edx as orig; address-taken so slot/push ecx frame unchanged. Confirm: rotation flips, size 95; refute: same rotation (hint ignored for address-taken local). Semantics identical, mangling unchanged. */
     /* B20R22: register elem claimant, plain len
        (obj 97 vs orig 95, orig push edi at +0x10
        where obj has a mov).  Prior register hints
@@ -551,6 +551,7 @@ int Func00479F70(void * const amx, register int * const params) /* B20R92: regis
         CDestOpW49() {}
         __forceinline int **operator&() { return &p; }
         __forceinline operator int *() { return p; }
+        __forceinline operator int **() { return &p; } /* B20R93: see call site */
     }; /* B20R87: orig mov ecx,[edi+8] addr/mov edx,[esp+0x10] amx/lea eax,[esp+8] &dest push eax/ecx/edx add esi,0x112; obj rotated edx/eax/ecx R21-R86 incl operator& holder R85 const params R86. Untried: user-defined ctor, dest constructed-object claimant seeded at declaration reseeding order aiming &dest eax addr ecx amx edx; empty ctor/no dtor. Confirm flip size 98; refute same/SEH growth. Signature/const untouched. */
     CDestOpW49 dest;
     /* B20R39: exact twin of Func00479F10: orig
@@ -703,7 +704,7 @@ int Func00479F70(void * const amx, register int * const params) /* B20R92: regis
                 return d.p;
             }
         };
-        Helper00403100(amx, params[2], &CDestOfW49::Of(dest)); /* B20R88: orig mov ecx,[edi+8] addr/mov edx,[esp+0x10] amx/lea eax,[esp+8] &dest push eax/ecx/edx add esi,0x112; obj rotated edx/eax/ecx R21-R87 incl operator&/ctor holder, const params, cdecl/fastcall/stdcall/reverse/template wrappers. &dest never a helper return-value claimant (eax seat by convention, cf VidOfW49 R16); Of() return reseeds aiming &dest eax addr ecx amx edx. Confirm flip size 98; refute same rotation. Signature untouched. */ /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx, name add esi,0x112 at push; obj rotated edx/eax/ecx through R21-R78. Template wrapper judged R76 only with SetStrW49 wrapper homes in the colouring, direct SetString R78 only with destRef reference claimant; template GetAddrW49 + direct SetString + plain &dest is unjudged. Confirm: flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
+        Helper00403100(amx, params[2], (int **)dest); /* B20R93: conversion-operator return &dest (orig lea eax,[esp+8] &dest push eax, ecx=[edi+8] addr, edx=amx reload, add esi,0x112, size 98; obj rotated addr edx/amx eax/&dest ecx through R21-R92 incl operator& holder+ctor R85/R87, const params/register params R86/R92, Of pointer/reference return R88/R91 -- &dest never a user-defined conversion return claimant). Explicit (int**)dest makes &dest a conversion return value (eax seat by convention, cf helper-return VidOfW49) aiming lea eax, addr ecx, amx edx; lea/reload bytes unchanged, Of struct now unused. Confirm: rotation flips, size 98; refute: same rotation. Semantics identical, mangling unchanged. */ /* B20R88: orig mov ecx,[edi+8] addr/mov edx,[esp+0x10] amx/lea eax,[esp+8] &dest push eax/ecx/edx add esi,0x112; obj rotated edx/eax/ecx R21-R87 incl operator&/ctor holder, const params, cdecl/fastcall/stdcall/reverse/template wrappers. &dest never a helper return-value claimant (eax seat by convention, cf VidOfW49 R16); Of() return reseeds aiming &dest eax addr ecx amx edx. Confirm flip size 98; refute same rotation. Signature untouched. */ /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx, name add esi,0x112 at push; obj rotated edx/eax/ecx through R21-R78. Template wrapper judged R76 only with SetStrW49 wrapper homes in the colouring, direct SetString R78 only with destRef reference claimant; template GetAddrW49 + direct SetString + plain &dest is unjudged. Confirm: flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
         Helper00403250(dest, elem->m_112, 0, 0, params[3]); /* B20R90: phys temp elimination (orig ecx=[edi+8] addr, edx=amx, lea eax=&dest, push eax/ecx/edx, dest reload ecx, add esi,0x112, size 98; obj rotated edx/eax/ecx through R21-R89 incl operator holder R85, const params R86, ctor R87, Of return R88, const elem R89, phys local since R81). Conversion claimant in argument position instead of named local reseeds colouring aiming addr ecx, amx edx, &dest eax. Confirm rotation flips size 98; refute same rotation. */
         }
         return 1;
@@ -941,8 +942,25 @@ int Func0047A120(void *amx, register int * const params) /* B20R92: register con
     };
     CVehiclePoolW49 * const pool = CNetGetW49::Get()->m_c; /* B20R88: orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool before sub esp, ax id, cmp ax,2000, slot [ecx+edx*4+0x3f54]; obj 264=8b0d mov ecx,ds:g coalesced through direct/pool/reference/getter/register/volatile/template/chain/const R74-R87, g never a helper return-value claimant (eax seat by convention, cf VidOfW49 R16). Get() return seats g eax a1, pool ecx; volatile m_c + const pool kept. Confirm 263 a1 +0xe; refute 264/8b0d. No signature change. */ /* B20R90: pool declared before id, orig birth order (orig a1 mov eax,ds:g then mov ecx,[eax+0xc] pool before sub esp, ax id after params esi, cmp ax,2000, slot [ecx+edx*4+0x3f54]; obj 264 8b0d g coalesced into pool ecx through direct/pool/reference/getter/named-id/register/volatile/template/chain/const-pool/helper-return R74-R88, const id before pool R89; pool-first only on plain R76-R79 skeleton, never with const id plus const pool plus helper-return g plus volatile m_c). Reseeding birth order to orig should seat g eax pool ecx. Confirm 263 a1 +0xe; refute 264 8b0d. Independent initialisers, semantics identical. */
     const unsigned short id = (unsigned short)params[1]; /* B20R89: const id local (plain id since named-id dose; const pool R87/helper-return g R88 kept, obj 264 8b0d vs orig 263 a1 mov eax,ds:g/mov ecx,[eax+0xc] pool, ax id cmp ax,2000). Write-once id claimant reseeds entry colouring so g seats eax and pool ecx. Confirm 263 a1; refute 264. Coordinator dose, worker 429. */
-    CVehicleW49 *veh;
-    if ((veh = CVehiclePoolW49::GetVehicleW49(pool, id))) {
+    /* B20R93: const veh born by initialisation, not
+       condition-assignment (orig mov eax,ds:g a1 /
+       mov ecx,[eax+0xc] pool before sub esp, ax id,
+       cmp ax,2000 jae, movzx edx,ax, slot eax=
+       [ecx+edx*4+0x3f54] test eax je fail, ecx=
+       params[2] stored [eax+0xa2]; obj 264 = 8b0d g
+       coalesced into pool ecx through direct/pool/
+       reference/getter/named-id/register-pool/
+       volatile/template/chain/condition-assign R85/
+       const-pool R87/helper-return R88/const-id R89/
+       pool-first R90/fastcall-getter R91/const-params
+       R92, veh itself never const). Write-once const
+       veh claimant born before the branch reseeds
+       entry colouring so g seats eax a1 and pool ecx
+       as orig. Confirm: obj 263, a1 at +0xe; refute:
+       still 264/8b0d. Semantics identical. */
+    CVehicleW49 * const veh =
+        CVehiclePoolW49::GetVehicleW49(pool, id);
+    if (veh) {
         veh->m_a2 = params[2];
         CBitW49 bs;
         /* B20R56: asm evidence: orig xor eax,eax /

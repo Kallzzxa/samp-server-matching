@@ -568,6 +568,15 @@ struct CStr46 {
     ~CStr46();               // 0x00490740
 };
 
+/* B20R93: auth-string accessor for the Packet_ClientJoin
+   temp rewrite below: orig cmp [eax+0x18],0x10 / jc lea
+   eax,[eax+4] else mov eax,[eax+4] straight off the B860
+   sret eax (0x49d37b-0x49d391), no slot traffic. */
+static __forceinline char *AuthStr46(const CStr46 &s)
+{
+    return s.m_18 < 0x10 ? (char *)s.m_buf : s.m_4;
+}
+
 // Batch 18: BitStream size is the real 0x114 (same as
 // CBit46 in matched BroadcastSync).  Orig ctor/dtor sites
 // put bsIn at frame+0x4c and bsOut at frame+0x164 (lea
@@ -1458,7 +1467,25 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
         goto reject4; /* B20R40: orig reject arms sit after the auth block (0x49d422-0x49d439), checks jump forward to them */
     }
     if (small.version != 0xfde ||
-        (small.challenge ^ 0xfde) != g_004FC470_46) {
+        /* B20R93: challenge compare operands swapped to
+           orig order (orig 1646, frame sub esp,0x748,
+           bsIn/bsOut/name/gpci/auth/big esp+0x58/0x170/
+           0x2a8/0x3b0/0x4b8/0x5c0; const packet R92,
+           ternary fail R91, register dataLen R90).
+           Orig 0x49d1cf: mov ecx,[esp+0x34] challenge /
+           mov eax,[0x4fc470] / xor ecx,0xfde /
+           cmp eax,ecx -- the global is the cmp lhs in
+           eax, the longer form vs cmp ecx,[global]
+           the current rhs-global source invites; every
+           other compare in the body already matches
+           orig lhs (modByte cmp dl,[eax+0x6b], strlen
+           cmp eax,ecx, playerId cmp si,0x3e8). Global-
+           first source is the untried shape for the
+           eax seat. Confirm: mov eax,[g]/cmp eax,ecx
+           at the challenge test, size toward 1646;
+           refute: inert or cmp ecx,mem retained.
+           Same test/order, not mangled. */
+        g_004FC470_46 != (small.challenge ^ 0xfde)) {
         goto reject1; /* B20R40: orig 0x49d432 */
     }
     if (small.modByte != g_004FC438_46->m_6b) {
@@ -1778,40 +1805,36 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
            shapes (B18R6/R10), never s-scope exit
            before the branch.  Semantics identical. */
         register bool failed;
-        {
-            CStr46 s = big.Method0049B860(0x10);
-            /* B20R25: volatile pointer locals authStr
-               and remote below (obj 1630 vs orig 1646,
-               -16).  Volatile was tried on small.reason,
-               the length/mod bytes, challenge/version,
-               reason2 and the s1/s2 size reads
-               (B18R11-B20R23), never on these two
-               pointer locals: plain authStr rides a
-               register straight into the AddPlayer arg
-               pushes and plain remote stays in eax for
-               the test/store, dropping the slot
-               store+reload traffic at both sites.
-               Volatile pointers force a frame-slot
-               store and reload at each use (authStr
-               push, remote test and [remote+0xcb6]
-               store), restoring roughly the missing
-               16 bytes without touching layout, the
-               EH scope shape, or the bool-failed form.
-               Semantics identical. */
-            /* B20R31: plain authStr: orig cmp [eax+0x18],0x10 /
-               jc lea eax,[eax+4] else mov eax,[eax+4], pushed
-               directly, no slot store/reload. */
-            char *authStr = s.m_18 < 0x10 ? s.m_buf : s.m_4;
-            // B18R3: bool failed (obj 1524 vs orig 1646;
-            // orig mov ebx,eax / neg ebx / sbb bl,bl /
-            // inc bl after AddPlayer, bl tested after
-            // the ~CStr46 call -- a materialized bool
-            // (result == 0) live across the destructor,
-            // not an int ok tested in eax).
-            failed = pool->AddPlayer46(playerId, name, // B20R5
-                                            authStr, gpci,
-                                            0) == 0;
-        }
+        /* B20R93: s as a full-expression temporary, one
+           object slot for both EH states (relay structural
+           finding: orig frame sub esp,0x748 / 1646B, s1
+           temp and s share esp+0x3c = ebp-0x724, s2 temp
+           esp+0x28c, flag ebp-0x730; obj frame 0x760 /
+           1670B with the named s in its own slot -- one
+           extra CStr46 home inflating the frame 0x18.
+           Orig 0x49d368-0x49d3c0: B860 sret lea esp+0x3c,
+           cmp [eax+0x18],0x10, state byte 3, authStr off
+           eax, AddPlayer, mov ebx,eax/neg/sbb/inc bl,
+           lea ecx,[esp+0x3c], state dword 1, ~CStr46,
+           then test bl. A temporary bound into the
+           AddPlayer argument lives to the end of the
+           failed assignment full expression, so it
+           destructs after the bool materialises and
+           before the failed test, exactly orig's order,
+           and as a temporary it draws from the same
+           temp slot pool as the s1/s2 temporaries above
+           instead of owning a named-local home. Stop
+           dosing volatile/register/align/pad/decl-order
+           on this function (16 combos, frame stuck
+           0x760). Confirm: sub esp,0x748, s lea on the
+           s1 slot, funclet leas ebp-0x708/-0x5f0/-0x724
+           credit; refute: frame stays 0x760 or dtor
+           moves before the bool. Semantics identical:
+           same B860 call, same authStr, same AddPlayer
+           args/order. */
+        failed = pool->AddPlayer46(playerId, name,
+            AuthStr46(big.Method0049B860(0x10)), gpci,
+            0) == 0;
             /* B20R88: swap the two addr arguments to orig:
                failed arm closes addr2 (mov edi,[esp+0x28]
                under sub esp,8 = frame+0x20, the
@@ -2716,7 +2739,7 @@ int Func0049E480(unsigned int ip,
            drop that slot store/reload pair. */
         char *bufI = (char *)Helper0049F654_46(frame.total); /* B20R90: plain bufI, volatile ptrI kept (orig 1957, i-case buf homed frame+0x14 store under malloc push, reloads for sendto/free, ptr riding eax add eax,0xb then homed slot with reloads across memcpy calls; volatile bufI R88 plus volatile ptrI R89 both slot-forcing). Volatile ptrI was only tried with volatile bufI; plain bufI with volatile ptrI is the untried combination, letting buf ride a register to the ptrI bind while ptrI keeps orig slot traffic. Confirm: size toward 1957 with ptr slot reloads and no buf slot pair; refute: inert or buf homes anyway. Same writes/order, not mangled. */
         memcpy(bufI, dataCopy, 11);
-        char *volatile ptrI = bufI + 11; /* B20R89: volatile ptrI in i-case (orig 1957, ptr homed in frame slot with reloads across memcpy calls; bufI made volatile R88, ptrI plain case local can ride a dead register across the memcpy sequence. Volatile ptrI forces orig slot homing/reload pattern. Same writes/order) */
+        char *ptrI = bufI + 11; /* B20R93: plain ptrI, volatile dropped (orig 1957; R89 volatile ptrI + R90 plain bufI still mismatch). Re-reading orig 'i' tail: ptr never owns a slot -- buf slot store mov [esp+0x14],eax under the malloc push (0x49e6ab), then ptr rides eax the whole sequence: add eax,0xb (0x49e6af), word stores [eax+1]/[eax+2] with inc/add eax, dword [eax+2]=hostLen, rep-movs dest via edi=eax, add eax,edx/ebp advances, dword length stores through eax (0x49e6af-0x49e705), no ptr store/reload anywhere. Volatile ptrI forces a slot store+reload at every *ptrI++/store/memcpy-dest site orig lacks. Plain ptrI was only tried pre-R80 slot-alias/store-order/ternary doses and with volatile bufI (R88); plain bufI+plain ptrI on the current base is untried and lets ptr take the eax chain while bufI keeps its slot pair. Confirm: eax ptr chain, no ptr slot traffic, size toward 1957; refute: inert or ptr claims callee-saved home. Same writes/order, not mangled. */
         *ptrI++ = password; // B20R10
         *(unsigned short *)ptrI = (unsigned short)playersI;
         ptrI += 2;

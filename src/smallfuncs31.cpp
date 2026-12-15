@@ -1471,7 +1471,8 @@ void CUnk0045D840::Wrap()
                 lim = e->m_4; /* B20R92 fix: lim declared before do-while (while-condition scope), load order unchanged */
                 i++;
                 pp += 4;
-            } while (i < lim + 1);
+                lim++; /* B20R93: lim increment as its own statement after i/pp increments, test i<lim (orig 251 bottom: mov eax,[esi+4] / inc edi / add ebx,4 / inc eax / cmp edi,eax / jl -- the +1 is an in-place inc on the eax claimant after both increments, not a lim+1 expression value; R92 named lim but kept while(i<lim+1), letting VC7.1 lea/fold the +1 or hoist it ahead of inc edi). Statement form mirrors orig succession exactly; lim is reloaded each iteration so semantics identical. Confirm inc eax after add ebx,4 before cmp edi,eax, size toward 251; refute inert or inc hoisted. */
+            } while (i < lim);
             cap = q.m_c;
             head = q.m_4;
         } }
@@ -2287,6 +2288,8 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        without volatile reloads.  Semantics identical. */
     /* R81: i born before ctx init and reused as its zero (for-init i R80 still mismatch vs orig 254; orig mov edi,src / xor esi,esi / cmp edi,esi / mov ebx,ecx / mov [ctx.m_8],esi -- i=0 in esi precedes and supplies the ctx.m_8 store, before the src-null jz). Birthing i here mirrors that birth order and zero reuse. */
     int i = 0;
+    /* B20R93: late-born plain self copy (orig 254B: push ebx/ebp/esi/edi, mov edi,src, xor esi,esi, cmp edi,esi, mov ebx,ecx at 0x463c6f, mov [ctx.m_8],esi, ctx word stores, jz fail; ebx=this then succeeds to dst after loop). Prior: entry-born register self R58-R75 hoisted a load between entry pushes, implicit this R76-R92 still mismatch. A plain self temp born here, after i=0 and before ctx stores, mirrors the orig mov ebx,ecx birth point exactly (as late-born d/o aliases R86/R87 did for ebx/ebp successions) without an entry claimant. Confirm: all four pushes first, mov ebx,ecx after xor/cmp and before ctx.m_8 store, size toward 254; refute: inert copy-prop to implicit this or load still hoists between pushes. Semantics identical. */
+    CUnk00463C60 *self = this;
     ctx.m_8 = i;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
@@ -2322,7 +2325,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        the for plainly lets VC7.1 do that hoist and
        rotation itself. Semantics identical. */
     for (; i < len; i += 8) { /* B20R91: duplicate for-init i=0 dropped, i keeps its single birth before ctx init (orig 254: one xor esi,esi at 0x463c6b, cmp edi,esi, mov [ctx.m_8],esi reusing that zero, loop entered via cmp ebp,esi/jle with no second zeroing of esi anywhere. Prior doses: R80 i in for-init, R81 i born before ctx and reused as its zero but the for-init i=0 stayed, R84 subscript loop call, R85 folded out store, R86 register d, R87 register o, R88 named n, R89 register n, R90 subscript tail source, all still mismatch. The re-zero re-births the i claimant inside the guard, competing with the esi=i then pad succession orig shows; removing it leaves i born once at the orig xor point. Semantics identical: i is already 0 and nothing writes it between its birth and the loop, ctx stores do not touch it. Confirm: single xor esi,esi before the src test and ctx.m_8 store, size toward 254; refute: inert copy-prop or i reseats) */
-        Method004639C0(&src[i], &src[i + 4]); /* R84: address-of-subscript call form (pointer-add form in all prior doses; orig LEA ECX,[ESI+EDI+4]/PUSH/LEA EDX,[ESI+EDI]/PUSH/MOV ECX,EBX -- subscript addressing may reseat lea order/hoist) */
+        self->Method004639C0(&src[i], &src[i + 4]); /* R84: address-of-subscript call form (pointer-add form in all prior doses; orig LEA ECX,[ESI+EDI+4]/PUSH/LEA EDX,[ESI+EDI]/PUSH/MOV ECX,EBX -- subscript addressing may reseat lea order/hoist) */
     }
     /* B20R75: hdr born at its assignment after the loop
        (obj below orig 254; early hdr declaration R54-R74

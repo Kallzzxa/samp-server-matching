@@ -1702,7 +1702,19 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
     bs.Read((unsigned short *)&len, 8, 1);
     idx = self->m_80c.Method00460AC0(len);
     *(unsigned char *)&data = idx;
-    if (!bs.ReadC(&rpc.m_4, 32, 1))
+    /* B20R93: check order split to orig shape (orig
+       test al,jz fail after ReadC, then separate
+       cmp bl,0xff,jz fail; combined idx==0xff||!data
+       second test in every dose since B20R76, data
+       still ebx at +0x24 vs orig mov edi,[data]).
+       !data extender moved onto the ReadC condition
+       so the data range is source-live across the
+       ReadC call with idx already born in bl, and
+       the idx test stands alone as orig. Minimal
+       body-local, no frame/EH/decl change. Confirm:
+       +0x24 mov edi,[data], cmp bl,0xff standalone;
+       refute: data stays ebx or test bytes grow). */
+    if (!bs.ReadC(&rpc.m_4, 32, 1) || !data)
         return 0;
     /* B20R76: fn (still holding data) is re-tested
        after idx is born (orig mov edi,[data], cmp
@@ -1720,7 +1732,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        grows the obj by a test/jz pair, or +0x24
        still seats data in ebx, the hypothesis is
        refuted). */
-    if (idx == 0xff || !data)
+    if (idx == 0xff)
         return 0;
     data = (char *)self->m_80c.Method00460AB0(*(int *)&data);
     if (!data)
@@ -1959,8 +1971,23 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             if (m_33c[f.idx].m_0 &&
                 m_33c[f.idx].m_1.NotEqual(&id) &&
                 m_33c[f.idx].m_1.NotEqual(&g_004CAC3C)) {
-                (*(unsigned int **)&broadcast)[f.count] = f.idx;
-                f.count++;
+                /* B20R93: scan count claimed in a register
+                   local for the store+increment (obj 771
+                   vs orig 772; orig 453cb9 mov eax,[count]/
+                   mov ecx,[idx]/mov edx,[indices]/mov
+                   [edx+eax*4],ecx/inc eax/mov [count],eax
+                   -- direct f.count++ can fold to inc
+                   dword [count], 1 byte short of inc eax
+                   + mov store. Scan-end cnt R92 and every
+                   Send-arm claimant inert; the scan
+                   increment itself never claimed. Minimal
+                   body-local POD, dies in the arm, no
+                   frame/EH change. Confirm: obj 772 with
+                   inc eax/mov [ebp-0x14],eax; refute:
+                   stays 771 folded). */
+                register unsigned int c = f.count;
+                (*(unsigned int **)&broadcast)[c] = f.idx;
+                f.count = c + 1;
             }
         } while (++f.idx < m_8);
         /* B20R92: scan-end count register local (771 vs 772; orig mov eax,[ebp-0x14]/test eax 5B, plain folds cmp dword 4B; scan count test never claimed). POD local dies at test, no frame/EH change. Confirm 772 mov/test; refute 771 folded/ecx. */
@@ -2220,7 +2247,15 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                                      unsigned char flag, int extra,
                                      __int64 time)
 {
-    if (!data)
+    /* R93: entry data null test through volatile view
+       (obj ~705 vs orig 731; orig 4551c0 mov eax,[data]/
+       test eax,eax 5B before push ebx/esi/edi, plain
+       param test can fold cmp dword [data],0 4B. Data
+       Write arg claimed R86, broadcast/flag/m_c28/scan
+       tests R89/R30/R88/R92, entry test never claimed.
+       Body-local, no new local/EH/frame change.
+       Confirm: obj +1 mov eax/test eax; refute: inert). */
+    if (!*(char *volatile *)&data)
         return 0;
     // B19R5: volatile i/count (orig keeps both in frame
     // slots, loaded/stored per iteration; register homes
@@ -2818,8 +2853,20 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     f.bsdata = bs2.m_c;
     Method00453AC0(f.bsdata, bsbits, 0, 8, 0, *id, 0, 0,
                    (unsigned int)Helper0044E910());
-    remote->m_8ac = flag;
-    if (flag) {
+    /* R93: flag read once through volatile view into
+       register byte, stored and tested from it (obj
+       569 vs orig 570; orig 455a79 mov al,[flag]/test
+       al,al/mov [remote+0x8ac],al/jz -- one load+test
+       pair feeding both store and branch. Every len
+       form R46-R92 kept inc eax; plain flag store+test
+       can fold cmp byte [flag],0 beside a separate
+       store load. Body-local, no frame/EH/layout
+       change. Confirm: obj 570 mov al/test al/store
+       al; refute: inert 569 or fl spills). */
+    register unsigned char fl =
+        *(volatile unsigned char *)&flag;
+    remote->m_8ac = fl;
+    if (fl) {
         /* B20R32: key copied as one struct assignment
            (orig lea eax,[edi+0x89c] then four [eax+N]
            dword stores from key in ecx). */
@@ -3296,7 +3343,18 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                else lea eax; refute: still one merged
                site or bsp spills). */
             register CRakBase38 *self = this;
-            register CBit38 *bsp = &bs;
+            /* R93: bsp claimant dropped, &bs passed
+               directly in eq-arm fake-vtable call (orig
+               lea ecx,[bs]/push ecx 456347, then mov
+               ecx,esi, call [eax+0x30]; register bsp
+               since R83 predates fake-vtable R87 and
+               forces lea into a callee-saved reg + push
+               reg. Fake-vtable call alone breaks arm
+               merge now, claimant only perturbs lea
+               seat. Body-local, no frame/EH change.
+               Confirm: eq lea ecx,[bs]/push ecx, two
+               V12 sites, obj ~367; refute: arms merge
+               ~323 or lea seat unchanged). */
             /* R86: explicit CId38(id) copy-temp in eq arm only
                (orig duplicates whole V12 per arm, eq lea ecx,[bs]/
                vtable eax jmp dtor, else lea eax,[bs]/vtable edx
@@ -3347,7 +3405,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                two V12 sites, eq edx id load and call
                [eax+0x30], obj ~367; refute: arms merge
                ~323 or obj unchanged). */
-            vt->m_30(self, (int)id.m_0, bsp, 0, 8, 0,
+            vt->m_30(self, (int)id.m_0, &bs, 0, 8, 0,
                      id, 1);
             goto done;
         } else {
@@ -3868,7 +3926,18 @@ drain:
            list-pointer do-while combination. Confirm:
            obj 362 two Head sites; refute: still 350). */
         /* R85: drainNode plain, register dropped (orig node edi range across both Head sites, second Head before Push lea; register void* R84 kept merged single Head obj 350 vs orig 362 -- plain local lets VC rotation choose edi itself). */
-        register void *drainNode = list->Head(); /* B20R89: register drainNode in mixed-addressing shape (register R84/plain R85 both predate mixed Head R86/Next R87/Push R88, obj 350 merged vs orig 362 two Head sites). Orig node edi range across both Head sites, second Head before Push lea; register claimant beside distinct member this ranges may block un-rotation. Confirm 362 two Head sites; refute 350. Coordinator dose, worker 429. */
+        /* R93: plain drainNode, register dropped
+           (orig node one edi range across both Head
+           sites, second Head before Push lea, obj
+           362 vs merged 350; register drainNode R89
+           predates plain list R91 + plain queue R92,
+           plain drainNode R85 predates mixed
+           addressing R86-R88 -- plain node in this
+           exact context untried, claimant may block
+           VC rotation to two Head sites. Body-local,
+           no frame/EH change. Confirm: 362 two Head
+           sites, node edi; refute: still 350 merged). */
+        void *drainNode = list->Head();
         if (drainNode) {
             do {
                 p = *(void **)drainNode;
@@ -4247,7 +4316,7 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
     // B20R10: j != 16 bound (obj -1; operand/register
     // doses B20R3-R5 inert -- bound test form is the
     // untried axis for the lea esp pad byte).
-    for (; j < 16; ++j) /* B20R88: preincrement loop update (obj 1023 vs orig 1024, lea-esp pad short before XOR loop head 458700; j bound/operand/register/signedness/indexing/init-placement B20R3-B20R15 and random-operand signedness B20R87 inert, update form never tried -- VC7.1 loop optimizer/unroll alignment decision may differ for ++j vs j++ despite discarded value, restoring 7-byte lea esp,[esp] pad at 4586f7. Frame-neutral, no EH/local change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023) */ // B20R10F: j<16, decl at top
+    for (; j < 16; j += 1) /* R93: compound-assign loop update (obj 1023 vs orig 1024, 7-byte lea esp,[esp] pad at 4586f9 short before XOR loop head 458700; j++ and preincrement ++j R88 both inert, as were register/const param claimants R89/R91/R92 and j bound/operand/signedness/decl-placement -- j += 1 is the remaining update form and may reseed VC7.1 loop-unroll/alignment-pad choice. Body-local only, no frame/EH/local/file-scope change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023, update forms exhausted) */ /* B20R88: preincrement loop update (obj 1023 vs orig 1024, lea-esp pad short before XOR loop head 458700; j bound/operand/register/signedness/indexing/init-placement B20R3-B20R15 and random-operand signedness B20R87 inert, update form never tried -- VC7.1 loop optimizer/unroll alignment decision may differ for ++j vs j++ despite discarded value, restoring 7-byte lea esp,[esp] pad at 4586f7. Frame-neutral, no EH/local change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023) */ // B20R10F: j<16, decl at top
         remote->m_89c[j] = packet[j + 1] ^ ((unsigned char *)random)[j]; // B20R11F: indexing dest + packet-first (obj -1, lea-esp pad short; pointer-dest operand/register/bound doses inert, indexing form untried) /* B20R87: unsigned byte random operand (orig xor eax,eax/7-byte lea esp,[esp] pad 4586f7-4586f9, unrolled mov cl,[ebx+eax+1]/xor cl,[esp+eax+0x18]/mov [eax+ebp+0x89c],cl 458700; j/operand/indexing B20R3-B20R15 inert obj 1023 vs orig 1024, byte signedness never tried. Confirm 1024 pad; refute 1023) */
     remote->m_8ac = 1;
     packet++;

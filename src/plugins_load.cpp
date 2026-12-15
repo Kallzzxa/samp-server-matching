@@ -454,7 +454,25 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                and should reseat edx then eax. Confirm
                4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear,
                size stays 360. Refute seats unchanged. */
-            HMODULE volatile &hAmxLoadModule = pPluginData->hModule;
+            /* B20R93: volatile pointer aliases instead of
+               volatile references, R92 DWORD cast dropped
+               (exact 360; Amx reload seats orig edx/eax
+               0x46a69e/0x46a6ab vs obj eax/ecx). Captures,
+               value temps, plain/volatile reference aliases
+               (shared and per-call), register hint, chain
+               order, volatile result stores and result/reload
+               casts R72-R92 all fold or stay inert; a
+               reference is folded to its referent by the
+               front end, so it may never reach the allocator
+               as a distinct identity. A pointer alias is a
+               real named value (address of [esi]) whose
+               dereference still reloads [esi] fresh before
+               each push name/push reg/call edi, giving each
+               reload its own allocator node. Confirm: 4 diff
+               bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays
+               360. Refute: seats unchanged, address
+               materialised (size moves). Same calls/order. */
+            HMODULE volatile *phAmxLoadModule = &pPluginData->hModule;
             /* B20R72: capture AmxLoad result in a local
                (first diff +0xcf, reg byte of the hModule
                reload). Orig 0x46a69e: mov edx,[esi] /
@@ -687,10 +705,10 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                size moves. Same call/store/order. */
             *(AmxLoad_t volatile *)&pPluginData->AmxLoad =
                 (AmxLoad_t)(void *)GetProcAddress(
-                    (HMODULE)(DWORD)hAmxLoadModule, "AmxLoad");
-            HMODULE volatile &hAmxUnloadModule = pPluginData->hModule;
+                    *phAmxLoadModule, "AmxLoad");
+            HMODULE volatile *phAmxUnloadModule = &pPluginData->hModule;
             *(AmxUnload_t volatile *)&pPluginData->AmxUnload =
-                (AmxUnload_t)GetProcAddress(hAmxUnloadModule, "AmxUnload");
+                (AmxUnload_t)GetProcAddress(*phAmxUnloadModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig
                0x46a6ba/0x46a6c1/0x46a6e0: imm mov dword

@@ -2031,8 +2031,25 @@ __declspec(noinline) int Func0047D7A0(void *amx, /* B20R89: noinline on the nati
        pool test. Semantics and branch targets identical;
        CI confirms if +0x1c becomes 56 8d 4c 24, refutes
        if the diff stays at +0x1c..1f. */
-    if (pool && (unsigned short)p[1] < 1000 &&
-        pool->m_24de4[(unsigned short)p[1]]) {
+    /* B20R93: inverted guard + goto done, body in a plain
+       block (positive flat-&& guard since B20R76 through
+       optimize axwt R92: size exact 250, only +0x1c..1f
+       push esi shrink-wrapped past lea ecx,bs vs orig push
+       ebx/push esi/lea ecx,[esp+0xc]/call ctor, mov esi,
+       [esp+0x134] only after pool je). Orig pool je / cmp
+       ax,0x3e8 jnc / present jz all jump forward over a
+       fallthrough body to the one dtor epilogue; stating
+       that CFG directly (inverted tests, goto epilogue)
+       instead of a positive if the compiler must invert
+       may change the shrink-wrap decision so the esi save
+       is claimed in the prologue while its load still
+       sinks past the pool test. Semantics identical.
+       Confirm +0x1c = 56 8d 4c 24 size 250; refute diff
+       stays +0x1c..1f. */
+    if (!pool || (unsigned short)p[1] >= 1000 ||
+        !pool->m_24de4[(unsigned short)p[1]])
+        goto done0047D7A0;
+    {
         /* B20R57: direct pool subscript + explicit bounds test,
            Is()/At() helpers dropped (R56 register-const p before
            bs inert: push esi shrink-wrapped past lea ecx,bs at
@@ -2064,6 +2081,7 @@ __declspec(noinline) int Func0047D7A0(void *amx, /* B20R89: noinline on the nati
                 g_sz0047D7A0_004BE944, &bs,
                 (unsigned short)p[1], 2);
     }
+done0047D7A0:;
     return 1;
     } /* R82W43 inner scope */
 }
@@ -3121,9 +3139,21 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
     // bottom vs orig edi=highest, jl guard, jle
     // bottom; guard-continue on <= bound untried).
     register int i = 0; /* B20R92: register i on the R91 guard base (register i alone B18R13 and with register highest B19R4 inert 95, but never with i bound outside the for before the standalone highest guard on the current register-const claimant set; assume pool R90 and const-pointer params R89 inert 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10). Orig xor esi before test edi/jl, inc esi/cmp esi,edi/jle at bottom: i is the esi claimant born before the guard, and a register claim at that exact birth may shift loop-head alignment onto the 2-byte pad. Confirm size 96 head +0x11; refute still 95. */ /* B20R91 0x0048966f: explicit highest guard after i init (guard around for B19R8 overshot 98 with test edi before xor esi, i outside for alone differed, assume pool R90 and const-pointer params R89 inert 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10). Orig order is mov edi,highest then xor esi then test edi then jl exit then pad then head cmp si,3e8, with i<=highest test only at bottom cmp esi,edi/jle; binding i first in source order then a standalone highest<0 guard mirrors that CFG exactly and may shift loop-head alignment onto the 2-byte pad. Confirm size 96 head +0x11; refute still 95 or test order moves. */
-    if (highest < 0) {
-        return 0;
-    }
+    /* B20R93: inverted highest guard enclosing the for
+       (standalone if(highest<0) return 0 since R91, register
+       i R92 inert obj 95 vs orig 96, only delta loop-head
+       pad orig mov edi,edi head +0x11 vs obj nop head
+       +0x10; guard-around-for B19R8 overshot 98 but that
+       was the twin form with i declared inside the for, so
+       test edi emitted before xor esi). With i already
+       bound above, enclosing the loop in if(highest>=0)
+       keeps orig emission order mov edi,highest / xor esi
+       / test edi / jl exit while the loop head becomes
+       nested inside a branch block, which may shift its
+       alignment-pad selection onto the 2-byte form (+1).
+       Confirm size 96 head +0x11; refute still 95 or test
+       order moves. */
+    if (highest >= 0) {
     for (; i <= highest; ++i) { /* R85W39: prefix increment (postfix i++ in every loop-form dose; obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10). Orig bottom INC ESI/CMP ESI,EDI/JLE head with no old-value use; prefix form states that directly and may shift loop-head alignment onto 2-byte pad +1. Confirm 96 head +0x11; refute still 95. */
         // B18R6: for(;;) with bottom break test
         // (do-while R4/R5 and for R3 obj 95 vs orig
@@ -3323,6 +3353,7 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
                 }  /* R84: positive || state test (guard-continue inverted && form since B20R10F; || chain only tried in twin nested-if shape B19R7, never on current register-const claimant base; obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop +0x10). Orig cmp al,2/je found/cmp al,3/je found is the positive form; branch/block layout change may shift loop-head alignment onto 2-byte pad (+1). */
             }
     }
+    } /* B20R93 enclosing highest>=0 guard */
     return 0;
 }
 #pragma optimize("", on) /* B20R87 restore command-line opts */
@@ -3661,9 +3692,9 @@ void CUnk0048A230::Wrap(register int a1, register int model)  /* B20R40: see bel
         if (c - 1 != idx)  /* B20R75: guard clause, see above */
             return;
             CBit0048A230 bs;
-            unsigned short w = this->m_64; /* B20R92: w read via implicit this, not self alias (Send m_64 via this R85, but w via self since R53; assume slot R91, volatile-pointee slot R90, slot-at-top R89, plain self between guards R88 all size exact 261 with self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc, push esi/lea esi slot). Orig m_64 read via edi at both sites while slot=esi lives lea through final byte store; routing both m_64 reads through this leaves self a single-use lea-base claimant, dropping it below slot in allocation priority, may seat slot=esi and self/this=edi. Confirm push edi early, push esi at lea, size 261; refute swap persists. */
+            int w = this->m_64; /* B20R93: int w temp (orig both writes store full dword to the temp slot: xor eax/mov ax,[edi+0x64]/mov [esp+0x18],eax, then mov [esp+0x18],ebx model; ushort w + *(int*)&w cast store through R92, size exact 261 only self=esi/slot=edi swapped). A genuine int temp mirrors the dword stores without the cast-store claimant and may recolor self=edi/slot=esi; Method reads low 16 bits either way. Confirm push edi between bx compares, push esi at lea, size 261; refute swap persists. */ /* B20R92: w read via implicit this, not self alias (Send m_64 via this R85, but w via self since R53; assume slot R91, volatile-pointee slot R90, slot-at-top R89, plain self between guards R88 all size exact 261 with self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc, push esi/lea esi slot). Orig m_64 read via edi at both sites while slot=esi lives lea through final byte store; routing both m_64 reads through this leaves self a single-use lea-base claimant, dropping it below slot in allocation priority, may seat slot=esi and self/this=edi. Confirm push edi early, push esi at lea, size 261; refute swap persists. */
             bs.Method0044DF40((char *)&w, 16, 1);
-            *(int *)&w = model;
+            w = model; /* B20R93: plain int store, see above */
             bs.Method0044DF40((char *)&w, 16, 1);
             /* B20R52: a local dropped, a1 direct at Send (with t revert above restoring 261; orig mov eax,[esp+0x134] a1 loaded late, push 2/push eax/lea edx,bs/push ecx id -- a1 is a late transient, the named a claimant born after the writes was never dropped in plain body and may affect this=edi/slot=esi coloring). */
             g_pNetGame0048A230->Send00493B20(

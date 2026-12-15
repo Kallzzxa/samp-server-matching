@@ -1614,8 +1614,25 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             /* B20R88: explicit unsigned conversion on competitor. Sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx resent low spill 0x44f496 and fmul 0.001 0x44f49a; obj spill first. Prior: const field R36, commuted +7 R39, 7ULL R47, un-commuted R72 inert; casts on queue arg R35/R73/R74 never competitor tree. Field uniquely signed const __int64, implicit conversion via 7ULL; explicit adds distinct IL conversion node above loads feeding spill, fresh scheduler tie-break. Bits/add/shift/spill unchanged, size stay 2341. Risk canonicalized inert. */
             ((unsigned __int64)s->reliableMessageDataBitsResent +
              7ULL) >> 3,
+            /* R93: explicit unsigned cast on competitor in
+               header argument. Asm: sole cluster +0x380 orig
+               mov edi,[esi+0x108] queue load 0x44f490 BEFORE
+               mov [esp+0x78],ecx resent-low spill 0x44f496,
+               fmul 0.001 0x44f49a; obj spill first, queue load
+               one slot late (R91 const orderedMessagesOutOf-
+               Order inert). R88 explicit (unsigned __int64)
+               cast was only on data argument above; this
+               header subtraction is competitor field's other
+               use (spilled low reloaded [esp+0xa8] at
+               0x44f551, sub/sbb), still implicit signed->
+               unsigned conversion. Explicit node on that
+               second tree is fresh scheduler tie-break input
+               (type/qualifier flags proven here, B18R14);
+               bits/sub/add/shift/spill/slots identical, size
+               should stay 2341. Risk: canonicalizes inert. */
             ((s->reliableMessageTotalBitsResent -
-              s->reliableMessageDataBitsResent) + 7) >> 3,
+              (unsigned __int64)s->reliableMessageDataBitsResent) +
+             7) >> 3,
             (s->reliableMessageTotalBitsResent + 7) >> 3,
             s->messagesSplit,
             s->messagesUnsplit,
