@@ -3468,3 +3468,31 @@ matched.txt unchanged: samp-server **3561/3740
 check: no losses (392/1373, 47/130 unchanged). Plateau,
 satuan/round; 100% all-C++ not near, link step not
 done.
+
+## Batch 20 round 96 (2026-12-15)
+
+48 workers (6 file-partitioned coordinators x 8) over
+the 174-unit mismatch pool: 172 units dosed across 44
+files (d4fad0b), 2 skipped -- Packet_ClientJoin
+0x49cea0 (no new layout lever outside the STOP list;
+bsOut adjacency + ebx role still open) and logprintf
+0x492160 (x87-tail axes exhausted). CI run 49500816805
+success first try: byte-match summary 3823/4152 (same
+as rounds 94-95), funclets 178/183, uncredited still
+0x4b0ff7 + Packet_ClientJoin 0x4b1cc0/1ccb/1cd6/1cf8;
+MATCH + MATCH-FUNCLET address set identical to round 95
+final CI log (3972 unique) -- zero gains, zero losses.
+Tried and rejected by CI byte-compare include:
+RunUpdateCycle explicit empty ~CShaBlockL dtor (funclet
+0x4b0ff7 still uncredited; ctor cell R95 and dtor cell
+R96 both dead); amx_Exec grouped comma declarator
+reset_hea/reset_stk; ProcessNetworkPacket volatile
+found; enum-typed lzma claimants; register/const
+claimant flips smallfuncs32/38/39/40/41/42/43/44 +
+natives. matched.txt unchanged: samp-server
+**3561/3740 (95.21%, bytes 557176/652768 = 85.36%)**,
+total **4000/5243 (76.29%, bytes 68.18%)**. Remaining:
+179 (174 units + 5 funclets). samp-npc/announce
+regression check: no losses (392/1373, 47/130
+unchanged). Plateau, satuan/round; 100% all-C++ not
+near, link step not done.
