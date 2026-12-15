@@ -1261,11 +1261,36 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
            without the full-volatile cascade (litPrice/
            newLen read-half precedent). Main-loop
            priceRep site stays plain. */
-        price = GetRepPrice(i, p, state, posState) +
-                *(volatile unsigned int *)&repMatchPrice;
+        /* B20R106: initial-rep price in a plain temp, not
+               the volatile price local (obj 4552 vs orig 4548
+           +4, frame sub 0x64 vs orig 0x6c; R103 dosed the
+               head short-rep site, R104 assignment-in-condition,
+               R105 matchByte decl placement -- this site's
+               claimant never varied). Orig 0x48cb36-0x48cb68:
+               call GetRepPrice, edi=eax, add edi,edx
+               (repMatchPrice slot reload), then the len loop
+           reads edx=[lenPrice] / add edx,edi per iteration
+               -- the sum is EDI-resident across the whole len
+               loop with no price slot store and no per-iteration
+               reload. Assigning through volatile price forces a
+               slot store plus a volatile reload inside every
+               len iteration at the price2 derivation, plausibly
+               the +4. The value is dead after this loop on every
+               path (price is overwritten in the initial main
+               match and main loop before any read), so a plain
+               temp is semantics-identical; the R46 volatile
+               repMatchPrice read and operand order are kept.
+               Confirm: size drops 4552 -> 4548 (or toward it)
+           with the sum register-resident across the len
+               loop; refute: still 4552 (VC already kept EDI and
+               sunk the volatile traffic for free) or undershoot
+               to ~4545, then the claimant axis is closed. */
+        unsigned int repPrice =
+            GetRepPrice(i, p, state, posState) +
+            *(volatile unsigned int *)&repMatchPrice;
         for (len = repLen; len >= 2; len--) {
             unsigned int price2 =
-                price + EU(p, 0x376b4 + (posState * 0x110 + len) * 4);
+                repPrice + EU(p, 0x376b4 + (posState * 0x110 + len) * 4);
             /* B20R29: element pointer cached for the
                initial rep-match optimum[len] cluster
                (obj 4561 vs orig 4548, +13). Four

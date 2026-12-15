@@ -1593,8 +1593,23 @@ void __stdcall ProcessNetworkPacket(
         packet = Alloc0044FD50(length);
         memcpy(packet->m_10, data, length);
         packet->m_c = length * 8;
-        packet->m_2.m_0 = systemAddress.m_0;
-        packet->m_2.m_4 = systemAddress.m_4;
+        /* B20R106: 0x27 branch aggregate-copies m_2, 0x37
+           branch stays field-wise (obj ~2979 vs orig 2989,
+           -10; R104 un-shared the QueuePacket tail in source
+           and R105 cached SendTo2 outData, still -10 -- VC7.1
+           cross-jumps the now-identical 0x27/0x37 tails).
+           Orig duplicates both blocks in full (Alloc/memcpy/
+           m_c/m_2 stores/Method setup at 0x457101-0x45715f vs
+           0x457172-0x4571cc, divergent ecx/eax vs edx/eax
+           seating) and shares only from the 0x4571d0 join.
+           One aggregate copy (packed 6-byte CIdB5, same dword+
+           word stores) makes the two tails non-identical in IR,
+           defeating the merge and growing toward orig.
+           Confirm: obj up toward 2989, both blocks present,
+           share only at Method/QueuePacket. Refute: inert
+           ~2979 (copy canonicalised + re-merged) or overshoot
+           >2991, revert. Semantics/EH/funclets unchanged. */
+        packet->m_2 = systemAddress;
         packet->m_0 = (unsigned short)
             rakPeer->Method004538A0(systemAddress, 1);
         rakPeer->QueuePacket(packet); /* B20R104: raw-packet tail un-shared, own QueuePacket+return (obj ~2979 vs orig 2989; orig shares only QueuePacket at 0x4571db, shared tail is a size sink on this base). Confirm obj up toward 2989; refute overshoot >2991 or re-merged unchanged, revert. */

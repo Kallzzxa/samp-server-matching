@@ -2099,7 +2099,7 @@ __declspec(noinline) int Func0047D7A0(void *amx, /* B20R89: noinline on the nati
                250; refute diff stays +0x1c..1f or reshuffle. */
             if (flag)
                 goto sendc0047D7A0;
-            if (!pool->m_2de6c[(unsigned short)p[1]])
+            if (!*((unsigned short)p[1] + pool->m_2de6c)) /* B20R106: index-first SIB operand order on the m_2de6c send-branch test, the last base-first pool subscript in this unit (present m_24de4 index-first R104 + assignment-in-condition R105 inert, obj 250 exact, only +0x1c..1f push esi shrink-wrapped past lea ecx,bs vs orig push ebx/push esi/lea ecx,[esp+0xc]/call ctor, mov esi,params only after pool jz). Orig movzx eax,word [esi+4] 0x47d81f / mov ecx,[ebx+eax*4+0x2de6c] / test ecx / jz 0x47d84c: index in eax, pool base ebx, same addressing node as the present load. Rewriting this second pool access index-first may reweight the pool/params claimants so the esi save is claimed in the prologue while its load still sinks past the pool jz. Semantics identical. Confirm +0x1c=56 8d 4c 24 size 250; refute diff stays +0x1c..1f or reshuffle. */
                 goto send0047D7A0;
         sendc0047D7A0:
             g_p0047D7A0_004FC438->SendC00493A40(
@@ -3300,7 +3300,7 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
                    (+1 -> 96). CI confirms at size 96 head
                    +0x11, refutes if still 95. */
                 register const CElem0048966F * const e = /* B20R99: const-pointee e (obj 95 vs 96 loop-head pad mov edi,edi +0x11 vs nop +0x10; register-const-pointer R79, assume R96/R97, optimize xat R98 inert, const never on e pointee; e read-only m_3022/m_2f95). Confirm 96 head +0x11; refute 95. */
-                    pool->m_pp2[idx];
+                    *(idx + pool->m_pp2); /* B20R106: index-first SIB operand order on the e load, the last base-first subscript in this unit (present m_pp index-first R105, constant-left state tests R104, split state ifs R103 all inert; obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop head +0x10). Orig movzx eax,si / mov ebx,[edx+eax*4+0x24de4] / test ebx / mov eax,[edx+eax*4+0x25d84] / test eax / jz 0x489687-9e: idx eax reused as index against pool base edx at both loads. Matching that addressing node at the second load may shift loop-head alignment onto the 2-byte pad. Semantics/type identical. Confirm size 96 pad 8b ff head +0x11; refute still 95 or body bytes move. */
                 if (!e) {
                     continue;
                 }
@@ -3590,7 +3590,7 @@ __declspec(noinline) void CUnk0048A230::Wrap(register const int a1, register con
        independent return blocks change CFG/live-range
        weighting of this vs slot and may recolor
        this=edi, slot=esi. Semantics identical. */
-    struct CPairA230 { CUnk0048A230 *self; unsigned char *slot; }; /* R104: sole struct-pair claimant self/slot, orig push edi between bx compares, push esi at lea */
+    struct CPairA230 { unsigned char *slot; CUnk0048A230 *self; }; /* B20R106: pair member order swapped to slot-first (self,slot since R104 pair introduction, v.self m_64 routing R105 and noinline R103 inert; obj 261 exact, only self=esi/slot=edi swapped vs orig cmp bx,0x3e8/push edi/mov edi,ecx/jc 0x48a253-5b, push esi/lea esi,[ecx+edi+0xb7] 0x48a27a-7b). Under the R104 field order the first field (self) took esi and slot took edi, exactly backwards; making slot the first field may flip the pair claimant priority so slot=esi (saved at the lea) and self=edi (saved between the compares). Layout of the local pair only: assignments, uses, frame size, EH scope, signature/mangling unchanged. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists or frame moves. */ /* R104: sole struct-pair claimant self/slot, orig push edi between bx compares, push esi at lea */
     CPairA230 v; /* B20R96: plain slot pointer on the slot-in-c-init base (orig cmp bx,3e8/push edi/mov edi,ecx/jc 0x48a253-5b, push esi/lea esi,[ecx+edi+b7] 0x48a27a/7b, mov cl,[esi] 0x48a282; obj 261 exact only self=esi/slot=edi swapped; every prior dose raised slot priority -- register R89, volatile-pointee R90, assume R91 -- and the swap persisted). Orig allocation order is self first (edi, saved between the compares), slot second (esi at the lea); plain slot born in the c decl-init lowers it below self in claimant priority, which may seat self=edi/slot=esi. Load/store semantics unchanged (c load before bs ctor, *slot=0 after Send), EH/bs scope and frame unchanged. Confirm: +0x28=57, +0x4a=56, size 261; refute: swap persists or c load CSEs/reschedules. */  /* B20R89: register slot pointer declared before both guards, assigned at lea below (register reference slot bound at lea R82 + plain self between guards R88: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc, push esi/lea esi,[ecx+edi+0xb7]; slot-at-top R45/R78 was pointer form but never with plain-self-between-guards plus register a1/c base). Slot claimant born before self raises slot allocation priority above self, which may seat slot=esi, self=edi, push esi shrink-wrapped to assignment. Confirm +0x28=57, +0x4a=56, size 261; refute swap persists. */
     if ((unsigned short)model < 0x3e8)
         return;

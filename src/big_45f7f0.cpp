@@ -981,7 +981,26 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
            mov [esp+0x14],ebp / jnz) returns to the
            known 2614 baseline; paired with the fresh
            ack-window temp below. Semantics identical. */
-        CPacket0045F7F0 *firstPacket =
+        /* B20R106: register firstPacket temp (obj 2614 vs
+           orig 2613, +1 before +0x33e cleanup reloc; R53
+           assign-in-condition, R54 plain temp, R56
+           store-after-test all inert/reverted, register
+           hint never tried here). Orig 0x45fb1d-0x45fb36:
+           mov ebp,eax / test ebp,ebp / mov [esp+0x14],ebp
+           / jnz loop / lea ecx,[esp+0x20] / mov byte
+           [esp+0x16c],AL / call ~CRangeList -- result
+           homed in callee-saved ebp, tested there, eax
+           zero retained for the 7-byte EH-state AL store
+           (imm-0 form is 8 bytes = the +1). A plain temp
+           lets VC test/store via eax/slot and kill eax
+           before cleanup; register ties firstPacket to a
+           callee-saved claimant distinct from the eax
+           result, inviting the ebp home + AL reuse.
+           Same call/value/return, EH scopes untouched.
+           Confirm: 2614 -> 2613, +0x33e shift clears;
+           refute: still 2614 (hint ignored, already
+           ebp-homed). */
+        register CPacket0045F7F0 *firstPacket =
             DeserializePacket(&bs, time);
         packet = firstPacket;
         if (!firstPacket)

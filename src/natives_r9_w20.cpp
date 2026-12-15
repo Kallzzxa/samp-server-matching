@@ -1146,10 +1146,11 @@ int Func004732A0(void *amx, int *params)
                identical: > and <= are the exact flips of
                < and >=, NaN behaviour included. */
             if (g_004B2700 > ang) { /* B20R95: nested-else adjust, else-if dropped (obj 241 orig 237 R94 +4 extra reload; every adjust R10F-R55/R79-R90 if/else-if tree). Orig fst [esp+4]/fcomp 0/fld [esp+4]/fnstsw/test ah,5/jp fcomp 360, fadd jmp shared fstp, fcomp-360 consumes reload only fsub reloads fld again -- >=360 nested not-negative arm in-range falls to bits store no extra fld/fstp. Else-if keeps ang live both compares extra reload; nesting mirrors two-level tree. Confirm 241 toward 237 single fld fsub only; refute 241) */
-                ang += g_004BB338;
+                /* B20R106: non-compound adjust under R101/R102/R105 skeleton (obj 241 vs orig 237 +4 reload; compound since R55 non-compound only pre-R101 layouts; orig fld [esp+4] single reload fadd 360 shared fstp fcomp consuming reload only fsub arm reloads 0x473344). Confirm 237 single fld feeding fadd/fcomp shared fstp; refute inert 241 reshuffle. Same values/rounding. */
+                ang = ang + g_004BB338;
             } else {
                 if (g_004BB338 <= ang) {
-                    ang -= g_004BB338;
+                    ang = ang - g_004BB338;
                 }
             }
             register int *out = cell;

@@ -1372,7 +1372,7 @@ void CUnk0045D840::Wrap()
         } else if (!head) { /* B20R105: truthiness head test (orig 251: test ebx,ebx 0x45d8b9 / jnz 0x45d8c7 head-1 arm, fallthrough duplicate cap-1 load; explicit head==0 since flattened else-if R88 through goto-release R104 can emit cmp ebx,0 or reseat the zero compare against cap arm). Bare !head mirrors orig test/jnz polarity exactly. Semantics identical (unsigned head). Confirm: 85 db test ebx,ebx + 75 jnz, size toward 251; refute: inert (already test form) or size moves. */ /* B20R88: flattened else-if pop chain (orig wrap fallthrough, test ebx/jnz head-1 arm, fallthrough duplicate cap-1 load; nested else/if form still mismatch vs orig 251) */
             e = (CElem0045D840 *)q.m_0[cap - 1];
         } else {
-            e = (CElem0045D840 *)q.m_0[head - 1];
+            e = (CElem0045D840 *)*(q.m_0 + (head - 1)); /* B20R106: pointer-deref head-1 load (orig 251: mov ecx,[q.m_0] 0x45d8c7, mov esi,[ecx+ebx*4-4] 0x45d8cb -- base reloaded into ecx scratch, head in ebx index; obj mismatch vs 251 through assignment-in-condition pop R103, goto-release R104, !head R105, subscript form in all three pop arms since fused body). Deref-of-sum is a distinct SIB/base claimant from subscript in this arm only, may reseat ecx base reload vs ebx head. Confirm: mov ecx,[q.m_0]/mov esi,[ecx+ebx*4-4], size toward 251; refute: inert canonicalised or size moves. Semantics identical. */
         }
         /* B20R75: inner loop as guarded do-while, cap/head
            reload only on the entered path (obj below orig
@@ -2392,11 +2392,11 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         }
     }
     /* B20R90: address-of-subscript source in both copy arms (orig 254B, asm func_00463c60.s: cmp edi,ebx / jnz memcpy arm; memmove arm lea eax,[esi+edi+2] push eax push ebx call Helper004A0850, memcpy arm lea esi,[esi+edi+2] then rep movsd/movsb -- pad in esi is the index, src in edi the base, in both arms). Prior: subscript form was only dosed on the loop call (R84, Method004639C0(&src[i], &src[i+4])); the tail arms kept pointer-add src+pad+2 through R85 folded store, R86 register d, R87 register o, R88 named n, R89 register n, all still mismatch. Subscript addressing in the tail mirrors the orig index+base lea shape and may reseat the lea/push order and the esi succession out of pad. Semantics identical. Confirm: lea [esi+edi+2] in both arms, size toward 254; refute: same bytes/size as R89 (inert) or any size growth. */
-    if (src == d) {
-        Helper004A0850(d, &src[pad + 2], *o);
+    if (src != d) { /* B20R106: tail branch polarity swap (orig 254: cmp edi,ebx 0x463d0d, jnz 0x463d2f memcpy arm, memmove Helper004A0850 arm is the fallthrough, both return 1 epilogues duplicated; obj mismatch vs 254 through assignment-expression n R103, assignment-in-condition h R104, goto fail R105 -- tail always src==d Helper-first in source). Writing the jumped-to memcpy arm first mirrors orig jnz layout exactly and may reseat lea [esi+edi+2]/esi succession in both arms. Confirm: cmp edi,ebx/jnz memcpy, memmove fallthrough, size toward 254; refute: inert (already laid out so) or epilogue merge/size change. Semantics identical. */
+        memcpy(d, &src[pad + 2], *o);
         return 1;
     }
-    memcpy(d, &src[pad + 2], *o);
+    Helper004A0850(d, &src[pad + 2], *o);
     return 1;
     }
     fail: /* B20R105: shared fail label, see h check above */

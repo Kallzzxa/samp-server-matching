@@ -1856,12 +1856,13 @@ int Func0040E190(CUnk0040E190 *p, char *dest, register int len, /* B20R90: regis
     } else {
     register __int64 pos = 0;
     /* R85: walk as for-loop, advance in loop header (R84 was tail endPos store-order; walk while+manual advance since early rounds). Orig walk: test ebx,ebx/jz join, add eax,0x3fc/adc ecx,0, cmp ecx,esi jg/jl, cmp eax,ebp ja join, mov ebx,[ebx], test ebx,ebx/jnz add -- node advance+test is the loop back-edge, pos compare breaks before advancing. For-header advance spells that back-edge directly instead of a body-tail advance the scheduler can hoist. Same values/order/exit. */
-    for (node = pp->m_4; node; node = node->m_0) {
+    node = pp->m_4;
+    if (node) do { /* B20R106: guarded do-while walk with assignment-in-condition advance (obj 233 vs orig 228 thru R105 n-form; walk was while+manual-advance early, for-header since R85, guarded do-while never). Orig walk is exactly this shape: mov ebx,[edx+4]/test ebx,ebx/jz join 0x40e1ca-d3, add eax,0x3fc/adc ecx,0, cmp ecx,esi jg/jl, cmp eax,ebp ja join, mov ebx,[ebx]/test ebx,ebx/jnz add 0x40e1e7-eb -- one entry guard, advance+test fused at the back-edge, no loop-head re-test node. The for form keeps a head-test claimant that may rotate node ebx against the offset pair; spelling the guard+back-edge renumbers node at both seams. Same values/order/exits (pos>off break leaves node unadvanced, null node exits). Confirm: size toward 228, test ebx/jz guard and mov ebx,[ebx]/test/jnz back-edge; refute: inert 233 or reseat/size grows. */
         pos += 0x3fc;
         if (pos > off) { /* B20R47: direct __int64 compare */
             break;
         }
-    }
+    } while ((node = node->m_0) != 0);
     }
     break;
     }

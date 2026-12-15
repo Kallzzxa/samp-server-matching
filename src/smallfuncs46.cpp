@@ -574,7 +574,21 @@ struct CStr46 {
    sret eax (0x49d37b-0x49d391), no slot traffic. */
 static __forceinline char *AuthStr46(const CStr46 &s)
 {
-    return s.m_18 < 0x10 ? (char *)s.m_buf : s.m_4;
+    /* B20R106: AuthStr branch polarity inverted to
+       orig layout (orig 0x49d37b-0x49d391: cmp
+       [eax+0x18],0x10 / state byte 3 store / jc to
+       the add eax,4 buf arm, fall-through mov
+       eax,[eax+4] heap arm, jmp join; the R93
+       `< 0x10 ? buf : m_4` form invites jae to the
+       heap arm with buf fall-through, the mirror
+       layout, and polarity was never varied).
+       Confirm: cmp/jc/add-eax,4 arm order at the
+       AddPlayer authStr site, size 1649 -> toward
+       1646 on the restored base; refute: inert
+       (VC7.1 canonicalises ternary arm order) or
+       state-3 store moves off the cmp/jc gap.
+       Same value/order, not mangled. */
+    return s.m_18 >= 0x10 ? s.m_4 : (char *)s.m_buf;
 }
 
 // Batch 18: BitStream size is the real 0x114 (same as
@@ -696,7 +710,19 @@ struct CBig46 {
 // adjacently in declaration order by construction, and
 // the pair constructor forwards the bsIn arguments.
 struct CBsPair46 {
-    /* B20R105: bsIn split out of the block as its own
+    /* B20R106: bsIn restored into the adjacency block
+       (R103 folded {in,out,gap,name,gpci,auth,big},
+       obj 1649 vs orig 1646, frame 0x748; R105 split
+       of bsIn into its own EH local regressed obj to
+       1669, so the separate-object EH sequencing is
+       refuted and adjacency-by-construction stands:
+       bsIn esp+0x58, bsOut esp+0x170, name/gpci/auth/
+       big esp+0x2a8/0x3b0/0x4b8/0x5c0). Confirm: obj
+       back to ~1649 or better with frame 0x748 and
+       funclet leas ebp-0x708/-0x5f0; refute: obj stays
+       ~1669 (restore not the regression cause). */
+    CBit46s in;
+    /* B20R105 (superseded by B20R106 above): bsIn split out of the block as its own
        local (declared at the site below); this struct
        keeps out+gap+name/gpci/auth+big. Orig EH is two
        separate objects: state dword 0 stored between
@@ -752,11 +778,14 @@ struct CBsPair46 {
     char gpci[0x108];
     char auth[0x108];
     CBig46 big;
-    /* B20R105: forceinline default ctor, out alone
-       member-constructed (see above); forceinline
-       kept from R7 so the block ctor inlines and the
-       bsOut ctor call stays in the body. */
-    __forceinline CBsPair46()
+    /* B20R106: forceinline pair ctor restored (R103
+       form): in(data,bytes,0) then out() member-
+       constructed in declaration order, both ctor
+       calls in the body as orig (lea esp+0x64/call
+       0x44d930, lea esp+0x170/call 0x44d8a0); see
+       B20R106 restore note at the in member. */
+    __forceinline CBsPair46(char *data, int bytes)
+        : in(data, bytes, 0), out()
     {
     }
 };
@@ -1304,8 +1333,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        (funclets still uncredited / state traffic
        changes) or inert size. Same objects/order/uses,
        not mangled. */
-    CBit46s bsIn(data, dataLen / 8, 0); /* B20R105: own EH object, state 0 (see CBsPair46) */
-    CBsPair46 bsPair; /* B20R105: out+gap+name/gpci/auth+big block, state 1; R103 folded form minus bsIn */
+    CBsPair46 bsPair(data, dataLen / 8); /* B20R106: R103 folded block restored, bsIn back inside (see CBsPair46) */
     // Round 7: no function-scope CStr46 locals.  Orig
     // copy-initializes s1/s2/s from the by-value return
     // (hidden temp pointer pushed, result used in place,
@@ -1426,13 +1454,13 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        version slot / push / lea bsIn / call, with
        authLen/gpciLen zero stores interleaved,
        before modByte/nameLen reads. */
-    bsIn.ReadBits46((unsigned char *)&small.version, 0x20, 1);
-    bsIn.ReadBits46((unsigned char *)&small.modByte, 8, 1);
-    bsIn.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
-    bsIn.ReadCompressed46(bsPair.name, small.nameLen);
+    bsPair.in.ReadBits46((unsigned char *)&small.version, 0x20, 1);
+    bsPair.in.ReadBits46((unsigned char *)&small.modByte, 8, 1);
+    bsPair.in.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
+    bsPair.in.ReadCompressed46(bsPair.name, small.nameLen);
     bsPair.name[small.nameLen] = 0;
-    bsIn.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
-    bsIn.ReadBits46((unsigned char *)&small.authLen, 8, 1);
+    bsPair.in.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
+    bsPair.in.ReadBits46((unsigned char *)&small.authLen, 8, 1);
 
     /* B20R77: authLen zero test via a plain byte copy
        (orig mov al,[esp+0x1f] / test al,al at 0x49d025,
@@ -1460,7 +1488,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
             goto done;
         }
     }
-    bsIn.ReadCompressed46(bsPair.auth, small.authLen);
+    bsPair.in.ReadCompressed46(bsPair.auth, small.authLen);
     bsPair.auth[small.authLen] = 0;
     /* B20R74: single gpciLen read into a plain copy.
        Orig loads the byte once (mov al,[esp+0x1d] at
@@ -1480,8 +1508,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        stays 0, so the unknown fill is reached as
        orig's jmp past the test. */
     unsigned char gpciLenCopy = 0;
-    if (bsIn.m_0 - *(int *)((char *)&bsIn + 8) > 0) {
-        bsIn.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
+    if (bsPair.in.m_0 - *(int *)((char *)&bsPair.in + 8) > 0) {
+        bsPair.in.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
         gpciLenCopy = small.gpciLen;
         if (gpciLenCopy > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
@@ -1510,7 +1538,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
         *(CUnknown46 *)bsPair.gpci =
             *(const CUnknown46 *)"unknown";
     } else {
-        bsIn.ReadCompressed46(bsPair.gpci, gpciLenCopy); // B20R74: orig movzx eax,al
+        bsPair.in.ReadCompressed46(bsPair.gpci, gpciLenCopy); // B20R74: orig movzx eax,al
         bsPair.gpci[small.gpciLen] = 0; // B20R74: orig slot reload for NUL
     }
 
@@ -2360,6 +2388,26 @@ extern void Helper0049F666_46(void *p);             // 0x0049f666 free
 // for esi than a parameter hint; with ipCopy in esi
 // lenCopy should rotate to edi and restore the
 // fourth saved register.  Mangling unchanged.
+/* B20R106: 11-byte query header as a pack(1) struct
+   (orig 1957; header copy is dword/dword/word/byte
+   through a dest copy in ecx at all three sites --
+   0x49e685 'i', 0x49e7b1 'c', 0x49e8c8 'd' -- the
+   struct-assignment shape, while memcpy(buf,data,11)
+   intrinsic expansion was never varied; pool bind
+   R104 / gamemode claimant R105 untouched). Confirm:
+   mov ecx,buf dest copy + dword/dword/word/byte
+   stores at the three sites, size toward 1957;
+   refute: inert (memcpy already expands identically)
+   or rep-movs/call emitted. Same bytes/order, not
+   mangled; type used only by Func0049E480. */
+#pragma pack(push, 1)
+struct CHead46 {
+    int m_0;
+    int m_4;
+    unsigned short m_8;
+    unsigned char m_a;
+};
+#pragma pack(pop)
 int Func0049E480(unsigned int ip,
                  unsigned short port,
                  char *data, int len,
@@ -2849,7 +2897,7 @@ int Func0049E480(unsigned int ip,
            dead callee-saved register across the memcpys and
            drop that slot store/reload pair. */
         char *const bufI = (char *)Helper0049F654_46(frame.total); /* B20R94: const bufI, coordinator fill-in worker 429 (orig 1957, i-case buf slot frame+0x14 store under malloc push, reloads sendto/free; volatile bufI R88, plain bufI R90, plain ptrI R93, write-once const bufI untried). Const home aims slot store/reloads as orig. Confirm slot shape toward 1957; refute inert. Semantics identical. */ /* B20R90: plain bufI, volatile ptrI kept (orig 1957, i-case buf homed frame+0x14 store under malloc push, reloads for sendto/free, ptr riding eax add eax,0xb then homed slot with reloads across memcpy calls; volatile bufI R88 plus volatile ptrI R89 both slot-forcing). Volatile ptrI was only tried with volatile bufI; plain bufI with volatile ptrI is the untried combination, letting buf ride a register to the ptrI bind while ptrI keeps orig slot traffic. Confirm: size toward 1957 with ptr slot reloads and no buf slot pair; refute: inert or buf homes anyway. Same writes/order, not mangled. */
-        memcpy(bufI, dataCopy, 11);
+        *(CHead46 *)bufI = *(const CHead46 *)dataCopy; /* B20R106: struct header copy, see CHead46 */
         char *ptrI = bufI + 11; /* B20R93: plain ptrI, volatile dropped (orig 1957; R89 volatile ptrI + R90 plain bufI still mismatch). Re-reading orig 'i' tail: ptr never owns a slot -- buf slot store mov [esp+0x14],eax under the malloc push (0x49e6ab), then ptr rides eax the whole sequence: add eax,0xb (0x49e6af), word stores [eax+1]/[eax+2] with inc/add eax, dword [eax+2]=hostLen, rep-movs dest via edi=eax, add eax,edx/ebp advances, dword length stores through eax (0x49e6af-0x49e705), no ptr store/reload anywhere. Volatile ptrI forces a slot store+reload at every *ptrI++/store/memcpy-dest site orig lacks. Plain ptrI was only tried pre-R80 slot-alias/store-order/ternary doses and with volatile bufI (R88); plain bufI+plain ptrI on the current base is untried and lets ptr take the eax chain while bufI keeps its slot pair. Confirm: eax ptr chain, no ptr slot traffic, size toward 1957; refute: inert or ptr claims callee-saved home. Same writes/order, not mangled. */
         *ptrI++ = password; // B20R10
         *(unsigned short *)ptrI = (unsigned short)playersI;
@@ -2902,7 +2950,7 @@ int Func0049E480(unsigned int ip,
         if (players > 100)
             return 1;
         buf = (char *)Helper0049F654_46(players * 0x1d + 0xd);
-        memcpy(buf, dataCopy, 11);
+        *(CHead46 *)buf = *(const CHead46 *)dataCopy; /* B20R106: struct header copy, see CHead46 */
         ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
@@ -2978,7 +3026,7 @@ int Func0049E480(unsigned int ip,
         if (players > 100)
             return 1;
         buf = (char *)Helper0049F654_46(players * 0x22 + 0xd);
-        memcpy(buf, dataCopy, 11);
+        *(CHead46 *)buf = *(const CHead46 *)dataCopy; /* B20R106: struct header copy, see CHead46 */
         ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;

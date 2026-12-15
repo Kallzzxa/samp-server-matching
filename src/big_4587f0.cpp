@@ -544,7 +544,23 @@ struct CShaPrefixL { /* B20R99: decrypted/keystream prefix as POD base subobject
 };
 struct CShaCipherL { /* B20R105: sha+cipher as a named DTOR-BEARING base subobject of CShaBlockL, replacing the R104 anonymous union (placement/ctor/dtor/member-init/align/POD-base/member-order/volatile-cipher/anon-union R80-R104 all dead, funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited; obj seats sha directly under Huffman bs esp+0x178 at ebp-0x870 because the trailing POD cipher makes no frame claim, overlapping the Huffman seat by exactly cipher's 0x20). Orig low frame: decrypted esp+0x70, keystream esp+0x80, sha esp+0xa0 (ctor lea ecx,[esp+0xa0] call 0x462940 0x459590, EH state 5 at 0x4595a3, dtor lea ecx,[esp+0xa0] 0x45975d, state -1), cipher esp+0x158 (lea edi,[esp+0x158] 0x459699), Huffman bs esp+0x178. R96 put the empty dtor on the whole block and R104 wrapped sha+cipher in a dtor-less union; neither made the 0xd8 sha+cipher extent itself an EH claimant. Here that extent is a base subobject whose own (empty, inlined) dtor must destroy sha, so its full 0xd8 -- cipher included -- is the claim unit seated below Huffman, while construction still completes with the sha ctor (cipher POD, no second EH state) and destruction inlines to lea ecx,[block+0x30] jmp/call ~CUnk00462950, orig's exact form. Sha-as-direct-base was rejected: ~CUnk00462950 is virtual, so a derived block would emit a vptr store orig lacks (cf. R84). Offsets unchanged (prefix base 0x30, this base +0x30, sha +0x30, cipher +0xe8, sizeof block 0x108, align(8), state 5); block.sha/block.cipher accesses unchanged via inheritance. Confirm: 0x4b0ff7 credits, 7 bs funclets retained, obj size unchanged. Refute: inert (sha still ebp-0x870) or extra EH state/vptr/size shift, killing dtor-bearing-base claim as the axis. */
     __declspec(align(8)) CShaL sha;
-    volatile char cipher[32];
+    /* B20R106: split sha/cipher across base/member -- cipher
+       leaves dtor-bearing CShaCipherL base (now sha-only
+       sizeof 0xb8), becomes plain member of CShaBlockL below.
+       R105 full 0xd8 dtor-bearing sha+cipher first geometry to
+       move size, overshot obj 4879->4727 vs orig 4780, funclet
+       0x4b0ff7 uncredited. Orig sha esp+0xa0 ctor/dtor, cipher
+       esp+0x158, Huffman bs esp+0x178; funclet 0x4b0ff7 is
+       lea ecx,[ebp-0x890]/jmp 0x462950, unwind unit is sha
+       alone, no cipher in extent. Sha alone in dtor-bearing
+       base makes inlined destruction exact lea-sha/jmp form,
+       cipher trailing member restores part of pre-R105 frame
+       claim interpolating 4727..4879 toward 4780. Offsets
+       unchanged: prefix 0x30, sha +0x30, cipher +0xe8, sizeof
+       block 0x108, align(8), EH state 5, accesses unchanged.
+       Confirm: obj 4727 toward 4780, 0x4b0ff7 credits, 7 bs
+       funclets retained. Refute: inert 4727, revert 4879, or
+       bs funclet loss) */
     ~CShaCipherL() {}
 };
 __declspec(align(8)) struct CShaBlockL : CShaPrefixL, CShaCipherL { /* B20R99: prefix buffers moved from array members to a POD base subobject -- the one EH-claim form never tried (R88-R93 member aggregate, R95 ctor-only, R96 dtor-only, R97 member-init+dtor, R98 sha member align(8), all dead, funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited). Orig low frame: decrypted esp+0x70, keystream esp+0x80, sha esp+0xa0, cipher esp+0x158, Huffman bs esp+0x178. Base-subobject construction/claim differs from member-array claim in VC7.1 EH reconstruction (cf. credited derived CBitStreamL locals) while offsets are identical: base 0x30, sha +0x30, cipher +0xe8, sizeof 0x108, align(8), EH state 5, accesses unchanged. Confirm: 0x4b0ff7 credits, 7 bs funclets retained. Refute: inert or size/EH shift, killing base-vs-member claim as the axis. */
@@ -606,6 +622,7 @@ __declspec(align(8)) struct CShaBlockL : CShaPrefixL, CShaCipherL { /* B20R99: p
        Refute: inert (dtor-bearing claim seats identically,
        axis dead) or funclet/scope-exit calls an
        out-of-line ~CShaBlockL / size grows. */
+    volatile char cipher[32]; /* B20R106: cipher trailing member +0xe8 split out of sha-only dtor-bearing base; confirm obj 4727 toward 4780, 0x4b0ff7 credited, 7 bs retained, refute inert/full-revert/bs loss */
     CShaBlockL() : CShaCipherL() {} /* B20R105: explicit base-init of the dtor-bearing tail base (was sha() member-init, R97) */ /* B20R97: explicit member-init ctor WITH the R96 explicit dtor kept -- the combined cell never tried (R95 empty ctor alone, R96 dtor alone, both dead; funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 still uncredited, orig ctor lea ecx,[esp+0xa0] call 0x462940 at 0x459590, EH state 5 after it, dtor lea ecx,[esp+0xa0] 0x45975d). Empty-ctor form default-initialises sha implicitly; spelling sha() in the mem-init list makes construction an explicit member-subobject init, a different EH-reconstruction node that may claim the block seat at esp+0x70 (sha +0x30 = ebp-0x890) like the ctor+dtor-bearing bs locals, while the empty dtor inlines to the orig member-dtor tail. Member order/align(8)/sizeof 0x108/state 5 unchanged. Confirm: 0x4b0ff7 credits, 7 bs funclets kept; refute: inert or ctor/dtor out-of-line/size grows. */
     ~CShaBlockL() {}
 };

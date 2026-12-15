@@ -1998,8 +1998,8 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             pri += *cip++;
             break;
         case OP_SMUL_C:
-            operand = *cip++;
-            pri *= operand;
+            /* B20R106: operand-first fused multiply operand never homed (orig mov eax,[ebp]/add ebp,4/imul eax,ebx/mov ebx,eax 0x4026e3 operand born EAX left factor pri=EBX; operand store+pri*=operand every prior dose R105 fusion OP_ADD_C only). Confirm SMUL_C load/imul eax,ebx no operand slot size toward orig entry amx=EDI data=ESI; refute canonicalised inert swap unchanged cascade. Same load/product. */
+            pri = *cip++ * pri;
             break;
         case OP_ZERO_PRI:
             pri = 0;

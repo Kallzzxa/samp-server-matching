@@ -862,12 +862,17 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             *(AmxUnload_t volatile *)&pPluginData->AmxUnload = NULL;
         }
     amx_done:
-        if (pPluginData->dwSupportFlags &
-            SUPPORTS_PROCESS_TICK) {
-            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
-        } else {
-            *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL; /* B20R54: imm mov [esi+0x14],0 as orig */
+        /* B20R106: ProcessTick branch inverted-guard goto extraction, nested if/else dropped (exact 360; Amx reload orig edx/eax vs obj eax/ecx through R105 alias-drop/R104 version goto/R103 Amx goto). Orig test [esi+4],0x20000/jz else imm store, GetProcAddress arm falls through, jmp over else. Goto dosed cleanup/Amx/version, never this last nested if/else; completing orig jump layout changes CFG/allocator graph for Amx reload pair, calls/stores/order identical. Confirm: 4 diff bytes clear size 360; refute: seats unchanged or layout/size moves) */
+        if (!(pPluginData->dwSupportFlags &
+              SUPPORTS_PROCESS_TICK)) {
+            goto tick_null;
         }
+        pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
+        goto tick_done;
+    tick_null:
+        *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL; /* B20R54: imm mov [esi+0x14],0 as orig */
+    tick_done:
+        ;
         if (!pPluginData->Load(m_pPluginData)) {
             FreeLibrary(pPluginData->hModule);
             delete (PluginData_s *)pPluginData;

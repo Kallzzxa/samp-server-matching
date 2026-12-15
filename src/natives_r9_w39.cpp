@@ -638,7 +638,27 @@ int Func00476F10(void *amx, register int *params) /* B20R96: register params for
                 {
                     register CSubW39 *const sub =
                         player->m_2d4b;
-                    float a, b, c, d;
+                    /* B20R106: a-d declared in reverse slot
+                       order d,c,b,a, assignments unchanged
+                       (obj 177 vs orig 176, g edx vs orig
+                       mov ecx,[g] 0x476f10; grouped a,b,c,d
+                       decl R104, aggregate fields d,c,b,a
+                       R50, helper dropped R105 -- reversed
+                       scalar declaration order never tried).
+                       Orig frame slots descend a[esp+0x10]
+                       b[0xc] c[0x8] d[0x4] (stores
+                       0x476f66-0x476f7b), d the lowest/first
+                       slot claimant, reload-pushes d,c,b,a.
+                       Declaring d first reseeds frame-slot
+                       and claimant order under the direct
+                       body, aiming to seat g ecx / params
+                       edx. Confirm: 176, mov ecx,[g] prefix,
+                       stores [esp+0x10..0x4] and je past
+                       stores kept. Refute: inert 177 g edx
+                       (decl order canonicalised) or slots
+                       flip/size moves. Same values/order/
+                       semantics, bit-exact. */
+                    float d, c, b, a;
                     a = *(float *)&params[3];
                     b = *(float *)&params[4];
                     c = *(float *)&params[5];
