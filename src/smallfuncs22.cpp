@@ -1794,7 +1794,7 @@ void CUnk00487730::Wrap()
         /* B20R87: barrier dropped entirely (orig loads 2ffb/2ff3/2ff7 into ECX/EDX/EAX at 0x487779-0x48778b, z pair, push 0/mov ecx,esi hoisted between pairs at 0x487797/0x487799, x/y stores; RW barrier R79-R85 and read-only R86 still rotated at exact 166, and a barrier has been present through decl-y/z/x coloring R53/R54, call-between-pairs R83, optimize-x R84 and source-grouped stores R85 -- the barrier-free combination of that base is untried, and the barrier may block the push/mov hoist). Confirm: 166 with orig load order/colors and push between pairs; refute: load swap returns or rotation persists. */
         __assume(this); /* R119: assume(this) before comma tail, assume never in unit (orig z/x/y ECX/EDX/EAX 0x487779-85, z pair, push0/mov ecx,esi between pairs, dest-grouped x/y; obj166 exact rotated thru R118 inner scope+R117 do-while+R116 prefix). Sequenced node on esi this-home renumbers z/x/y claimants vs push/mov. Confirm 166 orig order; refute rotation/size) */
         (/* B20R125: z/x/y loads moved to const decl-init above */ /* R108: z/x/y loads via computed-address derefs, field m_2ff3.m_* before (orig mov ecx,[esi+0x2ffb]/mov edx,[esi+0x2ff3]/mov eax,[esi+0x2ff7] 0x487779-85, z pair, push0/mov ecx,esi between pairs, dest-grouped x/y; obj exact 166 scheduling rotated thru R107 while-walk + R106 named pid + grouped decl/comma/chained pairs; ptr-arith load nodes never dosed here, unlike pid R101/flag R103 in neighbours). Distinct SIB claimant nodes may materialise loads z/x/y in orig order/colors with push between pairs, same encodings. Confirm: 166 orig order; refute: rotation persists or lea/size change. */
-         *(int *)((char *)this + 0x2d05) = *(int *)((char *)this + 0x8c) = z, Method00484290(0), /* B20R111: z pair stores via computed-address derefs, completing R108 ptr-arith loads and R110 ptr-arith x/y stores (orig z pair mov [esi+0x8c],ecx 0x48778b and mov [esi+0x2d05],ecx 0x487791, push 0/mov ecx,esi 0x487797-99 between pairs, dest-grouped x/y after; obj exact 166 scheduling rotated, chained z pair R99 kept but its LHS nodes are the last field-form store nodes in the comma expression while loads and x/y stores are ptr-arith). Distinct SIB store claimants matching the R108/R110 nodes may reseat push0/mov ecx,esi between the z pair and x/y stores with orig z/x/y load order and colors, same encodings/values/order, inner store first as orig. Confirm: 166, orig load order/colors, push between pairs; refute: rotation persists or lea/size change. */ /* B20R99: chained z pair inside full comma (single node keeps z=ecx through both stores, push/mov seat after). Confirm orig order 166; refute rotation/size */
+         *(unsigned int *)((char *)this + 0x2d05) = *(unsigned int *)((char *)this + 0x8c) = z, /* R137: z/x/y store derefs unsigned, matching the R134 unsigned load claimants (orig dword stores [esi+0x8c]/[esi+0x2d05] from ecx 0x48778b-91, push 0/mov ecx,esi between pairs, dest-grouped x/y dword stores from edx/eax 0x48779b-ad; obj exact 166 vs orig 166, load/push scheduling rotated thru R136 bound flip; loads went unsigned R134 but every store LHS stayed signed int deref since R110/R111). Same-type load/store claimant nodes remove the signed/unsigned mismatch in the comma expression, renumbering store priority against the push0/mov arg setup. Confirm 166 orig z/x/y load order/colors, push0 between pairs; refute rotation persists or size changes. Same offsets/values/order. */ Method00484290(0), /* B20R111: z pair stores via computed-address derefs, completing R108 ptr-arith loads and R110 ptr-arith x/y stores (orig z pair mov [esi+0x8c],ecx 0x48778b and mov [esi+0x2d05],ecx 0x487791, push 0/mov ecx,esi 0x487797-99 between pairs, dest-grouped x/y after; obj exact 166 scheduling rotated, chained z pair R99 kept but its LHS nodes are the last field-form store nodes in the comma expression while loads and x/y stores are ptr-arith). Distinct SIB store claimants matching the R108/R110 nodes may reseat push0/mov ecx,esi between the z pair and x/y stores with orig z/x/y load order and colors, same encodings/values/order, inner store first as orig. Confirm: 166, orig load order/colors, push between pairs; refute: rotation persists or lea/size change. */ /* B20R99: chained z pair inside full comma (single node keeps z=ecx through both stores, push/mov seat after). Confirm orig order 166; refute rotation/size */
         /* R83: Method00484290(0) sequenced here, between the z pair
            and the x/y stores (orig push 0/mov ecx,esi hoists there,
            x/y + m_3022/m_2cf9 stores follow, call after them, push 8/
@@ -1859,7 +1859,7 @@ void CUnk00487730::Wrap()
            base is untried; x/y/x/y first-use order
            should reseat the fb/f3/f7 load order and
            push 0 between the pairs. */
-        *(int *)((char *)this + 0x84) = x, *(int *)((char *)this + 0x88) = y, *(int *)((char *)this + 0x2cfd) = x, *(int *)((char *)this + 0x2d01) = y, *(unsigned short *)((char *)this + 0x3022) = 0, *(int *)((char *)this + 0x2cf9) = 1); /* B20R113: tail stores via computed-address derefs, field m_3022/m_2cf9 before (orig z/x/y ECX/EDX/EAX 0x487779-85, z pair, push0/mov ecx,esi 0x487797-99 between pairs, dest-grouped x/y, mov word [esi+0x3022],0 0x4877b3, mov dword [esi+0x2cf9],1 0x4877bc, call 0x4877c6; obj exact 166 scheduling rotated thru R112 const pid + R111 ptr-arith z stores + R110 ptr-arith x/y stores + R108 ptr-arith loads; the tail pair is the last field-form store node left in the comma expression). Distinct SIB store claimants matching every other node in the comma may reseat push0/mov ecx,esi between the z pair and x/y stores with orig load order/colors, same encodings/values/order and field types. Confirm: 166, orig load order/colors, push between pairs, tail stores after x/y; refute: rotation persists or lea/size change. */ /* B20R110: x/y stores via computed-address derefs, field m_84/m_2cfd stores before (orig z pair [esi+0x8c]/[esi+0x2d05] 0x48778b-91, push0/mov ecx,esi 0x487797-99 between pairs, x/y dest-grouped [esi+0x84]edx/[esi+0x88]eax/[esi+0x2cfd]edx/[esi+0x2d01]eax 0x48779b-ad; obj exact 166 scheduling rotated thru R109 register slot-walk + R108 ptr-arith z/x/y loads + chained pairs; ptr-arith dosed on the loads R108, never on the x/y store LHS nodes). Distinct SIB store claimants matching the R108 load nodes may reseat push0/mov ecx,esi between the z pair and x/y stores with orig load order/colors, same encodings/values/order. Confirm: 166 orig order, push between pairs; refute: rotation persists or lea/size change. */ /* B20R101: x/y pairs chained like z pair R99, dest-grouped separate stores before (orig loads z/x/y ECX/EDX/EAX 0x487779-85, z pair 0x48778b/91, push0/mov ecx,esi 0x487797/99, dest-grouped x/y 0x48779b-ad; obj exact 166 scheduling rotated on grouped decl R100 + full comma R97 + chained z R99). Chained nodes keep x=edx/y=eax live through both stores of each pair as z=ecx through its pair, scheduler interleaving independent pair stores to orig dest order while push/mov seats between z and x/y. Confirm 166 orig load order/colors, push between pairs, 84/88/2cfd/2d01; refute rotation persists or stores stay source-grouped/size changes. */ /* B20R96: full comma merge, z pair + dummy call + x/y/m_3022/m_2cf9 tail as ONE sequenced expression (orig loads z/x/y ECX/EDX/EAX 0x487779-8b, z pair 0x48778b/91, push0/mov ecx,esi 0x487797/99 between pairs, dest-grouped x/y 0x48779b-ad, m_3022/m_2cf9, call 0x4877c6; obj exact 166 scheduling rotated, comma tail R93 and comma z+call as separate nodes). Two comma nodes still give the scheduler a seam to rotate arg setup around; one node sequences pair, call-arg evaluation and tail stores as a unit, dummy body sinks the call past the stores as before, push/mov should seat between the pairs. No frame/EH change (no new local). Confirm: 166, orig load order/colors, push between pairs; refute: rotation persists, call no longer sinks, or size changes. */ /* B20R93: comma store block extended to the m_3022/m_2cf9 tail stores (orig loads z/x/y ECX/EDX/EAX at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, contiguous dest-grouped x/y stores, then mov word [esi+0x3022],0 / mov dword [esi+0x2cf9],1, call 484290; obj exact 166 load/push scheduling rotated on optimize-s/no-alias/no-alias-across-calls plus R92 x/y-only comma). The separate tail statements after the R92 comma node give the scheduler a second store block to rotate the push 0/mov ecx,esi arg setup and z/x/y loads around; one sequenced expression for all six stores makes the whole block a single node whose inputs materialise before it, seating arg setup between the z pair and this statement. Confirm: 166 orig load order/colors, push between pairs, six contiguous stores; refute: rotation persists or size changes. */
+        *(unsigned int *)((char *)this + 0x84) = x, *(unsigned int *)((char *)this + 0x88) = y, *(unsigned int *)((char *)this + 0x2cfd) = x, *(unsigned int *)((char *)this + 0x2d01) = y, /* R137: x/y unsigned store derefs, see z pair above */ *(unsigned short *)((char *)this + 0x3022) = 0, *(int *)((char *)this + 0x2cf9) = 1); /* B20R113: tail stores via computed-address derefs, field m_3022/m_2cf9 before (orig z/x/y ECX/EDX/EAX 0x487779-85, z pair, push0/mov ecx,esi 0x487797-99 between pairs, dest-grouped x/y, mov word [esi+0x3022],0 0x4877b3, mov dword [esi+0x2cf9],1 0x4877bc, call 0x4877c6; obj exact 166 scheduling rotated thru R112 const pid + R111 ptr-arith z stores + R110 ptr-arith x/y stores + R108 ptr-arith loads; the tail pair is the last field-form store node left in the comma expression). Distinct SIB store claimants matching every other node in the comma may reseat push0/mov ecx,esi between the z pair and x/y stores with orig load order/colors, same encodings/values/order and field types. Confirm: 166, orig load order/colors, push between pairs, tail stores after x/y; refute: rotation persists or lea/size change. */ /* B20R110: x/y stores via computed-address derefs, field m_84/m_2cfd stores before (orig z pair [esi+0x8c]/[esi+0x2d05] 0x48778b-91, push0/mov ecx,esi 0x487797-99 between pairs, x/y dest-grouped [esi+0x84]edx/[esi+0x88]eax/[esi+0x2cfd]edx/[esi+0x2d01]eax 0x48779b-ad; obj exact 166 scheduling rotated thru R109 register slot-walk + R108 ptr-arith z/x/y loads + chained pairs; ptr-arith dosed on the loads R108, never on the x/y store LHS nodes). Distinct SIB store claimants matching the R108 load nodes may reseat push0/mov ecx,esi between the z pair and x/y stores with orig load order/colors, same encodings/values/order. Confirm: 166 orig order, push between pairs; refute: rotation persists or lea/size change. */ /* B20R101: x/y pairs chained like z pair R99, dest-grouped separate stores before (orig loads z/x/y ECX/EDX/EAX 0x487779-85, z pair 0x48778b/91, push0/mov ecx,esi 0x487797/99, dest-grouped x/y 0x48779b-ad; obj exact 166 scheduling rotated on grouped decl R100 + full comma R97 + chained z R99). Chained nodes keep x=edx/y=eax live through both stores of each pair as z=ecx through its pair, scheduler interleaving independent pair stores to orig dest order while push/mov seats between z and x/y. Confirm 166 orig load order/colors, push between pairs, 84/88/2cfd/2d01; refute rotation persists or stores stay source-grouped/size changes. */ /* B20R96: full comma merge, z pair + dummy call + x/y/m_3022/m_2cf9 tail as ONE sequenced expression (orig loads z/x/y ECX/EDX/EAX 0x487779-8b, z pair 0x48778b/91, push0/mov ecx,esi 0x487797/99 between pairs, dest-grouped x/y 0x48779b-ad, m_3022/m_2cf9, call 0x4877c6; obj exact 166 scheduling rotated, comma tail R93 and comma z+call as separate nodes). Two comma nodes still give the scheduler a seam to rotate arg setup around; one node sequences pair, call-arg evaluation and tail stores as a unit, dummy body sinks the call past the stores as before, push/mov should seat between the pairs. No frame/EH change (no new local). Confirm: 166, orig load order/colors, push between pairs; refute: rotation persists, call no longer sinks, or size changes. */ /* B20R93: comma store block extended to the m_3022/m_2cf9 tail stores (orig loads z/x/y ECX/EDX/EAX at 0x487779-0x48778b, z pair, push 0/mov ecx,esi between pairs, contiguous dest-grouped x/y stores, then mov word [esi+0x3022],0 / mov dword [esi+0x2cf9],1, call 484290; obj exact 166 load/push scheduling rotated on optimize-s/no-alias/no-alias-across-calls plus R92 x/y-only comma). The separate tail statements after the R92 comma node give the scheduler a second store block to rotate the push 0/mov ecx,esi arg setup and z/x/y loads around; one sequenced expression for all six stores makes the whole block a single node whose inputs materialise before it, seating arg setup between the z pair and this statement. Confirm: 166 orig load order/colors, push between pairs, six contiguous stores; refute: rotation persists or size changes. */
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
         // for Method00484290 hoists between the z pair and
@@ -1934,6 +1934,7 @@ struct CVeh00483AA0 {
     float Method004899A0(float x, float y);
 };
 
+enum Dummy137 { Dummy137_ }; /* R137: file-scope dummy enum for the member notify helpers below (local enum cannot be a member-helper parameter type declared before Wrap; same enum claimant class as R123, pid value as R135/R136) */
 struct CPool00483AA0 {
     char _pad[0x3f54];
     void *m_3f54[2000];
@@ -2003,6 +2004,13 @@ struct CPool00483AA0 {
     {
         Method00467860U(id, pid);
     }
+    /* R137: notify as a __fastcall MEMBER helper (orig site1 xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36, site2 movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73; obj exact 224 vs orig 224, pushes id/uid ahead of mov ecx,this thru R136 pid-valued dummy; every fastcall helper since B20R87 was a static struct Call taking pool/sub as first arg, so the this-copy was a plain arg claimant). As a member, pool/subA is the callee this node evaluated with the call itself, dummy in edx, pid/id stack args right-to-left -- the mov ecx,this setup should seat between push pid and push id/uid as orig. Dummy is the file-scope Dummy137 enum; dummy dead inline, same callees/args/mangling of Wrap. Confirm 224 push/mov/push both sites; refute order unchanged or size changes. */
+    __forceinline void __fastcall Notify137(Dummy137 dummy137,
+                                            unsigned short pid,
+                                            int id)
+    {
+        Method00467860U(id, pid);
+    }
 };
 
 struct CNet00483AA0 {
@@ -2047,6 +2055,12 @@ struct CSub00483AA0A {
     {
         return Method0046ECA0U(id, pid);
     }
+    __forceinline int __fastcall Notify137(Dummy137 dummy137,
+                                           unsigned short pid,
+                                           unsigned short id)
+    {
+        return Method0046ECA0U(id, pid);
+    } /* R137: member fastcall notify site2, see pool Notify137 above */
 };
 
 #pragma pack(push, 1)
@@ -2608,7 +2622,7 @@ void CUnk00483AA0::Wrap(register const int id, unsigned char flag) /* R109: cons
            so mov ecx,ebp is a plain copy that should seat between the
            barrier-pinned pid push and push ebx. Local callee was only
            tried pre-barrier; same callee/args. */
-        Notify1_00483AA0::Call(pool, (Dummy00483AA0)m_2d53 /* R135: pid-valued fastcall dummy at site 1 (dummy was 0/id-valued before), orig xor ecx/mov cx,[esi+0x2d53]/push ecx/mov ecx,ebp/push ebx 0x483b2a-36; confirm exact 224 with push pid before mov ecx,pool and push id after, refute push order unchanged or extra pid load/size change. */ /* B20R127: C-style dummy cast both notify sites (exact 224 push id/uid before mov ecx,this; functional R123/static_cast R126 inert, C-style never). Orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx. Confirm 224 orig push order both sites; refute unchanged. */ /* B20R126: static_cast dummy both sites, functional cast since enum R123 (orig push pid/mov ecx,this/push id both sites; obj224 pushes id/uid ahead). Cast-node form renumbers dummy claimant vs pid/this. Confirm 224 push/mov/push; refute unchanged. */, Id00483AA0::Call(m_2d53), id); /* B20R105: pid through Id identity helper both sites, bare pointer-arith deref before (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36 site1, movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73 site2; obj exact 224 pushes id/uid ahead of mov ecx,this thru R104 register subA + R103 assignment-in-condition subB + R102 member-storing dummy + R101 pointer-arith pid; Id00483AA0 overloads defined but never called at either site). The identity call is a distinct inline claimant node wrapping the pid load inside right-to-left arg evaluation, sequenced ahead of the this-copy, aiming to seat push pid before mov ecx,this with push id/uid after at both sites. Same value/order/semantics, no frame/EH/mangling change. Confirm: 224 push/mov/push both sites; refute: order unchanged or size changes. */ /* B20R101: pid via pointer-arithmetic deref both notify sites, plain field m_2d53 before (orig xor ecx/mov cx,[esi+0x2d53]/push ecx/mov ecx,ebp/push ebx 0x483b2a-36 site1, movzx eax,[esi+0x2d53]/push eax/mov ecx,ebx/push edi 0x483b69-73 site2; obj exact 224 pushes id/uid ahead of mov ecx,this on register pool R100 + const dummy R97 + explicit temp R96). Computed-address load is a distinct claimant node from field access, sequenced in right-to-left arg evaluation ahead of this-copy, aiming seat push pid before mov ecx,this and push id/uid after at both sites, same [esi+0x2d53] encoding. Confirm 224 push/mov/push both sites; refute order unchanged or lea/address materialises. */ /* B20R96: explicit Dummy temp carrying id/uid, not constant 0 (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36, movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73, no edx setup; obj exact 224 pushes id/uid ahead of mov ecx,this; constant dummy B20R92 and explicit-temp-of-0 were separate doses). The edx dummy node now reads ebx/edi itself, sequenced between this and the pid/id stack args in right-to-left evaluation, which may delay push ebx/edi past mov ecx,this. Dummy dead inline, no frame/EH change. Confirm: 224 push/mov/push both sites; refute: order unchanged or temp materialises. */ /* B20R94: (pid,id) stack order, see helper above */ /* B20R92: constant-zero fastcall dummy at both notify sites (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx and movzx eax,pid/push eax/mov ecx,ebx/push edi, no edx setup either site; obj pushes id/uid ahead of mov ecx,this, exact 224). Dummy value id/uid since B20R87 never varied: dead edx claimant tied to ebx/edi in call-arg evaluation may pin push ebx/edi ahead of mov ecx,this. Constant dummy removes edx node, freeing scheduler to seat push pid ahead of mov ecx,this with push id/uid after. Confirm: 224 push/mov/push both sites; refute: push order unchanged or size changes. */ /* B20R88: plain field pid on this+dummy fastcall base, volatile-ref getter dropped (orig xor ecx/mov cx,[esi+0x2d53]/push ecx/mov ecx,ebp/push ebx; field pid only tried pre-fastcall R78, volatile getter B20R72/B20R73 was for plain-call bases and R87 still pushes ebx ahead of mov ecx) */
+        pool->Notify137((Dummy137)m_2d53 /* R137: member call, pool is this node not first arg */ /* R135: pid-valued fastcall dummy at site 1 (dummy was 0/id-valued before), orig xor ecx/mov cx,[esi+0x2d53]/push ecx/mov ecx,ebp/push ebx 0x483b2a-36; confirm exact 224 with push pid before mov ecx,pool and push id after, refute push order unchanged or extra pid load/size change. */ /* B20R127: C-style dummy cast both notify sites (exact 224 push id/uid before mov ecx,this; functional R123/static_cast R126 inert, C-style never). Orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx. Confirm 224 orig push order both sites; refute unchanged. */ /* B20R126: static_cast dummy both sites, functional cast since enum R123 (orig push pid/mov ecx,this/push id both sites; obj224 pushes id/uid ahead). Cast-node form renumbers dummy claimant vs pid/this. Confirm 224 push/mov/push; refute unchanged. */, Id00483AA0::Call(m_2d53), id); /* B20R105: pid through Id identity helper both sites, bare pointer-arith deref before (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36 site1, movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73 site2; obj exact 224 pushes id/uid ahead of mov ecx,this thru R104 register subA + R103 assignment-in-condition subB + R102 member-storing dummy + R101 pointer-arith pid; Id00483AA0 overloads defined but never called at either site). The identity call is a distinct inline claimant node wrapping the pid load inside right-to-left arg evaluation, sequenced ahead of the this-copy, aiming to seat push pid before mov ecx,this with push id/uid after at both sites. Same value/order/semantics, no frame/EH/mangling change. Confirm: 224 push/mov/push both sites; refute: order unchanged or size changes. */ /* B20R101: pid via pointer-arithmetic deref both notify sites, plain field m_2d53 before (orig xor ecx/mov cx,[esi+0x2d53]/push ecx/mov ecx,ebp/push ebx 0x483b2a-36 site1, movzx eax,[esi+0x2d53]/push eax/mov ecx,ebx/push edi 0x483b69-73 site2; obj exact 224 pushes id/uid ahead of mov ecx,this on register pool R100 + const dummy R97 + explicit temp R96). Computed-address load is a distinct claimant node from field access, sequenced in right-to-left arg evaluation ahead of this-copy, aiming seat push pid before mov ecx,this and push id/uid after at both sites, same [esi+0x2d53] encoding. Confirm 224 push/mov/push both sites; refute order unchanged or lea/address materialises. */ /* B20R96: explicit Dummy temp carrying id/uid, not constant 0 (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx 0x483b2a-36, movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73, no edx setup; obj exact 224 pushes id/uid ahead of mov ecx,this; constant dummy B20R92 and explicit-temp-of-0 were separate doses). The edx dummy node now reads ebx/edi itself, sequenced between this and the pid/id stack args in right-to-left evaluation, which may delay push ebx/edi past mov ecx,this. Dummy dead inline, no frame/EH change. Confirm: 224 push/mov/push both sites; refute: order unchanged or temp materialises. */ /* B20R94: (pid,id) stack order, see helper above */ /* B20R92: constant-zero fastcall dummy at both notify sites (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx and movzx eax,pid/push eax/mov ecx,ebx/push edi, no edx setup either site; obj pushes id/uid ahead of mov ecx,this, exact 224). Dummy value id/uid since B20R87 never varied: dead edx claimant tied to ebx/edi in call-arg evaluation may pin push ebx/edi ahead of mov ecx,this. Constant dummy removes edx node, freeing scheduler to seat push pid ahead of mov ecx,this with push id/uid after. Confirm: 224 push/mov/push both sites; refute: push order unchanged or size changes. */ /* B20R88: plain field pid on this+dummy fastcall base, volatile-ref getter dropped (orig xor ecx/mov cx,[esi+0x2d53]/push ecx/mov ecx,ebp/push ebx; field pid only tried pre-fastcall R78, volatile getter B20R72/B20R73 was for plain-call bases and R87 still pushes ebx ahead of mov ecx) */
     }
     ++m_53d[uid]; /* R108: prefix increments, postfix before (orig inc byte [edi+esi+0x53d]/inc dword [esi+0x2cc9] 0x483b3c-43 between notify sites, site2 movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73; obj exact 224 pushes uid ahead of mov ecx,ebx thru R107 goto-flag + R106 register obj + R105 Id-pid; postfix form kept through every dose). Postfix old-value temps are dead claimants born between the sites feeding site2 scheduling; prefix removes them, aiming push pid before mov ecx,ebx with push edi after. Same inc encodings/semantics. Confirm: 224 push/mov/push both sites; refute: order unchanged/size changes. */
     m_2cc9 += 1; /* R124: compound-assign increment, prefix since R108/postfix before (orig inc byte [edi+esi+0x53d]/inc dword [esi+0x2cc9] 0x483b3c-43 between sites, site1 push pid/mov ecx,ebp/push ebx, site2 push pid/mov ecx,ebx/push edi; obj224 exact pushes id/uid ahead of mov ecx,this thru R123 enum dummy + R122 assume(subB) + R121/R119 assume(this); += form never on either increment). Distinct node before subB/subA loads reseeds site2 queue. Confirm 224 push/mov/push both sites; refute order unchanged/size change. */
@@ -2733,7 +2747,7 @@ void CUnk00483AA0::Wrap(register const int id, unsigned char flag) /* R109: cons
                callee expression, so mov ecx,ebx should seat between the
                pid and uid pushes. Same callee/args. */
             __assume(subA); __assume(this); /* R121: assume(this) at site2 beside assume(subA), assume(this) site1 only R119 (orig site2 movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73, site1 push pid/mov ecx,ebp/push ebx; obj224 exact push order thru R120). Sequenced node on esi this claimant renumbers pid-load vs this-copy/push queue at site2. Confirm 224 push/mov/push both; refute order unchanged/size move. */ /* B20R112: assume(subA) before notify site 2, assume(pool) site1 only R111 (orig movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73; obj exact 224 pushes uid ahead of mov ecx,ebx thru R111 assume-pool + R110 register subB + R109 const register id; assume never at site 2). Sequenced assume node on ebx subA home renumbers this-copy claimant against pid/uid pushes. No code/value/order change. Confirm 224 push/mov/push site2; refute order unchanged/size changes. */
-            Notify2_00483AA0::Call(subA, (Dummy00483AA0)m_2d53 /* R136: pid-valued dummy at site 2 too, uid dummy dropped (R135 pid dummy site1 only; orig movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73, exact 224). Confirm 224 push pid/mov ecx,ebx/push uid; refute push order unchanged or extra pid load. */, Id00483AA0::Call(m_2d53), (unsigned short)uid); /* B20R127: C-style dummy cast, see site1. */ /* B20R105: pid through Id identity helper, as site1 */ /* B20R101: pid pointer-arithmetic deref, as site1 */ /* B20R96: explicit Dummy temp carrying uid, as site 1 */
+            subA->Notify137((Dummy137)m_2d53 /* R137: member call, subA is this node not first arg */ /* R136: pid-valued dummy at site 2 too, uid dummy dropped (R135 pid dummy site1 only; orig movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73, exact 224). Confirm 224 push pid/mov ecx,ebx/push uid; refute push order unchanged or extra pid load. */, Id00483AA0::Call(m_2d53), (unsigned short)uid); /* B20R127: C-style dummy cast, see site1. */ /* B20R105: pid through Id identity helper, as site1 */ /* B20R101: pid pointer-arithmetic deref, as site1 */ /* B20R96: explicit Dummy temp carrying uid, as site 1 */
         }
     }
 }
@@ -4324,7 +4338,10 @@ struct CUnk00487E90 {
     void AddAt00487E90(
         int a, int b, int c, int d, int e,
         unsigned short f, unsigned short g,
-        unsigned char h, char *s, unsigned short id); /* B20R59: id by value, see def */
+        unsigned char h, char *s, unsigned short id);
+    void Fill137(int idx137, int a137, int b137, int c137,
+                 int d137, int e137, unsigned short f137,
+                 unsigned short g137, unsigned char h137); /* B20R59: id by value, see def */
 };
 #pragma pack(pop)
 
@@ -4367,6 +4384,87 @@ struct CUnk00487E90 {
 /* B20R91 0x00487e90: same s, a, w optimize letters also scoped over the AddAt helper definition, restored right after it (orig push ebx, push esi only, push ebp and push edi at +0x36 past scan and the 1024 return, movzx ebp,si after calloc, s and buf in edi; obj 209 vs 208, ebp at +0x1, optimize s R87, a R88, assume R89 and w R90 all scoped over Wrap only and inert). The ebp idx and edi buf claimants are born in this helper body, whose definition sits outside every pragma tried so far; if VC7.1 keeps per-function optimize attributes on the inlined body, scoping the letters here should shrink-wrap both pushes past the -1 return. Sole caller Wrap below, TU mates restored. Confirm 208 with ebp and edi only after the 1024 test; refute inert at 209. */
 /* B20R92 0x00487e90: global optimization added to letters scoped over AddAt helper definition (orig push ebx,esi only, push ebp/edi past scan and 1024 return, movzx ebp,si after calloc, s/buf edi; obj 209 vs 208, ebp at entry, optimize x/s/a/assume/w over Wrap and saw over helper inert). g letter never tried either scope: global register allocation over helper body where ebp idx and edi s/buf claimants born should treat scan id as sole entry callee-saved home esi and shrink-wrap ebp/edi pushes past -1 return. Restored by existing optimize restore after helper. Confirm: 208 push ebp/edi only after 1024 test; refute: inert 209. */
 #pragma optimize("tawgyi", on) /* B20R99: y frame omission added helper, ebp=idx orig, sink push ebp/edi past return. Confirm 208; refute inert 209 */ /* B20R94 0x00487e90: speed-favour t replaces size s in helper pragma sawg->tawg (orig push ebx,esi only, push ebp,edi +0x36 past scan/1024 return; obj 209 vs 208 ebp +0x1, x/s/a/w Wrap, saw R91/sawg R92 helper, temps R93 inert, t never scoped). Shrink-wrap ebp/edi past early return is size/speed cost decision, orig /O2 speed; t over helper where claimants born may sink pushes. Confirm 208 ebp,edi after test; refute inert 209. */
+__forceinline void
+CUnk00487E90::Fill137(int idx137, int a137, int b137, int c137,
+                      int d137, int e137, unsigned short f137,
+                      unsigned short g137, unsigned char h137)
+{
+    m_elem[idx137].m_4 = a137;
+    m_elem[idx137].m_8 = b137;
+    m_elem[idx137].m_c = c137;
+    m_elem[idx137].m_10 = d137;
+    // Batch 18 R13: h loaded into a named local before
+    // the e store (orig load h into AL, store e, load f
+    // into DX, store h; R12 f/g locals alone stayed
+    // 209 vs 208).
+    // Batch 18 R14: hv/fv/gv loads grouped before the e
+    // store, stores still interleaved below (orig load
+    // h into AL, store e, load f into DX, store h, load
+    // g into AX, store m_19=-1, then store f/g; loads
+    // interleaved with the stores in R13 were 209 vs
+    // 208).
+    // Batch 19 R2: loads interleaved at the orig points
+    // again, now with the R1 elem reference (orig load h
+    // into AL, store e, load f into DX, store h, load g
+    // into AX, store m_19=-1, then store f/g; grouped
+    // loads + reference in R1 stayed 209 vs 208, and
+    // interleaved loads were only tried with the pointer
+    // elem).
+    // B20R11F: hv/fv/gv locals dropped, direct stores
+    // in orig order on the register-s shape (obj 209
+    // vs 208, ebp pushed at +0x1 instead of orig push
+    // ebx/esi; the three named load locals are extra
+    // live ranges the scheduler can seat in callee-
+    // saved regs, direct param stores let it interleave
+    // h/f/g loads as orig: load h, store e, load f,
+    // store h, load g, store -1, store f/g).
+    /* R78: remaining tail stores via late idx, completing
+       the R77 idx unification (orig: one movzx ebp,si after
+       calloc, one imul ecx,ebp,0x21 elem address in ECX used
+       for every store +0x4..+0x1f, ebp reused for the
+       [ebx+ebp*4+0x8400]=1 flag store, ebp/edi shrink-wrapped
+       past the scan/early return). The e/h/-1/f/g stores
+       still index by ushort id, inviting a second widening/
+       elem-address temp claimant in the tail; indexing them
+       by the already-live widened idx keeps a single
+       widened-id live range (ebp) and single elem CSE temp
+       (ecx) across the whole tail. Confirm: 208 with
+       push ebp/edi only after the id==1024 return;
+       refute: inert (copy-prop) or ebp returns to +0x1. */
+    /* B20R93 0x00487e90: hv/fv/gv temps decl-init at
+       orig load points, stores interleaved as orig
+       (orig push ebx/esi only, ebp/edi shrink-wrapped
+       past scan/1024 return, tail load h AL/store e/
+       load f DX/store h/load g AX/store m_19=-1/store
+       f/store g; obj 209 vs 208, ebp at +0x1, on
+       switch/s-last-but-one/idx-call-arg/sawg-helper
+       base). Direct param stores since B20R11F let
+       the scheduler own h/f/g live ranges across the
+       whole tail; short-lived named temps born at the
+       orig load points and dying at their stores
+       change tail register pressure, which should
+       reseat idx=ebp born after calloc and shrink-
+       wrap push ebp/edi past the -1 return. Inter-
+       leaved temps were only tried pre-helper/pre-
+       switch (B19R2). Confirm: 208, ebp/edi only
+       after 1024 test, tail load/store order orig;
+       refute: inert 209 or tail reschedules. */
+    {
+        register const unsigned char hv(h137); /* B20R126: hv/fv/gv direct-init, copy-init before (orig push ebx/esi only, push ebp/edi body entry past scan/1024 return, tail h/f/g interleaved; obj209 vs208 ebp +0x1). Construction-form tail claimants may sink ebp/edi. Confirm 208; refute 209. */ /* B20R114: register hv/fv/gv tail temps, const-only R109 (orig ebp/edi pushes after 1024 test, tail loads interleaved, obj209 vs208 thru R113). Confirm 208; refute inert209. */ /* R109: const hv/fv/gv short-lived temps */
+        m_elem[idx137].m_14 = e137;
+        register const unsigned short fv(f137);
+        m_elem[idx137].m_18 = hv;
+        register const unsigned short gv(g137);
+        m_elem[idx137].m_19 = -1;
+        m_elem[idx137].m_1d = fv;
+        m_elem[idx137].m_1f = gv;
+    }
+    /* B20R76: via late idx above; B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
+    /* R84: call arg via widened idx, not ushort id (orig push esi/mov ax,si, ebp/edi shrink-wrapped past scan; obj 209 vs 208 ebp at +0x1, switch dispatch R83 inert). Helper id param stays live across the whole tail solely for this call, a second claimant beside idx=ebp; passing idx (==id) kills that live range right after idx=id, leaving scan id=esi + late idx=ebp, so push ebp should sink past the -1 return; copy-prop may still push esi. */
+    m_8400[idx137] = 1; /* R134: flag store member-subscript form, computed-address deref thru R123 split (obj 209 vs orig 208, push ebp at +0x1 vs orig push ebx/esi only, ebp/edi at body 0x487ec6; orig mov [ebx+ebp*4+0x8400],1). Member form reclaims idx=ebp addressing claimant. Confirm 208 shrink-wrapped pushes; refute 209. */ /* B20R123: flag store split out of call-arg comma into own statement (orig push ebx/esi only, push ebp/edi body entry past scan/1024 return, movzx ebp,si after calloc, tail push esi/mov ecx,ebx then mov [ebx+ebp*4+0x8400],1 then call 0x487f43-51; obj 209 vs 208 ebp at +0x1 thru R122 assume(idx) + R121 assume(this) + R118 const idx + R116 ptr-arith scan). Comma-in-arg ties the ebp flag-store use inside arg evaluation, extending idx claimant weight toward entry; a separate store statement lets push esi/mov ecx,ebx hoist ahead of it as orig and shortens the sequenced idx live range, aiming shrink-wrap ebp/edi past the -1 return. Same value/order/semantics, sole caller Wrap. Confirm: 208, ebp/edi only after 1024 test, flag store after push esi/mov ecx,ebx; refute: inert 209 or store/call order changes size. */
+    Method00487CE0(idx137); /* B20R103: flag store via computed pointer-arithmetic address, m_8400[idx137] field-index before (orig push esi/mov ecx,ebx 0x487f43-44, mov dword [ebx+ebp*4+0x8400],1 0x487f46, call 0x487ce0, push ebp/edi only 0x487ec6-c7 past scan/1024 return; obj 209 vs 208 ebp at +0x1 thru R102 comma flag + R101 idx split + tawgy pragmas; computed-address access never tried in this unit, every elem/flag store field-indexed). Explicit (char*)this+0x8400+idx*4 is a distinct SIB claimant node (base ebx, index ebp, scale 4, disp 0x8400 as orig encoding) born inside the R102 comma call-arg node, which may reseat tail pressure so push ebp/edi shrink-wrap past -1 return. Same address/value/order, mangling unchanged. Confirm: 208, ebp/edi only after 1024 test, flag store between push/mov and call; refute: inert 209 or lea/address materialises/size changes. */ /* B20R102: flag store comma-sequenced inside the call argument, separate store statement before (orig push esi/mov ecx,ebx 0x487f43-44, THEN mov dword [ebx+ebp*4+0x8400],1 0x487f46, then call 0x487ce0 -- the flag store sits between arg/this setup and the call, not before the setup; obj 209 vs 208 ebp push at +0x1 thru R101 idx split-assign + R100 Wrap-y + helper tawgy). Comma-in-argument was never dosed in this unit: sequencing the store inside the argument expression makes it part of the call-setup DAG node instead of a prior statement, which may reseat push esi/mov ecx/flag-store in orig order and change tail register pressure so push ebp/edi shrink-wrap past the 1024 return. Flag still stored before the call executes; semantics/mangling unchanged. Confirm: 208, ebp/edi only after 1024 test, flag store between push/mov and call; refute: inert 209 or store hoists ahead of push. */ // B20R39: member
+}
+
 __forceinline void
 CUnk00487E90::AddAt00487E90(
     /* B20R74: plain s parameter (orig push ebx/esi
@@ -4590,80 +4688,7 @@ CUnk00487E90::AddAt00487E90(
     // regressed to 221, copy-then-store in R6 was 214,
     // assignment-expression dest in R5 was 221).
     strcpy(buf00487E90, s);
-    m_elem[idx].m_4 = a;
-    m_elem[idx].m_8 = b;
-    m_elem[idx].m_c = c;
-    m_elem[idx].m_10 = d;
-    // Batch 18 R13: h loaded into a named local before
-    // the e store (orig load h into AL, store e, load f
-    // into DX, store h; R12 f/g locals alone stayed
-    // 209 vs 208).
-    // Batch 18 R14: hv/fv/gv loads grouped before the e
-    // store, stores still interleaved below (orig load
-    // h into AL, store e, load f into DX, store h, load
-    // g into AX, store m_19=-1, then store f/g; loads
-    // interleaved with the stores in R13 were 209 vs
-    // 208).
-    // Batch 19 R2: loads interleaved at the orig points
-    // again, now with the R1 elem reference (orig load h
-    // into AL, store e, load f into DX, store h, load g
-    // into AX, store m_19=-1, then store f/g; grouped
-    // loads + reference in R1 stayed 209 vs 208, and
-    // interleaved loads were only tried with the pointer
-    // elem).
-    // B20R11F: hv/fv/gv locals dropped, direct stores
-    // in orig order on the register-s shape (obj 209
-    // vs 208, ebp pushed at +0x1 instead of orig push
-    // ebx/esi; the three named load locals are extra
-    // live ranges the scheduler can seat in callee-
-    // saved regs, direct param stores let it interleave
-    // h/f/g loads as orig: load h, store e, load f,
-    // store h, load g, store -1, store f/g).
-    /* R78: remaining tail stores via late idx, completing
-       the R77 idx unification (orig: one movzx ebp,si after
-       calloc, one imul ecx,ebp,0x21 elem address in ECX used
-       for every store +0x4..+0x1f, ebp reused for the
-       [ebx+ebp*4+0x8400]=1 flag store, ebp/edi shrink-wrapped
-       past the scan/early return). The e/h/-1/f/g stores
-       still index by ushort id, inviting a second widening/
-       elem-address temp claimant in the tail; indexing them
-       by the already-live widened idx keeps a single
-       widened-id live range (ebp) and single elem CSE temp
-       (ecx) across the whole tail. Confirm: 208 with
-       push ebp/edi only after the id==1024 return;
-       refute: inert (copy-prop) or ebp returns to +0x1. */
-    /* B20R93 0x00487e90: hv/fv/gv temps decl-init at
-       orig load points, stores interleaved as orig
-       (orig push ebx/esi only, ebp/edi shrink-wrapped
-       past scan/1024 return, tail load h AL/store e/
-       load f DX/store h/load g AX/store m_19=-1/store
-       f/store g; obj 209 vs 208, ebp at +0x1, on
-       switch/s-last-but-one/idx-call-arg/sawg-helper
-       base). Direct param stores since B20R11F let
-       the scheduler own h/f/g live ranges across the
-       whole tail; short-lived named temps born at the
-       orig load points and dying at their stores
-       change tail register pressure, which should
-       reseat idx=ebp born after calloc and shrink-
-       wrap push ebp/edi past the -1 return. Inter-
-       leaved temps were only tried pre-helper/pre-
-       switch (B19R2). Confirm: 208, ebp/edi only
-       after 1024 test, tail load/store order orig;
-       refute: inert 209 or tail reschedules. */
-    {
-        register const unsigned char hv(h); /* B20R126: hv/fv/gv direct-init, copy-init before (orig push ebx/esi only, push ebp/edi body entry past scan/1024 return, tail h/f/g interleaved; obj209 vs208 ebp +0x1). Construction-form tail claimants may sink ebp/edi. Confirm 208; refute 209. */ /* B20R114: register hv/fv/gv tail temps, const-only R109 (orig ebp/edi pushes after 1024 test, tail loads interleaved, obj209 vs208 thru R113). Confirm 208; refute inert209. */ /* R109: const hv/fv/gv short-lived temps */
-        m_elem[idx].m_14 = e;
-        register const unsigned short fv(f);
-        m_elem[idx].m_18 = hv;
-        register const unsigned short gv(g);
-        m_elem[idx].m_19 = -1;
-        m_elem[idx].m_1d = fv;
-        m_elem[idx].m_1f = gv;
-    }
-    /* B20R76: via late idx above; B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
-    /* R84: call arg via widened idx, not ushort id (orig push esi/mov ax,si, ebp/edi shrink-wrapped past scan; obj 209 vs 208 ebp at +0x1, switch dispatch R83 inert). Helper id param stays live across the whole tail solely for this call, a second claimant beside idx=ebp; passing idx (==id) kills that live range right after idx=id, leaving scan id=esi + late idx=ebp, so push ebp should sink past the -1 return; copy-prop may still push esi. */
-    m_8400[idx] = 1; /* R134: flag store member-subscript form, computed-address deref thru R123 split (obj 209 vs orig 208, push ebp at +0x1 vs orig push ebx/esi only, ebp/edi at body 0x487ec6; orig mov [ebx+ebp*4+0x8400],1). Member form reclaims idx=ebp addressing claimant. Confirm 208 shrink-wrapped pushes; refute 209. */ /* B20R123: flag store split out of call-arg comma into own statement (orig push ebx/esi only, push ebp/edi body entry past scan/1024 return, movzx ebp,si after calloc, tail push esi/mov ecx,ebx then mov [ebx+ebp*4+0x8400],1 then call 0x487f43-51; obj 209 vs 208 ebp at +0x1 thru R122 assume(idx) + R121 assume(this) + R118 const idx + R116 ptr-arith scan). Comma-in-arg ties the ebp flag-store use inside arg evaluation, extending idx claimant weight toward entry; a separate store statement lets push esi/mov ecx,ebx hoist ahead of it as orig and shortens the sequenced idx live range, aiming shrink-wrap ebp/edi past the -1 return. Same value/order/semantics, sole caller Wrap. Confirm: 208, ebp/edi only after 1024 test, flag store after push esi/mov ecx,ebx; refute: inert 209 or store/call order changes size. */
-    Method00487CE0(idx); /* B20R103: flag store via computed pointer-arithmetic address, m_8400[idx] field-index before (orig push esi/mov ecx,ebx 0x487f43-44, mov dword [ebx+ebp*4+0x8400],1 0x487f46, call 0x487ce0, push ebp/edi only 0x487ec6-c7 past scan/1024 return; obj 209 vs 208 ebp at +0x1 thru R102 comma flag + R101 idx split + tawgy pragmas; computed-address access never tried in this unit, every elem/flag store field-indexed). Explicit (char*)this+0x8400+idx*4 is a distinct SIB claimant node (base ebx, index ebp, scale 4, disp 0x8400 as orig encoding) born inside the R102 comma call-arg node, which may reseat tail pressure so push ebp/edi shrink-wrap past -1 return. Same address/value/order, mangling unchanged. Confirm: 208, ebp/edi only after 1024 test, flag store between push/mov and call; refute: inert 209 or lea/address materialises/size changes. */ /* B20R102: flag store comma-sequenced inside the call argument, separate store statement before (orig push esi/mov ecx,ebx 0x487f43-44, THEN mov dword [ebx+ebp*4+0x8400],1 0x487f46, then call 0x487ce0 -- the flag store sits between arg/this setup and the call, not before the setup; obj 209 vs 208 ebp push at +0x1 thru R101 idx split-assign + R100 Wrap-y + helper tawgy). Comma-in-argument was never dosed in this unit: sequencing the store inside the argument expression makes it part of the call-setup DAG node instead of a prior statement, which may reseat push esi/mov ecx/flag-store in orig order and change tail register pressure so push ebp/edi shrink-wrap past the 1024 return. Flag still stored before the call executes; semantics/mangling unchanged. Confirm: 208, ebp/edi only after 1024 test, flag store between push/mov and call; refute: inert 209 or store hoists ahead of push. */ // B20R39: member
+    Fill137(idx, a, b, c, d, e, f, g, h); /* R137: tail stores/flag/Method call in a second nested forceinline helper Fill137, born after the calloc/strcpy (orig push ebx/esi only 0x487e90/91, push ebp/edi only at body entry 0x487ec6/c7 past scan/1024 return, movzx ebp,si after calloc 0x487ee3, elem ecx=ebp*0x21+ebx held across every tail store, push esi/mov ecx,ebx/flag store/call 0x487f43-51; obj 209 vs orig 208, push ebp at +0x1 thru R136 bound flip/R135 ternary/R134 flag form and every claimant/const/assume/direct-init dose on the single Wrap-to-AddAt helper boundary). A second helper boundary rebirths idx/a-h as Fill137 params strictly post-calloc, renumbering the ebp idx/edi buf claimants against the scan id=esi so both pushes should shrink-wrap past the -1 return. Same stores/values/order, sole caller AddAt, Wrap mangling/EH unchanged. Confirm 208 with ebp/edi only after the 1024 test; refute inert 209 or Fill137 not inlined. */
     /* B20R37: no return value, Wrap returns id. */
 }
 #pragma optimize("", on)

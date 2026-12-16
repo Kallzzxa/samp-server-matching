@@ -771,7 +771,8 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
            and for frame slots orig does not have;
            direct args leave p/amx/&cell as the only
            call-setup values. Same values/order. */
-        Helper00403100(amx, params[2], (int *)&cell[0]); /* B20R127: address-of-element out-cell arg, decay-cast dropped (array-of-1 since R121, &cell[0] lea node never tried; orig lea ecx,[esp+8] push ecx/edx/eax, obj 241 vs orig 237). Confirm: 237 lea ecx,[esp+8] guard unchanged; refute: inert 241 or reshuffle. */
+        Helper00403100(amx, params[2], (int *)&cell[0]);
+        float veh1c137 = veh->m_1c; float veh20_137 = veh->m_20; /* R137: field-copy locals born after the call, spanning both zero checks and the atan2 arm (fields read direct off veh in every prior form; obj 241 vs orig 237, +4 extra reload, guard byte-exact). Orig reads m_1c/m_20 off esi twice each: fld [esi+0x1c]/fld [esi+0x20] zero checks 0x4732f3/0x473308, then fld [esi+0x1c]/fchs/fld [esi+0x20]/fpatan 0x47332a-32, veh esi throughout, only the volatile cell reloading per arm. Named copies are distinct claimants born at the call return, live across checks into atan2, which may seat the pair x87-resident and drop the extra reload instead of re-deriving each field load. Confirm: 237, guard unchanged, no extra fld/reload in body; refute: inert 241 (copies fold back to fld [esi+..]) or frame grows past sub esp,8. Same values/order, no call between the reads. */ /* B20R127: address-of-element out-cell arg, decay-cast dropped (array-of-1 since R121, &cell[0] lea node never tried; orig lea ecx,[esp+8] push ecx/edx/eax, obj 241 vs orig 237). Confirm: 237 lea ecx,[esp+8] guard unchanged; refute: inert 241 or reshuffle. */
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps
@@ -844,8 +845,8 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
            fucompp). Matched twin 0x467860 writes
            elem->m_1c != g_004B2700 and emits fld const /
            fld [esi+0x1c] as orig here. Semantics same. */
-        if (veh->m_1c != g_004B2700 ||
-            veh->m_20 != g_004B2700) {
+        if (veh1c137 != g_004B2700 ||
+            veh20_137 != g_004B2700) {
             // R9 fix4: angle through a reference alias to a
             // struct member (smallfuncs40 vehicle-sync angle
             // B19R5 shape: same m_1c/m_20 atan2 + 0/360
@@ -1147,7 +1148,7 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
                reads frame.angle directly. */
             /* R84: ang plain local declared with frame */
             union { volatile float ang; int bits; } u; u.ang = g_004BB33C * /* B20R129: union angle/bits one slot, orig fst/fld/fstp [esp+4] then mov ecx,[esp+4] bits 0x47333a-376, obj 241 vs orig 237 extra reload; union never here. Confirm 237 single slot; refute inert/frame shift. */ /* B20R107: register ang claimant (obj 241 vs orig 237 +4 extra reload; non-compound adjust R106, alias drop R105, combined || guard R104 inert, register hint never on ang; orig fpatan/fmul ds:0x4bb33c/fst [esp+4]/fcomp 0/fld [esp+4] single reload feeding fadd/fcomp-360, fsub arm reloads once). Confirm 237 single reload; refute inert 241. Same product/adjust/store. */
-                    atan2(-veh->m_1c, veh->m_20); /* B20R102: multiply operand-order swap, constant as left factor (obj 241 vs orig 237, +4 extra reload; comparison-operand swap R101, register/const/enum claimants R97-R100, alias/frame/volatile/adjust forms all left it, multiply factor order never varied -- atan2(...)*const in every form). Orig angle arm 0x47332a fld [esi+0x1c]/fchs/fld [esi+0x20]/fpatan/fmul ds:0x4bb33c/fst [esp+4]/fcomp 0/fld [esp+4] single reload feeding fadd/fcomp-360, only fsub arm reloads again. Seating the constant as the left operand changes which side VC7.1 keeps as the x87 ST0/memory operand through the inline fpatan and how the product is stacked into the fst/fcomp/reload sequence, a fresh input at exactly the extra-reload site. Confirm: 237 with single fld reload; refute: inert 241 (canonicalised) or fld-const reshuffle/cascade. Semantics identical: float*double multiplication commutes exactly. */ /* B20R80 cast-free */
+                    atan2(-veh1c137, veh20_137); /* B20R102: multiply operand-order swap, constant as left factor (obj 241 vs orig 237, +4 extra reload; comparison-operand swap R101, register/const/enum claimants R97-R100, alias/frame/volatile/adjust forms all left it, multiply factor order never varied -- atan2(...)*const in every form). Orig angle arm 0x47332a fld [esi+0x1c]/fchs/fld [esi+0x20]/fpatan/fmul ds:0x4bb33c/fst [esp+4]/fcomp 0/fld [esp+4] single reload feeding fadd/fcomp-360, only fsub arm reloads again. Seating the constant as the left operand changes which side VC7.1 keeps as the x87 ST0/memory operand through the inline fpatan and how the product is stacked into the fst/fcomp/reload sequence, a fresh input at exactly the extra-reload site. Confirm: 237 with single fld reload; refute: inert 241 (canonicalised) or fld-const reshuffle/cascade. Semantics identical: float*double multiplication commutes exactly. */ /* B20R80 cast-free */
             /* B20R101: comparison-operand swap with flipped
                operators in the angle adjust (obj 241 vs orig
                237, +4 extra reload; register/const/enum

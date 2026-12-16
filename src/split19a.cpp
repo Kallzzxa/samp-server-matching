@@ -646,9 +646,9 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
                the shuffle. Byte equality unchanged
                (both sides unsigned char), mangling
                unchanged. */
-            if (((ca = (unsigned char)Helper00468C60_19(
-                     (unsigned char)*s)),
-                 (b = (const unsigned char *)sub), ca) ==
+            if (((b = (const unsigned char *)sub), /* R137W2: b born before peel call, comma order swapped (orig 468cbf push eax peel arg / 468cc0 mov ecx,ebp b=sub BETWEEN push and call / 468cc2 call, result dl; obj 154 vs orig 152 push esi first vs orig push ebx=ca. Current comma assigns ca from the call first and b only after it returns, so b claimant birth is post-call; q-before-peel as separate statement was R40/R56 on pre-R103 bases, comma-before-call on current named-ca peel base untried. Scheduler can sink mov ecx,ebp between push/call as orig, reseeding claimant queue toward ebx first. Confirm 152 first push ebx, mov ecx,ebp between peel push/call, edi delayed; refute inert 154 push esi first or b load hoists ahead of scan) */
+                 (ca = (unsigned char)Helper00468C60_19(
+                     (unsigned char)*s)), ca) ==
                 (unsigned char)Helper00468C60_19(
                     (unsigned char)*
                         (volatile const char *)sub)) {

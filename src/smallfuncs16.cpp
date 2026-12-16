@@ -2229,10 +2229,11 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
        interleaved order. Confirm: size toward 228,
        sum before p reload; refute: inert or stores
        emitted m_18/m_1c before m_20 (size same). */
-    __int64 endPos = len + offset; /* B20R117: dword-split tail stores in orig order (obj 233 vs orig 228; whole-int64 store before m_20 since R93, named endPos R84/R92, split int-view stores never). Orig sum ecx/edx, p eax, stores m_20=ebx then m_18=ecx then m_1c=edx interleaved with pops 0x40e260-6c. Int views avoid allshr shift call. Confirm toward 228 m_20 store before m_18/m_1c; refute inert 233 or endPos homing grows. Same sum/stores/order. */
+    unsigned long endLo137 = (unsigned long)len + (unsigned long)(int)offset; /* R137: tail sum split into lo/hi dword claimants, __int64 endPos claimant dropped (obj 233 vs orig 228; split stores R117 but sum always one int64 temp). Orig tail is a dword pair: mov eax,len/cdq/mov ecx,eax/mov eax,offset-hi/add ecx,esi offset-lo/adc edx,eax 0x40e24c-5e, sum in ecx/edx, p reloaded eax, stores m_20/m_18/m_1c interleaved with pops. Spelling lo add + sign/carry hi as separate long claimants mirrors that pair and removes the int64 home orig never pays, aiming shed +5 homing toward 228. Same sum bits/order. Confirm size toward 228, ecx/edx sum before p reload; refute inert 233 or carry traffic grows, then restore endPos. */ /* B20R117: dword-split tail stores in orig order (obj 233 vs orig 228; whole-int64 store before m_20 since R93, named endPos R84/R92, split int-view stores never). Orig sum ecx/edx, p eax, stores m_20=ebx then m_18=ecx then m_1c=edx interleaved with pops 0x40e260-6c. Int views avoid allshr shift call. Confirm toward 228 m_20 store before m_18/m_1c; refute inert 233 or endPos homing grows. Same sum/stores/order. */
+    long endHi137 = ((int *)&offset)[1] + (len < 0 ? -1 : 0) + (endLo137 < (unsigned long)len ? 1 : 0);
     p->m_20 = node;
-    ((int *)&p->m_18)[0] = ((int *)&endPos)[0];
-    ((int *)&p->m_18)[1] = ((int *)&endPos)[1];
+    ((int *)&p->m_18)[0] = (int)endLo137;
+    ((int *)&p->m_18)[1] = (int)endHi137;
     return 0;
 }
 #pragma optimize("", on) /* B20R100: restore defaults, see above */

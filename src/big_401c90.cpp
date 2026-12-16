@@ -1440,9 +1440,11 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_LOAD_ALT:
             alt = *(cell *)(data + *cip++);
             break;
-        case OP_LOAD_S_PRI:
-            pri = *(cell *)(data + frm + *cip++);
+        case OP_LOAD_S_PRI: { /* R137: operand-first block-local addr137 (obj 5180 vs orig 5176 after R134 PUSHADDR operand-first gained and R135 PUSH_S twin kept, R136 OP_PUSH twin regressed and was reverted; LOAD_S_PRI never dosed). Orig 0x401e53 mov eax,[ebp] operand / 0x401e56 mov edx,[esp+0x24] frm / add ebp,4 / add eax,edx / mov ebx,[eax+esi]: operand+frm sum born first as pure EAX transient, data=ESI. Source computed data+frm+operand in one expression, frm claimant first. Block-local addr137 mirrors orig claimant order, fresh allocator input for amx=EDI/data=ESI seating. Confirm LOAD_S_PRI eax-sum form, entry push edi amx=EDI data=ESI, size toward 5176; refute inert 5180 or addr137 frame-slot cascade, then revert. C89 declaration at block start under /TC. Semantics identical. */
+            cell addr137 = *cip++ + frm;
+            pri = *(cell *)(data + addr137);
             break;
+        }
         case OP_LOAD_S_ALT:
             alt = *(cell *)(data + frm + *cip++);
             break;

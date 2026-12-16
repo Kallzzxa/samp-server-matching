@@ -1070,6 +1070,7 @@ int Func0047AB50(register void *amx, register int * const params) /* B20R124: re
             /* B20R87: const tpool claimant (asm 0x47abe4 mov ax,[ebx+8]/cmp ax,1000/mov edx,ds:g 8b15/mov ecx,[edx+8] tpool; obj 425 vs orig 426 one a1 seat after register/volatile/decl-order/Send-via-net R84/bare scope R86, tpool never const). Const tpool claims ecx forcing volatile g temp edx 8b15. Confirm 426; refute 425. No signature change. */
             register CPlayerPoolW50 * const tpool =
                 (*(CNetW50 *volatile *)&g_004FC438)->m_8;
+            __assume(tpool != 0); /* R137: assume tpool non-null (obj 425 vs orig 426 one a1 seat; assume net R133/pool R134/player R135/target R136 inert, tpool the remaining unassumed pointer claimant); orig mov edx,ds:g 0x47abec/mov ecx,[edx+8] tpool then getter jb/load [ecx+eax*4+0x25d84] 0x47abf5-fe derefs tpool untested, g loads esi/edx/ecx; sequenced node on the ecx tpool claimant aims fresh g load edx 8b15 not eax a1; confirm obj 426 first g 8b35 fresh g 8b15, refute still 425; orig derefs untested so semantics match. */
             register CPlayerW50 * const target = /* B20R89: const target claimant (asm target esi overwriting net temp at 0x47abfe, pos [esi+0x2cfd/2d01/2d05] reloaded for both teleports, write-once; obj 425 vs orig 426 = one a1 seat after const tpool R87 + const player R88 -- const tried on net/tpool/player, never on the esi target seat). Explicit const claim on the long-lived esi value reseeds allocator claim order so one g load takes its orig non-eax seat (8b35/8b15/8b0d) instead of a1. Confirm: obj 426; refute: still 425. Mangling unchanged. */
                 ((CPlayerPoolW50Spectate *)tpool)->GetPlayer(tid);
             __assume(target != 0); /* R136: assume on target before field loads, target never assumed here (assume net R133/pool R134/player R135 inert); orig target esi slot load 0x47abfe, loads [esi+0x2cfd/0x2d01/0x2d05] untested, g loads esi/edx/ecx size 426 obj 425; sequenced node on target claimant renumbers colouring aiming a1 seat; confirm obj 426 first g-load 8b35, refute still 425; orig derefs untested so semantics match. */
@@ -1407,6 +1408,7 @@ int Func0047AD00(register void * const, register int * const params) /* R132 */ 
        before SEH, dying pair kept; refute: still 290 or
        pair collapses. Same checks/order/values, bs EH
        scope unchanged, no object live at either goto. */
+    __assume(net != 0); /* R137: assume net non-null (obj 290 vs orig 289; assume player R136 only assume in unit, net never assumed); orig mov edx,ds:g 0x47ad06 before SEH/mov ecx,[edx+8] 0x47ad1b derefs net untested, pool ecx retained, dying ebx/edi pair; sequenced node on edx net claimant renumbers colouring aiming drop +1 while keeping edx-before-SEH and dying pair; confirm obj 289 edx=ds:g before 6aff pair kept, refute still 290; orig derefs untested so semantics match. */
     if (!net->m_8) goto fail0047AD00; {
     /* B20R104: retained pid claimant (obj 290 vs orig
        289; guard/getter lvalue reads R86/R96, const

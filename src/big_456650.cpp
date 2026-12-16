@@ -1440,8 +1440,7 @@ void __stdcall ProcessNetworkPacket(
            disp32 re-lea (~-6).  Lock/Unlock order and
            EH scopes unchanged; pingCopy split kept. */
         /* B20R27: register hint on the mutex pointer seated above the ping Writes (obj 2995 vs orig 2989, +6; R26 placement alone inert, register reference at the Lock site R21 and plain pointer R23 both left Unlock re-lea-ing rakPeer+0x34c disp32). Register pointer + early placement combination untried: hint claims a callee-saved register (orig lea esi once, mov ecx,esi at Lock/Unlock) across both Writes, removing the disp32 re-lea (~-6). EH scopes untouched. */
-        buffer[0] = 0x27;
-        out.Write(buffer, 8, 1);
+        out.Write((buffer[0] = 0x27, buffer), 8, 1); /* R137: ping buffer byte store sunk into the Write argument setup (orig 00456fc6 push 1 / push 8 / lea edx,buffer / push edx / lea ecx,out / EH-state store / 00456fdb mov byte ptr [buffer],0x27 / call Write -- the store is interleaved inside the arg setup immediately before the call, not a pre-statement; separate buffer store ahead of Write in every prior dose, ping axes since R29 varied outData/outBytes caching, mutex seating and pingCopy only). Comma-sinking mirrors orig store scheduling against the 3007-attractor base (R133 in-place cookie xor; R134/R135 kept, R136 outData drop reverted). Confirm store schedules into Write setup and obj drops from ~3007 toward orig 2989; refute inert (comma canonicalised to a pre-statement, revert) or growth. Store still sequenced before the call, semantics/EH/mangling unchanged, funclets untouched. */
         pingCopy = pingTime;
         /* B20R28: register mutex pointer declared
            BETWEEN the two ping Writes, after the

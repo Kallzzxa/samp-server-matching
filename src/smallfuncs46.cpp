@@ -3323,9 +3323,10 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
         /* R84: x-case store order as orig: data global, add ebx,11, sock global, header-len global, then len cmp (0x49ea83-0x49ea9e); prior doses were slot aliases, store order untried. */
         g_0051C1A4_46 = dataCopy;
         dataCopy = dataCopy + 11; /* B20R127: explicit load-add-store dataCopy advances in x case, all 3 sites (obj 2010 vs orig 1986 incl tail; const hostname/gamemode/language R123-R125 inert, explicit ptr advances c/d R119/R126, fused dataCopy += never varied). Orig add ebx,0xb 0x49ea89, add ebx,2 0x49eab1 before cmp passEnd, add ebx,ebp 0x49eaf3 after GetString setup -- named add nodes in ebx. Confirm adds at orig interleave points, size toward 1986; refute inert or dataCopy reseats. Same value/order, not mangled. */
+        const bool hasPass137 = lenCopy >= 13; /* R137: x-case len>=13 test bound between the data advance and the sock/header-len global stores (orig mov [0x51c1a4],ebx data store 0x49ea83, add ebx,0xb 0x49ea89, cmp edi,0xd 0x49ea8c, mov [0x4ebdf4],eax sock store 0x49ea8f, mov dword [0x51c1a8],0xb 0x49ea94, jl cleanup 0x49ea9e -- the length compare is issued before both global stores, branch after them; obj 2010 vs orig 1986 incl tail, statement-order axis R135 log-flag/R136 sockaddr, this cmp interleave never varied, written order here stores both globals before the test node exists). Binding the test at the orig cmp point renumbers the len/data/global-store claimants. Confirm cmp edi,0xd between add ebx,0xb and the sock store, size toward 1986; refute inert 2010 or hasPass137 materialises a slot/setge. Len unchanged by the stores, semantics/mangling identical. */
         g_004EBDF4_46 = sock;
         g_0051C1A8_46 = 11;
-        if (lenCopy >= 13) {
+        if (hasPass137) {
             // B18R5: ushort length locals.  Orig mov
             // ax,[ebx] / movzx ebp,ax for passLen (and
             // movzx ebp,word for cmdLen), ebp holding

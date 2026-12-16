@@ -1713,7 +1713,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        decl change. Confirm: +0x24 mov edi,[data]
        with dword/m_e/word store interleave kept;
        refute: data stays ebx or obj grows. */
-    memcpy(&rpc.m_8, &id, 6); /* R135: literal-size id memcpy vs sizeof(id) (memcpy form R119 always sizeof; orig 0x45200a mov ecx,[id]/mov dx,[id+4]/mov [rpc.m_8],ecx, then EH-state/m_e stores interleaved before mov [rpc.m_8+4],dx 0x452026, data=edi 0x451ff6 vs obj data=ebx +0x24, obj404=orig; literal-size intrinsic is a distinct copy node, cf. sibling 4558c0 R122). Confirm 404 with mov edi,[data] +0x24 and dword/m_e/word interleave; refute data stays ebx or obj grows. */
+    CId38 id137 = id; /* R137: named id copy, memcpy source is copy not param (memcpy R119/literal-size R135 direct from id param, obj404=orig data=ebx vs orig mov edi,[data] 0x451ff6); orig bs ctor call then mov ecx,[id]/mov dx,[id+4]/mov [rpc.m_8],ecx with EH-state/m_e stores interleaved before mov [rpc.m_8+4],dx, data=edi live across. Copy-construction node born between bs ctor and rpc stores reseeds claimant priority at that seam, may reseat data/fn range to edi; copy should coalesce with id slot, no frame growth. Confirm obj404 mov edi,[data] +0x24 with dword/m_e/word interleave; refute data stays ebx or obj grows/copy traffic survives. */
+    memcpy(&rpc.m_8, &id137, 6); /* R135: literal-size id memcpy vs sizeof(id) (memcpy form R119 always sizeof; orig 0x45200a mov ecx,[id]/mov dx,[id+4]/mov [rpc.m_8],ecx, then EH-state/m_e stores interleaved before mov [rpc.m_8+4],dx 0x452026, data=edi 0x451ff6 vs obj data=ebx +0x24, obj404=orig; literal-size intrinsic is a distinct copy node, cf. sibling 4558c0 R122). Confirm 404 with mov edi,[data] +0x24 and dword/m_e/word interleave; refute data stays ebx or obj grows. */
     rpc.m_e = self;
     bs.IgnoreBits(8);
     /* B20R103: '(' test as inverted goto extraction
@@ -1985,6 +1986,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
        broadcast arm; obj -1 with the test reading
        the param slot after bytes -- an early named
        byte copy restores orig load order/scheduling) */
+    unsigned int *&indices137 = *(unsigned int **)&broadcast; /* R137: indices via reference alias to broadcast slot (cast-pun deref at every use in every prior dose, obj771 vs orig772; orig stores alloca ptr into [ebp+0x24] 0x453b23/0x453c74 and reloads that slot at scan store 0x453cbf, Huffman 0x453c29, else 0x453d35 and rel 0x453d83 -- reference-vs-pun node may restore one merged slot reload. Confirm obj772 with [ebp+0x24] reload per Send; refute stays771 or alias takes a frame slot/grows. */
     register const bool bc = broadcast; /* B20R127: register+const bc (const bool R125/comma stores R126, register never, obj771 vs772). Confirm 772 test al,al jne arm; refute 771. */ /* B20R125: bool bc (obj 771 vs orig 772; orig 0x453ade mov al,[broadcast]/0x453aec test al,al/jne broadcast arm, bytes ebx; bc unsigned char in every dose, const R98, explicit-zero R121, long bytes R124 inert, bool typing of this byte claimant never tried). Confirm obj 772 test al/jne kept; refute 771 or grows. */ /* B20R98: const bc (obj 771 vs 772; bc plain since R54 never const/register, orig mov al,[broadcast] first load, dies at test). Confirm 772 entry pair; refute 771/grows. */
     /* B20R57: bytes is signed int (orig mov ebx,[bits]/
        add ebx,7/sar ebx,3 signed shift, then unsigned
@@ -1994,7 +1996,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     register const long bytes((7 + bits) >> 3); /* R136: direct-init bytes, copy-init in every prior dose (obj 771 vs orig 772; orig 00453ade mov al,[broadcast] / 00453ae2 mov ebx,[bits] / add ebx,7 / sar ebx,3 / test al,al 00453aec; register+const+long bytes R97/R124/R128, construction-form birth node never varied -- may restore merged entry byte). Confirm obj 772 entry al/ebx interleave kept; refute stays 771 or grows. */ /* R128: register bytes (const R97/long R124, hint never; orig bytes held across send loop to stats/huffman uses, obj771 vs772). Confirm 772 test al,al broadcast arm; refute 771. */ /* B20R124: long bytes (obj 771 vs orig 772; const int bytes since B20R97, every claimant/switch/explicit-zero/bt-order dose through R123 inert, type class of this claimant never varied). Orig entry 0x453ade mov al,[broadcast] / 0x453ae2 mov ebx,[bits] / add ebx,7 / sar ebx,3 / test al,al -- bytes is the write-once ebx claimant born interleaved with the bc load/test and live across histogram/Huffman/m_420/m_428; a distinct long type changes its claimant identity against bc/i/count without changing width or values (long-claimant axis that moved seats in sibling units), aiming to restore the merged entry byte. Confirm: obj 772 with entry al/ebx interleave kept; refute: stays 771 or conversion traffic grows. Semantics identical: all uses convert long->int/unsigned as before. */ /* B20R97: const bytes, minimal local (obj 771 vs orig 772; scan m_0 volatile test R95, explicit idx tail assign R96, scan count/end R92/R93 inert, bytes plain since introduction, register bytes only in old claimant shuffles). Orig scan tail 0x453cc9 mov eax,[ebp-0x18]/movzx ecx,word [esi+8]/inc eax/add edi,0xcb8/cmp eax,ecx/mov [ebp-0x18],eax; bytes is the write-once (bits+7)>>3 claimant feeding histogram, Huffman ctor/Encode and m_428 accounting across the send loop, and const cannot coalesce with i/count ranges, which may restore the missing byte. No new local/frame/EH change. Confirm obj 772; refute stays 771 or grows past 772. */
     (f.flag = false, f.count = 0); /* B20R126: comma-joined flag/count zero stores (obj 771 vs orig 772; orig 0x453af4 mov byte [flag],0 / 0x453af8 mov dword [count],0 then jnz broadcast arm; two separate stmts in every dose, bool bc R125/long bytes R124 inert, comma form never in this unit -- single expression node may restore merged byte in entry scheduling). Confirm obj 772 flag-then-count stores; refute 771/grows. */
     if (bc == 0) { /* B20R121: bc explicit-zero test (obj 771 vs orig 772; orig 0x453aec test al,al/jne broadcast arm, !bc in every dose, const bc R98 -- comparison node may restore merged byte in entry scheduling). Confirm obj 772 test/jne kept; refute 771/grows. */
-        *(unsigned int **)&broadcast =
+        indices137 =
             (unsigned int *)_alloca(4);
         register const int idx2 = Method004538A0(CId38(id), 1); /* R134: register+const idx2 (const plain R132, register never; orig cmp eax,-1/mov ecx,eax/imul ecx,0xcb8). Confirm 772; refute 771/grows. */ /* R132 */ /* B20R99: const idx2 (obj 771 vs 772; const bc R98, const bytes R97, scan-idx assign R96 inert, idx2 plain since B20R36 never const; orig cmp eax,-1 mov ecx,eax/imul ecx,0xcb8 indices[0] store). Confirm 772; refute 771/grows. */ /* B20R36: signed idx, cmp eax,-1/imul */
         switch (idx2) { /* B20R118: idx2 invalid test as switch dispatch (obj 771 vs orig 772; orig 0x453b2f cmp eax,-1/jz fail ahead of state cmp/je chain 0x453b4d-0x453b62; state switch R112 explicitly split from this plain if, rel switch R115, idx2 dispatch never tried -- may restore merged byte in entry cmp layout). Confirm: obj 772 cmp eax,-1/jz fail kept; refute: stays 771 or grows past 772. */
@@ -2007,7 +2009,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         case 3:
             return 0;
         }
-        (*(unsigned int **)&broadcast)[0] = idx2;
+        indices137[0] = idx2;
         f.count = 1;
     } else {
         /* B20R39: m_8 cached in register n (orig movzx
@@ -2016,7 +2018,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
            direct member uses reload m_8 for the test,
            obj +5). Scan bound still reloads m_8. */
         register unsigned int n = m_8;
-        *(unsigned int **)&broadcast =
+        indices137 =
             (unsigned int *)_alloca(n * 4);
         f.idx = 0;
         if (n == 0) /* B20R122: broadcast scan bound explicit-zero test (obj 771 vs orig 772; orig test edi,edi/jbe return-0 after idx=0 store, !n form in every dose, explicit ==0 only on bc guard R121, never scan bound -- comparison node may restore merged byte in scan entry scheduling). Confirm: obj 772 test/jbe kept; refute: stays 771 or grows. */
@@ -2040,7 +2042,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                    inc eax/mov [ebp-0x14],eax; refute:
                    stays 771 folded). */
                 register unsigned int c = f.count;
-                (*(unsigned int **)&broadcast)[c] = f.idx;
+                indices137[c] = f.idx;
                 f.count = c + 1;
             }
         } while ((f.idx = f.idx + 1) < m_8); /* B20R96: explicit idx assignment in scan tail (obj 771 vs orig 772; orig 453cc9 mov eax,[ebp-0x18] / 453ccc movzx ecx,word [esi+8] / 453cd0 inc eax / 453cd1 add edi,0xcb8 / 453cd7 cmp eax,ecx / 453cd9 mov [ebp-0x18],eax -- load/inc/cmp/store traffic. Pre-increment ++f.idx in every dose can fold to inc dword ptr [ebp-0x18] plus a separate cmp, merging the load/store pair orig emits. Scan count increment R93, scan-end count R92 and scan m_0 volatile test R95 claimed the neighboring scan traffic; the idx tail itself was never claimed. Body-local, same f layout, no new local/frame/EH change. Confirm: obj 772 with mov eax,[idx]/inc eax/mov [idx],eax tail; refute: stays 771 folded or grows past 772) */
@@ -2196,7 +2198,7 @@ sendLoop38:
                Minimal non-EH axis. Confirm: obj 772;
                refute: stays 771 or remote takes a slot). */
             register CReliability38B *remote =
-                (CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10;
+                (CReliability38B *)&m_33c[indices137[i]].m_10;
             remote->Send(
                 bsdata, bsbits, hpr, hrl, hch, true,
                 hb, htlo, hthi); /* B20R41: clone Send, see above */
@@ -2325,7 +2327,7 @@ sendLoop38:
             register char *dt = data;
             /* B20R87: else-arm Send receiver register local last, mirroring R86 Huffman arm (obj 771 vs orig 772; else receiver never claimed). Orig late: 453d35 mov ecx,[broadcast]/mov edx,[ecx+edi*4]/imul edx,0xcb8/push eax/mov eax,[esi+0x33c]/lea ecx,[edx+eax+0x10]; direct expr folds indices[i] into imul mem operand, missing byte. Minimal non-EH no decl reorder. Confirm 772; refute 771. */
             register CReliability38B *remote =
-                (CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10;
+                (CReliability38B *)&m_33c[indices137[i]].m_10;
             remote->Send(
                 dt, bt, pr, rl, ch,
                 !(aa && !f.flag &&
@@ -2337,7 +2339,7 @@ sendLoop38:
         if (rel != 8 && rel != 9 && rel != 10) { if (1) /* B20R115: rel dispatch as switch */ /* B20R111: rel guard constant-first (obj 771 vs 772; orig mov eax,[rel]/cmp eax,8/jz,9/jz,10/jnz 0x453d5d; rel-first every dose incl R105). Confirm 772 cmp chain; refute 771/grows. */ /* B20R105: rel guard inverted goto extraction (orig cmp 8/jz, cmp 9/jz, cmp 10/jnz 0x453d6d to loop tail, timestamp body fallthrough; positive if(rel==8||9||10) block in every dose, obj 771 vs orig 772 -- explicit jnz-skip mirrors orig CFG/tail layout). Confirm obj 772 cmp/jnz tail; refute inert/grows. */
             goto relDone38; }
         {
-            m_33c[(*(unsigned int **)&broadcast)[i]].m_780 =
+            m_33c[indices137[i]].m_780 =
                 /* R83: time halves read through volatile views
                    in the Helper call (orig 453d6f mov ecx,[time
                    hi] / mov edx,[time lo] / push 0 / push 1000 /
@@ -2701,13 +2703,16 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                     int, CId38);
             };
             struct CPluginObj38 { CPluginVt38 *volatile m_vt; };
+            /* R137: plugin-arm args as named claimants born in orig load order, volatile views dropped (volatile views R83, V12 arm claimants ch/rl/pr, plugin arm never claimed, obj ~705 vs orig731 cross-jumped arms; orig 0x4553d8 mov eax,[channel]/push, 0x4553dc [rel], 0x4553e0 [prio], 0x4553e4 [bs.m_0], 0x4553eb [bs.m_c] sequential eax load+push, distinct from V12 ch/rl/pr ranges -- distinct claimant identity may break cross-jump sharing of arg setup. Confirm obj grows toward731 with separate plugin eax load+push sequence; refute inert ~705 or claimants spill/grow past731. */
+            register const int pch137 = channel;
+            register const int prl137 = rel;
+            register const int ppr137 = prio;
+            register const int pbits137 = bs.m_0;
+            register char *const pdata137 = bs.m_c;
             ((CPluginObj38 *)m_c28)->m_vt->m_0(
                 m_c28, *(int *)m_c28,
-                *(char *volatile *)&bs.m_c,
-                *(int volatile *)&bs.m_0,
-                *(int volatile *)&prio,
-                *(int volatile *)&rel,
-                *(int volatile *)&channel, CId38(id));
+                pdata137, pbits137, ppr137, prl137,
+                pch137, CId38(id));
         }
         goto tailSend38; /* B20R110: see usePlugin goto above */
     v12Send38:
@@ -3086,8 +3091,9 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        and reloaded for Send). */
     register const long bsbits = bs2.m_0; /* R134: long bsbits (register const int since R97, type class never varied; orig len inc al/mov bl,al, bsbits write-once tail claimant passed to Method00453AC0). Confirm 570 inc al; refute 569/grows. */ /* B20R97: register+const bsbits, minimal local (obj 569 vs orig 570 = inc eax vs inc al; len decl-then-assign R96, array-element strlen R95 and len forms R46-R95 all kept inc eax, bsbits plain in every dose). Orig 0x4559f8 sub eax,ecx/0x4559fa inc al/push 1/0x4559fe mov bl,al, movzx edx,bl at Write2 0x455a2f; bsbits is the write-once bs2.m_0 claimant born after the len Write2 and passed to Method00453AC0 with f.bsdata, and hinted const reseats claimant priority in that tail, which may narrow the earlier +1 to inc al. No frame/EH/layout change. Confirm obj 570 inc al/mov bl,al; refute stays 569 inc eax or grows. */
     f.bsdata = bs2.m_c;
+    register const unsigned int now137 = Helper0044E910(); /* R137: GetTime result as named claimant born before Send, inline arg in every prior dose (obj569 vs orig570 inc eax vs inc al 0x4559fa; orig call GetTime 0x455a49, eax held across id word load 0x455a4e/push0/push eax 0x455a52-54 and remaining pushes -- write-once claimant range may reseat tail priority back to len inc al/mov bl,al. Confirm obj570 inc al with GetTime before id loads; refute stays569 inc eax or now137 spills/grows. */
     Method00453AC0(f.bsdata, bsbits, 0, 8, 0, *id, 0, 0,
-                   (unsigned int)Helper0044E910());
+                   now137);
     /* R93: flag read once through volatile view into
        register byte, stored and tested from it (obj
        569 vs orig 570; orig 455a79 mov al,[flag]/test
@@ -3394,9 +3400,10 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
     // instead of CSE-ing the ctor-arg value across
     // the calls -- volatile read should force the
     // reload and restore the 9 bytes).
-    register char * const storedData(m_c.m_c); /* B20R113: storedData direct-initialized, copy-init since R106 (orig mov edx,[esi+0xc] 456296 / mov eax,[esi+0x18] 456299 / add edx,7 / sar edx,3 / push edx / push eax -- data load interleaved inside the Write2 length recompute, obj vs orig 367; named R106, register R111, bsRef alias R109, register broadcast R110 and direct-init bsdata/bsbits R112 inert). Construction-form birth node for the eax claimant may reseat its load between the edx load and add/sar as orig. Confirm: obj toward 367, mov eax,[esi+0x18] between edx load and add; refute: inert or storedData spills). */ /* B20R111: register storedData (const-only since R106; orig mov edx,[esi+0xc]/mov eax,[esi+0x18]/add edx,7/sar edx,3/push edx/push eax 456296-a3, obj vs 367). Confirm toward 367 interleave; refute inert/spill. */ /* B20R106: named const storedData claimant split from Write2 arg (orig 0x456296 mov edx,[esi+0xc] / 0x456299 mov eax,[esi+0x18] / add edx,7 / sar edx,3 / push edx / push eax -- data load interleaved inside the length recompute; inline m_c.m_c arg in every dose, only volatile length reload B20R11F tried, obj vs orig 367). Write-once claimant born before the call may seat the eax data load between the edx load and add/sar as orig. Confirm: obj toward 367, mov eax,[esi+0x18] between edx load and add; refute: inert or storedData spills/slot traffic. */
-    { CBit38 &bsRef = bs; /* R109: reference alias bs Write2 orig lea ecx,[esp+0x18] recomputed 4562a4 */
-      bsRef.Write2(storedData, (*(volatile int *)&m_c.m_0 + 7) >> 3); }
+    { /* R137: storedData claimant scope narrowed into the Write2 block, function-block scope in every prior dose (obj size-exact 367 vs orig 367, bytes differ; orig mov eax,[esi+0x18] 456299 data load interleaved in Write2 length recompute, then mov al,[esp+0x13c]/test al broadcast 4562ad and ebx/edi bs loads after Equal -- storedData is dead at Write2 return, so ending its scope there frees the eax claimant priority before the broadcast/Equal/bsdata seating instead of a nominally live range across the branch). Confirm obj stays 367 with eax load between edx load and add/sar and ebx/edi after Equal test; refute inert byte-identical or scope change spills/grows. */
+      register char * const storedData137(m_c.m_c); /* B20R113: storedData direct-initialized, copy-init since R106 (orig mov edx,[esi+0xc] 456296 / mov eax,[esi+0x18] 456299 / add edx,7 / sar edx,3 / push edx / push eax -- data load interleaved inside the Write2 length recompute, obj vs orig 367; named R106, register R111, bsRef alias R109, register broadcast R110 and direct-init bsdata/bsbits R112 inert). Construction-form birth node for the eax claimant may reseat its load between the edx load and add/sar as orig. Confirm: obj toward 367, mov eax,[esi+0x18] between edx load and add; refute: inert or storedData spills). */ /* B20R111: register storedData (const-only since R106; orig mov edx,[esi+0xc]/mov eax,[esi+0x18]/add edx,7/sar edx,3/push edx/push eax 456296-a3, obj vs 367). Confirm toward 367 interleave; refute inert/spill. */ /* B20R106: named const storedData claimant split from Write2 arg (orig 0x456296 mov edx,[esi+0xc] / 0x456299 mov eax,[esi+0x18] / add edx,7 / sar edx,3 / push edx / push eax -- data load interleaved inside the length recompute; inline m_c.m_c arg in every dose, only volatile length reload B20R11F tried, obj vs orig 367). Write-once claimant born before the call may seat the eax data load between the edx load and add/sar as orig. Confirm: obj toward 367, mov eax,[esi+0x18] between edx load and add; refute: inert or storedData spills/slot traffic. */
+      CBit38 &bsRef = bs; /* R109: reference alias bs Write2 orig lea ecx,[esp+0x18] recomputed 4562a4 */
+      bsRef.Write2(storedData137, (*(volatile int *)&m_c.m_0 + 7) >> 3); }
     // B19R4: ternary broadcast arg (orig duplicates the
     // Equal/GetTimeMS sequence per branch with a shared
     // arg tail; nested-if form was +5).
@@ -4475,7 +4482,7 @@ pluginLoop38:
     if (0 < m_3b8.m_4) { /* B20R121: second plugin-loop entry guard 0<count (obj 350 merged vs orig 362 two Head sites; orig 0x457dc6 mov eax,[count]/xor ebx,test eax,jbe exit, i separate xor; R120 count-alone was first loop only, plain truth here -- guard node may reseat i/packet claimants and unmerge Head). Confirm toward 362 two Head sites; refute inert 350/grows. */
         do {
             register const int pluginResult( /* B20R124: pluginResult direct-initialized, copy-init since register+const R97 (obj 350 merged vs orig 362 two Head sites; orig V04 result test eax,jz V15 / cmp eax,2,jz drain 457de2-457de9, direct-init next R114/pkt R116 inert in this unit, pluginResult never direct). Construction-form birth node for the per-iteration claimant may reseat i/packet ranges and unmerge Head sites. Confirm obj toward 362, two Head sites; refute inert 350 merged. */
-                ((CPlugin38 **)m_3b8.m_0)[i]->V04(this, packet));
+                ((CPlugin38 **)m_3b8.m_0)[i]->V04(this, (void *)pkt)); /* R137: V04 packet argument via pkt claimant, plain packet at this site in every prior dose (V15 arg via pkt R125 and final return via pkt R135 only; obj 350 merged vs orig 362 two Head sites; orig packet in edi from Pop through 0x28/0x15 arms and V04 loop, push edi at 457dde, i in ebx -- tying the per-iteration V04 argument to the register-const pkt range instead of the plain packet range may reseat edi claimant priority against ebx i across drain/plugin rotation and unmerge the Head sites). Confirm obj toward 362, two Head sites, push edi kept; refute inert 350 merged or grows. */
             switch (pluginResult) { /* R109: dispatch switch orig test/jz + cmp2/jz 457de2 */
             case 0:
                 goto v15_38;
@@ -4707,8 +4714,9 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
         register CPacket38 * const p = (CPacket38 *)Helper0044FD50(1); /* B20R99: register+const reject packet p (register p R97, const node R98; orig mov esi,eax 458532 stores via esi, obj 1023 vs 1024 lea-esp pad short, p write-once dead at Push). Confirm 1024 7-byte pad p esi; refute inert 1023. */ /* B20R97: register reject packet p, minimal local (register random-fill i R96, eight scalar r stores R95 inert; p plain in every dose). Orig frame sub esp,0x1e8 with remote/packet register claimants, reject arm allocates packet, stores 0x23/len/id/index, Alloc/Push node and sets remote state 2 before return; p is that short-lived claimant dead at Push, and hinting it perturbs claimant priority in the reject arm without frame/EH/layout change, which may reseat the arm toward orig. Confirm size toward 1024 reject order intact; refute unchanged or p claims callee-saved with growth. */
         p->m_10[0] = 0x23;
         p->m_c = 8;
-        p->m_2 = remote->m_1;
-        p->m_0 = (unsigned short)Method004538A0(remote->m_1, 1);
+        const CId38 remoteId137(remote->m_1); /* R137: named remote-id claimant shared by reject packet store and index call, two separate remote->m_1 struct copies in every prior dose (obj 1023 vs orig 1024, 7-byte lea esp pad short at 4586f9; orig mov ecx,[ebp+0x1] 458544 once, stored to packet+2 45854c and to the call copy 458555, mov dx,[ebp+0x5] 45854f stored to packet+6 458559 and call copy+4 45855d -- one ecx/dx pair feeds both copies, claimant born after m_c store at the orig ecx birth point). Confirm obj 1024 with 7-byte pad, single ecx/dx load pair feeding both stores; refute inert 1023 or claimant copy traffic survives/grows. */
+        p->m_2 = remoteId137;
+        p->m_0 = (unsigned short)Method004538A0(remoteId137, 1);
         register CList38 * const list38(&m_dd0); /* B20R125: register list38, const-only since R106/direct-init R112 (orig mov edi,this 0x45852e/add edi,0xdd0 0x458566/mov ecx,edi across Alloc 0x458571 and Push 0x45857a, edi list held across both calls; register claimants in reject arm covered p R97/R99 and node R108/R124, never list38 itself, obj 1023 vs orig 1024 7-byte lea esp pad at 0x4586f9 short). Claiming the edi range may reseat reject-arm scheduling and pad choice. Confirm obj 1024 with 7-byte pad, edi list across both calls; refute inert 1023 or claimant spills. */ /* B20R112: list38 direct-initialized, copy-init since R106 (orig mov edi,this 45852e, add edi,0xdd0 458566, mov ecx,edi across Alloc 458571 and Push 45857a; obj 1023 vs orig 1024, 7-byte lea esp pad at 4586f9 short, guard-goto R107, register node R108, bound R109, prefix packet R110 and subscript payload R111 inert). Construction-form birth node for the edi claimant may reseat reject-arm scheduling and the alignment-pad choice. Confirm obj 1024 with 7-byte pad, edi list across both calls; refute inert 1023. */ /* B20R106: named const &m_dd0 claimant in reject arm (orig 0x45852e mov edi,[esp+0x14] this / 0x458566 add edi,0xdd0 / mov ecx,edi / call Alloc 0x458571 / mov [eax],esi / mov ecx,edi / call Push 0x45857a -- list address held in edi across both calls; member-addressed m_dd0.Alloc/Push in every dose, claimants R97-R99 covered only p/node, obj 1023 vs orig 1024 lea-esp pad short at 0x4586f9). Write-once claimant may seat edi=&m_dd0 across Alloc/Push as orig and reseed the pad byte. Confirm: obj 1024 with 7-byte pad, edi list across both calls; refute: inert 1023 or claimant spills. */
         register void * const node(list38->Alloc()); /* B20R124: node direct-initialized, copy-init since const R98/register+const R108 (obj 1023 vs orig 1024, 7-byte lea esp pad at 4586f9 short; orig Alloc 458571/mov [eax],esi/Push 45857a, edi list across both calls; direct-init list38 R112/now38 R114 inert, node never direct). Construction-form birth node for the eax claimant may reseat reject-arm scheduling and pad choice. Confirm obj 1024 with 7-byte pad; refute inert 1023. */ /* R108: register+const reject node (const-only R98, register p R97/R99, list38 R106, guard goto R107 inert, obj 1023 vs orig 1024 lea-esp pad short 4586f9; orig Alloc eax/mov [eax],esi/Push). Confirm 1024 7-byte pad; refute inert 1023. */
         *(void **)node = p;

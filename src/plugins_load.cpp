@@ -326,6 +326,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        passed by const-ref; R47 volatile pointee was
        inert and its casts force a temp copy instead.
        hModule reloads stay via hGpaModule temps. */
+    register CPlugins *const self137 = this; /* R137: explicit this claimant born before operator new (orig push ecx/push ebp/push esi/mov ebp,ecx grouped at entry, ebp=this live whole fn, push ebp Load arg 0x46a6e7, lea ecx,[ebp+0x4b0] push_back 0x46a6f9; obj exact 360, Amx hModule reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx, this-alias never tried in any dose). Named ebp claimant in the allocator graph from entry may reseat scratch rotation at Amx sites. Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged or size moves. Same calls/order/stores. */
     register PluginData_s *pPluginData = /* R134: register pPluginData claimant (plain every dose; exact 360, Amx hModule reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx). Orig ESI=pPluginData/EBP=this grouped after PUSH ECX, reloads [ESI] into edx then eax; explicit register claimant may reseat scratch allocation at Amx sites. Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged/size moves. */
         (PluginData_s *)new PluginDataLocal0046A5D0();
     if (!(pPluginData->hModule = LoadLibraryA(szPluginPath))) {
@@ -907,9 +908,9 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL; /* B20R54: imm mov [esi+0x14],0 as orig */
     tick_done:
         ;
-        if (!pPluginData->Load(m_pPluginData)) /* B20R109: Load-fail goto shared cleanup, duplicated FreeLibrary/delete/return dropped (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R108 split guard/R107 inverted/R106 tick goto). Orig test al/jnz 0x46a6eb-ed, failure jmp 0x46a720 shared tail bypassing conform log. Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged/layout moves. */
+        if (!pPluginData->Load(self137->m_pPluginData)) /* R137: Load arg via self137, see decl. */ /* B20R109: Load-fail goto shared cleanup, duplicated FreeLibrary/delete/return dropped (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R108 split guard/R107 inverted/R106 tick goto). Orig test al/jnz 0x46a6eb-ed, failure jmp 0x46a720 shared tail bypassing conform log. Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged/layout moves. */
             goto cleanup_plugin;
-        m_Plugins.push_back((PluginData_s *)pPluginData);
+        self137->m_Plugins.push_back((PluginData_s *)pPluginData); /* R137: push_back via self137, see decl. */
         return TRUE;
     }
     goto cleanup_plugin;
