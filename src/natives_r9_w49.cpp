@@ -363,8 +363,8 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
             return Helper00403100(a, (int)this, &out);
         }
     };
-    enum EAddrW49 { EAddrW49_ }; register EAddrW49 addr;
-    enum ELenW49 { ELenW49_ }; register ELenW49 len;
+    enum EAddrW49 { EAddrW49_ }; /* B20R127: dead outer register addr/len claimants removed (inner-scope const since R122/R126, outer decls dead but never removed; orig loads [edi+8]/[edi+0xc] direct, size 95=95, GetAddr arg rotation edx/eax/ecx vs orig ecx/edx/eax). Confirm: rotation ecx/edx/eax size 95; refute: inert, then axes-exhausted. */
+    enum ELenW49 { ELenW49_ };
     /* B20R119: destPtr intermediate dropped (orig
        single dest reload mov ecx,[esp+0x14] for
        SetString, GetAddr ecx=addr/edx=amx/lea
@@ -571,12 +571,11 @@ int Func00479F70(register void * const amx, register int * const params) /* B20R
        ecx, amx edx as orig. Confirm: 4 rotated bytes flip to
        ecx/edx/eax, size 98; refute: same rotation persists.
        Semantics identical. */
-    struct CDestOpW49 {
+    struct CDestOpW49 { /* B20R127: dead operator int** removed (call site &dest.p direct since R122, operator never called; cf dead operator& R106/operator int* R111 removals shifting dest claimant; size 98=98 rotation edx/eax/ecx vs orig ecx/edx/eax). Confirm: ecx/edx/eax size 98; refute: inert, then axes-exhausted. */
         int *p;
         CDestOpW49() {}
         /* B20R106: dead operator& member dropped (orig ecx=addr/edx=amx/lea eax=&dest push eax/ecx/edx add esi,0x112 size 98; obj rotated; operator& R85/ctor R87/conversion R93/register dest R94/register elem R105 kept, but &dest never taken, call uses static_cast<int**>(dest)). Removing dead member changes dest claimant/overload set seeding &dest colouring. Confirm: rotation flips ecx/edx/eax 98; refute: same. Member uninvoked, semantics identical) */
         /* B20R111: dead operator int* member dropped (orig mov ecx,[edi+8] addr 0x479f94 / mov edx,[esp+0x10] amx / lea eax,[esp+8] &dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx, dead operator& dropped R106 and dead Of struct R108 inert, operator int* uninvoked since dest.p direct reload R109, call uses static_cast<int**>(dest)). Removing last dead conversion from overload set reseeds dest claimant colouring aiming &dest eax, addr ecx, amx edx. Confirm rotation flips ecx/edx/eax size 98; refute same rotation. Semantics identical, member uninvoked. */
-        __forceinline operator int **() { return &p; } /* B20R93: see call site */
     }; /* B20R87: orig mov ecx,[edi+8] addr/mov edx,[esp+0x10] amx/lea eax,[esp+8] &dest push eax/ecx/edx add esi,0x112; obj rotated edx/eax/ecx R21-R86 incl operator& holder R85 const params R86. Untried: user-defined ctor, dest constructed-object claimant seeded at declaration reseeding order aiming &dest eax addr ecx amx edx; empty ctor/no dtor. Confirm flip size 98; refute same/SEH growth. Signature/const untouched. */
     register CDestOpW49 dest = CDestOpW49(); /* B20R112: copy-init-from-temporary dest construction (orig push ecx slot, lea eax,[esp+8] &dest, ecx=[edi+8] addr, edx=amx, add esi,0x112, size 98; obj rotated edx/eax/ecx through operator/ctor/conversion/register dest R85-R94, copy-init dest never here). Temporary-plus-copy claimant at the dest slot birth reseeds colouring of the &dest lea claimant aiming &dest eax, addr ecx, amx edx. Confirm: rotation flips to ecx/edx/eax, size 98; refute: same rotation. Empty ctor, same slot and values. */ /* B20R94: register dest object, coordinator fill-in worker 429 (orig lea eax,[esp+8] &dest push eax, ecx=addr, edx=amx, size 98; obj rotated through R93 conversion-operator return, dest object itself always plain while operator&/ctor/conversion forms varied). Register claimant on the address-taken object reseeds &dest lea priority toward eax. Confirm rotation flips size 98; refute inert/extra home. Semantics identical. */
     /* B20R39: exact twin of Func00479F10: orig
@@ -1060,8 +1059,7 @@ int Func0047A120(register void * const amx, register int * const params) /* B20R
            Confirm: obj 263, a1 at +0xe; refute:
            still 264/8b0d or copy-loop growth.
            Same cell/value/order/semantics. */
-        struct SDwordW49 { int v; };
-        *(SDwordW49 *)&veh->m_a2 = *(SDwordW49 *)(params + 2); /* B20R113: pointer-arithmetic interior-cell reads both mentions (orig a1 mov eax,ds:g 0x47a12e, mov ecx,[eax+0xc] pool, ecx=[esi+8] store [eax+0xa2] 0x47a16b, dl=[esi+8] 0x47a1a4, size 263; obj 264 8b0d g coalesced pool ecx, ptr-arith only id R110, pool index R112, id reuse R111). *(params+2) distinct address claimant for esi-base cell vs params[2], reseeding entry colouring aiming g eax a1/pool ecx. Confirm 263 a1 +0xe; refute inert 264/8b0d. Same cell/order/semantics. */
+        veh->m_a2 = *(params + 2); /* B20R127: scalar interior store restored, aggregate SDwordW49 copy (R117, inert thru R126) removed (orig scalar mov ecx,[esi+8]/mov [eax+0xa2],ecx; obj 264 vs orig 263, 8b0d [g] vs orig a1). Confirm: 263 a1 at +0xe; refute: inert 264/8b0d, then axes-exhausted. */ /* B20R113: pointer-arithmetic interior-cell reads both mentions (orig a1 mov eax,ds:g 0x47a12e, mov ecx,[eax+0xc] pool, ecx=[esi+8] store [eax+0xa2] 0x47a16b, dl=[esi+8] 0x47a1a4, size 263; obj 264 8b0d g coalesced pool ecx, ptr-arith only id R110, pool index R112, id reuse R111). *(params+2) distinct address claimant for esi-base cell vs params[2], reseeding entry colouring aiming g eax a1/pool ecx. Confirm 263 a1 +0xe; refute inert 264/8b0d. Same cell/order/semantics. */
         CBitW49 bs = CBitW49(); /* B20R109: bs copy-init-from-temporary (orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool size 263; obj 264 8b0d g coalesced pool ecx through entry axes R74-R108, bs construction never dosed). Confirm 263 a1 +0xe; refute 264/8b0d or temp growth. */
         /* B20R56: asm evidence: orig xor eax,eax /
            mov ax,[esi+4] Write value in eax, push

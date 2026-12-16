@@ -955,7 +955,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                     "'ackslimit' %s (%d) Limit: %d/sec",
                     systemAddress.ToString(1), m_418,
                     acksLimit);
-                *isOfflineMessage = true;
+                *isOfflineMessage = 1; /* B20R127: int literal 1 ackslimit branch, queued r126 (obj 2614 vs orig 2613 +1; r126 ++m_3bc overshot 2630 reverted, literal R102 hasAcks=1/R107 entry =0/R108 hasAcks=0 inert, this store never varied). Orig plain byte store mov byte ptr [ecx],1 0x45fbef after ackslimit logprintf; bool true adds conversion node. Other =true sites untouched. Confirm 2614->2613; refute inert 2614 or 2630 pad flip, revert. Semantics/EH/mangling unchanged. */
                 return true;
             }
             ++i; /* B20R109: prefix ++i ack-loop tail (obj 2614 vs orig 2613 +1 before +0x33e cleanup; R105 ++seq, R106-108 register/literal inert, this i never varied). Orig inc edi 0x45fafd feeds Size cmp edi,eax directly. Confirm 2613; refute inert 2614. */

@@ -276,7 +276,7 @@ unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q,
 // ecx=pos / sub ecx,edx delta. Arg order mp/son/cyclicBufferPos/pos
 // makes the inlined claimant graph birth mp before son, dropping
 // the +2 rotation. Confirm 227 edx-first; refute 229 son-first.
-static __forceinline void Entry0048ADC0( /* B20R126: delta via out-reference parameter instead of return value (obj 229 vs orig 227 son-first +2; mp-first plain R125, fastcall R122, bitfield mp R121 inert, out-ref never in this function, only B930 twin R125). Orig edx=matchPos first 0x48adc1, ecx=son 0x48adc5, store [ecx+eax*4]=edx, ecx=pos/sub ecx,edx delta. Out-ref delta claimant born at the entry call reseeds entry load order edx-first, dropping +2. Confirm 227 edx-first; refute 229 inert. */ /* B20R125: mp-first plain entry helper (obj 229 vs orig 227 son-first +2; R118 helper and R122 fastcall both kept son-first despite R118 comment claiming mp-first order, mp-first never actually judged). Orig edx=matchPos first 0x48adc1, ecx=son 0x48adc5, store, ecx=pos-matchPos. Mp as first claimant births the matchPos load ahead of son in the inlined graph, dropping +2. Confirm 227 edx-first; refute 229 inert. */
+static __forceinline void __stdcall Entry0048ADC0( /* B20R127: stdcall entry helper (obj 229 vs orig 227 son-first +2; cdecl/fastcall entry R118-R126 inert, stdcall never in file). Confirm 227 matchPos load before son; refute 229 inert. */ /* B20R126: delta via out-reference parameter instead of return value (obj 229 vs orig 227 son-first +2; mp-first plain R125, fastcall R122, bitfield mp R121 inert, out-ref never in this function, only B930 twin R125). Orig edx=matchPos first 0x48adc1, ecx=son 0x48adc5, store [ecx+eax*4]=edx, ecx=pos/sub ecx,edx delta. Out-ref delta claimant born at the entry call reseeds entry load order edx-first, dropping +2. Confirm 227 edx-first; refute 229 inert. */ /* B20R125: mp-first plain entry helper (obj 229 vs orig 227 son-first +2; R118 helper and R122 fastcall both kept son-first despite R118 comment claiming mp-first order, mp-first never actually judged). Orig edx=matchPos first 0x48adc1, ecx=son 0x48adc5, store, ecx=pos-matchPos. Mp as first claimant births the matchPos load ahead of son in the inlined graph, dropping +2. Confirm 227 edx-first; refute 229 inert. */
     unsigned int mp, unsigned int *son, unsigned int cyclicBufferPos,
     unsigned int pos, unsigned int &deltaOut) /* B20R122: __fastcall entry helper, son=ecx mp=edx orig seats 0x48adc1/0x48adc5; plain helper R118/bitfield mp R121 inert obj 229 vs orig 227 son-first +2. Confirm 227 edx=matchPos first; refute 229 inert. */
 {
@@ -750,7 +750,7 @@ struct CUnk0048B7A0 {
     // ecx so the copy drops. Confirm 163 no copy; refute 165.
     __forceinline int *Hash0048B7A0(void) { return (int *)m_24; }
     /* B20R125: store block as member method, this=p (obj 165 vs orig 163 +2 mov ecx,edx copy; free helper R122/fastcall, in-place mask R124, accessor R119 inert, member store never tried). Orig esi=p throughout, ecx=hash base 0x48b7cb, edx=hashValue, ebx=oldPos, and eax,0x3ff, no copy. This-claimant tied to esi-resident p reseeds the inlined store graph so hash takes freed ecx and the copy drops -2. Confirm 163 no copy; refute 165 inert. */
-    __forceinline int Store0048B7A0(int *hash, unsigned int hv3, int hv, int pos)
+    __forceinline int Store0048B7A0(int *hash, unsigned int hv3, int hv, int pos) const /* B20R127: const-qualified member Store (obj 165 vs orig 163 mov ecx,edx copy; member store R125/forward member R126 inert, const this never). Confirm 163 no copy, hash in free ecx; refute 165 inert. */
     {
         int oldPos = hash[0x400 + hv3];
         *(hash + 0x400 + hv3) = pos;
@@ -1133,6 +1133,10 @@ struct CUnk0048B850 {
         *(hash + hash2) = pos;
         return oldPos;
     }
+    __forceinline void Forward0048B850( /* B20R127: Forward as member method (obj 212 vs orig 213 short and-form; free forward R124/store member R126 inert, member forward only in B7A0 twin R126). Confirm 213 both long ands; refute 212 inert. */
+        unsigned int cutValue, unsigned int cyclicSize,
+        unsigned int cyclicPos, unsigned int *son, unsigned char *data,
+        unsigned int pos, int oldPos, unsigned int avail);
     /* R79: volatile signed crc table element (obj 212 vs orig 213, -1 short and-form; unmasked copies R78/signed table R77/plain m_24 R76 inert, signed+volatile combo never here). Asm edi=crc[data[0]] first, ebx=mask, dh=data[2], ecx=crc[data[3]], xor eax,edi, mov edi,eax hash2, xor eax,edx, shl ecx,5, xor ecx,eax, mov edx,eax hash3, eax=m_24, long and edx,0xffff/and edi,0x3ff. Volatile crc loads sequenced against the volatile mask read cannot sink across the hash chain, pinning crc/crc3 births at orig points so hv stays eax and both copies materialise edi/edx with long and-forms +1. Struct-local, mangling AAU unchanged; confirm=213, refute=212 inert. */ /* R77: signed crc table element (obj 212 vs orig 213, -1 short and-form; plain m_24 R76/point-of-use R75/hash3-after-mask R74/masked pair R73 inert, crc local signedness R55 inert but table element type never varied here, signed element only in B7A0 twin R76). Asm edi=crc[data[0]] short-lived to xor eax,edi, ecx=crc[data[3]] shl 5, mov edi,eax hash2/and edi,0x3ff, mov edx,eax hash3/and edx,0xffff long forms. Unsigned element loads coalesce with unsigned byte2/pos chain rotating one copy into eax short and-form; signed element loads are a distinct claimant class seating edi/ecx, freeing both copies to edi/edx with long and-forms +1. Struct-local, mangling AAU unchanged, bit patterns identical. */
 };
 
@@ -1175,7 +1179,7 @@ extern void Helper0048B850_0048B030(
    claimant birth reseeds backward priority so neither copy
    coalesces into eax short and-form +1. Confirm 213 both long
    ands; refute 212 inert. */
-static __forceinline void Forward0048B850(
+__forceinline void CUnk0048B850::Forward0048B850( /* B20R127: member definition, see decl. */
     unsigned int cutValue, unsigned int cyclicSize,
     unsigned int cyclicPos, unsigned int *son, unsigned char *data,
     unsigned int pos, int oldPos, unsigned int avail)
@@ -1585,7 +1589,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // stores, then ecx=m_4 reloaded and pushed;
             // pos local passed B18R5-R10 obj 208 vs
             // orig 213).
-            Forward0048B850(p->m_30, p->m_18, p->m_14, p->m_28, p->m_0,
+            p->Forward0048B850(p->m_30, p->m_18, p->m_14, p->m_28, p->m_0,
                             p->m_4, oldPos, (unsigned int)availSlot);
             }
             {
@@ -1662,6 +1666,9 @@ struct CUnk0048B930 {
     unsigned int m_30;
     char _pad3[0x60 - 0x34];
     volatile unsigned int m_60[256]; /* R78: volatile crc table element (obj 165 vs orig 171, -6 copies coalesced; point-of-use R76/orig-shl R77/masked pair R75 inert, table volatility never varied here, signed table inert in twins). Asm edi=crc[data[0]] first, ebp=mask, ebx=pos, dh=data[2], ecx=crc[data[3]], xor eax,edi, shl ecx,5, mov edi,eax hash2, xor eax,edx, xor ecx,eax, and ecx,ebp, mov edx,eax hash3, long ands, tail jnz rel32. Volatile crc loads are sequenced at their source points against the volatile m_2c/m_24 loads and cannot sink across the hash chain, pinning crc/crc3 claimant births at orig points so hv stays in eax and both copies materialise in edi/edx with long and-forms; body crosses 127, tail jump expands rel32, +6. Struct used only by Func0048B930, mangling AAU unchanged. */
+    __forceinline void Store0048B930( /* B20R127: Store as member method (obj 165 vs orig 171 copies coalesced; free/fastcall store R119/R122, out-ref R125, ref param R126 inert, member store only in twins). Confirm 171 both copy movs + long ands; refute 165 inert. */
+        int &hashValue, int hash3, unsigned int *hash, int hash2,
+        unsigned int pos, unsigned int &oldPosOut);
 };
 
 // B18R8: reference parameter (AAU mangling) with a
@@ -1687,7 +1694,7 @@ struct CUnk0048B930 {
 // order are claimants born at the call that cannot coalesce into
 // eax, materialising both copy movs with long and-forms, +6.
 // Confirm 171 both copy movs; refute 165 inert.
-static __forceinline void __fastcall Store0048B930( /* B20R126: hashValue via reference parameter instead of by value (obj 165 vs orig 171 copies coalesced; out-ref oldPos R125, son helper R124, in-place mask R123, fastcall store R122 inert, reference hashValue never tried). Orig ecx=hashValue and ecx,ebp 0x48b975, mov edi,eax hash2 copy 0x48b96f, mov edx,eax hash3 copy 0x48b977, long ands. Reference claimant aliasing the enum hashValue reseeds backward priority at the copy points so hv stays eax and both copies materialise edi/edx +6. Confirm 171 both copy movs; refute 165 inert. */ /* B20R125: oldPos via out-reference parameter instead of return value (obj 165 vs orig 171 copies coalesced; son helper R124, in-place mask R123, fastcall store R122 inert, out-ref never tried). Orig ebp=oldPos 0x48b97c held across three stores to son store, mov edi,eax/mov edx,eax copies, long ands. Out-ref claimant births oldPos in its ebp seat at the load instead of a return-value coalesce, forcing both copies +6. Confirm 171; refute 165 inert. */
+__forceinline void CUnk0048B930::Store0048B930( /* B20R127: member definition, see decl. */ /* B20R126: hashValue via reference parameter instead of by value (obj 165 vs orig 171 copies coalesced; out-ref oldPos R125, son helper R124, in-place mask R123, fastcall store R122 inert, reference hashValue never tried). Orig ecx=hashValue and ecx,ebp 0x48b975, mov edi,eax hash2 copy 0x48b96f, mov edx,eax hash3 copy 0x48b977, long ands. Reference claimant aliasing the enum hashValue reseeds backward priority at the copy points so hv stays eax and both copies materialise edi/edx +6. Confirm 171 both copy movs; refute 165 inert. */ /* B20R125: oldPos via out-reference parameter instead of return value (obj 165 vs orig 171 copies coalesced; son helper R124, in-place mask R123, fastcall store R122 inert, out-ref never tried). Orig ebp=oldPos 0x48b97c held across three stores to son store, mov edi,eax/mov edx,eax copies, long ands. Out-ref claimant births oldPos in its ebp seat at the load instead of a return-value coalesce, forcing both copies +6. Confirm 171; refute 165 inert. */
     int &hashValue, int hash3, unsigned int *hash, int hash2,
     unsigned int pos, unsigned int &oldPosOut) /* B20R122: __fastcall store helper, hashValue=ecx hash3=edx orig seats 0x48b975/0x48b977; plain helper R119/union byte2 R120/bitfield copies R121 inert obj 165 vs orig 171 copies coalesced. Confirm 171 both copy movs; refute 165 inert. */
 {
@@ -2060,7 +2067,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // plain oldPos B18R5-R6 was 159 vs
             // orig 171).
             enum EOldPos0048B930 { EOldPos0048B930_ }; unsigned int oldPosRaw0048B930;
-                Store0048B930((int &)hashValue, (int)hv, hash, (int)copies0048B930.hash2, (unsigned int)pos, oldPosRaw0048B930); register EOldPos0048B930 oldPos = (EOldPos0048B930)(int)oldPosRaw0048B930; /* B20R119 store helper, see above */ /* B20R101: operand-order subscript (orig 0x48b97c mov ebp,[eax+ecx*4+0x41000] oldPos, 0x48b983 store same SIB, 0x48b990 mov [eax+edx*4+0x1000],ebx hash3, 0x48b99d mov [eax+edi*4],ebx hash2, copies mov edi,eax 0x48b96f/mov edx,eax 0x48b977 long ands; obj 165 vs orig 171 -6 copies coalesced through claimant axes R82-R100, subscript addition always index+constant). Constant-first index addition in oldPos load + both offset stores changes SIB base/index claimant evaluation order (hash base eax seated before index ecx/edx) reseeding backward allocator priority at hash2/hash3 copy points so hv stays eax and both copies materialise edi/edx long and-forms +6. Same addresses/values. Confirm 171 both copy movs; refute 165 inert. */
+                p->Store0048B930((int &)hashValue, (int)hv, hash, (int)copies0048B930.hash2, (unsigned int)pos, oldPosRaw0048B930); register EOldPos0048B930 oldPos = (EOldPos0048B930)(int)oldPosRaw0048B930; /* B20R119 store helper, see above */ /* B20R101: operand-order subscript (orig 0x48b97c mov ebp,[eax+ecx*4+0x41000] oldPos, 0x48b983 store same SIB, 0x48b990 mov [eax+edx*4+0x1000],ebx hash3, 0x48b99d mov [eax+edi*4],ebx hash2, copies mov edi,eax 0x48b96f/mov edx,eax 0x48b977 long ands; obj 165 vs orig 171 -6 copies coalesced through claimant axes R82-R100, subscript addition always index+constant). Constant-first index addition in oldPos load + both offset stores changes SIB base/index claimant evaluation order (hash base eax seated before index ecx/edx) reseeding backward allocator priority at hash2/hash3 copy points so hv stays eax and both copies materialise edi/edx long and-forms +6. Same addresses/values. Confirm 171 both copy movs; refute 165 inert. */
             // B20R10: mask statements interleaved
             // between the stores at their orig points,
             // twin of the 48b850 B20R5 dose (obj 163

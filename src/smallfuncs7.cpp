@@ -1193,6 +1193,7 @@ struct CUnk00482F40 {
     int Wrap(const char *name, int a, int b, int c);
 };
 
+#pragma optimize("x", on) /* B20R127: Pentium-Pro scheduling x scoped to Wrap only, restored below (exact 140, lea/push &value sinks to Helper setup thru R104-R126 address/claimant forms; optimize never scoped here). Orig lea ecx,[esp+8]/push ecx 0x482f93 after m_10f store, before zero trio. Confirm lea/push in orig gap at 140; refute inert/size move, then drop pragma. */
 int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
 {
     // Round 6: node declared before m_c++ (orig esi=m_c/inc/store
@@ -1622,6 +1623,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // obj 137 vs 140 = missing 3-byte reload).
     return *(volatile int *)&m_c; /* R86: volatile-int-deref return, same form as R82 pair-id assign (orig mov eax,[edi+0xc] reload after Helper call, then pops/add esp/ret 0x10; B20R10 volatile-pointer-deref+cast predates plain m_c R34 and the R81/R82 volatile set -- return site is the one m_c read not yet in volatile-int form, a fresh claimant for reload-vs-epilogue scheduling. Confirm: first diff moves / match at 140; refute: inert) */
 }
+#pragma optimize("x", off) /* B20R127: restore, following units unaffected */
 
 // 0x00492e40
 #pragma pack(push, 1)
@@ -2282,6 +2284,7 @@ CUnk00453A50::Helper(CId00453A50 id, int a, int b)
 {
     return Helper00453A50Sink(this, id.m_0, id.m_w4, a, b);
 }
+#pragma optimize("x", on) /* B20R127: Pentium-Pro scheduling x scoped to Wrap only, restored below (obj 102 vs orig 103 w in AX cmp ax 4-byte thru R88-R126 load/item/best/result/id/decl forms; optimize never scoped here). Orig mov dx,[ecx]/cmp dx,0xffff 5-byte behind 7-byte pad. Confirm 103 cmp dx with pad; refute inert 102, then drop pragma. */
 
 void *CUnk00453A50::Wrap(register int a, register unsigned short b) /* B20R91: register on b in the definition, in the current set (orig mov edx,[esp+4]=a, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp, mov [eax],edx, mov dx,b late, mov [eax+4],dx; loop mov dx,[ecx]/cmp dx,0xffff 5-byte/movzx edx,dx/cmp edx,esi behind 7-byte pad; obj 102 vs orig 103, w in AX cmp ax 4-byte, through indexed load R88, best-first decl R89, register best R90). Register b ran R76/R77 then was dropped R78 when loop w reused a; b-reuse returned R81 with plain b, and plain-i R80, char-walk item R86, indexed load R88, best-first/register-best R89/R90 all postdate it, so a register claim spanning b's two live ranges (id.m_w4 store and loop w) is untried in this claimant set and should coalesce both into the DX home, restoring the 5-byte cmp and pad. Mangling HG unchanged, declaration left plain as in R76. Confirm: size 103 with cmp dx,0xffff and pad; refute: inert 102 w in ax, or dx=b preload ahead of pushes) */ /* B20R78: register dropped from b (R76 added it to coalesce b into loop DX home, but R77 switched loop w reuse from b to a, so b is now dead after id.m_w4 store; register claim on b only forces early DX preload ahead of pushes vs orig mov edx,[esp+4]=a/push ebx,esi,edi/push 1,1/sub esp,8/mov eax,esp/mov [eax],edx/mov dx,[esp+0x24]=b late. Plain b can reload late into DX, freeing EDX for a first and EAX for id temp; loop w=a keeps DX via a's EDX home. Mangling HG unchanged, matches struct declaration) */ /* B20R76: register on b in the definition. Orig loop mov dx,[ecx]/cmp dx,0xffff (5-byte form)/movzx edx,dx/cmp edx,esi, b also loaded into DX for the id.m_w4 store; obj 102 vs 103 through R73 b-reuse/R74 register item/R75 register a -- the missing byte is the loop w seating in AX (cmp ax,0xffff 4-byte form), i.e. b's two live ranges (id store, loop w) are not coalescing into one DX home. A register claim on b itself spans both ranges and should seat b in DX throughout, restoring the 5-byte cmp. Mangling HG unchanged. Confirm: size 103 / first diff in prologue only. Refute: still 102 (hint inert for ushort param). B20R75: register on the DEFINITION parameter (B20R4 put it only on the declaration at the struct, which has no codegen effect; every round since ran with a plain param). Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late; obj preloads eax=a/dx=b ahead of the pushes. A register claim on a in the definition should seat a in EDX, freeing EAX for the esp temp and delaying the b reload past the pushes. Mangling HG unchanged. */
 {
@@ -2480,6 +2483,7 @@ loop00453A50:
 done00453A50:
     return (void *)result;
 }
+#pragma optimize("x", off) /* B20R127: restore, following units unaffected */
 
 // ---- circular-list reset ----
 

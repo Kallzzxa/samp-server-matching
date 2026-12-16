@@ -772,7 +772,7 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
            and for frame slots orig does not have;
            direct args leave p/amx/&cell as the only
            call-setup values. Same values/order. */
-        Helper00403100(amx, params[2], (int *)cell);
+        Helper00403100(amx, params[2], (int *)&cell[0]); /* B20R127: address-of-element out-cell arg, decay-cast dropped (array-of-1 since R121, &cell[0] lea node never tried; orig lea ecx,[esp+8] push ecx/edx/eax, obj 241 vs orig 237). Confirm: 237 lea ecx,[esp+8] guard unchanged; refute: inert 241 or reshuffle. */
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps

@@ -622,7 +622,7 @@ int Func00480D70(void *, register int * const params) /* B20R118: unnamed amx pa
     CPlayerPoolW61 * const &pool = net->m_8; /* B20R98: const-qualified pool reference (size exact 345 sole diff push esi sunk below pool je vs orig between test/je; plain pool ref R93 params ref R95, const never; write-once alias at guard birth reseeds shrink-wrap). Confirm push esi +0x2d 345; refute sunk/temp/size moves. */
     int * const &par = params; /* B20R95: params reference alias (const-ref: params is int * const, plain int*& ill-formed) bound between g je and pool test; esi claimant region starts orig push-esi point, first read dominated pool je, mov esi,params stays after je (orig pool test/push esi/je pop-esi tail, mov esi,params only after je 0x480d9b-a4, size exact 345, sole diff push sunk below je; reference tried only pool R93 never params). Confirm push esi test/je gap size 345; refute push sinks/lea appears. */
     register const int connected(pool->IsConnectedPoolW61(par)); /* B20R124: connected direct-init birth, copy-init dropped (exact 345 sole diff push esi sunk below pool je; named guard result R121, direct-init only model R123 in this unit). Orig pool test 0x480d9b/push esi BETWEEN test and je 0x480d9d-9e/mov esi,params after je 0x480da4. Confirm push esi +0x2d size 345; refute sinks/size moves. */ /* B20R121: named guard-result claimant (exact 345 sole diff push esi sunk below pool je; guard result anonymous temp in every dose R37-R120, explicit compare R111/implicit R109 inert). Orig pool test/push esi BETWEEN test and je 0x480d9b-9e, mov esi,params after je. Result claimant born at pool test reseeds shrink-wrap so esi save dominates pool branch. Confirm push esi +0x2d size 345; refute sinks/size moves. */
-    if (connected != 0) { /* B20R111: explicit caller compare (exact 345, push esi sunk below pool je; orig test/push esi between test and je 0x480d9b-9e). Confirm push esi +0x2d size 345; refute sinks/canonicalised. */ /* B20R89: params direct, see above */ /* B20R82 pool-level bool IsConnected, this-test first */
+    if (!connected) { return 0; } /* B20R127: connected guard polarity flipped to early-return (named result R121 always nested-positive; orig all guard fails je/jae to separate pop-esi tail, early-return layout; exact 345 sole diff push esi sunk below pool je). Body dedented logically, one closing brace removed at end. Confirm: push esi +0x2d, mov esi after pool je, size 345; refute: inert sink or size moves. */ /* B20R111: explicit caller compare (exact 345, push esi sunk below pool je; orig test/push esi between test and je 0x480d9b-9e). Confirm push esi +0x2d size 345; refute sinks/canonicalised. */ /* B20R89: params direct, see above */ /* B20R82 pool-level bool IsConnected, this-test first */
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -688,7 +688,6 @@ int Func00480D70(void *, register int * const params) /* B20R118: unnamed amx pa
                    identical. */
                 net->SendU00493C10(g_sz004BE99C, &bs, /* B20R120 net alias, see decl */
                                           (unsigned short)par[1], 2); /* B20R116: Send id via par alias not params (par dies at guard id load; orig ax=[esi+4] reload 0x480e80 esi live whole body, push esi pool test/je gap +0x2d size 345). Confirm push esi +0x2d; refute sinks/size moves. */
-    }
     }
     return 0;
 }
@@ -1044,9 +1043,7 @@ int Func00480FF0(void *, register int * const par) /* B20R120: unnamed amx param
            with the other three orig claimants explicit.
            Body/loop unchanged. */
         CPlayerPoolW61 * const &playerPool = g_004FC438->m_8; /* B20R109: playerPool const reference alias (obj 484 vs orig 486 missing push/pop; enum id R108, highest-guard R107, optimize-t R106, register player R105, register+const copy R99). Orig push edi 0x48106b, mov edi,[g+8] after Method 0x481087, edi loop base 0x48113f/14a. Confirm obj 486 saves +0x23/+0x42/+0x7b/+0xb8; refute 484/reloads. */ /* B20R99: register+const playerPool combo. Confirm obj 486 four saves; refute stays 484. */ /* B20R95: const-init playerPool, write-once edi claimant (obj 484 vs orig 486 one missing push/pop; orig edi=playerPool write-once push edi 0x48106b before Method, mov edi,[g+8] 0x481087, loop base across Send -- const tried par/pool/id/highest/actor never playerPool; const-init load point removes mutable split-decl stack-home claimant edi save shrink-wraps ahead Method. Confirm obj 486 saves +0x23/+0x42/+0x7b/+0xb8; refute 484) */ /* B20R51: assign split-declared register playerPool after Method (asm mov edi,[g+8] 0x481087) */
-        if (!playerPool) {
-            return 0;
-        }
+        if (playerPool) { /* B20R127: playerPool guard polarity flipped to nested-positive, last guard never flipped (pool R121/actor R101/id R103 done; orig cmp edi,esi/jne forward over fail epilogue to push ebp = nested-positive layout; obj 484 vs orig 486, fourth save pair missing). Confirm: 486 saves +0x23/+0x42/+0x7b/+0xb8; refute: inert 484 or reshuffle. */
         /* B20R28: pp/highest back AFTER the bs writes
            (matched twin placement; before-bs R27
            shrank obj 484->473, -13 vs orig 486, as
@@ -1214,6 +1211,7 @@ int Func00480FF0(void *, register int * const par) /* B20R120: unnamed amx param
             if (i <= highest) goto loop00480FF0; /* B20R119 goto back-edge, see loop head */
         }
         return 1;
+        }
     }
     }
     return 0;

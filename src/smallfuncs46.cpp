@@ -3304,7 +3304,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
            semantics-identical. */
         /* R84: x-case store order as orig: data global, add ebx,11, sock global, header-len global, then len cmp (0x49ea83-0x49ea9e); prior doses were slot aliases, store order untried. */
         g_0051C1A4_46 = dataCopy;
-        dataCopy += 11;
+        dataCopy = dataCopy + 11; /* B20R127: explicit load-add-store dataCopy advances in x case, all 3 sites (obj 2010 vs orig 1986 incl tail; const hostname/gamemode/language R123-R125 inert, explicit ptr advances c/d R119/R126, fused dataCopy += never varied). Orig add ebx,0xb 0x49ea89, add ebx,2 0x49eab1 before cmp passEnd, add ebx,ebp 0x49eaf3 after GetString setup -- named add nodes in ebx. Confirm adds at orig interleave points, size toward 1986; refute inert or dataCopy reseats. Same value/order, not mangled. */
         g_004EBDF4_46 = sock;
         g_0051C1A8_46 = 11;
         if (lenCopy >= 13) {
@@ -3330,7 +3330,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                most calls in this case. */
             register const unsigned short passLen = /* B20R99: const passLen, register kept (orig mov ax,[ebx]/movzx ebp,ax 0049eaa4-0049eaaab, ebp held across malloc/memcpy/strcmp, lea ecx,[ebp+1] alloc, add ebx,ebp; register passLen since R73, constness never varied). Write-once const claimant strengthens ebp seat shared with cmdLen. Confirm: ebp home, no slot, size toward 1957; refute: inert/spill. Semantics identical. */
                 *(unsigned short *)dataCopy;
-            dataCopy += 2;
+            dataCopy = dataCopy + 2; /* B20R127: see dataCopy + 11 above */
             // B18R4: named passEnd.  Orig stores
             // passLen+13 to a frame slot (mov [esp+0x28],
             // eax) at this check and reloads it for the
@@ -3370,7 +3370,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                     (char *)Helper0049F654_46(passLen + 1);
                 memcpy(pass, dataCopy, passLen);
                 pass[passLen] = 0;
-                dataCopy += passLen;
+                dataCopy = dataCopy + passLen; /* B20R127: see dataCopy + 11 above */
                 if (strcmp(pass, g_004FC43C_46->GetString46(
                                      "rcon_password")) == 0) {
                     /* R86: no cmdOff local (orig reloads passEnd slot, add eax,2, cmp len, keeps eax live across cmdLen load for lea edx,[eax+ebp] 0x49eb35-0x49eb4c; named cmdOff claims slot/home orig lacks). */
