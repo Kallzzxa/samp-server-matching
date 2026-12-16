@@ -1576,9 +1576,11 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             *(cell *)(data + *(cell *)(data + addr148)) = pri;
             break;
         }
-        case OP_SREF_S_ALT:
-            *(cell *)(data + *(cell *)(data + frm + *cip++)) = alt;
+        case OP_SREF_S_ALT: { /* R153: operand-first block-local addr153, ALT twin of R148 SREF_S_PRI (exact 5176 byte mismatch; _S operand-first series LOAD_S/STOR_S/LREF_S/SREF_S_PRI R137-R148 inert, SREF_S_ALT never dosed, still frm + *cip++; r152 MOVS tail refuted, different site). Orig 0x40202f mov eax,[ebp] operand first / 0x402032 mov ecx,[esp+0x24] frm / add ebp,4 / add eax,ecx / 0x40203b mov edx,[eax+esi] / 0x40203e mov eax,[esp+0x14] alt / mov [esi+edx],eax: operand+frm sum born first EAX transient, volatile alt loaded last, data=ESI. Confirm exact 5176 kept, operand load before frm, fewer diff bytes; refute inert canonicalised or addr153 frame-slot cascade past 5176, revert. Semantics identical. */
+            cell addr153 = *cip++ + frm;
+            *(cell *)(data + *(cell *)(data + addr153)) = alt;
             break;
+        }
         case OP_STOR_I:
             CHKMEM_D();
             *(cell *)(data + alt) = pri;

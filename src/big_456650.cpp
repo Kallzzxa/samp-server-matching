@@ -891,8 +891,8 @@ void __stdcall ProcessNetworkPacket(
         (unsigned int)length <= 2) {
         /* B20R42: register hints on the pending/first/node trio of the 0x1d/0x1f/0x24 branch (obj 2991 vs orig 2989, +2; R39-R41 lengthBits/throttle hints inert, mutex/ba/found/ping axes exhausted). Orig seats all three in callee-saved regs with no spill slot in this branch: 0x45698c lea esi,[ebp+0x3c4] (pending, mov ecx,esi at every PopNode/Advance/SetHead), 0x456999 mov ebx,eax (first, cmp edi,ebx / push ebx), 0x45699d mov edi,ebx (node, cmp [edi+0x118],1). Source leaves the trio plain -- the only unhinted callee-saved claimant set left; hinting all three mirrors orig seating and targets the 2B pad excess. Semantics/EH unchanged. */
         register CPendingListB5 * const pending = &rakPeer->m_3c4; /* R152: const pending twin of 0x19 branch R95 */
-        register CNodeB5 *first = pending->PopNode();
-        register CNodeB5 *node = first;
+        /* R153: grouped first/node declarators in the 0x1d branch, register hints kept (obj 3005 vs orig 2989; grouped form only ever dosed in 0x19 branch B20R100 where it flipped allocation -12 2991->2979, ungrouped there R151 inert at 3005, const pending here R152 inert, chained re-seat R150/field-wise R146 kept; this branch trio always separate declarations since R42 register hints). Orig seats the pair from one PopNode result uninterrupted: 0x45698c lea esi,[ebp+0x3c4] pending / call PopNode 0x456994 / 0x456999 mov ebx,eax first / test ebx / 0x45699d mov edi,ebx node, no intervening statement. One declaration with left-to-right initializers presents first/node as a single claimant group against const pending esi, reseeding coloring behind the +16 excess. Confirm obj drops below 3005 toward 2991/2989 or byte gain at 0x45698c-0x4569a4; refute stays 3005 inert or grows, revert. Semantics/EH/mangling unchanged, funclets untouched. */
+        register CNodeB5 *first = pending->PopNode(), *node = first;
         // Round 7: R6 found-alias REVERTED (obj 3011 vs
         // orig 2989, +15 over R4 2996): separate found
         // local restored exactly as R4, lengthBits revert

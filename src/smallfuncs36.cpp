@@ -2216,7 +2216,7 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
             (((CExcept36 *)pExcept)->m_14 == 0x19930520 ||
              ((CExcept36 *)pExcept)->m_14 == 0x19930521) && // B20R101: void* shadow casts
             flag == 0 && result != 0 &&
-            Helper004A1682(((CExcept36 *)pExcept)->m_18)) {
+            Helper004A1682(pExcept->m_18)) { /* R153: drop redundant (CExcept36 *) cast on already-typed pExcept in finally condition (orig finally reloads mov esi,[ebp+8], cmp [esi]/[esi+0x10]/[esi+0x14], push [esi+0x18] before call; exact 452B, edi/esi homing loads rotated ahead of mov ebx,ecx at +0xd vs orig 0x4a9759 ebx/edi/esi). Cast-node drop only tried on handler pCatch use R152, never this finally esi-claimant use; remaining finally casts untouched. confirm=452B mov ebx,ecx first then edi/esi; refute=same +0xd rotation or any size/slot change */
             Helper004A96E9((CExcept36 *)pExcept, Helper004A17F2());
         }
     }
