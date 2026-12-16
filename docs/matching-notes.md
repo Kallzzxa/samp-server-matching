@@ -4431,3 +4431,48 @@ samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
 **4001/5243**. Remaining 178 (173 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 127 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+~124 dosed, skipped smallfuncs44 x10 + logprintf
+0x492160 x87 + smallfuncs41 EH units (funclet coupling,
+5/24 non-EH dosed) + ~3 units worker 429 (covered by
+coordinators). Packet_ClientJoin displacement check
+done, NOT dosed, with proof: relay bsOut obj ebp-0x128
+cannot be bsOut (CBsPair46 bases force bsOut =
+bsIn+0x118; -0x128 is big+0x70 interior, that funclet
+belongs to another parent, cf. round 72); in-tree frame
+sub esp,0x748 with bsIn esp+0x58 = ebp-0x708 and bsOut
+esp+0x170 = ebp-0x5f0 already equals orig, so the
+proposed CBig46 pad anchor dose would overshoot.
++3B (1649 vs 1646) is the dword-vs-byte EH state store:
+orig intermediate dword-0 store clears upper bytes,
+pair single EH object transitions -1->1 in one dword
+store; separate-object cure refuted R105/R117 (1669).
+Callee-names analyst: csv is 102 rows/83 addrs; only
+untried upstream forms are by-value PlayerID signatures
+0x453a50 (smallfuncs7) and 0x45e610 (send45), both need
+units.csv symbol updates. First CI 49768996054 failed
+compile: smallfuncs20 missing paren C2143 +
+smallfuncs32 dangling declarators C2159, fixed
+e4ca3bd5; second CI 49769971039 C2660 (comma expr made
+Helper00403100 2-arg), fixed 6d6c4373. CI 49770332988
+success: byte-match summary 3824/4152 (same as rounds
+104-126), funclets 178/183, uncredited still 0x4b0ff7
++ Packet_ClientJoin 4, zero gains, zero losses.
+Overshoot doses reverted in this record commit:
+ProcessNetworkPacket prefix ++i banned loop obj
+2991 -> 3007 attractor vs orig 2989, RunUpdateCycle
+drop sha/cipher reference aliases obj 4767 -> 4869 vs
+orig 4780 (funclet 0x4b0ff7 still uncredited),
+big_45f7f0 *isOfflineMessage=1 obj 2614 -> 2630 vs
+orig 2613, GetOptimum clamp assign-first obj
+4552 -> 4665 attractor vs orig 4548. amx_Exec
+OP_PUSH_R cnt split inert obj 5192 vs orig 5176
+(RETN/RET frm temp next). matched.txt unchanged
+pending re-verify CI: samp-server **3562/3740
+(95.24%, bytes 85.37%)**, total **4001/5243**.
+Remaining 178 (173 units + 5 funclets). Plateau,
+satuan/round; 100% all-C++ not near, link step not
+done.

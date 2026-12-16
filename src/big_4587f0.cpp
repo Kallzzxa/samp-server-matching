@@ -1970,25 +1970,26 @@ bool CRakPeer::RunUpdateCycle()
                    semantics unchanged. */
                 { /* B20R93: nested scope, see CShaBlockL above */
                 __declspec(align(8)) CShaBlockL block; /* B20R100: align(8) on the block VARIABLE declarator, never tried (R77 bs type, R80/81 sha type, R86 cipher array, R88/91/93 aggregate type, R98 sha member, R99 POD-base prefix all dead; funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited). Orig low frame every boundary 8-aligned: decrypted esp+0x70, keystream esp+0x80 (Wrap lea ecx,[esp+0x80] 0x4596a2), sha esp+0xa0 (ctor lea ecx,[esp+0xa0] call 0x462940 0x459590, EH state 5 at 0x4595a3, dtor lea ecx,[esp+0xa0] 0x45975d), cipher esp+0x158 (lea edi,[esp+0x158] 0x459699), Huffman bs esp+0x178. Type-level align claims evidently seat with the EH-type region like the bs locals; a declarator-level alignspec is a distinct VC7.1 allocation attribute on this one local and may claim the aligned seat at esp+0x70 (sha +0x30 = ebp-0x890) without changing sizeof 0x108, member offsets, EH state 5, or semantics. Confirm: 0x4b0ff7 credits, 7 bs funclets retained. Refute: inert or size/EH shift, killing declarator-align as the axis. */
-                /* B20R127: drop sha/cipher reference aliases R108/R109 (inert at obj 4727 base-subobject geometry; never removed through member-wrap R111, combined shaCipherWrap R117, split prefix R119, implicit dtor/ctor R122/R123, obj 4767 vs orig 4780, funclet 0x4b0ff7 lea ecx,[ebp-0x890]/jmp 0x462950 uncredited). Orig addresses sha/cipher/keystream directly in frame (ctor lea ecx,[esp+0xa0] 0x459590, state 5 0x4595a3, cipher lea edi,[esp+0x158] 0x459699, dtor lea ecx,[esp+0xa0] 0x45975d); prefix members already direct. Direct member access removes two full-scope alias claimants beside EH block; offsets/sizeof 0x108/align(8)/state 5/volatile cipher unchanged. Confirm 0x4b0ff7 credits and/or obj toward 4780, 7 bs funclets kept; refute inert 4767, parent shrink, or bs funclet loss. */
-                /* B20R126: R125 Update this+8 REVERTED -- orig lea ecx,[esp+0xa8] before call 0x462760 (0x4595ba etc.) follows push len + push data, so esp is 8 lower and esp+0xa8 == sha esp+0xa0 exactly (ctor/Init/Final/GetDigest lea [esp+0xa0] with no pushes pending; Final internal Update mov ecx,esi, no +8; same push compensation in 0x4560f0 lea [esp+0x50] after 2 pushes vs ctor [esp+0x48]). R125 cast therefore displaced all six Update leas 8 high of the sha seat; plain block.shaCipherWrap.sha.Update restores orig-relative addressing. Size predicted inert 4767 vs orig 4780, funclet 0x4b0ff7 (lea ecx,[ebp-0x890] jmp 0x462950) still uncredited -- EH claim/seating/alias/wrap forms swept R80-R124, no honest new EH lever; this dose only removes a known byte error. Confirm: six Update lea disp = sha seat +8-from-pushes, 7 bs funclets kept. */
-                block.shaCipherWrap.sha.Init();
-                block.shaCipherWrap.sha.Update((unsigned char *)&id.m_0, 4);
-                block.shaCipherWrap.sha.Update((unsigned char *)&id.m_4, 2);
-                block.shaCipherWrap.sha.Update((unsigned char *)m_d9c, 0x14);
-                block.shaCipherWrap.sha.Final();
-                if (memcmp(data + 1, block.shaCipherWrap.sha.GetDigest(), 20) != 0) {
-                    block.shaCipherWrap.sha.Init();
-                    block.shaCipherWrap.sha.Update((unsigned char *)&id.m_0, 4);
-                    block.shaCipherWrap.sha.Update((unsigned char *)&id.m_4, 2);
-                    block.shaCipherWrap.sha.Update((unsigned char *)m_db0, 0x14);
-                    block.shaCipherWrap.sha.Final();
-                    if (memcmp(data + 1, block.shaCipherWrap.sha.GetDigest(), 20) != 0)
+                CShaL &sha = block.shaCipherWrap.sha; /* B20R112: alias follows sha into shaWrap member, see CShaBlockL */ /* B20R108: reference alias to block.sha, all sha calls via alias (base-subobject shapes R105-R107 inert obj 4727 vs orig 4780, funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited; alias axis never tried on this block). Orig lea ecx,[esp+0xa0] at ctor 0x459590/Init/Final/GetDigest, lea ecx,[esp+0xa8] at Update, dtor lea ecx,[esp+0xa0] 0x45975d, cipher esp+0x158, Huffman bs esp+0x178. An address-taken alias claimant live across the whole scope may claim the full block extent below Huffman (base esp+0x70, sha ebp-0x890) where base/member claim forms did not; alias inlines to the same lea ecx forms, offsets/sizeof/EH state 5/semantics unchanged. Confirm 0x4b0ff7 credits, 7 bs funclets retained, obj toward 4780. Refute inert 4727 (alias canonicalised) or pointer slot materialises/cascade. */
+                volatile char (&cipher)[32] = block.shaCipherWrap.cipher; /* B20R109: cipher array reference alias beside R108 sha alias, full-scope claimant (sha alias inert obj 4727 vs orig 4780, funclet 0x4b0ff7 lea ecx,[ebp-0x890] uncredited; base splits R105-R107 inert). Orig cipher esp+0x158 lea edi 0x459699, Wrap lea edx,[esp+0x15c] 0x4596aa, sha esp+0xa0, Huffman bs esp+0x178. Confirm 0x4b0ff7 credits, 7 bs funclets kept, obj toward 4780; refute inert 4727/pointer slot. */
+                /* B20R126: R125 Update this+8 REVERTED -- orig lea ecx,[esp+0xa8] before call 0x462760 (0x4595ba etc.) follows push len + push data, so esp is 8 lower and esp+0xa8 == sha esp+0xa0 exactly (ctor/Init/Final/GetDigest lea [esp+0xa0] with no pushes pending; Final internal Update mov ecx,esi, no +8; same push compensation in 0x4560f0 lea [esp+0x50] after 2 pushes vs ctor [esp+0x48]). R125 cast therefore displaced all six Update leas 8 high of the sha seat; plain sha.Update restores orig-relative addressing. Size predicted inert 4767 vs orig 4780, funclet 0x4b0ff7 (lea ecx,[ebp-0x890] jmp 0x462950) still uncredited -- EH claim/seating/alias/wrap forms swept R80-R124, no honest new EH lever; this dose only removes a known byte error. Confirm: six Update lea disp = sha seat +8-from-pushes, 7 bs funclets kept. */
+                sha.Init();
+                sha.Update((unsigned char *)&id.m_0, 4);
+                sha.Update((unsigned char *)&id.m_4, 2);
+                sha.Update((unsigned char *)m_d9c, 0x14);
+                sha.Final();
+                if (memcmp(data + 1, sha.GetDigest(), 20) != 0) {
+                    sha.Init();
+                    sha.Update((unsigned char *)&id.m_0, 4);
+                    sha.Update((unsigned char *)&id.m_4, 2);
+                    sha.Update((unsigned char *)m_db0, 0x14);
+                    sha.Final();
+                    if (memcmp(data + 1, sha.GetDigest(), 20) != 0)
                         goto sha_done;
                 }
                 {
-                    memcpy((char *)block.shaCipherWrap.cipher, data + 0x15, 32); /* B20R103: cast volatile away, orig lea edi,[esp+0x158] rep movsd */
-                    m_c3c.Wrap((int)(char *)block.shaCipherWrap.cipher, (int)block.keystreamWrap.keystream);
+                    memcpy((char *)cipher, data + 0x15, 32); /* B20R103: cast volatile away, orig lea edi,[esp+0x158] rep movsd */
+                    m_c3c.Wrap((int)(char *)cipher, (int)block.keystreamWrap.keystream);
                     int j;
                     for (j = 0; j < 16; j++)
                         block.decryptedWrap.decrypted[j] = block.keystreamWrap.keystream[j] ^ data[j + 1];

@@ -1865,10 +1865,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             numAvailableBytes = kNumOpts - 1 - cur;
         if (numAvailableBytes < 2)
             continue;
-        /* B20R127: numFastBytes clamp assign-first, one volatile numAvailableBytes read (obj 4552 vs orig 4548 +4, frame 0x64 vs 0x6c; align8/state-pair/volatile-shadow/bound-first/price2-commute/const-head/grouped-decl/store-order R118-R126 flip to 4663 attractor, not repeated). Orig 0x48d0b4-bf esi=EU(p,0x2c), cmp ecx,esi, mov [esp+0x24],ecx, jbe keep, mov [esp+0x24],esi -- clamped numAvailableBytes stays ECX, never reloaded. Old form read volatile numAvailableBytes twice on taken path (compare+assign), VC cannot CSE volatile reads, second reload = 4B gap. Assign-first reads once, mirrors orig store/cmp/jbe; EU(p,0x2c) CSEs to one load. Confirm 4552->4548; refute inert 4552 or 4663 attractor, clamp axis closed. Semantics min() identical. */
-        numFastBytes = numAvailableBytes;
-        if (numFastBytes > EU(p, 0x2c))
-            numFastBytes = EU(p, 0x2c);
+        numFastBytes = EU(p, 0x2c);
+        if (numFastBytes > numAvailableBytes)
+            numFastBytes = numAvailableBytes;
 
         // literal + short rep match
         /* B20R52: single volatile read of curByte at the
