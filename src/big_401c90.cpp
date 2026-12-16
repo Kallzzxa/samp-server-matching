@@ -1585,7 +1585,31 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             break;
         case OP_STRB_I:
             operand = *cip++;
-            CHKMEM_D();
+            /* B20R150: per-site MEMACCESS tail form, OP_STRB_I
+               (obj 5176 = orig 5176 byte mismatch; R145 FILL
+               do-while, R147/R148 operand-first, R149 LIDX_B
+               d30 tail all distinct sites/forms). Orig STRB_I
+               check jumps 0x402085/0x40208e to the db7 tail
+               (0x402db7 eax=reset_stk, ecx=reset_hea, stk
+               stored first), but CHKMEM_D's stk-first plain
+               text is the d30 tail (ecx/edx) orig uses at
+               STOR_I/LIDX_B only. Temp-bound form below is
+               the db7 text on the alt-bound check, bind-once
+               and operand-before-alt order preserved.
+               Confirm STRB_I jumps land on eax/ecx tail at
+               size 5176, fewer diff bytes; refute inert
+               (merged to d30 anyway) or 4th tail +27, revert.
+               Semantics identical. */
+            {
+                cell _alt150 = alt;
+                if (((_alt150 >= hea) && (_alt150 < stk)) ||
+                    ((ucell)_alt150 >= (ucell)amx->stp)) {
+                    cell _reset_stk = reset_stk;
+                    amx->hea = reset_hea;
+                    amx->stk = _reset_stk;
+                    return AMX_ERR_MEMACCESS;
+                }
+            }
             /* B20R118: STRBI half of the inner-switch
                4/2/1 block-order dose (see OP_LODB_I). */
             switch (operand) {

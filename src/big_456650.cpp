@@ -852,8 +852,24 @@ void __stdcall ProcessNetworkPacket(
                 }
                 if (node == first) {
                     pending->Advance();
-                    first = pending->PopNode();
-                    node = first;
+                    /* B20R150: chained first/node re-seat, twin
+                       sites (obj 3005 vs orig 2989; r146 field-wise
+                       node copies 3007->3005, grouped declarators
+                       R100 and first/node claimant hints inert, but
+                       the in-loop re-seat was always two separate
+                       assignments). Orig seats the one PopNode
+                       result into both claimants uninterrupted:
+                       0x45692a mov ebx,eax / 0x45692c mov
+                       [esp+0x20],ebx / 0x456930 mov edi,ebx, twin
+                       0x4569e0/0x4569e2. Chained assignment presents
+                       that single value flow. Confirm: obj drops
+                       below 3005 toward 2989 or byte gain at
+                       0x456916-0x456956 / 0x4569d2-0x456a04;
+                       refute: obj stays 3005 (canonicalised to two
+                       assignments, inert) or grows, revert.
+                       Semantics/EH/mangling unchanged, funclets
+                       4b0ea6/4b18db/4b1d10 untouched. */
+                    node = first = pending->PopNode();
                     continue;
                 }
                 /* R146: node id field-wise, twin sites (obj 3005 vs
@@ -954,8 +970,7 @@ void __stdcall ProcessNetworkPacket(
                 found = 1; /* B20R97: found set with int literal 1, not bool true (obj 2991 vs orig 2989 +2 pad; volatile found R96, const pending R95, sequential returns R94, cookie order R93 all inert; orig mov byte [esp+0x18],1 at 0x4569cb, init mov byte [esp+0x18],0 0x45699f, test mov al,[esp+0x18] 0x456a12 -- a plain byte store of 1). found is volatile unsigned char since R96 but the set still wrote bool true, a conversion node from a bool value; literal 1 is the orig byte-store form and may reseat the store against PopNode/Equal coloring behind the pad. Confirm obj 2989 or byte gain at 0x45699f-0x456a18; refute 2991 inert or grows revert. Frame/EH/mangling unchanged, funclets 4b0ea6/4b18db/4b1d10 untouched. */
                 if (node == first) {
                     pending->Advance();
-                    first = pending->PopNode();
-                    node = first;
+                    node = first = pending->PopNode(); /* B20R150 twin, see above */
                     continue;
                 }
                 node->m_0.m_0 = g_004CAC3C.m_0; /* R146 twin, see above */

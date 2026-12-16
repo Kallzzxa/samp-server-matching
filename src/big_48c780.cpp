@@ -2147,7 +2147,26 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                                      data[repLen - 1]),
                         (unsigned int *)EP(p, 0x30d34));
                     unsigned int stateNext = g_004BF19C[state];
-                    price2 +=
+                    /* B20R150: rep+lit price2 accumulation in
+                       orig left-assoc form (obj 4552 vs orig
+                       4548 +4, frame 0x64 vs 0x6c; binary
+                       commutes R96-R111 inert, volatile
+                       priceRep read R75 +16, price2 claimant
+                       kept). Orig keeps the call result in
+                       EAX as destination for three sequential
+                       adds: add eax,ebx IsMatch price
+                       0x48d3fd, add eax,ebx repLenPrice
+                       0x48d40c, add eax,edx priceRep slot
+                       reload [esp+0x54] 0x48d408/0x48d40e.
+                       The += tree price2+((GetPrice+repLen)
+                       +priceRep) lets VC build the RHS sum
+                       as a temp first. Confirm size drops
+                       toward 4548 and/or frame toward 0x6c
+                       with sequential EAX adds; refute inert
+                       4552/0x64, add-tree assoc canonicalised
+                       like the commutes. Semantics identical
+                       (unsigned assoc, pure reads). */
+                    price2 = price2 +
                         GetPrice(p, EW(p, 0x32408 +
                                                   ((stateNext << 4) +
                                                    ((position + repLen) &

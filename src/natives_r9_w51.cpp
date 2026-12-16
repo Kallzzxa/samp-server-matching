@@ -849,7 +849,7 @@ int Func0047B180(void *amx, int *params) /* R143: plain signature, exact ?Func00
        off edi, or size moves. Same bound/slot/
        tests/order/epilogues/semantics. */
     if (1000 <= (unsigned short)p[1] ||
-        !((CPlayerPoolW51 *)pools.player)->m_24de4[(unsigned short)p[1]]) {
+        !pools.player->m_24de4[(unsigned short)p[1]]) { /* B20R150: redundant same-type pool casts dropped both slot guards (exact 486 pools edx/eax vs orig ecx/edx; casts retained since typed aggregate R110 thru R145-R149). Orig ecx playerPool slot base [ecx+eax*4+0x24de4], edx vehiclePool [edx+ecx*4+0x2014]. Confirm pool bytes flip ecx/edx exact 486; refute inert/size moves. */
         return 0;
     }
     /* B20R12: direct sequential vehicle guard instead of
@@ -911,7 +911,7 @@ int Func0047B180(void *amx, int *params) /* R143: plain signature, exact ?Func00
        instead of vehiclePool coalescing into the dying
        eax net. Same tests/order/values/epilogues. */
     if (2000 <= (unsigned short)p[2] || /* R140: drop redundant player-pool retest orig lacks (exact 486 pools edx/eax vs orig ecx/edx; retest extends player claimant across vehicle guard, R139 combined && kept it). Confirm pool bytes flip ecx/edx exact 486; refute same bytes, guard shapes exhausted. */ /* R135: constant-first vehicle bound, player bound already 1000<= (exact 486 sole diff pools edx/eax vs orig ecx/edx; vehicle bound spelled id>=2000 in every dose); orig mov ax,[esi+8]/cmp ax,0x7d0/jae 0x47b1df-e7, vehicle slot base edx [edx+ecx*4+0x2014] 0x47b1f0; confirm 4 pool bytes flip ecx/edx exact 486, refute same bytes/size moves. */
-        !((CVehiclePoolW51 *)pools.vehicle)->m_2014[(unsigned short)p[2]]) {
+        !pools.vehicle->m_2014[(unsigned short)p[2]]) {
         return 0;
     }
     {

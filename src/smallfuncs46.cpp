@@ -3138,7 +3138,7 @@ int Func0049E480(unsigned int ip,
                and no name slot; refute: inert or name
                spills. Same value/order, not mangled. */
             register char *const name = pool->GetName46(i); /* B20R103: const name, register kept (orig 1957; name homes esi both loops mov esi,eax 0x49e814/0x49e93e, strlen scan + rep movsb source through esi, esi reloaded with pool only after Score 0x49e84e; register name R91, register nameLen R92, const claimants on bufI/poolI/passLen/cmdLen R94/R96/R99/R100, name constness never varied). Write-once const claimant pins the single esi home across strlen/memcpy with no name slot. Confirm: mov esi,eax retained, no slot store/reload, size toward 1957; refute: inert or name spills. Same value/order, not mangled. */
-            register unsigned char nameLen = /* B20R92: register nameLen in the c/d loops (orig 1957; nameLen was always plain while register went to buf/ptr/players/i/poolI/passLen/cmdLen and name R91). Orig homes nameLen in edx/cl in both loops with no slot: movzx edx,cl at 0x49e829 c and 0x49e94e d, mov byte [ebp],cl, rep-movs memcpy count from edx, add ebp,edx. A plain nameLen competes for a frame slot beside pool. Confirm: movzx edx,cl home retained, no nameLen slot, size toward 1957; refute: inert or nameLen spills. Same value/order, not mangled. */
+            unsigned char nameLen = /* B20R150: register dropped nameLen both c/d loops (obj2010 vs orig1986 incl tail; orig cl/edx only movzx edx,cl 0x49e829 c/0x49e94e d mov byte [ebp],cl memcpy+add ebp,edx no callee seat/slot; register since B20R92 pre-sax R144 mirrors R147/R148 drops last such claimant). Confirm movzx form toward1986; refute inert2010/slot/rotate. */ /* B20R92: register nameLen in the c/d loops (orig 1957; nameLen was always plain while register went to buf/ptr/players/i/poolI/passLen/cmdLen and name R91). Orig homes nameLen in edx/cl in both loops with no slot: movzx edx,cl at 0x49e829 c and 0x49e94e d, mov byte [ebp],cl, rep-movs memcpy count from edx, add ebp,edx. A plain nameLen competes for a frame slot beside pool. Confirm: movzx edx,cl home retained, no nameLen slot, size toward 1957; refute: inert or nameLen spills. Same value/order, not mangled. */
                 (unsigned char)strlen(name);
             /* B20R118: split byte-store advance in c/d
                loops (prev: orig 1957, chained ptr=buf
@@ -3229,7 +3229,7 @@ int Func0049E480(unsigned int ip,
             *ptr = (char)i; /* B20R118: split advance, see c loop */
             ptr = ptr + 1;
             register char *const name = pool->GetName46(i); /* B20R103: const name, see c loop */ /* B20R91: see c loop, orig mov esi,eax at 0x49e93e */
-            register unsigned char nameLen = /* B20R92: see c loop, orig movzx edx,cl at 0x49e94e */
+            unsigned char nameLen = /* B20R150: register dropped see c loop orig movzx edx,cl 0x49e94e */ /* B20R92: see c loop, orig movzx edx,cl at 0x49e94e */
                 (unsigned char)strlen(name);
             *ptr = nameLen; /* B20R118: split advance, see c loop */
             ptr = ptr + 1;

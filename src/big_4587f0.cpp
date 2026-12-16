@@ -2065,8 +2065,7 @@ bool CRakPeer::RunUpdateCycle()
                         remote->m_8ac ? remote->m_89c : 0);
                 packet = Alloc0044FD70(13, (int)data);
                 packet->m_c = 0x68;
-                packet->m_2 = id.m_0;
-                packet->m_6 = id.m_4;
+                *(CId *)&packet->m_2 = id; /* B20R150: aggregate playerId copy at 0x22 fill, extending B20R3-R5/R149 series (obj 4775 vs orig 4780, funclet 0x4b0ff7 uncredited; R149 0x1e aggregate +2). Orig single copy tree interleaved with Method004538A0 setup: dword [esp+0x1c]->[esi+2] 0x459882, word load 0x45988c, push 1, word store [esi+6] 0x459893; 0x29/user fills left fieldwise (orig shares their tail, jmp 0x459534). No EH change, credited bs funclets protected. Confirm obj toward 4780; refute inert 4775/overshoot/bs loss, revert. */
                 packet->m_0 =
                     (unsigned short)Method004538A0(id, 1);
                 Method00452280(packet);
