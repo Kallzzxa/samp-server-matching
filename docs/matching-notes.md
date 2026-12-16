@@ -5015,3 +5015,38 @@ alias drop inert 2351 vs 2341. samp-server
 **4007/5243**. Remaining 172 (167 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 145 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+98 dosed, 56 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0, zero lost to 429. Zero unit gains zero unit
+losses, funclets 178/183, CI 49877614414 success:
+3830/4152. Improvements kept: amx_Exec OP_FILL
+do-while obj 5180->exact 5176 byte mismatch,
+GetOptimum repPair claimant drop 4631->4552 vs orig
+4548, 0x4732a0 plain ang-first compares exact 237,
+0x471550 volatile float reload 99->122 vs 121,
+0x493d40 canonical for 253->263 vs 262, 0x403e00
+359->355 vs 333, 0x451fd0 phantom test drop 452->417
+vs 404, 0x489e00 384->383 vs 382, 0x489fc0 615->613
+vs 618, 0x48b210 411->409 vs 396. Record commit
+reverts size/symbol regressions: smallfuncs30/39/31/
+32/41/43, split19a, natives_r9_w59/w61, smallfuncs7,
+send45 whole files (0x44ff40, 0x45d290, 0x45ecc0,
+0x463c60, 0x468c80, 0x470990 MISSING SYM plain-form
+signature change, 0x47edf0, 0x47f7e0, 0x47fac0,
+0x480d70, 0x482f40 exact->128, 0x4838c0, 0x4956d0
+exact->402, send45 1584->1580 vs 1595) plus
+0x487040 compound store (585->534 vs 593) and
+0x49b860 field-zero (156->158 vs 140) hunks.
+ProcessNetworkPacket/RunUpdateCycle honest skips
+(attractor / funclet protection, 3005 vs 2989 /
+4773 vs 4780, funclet 0x4b0ff7 uncredited),
+StatisticsToString field-const drop inert 2351 vs
+2341. samp-server **3568/3740 (95.40%, bytes
+85.57%)**, total **4007/5243**. Remaining 172 (167
+units + 5 funclets). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
