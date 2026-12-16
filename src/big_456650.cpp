@@ -755,9 +755,33 @@ void __stdcall ProcessNetworkPacket(
                 rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                      systemAddress);
         }
-        buffer[0] = 0x24;
-        buffer[1] = 0;
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+        /* B20R121: banned V07 buffer stores folded into
+           the for-init clause (obj 2991 vs orig 2989, +2;
+           R118 banned guard-sunk lengthBits kept, R119
+           0x19 guard-sunk overshot 3007 and R120 pending
+           birth-sink overshot, both reverted). Orig
+           interleaves this loop head with the stores:
+           0x456706 mov eax,[ebp+0x3bc] / xor esi,esi /
+           test eax,eax, then buffer[0]=0x24 / buffer[1]=0
+           byte stores, only then jbe 0x456754 -- the i
+           claimant and count test are born BEFORE the
+           stores, unlike every other plugin loop here.
+           Source wrote stores as separate statements
+           ahead of a plain for, presenting them as a
+           pre-loop block VC7.1 may keep ahead of the
+           count load/test. Folding i=0 and both stores
+           into the init clause (stores still run once,
+           unconditionally, before the first test, so
+           semantics identical even at zero plugins)
+           presents claimant+stores as one loop-head
+           unit for the orig scheduling, targeting the
+           2B pad excess. Confirm: obj 2989 or byte gain
+           at 0x456706-0x45671a; refute: obj stays 2991
+           (scheduler already interleaved, inert) or
+           grows (revert). EH/mangling unchanged,
+           funclets 4b0ea6/4b18db/4b1d10 untouched. */
+        for (i = 0, buffer[0] = 0x24, buffer[1] = 0;
+             i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
         // B19R12: single-site port parameter at the
         // banned SendTo (R11 volatile ba restored:

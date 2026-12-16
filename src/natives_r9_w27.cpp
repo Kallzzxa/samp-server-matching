@@ -378,13 +378,34 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        221, pos+0x10/rot+0x4 slots, pushes amid rot
        stores, single eax params load; refute: inert,
        slot flip, or size moves. Bit-identical copies. */
-    int posx00474B40 = params[2]; /* B20R118: named load temps for pos.x/y/z and rot.x, completing the temp set (still mismatched thru R117 for-loop back-edge; named temps only on rot.y/z R115 and dist/model R116, these four copies stayed direct load-store assign nodes in every dose). Orig all seven pos/rot/dist copies are edx load/store pairs off the single eax params load 0x474b55, model loaded last, push ebp/esi/edi interleaved amid the rot.y/z stores 0x474b75-82: every params load is a separate short-lived claimant born in copy order. Giving pos.x/y/z and rot.x the same plain named-temp form as rot.y/z makes the claimant set uniform across the copy block instead of four anonymous assign nodes competing with the register obj/i/ppool seats born amid the rot stores. Same loads/values/order/slots, no frame or mangling change. Confirm: 221, single eax params load, push ebp between rot.y load and store, push esi/edi between rot.z load and store; refute: inert, temps rematerialised as params reloads, or size moves. */
+    /* B20R121: const-qualified load temps for all
+       eight pos/rot/dist/model temps (still mismatched
+       thru R120 int callee params; temps plain since
+       R115/R116/R118, const only ever on pool R95, p
+       R98, highest R99 and the params formal R113 --
+       never on the short-lived load temps themselves).
+       Orig each params load is a write-once edx value
+       consumed by the immediately following frame store
+       or push, with push ebp/esi/edi interleaved between
+       the rot.y/rot.z loads and their stores
+       0x474b75-82 and model loaded last destroying the
+       eax params base. Const makes each temp a distinct
+       write-once claimant born in copy order against the
+       register obj/i/ppool seats born amid the rot
+       stores, reseeding the scheduler colouring that
+       plain temps left grouped. Same loads/values/order/
+       slots, no frame or mangling change. Confirm: 221,
+       single eax params load, push ebp between rot.y
+       load and store, push esi/edi between rot.z load
+       and store; refute: inert, temps rematerialised as
+       params reloads, or size moves. */
+    const int posx00474B40 = params[2]; /* B20R118: named load temps for pos.x/y/z and rot.x, completing the temp set (still mismatched thru R117 for-loop back-edge; named temps only on rot.y/z R115 and dist/model R116, these four copies stayed direct load-store assign nodes in every dose). Orig all seven pos/rot/dist copies are edx load/store pairs off the single eax params load 0x474b55, model loaded last, push ebp/esi/edi interleaved amid the rot.y/z stores 0x474b75-82: every params load is a separate short-lived claimant born in copy order. Giving pos.x/y/z and rot.x the same plain named-temp form as rot.y/z makes the claimant set uniform across the copy block instead of four anonymous assign nodes competing with the register obj/i/ppool seats born amid the rot stores. Same loads/values/order/slots, no frame or mangling change. Confirm: 221, single eax params load, push ebp between rot.y load and store, push esi/edi between rot.z load and store; refute: inert, temps rematerialised as params reloads, or size moves. */
     *(int *)&pos.x = posx00474B40;
-    int posy00474B40 = params[3];
+    const int posy00474B40 = params[3];
     *(int *)&pos.y = posy00474B40;
-    int posz00474B40 = params[4];
+    const int posz00474B40 = params[4];
     *(int *)&pos.z = posz00474B40;
-    int rotx00474B40 = params[5];
+    const int rotx00474B40 = params[5];
     *(int *)&rot.x = rotx00474B40;
     /* B20R112: register obj/i/ppool declarations
        interleaved amid the rot copies at the orig
@@ -407,10 +428,10 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        Confirm: 221, push ebp amid rot stores and
        push esi/edi before the rot.z store; refute:
        pushes stay grouped, inert, or size moves. */
-    int roty00474B40 = params[6]; /* B20R115: named rot.y/rot.z load temps live across the obj/i/ppool declarations (still mismatched thru R113 const params formal, R114 skipped; R112 interleaved the declarations amid the copies but each assign stayed one load+store node after its declaration point, temps never tried). Orig splits load from store around the callee-saved pushes: mov edx,[eax+0x18] 0x474b75 / push ebp 0x474b78 / mov [esp+0xc],edx, then mov edx,[eax+0x1c] 0x474b7d / push esi / push edi 0x474b80-81 / mov [esp+0x18],edx -- the edx value is live while the ebp/esi/edi seats are born. Plain (non-register) temps reproduce that live range without claiming a callee-saved seat of their own, pressuring the allocator to seat obj/i/ppool and emit their pushes between the temp load and its store as orig. Same loads/values/order/slots. Confirm: 221, push ebp between rot.y load and store, push esi/edi between rot.z load and store, single eax params load; refute: inert, temp rematerialised as a params reload after the declarations, or size moves. */
+    const int roty00474B40 = params[6]; /* B20R115: named rot.y/rot.z load temps live across the obj/i/ppool declarations (still mismatched thru R113 const params formal, R114 skipped; R112 interleaved the declarations amid the copies but each assign stayed one load+store node after its declaration point, temps never tried). Orig splits load from store around the callee-saved pushes: mov edx,[eax+0x18] 0x474b75 / push ebp 0x474b78 / mov [esp+0xc],edx, then mov edx,[eax+0x1c] 0x474b7d / push esi / push edi 0x474b80-81 / mov [esp+0x18],edx -- the edx value is live while the ebp/esi/edi seats are born. Plain (non-register) temps reproduce that live range without claiming a callee-saved seat of their own, pressuring the allocator to seat obj/i/ppool and emit their pushes between the temp load and its store as orig. Same loads/values/order/slots. Confirm: 221, push ebp between rot.y load and store, push esi/edi between rot.z load and store, single eax params load; refute: inert, temp rematerialised as a params reload after the declarations, or size moves. */
     register CObjW27 *obj;
     *(int *)&rot.y = roty00474B40;
-    int rotz00474B40 = params[7];
+    const int rotz00474B40 = params[7];
     enum EIdx00474B40 { EIdx00474B40_ }; register EIdx00474B40 i;
     register CPlayerPoolW27 *ppool;
     *(int *)&rot.z = rotz00474B40;
@@ -429,8 +450,8 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        before frame store, pushes amid rot stores;
        refute: inert, double load, or size moves.
        Same value/order. */
-    int dist00474B40 = params[8]; /* B20R116: named dist/model load temps sequenced dist-first (orig dist mov edx,[eax+0x20] 0x474b86 then model mov eax,[eax+4] destroying params base, push edx, frame store; model always params[1] in arg list unspecified order, rot temps R115. Confirm 221 single dist load before model, push edx before frame store; refute inert/reloads) */
-    int model00474B40 = params[1];
+    const int dist00474B40 = params[8]; /* B20R116: named dist/model load temps sequenced dist-first (orig dist mov edx,[eax+0x20] 0x474b86 then model mov eax,[eax+4] destroying params base, push edx, frame store; model always params[1] in arg list unspecified order, rot temps R115. Confirm 221 single dist load before model, push edx before frame store; refute inert/reloads) */
+    const int model00474B40 = params[1];
     id = pool->Method00465380(model00474B40, (int)&pos,
                               (int)&rot,
                               (dist = dist00474B40));

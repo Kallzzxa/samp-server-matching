@@ -316,7 +316,7 @@ void CUnk00466880::Wrap(volatile int to) /* R104: volatile to param (orig cmp bp
                inert 417 (guards canonicalize identically). */
             if (!(i < 1000)) /* B20R120: negated-less first guard, constant-first <= dropped (orig cmp bp,0x3e8/jnc tail 0x4668e0; 1000<=i since guard-split R117 through do-while R119, obj 417 vs 411, twin door negated-guard axis). Confirm cmp bp,0x3e8/jnc direct tail, obj toward 411; refute inert 417. */
                 goto next40a;
-            if (m_24de4[idx40a] != 1)
+            if (!(m_24de4[idx40a] == 1)) /* B20R121: negated-equality second guard, matching first R120 (orig cmp cell,1/jnz tail 0x4668eb; != kept through guard-split R117/do-while R119/first negated R120, obj 417 vs 411). Confirm cmp/jnz tail toward 411; refute inert 417. */
                 goto next40a;
             if (i == (unsigned short)to)
                 goto next40a;
@@ -1640,11 +1640,15 @@ void CUnk00468540::Process()
     m_7227 = two40b;
     if (!(1 == Method004682D0((m_7223 = status40b, g_sz004BB560_40b), szContentType, 0x100))) /* B20R120: tail inverted to early return, positive nested if dropped (orig cmp al,1/jnz epilogue 0x46882c, strstr test/jz neg arm, store-2 fallthrough; positive form kept through const-first R118/split tail guards R119, obj ~865 vs 863). Confirm jnz epilogue, jz neg arm, size toward 863; refute inert. */
         return; /* B20R118: constant-first tail test (orig cmp al,1/jnz exit 0x46882c; call==1 kept through two40b R105/deferred store R106/while R117, obj ~865 vs 863). Confirm cmp al,1 toward 863; refute inert. */ /* B20R106: deferred m_7223 store sequenced in first-arg formation, see status40b decl above */
-        if (!Helper004A1AA0_40b(szContentType, g_sz004BB554_40b)) { /* R104: inverted tail polarity (orig test eax/jz neg arm 0x46886a, fallthrough mov m_7227,esi=2 0x468846; source had neg fallthrough/store-2 in taken arm, obj ~865 vs 863). Confirm: jz to neg arm, store-2 fallthrough, size toward 863; refute: inert or extra epilogue grows. */
+        if (!Helper004A1AA0_40b(szContentType, g_sz004BB554_40b)) /* B20R121: neg arm goto-extracted after store-2 return, orig block order (orig test/jz neg arm 0x468844, store-2 fallthrough+epilogue, neg arm last; if-return neg arm inline since R104 through tail inversion R120, obj ~865 vs 863). Confirm jz neg arm last, store-2 fallthrough, toward 863; refute inert/grows. */
+            goto neg40b;
+        m_7227 = two40b;
+        return;
+    neg40b: { /* R104: inverted tail polarity (orig test eax/jz neg arm 0x46886a, fallthrough mov m_7227,esi=2 0x468846; source had neg fallthrough/store-2 in taken arm, obj ~865 vs 863). Confirm: jz to neg arm, store-2 fallthrough, size toward 863; refute: inert or extra epilogue grows. */
             m_7227 = !!Helper004A1AA0_40b(szContentType, g_sz004BB548_40b); /* B20R96: double-negation normalize at the tail m_7227 store. Asm: orig neg eax / sbb eax,eax / neg eax at 0x46887c-0x468880 (6 bytes) feeding mov [ebp+0x7227],eax, the VC7.1 !!x idiom; obj ~865 vs orig 863 through head/memcpy-dst/flag-store/register-plain/m_721f-store/atoi+strstr assignment-in-condition/peeled-scan/reversed-subscript/constant-first-negation doses R76-R95, none of which touched this tail store. The != 0 form can emit test eax,eax / setnz al / movzx eax,al (8 bytes), exactly the +2 delta; !! mirrors the orig neg/sbb/neg sequence. No frame change (0x1158 frame, no EH in this function). Confirm: neg/sbb/neg at the tail, size 865->863; refute: inert (compiler already emitted neg/sbb/neg for != 0, +2 is elsewhere) or size unchanged/grows. */
             return;
         }
-        m_7227 = two40b; /* B20R105: second store from carried two40b, see decl above */
+        /* B20R121: store-2 moved above neg40b label */
 }
 
 #undef szTmp
@@ -2342,9 +2346,10 @@ bits40b: ;
     register const unsigned int m44_40b = ctx->m_44; /* B20R113: register+const m44_40b split from grouped bits (orig mov eax,[esi+0x40]/mov ecx,[esi+0x44] 0x4696db/shl eax,3, ECX write-once cmp ecx,edx 0x4696e6/add eax,ecx 0x4696ed; obj 299 vs orig 298, grouped R104, reg+const hi32/hi/total R110-R112, m44 last plain claimant). Immutable claimant may seat ECX no home/copy byte. Confirm load/load/shl size 298; refute inert 299/homes. Body-local, signature unchanged. */ /* R104: grouped declarators (orig mov eax,[m_40]/mov ecx,[m_44]/shl eax,3 0x4696d8, m_44=ECX through cmp/add, obj 299 vs 298; split decls R102). Confirm: load/load/shl order, no m_44 reload, size 298; refute: inert 299 or m44_40b reseats. */
     bits = bits << 3; /* B20R118: explicit shift-assign, compound dropped (orig mov eax,[esi+0x40]/mov ecx,[esi+0x44]/shl eax,3 0x4696d8; <<= kept through register bits R114/for-output R117, obj 299 vs 298). Confirm load/load/shl size 298; refute inert 299. */
     /* B20R83: overflow bound written as (unsigned int)-1 - bits. Asm: orig mov eax,[esi+0x40]/mov ecx,[esi+0x44]/shl eax,3/or edx,-1/sub edx,eax/cmp ecx,edx/jbe/inc [esi+0x48]/add eax,ecx -- bound materialized in EDX via or -1/sub, bits stays EAX for the total add. ~bits form (kept through R77 total-operand swap) risks mov edx,eax/not edx or reseating bits; explicit -1-bits mirrors the orig idiom and keeps bits=EAX, m_44=ECX. Confirm: or edx,-1/sub edx,eax/cmp ecx,edx at bits check, size 298. Refute: inert (compiler already emitted or/sub for ~bits) or bound reseats. */
-    if (m44_40b > (unsigned int)-1 - bits) {
-        ctx->m_48++;
-    }
+    if (!(m44_40b > (unsigned int)-1 - bits)) /* B20R121: overflow guard goto-if-skip, nested if dropped (orig cmp ecx,edx/jbe total 0x4696e6, inc fallthrough; positive nested if kept through goto arms R119/R120, obj 299 vs 298). Confirm jbe direct total, size 298; refute inert 299. */
+        goto noinc40b;
+    ctx->m_48++;
+noinc40b: ;
     // B18R4: total local, m_44 store after the first
     // two byte stores (orig eax=m_44+bits, bytes
     // 0x3f/0x3e, mov [ctx+0x44],eax, then 0x3c/0x3d).
@@ -3523,7 +3528,9 @@ int Func0046D680(char *out, int size, int *fmt,
                     idx++;
                 }
             } else if (spec == 'f') {
-                if (idx <= frame40c.maxparam) {
+                if (idx > frame40c.maxparam) /* B20R121: f-arm param guard goto-if-skip, matching b-arm R120 (orig cmp edi,[ebp-8]/jg next over f block; idx<=maxparam nested here through b-arm inversion R120, obj above 1010). Confirm jg next, f fallthrough, toward 1010; refute inert. */
+                    goto next40c_fmt;
+                {
                     Func0046D3A0(frame40c.buf, 0x40,
                         (double)*(float *)Helper0046FCA0_40c(amx, params[idx]),
                         width40c, frame40c.prec, frame40c.zeropad);
@@ -4697,7 +4704,7 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *volatile s) /* B20R1
         goto door40d;
     if ((unsigned short)id == 0xffff)
         goto door40d;
-    if (size < 9)
+    if (!(size >= 9)) /* B20R121: negated size guard (orig cmp ebx,9/jl door 0x47022c; size<9 kept through attach temp R117/door negated R119-R120, obj 395 vs 396). Confirm cmp/jl door, size 396; refute inert 395. */
         goto door40d;
     if (!s->m_24) /* B20R101: attach guard plain s->m_24 test, comma-assign to dead temp m4_40d dropped (orig cmp ebx,9/jl 0x47022c, mov eax,[esi+0x24]/test eax 0x470231 no temp store, obj 395 vs 396; comma temp since R77 through loops/const/regconst doses is a named claimant that can coalesce one load/push byte. Confirm size 396 attach sequence; refute still 395.) */ /* R77: m_24 test via assignment to dead register temp m4_40d. Asm: orig cmp ebx,9/jl, mov eax,[esi+0x24]/test eax,eax/jz (5-byte load+test pair); obj 395 vs orig 396, exactly one byte short through register timeout R73/plain size R75/int-cast m_8 store R76. The bare s->m_24 truth test is the one condition never dosed here and can fold to cmp dword ptr [esi+0x24],0 (4 bytes); comma assignment to the dead-after-create-call register temp forces the load into a register plus test reg (+1) at the same short-circuit point, after the size>=9 test as orig. Confirm: size 395->396/match with mov/test at the m_24 check; refute: stays 395 (obj already load+test, -1 elsewhere) or grows past 396. */
         goto door40d;
@@ -4866,10 +4873,11 @@ int Func00474420(register void *volatile amx, int *const params) /* B20R116: reg
     // obj -81, plain/volatile-cast explicit stores
     // merged obj -11, counted loop stayed a loop -1).
     register const unsigned int n40c = params[0]; /* B20R110: head claimant typed unsigned, guard casts dropped (orig mov eax,[ebx] / cmp eax,8 jnc 0x474434 / cmp eax,0x408 jbe 0x474458 unsigned compares, push eax both fail arms, frame sub esp,0x440 size 935; obj 959 frame 0x444 through R109 with signed int n40c + per-guard unsigned casts since R106, claimant type never varied). Confirm frame 0x440, size toward 935, one [ebx] load; refute frame stays 0x444/959. */ /* B20R106: head params[0] born into register-const claimant (orig mov ebx,[ebp+0xc] 0x47442a / mov eax,[ebx] / cmp eax,8 jnc 0x474434 / cmp eax,0x408 jbe 0x474458 / push eax on both fail arms -- one EAX value retained across both guards, frame sub esp,0x440 size 935; obj 959 frame 0x444 through switch R103, early-break R104 and sz-in-arg R105 with params[0] re-read at both guards and both helper args, head value never named -- twin 0x4747d0 R105 axis. Single immutable claimant may drop the extra spill home. Confirm: frame 0x440, size toward 935, one [ebx] load; refute: frame stays 0x444 or n40c homes) */
-    if (n40c < 8) {
-        Helper00491FA0_40c(g_sz004BE6EC_40c, n40c);
-        return 0;
-    }
+    if (!(n40c < 8)) /* B20R121: first head guard goto-if-pass, fail arm outlined (orig cmp eax,8/jnc second guard 0x47442f, fail fallthrough; positive if-return kept through split guards R117/const-first R120, obj 959 frame 0x444 vs 935/0x440). Confirm jnc second guard, frame toward 0x440; refute inert 959. */
+        goto head2_40c;
+    Helper00491FA0_40c(g_sz004BE6EC_40c, n40c);
+    return 0;
+head2_40c: ;
     if (n40c > 0x408) {
         Helper00491FA0_40c(g_sz004BE6C0_40c, n40c);
         return 0;
@@ -5416,10 +5424,11 @@ int Func004747D0_40d(void *amx, int *volatile params) /* B20R103: volatile param
         Helper40d_00491FA0(g_sz004BE6EC_40d, n40d);
         return 0;
     }
-    if (n40d > 0x408) {
-        Helper40d_00491FA0(g_sz004BE6C0_40d, n40d);
-        return 0;
-    }
+    if (!(n40d > 0x408)) /* B20R121: second head guard goto-if-pass, fail arm outlined (orig cmp eax,0x408/jbe fetch 0x474803, fail fallthrough; positive if-return kept through a-arm R119/s-arm R120, obj 828 frame 0x434 vs 827/0x430). Confirm jbe fetch, frame toward 0x430; refute inert 828. */
+        goto headok40d;
+    Helper40d_00491FA0(g_sz004BE6C0_40d, n40d);
+    return 0;
+headok40d: ;
     Helper40d_00403100(amx, params[1], &cell);
     Helper40d_004031D0(cell, &len);
     /* B20R88: single ternary name fetch. Asm: orig test eax,eax / jle 0x47487a (len<=0), alloca, test eax,eax / mov [ebp-4],eax / jz 0x47487a (alloca-null) -- both arms reach the single mov [ebp-4],0 join, copy call on fallthrough only, frame sub esp,0x430; obj 828 vs 827 frame 0x434 one spill home through plain countReg/formatLen/c R80-R84, const str R86, iReg slot alias R87. Nested if/else with two name=0 arms kept through all spill doses; ternary one-zero-arm fetch (axis used for str B20R74) untried for name and may drop the last spill home. Confirm: frame 0x430 / size 827, single zero-store join; refute: frame stays 0x434 or copy-test sequence changes. */
@@ -5910,7 +5919,7 @@ int Func00474E80_40d(void *amx, int *params) /* R83 plain outer params, inner Bo
     char *const str1v40d = frame40d.str1; /* B20R116: plain const str1v40d register dropped (orig mov esi,[ebp-0x14] 0x474f8f ESI strlen base; register+const since R106 only, obj 513 vs 507). Confirm toward 507; refute 513/inert. */ /* B20R106: register+const str1 reload claimant born at guard join (orig mov esi,[ebp-0x14] 0x474f8f / test esi,esi, ESI base of both str1 strlens, push esi 0x475025 at method call, never reseated, frame 0x28 size 507; obj 513 through continue-skip R103/grouped i-highest R104/const playerPool R105, str1 read from slot at every site in every dose). Confirm: single mov esi,[ebp-0x14], push esi, size toward 507 frame 0x28; refute: still 513/inert or str1v40d takes a home slot. */
     if (!str1v40d)
         return 0;
-    if ((*(int *)&frame40d.pool = strlen(str1v40d)) == 0)
+    if (!(*(int *)&frame40d.pool = strlen(str1v40d))) /* B20R121: negated first strlen guard, explicit ==0 dropped (orig strlen store [ebp-0x20]/jz return; ==0 kept through const-first caps R118-R119/id negated R120, obj 513 vs 507). Confirm store/jz toward 507; refute inert 513. */
         return 0;
     // B19R2: second strlen not stored (orig cmp
     // eax,0x20 directly on both; frame40d.pool-slot store
@@ -6632,10 +6641,12 @@ int Func00477ED0_40d(void *const amx, int *const params) /* R108: const-pointer 
     // B18R14: nested s/strlen tests (orig test eax,jz
     // past both strcats, strlen stored to ebp+0xc,
     // jz there; short-circuit form was same-size).
-    if (s && (cell = strlen(s))) { /* R107: flattened s/strlen guard, in-condition store kept (orig test eax/jz 0x4780c8, strlen store [ebp+0xc], jz same join; obj 584 vs 579 amx mov ahead of push ebx, nested form since B18R14 through ternary fetches/pp40d/R101-R102). Confirm: 579, push ebx at +0x9, both jz to shell-call join; refute: still 584/prefix unchanged. */
+    if (!s || !(cell = strlen(s))) /* B20R121: s guard goto-if-skip to shell call, positive if dropped (orig test eax/jz shell 0x478063, strlen store [ebp+0xc]/jz shell, strcat fallthrough; flattened positive since R107 through host goto R119/fail ==0 R120, obj 584 vs 579). Confirm both jz shell, strcat fallthrough, toward 579; refute inert 584. */ goto shell40d;
+    { /* R107: flattened s/strlen guard, in-condition store kept (orig test eax/jz 0x4780c8, strlen store [ebp+0xc], jz same join; obj 584 vs 579 amx mov ahead of push ebx, nested form since B18R14 through ternary fetches/pp40d/R101-R102). Confirm: 579, push ebx at +0x9, both jz to shell-call join; refute: still 584/prefix unchanged. */
         strcat(buf40d, " -z ");
         strcat(buf40d, s);
     }
+shell40d: ;
     Import40d_004B2214(0, g_sz004BE820_40d, g_sz004BE828_40d, buf40d, 0, 0);
     return 1;
 fail40d:
@@ -6794,7 +6805,7 @@ int Func004784B0_40d(register void *amx, int *params) /* B20R80: plain params pa
        still 302/inert or params claims callee-saved. */
     /* B20R111: const-pointer pp40d (orig mov edx,[ebp+0xc] 0x4784c9/mov ax,[edx+4]/cmp ax,0x3e8 twice, params[3] reload [ebp+0xc], frame 0xc size 303; obj 302, const-pointer untried). Confirm 303 edx head+reload; refute 302/homes. */ /* B20R96: const-pointee pp40d alias, register hint kept. Asm: orig mov edx,[ebp+0xc] 0x4784c9 / mov ax,[edx+4] / cmp ax,1000 twice with AX retained, params[2]=[edx+8] 0x478508 load-then-push, params[3] reloaded from [ebp+0xc] 0x478559 for the second fetch, params never written, frame sub esp,0xc, size 303; obj 302 one short through register pp40d R75, conn40d R78, ternary str2 R79, plain params R80, volatile temps R81-R83/R86/R89/R92/R95, Body40d84 wrapper R84, register sz40d R87, plain pool R88, sz reuse R90/R91 and inverted second-get R93 -- const-pointee never dosed here. Const load flags on the pp40d reads (id word load, volatile id2/params[2] casts unchanged, C-casts drop const legally) may un-fold one head load/push pair and restore the missing byte while params[3] still reloads via the params slot. No frame/EH change (pp40d stays EDX-transient, frame 0xc). Confirm: 303 with mov edx,[ebp+0xc] head + [ebp+0xc] reload at second fetch; refute: still 302 (const inert) or pp40d claims a callee-saved seat/grows. */
     register const unsigned short id40d = *(volatile unsigned short *)&params[1]; /* B20R116: volatile word load id40d (orig mov ax,[edx+4] 0x4784cc cmp ax,0x3e8 twice AX retained; cast-of-int-load every dose, obj 302 vs 303). Confirm 303; refute 302/inert. */ /* B20R100: register+const id40d (orig mov ax,[edx+4] 0x4784cc / cmp ax,0x3e8 0x4784d0 and 0x4784ec, AX retained, obj 302 vs 303; register alone R14, plain R49, const alone R98-R99, combo untried). Confirm size 303 AX retained; refute 302/slot. */ /* B20R98: const id40d (orig AX retained both cmp 1000, size 303, obj 302; register R14 then plain, const untried). Confirm 303; refute 302/slot. */
-    if (id40d >= 1000) { /* B20R114: split guards, const conn40d born at the index load (orig cmp ax,0x3e8 / jnc tail 0x4784d0 / movzx esi,ax / mov edi,[ecx+esi*4+0x24de4] / test edi,edi / jz tail -- conn write-once in EDI, dead after test, frame 0xc size 303; obj 302, combined guard R102 inert and forces non-const assigned-in-condition conn, const conn never dosed). Confirm: 303, jnc + mov edi load + test/jz to one tail, AX retained for second cmp, frame 0xc; refute: still 302/inert or conn40d homes/grows. */
+    if (!(id40d < 1000)) { /* B20R121: negated-less first id guard, matching second-get R120 (orig cmp ax,0x3e8/jnc tail 0x4784d0; >= kept through split guards R114/volatile id R116/second negated R120, obj 302 vs 303). Confirm cmp/jnc tail, size 303; refute inert 302. */ /* B20R114: split guards, const conn40d born at the index load (orig cmp ax,0x3e8 / jnc tail 0x4784d0 / movzx esi,ax / mov edi,[ecx+esi*4+0x24de4] / test edi,edi / jz tail -- conn write-once in EDI, dead after test, frame 0xc size 303; obj 302, combined guard R102 inert and forces non-const assigned-in-condition conn, const conn never dosed). Confirm: 303, jnc + mov edi load + test/jz to one tail, AX retained for second cmp, frame 0xc; refute: still 302/inert or conn40d homes/grows. */
         return 0;
     }
     /* B20R78: first pool load through a born-at-test
@@ -7588,7 +7599,7 @@ int Func004793F0_40d(void *amx, register int *params)
            should lay out jz flag-store / jnz tail with no
            goto scaffolding. Confirm: 383, jz+jz flag-store
            layout, frame 0x18; refute: still 382/inert. */
-        if (!str3 || !(len = strlen(str3)))
+        if (str3 == 0 || (len = strlen(str3)) == 0) /* B20R121: flag tests explicit ==0, negated forms dropped (orig test esi/jz flag-store 0x479525, strlen store [ebp-0x10]/jz flag-store; negated short-circuit since R117 through const-first fetches R118-R120, obj 382 vs 383 frame 0x18). Confirm both jz flag-store, size 383; refute inert 382. */
             frame40d.flagb = 1;
         /* B20R32: p1 through a register temp at the
            tail call.  Asm evidence: orig loads

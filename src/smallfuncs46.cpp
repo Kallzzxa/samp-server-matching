@@ -3241,7 +3241,26 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
             return 1;
         if (Helper0049E320_46(ipCopy))
             return 1;
-        g_004FC43C_46->Method00490770(sock, dataCopy, &g_0051C190_46,
+        /* B20R121: 'r'-case sock preload claimant (orig
+           1957; sockCopy only tried function-scope in the
+           refuted R30/R31 register-copy combo, temp-
+           expression axis STOP R120). Orig 0x49ea19 loads
+           sock from its slot into edx BEFORE the console
+           this load and arg pushes (mov edx,[esp+0x48] /
+           mov ecx,console / push 0x10 / push addr / push
+           ebx / push edx / call), while passing the
+           parameter directly lets VC sink the slot load
+           to the final push. A plain case-local copy
+           bound here, after the throttle call, is the
+           claimant for that edx preload; it dies at the
+           call, so no callee-saved home or frame slot
+           should move. Confirm: mov edx,sock-slot ahead
+           of mov ecx,console with push edx last, size
+           toward 1957; refute: inert (load sunk to push)
+           or sockR takes a slot/home. Same value/order,
+           not mangled. */
+        int sockR = sock;
+        g_004FC43C_46->Method00490770(sockR, dataCopy, &g_0051C190_46,
                                       16);
         return 1;
 

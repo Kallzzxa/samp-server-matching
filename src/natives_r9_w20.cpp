@@ -688,7 +688,7 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
            allocation seats first-declared cell in the
            upper slot and ang below it, as orig.
            Semantics identical. */
-        int * volatile cell; /* R86: plain volatile cell
+        int * volatile cell[1]; /* B20R121: volatile cell as array-of-1 decl (obj 241 vs orig 237, +4 extra reload, guard exact thru R120 xasw; cell tried as plain local, pack-frame member, reference alias, volatile scalar R78/R86, never array form). Orig lea ecx,[esp+8] for the out arg and per-arm reloads mov edx/eax,[esp+8]; the cell claimant is the one axis that swung size (233/241, R74-R77), and an array claimant seats/indexes the slot differently from a scalar while emitting the same lea and [esp+8] reloads. Confirm: 237, lea/reloads unchanged, extra reload gone; refute: inert 241 or reshuffle. Same slot, values, order. */ /* R86: plain volatile cell
            local, frame struct dropped (R75 plain
            cell+angle overshot 233 -- plain cell cached
            in a register across the zero checks, dropping
@@ -772,7 +772,7 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
            and for frame slots orig does not have;
            direct args leave p/amx/&cell as the only
            call-setup values. Same values/order. */
-        Helper00403100(amx, params[2], (int *)&cell);
+        Helper00403100(amx, params[2], (int *)cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps
@@ -1180,7 +1180,7 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
                     ang = ang - g_004BB338;
                 }
             }
-            register int *const out = cell; /* B20R108: const write-once out, angle arm (obj 241 vs orig 237 +4 extra reload; register ang R107, non-compound adjust R106, alias drop R105 inert; const only ever on pool R100, never on out/bits). Orig angle store mov eax,[esp+8] cell reload / mov ecx,[esp+4] bits / mov [eax],ecx 0x473372, no reseat. Const+register makes out a distinct write-once claimant vs enum bits, may pin eax/ecx seating and drop reload. Same value/order/semantics, no frame/EH change. Confirm 237 eax cell/ecx bits; refute inert 241/reshuffle. */
+            register int *const out = cell[0]; /* B20R108: const write-once out, angle arm (obj 241 vs orig 237 +4 extra reload; register ang R107, non-compound adjust R106, alias drop R105 inert; const only ever on pool R100, never on out/bits). Orig angle store mov eax,[esp+8] cell reload / mov ecx,[esp+4] bits / mov [eax],ecx 0x473372, no reseat. Const+register makes out a distinct write-once claimant vs enum bits, may pin eax/ecx seating and drop reload. Same value/order/semantics, no frame/EH change. Confirm 237 eax cell/ecx bits; refute inert 241/reshuffle. */
             enum EBits004732A0 { EBits004732A0_ }; register EBits004732A0 bits = (EBits004732A0)*(int *)&ang; /* B20R90: bits local enum type (still mismatched thru R89 branch-local ang; register int bits angle arm R82/R83, register out zero arm R87, volatile cell R78/R86, decl-order swaps R85/R88 all inert, bits type class never varied). Orig angle-arm store: mov eax,[esp+8] cell reload first, mov ecx,[esp+4] ang bits second, mov [eax],ecx, no copy between. Int bits can coalesce with the out pointer and int store chain, rotating the eax/ecx seating; an enum bits is a distinct allocator claimant that may seat ecx while out keeps eax as orig. Store promotes bits back to int identically, bit pattern and order unchanged. Confirm: 237 with eax cell / ecx bits store. Refute: unchanged mismatch. */
             *out = bits;
             return 1;
@@ -1201,7 +1201,7 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
                arm. Named out after bits mirrors that
                three-move claimant sequence. Semantics
                identical. */
-            register int *const out = cell; /* B20R111: const write-once out, zero arm, completing R108 const out angle arm (obj 241 vs orig 237, +4 extra reload; const pool R100/bits zero R109/p R110, out constness never varied in this arm, out never reassigned). Orig zero arm mov ecx,[esi+0x92] 0x473314 / mov edx,[esp+8] cell 0x47331a / mov [edx],ecx 0x47331e, cell pointer materialised in EDX between bits load and store. Write-once const makes out a distinct claimant against bits/veh, may drop the extra reload. Confirm 237, ecx bits / edx cell store; refute inert 241 or reshuffle. Semantics identical. */
+            register int *const out = cell[0]; /* B20R111: const write-once out, zero arm, completing R108 const out angle arm (obj 241 vs orig 237, +4 extra reload; const pool R100/bits zero R109/p R110, out constness never varied in this arm, out never reassigned). Orig zero arm mov ecx,[esi+0x92] 0x473314 / mov edx,[esp+8] cell 0x47331a / mov [edx],ecx 0x47331e, cell pointer materialised in EDX between bits load and store. Write-once const makes out a distinct claimant against bits/veh, may drop the extra reload. Confirm 237, ecx bits / edx cell store; refute inert 241 or reshuffle. Semantics identical. */
             *out = bits;
             return 1;
         }

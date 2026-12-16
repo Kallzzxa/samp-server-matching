@@ -1834,6 +1834,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
     // store copy and the inc-eax id addressing; per-
     // branch final stores mirror orig's duplicated
     // epilogues (pop edi/esi, mov [ebp],bx, pop ebp/ebx).
+    const int eight = 8; /* B20R121: eight shared across both arms, born before if(out) (else-only eight R102, out literal 8 every dose; obj 213 hoists xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, xor edx only inside out branch, else mov edx,8). One const claimant spanning the split reseeds the edx union (off zero out, eight else) behind the shared-zero hoist. Confirm +0x6 85 c0, size 213, out cmp imm8, else mov edx,8; refute xor edx persists or size moves. */
     if (out) {
         // B19R12: index zeroed first, vfound seeded from
         // it (orig xor ebx/edi, cmp di,m_8, mov slot,ebx;
@@ -2043,7 +2044,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                    seating and the else branch untouched,
                    targeting the missing byte. */
                 if (entry->m_0) {
-                    if (entry->m_cb0 == 8) {
+                    if (entry->m_cb0 == eight) { /* B20R121: shared eight, see birth above. */
                         /* B20R17: explicit ushort cast on the
                            volatile found in the bound test
                            (obj 212 vs orig 213; nested tests
@@ -2100,7 +2101,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
            can fold its pre-test one byte shorter.  Same
            iteration count and entry walk; targets +1. */
         /* B20R102: named const eight born in else branch only (orig else mov edx,8 hoisted before loop, cmp [eax+0xcb0],edx, while out branch cmp imm 8; literal 8 in both branches in every prior dose, obj 213 hoists xor edx,edx/cmp eax,edx at guard). A write-once eight claimant disjoint from out-branch edx=off gives edx a second, else-local live range, changing claimant graph behind shared-zero hoist so guard may test eax,eax and xor edx stay in out branch. Confirm +0x6 85 c0, size 213, else mov edx,8; refute xor edx persists. */
-        const int eight = 8;
+        /* B20R121: eight moved above if(out), shared both arms. */
         if (i > 0) {
             do {
                 /* B20R15: nested-positive tests in the
@@ -2817,9 +2818,9 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4, /* B20R116:
         // instead of push-from-memory for both fields,
         // restoring the 2 bytes without giving up the
         // ctor-temp id build).
-        volatile int m_0;
+        int m_0; /* B20R121: plain CArg fields (volatile fields since B19R5, typed CArg R104 kept volatile members; obj 175 push ebp at +0x7 vs orig 174 push esi, edx=[a2]/eax=[a2+0xc] interleaved with edi tail pushes, seats ebx/esi/edi only, through split birth R119 + plain f3/f0 R120). Volatile field claimants span the tail-push sequence like the volatile home-slot reads removed R90-R112; plain fields keep f0/f3 comma-birth loads in edx/eax. Confirm push esi +0x7, size 174, load interleave kept; refute 175/push ebp persists, loads hoist, or push-from-memory shrinks below 174. */
         char _pad[8];
-        volatile int m_c;
+        int m_c;
     };
     // B19R1: id declared once before the branch, fields
     // assigned per branch, combined with the volatile

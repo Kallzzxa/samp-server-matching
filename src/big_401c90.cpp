@@ -801,7 +801,6 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
     // toward 5176; LCTRL sites kept.
     AMX_HEADER *hdr;
     register cell operand; /* B20R94 coordinator fill-in (worker 429): register operand (amx/data seat swap +0x4 persists through R85-R93 K&R/alias/decl-order/codesize-type doses; operand plain slot local in every dose, &operand never taken). Orig operand slot [esp+0x2c]-class beside code/data slots, pri=EBX/cip=EBP seated; hinting this slot claimant is a fresh allocator-priority input that may rotate amx/data to orig EDI/ESI or reseat operand/code/data slots, size-neutral if ignored. Confirm entry push edi/amx=EDI/data=ESI; refute swap persists or frame/cascade, revert. */
-    enum OPCODE opcode; /* B20R120: see dispatch head */
     /* B20R50: drop the register hint on data (obj 5160 vs orig 5176, -16;
        R49 register amx inert, R48/R47 volatile hdr reloads inert -- first
        diff still the amx/data callee-saved swap at +0x4: orig push edi /
@@ -904,6 +903,21 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
      * coordinator lever) or cip loses EBP (cascade,
      * revert). Semantics identical: &cip never taken. */
     cell *cip, pri; /* B20R95: grouped comma declarator cip+pri (declaration-statement form; grouped data+code R91, K&R order R90, alias R86-R89, register operand R94, register/plain toggles left +0x4 amx/data seat swap orig push edi/amx=EDI data=ESI claimed 0x401cd4, obj amx=ESI data=EDI). cip slotless EBP and pri lowest slot EBX &pri taken were two statements; grouping upstream amx.c comma style changes C front-end claimant list last two locals before amx alias, order/types/qualifiers/slots untouched, may rotate amx/data EDI/ESI size-neutral. Confirm entry push edi amx=EDI data=ESI size unchanged; refute swap persists inert or pri/cip flip cascade revert) */
+    enum OPCODE opcode; /* B20R121: opcode decl relocated to stock
+       position (obj 5192 vs orig 5176, +16; R120 enum opcode claimant
+       inert seated between operand and data/code, seat swap amx=ESI/
+       data=EDI vs orig amx=EDI/data=ESI at +0x4 persists). Stock
+       amx.c declares opcode last among the interpreter locals, after
+       codesize/operand, not mid-list; this file's reverse-slot order
+       had it mid-claimant-list. Moving it to last local (after
+       cip/pri, amx alias still final) is the one untested decl-order
+       input for this claimant and may rotate amx/data to orig
+       EDI/ESI, size-neutral (opcode slotless EAX transient at
+       dispatch 0x401e16, address never taken, slotted locals keep
+       frame slots). Confirm: entry push edi, amx=EDI, data=ESI,
+       size toward 5176; refute: swap persists inert at 5192, or
+       pri/cip seats flip / opcode takes a slot and cascades, then
+       revert. Semantics identical. */
     AMX *amx = amx_; /* B20R89: plain amx alias declared last, register dropped, coordinator fill-in (orig 5176, amx EDI and data ESI seat swap persists through R88 register alias moved last; plain alias in last position untried, register claim may still outrank data for ESI. Plain alias should let data claim ESI first and amx fall to EDI, size-neutral. Confirm: amx EDI, data ESI; refute: swap persists or frame grows) */ /* B20R88: alias declaration moved first->last (R86 first on reverse-declaration claimant theory, R87 parameter-home checks, K&R R85, split zero stores R84 all left +0x4 amx/data seat swap: orig amx=EDI 0x401c95, data=ESI 0x401cd5; obj amx=ESI data=EDI). If C allocator colours register claimants in declaration order, first-declared amx claimed ESI ahead of mid-list data; declaring alias last lets data claim ESI first, amx falls to EDI, size-neutral. Alias slotless, slotted locals keep frame slots, copy precedes all statements. Risk inert or displaces pri/cip cascade. */
 
     /* B20R87: entry checks via parameter home amx_ (first-statement/struct-member-home axis; const/K&R/const-retval/split-zero-store/register/decl-order/alias doses all left the +0x4 seat swap: orig 0x401c94 push edi, amx=EDI, callback [edi+8] 0x401c99, flags [edi+0x28] 0x401cad, data=ESI claimed at 0x401cd4 push esi; obj amx=ESI, data=EDI). R86 re-homed amx in a register local but every field access still uses the alias, so its claimant spans the early-exit region; reading callback/flags through amx_ delays the alias's first use to hdr=amx->base (orig 0x401ccf mov eax,[edi]), just before data's claim, which may let data outrank it for ESI and rotate the pair to orig EDI/ESI, size-neutral. Semantics identical: amx == amx_, unwritten. Risk: coalesces inert or amx_ claims its own seat (cascade, revert). */

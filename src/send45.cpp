@@ -1517,7 +1517,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                harmful and not repeated. j = 0 restored to
                the R53 placement inside the plugin block
                below, keeping the R53 count > j guard. */
-            m_318[i] = m_318[i] + packet->m_30; /* R84: explicit 64-bit add-assign form at the m_318 site (statement form never varied; only j=0 placement around it R47/R54/R55, register/volatile/loop-form R79-R83). Orig 0x45ea79-0x45ea92: eax=packet->m_30, edx/ecx=m_318[i] lo/hi via [ebx-0x20]/[ebx-0x1c], add edx,eax, mov edi,0 sunk before adc ecx,edi, hi stored before lo, then cmp [plugins+4],edi guard. The += form lets VC7.1 evaluate the induction-pointer address once and use adc ecx,0 + xor edi,edi (-2 vs mov edi,0/adc reg); spelling the load-add-store explicitly forces the m_318[i] address/load sequence to materialise as orig and may sink j's zero into the adc. Same value. */
+            m_318[i] = m_318[i] + packet->m_30 + (j = 0); /* B20R121: j zeroed as an addend inside the m_318 64-bit add, plugin-block j = 0 removed (obj ~1593 vs orig 1595; separate-statement j = 0 before this add R47/R54 shrank 1593 to 1582, zero folded away at guard/division, and j = 0 after it leaves adc ecx,0 + xor edi,edi, -2 vs orig). Orig 0x45ea79-0x45ea98: eax=packet->m_30, edx/ecx=m_318[i] lo/hi, add edx,eax, mov edi,0 sunk inside the add, adc ecx,edi, hi store, cmp [plugins+4],edi guard, push edi as __alldiv hi word -- j's zero materialisation point is between the lo add and the hi adc, the shape of an assignment whose value feeds the 64-bit sum (zero-extended hi addend in edi), not a neighbouring statement VC can fold or hoist. Assignment-in-expression was never tried in Send (all prior j axes were statement placement R47/R48/R54/R55, register hint, guard spelling). j is 0 for the guard/loop exactly as before and the added value is 0, so semantics unchanged. Confirm: obj 1595 with mov edi,0/adc ecx,edi at 0x45ea84 shape; refute: inert 1593 (addend folded, xor after), shrink, or overshoot from an extra lo add. */
             // B19R9: no plugin Size() guard (upstream);
             // orig mov edi,0 inside the m_318 adc
             // (j zero hoisted), obj adc ecx,0 + double
@@ -1566,7 +1566,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                    and makes j the live bound operand
                    orig compares against. j is 0 here,
                    semantics identical. */
-                j = 0; /* B20R55: restored R53 placement, see above */
+                /* B20R121: j = 0 moved into the m_318 add above */
                 /* B20R53: priority plugin guard spelled
                    count > j (obj 1593 vs orig 1595; R52
                    reliable default-store inert, R46

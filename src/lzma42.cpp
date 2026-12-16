@@ -162,9 +162,9 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
                pool birth order is not the extra seat). */
         enum EPool0048AAD0 { EPool0048AAD0_ }; EPool0048AAD0 poolSize = (EPool0048AAD0)a3; /* B20R97: enum-typed poolSize (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; enum size R96, direct hashSizeSum R95, register/const/volatile dict/a4/alloc/p tried, poolSize type class never varied). Orig poolSize is ecx caller-saved: mov ecx,[esp+0x10] a3 0x48ab13, add ecx,ebp 0x48ab26, add ecx,edx 0x48ab2f, shr ecx,1 0x48ab34, lea ecx,[ecx+eax+0x80000] 0x48ab3d, dies as call arg while edi=dict, ebp=a4, esi=p, ebx=alloc own callee-saved seats. Plain poolSize is an equal mutable claimant from its birth and may claim the fifth seat behind the extra push/pop; enum class distinct from dictSize/a4/size cannot coalesce with them. Explicit reassigns below promote identically, no frame/EH change. Confirm: 374 push edi first, ecx pool chain; refute: 376 push ebp inert. */
         const unsigned int m40 = dictSize + a3 + 1; /* B20R114: const m40 temp born before pool+=a4 (orig lea edx before pool add, 376 vs374 thru R113). Confirm 374 lea first; refute inert376. */
-        poolSize = (EPool0048AAD0)(poolSize + a4);
+        (unsigned int &)poolSize += a4; /* B20R121: compound-assign pool adds (orig add ebp,ecx 0x48ab26 / add edx,ecx 0x48ab2f mutate ecx pool home in place; plain enum reassigns since R97, shr compound R117. Confirm ecx pool chain, size toward orig 374 push edi first; refute inert 376) */
         EU424(p, 0x40) = m40;
-        poolSize = (EPool0048AAD0)(poolSize + a5); /* B20R97 enum reassign */
+        (unsigned int &)poolSize += a5; /* B20R121 compound pool add, see above */
         const unsigned int m44 = a5 + a4; /* B20R118: const m44 temp born before pool shr, twin m40 R114 form (orig lea ebx,[edx+ebp] 0x48ab31 before shr ecx,1 0x48ab34, m_44 store 0x48ab36 after; direct store expr after shr since R117 lets scheduler compute a5+a4 at the store, ebx seat claim order vs alloc load differs. Confirm lea before shr, size toward 374 push edi first; refute inert 376) */
         (unsigned int &)poolSize >>= 1; /* B20R117: pool shr sequenced before m44 store (orig shr ecx,1 0x48ab34 then m44 store 0x48ab36, alloc load, lea ecx pool 0x48ab3d; fused shr in final lea expr since R97 lets scheduler sink shr after store. Confirm shr before m44 store, size toward 374; refute inert 376) */
         EU424(p, 0x44) = m44; /* B20R118 m44 temp store, see above */
@@ -809,7 +809,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                    load/store per increment, R80 +5). */
                 unsigned int *dist = distances;
                 *dist++ = len;
-                delta = (EDelta0048AEB0)(delta - 1); /* B20R101: delta decremented in place between dist stores (orig dec edx at 0x48af92 between [edi]=len 0x48af8d and [edi]=edx 0x48af93, delta then dead until tail recompute 0x48b00a; delta-1 expression before kept delta claimant live across stores. Confirm dec edx between stores, size toward orig 373; refute lea/sub temp or inert) */
+                (unsigned int &)delta -= 1; /* B20R121: compound-assign delta dec (orig dec edx in place 0x48af92; placement R101 kept, plain enum reassign until now. Confirm dec edx between dist stores, size toward orig 373 frame 0x10; refute inert) */ /* B20R101: delta decremented in place between dist stores (orig dec edx at 0x48af92 between [edi]=len 0x48af8d and [edi]=edx 0x48af93, delta then dead until tail recompute 0x48b00a; delta-1 expression before kept delta claimant live across stores. Confirm dec edx between stores, size toward orig 373; refute lea/sub temp or inert) */
                 *dist++ = delta;
                 /* R79: matchMinLen assigned before the
                    lenLimit check (orig cmp len,lenLimit
@@ -1413,7 +1413,7 @@ __declspec(noinline) void Func0048B030(
             *(volatile unsigned int *)&len0 = len;
         }
         /* B20R32: tail delta recompute (0x48b12e). */
-        delta = (EDelta0048B030)(pos - matchPosReg); /* B20R100 enum assign */
+        (unsigned int &)delta = pos; (unsigned int &)delta -= matchPosReg; /* B20R121: two-step tail delta recompute (orig mov eax,[pos slot] 0x48b12e / sub ebp,eax 0x48b136 mutates eax delta home; fused pos-matchPosReg reassign since R100. Confirm mov/sub tail chain, size toward orig 301 frame 0xc; refute inert 304) */
     } while (cutValue != 0); /* B20R117 tail test, see head */
     }
     /* B20R119: chained zero exit, upstream SkipMatchesSpec
@@ -1620,7 +1620,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
         // the delta load and hash store; plain hash2
         // stayed in a register, -2 bytes).
         // B18R12: no hash2Value spill, hashValue spill kept.
-        hashValue = (EHash0048B210)(c2shift ^ hashValue); /* B20R105 enum assign */ /* B20R103: c2shift-fold xor operands swapped c2shift-first (orig xor edx,ecx at 0x48b254 destination is edx=c2shift seat, ecx=hashValue preserved from xor ecx,edi 0x48b24a/mov edi,ecx hash2 copy, then and edx,ebx mask 0x48b259 and mov ebp,edx spill seat 0x48b25e; hashValue ^= c2shift form before seats hashValue as xor destination claimant, R90 dosed c2shift temp, R93 its birth order, R102 only the first c1^crc xor swap, this second fold order never varied. Confirm xor into c2shift reg then and/mov ebp from it, size toward orig 396 frame 0x8; refute inert or hashValue home rotates) */
+        c2shift ^= (unsigned int)hashValue; hashValue = (EHash0048B210)c2shift; /* B20R121: c2shift compound xor fold (orig xor edx,ecx 0x48b254 destination edx=c2shift seat, then and edx,ebx; c2shift-first plain reassign R103 kept operand order but births hashValue claimant. Confirm xor into c2shift seat, size toward orig 396 frame 0x8; refute inert) */ /* B20R105 enum assign */ /* B20R103: c2shift-fold xor operands swapped c2shift-first (orig xor edx,ecx at 0x48b254 destination is edx=c2shift seat, ecx=hashValue preserved from xor ecx,edi 0x48b24a/mov edi,ecx hash2 copy, then and edx,ebx mask 0x48b259 and mov ebp,edx spill seat 0x48b25e; hashValue ^= c2shift form before seats hashValue as xor destination claimant, R90 dosed c2shift temp, R93 its birth order, R102 only the first c1^crc xor swap, this second fold order never varied. Confirm xor into c2shift reg then and/mov ebp from it, size toward orig 396 frame 0x8; refute inert or hashValue home rotates) */
         hash = p->m_24; /* R81: mov ecx,[esi+0x24] at 0x48b256, between xor edx,ecx and and edx,ebx */
         (unsigned int &)hashValue &= mask; /* B20R118: compound-assign hash mask, twin b3a0 R116/b560 R117 form (orig and edx,ebx 0x48b259 mutates edx hash home in place; plain enum reassign since R105, compound axis never on this and here. Confirm and in place, size toward 396 frame 0x8; refute inert) */
         /* B20R51: hashValue volatile spill store (obj378 vs orig396; asm ebp=hashValue mov [esp+0x14],ebp 0x48b260 before matchPos load, reload mov edi,[esp+0x14] 0x48b273 for hash store, negDelta reuses same slot 0x48b2aa -- plain hashValue + negDelta alias R46 keeps value register-only, slot store/reload pair missing; spill doses on pre-alias shapes inert, untried with alias+field tail+both-register R50 inert). */
@@ -2094,7 +2094,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
        spill-before-xor here lets VC finalise ebp
        early. R84 split mask to spill, R87 pos birth,
        xor/spill order only dosed on twin R86). */
-    hashValue = (EHash0048B3A0)(hashValue ^ c2shift); /* B20R118 c2shift fold, see above */
+    (unsigned int &)hashValue ^= c2shift; /* B20R121: compound-assign c2shift xor fold (orig xor edx,eax 0x48b3ea mutates eax hash home in place; plain enum reassign, mask compound R116. Confirm xor eax,edx chain, size toward orig 446; refute inert 444) */
     *(volatile unsigned int *)&hash2Value = (hash2Value = (EHash20048B3A0)(hash2Value & 0x3ff)); /* B20R105 enum mask */
     /* B20R42: explicit mask/crc3 temps in asm birth
        order (obj 444 vs orig 446, R41 lenLimitReg
@@ -2491,7 +2491,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
     {
         register unsigned int *const hash = p->m_24; /* B20R115: register hash, twin 0x48b3a0 R89/R114 form (orig hash=eax: mov eax,[esi+0x24] 0x48b5be, delta subs [eax+ebp*4] 0x48b5c7 / [eax+ebx*4+0x1000] 0x48b5d2 / [eax+ecx*4+0x41000] 0x48b5dd, hash stores through 0x48b5fe, eax dead after; const-pointer hash R89 kept, register hint never on hash here, only p/pos/dist/result. Confirm eax hash base chain, size toward orig 425 frame 0x10; refute inert) */ /* B20R89: const-pointer hash local (plain hash prior, R88 volatile cur read, R87 register dist; orig hash base invariant across delta loads/stores; write-once claimant may reseat hash base and restore reload order toward orig 425. Confirm size toward 425; refute inert) */
         delta2 = (EDelta20048B560)(pos - hash[hash2Value]); /* B20R99 enum assign */
-        hash3Value = (EHash30048B560)(hash3Value & 0xffff); /* B20R104 enum mask */ /* B20R95: and ebx,0xffff at 0x48b5ca, between delta2/delta3 subs */
+        (unsigned int &)hash3Value &= 0xffff; /* B20R121: compound-assign hash3 mask (orig and ebx,0xffff 0x48b5ca mutates ebx hash3 home in place; plain enum reassign since R104, hash mask compound R117. Confirm and ebx chain, size toward orig 425 frame 0x10; refute inert) */ /* B20R95: and ebx,0xffff at 0x48b5ca, between delta2/delta3 subs */
         delta3 = (EDelta30048B560)(pos - hash[0x400 + hash3Value]); /* B20R100 enum assign */
         *(volatile unsigned int *)&delta3 = delta3; /* R80 delta3 spill */
         matchPos = hash[0x10400 + hashValue];

@@ -1465,7 +1465,26 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
        eax/ecx). Short-lived register claimant born
        first, before node/dest2/remaining. */
     /* B20R53: plain cachedLo, register hint dropped (orig mov ecx,[edx+0x18] short-lived cmp ecx,ebp operand, eax=dest next; CI +0x6 obj 42 vs orig 4a = register claimant seats cachedLo in eax, dest in ecx). Plain local in current plain-dest2/volatile-dest-read combo asks ecx for the cmp temp and eax for dest. */
-    const int cachedLo = *(volatile int *)&p->m_18; /* B20R95: const write-once cachedLo (obj 233 vs orig 228 through R93; register cachedLo B20R47 seated it in eax, plain B20R53 restored, volatile read kept, but const never dosed on this local). Orig mov ecx,[edx+0x18] / mov eax,dest / cmp ecx,ebp: cachedLo is a single-assignment short-lived cmp operand in ecx while dest takes eax. Const claimant flag may pin that ecx seat/entry order without a register hint. Same volatile read, value and compares. Confirm: size toward 228, ecx=cachedLo/eax=dest; refute: inert or seats swap again. */
+    /* B20R121: volatile cachedLo read dropped, plain
+       int-view load (obj 233 vs orig 228 thru R120 dest2
+       alias elimination; volatile read added B20R35 when
+       p was a plain param with a pp alias and dest plain,
+       to stop the dest load hoisting over it. Since then
+       dest register R112, p register R113 + const R116,
+       pp eliminated R118, volatile dest pin dropped R119,
+       dest2 alias eliminated R120 -- sole register-const
+       p claimant now orders the entry loads, and this is
+       the last pin left. Orig is a plain load: mov
+       edx,[esp+8] p / mov ecx,[edx+0x18] cachedLo / mov
+       eax,[esp+0xc] dest, cmp ecx,ebp between staggered
+       pushes. Dropping the pin lets VC7.1 schedule that
+       entry freely and shed pinned-load traffic toward
+       228. Confirm: size toward 228, edx=p/ecx=cachedLo/
+       eax=dest entry kept; refute: inert 233 or dest load
+       hoists ahead of cachedLo (seats swap), then restore
+       the volatile read. Same value/compares/semantics,
+       mangling untouched. */
+    const int cachedLo = *(int *)&p->m_18; /* B20R95: const write-once cachedLo (obj 233 vs orig 228 through R93; register cachedLo B20R47 seated it in eax, plain B20R53 restored, volatile read kept, but const never dosed on this local). Orig mov ecx,[edx+0x18] / mov eax,dest / cmp ecx,ebp: cachedLo is a single-assignment short-lived cmp operand in ecx while dest takes eax. Const claimant flag may pin that ecx seat/entry order without a register hint. Same volatile read, value and compares. Confirm: size toward 228, ecx=cachedLo/eax=dest; refute: inert or seats swap again. */
     /* B20R37: plain remaining, register hint dropped.
        Orig prologue: mov ecx,[edx+0x18] cachedLo,
        mov eax,[esp+0xc] dest, push ebx/ebp,

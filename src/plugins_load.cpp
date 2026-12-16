@@ -45,10 +45,32 @@
    bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360.
    Refute: seats unchanged, or push [esi] direct
    shrinks size. Same calls/names/order/stores. */
-static __forceinline FARPROC ResolveAmxLoad0046A5D0(
-    HMODULE hModule)
+/* B20R121: one shared generic forceinline helper
+   for both Amx resolutions, name passed as a
+   parameter (exact 360; Amx reload seats orig
+   edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru
+   R118 single per-name helper, R119 both per-name
+   pointer-param helpers, R120 both per-name
+   HMODULE-by-value helpers, all inert). Every
+   helper so far hardcoded its name string inside
+   its own body, so each site had a distinct
+   inliner frame whose only parameter copy was the
+   hModule reload. A single shared helper makes
+   both sites inline the same body and adds a
+   second parameter copy, the name pointer, born
+   alongside the hModule reload before the
+   push-name/push-reg/call edi sequence; that
+   extra claimant identity at exactly the two Amx
+   sites (upstream direct resolutions untouched)
+   may reseat the reload pair edx then eax as
+   orig. Same calls/names/order/stores. Confirm:
+   4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear,
+   size stays 360. Refute: seats unchanged, name
+   copy materialises or size moves. */
+static __forceinline FARPROC ResolveAmx0046A5D0(
+    HMODULE hModule, const char *szName)
 {
-    return GetProcAddress(hModule, "AmxLoad");
+    return GetProcAddress(hModule, szName);
 }
 
 /* B20R119: AmxUnload resolution through its own
@@ -67,12 +89,6 @@ static __forceinline FARPROC ResolveAmxLoad0046A5D0(
    Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2
    clear, size stays 360. Refute: seats unchanged,
    helper not inlined or size moves. */
-static __forceinline FARPROC ResolveAmxUnload0046A5D0(
-    HMODULE hModule)
-{
-    return GetProcAddress(hModule, "AmxUnload");
-}
-
 // 0x0046a5d0
 // Orig: no zero register, imm NULL stores
 // (mov [esi+0x18],0 etc.), test compares, pushes
@@ -828,9 +844,9 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             /* B20R110: Amx stores via function-pointer array index [6]/[7] instead of member access (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R109 Load-fail goto/R105 alias-drop/R96 plain member stores; destination index form never tried, hModule-alias/cast/volatile-store axes were source-side). Orig stores mov [esi+0x18],eax / mov [esi+0x1c],eax; index addressing gives the store DAG a scaled-offset node distinct from member-offset, reseating preceding hModule reloads edx then eax. Same calls/order/values. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360; refute: seats unchanged or size moves. */
             /* B20R112: Amx hModule source via index form [0] instead of member hModule (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx through R111 index-form destination stores upstream and R72-R110 capture/temp/alias/cast/goto axes; source load always member form). Scaled-index addressing gives each reload load a distinct DAG node from member-offset, reseating reloads edx then eax as orig, stores mov [esi+0x18/0x1c],eax unchanged. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360; refute: seats unchanged or size moves. Same calls/order/values. */
             ((AmxLoad_t *)pPluginData)[6] =
-                (AmxLoad_t)ResolveAmxLoad0046A5D0(((HMODULE *)pPluginData)[0]);
+                (AmxLoad_t)ResolveAmx0046A5D0(((HMODULE *)pPluginData)[0], "AmxLoad");
             ((AmxLoad_t *)pPluginData)[7] =
-                (AmxUnload_t)ResolveAmxUnload0046A5D0(((HMODULE *)pPluginData)[0]);
+                (AmxUnload_t)ResolveAmx0046A5D0(((HMODULE *)pPluginData)[0], "AmxUnload");
         }
         goto amx_done;
     amx_null:
