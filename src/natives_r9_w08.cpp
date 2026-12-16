@@ -348,7 +348,6 @@ static __forceinline float CtofW8(int &c)
 // the tree that scheduling implies (equivalently an
 // inlined squared-distance method compared against
 // range*range).
-#pragma optimize("g", on) /* R134: global-optimizations/register-allocation scoped to Func004714C0 only, no optimize pragma ever on this unit (obj 138 vs orig 144, slot folded to memory compare thru R132; register/const/enum/union/volatile/switch/goto/idx claimant axes all inert). Orig pool=eax, p=edx, id=ecx live across push esi/mov esi,[eax+ecx*4+0x24de4]/test esi,esi/pop esi/je 0x4714de-e9: the dying slot value gets callee-saved esi under a global allocation pass, while the local fold cmp mem,0 wins without it. Confirm: push/pop esi slot temp, 138 toward 144; refute: inert 138 or reshuffle, then drop pragma. Semantics/mangling unchanged, restored below. */
 int Func004714C0(void *amx, int *params)
 {
     // B20R10F: reference-cell CtofW8 arguments (see
@@ -489,7 +488,6 @@ int Func004714C0(void *amx, int *params)
 fail004714C0: /* B20R103: shared fail tail, see pool guard */
     return 0;
 }
-#pragma optimize("g", off) /* R134: restore, following units unaffected */
 
 // 0x00471550 GetPlayerDistanceFromPoint(playerid,
 // Float:x, Float:y, Float:z) -- float bits returned.
@@ -502,7 +500,6 @@ fail004714C0: /* B20R103: shared fail tail, see pool guard */
 // dead params slot, y/x reload pushes, call,
 // fstp result to the params slot; fail tail loads
 // [esp].
-#pragma optimize("a", on) /* R134: assume-no-aliasing scoped to Func00471550 only, no optimize pragma ever on this unit (obj 116 vs orig 121, slot folded to memory compare thru R132; register/const/enum/union/volatile/switch/goto/idx/coord-order axes all inert). Orig pool=eax, p=edx, id=ecx live across push esi/mov esi,[eax+ecx*4+0x24de4]/test esi,esi/pop esi/je 0x471578-83, then coord dword copies interleave freely (y store sunk after z load 0x47159a-9d): pool slot/player arrays, params cells and x/y/z homes are distinct objects, and the no-alias model is what lets the scheduler keep eax/edx/ecx seated and materialise the dying slot value in esi instead of folding cmp mem,0. Confirm: push/pop esi slot temp, 116 toward 121; refute: inert 116 or reshuffle, then drop pragma. Semantics/mangling unchanged, restored below. */
 int Func00471550(void *amx, int *params)
 {
     /* B20R12: named ushort id local born between
@@ -807,7 +804,6 @@ int Func00471550(void *amx, int *params)
 fail00471550:
     return *(volatile int *)&y; /* B20R115: volatile fail-tail home read (orig mov eax,[esp] 0x4715c2 loads the zero/y home slot; plain return y lets VC prove y==0 on fail paths and xor eax, folding the home load; volatile read at fail tail untried). Confirm mov eax,[esp] fail tail, 116 toward 121; refute inert. Same value, y is 0 on every fail path. */ /* B20R102: shared fail label, see pool guard */ /* B20R78: fail tail mov eax,[esp], the y/zero home */
 }
-#pragma optimize("a", off) /* R134: restore, following units unaffected */
 
 // 0x00471650 IsPlayerStreamedIn(playerid, forplayerid)
 // Orig: both id words loaded first (dx/cx), pool

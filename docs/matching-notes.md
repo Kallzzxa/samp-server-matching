@@ -4636,3 +4636,29 @@ word-member store (470->479 vs 472). samp-server
 **4007/5243**. Remaining 172 (167 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 134 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+154 dosed, 0 skipped, skipped smallfuncs44 x10 +
+logprintf 0x492160 x87 + Packet_ClientJoin (displacement
+proven equal r127) + big_45f7f0 attractor. Notable:
+amx_Exec OP_PUSHADDR operand-first claimant obj
+5192->5180 vs orig 5176, RunUpdateCycle decrypted/
+keystream full-scope aliases obj 4767->4773 vs orig 4780
+(funclet 0x4b0ff7 still uncredited), ProcessNetworkPacket
+drop outBytes cache obj 3007 vs orig 2989 (attractor),
+send45 aggregate-assign addrCopy obj 1580 vs orig 1595.
+CI 49792916287 success: 3827/4152, zero gains, 3 losses
+all natives_r9_w08 TU-coupled (0x471650/0x4716c0/
+0x471730) -- #pragma optimize("g"/"a", off) restores
+disabled global opts for following units; both pragma
+doses reverted in this record commit, plus size
+regressions StatisticsToString const-cast acksReceived-
+Good obj 2341->2351 vs orig 2341 and GetOptimum
+align(8) price trio obj 4552->4663 vs orig 4548.
+Funclets 178/183, uncredited still 0x4b0ff7 +
+Packet_ClientJoin 4. samp-server **3568/3740 (95.40%,
+bytes 85.57%)**, total **4007/5243**. Remaining 172
+(167 units + 5 funclets). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
