@@ -1000,6 +1000,7 @@ extern double g_004B26F0;
 extern int g_004FC470;
 extern char g_004E4838[][96];
 
+struct CBit38W2 { void Write2(char *data, unsigned char len); }; /* R132 uchar-len clone */
 struct CBit38 {
     int m_0;
     int m_4;
@@ -3075,7 +3076,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     __assume((slen & ~0xff) == 0); /* B20R108: __assume byte-range on slen (obj 569 vs orig 570 inc eax vs inc al 0x4559fa/mov bl,al; every len type/register/increment/helper form R46-R107 kept inc eax, __assume never -- proven byte range may let VC narrow +1 to inc al on truncated length). Confirm 570 inc al/mov bl,al; refute 569. */
     bs2.Write((f.c = 0xc, (char *)&f.c), 8, 1); /* B20R106: scratch byte stores as assignment-in-address at both bs2 byte Writes (obj 569 vs orig 570 inc eax vs inc al 0x4559fa, mov bl,al 0x4559fe; orig 0x455a02 lea eax,[scratch] / push eax / lea ecx,bs2 / 0x455a0b mov byte [scratch],0xc / call Write, then 0x455a19 lea ecx,[scratch] / push ecx / lea ecx,bs2 / 0x455a22 mov [scratch],bl len store sunk after the pushes -- store-then-Write in every dose schedules both as plain slot stores ahead of the pushes, assignment-in-address was only tried on sibling 4551a0 bitsCopy R104, never here, and tying the len store to the address node may keep len in bl across the push sequence and narrow the earlier +1 to inc al). Confirm: obj 570 inc al/mov bl,al with both byte stores sunk after lea/push; refute: stays 569 inc eax or stores hoist/grow. */
     bs2.Write((f.c = len = CLen38::Get(slen), (char *)&f.c), 8, 1); /* B20R126: chained len assignment inside f.c assignment-in-address (obj 569 vs orig 570 inc eax vs inc al 0x4559fa/mov bl,al; separate len=Get stmt since helper R107, long idx/slen R124/R125 inert, chained assignment never in this unit -- len born at the byte-store node may narrow +1 to inc al). Confirm obj 570 inc al/mov bl,al; refute 569/grows. */
-    struct CBit38W2 { void Write2(char *data, unsigned char len); }; /* R132 */
+    /* R132 clone at file scope */
     ((CBit38W2 *)&bs2)->Write2(f.name, len); /* B20R123: redundant byte cast dropped at Write2, implicit promotion of the unsigned char len (obj 569 vs orig 570 inc eax vs inc al 0x4559fa, mov bl,al 0x4559fe, movzx edx,bl 0x455a2f; len is unsigned char since B20R103 which explicitly left this cast unchanged, and the cast node dates from the signed-len era B20R73/R102 -- removing the explicit conversion node at the use may reseat len's claimant range back to the byte-width inc al before bl caching, implicit conversion being the axis that moved len R96-R103 and m_cb4 store R120). Confirm: obj 570 inc al/mov bl,al/movzx edx,bl; refute: stays 569 inc eax or grows. */ /* B20R102: byte cast keeps movzx edx,bl with signed len */
     /* B20R34: bsbits claimed before bsdata restored
        (R33 bsdata-first regressed -3 -> -10; orig
