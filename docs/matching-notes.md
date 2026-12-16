@@ -4662,3 +4662,44 @@ Packet_ClientJoin 4. samp-server **3568/3740 (95.40%,
 bytes 85.57%)**, total **4007/5243**. Remaining 172
 (167 units + 5 funclets). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 135 (2026-12-16)
+
+48 workers (6 groups x 8) over the 167-unit pool:
+154 dosed, skipped smallfuncs44 x10 + logprintf
+0x492160 x87 + Packet_ClientJoin (displacement proven
+equal r127) + big_45f7f0 attractor. Notable:
+amx_Exec OP_PUSH_S operand-first claimant obj 5180
+vs orig 5176 (inert), RunUpdateCycle keystream
+wrapper alias obj 4773 vs orig 4780 (inert, funclet
+0x4b0ff7 still uncredited), ProcessNetworkPacket
+throttle stores comma-sunk into rss initializer obj
+3007 vs orig 2989 (attractor, unchanged), 0x4793f0
+short-circuit str2 fetch obj 390->386 vs orig 383,
+send45 by-value addr forwarded direct obj 1580 vs
+orig 1595 (inert). LZMA Bt3/Bt4/Hc4 Skip repointed
+to upstream src/lzma/LzFind.c with orig-layout
+CMatchFinder header (hash +0x24/son +0x28/crc +0x60):
+obj 178/236/205 vs orig 163/213/171, worse than
+local 165/212/165 -- header + units.csv rows
+reverted in this record commit. First CI
+49804161901 compile fail: comment terminator inside
+smallfuncs20 R135 comment, fixed ffdb1e4c; second CI
+49805562694 C2040 len2p41ef name collision in
+smallfuncs41, renamed bf82aa76. CI 49807610939
+success: 3830/4152, zero unit gains zero unit
+losses, but funclets 176/183 -- 0x4b16d0 (parent
+0x4802d0 ctmp41v dose) and 0x4b16f0 (bs ebp-0xcc,
+0x4807f0 addrtmp41u dose) lost to smallfuncs41 TU
+coupling; both doses reverted in this record
+commit, plus size regressions GetOptimum
+LiteralProbs index-add commute obj 4552->4663 vs
+orig 4548 and StatisticsToString const-cast
+packetsReceivedBad obj 2341->2351 vs orig 2341.
+Analyst queue: callee-names untried upstream forms
+0x45d290 enum-typed PacketPriority/PacketReliability
+params, 0x45eee0 ushort key param. samp-server
+**3568/3740 (95.40%, bytes 85.57%)**, total
+**4007/5243**. Remaining 172 (167 units + 5
+funclets). Plateau, satuan/round; 100% all-C++
+not near, link step not done.

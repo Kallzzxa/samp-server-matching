@@ -3239,9 +3239,9 @@ samp-server,0x0048ad40,?Func0048AD40@@YAXPAUCUnk0048AD40@@@Z,src/smallfuncs33.cp
 samp-server,0x0048ad70,?Func0048AD70@@YAXPAUCUnk0048AD70@@@Z,src/smallfuncs33.cpp,
 samp-server,0x0048b160,?Func0048B160@@YAXPAUCUnk0048B160@@@Z,src/smallfuncs33.cpp,
 samp-server,0x0048b180,?Func0048B180@@YAHPAUCUnk0048B180@@PAI@Z,src/smallfuncs33.cpp,
-samp-server,0x0048b7a0,_Bt3_MatchFinder_Skip,src/lzma/LzFind.c,/Ob1 /TC /DWIN32 /D_7ZIP_ST /Isrc/lzma
-samp-server,0x0048b850,_Bt4_MatchFinder_Skip,src/lzma/LzFind.c,/Ob1 /TC /DWIN32 /D_7ZIP_ST /Isrc/lzma
-samp-server,0x0048b930,_Hc4_MatchFinder_Skip,src/lzma/LzFind.c,/Ob1 /TC /DWIN32 /D_7ZIP_ST /Isrc/lzma
+samp-server,0x0048b7a0,?Func0048B7A0@@YAXAAUCUnk0048B7A0@@I@Z,src/lzma33.cpp,/Ob1
+samp-server,0x0048b850,?Func0048B850@@YAXAAUCUnk0048B850@@I@Z,src/lzma33.cpp,/Ob1
+samp-server,0x0048b930,?Func0048B930@@YAXAAUCUnk0048B930@@I@Z,src/lzma33.cpp,/Ob1
 samp-server,0x0048bc40,?Func0048BC40@@YAHPAUCUnk0048BC40@@PAUCProps0048BC40@@@Z,src/smallfuncs33.cpp,
 samp-server,0x0048bd40,?Func0048BD40@@YAXPAUCRange34@@@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048bd50,?Func0048BD50@@YAHPAUCAlloc34@@PAUCRange34@@@Z,src/smallfuncs34.cpp,/Ob1
