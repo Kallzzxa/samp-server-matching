@@ -280,7 +280,7 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
                Confirm: add eax,ebp with no extra home,
                push edi first; refute: still 376/push ebp,
                VC coalesced sum into eax already). */
-            hashSizeSum = (EHashSum0048AAD0)(hashSizeSum + hashBytes); /* B20R105 enum add */
+            (unsigned int &)hashSizeSum += hashBytes; /* B20R122: compound-assign hashBytes add (orig add eax,ebp 0x48abd7 mutates eax hashSizeSum home through m_58 store and lea edi total; in-place mutation R89 / enum reassign R105 / inc compound R120 kept, compound spelling never on this add. Confirm add eax,ebp no extra home, size toward orig 374 push edi first; refute inert 376/push ebp) */
             enum EHist0048AAD0 { EHist0048AAD0_ }; EHist0048AAD0 historySize = (EHist0048AAD0)(dictSize + 1); /* B20R98 enum historySize ebx distinct */ /* B20R93: late birth, see above */
             EU424(p, 0x50) = dictSize;
             EU424(p, 0x58) = hashSizeSum;
@@ -946,7 +946,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
            most of the -27.  Tail recompute was present
            on the pre-pair-struct while shape (370);
            restoring it on the current shape is untried). */
-        delta = (EDelta0048AEB0)(pos - newMatchPos); /* B20R97 enum reassign */
+        (unsigned int &)delta = pos; (unsigned int &)delta -= newMatchPos; /* B20R122: two-step tail delta recompute, twin 0x48b030 R121 form (orig mov edx,[pos slot] 0x48b00a / sub edx,eax newMatchPos 0x48b00e mutates edx delta home, then matchPos slot store; fused pos-newMatchPos enum reassign since R97 here. Confirm mov/sub tail chain, size toward orig 373 frame 0x10; refute inert) */
         matchPos = newMatchPos;
     }
     *ptr0 = 0;
@@ -1271,7 +1271,7 @@ __declspec(noinline) void Func0048B030(
         matchPosReg = (EMatchPos0048B030)matchPos; /* B20R112 enum assign */
         len0 = (ELen00048B030)0; /* B20R104 enum zero */
         len1 = (ELen10048B030)0; /* B20R105 enum zero */
-        delta = (EDelta0048B030)(pos - matchPosReg); /* B20R100 enum assign */
+        (unsigned int &)delta = pos; (unsigned int &)delta -= matchPosReg; /* B20R122: two-step entry delta birth (orig mov eax,[pos] 0x48b04e / sub eax,ebp matchPos 0x48b05b mutates eax pos home into delta before cutValue test and len slot stores; tail recompute two-step R121 kept, entry delta fused enum assign since R100. Confirm mov/sub entry chain, size toward orig 301 frame 0xc; refute inert 304) */
         ptr0 = ptr0tmp;
     }
     /* B20R32: delta born before the loop and
@@ -1651,7 +1651,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
     // reloaded the hash pointer, -15 bytes).
     {
         matchPos = (EMatchPos0048B210)hash[0x400 + hashValue]; /* B20R114 enum assign */
-        delta2 = (EDelta20048B210)(pos - hash[hash2Value]); /* B20R100 enum assign */
+        (unsigned int &)delta2 = pos; (unsigned int &)delta2 -= hash[hash2Value]; /* B20R122: two-step delta2 birth (orig mov edx,ebx pos 0x48b26b / sub edx,[ecx+edi*4] hash[hash2] 0x48b26d mutates edx delta2 home, hash stores follow; fused pos-hash enum assign since R100, delta2 dec compound kept. Confirm mov/sub edx chain, size toward orig 396 frame 0x8; refute inert) */
         // Batch 18 R11: no delta2 volatile spill store
         // (orig delta2 in edx for the compare and the
         // dec/store pair; R10 spill overshot, +9).
@@ -2141,7 +2141,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
         register unsigned int *const hash = p->m_24; /* B20R114: const-pointer hash (orig eax hash base chain, register R89 const never here, 444 vs446). Confirm toward446 frame0x10; refute inert444. */ /* B20R89: register hash local (plain hash in all prior forms, R88 cur2 xor ordering; orig hash base held across delta2/delta3/matchPos loads and hash stores; register claimant may seat hash base callee-saved and restore store scheduling toward orig 446. Confirm size toward 446; refute inert) */
         /* B20R49: R48 hash2 self-assign spill removed (regressed obj444->458 vs orig446); slot store moved to hash2Value birth below instead. */
         delta2 = (EDelta20048B3A0)(pos - hash[hash2Value]); /* B20R97 enum assign */
-        hash3Value = (EHash30048B3A0)(hash3Value & 0xffff); /* B20R107 enum mask */ /* B20R93: and ebx,0xffff at 0x48b40a, between delta2/delta3 subs */
+        (unsigned int &)hash3Value &= 0xffff; /* B20R122: compound-assign hash3 mask, twin 0x48b560 R121 form (orig and ebx,0xffff 0x48b40a mutates ebx hash3 home in place between delta2/delta3 subs; plain enum mask since R107 here, hash mask compound R116 / c2shift xor compound R121 kept. Confirm and ebx chain, size toward orig 446 frame 0x10; refute inert 444) */
         delta3 = (EDelta30048B3A0)(pos - hash[0x400 + hash3Value]); /* B20R100 enum assign */
         *(volatile unsigned int *)&delta3 = delta3; /* R79: mov [esp+0x10],ebp at 0x48b419, before matchPos load */
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
@@ -2458,7 +2458,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
     pos = p->m_4;
     hash2Value = (EHash20048B560)hashValue; /* B20R105 enum assign */
     /* B20R52: plain hash2 birth + separate volatile spill store (obj433 frame0x14 vs orig425/0x10, prefix+0x2 orig10 obj14; asm ebp=hash2 and ebp,0x3ff, mov [esp+0x1c],ebp slot store 0x48b5c1, reload ebp,[esp+0x1c] 0x48b5e8 at hash store -- fused volatile birth R49 inflated frame 419->433, while separate spill after plain birth is the form that moved twin 0x48b210 378->390 in R51 without frame growth; hash2 already address-taken via negDelta alias so slot exists). */
-    hashValue = (EHash0048B560)(hashValue ^ c2shift); /* B20R118 c2shift fold, see above */
+    (unsigned int &)hashValue ^= c2shift; /* B20R122: compound-assign c2shift xor fold, twin 0x48b3a0 R121 form (orig xor eax,edx 0x48b5aa mutates eax hash home in place after ebp hash2 copy 0x48b5a8; plain enum reassign since R118 fold here, hash3 mask compound R121 kept. Confirm xor eax,edx chain, size toward orig 425 frame 0x10; refute inert 426) */
     *(volatile unsigned int *)&hash2Value = (hash2Value = (EHash20048B560)(hash2Value & 0x3ff)); /* B20R105 enum mask */ /* R86: split hash2 birth, unmasked across xor, mask at spill (orig ebp copy b5a8, xor b5aa, and ebp,0x3ff b5b2, store b5c1) */
     /* B20R46: direct hash finalisation, hash3Value
        copy born before it and masked after delta2

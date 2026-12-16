@@ -687,9 +687,28 @@ void __stdcall ProcessNetworkPacket(
      * prologue scheduling of the 2986 base without
      * restoring any prior decl position verbatim.
      * EH scopes untouched, funclets stay credited. */
+    /* B20R122: systemAddress store order m_4 before m_0
+       (obj 2991 vs orig 2989, +2; R121 banned V07 for-init
+       fold inert, R119/R120 guard-sunk/pending-birth
+       overshoots reverted, not repeated). Orig prologue
+       stores port first: 0x456691 mov word [esp+0x1c],cx
+       (systemAddress.m_4), interleaved with the V46
+       by-value arg copy (0x45668f/0x456696), then
+       0x45669c mov [esp+0x18],eax (systemAddress.m_0),
+       flag byte last 0x4566a0. Source has always written
+       m_0 then m_4 (R15 varied only the bf.flag
+       interleave, B20R76/R79 bf/ba decl+hint inert).
+       Writing m_4 first mirrors orig store scheduling
+       in the prologue and targets the 2B pad excess.
+       Confirm: obj 2989 or byte gain at 0x456688-0x4566a5;
+       refute: obj stays 2991 (scheduler already reorders,
+       inert) or grows (revert). Independent fields,
+       volatile binaryAddress read once into ba unchanged;
+       semantics/EH/mangling unchanged, funclets
+       4b0ea6/4b18db/4b1d10 untouched. */
     ba = binaryAddress;
-    systemAddress.m_0 = ba;
     systemAddress.m_4 = port;
+    systemAddress.m_0 = ba;
     bf.flag = false;
 #define buffer bf.buffer
 #define flag bf.flag

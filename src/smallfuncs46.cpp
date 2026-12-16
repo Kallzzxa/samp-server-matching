@@ -3230,11 +3230,32 @@ int Func0049E480(unsigned int ip,
        before 'r' at 0x49e9f0, with its own epilogue
        0x49e9e3; tail after the switch (B20R36) puts
        it after 'x'/default/shared epilogue instead. */
-cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
-    Helper004B2264_46(sock, buf, ptr - buf, 0,
+cdTail: { // B20R36: orig 0x49e9c2 shared c/d tail
+    /* B20R122: cdTail sock preload claimant (orig
+       1957; r-case sockR preload R121 kept, sockCopy
+       only tried function-scope in the refuted
+       R30/R31 register-copy combo, temp-expression
+       axis STOP R120). Orig 0x49e9c2 loads sock from
+       its slot into ecx BEFORE the arg pushes (mov
+       ecx,[esp+0x48] / push 0x10 / push addr / push
+       0 / sub ebp,edi / push ebp / push edi / push
+       ecx / call sendto), while passing the
+       parameter directly lets VC sink the slot load
+       to a push of the slot itself. A plain braced
+       tail-local copy bound here is the claimant
+       for that ecx preload; it dies at the call, so
+       no callee-saved home or frame slot should
+       move. Confirm: mov ecx,sock-slot ahead of
+       push 0x10 with push ecx last, size toward
+       1957; refute: inert (slot pushed directly or
+       load sunk) or sockCd takes a slot/home. Same
+       value/order, not mangled. */
+    int sockCd = sock;
+    Helper004B2264_46(sockCd, buf, ptr - buf, 0,
                       &g_0051C190_46, 16);
     Helper0049F666_46(buf);
     return 1;
+}
 
     case 'r': {
         if (!g_004FC43C_46->GetBool46("query"))

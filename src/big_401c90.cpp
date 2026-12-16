@@ -2445,8 +2445,29 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             // (inert, 5172) or scheduler keeps loads at
             // [eax]/[eax+4] for only +2 (5174).
             cell *tbl = (cell *)(ucell)*cip;
+            /* B20R122: split offs claimant (obj 5192 vs orig
+               5176, +16; opcode enum R120 and opcode decl
+               stock-last R121 inert, amx/data seat swap
+               persists: orig push edi/amx=EDI 0x401c94,
+               data=ESI claimed 0x401cd4, obj amx=ESI/
+               data=EDI). The SWITCH count was the last
+               operand family never split from the SYSREQ/
+               BREAK result claimant; orig homes it in the
+               operand slot [esp+0x34] with re-stores on
+               both exits (0x402c36/0x402c4c/0x402c57),
+               same slot as the SYSREQ result stores
+               (0x402af4/0x402b68), disjoint lifetimes, so
+               a separate offs claimant should coalesce
+               into that slot (frame stays 0x30) while
+               changing the allocator claimant list.
+               Confirm: entry push edi, amx=EDI, data=ESI,
+               size toward 5176; refute: inert at 5192, or
+               offs takes its own slot and cascades, then
+               revert. Semantics identical: no later case
+               reads stale operand after SWITCH. */
+            cell offs;
             tbl += 1;
-            operand = tbl[0];
+            offs = tbl[0];
             cip = (cell *)(ucell)tbl[1];
             tbl += 2;
             /* B20R35: SWITCH loop in orig shape (obj 5172 vs
@@ -2459,13 +2480,13 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                VC fold the found retest and one slot sync;
                explicit break + dec-before-advance mirrors
                orig order and should restore ~+4. */
-            while (operand > 0) {
+            while (offs > 0) {
                 if (pri == *tbl)
                     break;
-                operand--;
+                offs--;
                 tbl += 2;
             }
-            if (operand > 0)
+            if (offs > 0)
                 cip = (cell *)(ucell)tbl[1];
             break;
         }

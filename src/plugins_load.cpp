@@ -67,10 +67,21 @@
    4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear,
    size stays 360. Refute: seats unchanged, name
    copy materialises or size moves. */
+/* B20R122: shared generic Amx helper takes the
+   PluginData pointer + name (exact 360; Amx reload
+   seats orig edx/eax 0x46a69e/0x46a6ab vs obj
+   eax/ecx thru per-name pointer-param helpers
+   R118/R119, per-name HMODULE-by-value R120 and
+   shared HMODULE+name R121, all inert). Pointer+name
+   is the untried cell: reload is an in-helper member
+   load off the inliner pPluginData copy, name param
+   copy born alongside. Confirm: 4 diff bytes
+   +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360. Refute:
+   seats unchanged or size moves. Same calls/order. */
 static __forceinline FARPROC ResolveAmx0046A5D0(
-    HMODULE hModule, const char *szName)
+    PluginData_s *pPluginData, const char *szName)
 {
-    return GetProcAddress(hModule, szName);
+    return GetProcAddress(pPluginData->hModule, szName);
 }
 
 /* B20R119: AmxUnload resolution through its own
@@ -844,9 +855,9 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             /* B20R110: Amx stores via function-pointer array index [6]/[7] instead of member access (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R109 Load-fail goto/R105 alias-drop/R96 plain member stores; destination index form never tried, hModule-alias/cast/volatile-store axes were source-side). Orig stores mov [esi+0x18],eax / mov [esi+0x1c],eax; index addressing gives the store DAG a scaled-offset node distinct from member-offset, reseating preceding hModule reloads edx then eax. Same calls/order/values. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360; refute: seats unchanged or size moves. */
             /* B20R112: Amx hModule source via index form [0] instead of member hModule (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx through R111 index-form destination stores upstream and R72-R110 capture/temp/alias/cast/goto axes; source load always member form). Scaled-index addressing gives each reload load a distinct DAG node from member-offset, reseating reloads edx then eax as orig, stores mov [esi+0x18/0x1c],eax unchanged. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360; refute: seats unchanged or size moves. Same calls/order/values. */
             ((AmxLoad_t *)pPluginData)[6] =
-                (AmxLoad_t)ResolveAmx0046A5D0(((HMODULE *)pPluginData)[0], "AmxLoad");
+                (AmxLoad_t)ResolveAmx0046A5D0(pPluginData, "AmxLoad");
             ((AmxLoad_t *)pPluginData)[7] =
-                (AmxUnload_t)ResolveAmx0046A5D0(((HMODULE *)pPluginData)[0], "AmxUnload");
+                (AmxUnload_t)ResolveAmx0046A5D0(pPluginData, "AmxUnload");
         }
         goto amx_done;
     amx_null:

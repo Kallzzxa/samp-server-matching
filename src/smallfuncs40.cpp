@@ -318,7 +318,7 @@ void CUnk00466880::Wrap(volatile int to) /* R104: volatile to param (orig cmp bp
                 goto next40a;
             if (!(m_24de4[idx40a] == 1)) /* B20R121: negated-equality second guard, matching first R120 (orig cmp cell,1/jnz tail 0x4668eb; != kept through guard-split R117/do-while R119/first negated R120, obj 417 vs 411). Confirm cmp/jnz tail toward 411; refute inert 417. */
                 goto next40a;
-            if (i == (unsigned short)to)
+            if (!(i != (unsigned short)to)) /* B20R122: negated-inequality third guard, matching first R120/second R121 (orig cmp bp,word[to]/jz tail 0x4668f9; plain equality kept through guard-split R117/do-while R119/negated first R120/second R121, obj 417 vs 411). Confirm cmp bp,word[to]/jz direct tail, obj toward 411; refute inert 417. */
                 goto next40a;
             {
                 // R9: b setnz into its slot, byte Writes via
@@ -1565,7 +1565,7 @@ void CUnk00468540::Process()
         // test flag byte, cmp ebx,iContentLen jge exit).
         if (bGotContentLen) {
         check_len40b:
-            if (iTotalLen >= iContentLen)
+            if (!(iTotalLen < iContentLen)) /* B20R122: negated-less content-length break guard (orig cmp ebx,eax/jge exit 0x46874c; >= kept through while R117/tail split R119/tail inversion R120/neg-arm goto R121, obj ~865 vs 863). Confirm cmp ebx,eax/jge break, size toward 863; refute inert. */
                 break;
         }
     total40b:
@@ -2279,7 +2279,7 @@ void Func00469670(CSha40b *ctx, unsigned char *const out) /* B20R106: const-poin
            named n40b + pointer-add dst is untried (B20R11F plain
            i, B21 volatile n). Confirm: one EAX datalen, push edi
            +0x10, size 298. Refute: i=EDX or merge obj -16. */
-        if (i >= 0x38) /* B20R119: low-arm memset guard as goto-if-skip to bits join, nested if dropped (orig cmp eax,0x38/jnc 0x4696d8 direct to bits loads, memset fallthrough then jmp join; nested if kept through register n R115/for-output R117/shift-assign R118, obj 299 vs 298). Confirm jnc direct to bits, size 298; refute inert 299. */
+        if (!(i < 0x38)) /* B20R122: negated-less low-arm guard, matching high-arm R120 (orig cmp eax,0x38/jnc bits join 0x469683; >= since goto form R119 through high-arm R120/overflow goto R121, obj 299 vs 298). Confirm cmp eax,0x38/jnc bits, size 298; refute inert 299. */ /* B20R119: low-arm memset guard as goto-if-skip to bits join, nested if dropped (orig cmp eax,0x38/jnc 0x4696d8 direct to bits loads, memset fallthrough then jmp join; nested if kept through register n R115/for-output R117/shift-assign R118, obj 299 vs 298). Confirm jnc direct to bits, size 298; refute inert 299. */
             goto bits40b;
         {
             // B20R10F: plain length low arm, volatile
@@ -3537,12 +3537,12 @@ int Func0046D680(char *out, int size, int *fmt,
                     COPYBUF40C();
                     idx++;
                 }
-            } else if (spec == 's') {
-                if (idx <= frame40c.maxparam) {
-                    Helper0046D2A0_40c((char **)&out, &frame40c.remaining,
-                        Helper0046FCA0_40c(amx, params[idx]), width40c, frame40c.prec);
-                    idx++;
-                }
+            } else if (spec == 's') { /* B20R122: s-arm param guard inverted to goto-if-skip, matching b-arm R120/f-arm R121 (orig cmp edi,[ebp-8]/jg next 0x46d887 over s block; idx<=maxparam nested here through b/f inversions, obj above 1010). Confirm jg next40c_fmt over s block, size toward 1010; refute inert/grows. */
+                if (idx > frame40c.maxparam)
+                    goto next40c_fmt;
+                Helper0046D2A0_40c((char **)&out, &frame40c.remaining,
+                    Helper0046FCA0_40c(amx, params[idx]), width40c, frame40c.prec);
+                idx++;
             } else if (spec == 'q') {
                 if (idx <= frame40c.maxparam) {
                     Helper00403100_40c(amx, params[idx], &frame40c.addr);
@@ -3834,7 +3834,7 @@ struct CObjArg40c {
    esi save/load pair seats after the vec loads
    and drops the extra bytes. */
 /* B20R42: plain outer s parameter. Asm: orig vec loads eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi at +0x11; obj 326 vs 324 push edi at +0x8 (R41 plain inner s inert). Outer s kept register since R24 through body-helper shape; dropping outer hint (mangling unchanged) may sink EDI save below vec loads. */
-unsigned short Func00470070(void *const amx, register CObjArg40c *volatile s) /* B20R120: top-level const dead amx param (orig never loads amx, s loaded mov esi,[esp+0x18] 0x470074 then x,z,y vec loads, push edi; plain amx through register+volatile s R114/negated doors R118-R119, obj 325 vs 324 vy second; top-level const unmangled, first-param claimant untried). Confirm x,z,y prefix+push edi size 324; refute vy second/325. */ /* B20R114: register+volatile outer s (orig mov esi,[esp+0x18] once, x,z,y [esi+8]/[esi+0x10]/[esi+0xc], push edi, 324; obj 325 vy second, register outer R24-R41/plain R42-R107/volatile R108-, combo never). Confirm x,z,y prefix size 324; refute vy second/325. */ /* R108: volatile outer s pointer (orig s home is its param slot, loaded once mov esi,[esp+0x18] then x,z,y loads [esi+8]/[esi+0x10]/[esi+0xc] + push edi, 324; obj 325 vy second through register outer s R24-R41, plain outer R42-R107, volatile only as inner pointee R47-R87 -- top-level volatile outer never tried, unmangled. Forced slot load at Go(s) reseats head DAG, may seat vz EDX second. Confirm: x,z,y prefix + push edi, size 324; refute: vy still second/325). */
+unsigned short Func00470070(void *const amx, register CObjArg40c *volatile const s) /* B20R122: top-level const outer s, register+volatile kept (orig s loaded once mov esi,[esp+0x18] 0x470074, x,z,y vec loads, push edi, 324; obj 325 vy second through register+volatile s R114/negated doors R118-R119/const amx R120, const on outer s never tried). Confirm x,z,y prefix+push edi size 324; refute vy second/325. */ /* B20R120: top-level const dead amx param (orig never loads amx, s loaded mov esi,[esp+0x18] 0x470074 then x,z,y vec loads, push edi; plain amx through register+volatile s R114/negated doors R118-R119, obj 325 vs 324 vy second; top-level const unmangled, first-param claimant untried). Confirm x,z,y prefix+push edi size 324; refute vy second/325. */ /* B20R114: register+volatile outer s (orig mov esi,[esp+0x18] once, x,z,y [esi+8]/[esi+0x10]/[esi+0xc], push edi, 324; obj 325 vy second, register outer R24-R41/plain R42-R107/volatile R108-, combo never). Confirm x,z,y prefix size 324; refute vy second/325. */ /* R108: volatile outer s pointer (orig s home is its param slot, loaded once mov esi,[esp+0x18] then x,z,y loads [esi+8]/[esi+0x10]/[esi+0xc] + push edi, 324; obj 325 vy second through register outer s R24-R41, plain outer R42-R107, volatile only as inner pointee R47-R87 -- top-level volatile outer never tried, unmangled. Forced slot load at Go(s) reseats head DAG, may seat vz EDX second. Confirm: x,z,y prefix + push edi, size 324; refute: vy still second/325). */
 {
     /* R33: whole body in a local-class forceinline
        helper instance (orig sub esp,0xc / push esi /
@@ -4319,7 +4319,7 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *volatile s) /* B20R1
     /* B20R73: register timeout. Asm: orig eax=[esi+0x20]/sar ebx,2/cmp eax,-1/push edi/jz/imul eax,0x3e8, timeout=EAX transient pushed as push eax after the vec loads; obj 395 vs 396, one byte short in current reuse-temp shape R59 (ebp frame gone). Timeout never carried a hint (size register since R54, plain temps R48); pinning it may un-coalesce one load/push pair for the missing byte without restoring the ebp frame. */
     register int timeout = s->m_20;
     /* B20R99: timeout scale single ternary polarity flip (orig cmp eax,-1/push edi/jz over imul eax,0x3e8, 396, obj 395; if-!= form through register timeout R73+, ternary untried). Confirm 396 jz-over-imul; refute still 395. */
-    if (-1 != timeout) /* B20R110: timeout-guard operand order swapped, constant first (orig cmp eax,-1 / push edi / jz over imul eax,eax,0x3e8, 396; obj 395 one short through R109 guarded compound-assign with timeout-first guard kept since ternary R99). Confirm size 396 cmp/push edi/jz-over-imul; refute still 395. */ /* R109: timeout scale as guarded compound-assign, ternary dropped (orig cmp eax,-1 / jz over imul eax,eax,0x3e8, no -1 reload arm, 396; obj 395 through R104-R108, ternary since R99). Confirm size 396 cmp/jz-over-imul; refute still 395. */
+    if (!(timeout == -1)) /* B20R122: negated-equality timeout guard, constant-first dropped (orig cmp eax,-1 0x4701d9/push edi/jz over imul eax,eax,0x3e8, 396; obj 395 through constant-first R110/negated doors R119-R120/negated size R121). Confirm cmp/push edi/jz-over-imul size 396; refute inert 395. */ /* B20R110: timeout-guard operand order swapped, constant first (orig cmp eax,-1 / push edi / jz over imul eax,eax,0x3e8, 396; obj 395 one short through R109 guarded compound-assign with timeout-first guard kept since ternary R99). Confirm size 396 cmp/push edi/jz-over-imul; refute still 395. */ /* R109: timeout scale as guarded compound-assign, ternary dropped (orig cmp eax,-1 / jz over imul eax,eax,0x3e8, no -1 reload arm, 396; obj 395 through R104-R108, ternary since R99). Confirm size 396 cmp/jz-over-imul; refute still 395. */
         timeout *= 1000;
     // B18R10: vec as int[3], vec[1]/vec[0]/vec[2]
     // store order (orig ecx=m_8, edx=m_c, stores
@@ -4878,10 +4878,11 @@ int Func00474420(register void *volatile amx, int *const params) /* B20R116: reg
     Helper00491FA0_40c(g_sz004BE6EC_40c, n40c);
     return 0;
 head2_40c: ;
-    if (n40c > 0x408) {
-        Helper00491FA0_40c(g_sz004BE6C0_40c, n40c);
-        return 0;
-    }
+    if (!(n40c > 0x408)) /* B20R122: second head guard goto-if-pass, fail arm outlined, matching first guard R121/twin 0x4747d0 R121 (orig cmp eax,0x408 0x474453/jbe fetch 0x474477, fail fallthrough, frame 0x440 size 935; obj 959 frame 0x444, positive if-return kept through first-guard goto R121). Confirm jbe fetch, frame toward 0x440; refute inert 959. */
+        goto headok40c;
+    Helper00491FA0_40c(g_sz004BE6C0_40c, n40c);
+    return 0;
+headok40c: ;
     Helper00403100_40c(amx, params[1], &addr);
     Helper004031D0_40c(addr, &len);
     /* B20R91: single ternary funcname fetch, one zero arm. Asm: orig len test jle 0x4744ca and alloca-null test eax,eax / mov [ebp-0x28],eax / jz 0x4744ca both reach the single mov [ebp-0x28],0 join, copy call on fallthrough only, funcname slot ebp-0x28, frame sub esp,0x440; obj 959 vs 935 frame 0x444 through plain params/amx/str/c/addrPtr R82-R86, memcpy sizeof R87, const str R88, const c R89 and big-first R90. Nested if/else with two funcname=0 arms kept through every spill dose (ternary fetch dosed only for str R80 here); ternary one-zero-arm fetch untried for funcname and may collapse the duplicate zero store / drop the spill home. Confirm: single mov [ebp-0x28],0 join, frame 0x440/size drops toward 935; refute: frame stays 0x444 or len+1 EDI seat changes. */
@@ -5420,10 +5421,11 @@ int Func004747D0_40d(void *amx, int *volatile params) /* B20R103: volatile param
 #define addrPtr40d (*(int **)&cell)
 #define i40d len
     register const unsigned int n40d = params[0]; /* B20R111: unsigned head claimant, guard casts dropped (orig mov eax,[esi]/cmp eax,8 jnc/cmp eax,0x408 jbe, frame 0x430 size 827; obj 828 frame 0x434, signed+casts since R105, twin 474420 R110). Confirm frame 0x430, 827; refute 0x434/828. */ /* R105: head params[0] born into register-const claimant (orig mov esi,[ebp+0xc] / mov eax,[esi] / cmp eax,8 jnc / cmp eax,0x408 jbe / push eax on both fail arms -- one EAX value retained across both guards, frame sub 0x430 size 827; obj 828 frame 0x434 through switch R104/volatile params R103 with params[0] re-read at both guards and both helper args, head value never named). Single immutable claimant may drop the extra spill home. Confirm frame 0x430 size 827, one [esi] load; refute frame stays 0x434 or n40d homes. */
-    if (n40d < 8) {
-        Helper40d_00491FA0(g_sz004BE6EC_40d, n40d);
-        return 0;
-    }
+    if (!(n40d < 8)) /* B20R122: first head guard goto-if-pass, fail arm outlined, matching second guard R121/twin 0x474420 R121 (orig cmp eax,8 0x4747e0/jnc second guard 0x474803, fail fallthrough, frame 0x430 size 827; obj 828 frame 0x434, positive if-return kept through second-guard goto R121). Confirm jnc second guard, frame toward 0x430; refute inert 828. */
+        goto head2_40d;
+    Helper40d_00491FA0(g_sz004BE6EC_40d, n40d);
+    return 0;
+head2_40d: ;
     if (!(n40d > 0x408)) /* B20R121: second head guard goto-if-pass, fail arm outlined (orig cmp eax,0x408/jbe fetch 0x474803, fail fallthrough; positive if-return kept through a-arm R119/s-arm R120, obj 828 frame 0x434 vs 827/0x430). Confirm jbe fetch, frame toward 0x430; refute inert 828. */
         goto headok40d;
     Helper40d_00491FA0(g_sz004BE6C0_40d, n40d);
@@ -5933,7 +5935,7 @@ int Func00474E80_40d(void *amx, int *params) /* R83 plain outer params, inner Bo
         return 0;
     if (!str2)
         return 0;
-    if ((*(int *)&frame40d.pool = strlen(str2)) == 0)
+    if (!(*(int *)&frame40d.pool = strlen(str2))) /* B20R122: negated second strlen guard, matching first R121 (orig strlen store [ebp-0x20]/jz return both sites; ==0 kept here, obj 513 vs 507). Confirm store/jz toward 507; refute inert 513. */
         return 0;
     if (0x20 < strlen(str2)) /* B20R119: constant-first second length cap, matching first-cap R118 (orig cmp eax,0x20/ja return on second strlen; strlen>0x20 kept here through plain str1v R116/for-notify R117/first-cap R118, obj 513 vs 507 frame 0x28). Confirm cmp/ja toward 507; refute inert 513. */
         return 0;
@@ -6453,7 +6455,7 @@ int Func00477ED0_40d(void *const amx, int *const params) /* R108: const-pointer 
        before mov ebx,amx, dropping +5. Confirm:
        579, push ebx at +0x9, lea esi twice;
        refute: still 584 or frame >0x310. */
-    register char *const str1t40d = /* B20R114: named str1 fetch-result temp, slot store before test (orig mov eax,esp / test eax,eax / mov [ebp-8],eax / jz 0x477f17-0x477f1e, fallback mov [ebp-8],0, copy pushes eax; obj 584 vs 579, ternary assigned straight to slot and slot re-read for test/copy in every dose, str1v40d R95 is only the post-fetch reload). Confirm: 579, push ebx at +0x9, single eax seat stored to [ebp-8] before jz, frame 0x310; refute: still 584/inert or str1t40d homes. */
+    char *const str1t40d = /* B20R122: plain const str1t40d, register dropped (orig mov eax,esp/test/mov [ebp-8],eax/jz, EAX-transient never callee-saved, frame 0x310 size 579; obj 584, register since R114). Confirm 579 push ebx +0x9 frame 0x310; refute 584/inert or str1t40d homes. */ /* B20R114: named str1 fetch-result temp, slot store before test (orig mov eax,esp / test eax,eax / mov [ebp-8],eax / jz 0x477f17-0x477f1e, fallback mov [ebp-8],0, copy pushes eax; obj 584 vs 579, ternary assigned straight to slot and slot re-read for test/copy in every dose, str1v40d R95 is only the post-fetch reload). Confirm: 579, push ebx at +0x9, single eax seat stored to [ebp-8] before jz, frame 0x310; refute: still 584/inert or str1t40d homes. */
         frame40d.len > 0
             ? (char *)_alloca(sz40d = frame40d.len + 1)
             : 0;
@@ -7012,7 +7014,7 @@ int Func004784B0_40d(register void *amx, int *params) /* B20R80: plain params pa
        targets; str1/str2 scopes widen to function tail only.
        Confirm: 303, jle+jz to one return-0 tail, frame 0xc;
        refute: still 302/inert or >303. */
-    if (sz40d <= 0)
+    if (!(sz40d > 0)) /* B20R122: negated-positive str1 size guard (orig mov esi,[ebp-0xc]/test esi,esi/jle tail 0x478526; <=0 kept since R103, obj 302 vs 303). Confirm test/jle size 303 frame 0xc; refute inert 302. */
         return 0;
         // B20R12: register str1 (orig obj one byte
         // larger, 303 vs 302; frame-first/plain
@@ -7495,7 +7497,7 @@ int Func004793F0_40d(void *amx, register int *params)
         // store ebp-0x18, flag byte store between the
         // Helper pushes, p2 store ebp-0x14 last; p2-first
         // R8 swapped the load registers).
-        register const int p1h40d = *(volatile int *)&params[1]; /* B20R114: named head load temps, both params loads before the stores (orig mov eax,[esi+4] / mov ecx,[esi+8] held across amx/cell setup, p1 store [ebp-0x18], flag byte-store, p2 store [ebp-0x14] last 0x479409-0x479422, frame 0x18 size 383; obj 382, direct load-stores with p2 load after flag store in every dose, named load ranges untried in body-helper/volatile shape). Confirm: 383, eax/ecx loads together before p1 store, frame 0x18; refute: still 382/inert or temps home. */ /* B20R97: volatile params[1] read at p1 store. Asm: orig mov eax,[esi+4] / mov ecx,[esi+8] / mov ebx,[ebp+8] amx / lea edx,[ebp-4] cell / mov [ebp-0x18],eax p1 store 0x479409-0x479415, load and store separated by the p2/amx/cell setup; obj 382 vs orig 383 through volatile params[3]/[4]/[5], cell and copy sites R83-R96, params[1] read plain in every dose. Volatile read cannot fold into a late load, should restore the interleaved load/store byte. Confirm: size 383, eax p1 load before ecx p2 load; refute: still 382. */
+        const int p1h40d = *(volatile int *)&params[1]; /* B20R122: plain const p1h40d, register dropped (orig mov eax,[esi+4] EAX-transient to [ebp-0x18] store, frame 0x18 size 383; obj 382, register since R114). Confirm 383 eax/ecx loads together frame 0x18; refute 382/inert or p1h40d homes. */ /* B20R114: named head load temps, both params loads before the stores (orig mov eax,[esi+4] / mov ecx,[esi+8] held across amx/cell setup, p1 store [ebp-0x18], flag byte-store, p2 store [ebp-0x14] last 0x479409-0x479422, frame 0x18 size 383; obj 382, direct load-stores with p2 load after flag store in every dose, named load ranges untried in body-helper/volatile shape). Confirm: 383, eax/ecx loads together before p1 store, frame 0x18; refute: still 382/inert or temps home. */ /* B20R97: volatile params[1] read at p1 store. Asm: orig mov eax,[esi+4] / mov ecx,[esi+8] / mov ebx,[ebp+8] amx / lea edx,[ebp-4] cell / mov [ebp-0x18],eax p1 store 0x479409-0x479415, load and store separated by the p2/amx/cell setup; obj 382 vs orig 383 through volatile params[3]/[4]/[5], cell and copy sites R83-R96, params[1] read plain in every dose. Volatile read cannot fold into a late load, should restore the interleaved load/store byte. Confirm: size 383, eax p1 load before ecx p2 load; refute: still 382. */
         register const int p2h40d = *(volatile int *)&params[2];
         p1 = p1h40d;
         frame40d.flagb = 0; /* B20R84: flag byte-store between p1/p2 stores (orig p1 store [ebp-0x18], params[3] load+pushes, mov byte [ebp-0xc],0, then p2 store [ebp-0x14] from ecx loaded early; flag store after both assignments lets scheduler seat p2 store ahead of flag/pushes -- store-order axis untried in body-helper/ternary shape, p2 load independent so ecx load can still hoist) */
