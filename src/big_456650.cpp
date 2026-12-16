@@ -1655,22 +1655,7 @@ void __stdcall ProcessNetworkPacket(
            from both prior forms. Confirm obj back
            >=2979 toward 2989; refute stays 2973
            (claimant inert) or overshoots >2991. */
-        /* B20R128: register hint on outData (obj 2991 vs
-           orig 2989, +2; plain since R102, hint only tried
-           R37 on the old base before R105 cached-SendTo2,
-           R116 unsigned pingId, R117 word cast, R118
-           guard-sunk banned lengthBits and R121 V07
-           init-fold reshaped allocation). Orig seats the
-           ping data pointer in edi at the SendTo2 site
-           (0x457088) and reloads out.m_c per V07 iteration
-           (0x45706a); outBytes already register-hinted
-           (R36), outData is the remaining plain claimant
-           of the ping tail. Hinting it mirrors orig edi
-           seating and targets the 2B pad excess.
-           Semantics/EH unchanged, funclets 4b0ea6/4b18db/
-           4b1d10 untouched. Confirm obj 2989; refute
-           stays 2991 (hint inert) or grows (revert). */
-        register char *outData = out.GetData();
+        char *outData = out.GetData();
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(outData, outBytes,
                                        systemAddress);

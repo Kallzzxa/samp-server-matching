@@ -4476,3 +4476,35 @@ pending re-verify CI: samp-server **3562/3740
 Remaining 178 (173 units + 5 funclets). Plateau,
 satuan/round; 100% all-C++ not near, link step not
 done.
+
+## Batch 20 round 128 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+~143 dosed, skipped smallfuncs44 x10 + logprintf
+0x492160 x87 + Packet_ClientJoin (displacement proven
+equal to orig r127) + smallfuncs41 EH-coupled 16.
+By-value PlayerID forms adopted: 0x453a50 Wrap(CId)
+now size-exact byte mismatch (+0x4e/+0x4f only),
+0x45e610 Send(CAddr45) obj 1580 vs orig 1595; units.csv
+symbols updated. amx_Exec OP_RETN frm temp inert obj
+5192 vs orig 5176 (OP_RET delayed-store temp is the
+r129 fallback); RunUpdateCycle SHA xor-loop j for-init
+inert obj 4767 vs orig 4780, funclet 0x4b0ff7 still
+uncredited (confirmedHash upstream form queued r129;
+sha obj seat ebp-0x870 vs orig -0x890). Analyst queue:
+ProcessNetworkPacket delete maxConn local (upstream
+inline), ReliabilityLayer six units.csv repoint measure,
+StatisticsToString char *const buffer. First CI
+49773391400 failed compile: smallfuncs40 const tc40d
+mutated by |= C3892, fixed 9eb3c570. CI 49773776185
+success: zero gains, zero losses, funclets 178/183.
+Overshoot doses reverted in this record commit:
+ProcessNetworkPacket register outData obj 2991 -> 3007
+attractor vs orig 2989, big_45f7f0 ++m_3e0 obj 2614 ->
+2630 vs orig 2613, GetOptimum numAvailHead bound-once
+obj 4552 -> 4679 vs orig 4548. matched.txt unchanged
+pending re-verify CI: samp-server **3562/3740
+(95.24%, bytes 85.37%)**, total **4001/5243**.
+Remaining 178 (173 units + 5 funclets). Plateau,
+satuan/round; 100% all-C++ not near, link step not
+done.
