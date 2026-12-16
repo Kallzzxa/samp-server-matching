@@ -359,8 +359,8 @@ bool CUnk00459B40::Wrap(register unsigned short maxConnections, /* B20R89: regis
        counter was tried R41/R45 only with unsigned/void*
        zero, not with the signed int zero of R47) */
     register unsigned int pluginIndex = 0; /* B20R106: pluginIndex born before the m_3bc guard, decl moved out of the R105 guarded do-while (orig 0x459d91 mov EAX,[ESI+0x3bc]/0x459d97 xor EDI,EDI/0x459d99 test EAX,EAX/jbe done -- counter zeroed before the entry test, in the same EDI seat as the earlier zero claimant live to push EDI flags/security at 0x459d24/0x459d30; decl inside the guard R105 lets the allocator birth the counter claimant only on the taken arm, after the bound test, consistent with zero rematerialized at the thread pushes. Decl-init before the guard mirrors orig xor-before-test order and makes pluginIndex the sequential EDI claimant after zero on both arms. Confirm: xor EDI,EDI before test EAX,EAX/jbe, push EDI zero at thread pushes, size toward 659; refute: xor stays after the test/jbe or re-xor at thread pushes unchanged) */
-    for (; pluginIndex < m_3bc; ++pluginIndex) /* B20R112: prefix-inc for-update, postfix dropped (orig tail inc EDI/cmp EDI,EAX/jc at 0x459db5, m_3bc reload before inc; R111 for-form kept, update form never dosed. Prefix value node ties inc to the cmp operand instead of a dead postfix copy claimant competing zero=EDI succession. Confirm: xor EDI,EDI entry, inc/cmp/jc tail, size toward 659; refute: inert or re-xor unchanged) */ /* B20R111: plain for-form plugin loop, guarded do-while dropped (orig 0x459d91 mov EAX,[ESI+0x3bc]/xor EDI,EDI/test EAX,EAX/jbe done entry, tail inc EDI/cmp EDI,[ESI+0x3bc] reload/jc at 0x459db5 -- one unsigned counter claimant tested against the member bound at entry and tail; guarded do-while through register pluginIndex R105/R106 gives the entry guard and tail test two separate condition nodes, consistent with the allocator treating pluginIndex as a distinct claimant from the earlier EDI zero and re-xoring at the thread pushes. A single for-condition node reused at entry and tail mirrors orig and should seat pluginIndex as the sequential EDI claimant after zero. Confirm: xor EDI,EDI before entry test/jbe, inc/cmp/jc tail with m_3bc reload, push EDI zero at thread pushes, size toward 659; refute: entry cmp pluginIndex,m_3bc form, extra jump, or re-xor unchanged) */
-        (*(pluginIndex + m_3b8))->V02(this); /* B20R116: commuted deref-of-sum plugin index, coordinator fill-in worker 429 (orig reload m_3b8 each iter mov eax,[esi+0x3b8]/mov ecx,[eax+edi*4]/call [edx+8] 0x459da0-ac; deref-of-sum R115, commuted operand order never. Confirm reload+scaled load kept, size toward orig; refute inert) */ /* B20R115: deref-of-sum plugin index (orig reload m_3b8 each iter mov eax,[esi+0x3b8]/mov ecx,[eax+edi*4]/call [edx+8] 0x459da0-ac; subscript form thru R114). Confirm reload+SIB orig; refute inert/seat shift. */
+    while (pluginIndex < m_3bc) /* R119: while-form plugin loop, for dropped (orig xor EDI,EDI before test EAX,EAX/jbe, tail inc EDI/cmp m_3bc reload/jc; for R111-R118 re-xors zero at thread pushes. Confirm xor-before-test, push EDI zero, size toward 659; refute inert) */ { /* B20R112: prefix-inc for-update, postfix dropped (orig tail inc EDI/cmp EDI,EAX/jc at 0x459db5, m_3bc reload before inc; R111 for-form kept, update form never dosed. Prefix value node ties inc to the cmp operand instead of a dead postfix copy claimant competing zero=EDI succession. Confirm: xor EDI,EDI entry, inc/cmp/jc tail, size toward 659; refute: inert or re-xor unchanged) */ /* B20R111: plain for-form plugin loop, guarded do-while dropped (orig 0x459d91 mov EAX,[ESI+0x3bc]/xor EDI,EDI/test EAX,EAX/jbe done entry, tail inc EDI/cmp EDI,[ESI+0x3bc] reload/jc at 0x459db5 -- one unsigned counter claimant tested against the member bound at entry and tail; guarded do-while through register pluginIndex R105/R106 gives the entry guard and tail test two separate condition nodes, consistent with the allocator treating pluginIndex as a distinct claimant from the earlier EDI zero and re-xoring at the thread pushes. A single for-condition node reused at entry and tail mirrors orig and should seat pluginIndex as the sequential EDI claimant after zero. Confirm: xor EDI,EDI before entry test/jbe, inc/cmp/jc tail with m_3bc reload, push EDI zero at thread pushes, size toward 659; refute: entry cmp pluginIndex,m_3bc form, extra jump, or re-xor unchanged) */
+        (*(pluginIndex + m_3b8))->V02(this); ++pluginIndex; } /* B20R116: commuted deref-of-sum plugin index, coordinator fill-in worker 429 (orig reload m_3b8 each iter mov eax,[esi+0x3b8]/mov ecx,[eax+edi*4]/call [edx+8] 0x459da0-ac; deref-of-sum R115, commuted operand order never. Confirm reload+scaled load kept, size toward orig; refute inert) */ /* B20R115: deref-of-sum plugin index (orig reload m_3b8 each iter mov eax,[esi+0x3b8]/mov ecx,[eax+edi*4]/call [edx+8] 0x459da0-ac; subscript form thru R114). Confirm reload+SIB orig; refute inert/seat shift. */
     return true;
 }
 
@@ -655,7 +655,7 @@ int CUnk0045BE90::Wrap(register CBit0045BE90 *const bs, register const CPacket00
     // across the call in BL, self=EDI, obj +11).
     bs->WriteVal(packet->m_0); // B19R12: see above
     bs->Write((char *)&rel, m_420, 1); // B19R10: rel by address
-    struct SSplit0045BE90 { unsigned int hasSplit : 1; }; /* R118: split bitfield decl born before reliability switch, assignment stays after (orig 288 obj 279 fold test+jbe thru R117 bitfield; decl+assign both after switch R117, claimant birth before the m_10/m_12 writes never tried -- earlier birth may seat the bitfield slot claimant beside bs=EDI/packet=ESI/start=EBP so extraction materializes seta AL/test AL,AL/jz Write0 0x45bf10-1c. Confirm seta/test/jz, size toward 288; refute fold persists or slot moves) */
+    struct SSplit0045BE90 { int hasSplit : 1; }; /* R119: signed 1-bit split field (orig seta AL/test AL,AL/jz Write0, obj 279 vs 288 fold thru unsigned bitfield R117/R118; signed extraction distinct claimant. Confirm seta/test/jz size toward 288; refute fold/sar) */ /* R118: split bitfield decl born before reliability switch, assignment stays after (orig 288 obj 279 fold test+jbe thru R117 bitfield; decl+assign both after switch R117, claimant birth before the m_10/m_12 writes never tried -- earlier birth may seat the bitfield slot claimant beside bs=EDI/packet=ESI/start=EBP so extraction materializes seta AL/test AL,AL/jz Write0 0x45bf10-1c. Confirm seta/test/jz, size toward 288; refute fold persists or slot moves) */
     SSplit0045BE90 split;
     switch (packet->m_c) { /* B20R111: switch-form reliability dispatch, or-chain dropped (orig 0x45bed5 mov EAX,[ESI+0xc]/cmp EAX,7/jz body/cmp EAX,10/jz body/cmp EAX,9/jnz split-write join at 0x45bf10, body falls through -- m_c loaded once into EAX and compared in 7/10/9 order; the or-chain through every hasSplit/WriteBool form R76-R110 is three separate equality nodes the scheduler can reload or reorder, and switch dispatch was never tried on this value. Case order 7/10/9 mirrors orig cmp order with the body as fallthrough target. Confirm: single m_c load, cmp 7/10/9 chain with jz/jz/jnz, size toward 288; refute: jump table, cmp order changes, or m_c reloads per compare) */
     case 7:
@@ -846,7 +846,7 @@ CPacket0045BFB0 *CUnk0045BFB0::Wrap(register CBit0045BFB0 *bs, volatile __int64 
         break;
     }
     unsigned char bit = 0; /* R82: decl-init zero fused at use point, separate assignment dropped (orig lea ECX,[ESP+0x1c] bit in dead time-lo slot, push ECX, then mov byte[ESP+0x20],0; plain bit + separate bit=0 statement R80 still mismatched) */ /* B20R80: plain bit local, time-slot pointer alias dropped (asm evidence: orig push ECX sole len frame slot, lea ECX,[ESP+0x1c] bit byte in dead time-lo slot, mov byte ptr [ESP+0x20],0 after the push, mov AL,byte ptr [ESP+0x1c]/test AL,AL/jz cont, helper call falls through to shared fail at +0xd5; R76 both-alias and R79 plain reliability + alias bit still mismatch, plain bit only tried pre-R74 shrink-wrapped queue/packet B19R9. Plain uchar born after reliability dies can slot-reuse the dead time slot with no pointer claimant, mirroring R79 plain reliability. Confirm: prefix 51 53 57 retained, lea/mov/test on the time-lo slot, size drops toward 358; refute: frame grows to sub-ESP, bit shares the reliability bs slot, or lea displacement changes) */
-    if (!(bit = 0, bs->ReadBit(&bit))) /* R109: sequenced zero-store in comma, orig store after mov ECX,EDI */
+    register bool bitOk = (bit = 0, bs->ReadBit(&bit)); /* R119: named bitOk claimant, inline negation dropped (orig test AL,AL/jz fail, obj 380 vs 358 thru R118; named bool mirrors AL test node. Confirm test/jz size toward 358; refute inert/slot) */ if (!bitOk) /* R109: sequenced zero-store in comma, orig store after mov ECX,EDI */
         goto fail;
     if (bit == 0) /* B20R112: explicit ==0 split-bit guard, negation dropped (orig mov AL,byte[bit slot]/test AL,AL/jz cont 0x45c097; inverted-goto R106 kept, explicit equality form never dosed here. Distinct comparison node on the byte slot load instead of truthiness negation. Confirm: byte load/test/jz cont, prefix 51 53 57 kept, size toward 358; refute: inert or bit widening) */ /* B20R106: inverted split-bit guard with goto cont, if/else dropped (orig 0x45c070 mov AL,byte[bit slot]/test AL,AL/jz 0x45c097 cont, assert call 0x45c07d falls through add ESP,4 into the fail block at 0x45c085 -- cont is the jump target, assert+fail is the fallthrough; if(bit){assert}else goto cont since R77 lets the compiler lay cont inline and the assert out-of-line behind a jump-over. Negated guard mirrors orig jz-to-cont with assert fallthrough. Confirm: test AL,AL/jz cont, assert call falls into fail block, prefix 51 53 57 kept, size toward 358; refute: layout unchanged or extra jump over assert/cont) */
         goto cont;
@@ -1131,10 +1131,10 @@ void CUnk0045C120::Wrap(register CPacket0045C120 *packet, volatile int mtu) /* B
     // count/jle skip, inc/cmp/jl tail; guarded
     // do-while jmp/nop layout differed).
     register int i; /* B20R88: register i declaration moved to copy-loop point, its first assignment (orig packet=EBX push EBX/mov EBX,[EBP+8], header=ESI mov ESI,EAX, EBX reused mtu/payload, i born xor EBX,EBX after array alloc when packet/header/payload dead; register i declared before header call made loop counter claimant #2 ahead of header, reserving EBX for i and seating packet=ESI/header=EBX R33-R87. Decl-at-use applied to dataBytes/payload/array/chunk/remaining R76/R81 but i left early; moving only declaration mirrors orig birth order packet,header,...,i, frame-neutral. Confirm: prologue 53 8b 5d 08 56 57, header on ESI, xor EBX,EBX copy loop; refute: pkt ESI/header EBX or i slot) */
-    for (i = 0; i < packet->m_1c; i++) {
+    i = 0; if (i < packet->m_1c) do { /* R119: guarded do-while copy loop, for dropped (orig entry cmp i,m_1c, bottom inc/cmp; for thru R118. Confirm entry cmp kept size toward orig; refute inert/extra jump) */
         array[i] = self->m_728.Pop(); // B20R10F: self
         *array[i] = *packet;
-    }
+    } while (++i < packet->m_1c);
     // B18R12: remaining declared before offset (orig
     // remaining/offset in adjacent ebp slots, offset
     // xor after the copy loop; offset-first obj +16).
@@ -1893,7 +1893,7 @@ channelDone:
     if (splitPacket != 0) { /* R118: explicit !=0 splitPacket guard (orig test CL,CL/jz queue arm 0x45d3f4-f6, obj 460 vs 417 push-ECX frame thru R117 self routing; truthiness form never dosed on this guard. Confirm test CL/jz kept, frame toward sub ESP,8, size toward 417; refute inert/cmp CL,0) */
         self->Method0045C120(packet, mtu);
     } else {
-        self->m_68[packet->m_8].Method0044E2A0(&packet);
+        register void *queue0045D290 = &self->m_68[packet->m_8]; ((CQueue0045D290 *)queue0045D290)->Method0044E2A0(&packet); /* R119: named queue-address claimant, direct indexed call dropped (orig channel-scaled lea ECX queue this, obj 460 vs 417 thru R118. Confirm lea scaled frame shrink size toward 417; refute inert/slot) */
     }
     return true;
 }
@@ -2602,8 +2602,7 @@ void CUnk0045DD40::Wrap()
            false form is one value node CSE'd with EBX) */
         m_2d5 = false; /* B20R112: separate byte zero stores in orig order, chained assign dropped (orig mov byte[ESI+0x2d5],BL then mov byte[ESI+0x2d4],BL at 0x45de63 after push 0x3e8/mov ECX,ESI, obj 406 vs 405; chained form since R73 through t478 temp R111, separate statements never dosed in this context. Two distinct store nodes let the scheduler interleave the Method0045C520 arg setup between/before them like orig instead of one chained node. Confirm: BL stores 2d5 then 2d4 around push/mov ECX, size 405; refute: inert 406 or store order flips) */
         m_2d4 = false;
-    m_b8 = zero;
-    m_bc = zero;
+    m_b8 = m_bc = zero; /* R119: chained m_b8/m_bc zero stores (orig mov [ESI+0xb8],EBX then [ESI+0xbc],EBX, obj 406 vs 405 thru R118 chained m_6fc/m_6f8. Confirm order size 405; refute inert/flip) */
     /* B20R55: m_440 already assigned above right after m_448, orig compute point */
     }
     *(int *)&m_458 = zero; /* B20R59: zero stores in orig dword order m_458/m_45c, m_480 byte, m_450/m_454 (asm evidence: orig mov [ESI+0x458],EBX/mov [ESI+0x45c],EBX/mov byte [ESI+0x480],BL/mov [ESI+0x450],EBX/mov [ESI+0x454],EBX; whole __int64 assigns in source let scheduler regroup halves around m_480) */
@@ -2701,7 +2700,7 @@ CStat0045DF80 *CUnk0045DF80::Wrap(unsigned char a)
     m_2e8.m_78 = m_1c.Method0045C5E0();
     m_2e8.m_104 = 0;
     for (unsigned int i = 0; i < m_a8.Method0045B300(); i++)
-        m_2e8.m_104 += (*m_a8.Method0045B2F0(i))->m_8.Method0045B300();
+        stats->m_104 += (*m_a8.Method0045B2F0(i))->m_8.Method0045B300(); /* R119: accumulation thru stats pointer (orig lea ECX,[ESI+0x2e8] spilled, loop add [ESI+0x3ec],EAX; stats never dereferenced thru now. Confirm add-mem size toward 323; refute reload/iter) */
     m_2e8.m_108 = m_c.Size();
     m_2e8.m_110 = m_470;
     if (!a)
@@ -2980,7 +2979,7 @@ void CUnk0045ECC0::Wrap(CPkt0045ECC0 *volatile pkt, volatile __int64 time) /* R1
         *(unsigned int *)(np->m_34 + 5) =
             (unsigned int)pkt->m_1c;
         *(unsigned int *)(np->m_34 + 9) =
-            (unsigned int)(((unsigned int)(*(*map->At(idx))->m_8.At(0))->m_30 + 7) >> 3);
+            (unsigned int)(length - 0xd); /* R119: header byte-length from named length, recompute dropped (orig mov [ECX+9],EAX, length=bytes+0xd named above, obj 561 vs 542 thru R118. Confirm single shift size toward 542; refute extra sub) */
         register CPkt0045ECC0 **const lenPkt = (*map->At(idx))->m_8.At(0); /* B20R110: register const-pointer lenPkt, const added to register form (orig 542, sub ESP,0xc; orig At(idx)/At(0) result mov EBP,EAX at 0x45ee8b, second At pair for memcpy src, length via EDX=[EBP]/ECX=[EDX+0x30] at 0x45eea1, rep movs -- lenPkt never reseated or slotted, EBP reused after length/notify die; register lenPkt since R89 through volatile pkt R108, const-pointer dosed on key/map/selfSpill but never lenPkt. Immutable register claimant should seat EBP at the first At pair without a mutable copy node beside idx=EBX/map=ESI/np=EDI. Confirm: mov EBP,EAX between the two At(0) calls, sub 0xc + 4 pushes, size toward 542; refute: lenPkt spills to frame, At order changes, or size unchanged) */ /* B20R89: register lenPkt evaluated before memcpy src At(0) (orig 542: At(idx)/At(0) result mov EBP,EAX at 0x45ee8b, second At(idx)/At(0) for src m_34, then EDX=[EBP]/ECX=[EDX+0x30] length, EDI=np m_34, ESI=src m_34, rep movs; bare memcpy args leave length-vs-src At(0) order to VC7.1 arg evaluation and no EBP claimant after length/notify die. Explicit register lenPkt forces length At(0) first into dead EBP. Confirm: mov EBP,EAX between the two At(0) calls, size toward 542; refute: lenPkt spills to frame or At order unchanged) */
         register char *const dst = np->m_34 + 0xd; /* B20R113: register const dst pointer for the memcpy, inline dst expression dropped (orig 542, sub ESP,0xc; orig mov EDI,[EDI+0x34] at 0x45eea6 reusing np's EDI after both At pairs, length shr, add EDI,0xd at 0x45eeb7, rep movs -- dst is a distinct immutable EDI claimant, np never reloaded for it. Bare memcpy dst since B19 through register const lenPkt R110 and const elem R111; a named dst claimant never tried in this function. Register-const dst declared after lenPkt should claim the freed EDI seat at its birth without competing idx=EBX/map=ESI/np=EDI prologue seats. Confirm: mov EDI,[EDI+0x34] after the At pairs, add EDI,0xd before rep movs, sub 0xc + 4 pushes kept, size toward 542; refute: dst load hoists before the src At pair clobbering np early, dst takes a slot, or size unchanged) */
         memcpy(dst, (*(*map->At(idx))->m_8.At(0))->m_34,
@@ -3161,8 +3160,7 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, __int64 time)
         { // B20R10F: explicit dtor+free (orig test ESI/jz, call dtor 0x45dee0, push ESI call free; delete form obj +16, operator-delete reloc mismatch)
             register CElem0045EEE0 *const elem = *map->At(i); /* B20R100: const-pointer elem (orig mov ESI,[EAX] at 0x45f14f, test ESI, mov ECX,ESI dtor, push ESI free, never reseated; register elem R95, const-pointer on map R99/first R96 not elem. Confirm elem=ESI sub 0x10; refute slot/seat shift) */ /* B20R95: register elem (orig 677 mov ESI,[EAX] elem, test ESI,jz, mov ECX,ESI dtor this, push ESI free -- elem materialized ESI reusing dead j/first across dtor, no slot. Plain elem since B20R10F through R88-R93; hint never tried, plain can slot/reload around dtor. Late-born hint should claim freed ESI without touching map=EBX/i=EBP/np=EDI. Confirm: ESI load/test/mov/push, sub 0x10 kept, size toward 677; refute: slot/other seat/frame grows) */
             if (elem != 0) { /* B20R115: explicit !=0 elem guard (orig mov esi,[eax]/test esi,esi/jz 0x45f14f-53; truthiness thru R114). Confirm test esi/jz; refute inert. */
-                elem->~CElem0045EEE0();
-                Helper004A1368_45EEE0(elem);
+                delete elem; /* R119: delete elem, explicit dtor+free dropped (orig dtor call then free, obj 693 vs 677 thru R118; delete one EH node like upstream. Confirm order size toward 677; refute EH stores) */
             }
         }
         map->Remove(i);
@@ -3214,8 +3212,7 @@ void CUnk0045F190::Wrap(__int64 time)
 {
     for (unsigned int i = 0; i < m_a8.Size();) {
         if (time > (*m_a8.At(i))->m_0 + 10000000 &&
-            ((*(*m_a8.At(i))->m_8.At(0))->m_c == 6 ||
-             (*(*m_a8.At(i))->m_8.At(0))->m_c == 7)) {
+            ((unsigned int)((*(*m_a8.At(i))->m_8.At(0))->m_c - 6) <= 1)) { /* R119: unsigned range test reliability 6/7, or-chain dropped (orig cmp m_c,6/cmp 7 two At reloads; range one load sub/cmp. Confirm single load size toward 329; refute cmp pair) */
             for (unsigned int j = 0; j < (*m_a8.At(i))->m_8.Size(); j++) {
                 Helper004A1368_45F190((*(*m_a8.At(i))->m_8.At(j))->m_34);
                 m_728.Method0044EB60(*(*m_a8.At(i))->m_8.At(j));
@@ -3367,13 +3364,13 @@ void CUnk0045F4C0::Wrap()
         }
     }
     m_58.Method0044EA40(0x200);
-    for (int k = 0; k < 4; k++) {
-        for (unsigned int i = 0; i < m_68[k].Size(); i++) {
-            Helper004A1368_45F4C0(m_68[k].At(i)->m_34);
-            m_728.Method0044EB60(m_68[k].At(i));
+    { CQueue0045F4C0 *q = m_68; int k = 4; do { /* R119: pointer-walk queue loop countdown, indexed k dropped (orig lea ESI,[EBP+0x68]/mov EBX,4, add ESI,0x10/dec EBX/jnz. Confirm ESI walk size toward 804; refute inert) */
+        for (unsigned int i = 0; i < q->Size(); i++) {
+            Helper004A1368_45F4C0(q->At(i)->m_34);
+            m_728.Method0044EB60(q->At(i));
         }
-        m_68[k].Method0044EA40(0x20);
-    }
+        q->Method0044EA40(0x20); ++q;
+    } while (--k); }
     for (unsigned int i = 0; i < m_70c.m_4; i++) {
         Helper004A1368_45F4C0(m_70c.m_0[i]);
     }
@@ -3467,7 +3464,7 @@ void CUnk004639C0::Wrap(unsigned char *a, unsigned char *b)
     unsigned int *pa = (unsigned int *)b;
     unsigned int *pb = (unsigned int *)a;
     unsigned int sum = m_26c;
-    for (int i = 0; i < 32; i++) {
+    for (int i = 32; i > 0; i--) { /* R119: countdown counter, count-up dropped (orig jmp+pad aligned head 0x4639e0, counter slot dec/jnz unroll 4x; encrypt twin matched count-up, decrypt sum load shifts entry. Confirm jmp/pad size 389; refute inert/unroll change) */
         *pa -= (((*pb << 4) ^ (*pb >> 5)) + *pb) ^
                (sum + m_25c[(sum >> 11) & 3]);
         sum -= m_270;
@@ -3731,7 +3728,7 @@ unsigned short CUnk00463E20::Wrap(char *volatile name, /* B20R96: volatile name/
                     goto next00463E20;
                         const unsigned char state00463E20 = player->m_2f95; /* B20R99: const state byte copy (orig single mov AL,[ESI+0x2f95]/test AL,AL/cmp AL,9; double member read in && chain). Confirm one AL load; refute spill/reload */
                         /* B20R104: state/distance guard flattened to goto-next, last nested if dropped (orig 346, obj 365 push-ECX spill; orig mov AL,[ESI+0x2f95]/test AL,AL/jz tail 0x463f38, cmp AL,9/jz tail 0x463f3c, fcomp draw/fnstsw/test AH,0x41/jp tail 0x463f5d, notify fallthrough -- all guards jump to the inc EBP/cmp tail at 0x463f67. B20R102 flattened the bound/used/player guards but left this state/distance if nested, keeping state/player lifetimes nested to the loop tail. !(dist <= draw) keeps the unordered-skip semantics of orig jp. Confirm: prefix push EBX/push EBP, no push ECX, guards jump to tail, size toward 346; refute: prefix unchanged or fcomp test polarity flips) */
-                        if (!state00463E20 || state00463E20 == 9 ||
+                        if ((state00463E20 == 0 || state00463E20 == 9) || /* R119: explicit state==0 grouped ==9 (orig byte load/test cmp 9, obj 365 vs 346 thru R118. Confirm order spill drop size toward 346; refute inert) */
                             !(player->Method004840F0(x, y, z) <= draw))
                             goto next00463E20;
                         player->Method00483C90(i);
@@ -4003,7 +4000,7 @@ body004646A0: /* B20R101: body block braces removed, e/toCopy/e2/hasPlate functi
     s.m_a = e->m_bc;
     s.m_e = e->m_c0;
     s.m_12 = e->m_c4;
-    (s.m_16 = e->m_b8, s.m_1a = e->m_b0); /* R107: comma copies orig order m_b8 first (orig m_b8 copy, m_b0 load/push ebx/store; confirm toward 311 frame 0x134, refute inert). */ /* B20R104: m_b0 copy before m_b8 copy (orig 311 obj 314; orig mov ECX,[EAX+0xb0] 0x46474b, push EBX 0x464751, m_1a store, DL d4 load -- push EBX interleaved inside the last copy; statement order in copy block never swapped, only s.m_0/e R92. Confirm: push EBX between m_b0 load and m_1a store, frame 0x134 s ESP+8/bs ESP+0x28, size toward 311; refute: emitted order unchanged/inert or d4 DL store moves) */
+    s.m_16 = e->m_b8; s.m_1a = e->m_b0; /* R119: separate s stores, comma dropped (orig field stores, obj 314 vs 311 thru R118. Confirm order size 311; refute inert) */ /* R107: comma copies orig order m_b8 first (orig m_b8 copy, m_b0 load/push ebx/store; confirm toward 311 frame 0x134, refute inert). */ /* B20R104: m_b0 copy before m_b8 copy (orig 311 obj 314; orig mov ECX,[EAX+0xb0] 0x46474b, push EBX 0x464751, m_1a store, DL d4 load -- push EBX interleaved inside the last copy; statement order in copy block never swapped, only s.m_0/e R92. Confirm: push EBX between m_b0 load and m_1a store, frame 0x134 s ESP+8/bs ESP+0x28, size toward 311; refute: emitted order unchanged/inert or d4 DL store moves) */
     register const unsigned char d4004646A0 = e->m_d4; /* R109: register const d4, orig DL held to late store */ /* B20R99: const d4 byte copy (orig mov DL,[EAX+0xd4] held across Write2 setup, late byte store; direct copy can store early). Confirm DL+late store frame 0x134; refute early store */
     // B18R10: to param direct (orig EBX=to loaded
     // after Write2 from param slot, push ebx late;
@@ -4307,7 +4304,7 @@ void CUnk00465560::Wrap(float dt)
                 next00465560: /* B20R103: goto-next tail, see used guard above */
                     ++j; /* R118: prefix inner j/used tail incs, postfix dropped (orig inc ESI/add EBP,4/dec countdown slot 0x465628-35, obj 340 vs 341 thru R117 outer goto guards; prefix dosed second loop R115, inner tail postfix thru R117. Confirm inc/add/dec order kept, frame 0x10, size 341; refute inert 340) */
                     ++used;
-                } while (--countdown);
+                } while (countdown-- > 1); /* R119: post-dec countdown, pre-dec dropped (orig dec slot tail with j/used incs, obj 340 vs 341 thru R118. Confirm dec/jnz size 341; refute inert/cmp) */
             }
         nextOuter00465560:
             idx = (unsigned short)++i; /* B20R112: fused prefix-inc plus widen, split inc/assign dropped (orig inc EAX/movzx EDI,AX/cmp EDI,EDX/store i slot/jle head 0x465643, obj 340 vs 341; split form since R38 through register-const obj2 R111, fused prefix never dosed. One value node ties inc, widen and cmp so the i slot store can sink after cmp like orig. Confirm: inc/movzx/cmp/store/jle tail, frame 0x10, size 341; refute: inert 340 or idx seat shift) */ /* B20R38: split inc/widen at tail (orig inc EAX/movzx EDI,AX/cmp EDI,EDX/store i slot/jle head) */
@@ -4660,7 +4657,7 @@ afterSerial004661C0:;
     if (sub2 != 0) { /* B20R115: explicit !=0 tail sub2 guard (orig test ecx,ecx/jz 0x4664dd-e7, obj 897 vs 898; truthiness thru R114). Confirm test ecx/jz, 898; refute inert. */
         sub2->Method0046DBF0(idx);
     }
-    ++m_30d4c; /* B20R112: prefix increment, postfix dropped (orig mov EAX,[EBP+0x30d4c]/inc EAX/mov ECX,EBP/store 0x4664ef, obj 897 vs 898; twin 66550 prefix-decrement R109, prefix form never dosed here through register-const ip R111. Prefix result node lets mov ECX,EBP interleave between inc and store like orig instead of a dead postfix copy claimant. Confirm: load/inc/mov ECX,EBP/store, frame 0x124, size 898; refute: inert 897 or seat shift) */
+    m_30d4c += 1; /* R119: compound-assign counter inc, prefix dropped (orig load/inc/store tail, obj 897 vs 898 thru R118. Confirm size 898; refute inert) */ /* B20R112: prefix increment, postfix dropped (orig mov EAX,[EBP+0x30d4c]/inc EAX/mov ECX,EBP/store 0x4664ef, obj 897 vs 898; twin 66550 prefix-decrement R109, prefix form never dosed here through register-const ip R111. Prefix result node lets mov ECX,EBP interleave between inc and store like orig instead of a dead postfix copy claimant. Confirm: load/inc/mov ECX,EBP/store, frame 0x124, size 898; refute: inert 897 or seat shift) */
     Method00466080();
     Method00465C50();
     return 1;
@@ -4779,8 +4776,8 @@ int CUnk00466550::Wrap(unsigned short id, volatile unsigned char reason) /* B20R
     register const int r = reason; /* B20R103: register const r, const added to register form (orig 478 obj 477; orig movzx EBP,byte reason at 0x4665a8, push EBP both notifies, spill slot stored mov [ESP+0x1c],EBP, reloaded mov EDX/ECX,[r slot] in both log arms after EBP reuse, never reseated. Register r R83 through register idx/sub/sub2/p/idd/pool R87-R92, reference net R93, volatile-read rz/rr R96/R99, volatile reason param R97, enum idx R98, const pool R100, operand swaps R101/R102; const never on r. Immutable claimant may restore the missing byte via spill/reload shape. Confirm: movzx EBP + spill store + log-arm reloads, frame/EH unchanged, size 478; refute: size stays 477 or r seat/slot shift) */ /* R83: register r in uint-idx+named-receiver+idd context (orig movzx EBP,byte reason, push EBP for both notifies, spill slot below bs reloaded for log after EBP reuse; plain r since B20R31 may slot/reload per notify) */
     sub->Method0046AE90(idx, r);
     register CSub2_00466550 *sub2 = g_net00466550->m_0; /* B20R91: register sub2 claimant (orig mov ECX,[g_net] at 0x4665bb, mov ECX,[ECX], cmp ECX,EBX, jz, then push EBP/push ESI/call with ECX retained as this -- one ECX load tested against the EBX zero seat and kept across both arg pushes, no sub2 frame slot and no reload; plain named sub2 since R82 can be cmp-mem tested or reloaded into ECX after the pushes. All callee-saved seats are already claimed at this point (EBX zero, ESI idx, EDI this, EBP r), so the hint cannot steal a seat or grow the frame, it only raises retention priority for the ECX claimant; register hints R85-R90 went to i/guards/idx/idd/pool/p, never sub2. Confirm: mov ECX,[g_net]/mov ECX,[ECX]/cmp ECX,EBX/jz before the pushes, no reload; refute: cmp-mem form, ECX reload after pushes, or a seat/frame shift) */ /* R82: named receiver as single ECX claimant (orig mov ECX,g_net/mov ECX,[ECX]/cmp ECX,EBX/jz, ECX reused as this, r/idx pushed from EBP/ESI) */
-    if (sub2 != 0) /* B20R106: explicit !=0 test on sub2 (orig 478 obj 477; orig mov ECX,[g_net] 0x4665bb/mov ECX,[ECX]/cmp ECX,EBX zero seat 0x4665c3/jz 0x4665ce, ECX retained as this across push EBP/push ESI; explicit ==0 dosed entry guards R86, p !=0 R104, m_2de6c ==0 R105, sub2 test plain through register sub2 R91 -- pool test stays plain as control. Confirm: cmp ECX,EBX (not test ECX,ECX) before the pushes, frame/EH unchanged, size 478; refute: test form persists/inert 477 or seat shift) */
-        sub2->Method0046DC50(idx, r);
+    if (sub2 == 0) goto noSub2_00466550; /* R119: goto-flattened sub2 guard (orig cmp ECX,EBX/jz past call, obj 477 vs 478 thru R118 named zero. Confirm cmp/jz size 478; refute inert) */ /* B20R106: explicit !=0 test on sub2 (orig 478 obj 477; orig mov ECX,[g_net] 0x4665bb/mov ECX,[ECX]/cmp ECX,EBX zero seat 0x4665c3/jz 0x4665ce, ECX retained as this across push EBP/push ESI; explicit ==0 dosed entry guards R86, p !=0 R104, m_2de6c ==0 R105, sub2 test plain through register sub2 R91 -- pool test stays plain as control. Confirm: cmp ECX,EBX (not test ECX,ECX) before the pushes, frame/EH unchanged, size 478; refute: test form persists/inert 477 or seat shift) */
+        sub2->Method0046DC50(idx, r); noSub2_00466550:;
     register CPlayer00466550 *const p = m_25d84[idx]; /* B20R110: register const-pointer p, const added to register form (orig mov EBP,[EDI+ESI*4+0x25d84] at 0x4665ce, cmp EBP,EBX, m_24de4 zero store interleaved, jz, mov ECX,EBP call 0x484b00, push EBP call 0x4a1368 -- p never reseated, dies at delete, idx=ESI/this=EDI/zero=EBX frame 0x120, 478; obj 477 through register p R90, explicit p test R104, register const r R103/pool R100 -- const-pointer on p never tried. Distinct const claimant should keep the single EBP load as its own node through cmp/this-copy/push instead of folding the reload into ECX; confirm EBP load/cmp EBP,EBX/mov ECX,EBP/push EBP, frame 0x120, size toward 478; refute inert or p slot/seat shift) */ /* B20R90: register p claimant, the missing EBP-chain link (orig mov EBP,[EDI+ESI*4+0x25d84] at 0x4665ce, cmp EBP,EBX, m_24de4 zero store interleaved before jz, mov ECX,EBP call 0x484b00, push EBP call 0x4a1368, no p frame slot; register hints dosed on r R83, i R85, idx R87, idd R88, pool R89 but never p, plain p since B20R31 can slot or reload ECX for the method call. Frame-neutral. Confirm: single EBP load of m_25d84[idx], cmp EBP,EBX, mov ECX,EBP and push EBP with no p slot; refute: p takes a slot or another register, or idd loses EBP) */
     m_24de4[idx] = zero;
     if (p != (CPlayer00466550 *)zero) { /* B20R104: explicit !=0 test on p (orig 478 obj 477; orig mov EBP,[EDI+ESI*4+0x25d84] 0x4665ce/cmp EBP,EBX zero seat/m_24de4 store interleaved/jz 0x4665de; explicit ==0 dosed only entry guards R86, p test plain through register p R90/const r R103. Confirm: cmp EBP,EBX with store between cmp and jz, frame/EH unchanged, size 478; refute: test EBP,EBP persists/inert or seat shift) */

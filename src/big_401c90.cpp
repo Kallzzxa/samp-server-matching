@@ -2437,11 +2437,13 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             pri = _sw;
             break;
         }
-        case OP_SWAP_ALT:
-            operand = *(cell *)(data + stk);
+        case OP_SWAP_ALT: {
+            /* B20R119: block-local swap temp, operand claimant removed at this site (obj 5192 vs orig 5176, amx/data seat swap through R118 inner-switch 4/2/1 inert; SWAP_PRI got this form R112, SWAP_ALT never dosed and still homed the swapped value in operand). Orig 0x402c7b mov eax,[esp+0x18] stk / mov ecx,[eax+esi] / mov edx,[esp+0x14] alt / mov [eax+esi],edx / mov [esp+0x14],ecx: swapped value is a pure ECX transient, operand slot untouched, alt slot written direct. Scoped temp mirrors that lifetime, fresh allocator input for amx=EDI/data=ESI seating, size-neutral. Confirm SWAP_ALT ecx-temp form, amx=EDI/data=ESI, size toward 5176; refute frame slot for temp, inert, or cascade. C89 declaration at block start under /TC. Semantics identical. */
+            cell _sw = *(cell *)(data + stk);
             *(cell *)(data + stk) = alt;
-            alt = operand;
+            alt = _sw;
             break;
+        }
         case OP_PUSHADDR:
             stk -= sizeof(cell);
             *(cell *)(data + stk) = frm + *cip++;

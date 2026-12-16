@@ -292,8 +292,8 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
        the guard into the arg loads, mirroring the
        register-veh seating in ESI. Semantics
        identical. */
-    register int *const p = params; /* B20R110: const write-once p (orig mov edx,[esp+0x10] once 0x4732b5, mov ax,[edx+4] id, mov edx,[edx+8] p[2] before amx reload 0x4732da, veh esi across call; register p R42, const pool R100/out R108/bits R109, p constness never varied, obj 241 vs orig 237 +4 extra reload); confirm 237, single edx params seat, no extra reload; refute inert 241. Same value/uses/order, p never reseated. */
-    id = (EId004732A0)(unsigned short)p[1]; /* B20R97 enum assign, ushort truncation kept */ /* B20R96 split-decl assignment, see entry decl */
+    /* B20R119: redundant claimant p dropped, register-hinted params formal used directly (obj 241 vs orig 237, orig params seated once in EDX no second reload; p inherited R36 before formal was hinted R115). Confirm 237 single edx params seat; refute inert 241. */
+    id = (EId004732A0)(unsigned short)params[1]; /* B20R97 enum assign, ushort truncation kept */ /* B20R96 split-decl assignment, see entry decl */
     /* B20R21: drop the Is() slot re-check, keep only
        At() (obj 241 vs orig 237, prefix diff +0x24 in
        the guard).  Is(id) tests m_3f54[id] != 0 and the
@@ -772,7 +772,7 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
            and for frame slots orig does not have;
            direct args leave p/amx/&cell as the only
            call-setup values. Same values/order. */
-        Helper00403100(amx, p[2], (int *)&cell);
+        Helper00403100(amx, params[2], (int *)&cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps

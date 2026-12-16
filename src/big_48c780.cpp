@@ -557,7 +557,14 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * obj already slots it (inert) or the freed
      * register tightens allocation elsewhere. */
     volatile unsigned int numAvailableBytes;
-    unsigned int state;
+    /* B20R119: state+posState as one struct local (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; struct grouping repPair R101/bytePair R115/priceTrio R117 inert, align(8) priceTrio R118 refuted realign 4663 reverted, commutes R96-R111 land 4552). Orig homes state in EBX (optimum[0].State store from EBX 0x48c994) and posState slot-resident [esp+0x1c] (store 0x48c990, reload 0x48c9e8 after literal call), two distinct homes live across every main-loop phase; as loose scalars VC can alias one into a phase-temp slot, keeping frame two slots short. One aggregate claimant forces two contiguous distinct slots toward frame 0x6c and reseats neighbouring displacements. Mentions unchanged via macros, no shadow decls of either name below. Confirm frame 0x6c and/or size toward 4548; refute inert 4552/0x64, loose-pair grouping closed. Semantics identical. */
+    struct CStatePair119 {
+        unsigned int state;
+        unsigned int posState;
+    };
+    CStatePair119 statePair119;
+#define state statePair119.state
+#define posState statePair119.posState
     /* Batch 18 round 9 (obj 4519 vs orig 4548, -29,
      * /Ob1): alias EXTEND (+8) and volatile
      * numAvailableBytes (+16) kept.  Fresh lever for
@@ -594,7 +601,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * landing ~4534-4564; risk: overshoot, or the
      * posState lesson repeats (freed register tightens
      * elsewhere and size falls). */
-    unsigned int posState;
+    /* B20R119: posState decl folded into CStatePair119 above */
     /* Batch 18 round 11 (obj 4809 vs orig 4548, +261,
      * /Ob1): round-10 volatile cur was catastrophic
      * (+290 over the 4519 form), so cur reverts to

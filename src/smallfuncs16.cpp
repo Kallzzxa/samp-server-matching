@@ -1506,7 +1506,31 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
     // node may claim ebx as orig.
     /* B20R51: plain dest2 local born second, after cachedLo (CI +0x6 obj 42 vs orig 4a: cachedLo in eax, dest load gone after R50 dropped dest2; orig mov ecx,[edx+0x18] then mov eax,[esp+0xc] dest, dest homed back into its arg slot [esp+0x1c], reloaded edi at loop head). Plain (not volatile R5-R49) dest2 in current register-cachedLo/off combo asks eax=dest competing load so cachedLo takes ecx, and slot homing/update as orig. */
     /* B20R52: volatile dest read, plain dest2 (orig mov ecx,[edx+0x18] then mov eax,[esp+0xc] dest; CI seats swapped eax/ecx, plain dest load hoists over volatile cachedLo read). Volatile dest read pins order after cachedLo; plain dest2 keeps slot homing. */
-    dest = *(char *volatile *)&dest;
+    /* B20R119: volatile dest self-assign dropped
+       (obj 233 vs orig 228 thru R118 pp elimination;
+       pin added B20R52 when p was a plain param with
+       a pp alias and dest plain, to stop the dest
+       load hoisting over the volatile cachedLo read.
+       Since then dest became register R112, p
+       register R113 + const R116, pp eliminated R118
+       -- sole register-const p claimant now orders
+       the entry loads, and the pin instead forces a
+       dest slot load+store pair pinned here, before
+       remaining/selection. Orig homes dest late:
+       mov eax,[esp+0xc] dest after ecx=cachedLo,
+       staggered pushes ebx/ebp/esi/edi with
+       cmp ecx,ebp interleaved, mov [esp+0x1c],eax
+       only after mov edi,len 0x40e1aa-1b2, then
+       remaining homed [esp+0x10]. Dropping the pin
+       lets VC7.1 schedule dest homing at that late
+       point and shed the early RMW traffic toward
+       228; dest2 alias slot traffic in the copy
+       loop unchanged. Confirm: size toward 228,
+       edx=p/ecx=cachedLo/eax=dest entry, dest store
+       after edi=len; refute: inert 233 or dest load
+       hoists ahead of cachedLo again (seats swap),
+       then restore the pin. Same values/semantics,
+       mangling untouched. */
     char *&dest2 = dest;
     /* B20R91: node declaration moved to function top (see there) */
     /* B20R39: register remaining, declared after node.

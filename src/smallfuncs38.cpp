@@ -1696,9 +1696,26 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        refute: data stays ebx or a slot store appears. */
     lenCopy = len; /* B20R95 */
     CBit38 bs(data, lenCopy, 0);
-    rpc.m_8.m_0 = id.m_0; /* R84: split id copy in orig store order, minimal non-EH store-order axis (R83 was plain buf). Orig stores id dword [ebp+0x4c] first, then rpc.m_e=this [ebp+0x52], then id word [ebp+0x50], interleaved with IgnoreBits(8) push/lea; whole-struct rpc.m_8=id lets VC emit dword+word together before m_e. Member-wise stores mirror orig sequence. Semantics identical. Confirm: dword store, m_e store, word store order; refute: inert/coalesced. */
+    /* B20R119: id copy as 6-byte memcpy intrinsic
+       (obj data=ebx at +0x24 vs orig 0x451ff6
+       mov edi,[data]; orig 0x45200a mov ecx,[id] /
+       mov dx,[id+4] / mov [rpc.m_8],ecx, then
+       IgnoreBits(8) push/lea interleaved with
+       mov [rpc.m_e],esi / mov [rpc.m_8+4],dx --
+       dword+word copy split around the m_e store
+       and call setup. Split member stores since
+       R84, whole-struct assign before that, every
+       claimant/switch/goto dose R86-R118 inert;
+       memcpy form never tried in this unit. The
+       intrinsic copy node may schedule its two
+       stores around m_e and the IgnoreBits setup
+       as orig and reseat the data range live
+       across it to edi. POD copy, no frame/EH/
+       decl change. Confirm: +0x24 mov edi,[data]
+       with dword/m_e/word store interleave kept;
+       refute: data stays ebx or obj grows. */
+    memcpy(&rpc.m_8, &id, sizeof(id));
     rpc.m_e = self;
-    rpc.m_8.m_4 = id.m_4;
     bs.IgnoreBits(8);
     /* B20R103: '(' test as inverted goto extraction
        (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data],
@@ -3086,10 +3103,25 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
         /* B20R32: key copied as one struct assignment
            (orig lea eax,[edi+0x89c] then four [eax+N]
            dword stores from key in ecx). */
-        *(int *)remote->m_89c = *(int *)key; /* B20R111: key copy pointer-arith deref stores (obj 569 vs 570 inc eax vs inc al; orig lea eax,[edi+0x89c] 0x455a93 edx stores +0/+4/+8, ecx +0xc; whole-struct R32, subscript R110 only). Confirm 570 inc al four stores; refute 569/grows. */ /* B20R110: key copy as four dword subscript stores (obj 569 vs orig 570 inc eax vs inc al; orig 0x455a93 lea eax,[edi+0x89c] then mov edx,[ecx]/mov [eax],edx, [ecx+4]/[eax+4], [ecx+8]/[eax+8], [ecx+0xc]/[eax+0xc], m_cb0=7 after; whole-struct assign since B20R32 lets VC schedule copy as one node -- explicit dword stores mirror orig lea+store sequence and reseat tail claimant priority back to len inc al/mov bl,al; confirm obj 570 inc al lea eax,[remote+0x89c] four stores, refute 569/grows) */
-        *((int *)remote->m_89c + 1) = *((int *)key + 1);
-        *((int *)remote->m_89c + 2) = *((int *)key + 2);
-        *((int *)remote->m_89c + 3) = *((int *)key + 3);
+        /* B20R119: key copy as 16-byte memcpy
+           intrinsic (obj 569 vs orig 570 inc eax
+           vs inc al 0x4559fa, mov bl,al 0x4559fe;
+           orig 0x455a8a mov ecx,[key] / mov
+           edx,[ecx] / lea eax,[edi+0x89c] / mov
+           [eax],edx, then edx stores +4/+8 and ecx
+           +0xc, m_cb0=7 after. Whole-struct assign
+           R32, subscript stores R110, pointer-arith
+           deref stores R111, every len/claimant/
+           assignment-in-address/switch dose inert;
+           memcpy form never tried in this unit.
+           Intrinsic expansion is a different copy
+           node than explicit stores and may reseat
+           tail claimant priority back to len inc
+           al/mov bl,al. No frame/EH/decl change.
+           Confirm: obj 570 inc al, lea eax,
+           [remote+0x89c] four dword stores kept;
+           refute: stays 569 inc eax or grows. */
+        memcpy(remote->m_89c, key, sizeof(*key));
         remote->m_cb0 = 7;
     }
 flagDone38:
@@ -4819,12 +4851,29 @@ xorLoop: /* B20R103: XOR loop as label+goto extraction,
        buf[0]=0x10, then buf+9/+0xd; named pay locals
        let VC schedule its own load/store order, part
        of obj -1). */
-    ((int *)(buf + 1))[0] = ((int *)packet)[0]; /* B20R111: first payload dword subscript (cast-deref since R74, obj 1023 vs 1024 pad short 4586f9; orig mov eax,[ebx]/mov [esp+0x181],eax). Confirm 1024 7-byte pad; refute inert 1023. */
-    ((int *)(buf + 5))[0] = ((int *)(packet + 4))[0]; /* B20R116: second payload dword subscript form, cast-deref since R74 first dword subscripted R111 (orig mov ecx,[ebx+4] mov [esp+0x185],ecx 45874b, obj 1023 vs 1024 lea-esp pad). Confirm 1024; refute inert 1023. */
-    ((int *)(buf + 17))[0] = ((int *)(packet + 16))[0]; /* B20R118: third payload dword subscript form, cast-deref since R74, first dword subscripted R111, second R116 (orig 0x458765 mov ecx,[ebx+0x10]/0x458768 mov [esp+0x191],ecx ahead of buf[0]=0x10 store, obj 1023 vs orig 1024 lea-esp pad). Confirm: obj 1024, ecx load/store order kept; refute: inert 1023. */
+    /* B20R119: payload copy as one 20-byte memcpy
+       intrinsic (obj 1023 vs orig 1024, 7-byte
+       lea esp pad at 4586f9 short; orig after
+       inc ebx loads [ebx]/[ebx+4]/[ebx+8]/
+       [ebx+0xc]/[ebx+0x10] into eax/ecx/edx/
+       eax/ecx and stores buf+1/+5/+0x11, then
+       buf[0]=0x10, then buf+9/+0xd -- five dword
+       load/store pairs with the header byte store
+       sunk mid-copy, the shape of an intrinsic
+       20-byte copy plus a separate byte store.
+       Named pay locals before R74, explicit dword
+       stores since R74, subscript forms R111/
+       R116/R118 all inert; single memcpy of the
+       payload never tried in this unit. Copy-node
+       scheduling may sink the buf[0] store as orig
+       and reseed the alignment-pad choice. Same
+       20 bytes, packet already incremented, no
+       frame/EH/decl change. Confirm: obj 1024
+       with 7-byte pad, five dword pairs kept;
+       refute: inert 1023 or copy expands to a
+       call/rep form and grows. */
     buf[0] = 0x10;
-    *(int *)(buf + 9) = *(int *)(packet + 8);
-    *(int *)(buf + 13) = *(int *)(packet + 12);
+    memcpy(buf + 1, packet, 20);
     /* B20R22: res payload copy as struct assignment (obj 1020 vs orig 1024, -4; guard layouts, declaration placement, j bound/operand/register and dtor-shape doses recorded, payload copy shape never reshaped -- a 32-byte struct assignment at the unaligned buf+0x15 may expand to a different load/store schedule than memcpy intrinsic and restore the missing bytes; same 32 bytes copied) */
     /* B20R26: res payload copy split into two 16-byte
        half-struct copies (obj 1022 vs orig 1024, -2;

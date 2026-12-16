@@ -507,7 +507,7 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
            (canonicalised to the LICM temp), or peel
            deleted/size moves. Semantics/mangling
            unchanged incl. empty sub. */
-        unsigned char first =
+        register unsigned char first = /* B20R119: register hint on named scan invariant first (obj 154 vs orig 152, push esi first vs orig push ebx=ca; first named plain only in R118, so it is now the sole named local never hinted -- ca/s/sub/diff carry register, c/cb/b hints tried and dropped R89-R98). Orig dl=first computed at outer top 0x468c92-0x468ca0 and preserved across every scan helper(c) call, cmp al,dl 0x468cab, while ebx=ca pushes first at 0x468c80: first is a real byte claimant in the seating queue, and hinting it completes the claimant set in orig order, reseeding allocation toward ebx=ca first and dropping the 2 shuffle bytes. Confirm: 152, first push ebx, dl=first at outer top, peel volatile re-call kept. Refute: inert 154 push esi first, or first claims a callee-saved register and size grows. Hint only, semantics/mangling unchanged incl. empty sub. */
             (unsigned char)Helper00468C60_19((unsigned char)*sub);
         while (first !=
                    (unsigned char)Helper00468C60_19(c) && /* B20R116: scan casts unsigned like peel/inner, signed kept every dose (orig mov dl,al 0x468ca0 cmp al,dl byte-only; obj 154 push esi). Confirm 152 push ebx; refute inert 154. */

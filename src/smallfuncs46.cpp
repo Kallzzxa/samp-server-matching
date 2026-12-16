@@ -708,10 +708,36 @@ struct CBig46 {
 // adjacently in declaration order by construction, and
 // the pair constructor forwards the bsIn arguments.
 /* B20R109: bsIn as base subobject of adjacency block (obj 1649 vs orig 1646, frame 0x748, funclets 0x4b1cc0/1ccb/1cd6/1cf8 uncredited, ebx open; bsIn split own local R105 regressed 1669, member accessor R108/register failed R107/polarity R106 inert, temp/volatile/register/align/pad/decl exhausted). Orig EH two objects: state dword 0 between bsOut lea and ctor 0x49cf09-17, state byte 1 0x49cf55, done destroys out state 0 then in state -1 0x49d4d1-0x49d4f4, funclets single-object lea+jmp dtors. Base subobject holding in constructed as own phase before out member, destroyed after it, adjacency/offsets unchanged (in +0, out +0x118). Confirm state stores/funclet leas ebp-0x708/-0x5f0, size toward 1646; refute inert/frame grows. */
-struct CBsIn46 {
-    CBit46s in;
+/* B20R119: BitStream itself as the base subobject, no
+   member layer (prev obj 1649 vs orig 1646, frame 0x748,
+   4 funclets uncredited; in-as-base-holding-member R109
+   and out-as-second-base-holding-member R118 both inert,
+   explicit empty pair dtor R116 obj 1672 refuted, pair
+   removal R117 obj 1669 refuted). Orig EH is exactly two
+   plain BitStream locals: FuncInfo 4 states, funclets
+   lea ecx,[ebp-0x708] in / lea ecx,[ebp-0x5f0] out each
+   jmp BitStream dtor, guarded and unguarded temp-string
+   dtors, state stores dword 0 then byte 1. Obj instead
+   has extra funclets through mov ecx,[ebp-0x10] absent
+   in orig: the saved-this slot of an enclosing object
+   whose member must be destroyed, i.e. the CBsIn46 /
+   CBsOut46 wrapper layer (in/out as members of bases).
+   Making each wrapper derive from CBit46s removes that
+   layer: the base subobject at pair+0 / pair+0x118 IS
+   the BitStream, so its destruction action is the
+   BitStream dtor at a fixed ebp offset, lea+jmp shaped,
+   with no enclosing this to reload. Offsets unchanged
+   (align(8) 0x118 stride, gap/arrays/big after bases);
+   use sites go through In46()/Out46() accessors naming
+   each base. Confirm: [ebp-0x10] funclets gone, funclet
+   leas ebp-0x708/-0x5f0, byte state-1 store, size
+   1649 toward 1646; refute: wrapper dtor emitted as a
+   separate call, combined pair funclet retained, or
+   frame/offsets move. Same objects/order/uses, the
+   function symbol is not mangled by local types. */
+struct CBsIn46 : CBit46s {
     __forceinline CBsIn46(char *data, int bytes)
-        : in(data, bytes, 0)
+        : CBit46s(data, bytes, 0)
     {
     }
 };
@@ -734,9 +760,8 @@ struct CBsIn46 {
    funclet leas ebp-0x708/-0x5f0, size 1649 -> 1646;
    refute: inert (same member-action unwind) or frame/
    offsets move. Same objects/order/uses, not mangled. */
-struct CBsOut46 {
-    CBit46s out;
-    __forceinline CBsOut46() : out()
+struct CBsOut46 : CBit46s {
+    __forceinline CBsOut46() : CBit46s()
     {
     }
 };
@@ -816,8 +841,17 @@ struct CBsPair46 : CBsIn46, CBsOut46 {
        0x44d930, lea esp+0x170/call 0x44d8a0); see
        B20R106 restore note at the in member. */
     __forceinline CBsPair46(char *data, int bytes)
-        : CBsIn46(data, bytes), CBsOut46() /* B20R118: two base phases, see CBsOut46 */
+        : CBsIn46(data, bytes), CBsOut46() /* B20R119: direct BitStream bases, see CBsIn46 */
     {
+    }
+    /* B20R119: name each direct base (see CBsIn46) */
+    __forceinline CBit46s &In46()
+    {
+        return *(CBsIn46 *)this;
+    }
+    __forceinline CBit46s &Out46()
+    {
+        return *(CBsOut46 *)this;
     }
     /* B20R116: explicit empty forceinline dtor on the
        pair (obj 1649 vs orig 1646, frame 0x748, 4
@@ -1513,13 +1547,13 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        version slot / push / lea bsIn / call, with
        authLen/gpciLen zero stores interleaved,
        before modByte/nameLen reads. */
-    bsPair.in.ReadBits46((unsigned char *)&small.version, 0x20, 1);
-    bsPair.in.ReadBits46((unsigned char *)&small.modByte, 8, 1);
-    bsPair.in.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
-    bsPair.in.ReadCompressed46(bsPair.name, small.nameLen);
+    bsPair.In46().ReadBits46((unsigned char *)&small.version, 0x20, 1);
+    bsPair.In46().ReadBits46((unsigned char *)&small.modByte, 8, 1);
+    bsPair.In46().ReadBits46((unsigned char *)&small.nameLen, 8, 1);
+    bsPair.In46().ReadCompressed46(bsPair.name, small.nameLen);
     bsPair.name[small.nameLen] = 0;
-    bsPair.in.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
-    bsPair.in.ReadBits46((unsigned char *)&small.authLen, 8, 1);
+    bsPair.In46().ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
+    bsPair.In46().ReadBits46((unsigned char *)&small.authLen, 8, 1);
 
     /* B20R77: authLen zero test via a plain byte copy
        (orig mov al,[esp+0x1f] / test al,al at 0x49d025,
@@ -1547,7 +1581,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
             goto done;
         }
     }
-    bsPair.in.ReadCompressed46(bsPair.auth, small.authLen);
+    bsPair.In46().ReadCompressed46(bsPair.auth, small.authLen);
     bsPair.auth[small.authLen] = 0;
     /* B20R74: single gpciLen read into a plain copy.
        Orig loads the byte once (mov al,[esp+0x1d] at
@@ -1567,8 +1601,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        stays 0, so the unknown fill is reached as
        orig's jmp past the test. */
     unsigned char gpciLenCopy = 0;
-    if (bsPair.in.m_0 - *(int *)((char *)&bsPair.in + 8) > 0) {
-        bsPair.in.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
+    if (bsPair.In46().m_0 - *(int *)((char *)&bsPair.In46() + 8) > 0) {
+        bsPair.In46().ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
         gpciLenCopy = small.gpciLen;
         if (gpciLenCopy > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
@@ -1597,7 +1631,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
         *(CUnknown46 *)bsPair.gpci =
             *(const CUnknown46 *)"unknown";
     } else {
-        bsPair.in.ReadCompressed46(bsPair.gpci, gpciLenCopy); // B20R74: orig movzx eax,al
+        bsPair.In46().ReadCompressed46(bsPair.gpci, gpciLenCopy); // B20R74: orig movzx eax,al
         bsPair.gpci[small.gpciLen] = 0; // B20R74: orig slot reload for NUL
     }
 
@@ -2078,7 +2112,7 @@ reject2: /* B20R40: orig 0x49d422 name arm */
                in the post-auth arm position R40 created. */
             volatile unsigned char reason2;
             reason2 = 2;
-            bsPair.out.WriteBits46((char *)&reason2, 8, 1); /* B20R101: pair member, see declaration */
+            bsPair.Out46().WriteBits46((char *)&reason2, 8, 1); /* B20R101: pair member, see declaration */
         }
         goto rejectSend;
 reject1: /* B20R40: orig 0x49d432 */
@@ -2087,10 +2121,10 @@ reject1: /* B20R40: orig 0x49d432 */
 reject4: /* B20R40: orig 0x49d439, falls into reject WriteBits */
         small.reason = 4;
 reject:
-        bsPair.out.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile, B20R101 pair member
+        bsPair.Out46().WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile, B20R101 pair member
     rejectSend: // B20R10F: name arm joins here (above)
         g_0051C18C_46->SendRPC46(&g_004C0170_46,
-                                 (CBit46 *)&bsPair.out, 1, 6, 0,
+                                 (CBit46 *)&bsPair.Out46(), 1, 6, 0,
                                  small.addr, 0, 0, g_004EBDDC_46,
                                  g_004EBDE0_46, 0);
         g_0051C18C_46->CloseConnection46(small.addr);
@@ -3054,9 +3088,9 @@ int Func0049E480(unsigned int ip,
             return 1;
         ptr = buf = (char *)Helper0049F654_46(players * 0x1d + 0xd); /* B20R117: chained ptr=buf bind, header through ptr, ptr advance separate (orig 1957; buf assign + header through buf + ptr=buf+11 since R106 header struct). Orig c: mov ebp,eax malloc into ptr home, mov ecx,ebp header dest copy, stores through ecx, mov edi,ebp buf home, add ebp,0xb ptr advance interleaved with the byte store (0x49e7b3-0x49e7d2). Separate buf bind lets VC seat malloc in edi and lea ptr from it, dropping the ecx dest copy / add shape. Confirm: mov ebp,eax + mov ecx,ebp + mov edi,ebp + add ebp,0xb, size toward 1957; refute: inert or buf/ptr homes rotate. Same value/order, not mangled. */
         *(CHead46 *)ptr = *(const CHead46 *)dataCopy; /* B20R106: struct header copy, see CHead46 */
-        ptr += 11;
+        ptr = ptr + 11; /* B20R119: explicit load-add-store ptr advances in c/d (orig 1957; explicit ptrI advances i-case R113/R116, split byte-store advance in loops R118, fused ptr += 11 / += 2 here never varied). Orig c add ebp,0xb 0x49e7cc interleaved with header byte store, mov word [ebp],si 0x49e7d2, add ebp,2 0x49e7dd before buf slot store; d same at 0x49e8e1/0x49e8e6. Separate named advance nodes mirror the i-case eax chain in ebp. Confirm add ebp,0xb / add ebp,2 at those points, size toward 1957; refute inert or ptr takes a slot. Same writes/order, not mangled. */
         *(unsigned short *)ptr = (unsigned short)players;
-        ptr += 2;
+        ptr = ptr + 2; /* B20R119: see ptr + 11 above */
         // B18R10: register i (size already = orig;
         // orig homes the counter in ebx in both
         // loops -- xor ebx / inc ebx / cmp
@@ -3144,9 +3178,9 @@ int Func0049E480(unsigned int ip,
             return 1;
         ptr = buf = (char *)Helper0049F654_46(players * 0x22 + 0xd); /* B20R117: chained ptr=buf bind, see c case (orig d mov ebp,eax / mov ecx,ebp / mov edi,ebp / add ebp,0xb at 0x49e8ca-0x49e8e6) */
         *(CHead46 *)ptr = *(const CHead46 *)dataCopy; /* B20R106: struct header copy, see CHead46 */
-        ptr += 11;
+        ptr = ptr + 11; /* B20R119: explicit load-add-store ptr advances in c/d (orig 1957; explicit ptrI advances i-case R113/R116, split byte-store advance in loops R118, fused ptr += 11 / += 2 here never varied). Orig c add ebp,0xb 0x49e7cc interleaved with header byte store, mov word [ebp],si 0x49e7d2, add ebp,2 0x49e7dd before buf slot store; d same at 0x49e8e1/0x49e8e6. Separate named advance nodes mirror the i-case eax chain in ebp. Confirm add ebp,0xb / add ebp,2 at those points, size toward 1957; refute inert or ptr takes a slot. Same writes/order, not mangled. */
         *(unsigned short *)ptr = (unsigned short)players;
-        ptr += 2;
+        ptr = ptr + 2; /* B20R119: see ptr + 11 above */
         // B18R10: register i (size already = orig;
         // orig homes the counter in ebx in both
         // loops -- xor ebx / inc ebx / cmp

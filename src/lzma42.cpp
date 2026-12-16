@@ -399,7 +399,16 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
                     return 0;
                 }
             }
-            EU424(p, 0x28) = EU424(p, 0x24) + EU424(p, 0x58) * 4;
+            /* B20R119: son via pointer arithmetic, upstream
+               LzmaEnc_Alloc form p->son = p->buf + hashSizeSum
+               (orig eax=buf from aab0 return, ecx=m_58,
+               lea edx,[eax+ecx*4] 0x48ac1e-24; integer
+               buf + m_58*4 form reloads buf as a scalar
+               claimant. Confirm lea base eax buf, size
+               toward orig 374 push edi first; refute
+               inert 376) */
+            *(unsigned int **)((char *)p + 0x28) =
+                *(unsigned int **)((char *)p + 0x24) + EU424(p, 0x58);
         }
     }
 done:
@@ -919,12 +928,12 @@ __declspec(noinline) unsigned int *Func0048AEB0(
         if (pb[len] < cur[len]) {
             *ptr0 = oldMatchPos;
             ptr0 = &pair[1]; /* B20R110: index-address ptr0 reseat (orig lea esi,[eax+4] 0x48afdd, mov eax,[esi] pp->hi 0x48afe0, ptr0 slot store [esp+0x10],esi 0x48afe8 -- address and load share the +4 form off eax=pair; &pp->hi struct-member form before, twin 0x48b030 index-address R109, never here. Confirm lea [pair+4] feeding both slot store and hi load, size toward orig 373 frame 0x10; refute inert/frame grows) */
-            newMatchPos = (ENewMatchPos0048AEB0)pp->hi; /* B20R114 enum assign */
+            newMatchPos = (ENewMatchPos0048AEB0)*ptr0; /* B20R119: upstream matchPos = *ptr0 after reseat (orig lea esi,[eax+4] / mov eax,[esi] 0x48afdd-e0, load through reseated ptr0; pp->hi form loads via pair base. Confirm lea+load share esi, size toward orig 373 frame 0x10; refute inert) */
             *(volatile unsigned int *)&len1 = len;
         } else {
             *ptr1 = oldMatchPos;
             ptr1 = pair; /* B20R118: ptr1 reseat plain pair (orig mov dword [esp+0x14],eax pair at 0x48b000 then mov eax,[eax] pp->lo, no lea; pb<cur arm ptr0 index-address R110, this arm kept struct-member &pp->lo which can emit lea/add claimant. Confirm slot store of pair reg directly, size toward 373 frame 0x10; refute inert) */
-            newMatchPos = (ENewMatchPos0048AEB0)pp->lo; /* B20R114 enum assign */
+            newMatchPos = (ENewMatchPos0048AEB0)*ptr1; /* B20R119: upstream matchPos = *ptr1 after reseat (orig slot store pair eax / mov eax,[eax] 0x48b000-04; pp->lo form loads via pair base. Confirm slot store then load through ptr1, size toward 373; refute inert) */
             *(volatile unsigned int *)&len0 = len;
         }
         /* B20R74: delta recomputed at the loop tail
@@ -1407,8 +1416,14 @@ __declspec(noinline) void Func0048B030(
         delta = (EDelta0048B030)(pos - matchPosReg); /* B20R100 enum assign */
     } while (cutValue != 0); /* B20R117 tail test, see head */
     }
-    *ptr0 = 0;
-    *ptr1 = 0;
+    /* B20R119: chained zero exit, upstream SkipMatchesSpec
+       form *ptr0 = *ptr1 = 0 (orig edx=ptr0 held from
+       decide/tail, eax=ptr1 slot reload 0x48b145, stores
+       [edx],0 then [eax],0 0x48b14c-52; separate stores
+       let VC reload both pointers. Confirm edx store
+       first, size toward orig 301 frame 0xc; refute
+       inert 304) */
+    *ptr0 = *ptr1 = 0;
 }
 
 // ---- 0x0048b210 Bt2_GetMatches-like ----
@@ -1654,7 +1669,8 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
     // Batch 18 R8: len set before count, as in
     // 0x48b3a0 (orig xor ebp,ebp for count, mov edi,2
     // for len; count-first swapped the pair, -2).
-    count = (ECount0048B210)0; /* B20R112 enum assign */ /* R82: xor ebp,ebp before cmp edx,ecx; len=2 split into both arms below (mov edi,2 between cmp and jnc) */
+    count = (ECount0048B210)0; /* B20R112 enum assign */
+    len = (ELen0048B210)2; /* B20R119: len preset before delta2 test, upstream Bt2 form (orig xor ebp,ebp count / cmp edx,ecx / mov edi,2 0x48b289-8d, edi=len preset surviving both jnc and first-byte jnz to push edi matchMinLen; len=2 only in else arm since R82 makes edi birth branch-local. Confirm mov edi,2 between cmp and jnc, size toward orig 396 frame 0x8; refute inert or preset sunk into else) */
     unsigned int lenLimitReg; /* B20R88: one lenLimit copy for both exits, born per-path below */
     if (delta2 < cycSize && *(cur - delta2) == cur[0]) { /* B20R107: combined delta/byte condition, single no-match arm (orig cmp edx,ecx/jnc 0x48b33a reload 0x48b28b-92, byte cmp/jnz 0x48b33a 0x48b29e-a0, mov edi,2 len preset; nested ifs with duplicated len=2/reload arms here. Confirm both jumps to one reload site, size toward orig 396 frame 0x8; refute inert or len preset lost) */ /* B20R101: pointer-deref delta2 first-byte compare, delta3 twin form (orig mov ecx,eax / sub ecx,edx / mov cl,[ecx] / cmp cl,[eax] at 0x48b298-9e, ecx scratch clobbered, eax=cur preserved; negative-index cur[-(int)delta2] before. Confirm sub into ecx + deref, size toward orig 396 frame 0x8; refute inert or cur clobbered/reloaded) */
         // Batch 17 R2: index len loop (original neg-delta
@@ -1846,7 +1862,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
             return count;
         }
     } else {
-        len = (ELen0048B210)2; /* B20R108 enum assign */
+        /* B20R119: len preset above, no else-arm len=2 */
         /* B20R88: lenLimit reload on the no-match
            paths only (asm mov ecx,[esp+0x1c] at
            0x48b33a, reached from jnc 0x48b292 and

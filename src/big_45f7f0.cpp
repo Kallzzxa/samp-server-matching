@@ -791,7 +791,36 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 CRange0045F7F0 *rangeMin = ackRanges.At(i);
                 m_3d8 += ackRanges.At(i)->m_2 - rangeMin->m_0;
             }
-            if (ackRanges.At(i)->m_2 - ackRanges.At(i)->m_0 >
+            /* B20R119: named m_0-side range pointer at
+               the messageholelimit (1) check (obj 2614
+               vs orig 2613, +1 before +0x33e cleanup
+               reloc; R115 named first At at range
+               check, R118 named m_0 side at m_3d8
+               accumulation, R117 positive early-exit
+               guard overshot 2614 -> 2602 reverted --
+               this third At pair never varied). Orig
+               0x45f9cb-0x45f9f6: At(i) result homed
+               callee-saved (mov ebp,eax 0x45f9da),
+               second At(i) in eax, movzx edx,[eax+2] /
+               movzx eax,[ebp] / mov ebp,[esp+0x2c]
+               (messageHoleLimit reload) / sub edx,eax /
+               cmp edx,ebp / jg log block -- FIRST call
+               is m_0 side with ebp-length live range
+               spanning second call. Anonymous
+               At->m_2 - At->m_0 lets VC evaluate m_2
+               side first and home it in ebp instead,
+               reshuffling early pad by +1. Naming m_0
+               result first mirrors orig call order and
+               ebp identity; At(i) count in check (2)
+               and log arg re-calls unchanged, signed
+               compare, return and EH scopes unchanged.
+               Confirm: 2614 -> 2613, +0x33e shift
+               clears; refute: still 2614 (VC already
+               ebp-homes m_0 side) or frame grows if
+               slot-homed. */
+            {
+            CRange0045F7F0 *rangeHole = ackRanges.At(i);
+            if (ackRanges.At(i)->m_2 - rangeHole->m_0 >
                 messageHoleLimit) {
                 Func00491FA0(
                     "[warning] client exceeded "
@@ -802,6 +831,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 *isOfflineMessage = true;
                 return true;
             }
+            } // B20R119: rangeHole scope ends
 
             /* B20R87: ack seq-loop condition operand order (obj 2614 vs orig 2613 reloc shift +0x33e early region; R81/R82 stats, R85 temp, R86 i-reset inert). Orig entry min cmp bp,[eax]/jc 0x45fa0e, loop-head MAX cmp bp,[eax+2]/ja 0x45fa2a, tail inc ebp+min cmp bp,[eax]/jnc 0x45faa8, pad 0x45fa19. Min-first invites min at head reshuffling pad; max-first mirrors split. At() count/values unchanged. */
             /* B20R96: seq loop split into tail-min

@@ -783,10 +783,42 @@ void __stdcall ProcessNetworkPacket(
 
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         /* B20R41: register hint on the 0x19-branch lengthBits, the only one of the three V08-loop lengthBits still plain (obj 2991 vs orig 2989, +2; R39 hinted the banned-branch one inert, R40 throttle pair inert, third already register). Orig seats this one in esi with no spill slot: 0x456790 lea esi,[ecx*8] under the plugin-count guard, push esi per V08 iteration, edi=i. Hinting this middle claimant completes the orig claimant set (edi/esi/esi) and targets the 2B pad excess; semantics/EH unchanged. */
-        register int lengthBits = length * 8;
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
-                                 systemAddress);
+        /* B20R119: guard-sunk 0x19-branch lengthBits
+           (obj 2991 vs orig 2989, +2; R118 guard-sunk
+           banned site kept, R115 final site, R117
+           word-compare cast inert, R116 unsigned
+           pingId kept). Orig tests the plugin count
+           and jbe-skips BEFORE computing length*8
+           here too: 0x456784 mov eax,[ebp+0x3bc] /
+           xor edi,edi / test eax,eax / jbe
+           0x4567d6, only then 0x456790 lea
+           esi,[ecx*8] under the guard, push esi per
+           V08 iteration, i in edi. Source computed
+           lengthBits unconditionally before the for.
+           This middle site is the last of the three
+           V08 loops not guard-sunk (banned R118 edi
+           claimant, final R115 esi claimant; here
+           esi lengthBits with edi i and length live
+           in ecx from the id/length test, a distinct
+           claimant set). Wrapping loop+decl in
+           if (m_3b8.m_4) forces the orig
+           guard-then-lea order and keeps the esi
+           claimant out of the zero-plugin path,
+           targeting the 2B pad excess. Confirm: obj
+           2989 or byte gain at 0x456784-0x4567d6;
+           refute: obj stays 2991 (guard merged with
+           for test, site inert like R115/R118) or
+           grows (duplicated count test, revert).
+           lengthBits used only in this loop, for
+           still re-reads m_4 per iteration;
+           semantics/EH/mangling unchanged, funclets
+           4b0ea6/4b18db/4b1d10 untouched. */
+        if (rakPeer->m_3b8.m_4) {
+            register int lengthBits = length * 8;
+            for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+                rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+                                     systemAddress);
+        }
         /* B20R44: revert B20R43 member-direct pending (obj 2991 -> 3039, +48 over orig 2989; allocation flip) restoring the pending local, plus register hints on first/node of this 0x19 branch. Orig seats first in ebx with a spill slot (0x4567e1 mov ebx,eax; 0x4567e5 mov [esp+0x20],ebx) and node in edi (0x4567e9 mov edi,ebx) across the EH bs block, while pending is rematerialized (lea ecx/esi,[ebp+0x3c4]); first/node here never carried hints (R42 hinted the 0x1d trio, inert). Semantics/EH unchanged. */
         /* B20R88: register hint 0x19-branch pending (obj 2991 vs orig 2989 +2; R84-R86 comparison/type inert, R44 hinted first/node here left pending plain, R43 member-direct +48). Orig seats pending in esi both tail sites 0x456916/0x456947 lea esi,[ebp+0x3c4] mov ecx,esi; only unhinted pointer local left (0x1d sibling hinted R42). Targets 2B pad excess; semantics/EH unchanged. */
         register CPendingListB5 * const pending = &rakPeer->m_3c4; /* B20R95: const pending 0x19 branch, write-once esi claimant (obj 2991 vs orig 2989 +2 pad; orig pending write-once esi lea esi,[ebp+0x3c4] 0x456916/0x456947, mov ecx,esi tail sites, register-hinted R88 never const -- write-once const reseeds claimant priority against first/node coloring behind pad excess. Confirm obj 2989; refute 2991) */

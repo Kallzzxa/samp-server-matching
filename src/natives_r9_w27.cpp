@@ -62,11 +62,23 @@ struct CObjW27 {
 struct CObjPoolW27 {
     char _pad[0xf46280];
     CObjW27 *m_f46280[2000];
-    // int-return view (orig MOV ECX,EAX after the call,
-    // CMP CX,0xffff/2000, dword home store/reload of id,
-    // MOVZX EAX,CX at the return; a ushort return would
-    // force MOVZX ECX,AX, cf. Create00467530 shape).
-    int Method00465380(int model, void *pos, void *rot, float dist);
+    // B20R119: ushort return, matching the callee
+    // definition at 0x465380 (matched in smallfuncs31
+    // as unsigned short Wrap, epilogue mov ax,si).
+    // Every id use in orig is 16-bit: mov ecx,eax /
+    // cmp cx,0xffff / cmp cx,2000 / movzx edx,cx /
+    // movzx eax,cx return, with the full ecx homed
+    // dword in the dist slot and reloaded after the
+    // spawn call. The int-return + int id + cast-at-
+    // each-use form kept an artificial 32-bit id live
+    // range; ushort id local (R24) was only ever
+    // paired with the int return declaration and a
+    // truncating cast, never with the true ushort
+    // return. Confirm: 221, mov ecx,eax with cmp cx
+    // traffic and pushes amid rot stores; refute:
+    // movzx ecx,ax appears, inert, or size moves.
+    unsigned short Method00465380(int model, void *pos,
+                                  void *rot, float dist);
     __forceinline CObjW27 *GetAt(unsigned short id)
     {
         if (id >= 2000) {
@@ -233,7 +245,7 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
     CVec00474B40 pos, rot; /* B20R104: grouped pos/rot declarators (orig frame 0x1c pos [esp+0x10/14/18] rot [esp+4/8/c], push ebp/esi/edi interleaved amid rot stores, size 221; separate/array/member/copy aggregate forms R101-R103 still mismatched, grouped declaration never tried). Confirm 221 pos+0x10/rot+0x4 pushes amid stores; refute inert or slot flip. */
     union {
         int dist;
-        int id;
+        unsigned short id; /* B20R119: ushort id, see Method00465380 decl */
     };
     /* B20R81: highest declared at its assignment
        below, i entry-declared between obj/ppool
@@ -407,7 +419,7 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
     id = pool->Method00465380(model00474B40, (void *)&pos,
                               (void *)&rot,
                               *(float *)&(dist = dist00474B40));
-    if ((unsigned short)id == 0xffff) { return (unsigned short)id; } { /* B20R107: id guard polarity -- early return, body in bare block (still mismatched thru R106 highest guard; id guard always nested-positive). Orig cmp cx,0xffff/je 0x474ba3-ac to shared movzx eax,cx return tail 0x474c0a, obj/ppool/highest region fallthrough. Confirm: 221, je to return tail, pushes amid rot stores. Refute: inert, duplicate return tail, or size moves. Same checks/values/order. */
+    if (id == 0xffff) { return id; } { /* B20R107: id guard polarity -- early return, body in bare block (still mismatched thru R106 highest guard; id guard always nested-positive). Orig cmp cx,0xffff/je 0x474ba3-ac to shared movzx eax,cx return tail 0x474c0a, obj/ppool/highest region fallthrough. Confirm: 221, je to return tail, pushes amid rot stores. Refute: inert, duplicate return tail, or size moves. Same checks/values/order. */
         /* B20R74: net local dropped, direct g chain
            (R58/R59 kept the named net claimant;
            every R57-R59 dose varied guard/model/
@@ -439,7 +451,7 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
            keeps the single eax=[g] reload live for
            mov edi,[eax+8] at 0x474bcd. Bound,
            values and order identical. */
-        obj = g_004FC438->m_14->GetAt((unsigned short)id);
+        obj = g_004FC438->m_14->GetAt(id);
         /* R84: split obj/ppool tests with the ppool
            load between them (orig test ebp,ebp /
            mov edi,[eax+8] / je fail / test edi,edi /
@@ -502,5 +514,5 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
             }
             } /* R109: in-place pre-increment of i, orig inc esi/cmp esi,ebx/jle 0x474c04-07 (enum assign-of-add since R97 births an add-temp claimant; still mismatched thru R108 dist fused arg). In-place node pins i as the esi claimant. Confirm 221 inc/cmp/jle, pushes amid rot stores; refute inert/size moves. */ /* B20R96 guarded do-while close */
     }
-    return (unsigned short)id;
+    return id;
 }

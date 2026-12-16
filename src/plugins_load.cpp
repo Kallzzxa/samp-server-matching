@@ -36,6 +36,28 @@ static __forceinline FARPROC ResolveAmxLoad0046A5D0(
     return GetProcAddress(((HMODULE *)pPluginData)[0], "AmxLoad");
 }
 
+/* B20R119: AmxUnload resolution through its own
+   forceinline helper too, symmetric with R118
+   AmxLoad helper (exact 360; Amx reload seats orig
+   edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru
+   R118 single-helper asymmetry; captures, temps,
+   aliases, casts, chain, volatile stores, goto CFG
+   and index-form source/dest/flag R72-R117 inert).
+   Asymmetric claimant forms repeatedly left the
+   second reload ecx in this unit (cf. register
+   R95 to R97, const R98 to R99); giving both Amx
+   resolutions the same inliner parameter-copy
+   identity for the hModule reload is the untried
+   symmetric cell. Same call, name, order, store.
+   Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2
+   clear, size stays 360. Refute: seats unchanged,
+   helper not inlined or size moves. */
+static __forceinline FARPROC ResolveAmxUnload0046A5D0(
+    PluginData_s *pPluginData)
+{
+    return GetProcAddress(((HMODULE *)pPluginData)[0], "AmxUnload");
+}
+
 // 0x0046a5d0
 // Orig: no zero register, imm NULL stores
 // (mov [esi+0x18],0 etc.), test compares, pushes
@@ -793,7 +815,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             ((AmxLoad_t *)pPluginData)[6] =
                 (AmxLoad_t)ResolveAmxLoad0046A5D0(pPluginData);
             ((AmxLoad_t *)pPluginData)[7] =
-                (AmxUnload_t)GetProcAddress(((HMODULE *)pPluginData)[0], "AmxUnload");
+                (AmxUnload_t)ResolveAmxUnload0046A5D0(pPluginData);
         }
         goto amx_done;
     amx_null:
