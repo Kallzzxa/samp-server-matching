@@ -899,6 +899,7 @@ int Func0047B180(register void *amx, register int *params) /* B20R115: register 
        vehiclePool takes edx. __assume emits no code and the
        fact is already proven by the condition declaration. */
     __assume(pools.player != 0);
+    __assume(pools.vehicle != 0); /* B20R125: assume on vehicle pool, symmetric with player assume above (exact 486, sole diff pools edx/eax vs orig ecx/edx; __assume only ever on playerPool R78, vehicle pool never assumed, pragma x/t/a/w/g R107-R124 and claimant/aggregate axes inert). Orig mov edx,[eax+0xc] vehiclePool/test/je 0x47b1ab-b0, edx retained across the whole player guard (esi/ax/edi churn) as vehicle slot base [edx+ecx*4+0x2014] 0x47b1f0; obj coalesces vehicle into dying eax net. Referencing pools.vehicle here extends its live range across the player guard in the coloring pass, aiming vehicle edx and player ecx. Fact already proven by entry test; emits no code. Confirm: 4 pool bytes flip ecx/edx at exact 486; refute: same bytes inert or size moves. */
     /* B20R82: actual redundant playerPool use in the
        vehicle guard (R78 __assume inert, same 4 pool
        regalloc bytes obj playerPool=edx/vehiclePool=eax

@@ -1826,14 +1826,35 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             frm = stk;
             CHKSTACK();
             break;
-        case OP_RET:
+        case OP_RET: /* B20R125: return address loaded straight
+            into cip, operand claimant removed at this site
+            (obj 5192 vs orig 5176, +16; ALIGN_PRI/EQ_C_ALT/
+            XCHG/BOUNDS/LCTRL/case-label/enum-opcode/opcode-
+            decl/split-offs/register-opcode/stock-func doses
+            all inert, seat swap amx=ESI/data=EDI vs orig
+            EDI/ESI persists). Orig RET 0x4023da: frm in EDX,
+            0x4023e1 mov ebp,[eax+esi+4] -- the return offset
+            is born in cip itself (EBP), stk += 4 twice,
+            0x4023ef cmp ebp,[esp+0x3c] codesize slot, frm
+            stored after the cmp, then code added to EBP;
+            operand slot [esp+0x34] is never touched here.
+            Source always homed the offset in operand first,
+            an extra claimant use orig lacks. Loading cip
+            directly mirrors the orig claimant and may rotate
+            amx/data to orig EDI/ESI or shed the operand
+            traffic, size toward 5176. Confirm: RET block
+            ebp-direct load/cmp codesize slot, entry push
+            edi, size toward 5176; refute: canonicalised
+            inert at 5192 or cascade, then revert. Semantics
+            identical: cip holds the offset only until the
+            bounds check, error path returns with cip dead. */
             frm = *(cell *)(data + stk);
             stk += sizeof(cell);
-            operand = *(cell *)(data + stk);
+            cip = (cell *)(ucell)*(cell *)(data + stk);
             stk += sizeof(cell);
-            if ((ucell)operand >= (ucell)codesize)
+            if ((ucell)cip >= (ucell)codesize)
                 RETURN_ERROR(AMX_ERR_MEMACCESS);
-            cip = (cell *)(code + operand);
+            cip = (cell *)(code + (cell)cip);
             break;
         case OP_RETN:
             frm = *(cell *)(data + stk);
