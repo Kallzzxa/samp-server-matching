@@ -5356,3 +5356,30 @@ samp-server **3570/3740 (95.45%, bytes 85.68%)**,
 total **4009/5243**. Remaining 170 (165 units + 5
 funclets). Plateau, satuan/round; 100% all-C++ not
 near, link step not done.
+
+## Batch 20 round 156 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+149 dosed, 1 honest skip (0x470070 exact size 324, all
+claimant seats swept), skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. First CI 49929562981 failed host compile
+check: lzma42 bCut R156 comment contained b*/a* closing
+the comment early; fixed 50deac99. CI 49929884887
+success: 3832/4152, zero unit gains zero unit losses,
+funclets 178/183. Only 2 units changed obj detail vs
+round 155 record baseline; rest inert. Improvements
+kept: 0x40e190 volatile cachedLo 224->exact size 228
+byte mismatch (first-diff +0x0), 0x4842c0 volatile
+byte source 449->451 vs orig 463. amx_Exec OP_ADDR_PRI
+operand-first commute / StatisticsToString register
+inverseElapsedTime / ProcessNetworkPacket const
+lengthBits / RunUpdateCycle grouped condition
+declarators / GetOptimum grouped repMax declarators
+all inert (5176 exact / 2341 exact / 3005 vs 2989 /
+4777 vs 4780, funclet 0x4b0ff7 still uncredited /
+4552 vs 4548). samp-server **3570/3740 (95.45%, bytes
+85.68%)**, total **4009/5243**. Remaining 170 (165
+units + 5 funclets). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
