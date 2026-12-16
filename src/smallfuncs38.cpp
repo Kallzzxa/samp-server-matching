@@ -2703,16 +2703,13 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                     int, CId38);
             };
             struct CPluginObj38 { CPluginVt38 *volatile m_vt; };
-            /* R137: plugin-arm args as named claimants born in orig load order, volatile views dropped (volatile views R83, V12 arm claimants ch/rl/pr, plugin arm never claimed, obj ~705 vs orig731 cross-jumped arms; orig 0x4553d8 mov eax,[channel]/push, 0x4553dc [rel], 0x4553e0 [prio], 0x4553e4 [bs.m_0], 0x4553eb [bs.m_c] sequential eax load+push, distinct from V12 ch/rl/pr ranges -- distinct claimant identity may break cross-jump sharing of arg setup. Confirm obj grows toward731 with separate plugin eax load+push sequence; refute inert ~705 or claimants spill/grow past731. */
-            register const int pch137 = channel;
-            register const int prl137 = rel;
-            register const int ppr137 = prio;
-            register const int pbits137 = bs.m_0;
-            register char *const pdata137 = bs.m_c;
             ((CPluginObj38 *)m_c28)->m_vt->m_0(
                 m_c28, *(int *)m_c28,
-                pdata137, pbits137, ppr137, prl137,
-                pch137, CId38(id));
+                *(char *volatile *)&bs.m_c,
+                *(int volatile *)&bs.m_0,
+                *(int volatile *)&prio,
+                *(int volatile *)&rel,
+                *(int volatile *)&channel, CId38(id));
         }
         goto tailSend38; /* B20R110: see usePlugin goto above */
     v12Send38:
@@ -4714,9 +4711,8 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
         register CPacket38 * const p = (CPacket38 *)Helper0044FD50(1); /* B20R99: register+const reject packet p (register p R97, const node R98; orig mov esi,eax 458532 stores via esi, obj 1023 vs 1024 lea-esp pad short, p write-once dead at Push). Confirm 1024 7-byte pad p esi; refute inert 1023. */ /* B20R97: register reject packet p, minimal local (register random-fill i R96, eight scalar r stores R95 inert; p plain in every dose). Orig frame sub esp,0x1e8 with remote/packet register claimants, reject arm allocates packet, stores 0x23/len/id/index, Alloc/Push node and sets remote state 2 before return; p is that short-lived claimant dead at Push, and hinting it perturbs claimant priority in the reject arm without frame/EH/layout change, which may reseat the arm toward orig. Confirm size toward 1024 reject order intact; refute unchanged or p claims callee-saved with growth. */
         p->m_10[0] = 0x23;
         p->m_c = 8;
-        const CId38 remoteId137(remote->m_1); /* R137: named remote-id claimant shared by reject packet store and index call, two separate remote->m_1 struct copies in every prior dose (obj 1023 vs orig 1024, 7-byte lea esp pad short at 4586f9; orig mov ecx,[ebp+0x1] 458544 once, stored to packet+2 45854c and to the call copy 458555, mov dx,[ebp+0x5] 45854f stored to packet+6 458559 and call copy+4 45855d -- one ecx/dx pair feeds both copies, claimant born after m_c store at the orig ecx birth point). Confirm obj 1024 with 7-byte pad, single ecx/dx load pair feeding both stores; refute inert 1023 or claimant copy traffic survives/grows. */
-        p->m_2 = remoteId137;
-        p->m_0 = (unsigned short)Method004538A0(remoteId137, 1);
+        p->m_2 = remote->m_1;
+        p->m_0 = (unsigned short)Method004538A0(remote->m_1, 1);
         register CList38 * const list38(&m_dd0); /* B20R125: register list38, const-only since R106/direct-init R112 (orig mov edi,this 0x45852e/add edi,0xdd0 0x458566/mov ecx,edi across Alloc 0x458571 and Push 0x45857a, edi list held across both calls; register claimants in reject arm covered p R97/R99 and node R108/R124, never list38 itself, obj 1023 vs orig 1024 7-byte lea esp pad at 0x4586f9 short). Claiming the edi range may reseat reject-arm scheduling and pad choice. Confirm obj 1024 with 7-byte pad, edi list across both calls; refute inert 1023 or claimant spills. */ /* B20R112: list38 direct-initialized, copy-init since R106 (orig mov edi,this 45852e, add edi,0xdd0 458566, mov ecx,edi across Alloc 458571 and Push 45857a; obj 1023 vs orig 1024, 7-byte lea esp pad at 4586f9 short, guard-goto R107, register node R108, bound R109, prefix packet R110 and subscript payload R111 inert). Construction-form birth node for the edi claimant may reseat reject-arm scheduling and the alignment-pad choice. Confirm obj 1024 with 7-byte pad, edi list across both calls; refute inert 1023. */ /* B20R106: named const &m_dd0 claimant in reject arm (orig 0x45852e mov edi,[esp+0x14] this / 0x458566 add edi,0xdd0 / mov ecx,edi / call Alloc 0x458571 / mov [eax],esi / mov ecx,edi / call Push 0x45857a -- list address held in edi across both calls; member-addressed m_dd0.Alloc/Push in every dose, claimants R97-R99 covered only p/node, obj 1023 vs orig 1024 lea-esp pad short at 0x4586f9). Write-once claimant may seat edi=&m_dd0 across Alloc/Push as orig and reseed the pad byte. Confirm: obj 1024 with 7-byte pad, edi list across both calls; refute: inert 1023 or claimant spills. */
         register void * const node(list38->Alloc()); /* B20R124: node direct-initialized, copy-init since const R98/register+const R108 (obj 1023 vs orig 1024, 7-byte lea esp pad at 4586f9 short; orig Alloc 458571/mov [eax],esi/Push 45857a, edi list across both calls; direct-init list38 R112/now38 R114 inert, node never direct). Construction-form birth node for the eax claimant may reseat reject-arm scheduling and pad choice. Confirm obj 1024 with 7-byte pad; refute inert 1023. */ /* R108: register+const reject node (const-only R98, register p R97/R99, list38 R106, guard goto R107 inert, obj 1023 vs orig 1024 lea-esp pad short 4586f9; orig Alloc eax/mov [eax],esi/Push). Confirm 1024 7-byte pad; refute inert 1023. */
         *(void **)node = p;

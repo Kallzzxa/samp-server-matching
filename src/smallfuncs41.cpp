@@ -2765,7 +2765,8 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
     if (len41 <= 0)
         goto fail41fmt;
     count = len41 + 1; // B20R10: len+1 into name/count slot (orig inc eax mov [ebp+8],eax, Helper size reload [ebp+8]; len slot inc obj +26)
-    if (!(*(char *volatile *)&format = (char *)_alloca(count))) /* R137: volatile format slot store fused into null-test, mirror db twins volatile str store, never at this site (orig 483068 eax=esp/test eax/48306c mov [ebp-4],eax format store BEFORE 48306f jz fail, eax then held to push eax 48307b; plain format assign plus separate test lets VC7.1 sink or drop the slot store below the jz since fail block overwrites format=0, R102 dosed goto-fail layout only). Confirm 85 c0 89 45 fc 74.. with push eax after, frame 0x428, size toward orig 744; refute unchanged already store-before-jz or volatile reload replaces push eax/size grows */ // B20R10: alloca count
+    format = (char *)_alloca(count); // B20R10: alloca count
+    if (!format)
         goto fail41fmt;
     Helper00403350(format, *(volatile int *)&addr, 0, *(volatile int *)&count); // B20R92: volatile count (see above) // B20R89: volatile addr read, edx=[ebp-0x10] before pushes (see above) // B20R10: size reload count slot
     goto done41fmt;

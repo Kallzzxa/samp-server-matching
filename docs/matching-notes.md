@@ -4733,3 +4733,41 @@ commit. samp-server **3568/3740 (95.40%, bytes
 85.57%)**, total **4007/5243**. Remaining 172
 (167 units + 5 funclets). Plateau, satuan/round;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 137 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+154 dosed, 0 skipped, skipped smallfuncs44 x10 +
+logprintf 0x492160 x87 + Packet_ClientJoin (displacement
+proven equal r127) + big_45f7f0 attractor. Notable:
+amx_Exec OP_LOAD_S_PRI operand-first claimant obj 5180
+vs orig 5176 (inert), ProcessNetworkPacket ping store
+comma-sunk into out.Write obj 3007 vs orig 2989
+(attractor, unchanged), RunUpdateCycle decryptedWrap
+wrapper alias obj 4773 vs orig 4780 (inert, funclet
+0x4b0ff7 still uncredited), StatisticsToString stats
+reference alias obj 2341 exact (cluster +0x380
+unchanged), GetOptimum sameByte bind obj 4552 vs orig
+4548 (inert), LZMA Store hash by reference-to-pointer
+obj 165 vs orig 163, smallfuncs41 duplicate Write addr
+removed (R135 artifact, orig writes once) obj 512->490
+vs orig 497. Size moves toward orig: 0x40e190 obj
+210->227 vs 228, 0x4715d0 136->125 vs 121, 0x484c20
+660->658 vs 654. First CI 49821097477 compile fail:
+natives_r9_w49 name137 init skipped by case label
+C2360, fixed 6a7cd291 block-scope default. CI
+49821453793 success: 3830/4152, zero unit gains zero
+unit losses, but funclet 0x4b0e30 lost (parent
+0x4551a0 plugin-arm claimant dose) 177/183. That dose
+reverted in this record commit, plus size regressions
+0x4583f0 remoteId claimant obj 951->935 vs orig 1024,
+0x4676e0 by-value frame struct 258->274 vs 233,
+0x470990 whole-body helper 266->272 vs 264, 0x4732a0
+field copies 238->256 vs 237, 0x482fd0 volatile-store
+alloca fusion 753->769 vs 744, 0x45bfb0 union overlay
+380->390 vs 358, 0x45ecc0 notify claimant 558->563 vs
+542, 0x489360 memcpy copy 467->460 vs 465. samp-server
+**3568/3740 (95.40%, bytes 85.57%)**, total
+**4007/5243**. Remaining 172 (167 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

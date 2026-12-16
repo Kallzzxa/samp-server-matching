@@ -3370,7 +3370,9 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     const CVec423 &pv = *pos; /* B20R109: const pv reference alias (orig eax=pos read-only across m_86/m_0 copies, xor edx before xor eax; size 465 xor order flipped through memset doses R104-R108, pv mutable alias through all). Confirm 465 xor edx first; refute xor eax first/size moves. */
     m_82 = a1;
     m_92 = a3;
-    memcpy(&m_86, &pv, 12); /* R137: m_86 copy via memcpy intrinsic, field-wise float stores dropped, mirroring m_3c R134/m_0 R136 (orig edx=[eax]/ecx=[eax+4]/edx=[eax+8] interleaved m_86 stores 0x48937c-94 between m_92 and m_96 stores, eax=pos kept across; obj 465 exact but xor eax,eax before xor edx,edx vs orig xor edx,edx 0x48940b before xor eax,eax -- m_86 stayed three separate float-field claimants through every dose, memcpy shape never on this copy. Single 12-byte expansion claimant births/dies the pv temps as one unit, reseating later zero-claimant recycling edx-first. Same 12 bytes/order. Confirm: 465, xor edx,edx first at +0xac, interleaved m_86 load/stores; refute: xor eax first inert, rep movsd, or size moves off 465) */
+    m_86.x = pv.x;
+    m_86.y = pv.y;
+    m_86.z = pv.z;
     m_96 = a4;
     m_9a = a5;
     m_9e = a6;
