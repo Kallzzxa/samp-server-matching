@@ -2318,8 +2318,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             for (len = *(volatile unsigned int *)&newLen;; /* B19R12 */
                  len++) {
                 unsigned int price2 =
+                    matchPrice + /* B20R91: plain claimant read, folds as orig memory operand */
                     EU(p, 0x32e6c + (posState * 0x110 + len) * 4) +
-                    matchPrice + /* B20R123: commute main-match price2 add (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; commutes R96-R111 covered call-result/GetPrice sites only, struct/align claimant axes inert, align8/state-pair/volatile-shadow/bound-first doses flip to the 4663 attractor). Orig 0x48d646 mov edx,[ecx] len-price table load is the add destination, 0x48d648 add edx,[esp+0x58] folds matchPrice slot as right/memory operand, dist price accumulates into EDX at 0x48d66c/0x48d695 -- table load LEFT, matchPrice right, opposite of source order. Confirm: size drops toward 4548 and/or frame grows toward 0x6c; refute: inert 4552/0x64, add canonicalised like R96-R111. Semantics identical: pure table/slot loads, volatile slot read in GetDistPriceSlot arg unchanged, no new local/claimant. */
                     /* B20R59: single volatile read of slot at its sole
                        read site (obj 4545 vs orig 4548, -3; R57 dist
                        read inert, R52-R56 other locals). Asm: slot is

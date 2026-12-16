@@ -4292,3 +4292,37 @@ samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
 **4001/5243**. Remaining 178 (173 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 123 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+159 dosed, 14 skipped (smallfuncs44 x10 + logprintf
+0x492160 x87 + 0x471c40/0x475830 axes exhausted +
+Packet_ClientJoin 0x49cea0: both relay-open axes closed
+in pair form -- array offsets fixed by CBsPair46
+construction, use-count can only reschedule, separate
+locals twice refuted obj 1669, all C++98 EH shapes
+inert/refuted; +3B is dword EH state-1 store vs orig
+byte store, no adjacency-guaranteed two-EH-local form
+in VC7.1). CI 49749242681 success first try:
+byte-match summary 3824/4152 (same as rounds 104-122),
+funclets 178/183, uncredited still 0x4b0ff7 +
+Packet_ClientJoin 4 (0x4b1cc0/cb/d6/f8), zero gains,
+zero losses (matched.txt units all present in CI
+MATCH, no new samp-server MATCH). Overshoot doses
+reverted in this record commit: ProcessNetworkPacket
+grouped first/node declarators obj 2991 -> 3007 vs
+orig 2989, GetOptimum price2 add commute obj 4552 ->
+4663 vs orig 4548 (same 4663 attractor), big_45f7f0
+brace-scoped range obj 2614 -> 2630 vs orig 2613,
+StatisticsToString const-cast walk obj 2341 -> 2351
+vs orig 2341. amx_Exec register opcode claimant inert
+obj 5192 vs orig 5176; RunUpdateCycle implicit
+CShaBlockL ctor inert obj 4767 vs orig 4780, funclet
+0x4b0ff7 uncredited. units.csv 0x469670 symbol updated
+to QAU mangling, byte-compared.
+matched.txt unchanged pending re-verify CI:
+samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
+**4001/5243**. Remaining 178 (173 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.
