@@ -4349,7 +4349,10 @@ obj 4552 -> 4663 attractor vs orig 4548,
 StatisticsToString const messageSendBuffer obj 2341 ->
 2351, big_45f7f0 prefix ++m_3b8 obj 2614 -> 2630 vs
 orig 2613. amx_Exec stock func local inert obj 5192 vs
-orig 5176. units.csv 0x4747d0/0x48aad0 const-pointer
+orig 5176. Re-verify CI 49756890236: 3824/4152 restored
+but funclets 177/183 -- 0x4b16f0 lost to smallfuncs41
+TU coupling (recurring r75/r83/r93); smallfuncs41 doses
+reverted in follow-up commit. units.csv 0x4747d0/0x48aad0 const-pointer
 manglings byte-compared.
 matched.txt unchanged pending re-verify CI:
 samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
