@@ -4612,3 +4612,27 @@ gains zero losses, funclets 178/183, uncredited still
 **4007/5243**. Remaining 172 (167 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 133 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+154 dosed, skipped smallfuncs44 x10 + logprintf
+0x492160 x87 + Packet_ClientJoin (displacement proven
+equal r127) + big_45f7f0 attractor. Notable: Process-
+NetworkPacket in-place cookie xor, RunUpdateCycle nbits
+claimant, GetOptimum loop shadow slots, amx_Exec OP_HALT
+store order, ReliabilityLayer direct dword stores,
+smallfuncs41 Get41 expansions. CI 49790015302 success:
+3830/4152, zero gains zero unit losses, but funclet
+0x4b16d0 lost (parent 0x4802d0 v1tmp dose) 177/183.
+Size moves toward orig: 0x474420 obj 949->933 vs 935,
+0x4793f0 402->390 vs 383, 0x4842c0 437->449 vs 463.
+Regressions reverted in this record commit: 0x4802d0
+v1tmp (funclet), 0x47f7e0 pragma optimize s (obj
+477->430 vs 481), 0x4558c0 CId38 copy (574->582 vs 570),
+0x4583f0 field-by-field id (951->934 vs 1024), 0x48f420
+word-member store (470->479 vs 472). samp-server
+**3568/3740 (95.40%, bytes 85.57%)**, total
+**4007/5243**. Remaining 172 (167 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

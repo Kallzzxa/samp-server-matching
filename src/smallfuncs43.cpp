@@ -1614,7 +1614,7 @@ void CUnk0048F420::Method(register const int id, register CData43a *const data) 
     /* R109: word member loaded through a reference alias from m_d5 directly (orig xor eax,eax/mov ax,[ebp+0xd5] 0x48f481, dword home store sunk after Write pushes; R108 dword-zero union loaded via EP43a cast-deref). Alias claimant may keep zero/load unmerged vs movzx fold; confirm 472 xor/mov ax, refute inert 470. Same 16 bits. */
         unsigned short w43s = ((CBf0048F420 *)this)->m_d5; /* B20R127: bitfield load (orig xor/mov ax vs movzx 470->472). Confirm 472; refute inert/and overshoot */ /* B20R125: plain ushort local then widen below (orig 472 obj 470 xor eax,eax/mov ax,[ebp+0xd5] 0x48f481; proven idiom in notes: ushort local assigned then widened to int gives xor/mov-ax, direct cast/accessor/union forms fold movzx; ref-alias w43 + hi-zero + memset clutter dropped, w43u zero-init kept for dword home). Confirm 472 xor/mov-ax pair; refute inert 470. Same 16 bits. */
         register const unsigned int w43v = (unsigned short)(short)w43s;
-        w43u.s.w = w43s;
+        w43u.x = w43v;
     bs.Write((char *)&w43u, 0x10, 1);
     bs.WriteT((unsigned char)len);
     bs.Write2(data->m_0, (unsigned char)len);
