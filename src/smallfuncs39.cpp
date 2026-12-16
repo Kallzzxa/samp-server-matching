@@ -1797,14 +1797,8 @@ bool CUnk0045D290::Wrap(char *volatile data /* B20R103: top-level volatile data 
     *(int *)&packet->m_28 = 0; /* B20R105: nextActionTime split into lo/hi dword zero stores, whole __int64 zero dropped (orig 417, obj 460 push-ECX prefix; orig mov [EBP+0x30],ESI at 0x45d34a, xor EAX,EAX, mov [EBP+0x28],EAX, mov [EBP+0x2c],EAX, then m_0 word load -- two dword stores off one xor, priority EDX load already done at 0x45d346. Whole m_28=0 is one 64-bit node the scheduler can keep paired and schedule against the priority/reliability loads; split halves like the R104 m_20 stores can interleave with m_0/m_8 exactly as orig, no new claimant. Confirm: xor EAX between m_30 and m_28 lo store, hi store before m_0 load, size toward 417; refute: stores stay paired/sink or extra slot appears) */
     *((int *)&packet->m_28 + 1) = 0; /* B20R105: hi half, see above */
     packet->m_0 = self->m_b4; /* R136: local enum-typed priority/reliability claimants below, int params kept (units.csv symbol PADHHHE_NH_J has H int params; enum params would mangle W4 and lose the unit, so enum type is local-only; orig 417 obj460 push-ECX third slot, orig priority slot load mov EDX,[ESP+0x24] 0x45d346 stored m_8, reliability slot load mov ECX,[ESP+0x28] 0x45d360 stored m_c, clamped param slots from entry; RakNet Send signature is enum-typed upstream. Confirm sub ESP,8 no push ECX, EDX/ECX slot loads to m_8/m_c, size toward 417; refute inert/third slot stays or enum locals take home slots) */ /* B20R117: all member access via self, implicit this dropped (orig this=EBX single claimant for pool, m_b4, counters, header and queue; self routed only pool since R114, rest via this may keep a second claimant behind obj 460 push-ECX vs orig 417 sub ESP,8. Confirm: sub ESP,8 no push ECX, EBX base everywhere, size toward 417; refute: prefix and size unchanged) */
-    enum PacketPriority136 { PacketPriority136_ };
-    enum PacketReliability136 { PacketReliability136_ };
-    register const PacketPriority136 priority136 =
-        (PacketPriority136)priority;
-    register const PacketReliability136 reliability136 =
-        (PacketReliability136)reliability;
-    packet->m_8 = priority136;
-    packet->m_c = reliability136;
+    packet->m_8 = priority; /* R136 reverted: local enum claimants obj 460->464 vs orig 417, CI 49816986299 */
+    packet->m_c = reliability;
     packet->m_1c = 0;
     /* B20R76: headerLength inlined into maxDataSize, no named
        claimant (asm evidence: orig header result stays in EAX

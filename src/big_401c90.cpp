@@ -1771,12 +1771,10 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                reload site below instead. */
             break;
         }
-        case OP_PUSH: { /* R136: operand-first block-local value claimant, twin family of R134 PUSHADDR (obj 5192->5180) / R135 PUSH_S inert, OP_PUSH itself never dosed (obj 5180 vs orig 5176, amx/data seat swap persists). Orig 0x4022e2 mov ecx,[ebp] operand / 0x4022e5 mov eax,[esp+0x18] stk / 0x4022e9 mov edx,[ecx+esi] value loaded BEFORE stk sub/store 0x4022ef-0x4022f6: the pushed value is born first as a pure EDX transient live across the stk update, data dereferenced first. Source decremented stk before reading *cip/data. Block-local val136 mirrors that claimant order, fresh allocator input for amx=EDI/data=ESI seating. Confirm PUSH edx-value form, entry push edi amx=EDI data=ESI, size 5180 toward 5176; refute inert 5180 or val136 frame slot cascade, revert. C89 declaration at block start under /TC. Semantics identical: stk local independent of *cip/data read, load still precedes store. */
-            cell val136 = *(cell *)(data + *cip++);
+        case OP_PUSH:
             stk -= sizeof(cell);
-            *(cell *)(data + stk) = val136;
+            *(cell *)(data + stk) = *(cell *)(data + *cip++);
             break;
-        }
         case OP_PUSH_S: { /* R135: operand-first block-local addr, twin of R134 PUSHADDR (obj 5180 vs orig 5176 after R134; PUSH_S never dosed). Orig 0x4022fe mov eax,[ebp] operand / 0x402301 mov ecx,[esp+0x18] stk / 0x402305 mov edx,[esp+0x24] frm / sub ecx,4 / add ebp,4 / add eax,edx / mov eax,[eax+esi] / stk store 0x402314 / mov [ecx+esi],eax: frm+operand sum born first as pure EAX transient, stk updated after; source updated stk before reading *cip/frm. Confirm PUSH_S eax-sum form, entry push edi amx=EDI data=ESI, size toward 5176; refute inert 5180 or addr frame slot cascade, revert. C89 declaration at block start under /TC. Semantics identical: stk/frm locals independent of *cip read, load still precedes store. */
             cell addr = frm + *cip++;
             stk -= sizeof(cell);

@@ -4703,3 +4703,33 @@ params, 0x45eee0 ushort key param. samp-server
 **4007/5243**. Remaining 172 (167 units + 5
 funclets). Plateau, satuan/round; 100% all-C++
 not near, link step not done.
+
+## Batch 20 round 136 (2026-12-16)
+
+12 worker groups over the 167-unit pool: 154 dosed,
+skipped smallfuncs44 x10 + logprintf 0x492160 x87 +
+Packet_ClientJoin (displacement proven equal r127) +
+big_45f7f0 attractor. Notable: amx_Exec OP_PUSH
+operand-first claimant obj 5180->5208 vs orig 5176
+(reverted), ProcessNetworkPacket drop last outData
+cache obj 3007->3017 vs orig 2989 (reverted),
+RunUpdateCycle shaCipherWrap wrapper alias obj 4773
+vs orig 4780 inert (funclet 0x4b0ff7 still
+uncredited), 0x45d290 local enum priority/reliability
+claimants (enum params would mangle W4) obj 460->464
+vs orig 417 (reverted), 0x45eee0 ushort-width key
+claimant, GetOptimum align(16) repPair obj 4552->4663
+vs orig 4548 (reverted), StatisticsToString implicit
+float-to-double conversion obj 2341->2351 (reverted),
+send45 explicit CAddr45 temporaries obj 1580 vs orig
+1595 inert, LZMA Store param-order levers. First CI
+49816330710 compile fail: natives_r9_w61 playerPool
+reference direct-init C2061 most-vexing-parse, fixed
+98e70fa0. CI 49816986299 success: 3830/4152, zero
+unit gains zero unit losses, funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin 4.
+Size regressions above reverted in this record
+commit. samp-server **3568/3740 (95.40%, bytes
+85.57%)**, total **4007/5243**. Remaining 172
+(167 units + 5 funclets). Plateau, satuan/round;
+100% all-C++ not near, link step not done.
