@@ -12,13 +12,6 @@
 #include <stdio.h>
 #include <string.h>
 
-/* R143: outlined PushBack callee 0x46a580 (see call
-   site). Mangling ?PushBack@CUnk0046A580@@QAEXABH@Z
-   matches config/units.csv row for 0x0046a580. */
-struct CUnk0046A580 {
-    void PushBack(const int &value);
-};
-
 /* B20R118: AmxLoad resolution through a forceinline
    helper, AmxUnload left direct (exact 360; Amx reload
    seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx
@@ -916,18 +909,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         ;
         if (!pPluginData->Load(self137->m_pPluginData)) /* R137: Load arg via self137, see decl. */ /* B20R109: Load-fail goto shared cleanup, duplicated FreeLibrary/delete/return dropped (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R108 split guard/R107 inverted/R106 tick goto). Orig test al/jnz 0x46a6eb-ed, failure jmp 0x46a720 shared tail bypassing conform log. Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged/layout moves. */
             goto cleanup_plugin;
-        /* R143: outlined PushBack call, not inlined
-           vector::push_back (obj ~349 vs orig 360).
-           Orig lea eax,[esp+0xc] / push eax / lea
-           ecx,[ebp+0x4b0] / call 0x46a580 -- the
-           const-ref outlined call forces the pushed-
-           ecx home slot (mov [esp+0xc],esi 0x46a609,
-           pop ecx x3) that r140 homed-local could not
-           materialise under /Ob1 inline push_back.
-           Confirm obj->~360 home traffic + PushBack
-           reloc; refute size unchanged/past 360. */
-        ((CUnk0046A580 *)&self137->m_Plugins)
-            ->PushBack(*(const int *)&pPluginData); /* R140: homed-local push_back, cast-temp dropped. Orig: push ecx entry / mov [esp+0xc],esi home store BEFORE LoadLibrary (0x46a609) / lea eax,[esp+0xc] push_back arg (0x46a6f4) -- pPluginData is a plain local with a pushed-ecx home slot, passed by const-ref. Source has carried a cast (rvalue temp copy) since R47 and a register hint since R134; neither was ever combined with the R126/R128 helper + R137 self137 shape, and the register hint denies the home slot orig shows. Notes r139 CI: obj 340->349 vs orig 360, contradicting the exact-360/4-diff-byte premise in R72-R139 comments; missing home traffic (push ecx + mov home + pop ecx x3 exits) is ~8-11B. Confirm: obj 349->~360 with home store before LoadLibrary and lea [esp+0xc] at push_back, or (if exact-360 premise was right) 4 Amx seat bytes +0xcf/+0xd5/+0xdc/+0xe2 clear at size 360. Refute: size/seats unchanged (home already materialised via temp), or growth past 360. Same call/order/value. */
+        self137->m_Plugins.push_back(pPluginData); /* R140: homed-local push_back, cast-temp dropped. Orig: push ecx entry / mov [esp+0xc],esi home store BEFORE LoadLibrary (0x46a609) / lea eax,[esp+0xc] push_back arg (0x46a6f4) -- pPluginData is a plain local with a pushed-ecx home slot, passed by const-ref. Source has carried a cast (rvalue temp copy) since R47 and a register hint since R134; neither was ever combined with the R126/R128 helper + R137 self137 shape, and the register hint denies the home slot orig shows. Notes r139 CI: obj 340->349 vs orig 360, contradicting the exact-360/4-diff-byte premise in R72-R139 comments; missing home traffic (push ecx + mov home + pop ecx x3 exits) is ~8-11B. Confirm: obj 349->~360 with home store before LoadLibrary and lea [esp+0xc] at push_back, or (if exact-360 premise was right) 4 Amx seat bytes +0xcf/+0xd5/+0xdc/+0xe2 clear at size 360. Refute: size/seats unchanged (home already materialised via temp), or growth past 360. Same call/order/value. */
         return TRUE;
     }
     goto cleanup_plugin;

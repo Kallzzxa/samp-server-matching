@@ -621,7 +621,7 @@ int Func00480D70(void *, register int * const params) /* B20R118: unnamed amx pa
        reference appears, or size moves. */
     /* R140: flat guard, IsConnected inline layer + net/pool/par aliases + connected claimant dropped (exact 345 sole diff push esi sunk below pool je; inline insides varied R82-R139, layer removal untried). Orig pool test, push esi between test/je 0x480d9d, mov esi,params after je, cx bound, slot test. Confirm push esi +0x2d size 345; refute push sinks/size moves. */
     CPlayerPoolW61 *pool = g_004FC438->m_8; /* R140: flat guard */
-    if (pool && (unsigned short)params[1] < 1000 && pool->m_24de4[(unsigned short)params[1]]) { /* R143: plain positive guard */
+    if (!pool || (unsigned short)params[1] >= 1000 || !pool->m_24de4[(unsigned short)params[1]]) { return 0; } /* R140: flat guard, R143 positive-guard reverted (obj 333->380) */
     /* R139: model birth restored after the connected guard, immediately before bs (R137 pre-guard model inert, exact 345 sole diff push esi sunk below pool je; orig order never paired with const-ref guard argument R138). Orig pool test 0x480d9b, push esi BETWEEN test and je 0x480d9d-9e, mov esi,params after je, slot je, only then push edi/mov edi,[esi+8] model 0x480dcc-cd ahead of bs ctor: model is not a pre-branch claimant, par/esi alone spans the pool branch. Confirm push esi +0x2d, mov esi after pool je, size 345; refute push still sinks or size moves. Same value/checks/order. */ /* R137: model claimant born BEFORE the connected guard, params[2] read ahead of the pool test (model always born after the guard, before bs, in every dose; exact 345 sole diff push esi sunk below pool je). Orig pool test 0x480d9b, push esi BETWEEN test and je 0x480d9d-9e, mov esi,params after je 0x480da4, push edi/mov edi,[esi+8] model only after slot je 0x480dcc-cd: the esi save dominating the pool branch while its load sinks below it is the signature of a params claimant already live in source before that branch, as id-first R101 made params[1] live in the helper; a second pre-branch par read (model, first used at WriteT) strengthens that live range without a guard use. Params array always valid, same value/checks. Confirm push esi +0x2d, mov esi after pool je, push edi/mov edi after slot je, size 345; refute push esi still sinks, model load or push edi hoists above pool/slot je, or size moves. */
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
@@ -687,7 +687,6 @@ int Func00480D70(void *, register int * const params) /* B20R118: unnamed amx pa
                    identical. */
                 g_004FC438->SendU00493C10 /* R140: fresh g Send */(g_sz004BE99C, &bs, /* B20R120 net alias, see decl */
                                           (unsigned short)params[1], 2); /* B20R116: Send id via par alias not params (par dies at guard id load; orig ax=[esi+4] reload 0x480e80 esi live whole body, push esi pool test/je gap +0x2d size 345). Confirm push esi +0x2d; refute sinks/size moves. */
-    }
     }
     return 0;
 }

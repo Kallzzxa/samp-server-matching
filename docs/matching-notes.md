@@ -4943,3 +4943,38 @@ smallfuncs32 (0x4717e0 exact->189). samp-server
 **4007/5243**. Remaining 172 (167 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 143 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+80 dosed, skipped smallfuncs44 x10 + logprintf x87 +
+big_45f7f0 attractor + Packet_ClientJoin (refuted r141)
++ funclet-hazard parents 0x4802d0/0x4807f0 + 70 units
+lost to worker 429 (heaviest 429 round yet). Zero unit
+gains zero unit losses, funclets 178/183, CI
+49867992384 success: 3830/4152. Symbol repairs: four
+units were MISSING SYM unjudged and are judged again --
+0x4701c0 (R134 const amx, obj 399 vs orig 396 incl.
+unmeasured R137-142 doses), 0x47b180 exact-size byte
+mismatch, 0x4756b0 obj 206 vs 200, 0x475830 obj 192 vs
+197 (units.csv QAH->PAH); five more rows corrected to
+actual mangling in the record commit (0x480ff0,
+0x46d2a0, 0x4a974d, 0x48dde0, 0x468c80). Improvements
+kept: 0x45dd40 410->exact 405, 0x47f7e0 429->477 vs
+481, 0x47edf0 210->270 vs 292, 0x47ab50 394->412 vs
+426, 0x476f10 140->169 vs 176, send45 memcpy copy-ctor
+1580->1584 vs 1595, 0x45d290 460->456 vs 417,
+0x45d840 242->245 vs 251. GetOptimum byte-pair claimant
+drop inert 4631 vs 4548, StatisticsToString scoped
+optimize-x inert 2351 vs 2341. Record commit reverts
+amx_Exec OP_INC_S pointer claimant (5180->5212),
+LoadPlugin outlined PushBack (349->420), smallfuncs13
+scoped optimize-g-off (95->198), natives_r9_w49 plain
+re-applies (0x47a120 exact->264), 0x45eee0 time-slot
+counter alias (exact->693), 0x46d680 tail lookahead
+(1018->1030), 0x480d70 positive guard (333->380),
+0x48a230 frame struct (exact->259). samp-server
+**3568/3740 (95.40%, bytes 85.57%)**, total
+**4007/5243**. Remaining 172 (167 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

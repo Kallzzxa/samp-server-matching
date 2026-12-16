@@ -3049,14 +3049,12 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, __int64 time)
         }
         internalPacket->m_34 =
             (char *)Helper004A12F1_45EEE0(byteProgress);
-        volatile unsigned int &j0045EEE0 = (volatile unsigned int &)time; /* R143: loop-2 counter aliases dead time-low param slot, register j kept for loops 1/3 (orig 677 obj ~645 frame sub ESP,0x10; orig j zero-stored to time-low slot mov [ESP+0x2c],ESI 0x45efff paired with byteProgress zero 0x45effb before first Size test, reloads mov ESI,[ESP+0x28] 0x45f01c/0x45f07f, inc + slot store 0x45f09d/a5, ESI/EDI taken by inline memcpy src/dest; byteProgress key-slot alias R137/volatile R141, loop-2 j slot residence never dosed. Confirm: j slot traffic at orig points, frame sub ESP,0x10, size toward 677; refute: inert ~645, reloads beyond orig sites, or frame grows) */
         byteProgress = 0;
-        j0045EEE0 = 0;
-        for (; j0045EEE0 < (*m_a8.At(i))->m_8.Size(); j0045EEE0++) {
+        for (j = 0; j < (*m_a8.At(i))->m_8.Size(); j++) {
             memcpy(internalPacket->m_34 + byteProgress,
-                   (*(*m_a8.At(i))->m_8.At(j0045EEE0))->m_34,
-                   (((*(*m_a8.At(i))->m_8.At(j0045EEE0))->m_30 + 7) >> 3));
-            byteProgress += (((*(*m_a8.At(i))->m_8.At(j0045EEE0))->m_30 + 7) >> 3);
+                   (*(*m_a8.At(i))->m_8.At(j))->m_34,
+                   (((*(*m_a8.At(i))->m_8.At(j))->m_30 + 7) >> 3));
+            byteProgress += (((*(*m_a8.At(i))->m_8.At(j))->m_30 + 7) >> 3);
         }
         for (j = 0; j < (*m_a8.At(i))->m_8.Size(); j++) {
             Helper004A1368_45EEE0((*(*m_a8.At(i))->m_8.At(j))->m_34);

@@ -3619,8 +3619,8 @@ int Func0046D680(char *out, int size, int *fmt,
     dec40c:
         frame40c.remaining--;
     next40c_fmt:
-        { register char nc40c = (char)fmt[1]; fmt++; if (!nc40c) break; } /* R143: main-loop tail lookahead, orig mov al,[ecx+4]/add ecx,4/test al/jnz head 0x46da3b -- next char loaded from unadvanced fmt cell; lookahead form dosed at flag R101/prec R99/%-entry R113 sites, main tail never (fmt++ then while(*fmt) load-after-add through R142, obj ~1049 vs orig 1010). Confirm: mov al,[ecx+4] before add at tail, size toward 1010; refute: inert (already lookahead form) or nc40c homes. */
-    } while (1);
+        fmt++;
+    } while ((char)*fmt);
     /* B20R84: return value cached before the epilogue stores. Asm 0x46da55: ecx=out/edx=paramidx/eax=size loaded first, mov [ecx],0, ecx=remaining, mov [edx],edi, sub eax,ecx -- size is in EAX before both stores and the subtraction after them. Source order stores then computes size-remaining, letting the scheduler load size/remaining after the stores. Caching ret first mirrors orig load/store interleave. Confirm: eax=size before mov [ecx],0, size drops toward 1010; refute: unchanged (already scheduled so). */
     goto done40c; /* B20R87: normal exit jumps over the shared trailing-% block, mirroring orig jmp 0x46da55 at 0x46da49 over the 0x46da4b block; both NUL-after-% sites jz into it and fall through to the epilogue. Confirm: one *out++='%' block after the loop tail, size drops toward 1010; refute: unchanged (compiler already merged the duplicates) or grows. */
 trail40c:
