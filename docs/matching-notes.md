@@ -4911,3 +4911,35 @@ smallfuncs35). Improvements kept: 0x453ac0 812->803 vs
 **4007/5243**. Remaining 172 (167 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 142 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+117 dosed, skipped smallfuncs44 x10 + logprintf x87 +
+big_45f7f0 attractor + Packet_ClientJoin (last honest
+dose refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0 + 17 units lost to worker 429. Notable:
+ProcessNetworkPacket joint revert to r128 base stayed
+obj 3007 vs orig 2989 (attractor confirmed, r130 flip
+diagnosis refuted), StatisticsToString cumulative cast
+removal inert 2351 vs 2341, amx_Exec OP_LOAD_S_ALT
+operand-first inert 5180 vs 5176, RunUpdateCycle
+by-value Write temp inert 4773 vs 4780 (funclet
+0x4b0ff7 still uncredited), GetOptimum price-trio
+claimant drop obj 4663->4631 vs orig 4548 (kept),
+0x453ac0 volatile-view drop 803->801 vs 772,
+0x474e80 claimant 491->496 vs 507, 0x74420 933->930
+vs 935 (kept). Compile fix: orphaned comment in
+natives_r9_w50 (CI 49864621627). CI 49865006262
+success: 3830/4152, zero unit gains zero unit losses,
+funclets 178/183. Record commit reverts send45
+(user-defined dtor 1580->1503 vs 1595), smallfuncs39
+(0x45bfb0 372->385, 0x45dd40 410->433), smallfuncs43
+(0x494fd0 348->364), natives_r9_w49/w50 (plain doses
+changed signature constness, MISSING SYM), smallfuncs31
+(0x45d840 242->254), natives_r9_w20 (235->239),
+smallfuncs32 (0x4717e0 exact->189). samp-server
+**3568/3740 (95.40%, bytes 85.57%)**, total
+**4007/5243**. Remaining 172 (167 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

@@ -320,7 +320,6 @@ struct CAddr45 {
         m_0 = o138.m_0;
         m_4 = o138.m_4;
     }
-    __forceinline ~CAddr45() {} /* R142: empty user dtor, non-trivial by-value temp materialisation as orig sub esp,8 slot fill both V9 sites (obj 1580 vs orig 1595); refute inert/EH frame -> revert */
 };
 #pragma pack(pop)
 
