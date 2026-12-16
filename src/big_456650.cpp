@@ -1080,8 +1080,7 @@ void __stdcall ProcessNetworkPacket(
             }
         }
         /* B20R40: register hints on the throttle pair minTime/now (obj 2991 vs orig 2989, +2; R39 banned-branch register lengthBits inert, ping-tail/mutex/ba/found axes exhausted). Orig seats both in callee-saved regs with no spill slot: 0x456c34 mov edi,eax (minTime, live across GetTime/logprintf/ToString, cmp/push edi) and 0x456c3b mov esi,eax (now, sub/cmp in ecx from esi, stores g_004ED728/g_004ED71C from esi). Source leaves both plain -- the only unhinted callee-saved pair in the cookie branch. Hinting both mirrors orig seating and targets the 2B pad excess; semantics/EH unchanged. */
-        register int minTime = Func00491E20();
-        register int now = Func0044E910();
+        register int minTime = Func00491E20(), now = Func0044E910(); /* R157: grouped minTime/now declarators, register hints kept (obj 3005 vs orig 2989; grouped form only ever dosed on first/node pairs R100/R151/R153 where it flipped allocation -12, const lengthBits r156 and const mutex r155 inert, minTime/now separate register decls since B20R40). Orig seats minTime edi 0x456c34 and now esi 0x456c3b, both callee-saved no spill. Grouping this adjacent same-type pair reseeds claimant coloring at the throttle block, targeting an allocation flip out of the 3005 attractor toward 2989. Confirm obj drops below 3005 toward 2989 with edi/esi seating kept; refute obj stays 3005 (grouping canonicalised, inert) or grows, revert. Semantics/EH/mangling unchanged, funclets untouched. */
         if (g_004ED71C && minTime > 0 &&
             (unsigned int)(now - g_004ED71C) <
                 (unsigned int)minTime) {

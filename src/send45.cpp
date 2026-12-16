@@ -633,7 +633,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, register const int mtuSize, /
        traffic via [esp+0x24] with ackBits at
        [0x28]; refute: inert or shrink, then slot
        order is coloring-driven, not decl-driven. */
-    int maxBits;
+    register int maxBits; /* R157: register maxBits claimant (obj 1584 vs orig 1595; hints swept packet/i/j/size/timeMs/seq, maxBits plain since B20R76 decl swap, never hinted; orig lea edi,[ebx-0x1c] 0x45e62d/sub edi,8/shl edi,3/mov [esp+0x24],edi 0x45e64f, slot compares after). Confirm edi birth plus slot store, size toward 1595; refute inert 1584 or slot traffic lost. */
     /* B20R44: plain ackBits (obj 1610 vs orig 1595,
        __alldiv reloc +0x1e3 vs orig call +0x1cd; addr
        construction axes R42/R43 inert). Orig stores

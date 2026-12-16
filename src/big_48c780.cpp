@@ -1932,7 +1932,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             len--;
             if (len >= 2) {
                 unsigned int stateNext = g_004BF13C[state];
-                unsigned int posStateNext =
+                register const unsigned int posStateNext = /* R157: register+const lit+short-rep posStateNext (obj 4552 vs orig 4548 +4, frame 0x64 vs 0x6c; plain write-once at all three posStateNext sites, hint and const never on this claimant; distinct from register+const price temps R152, R154, R155 and grouped declarators R153, R156, all inert). Orig value eax-resident only: mov eax,[esp+0x84] 0x48d126, inc eax and and eax,ebx 0x48d130-31, add ecx,eax 0x48d140, held across the EXTEND loop to push eax 0x48d1b3, no slot store or reload. Confirm: size toward 4548 and/or frame toward 0x6c, eax-resident chain kept; refute: inert 4552, frame 0x64. Write-once, semantics and call order unchanged. */
                     (position + 1) & EU(p, 0x58);
                 // orig: GetPrice1 + GetPrice1 + litPrice
                 // (0x48d153-0x48d16a)
