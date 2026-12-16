@@ -1121,8 +1121,9 @@ struct CByte00482F40 { char m_0; }; /* B20R10: see m_c */
    Confirm lea/push between m_10f and trio at 140;
    refute inert lea sinks. Declaration-only dummy,
    Wrap mangling/units.csv unchanged. */
+struct CIter00482F40 { CNode00482F40 *m_0; }; /* R141: authentic _Tree iterator wrapper inside insert result (R139 distinct result/R140 const-ref inert exact 140, lea/push &value orig 0x482f93 after m_10f before zero trio sinks to Helper setup; iterator member was bare node* in every form). Confirm lea/push between m_10f and trio at 140; refute inert lea sinks. */
 struct CResult00482F40 {
-    CNode00482F40 *m_0;
+    CIter00482F40 m_0;
     bool m_4;
 };
 struct CUnk00482F40 {

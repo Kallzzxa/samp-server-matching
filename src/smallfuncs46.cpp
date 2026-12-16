@@ -883,6 +883,45 @@ struct CBsPair46 : CBsIn46, CBsOut46 {
        the blocker; do not re-dose. */
 };
 
+/* B20R141: arrays-only adjacency block; bsIn/bsOut are
+   separate EH locals at the declaration site (obj 1649
+   vs orig 1646, frame 0x748, 4 funclets uncredited;
+   function-try-block pair ctor R140 obj 1621 inline
+   refused, explicit pair dtor R116 1672, pair removal
+   R117 and reference-alias claimants R120 both 1669).
+   Orig EH is two separate BitStream locals: state
+   dword 0 between bsOut lea and ctor (0x49cf09-17),
+   state byte 1 after (0x49cf55), funclets lea
+   [ebp-0x708] in / [ebp-0x5f0] out jmp BitStream
+   dtor, done destroys out then in. The pair object
+   stores the state-1 transition dword-wide (+3B).
+   R117/R120 failed on seating, not EH shape: bsOut's
+   only real use is the late reject WriteBits, so it
+   drifted after the arrays, and reference aliases are
+   eliminated by the front end before allocation.
+   New claimant pair: grouped declarator
+   CBit46s bsIn(...), bsOut; (both EH symbols born in
+   one declaration, orig order) plus a named const
+   pointer bsOutPtr = &bsOut bound before the first
+   array use, every bsOut use through the pointer
+   (bigPtr precedent in this function) -- a real
+   definition/use chain forcing early bsOut address
+   materialisation ahead of the arrays. Gap/name/
+   gpci/auth/big keep the R103 folded geometry here.
+   Confirm: bsOut lea bsIn+0x118, byte state-1 store,
+   funclet leas ebp-0x708/-0x5f0, frame 0x748, size
+   1649 -> 1646; refute: bsOut after arrays (~1669),
+   bsOutPtr slot materialises, or frame grows. Pair
+   types above retained uninstantiated for revert;
+   only Func0049CEA0 uses this type, not mangled. */
+struct CArrays46 {
+    char _gap[0x20];
+    char name[0x108];
+    char gpci[0x108];
+    char auth[0x108];
+    CBig46 big;
+};
+
 
 // B20R6: frame struct for the large locals in orig
 // ascending order (bsIn, bsOut, name, gpci, auth).
@@ -1426,7 +1465,9 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        (funclets still uncredited / state traffic
        changes) or inert size. Same objects/order/uses,
        not mangled. */
-    CBsPair46 bsPair(data, dataLen / 8); /* B20R106: R103 folded block restored, bsIn back inside (see CBsPair46) */
+    CBit46s bsIn(data, dataLen / 8, 0), bsOut; /* B20R141: grouped declarator, see CArrays46 */
+    CArrays46 arrays;
+    CBit46s *const bsOutPtr = &bsOut; /* B20R141: strong bsOut claimant, see CArrays46 */
     // Round 7: no function-scope CStr46 locals.  Orig
     // copy-initializes s1/s2/s from the by-value return
     // (hidden temp pointer pushed, result used in place,
@@ -1440,7 +1481,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
 
     small.pool = g_004FC438_46->m_8;
     small.challenge = 0; // B20R11F: orig mov [esp+0x34],esi here
-    memset(bsPair.name, 0, 0x100); // B19R8: orig memset 0x100, array 0x108
+    memset(arrays.name, 0, 0x100); // B19R8: orig memset 0x100, array 0x108
     // B18R7: unsigned short playerId (reverts B18R2
     // int).  Orig mov esi,eax / movzx ebx,si after
     // GetIndex, but esi (the ushort) is what gets
@@ -1502,7 +1543,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
     // check retains the sret slot across the reads
     // and puts the lea on it, as orig.
     CAddr46 addr2 = g_0051C18C_46->GetAddress46(playerIdInt);
-    memset(bsPair.auth, 0, 0x100); // B19R8: see name
+    memset(arrays.auth, 0, 0x100); // B19R8: see name
 
     // Orig zeroes the challenge slot and the
     // authLen/gpciLen bytes before the reads (declared
@@ -1538,7 +1579,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        rep stosd / push 0x20 at the version read, size
        toward 1646; refute: inert or lea stays 0x3b0.
        Same block geometry/EH, not mangled. */
-    memset(bsPair.gpci + 4, 0, 0x100);
+    memset(arrays.gpci + 4, 0, 0x100);
     // Orig read order is version, modByte, nameLen: the byte
     // at esp+0x2b (read second) is compared against m_6b,
     // the byte at esp+0x1e (read third) is the name length.
@@ -1547,13 +1588,13 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        version slot / push / lea bsIn / call, with
        authLen/gpciLen zero stores interleaved,
        before modByte/nameLen reads. */
-    bsPair.In46().ReadBits46((unsigned char *)&small.version, 0x20, 1);
-    bsPair.In46().ReadBits46((unsigned char *)&small.modByte, 8, 1);
-    bsPair.In46().ReadBits46((unsigned char *)&small.nameLen, 8, 1);
-    bsPair.In46().ReadCompressed46(bsPair.name, small.nameLen);
-    bsPair.name[small.nameLen] = 0;
-    bsPair.In46().ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
-    bsPair.In46().ReadBits46((unsigned char *)&small.authLen, 8, 1);
+    bsIn.ReadBits46((unsigned char *)&small.version, 0x20, 1);
+    bsIn.ReadBits46((unsigned char *)&small.modByte, 8, 1);
+    bsIn.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
+    bsIn.ReadCompressed46(arrays.name, small.nameLen);
+    arrays.name[small.nameLen] = 0;
+    bsIn.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
+    bsIn.ReadBits46((unsigned char *)&small.authLen, 8, 1);
 
     /* B20R77: authLen zero test via a plain byte copy
        (orig mov al,[esp+0x1f] / test al,al at 0x49d025,
@@ -1581,8 +1622,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
             goto done;
         }
     }
-    bsPair.In46().ReadCompressed46(bsPair.auth, small.authLen);
-    bsPair.auth[small.authLen] = 0;
+    bsIn.ReadCompressed46(arrays.auth, small.authLen);
+    arrays.auth[small.authLen] = 0;
     /* B20R74: single gpciLen read into a plain copy.
        Orig loads the byte once (mov al,[esp+0x1d] at
        0x49d0be) and reuses al for cmp al,0x18, the
@@ -1601,8 +1642,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        stays 0, so the unknown fill is reached as
        orig's jmp past the test. */
     unsigned char gpciLenCopy = 0;
-    if (bsPair.In46().m_0 - *(int *)((char *)&bsPair.In46() + 8) > 0) {
-        bsPair.In46().ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
+    if (bsIn.m_0 - *(int *)((char *)&bsIn + 8) > 0) {
+        bsIn.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
         gpciLenCopy = small.gpciLen;
         if (gpciLenCopy > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
@@ -1628,11 +1669,11 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
            the explicit struct assignment forces the
            orig two-load/two-store shape. */
         struct CUnknown46 { int a; int b; };
-        *(CUnknown46 *)bsPair.gpci =
+        *(CUnknown46 *)arrays.gpci =
             *(const CUnknown46 *)"unknown";
     } else {
-        bsPair.In46().ReadCompressed46(bsPair.gpci, gpciLenCopy); // B20R74: orig movzx eax,al
-        bsPair.gpci[small.gpciLen] = 0; // B20R74: orig slot reload for NUL
+        bsIn.ReadCompressed46(arrays.gpci, gpciLenCopy); // B20R74: orig movzx eax,al
+        arrays.gpci[small.gpciLen] = 0; // B20R74: orig slot reload for NUL
     }
 
     if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&addr2)) { // B20R10: &addr2 (above)
@@ -1755,11 +1796,11 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        both bounds is the orig byte-compare shape,
        same lever as the gpciLenCopy dose (B20R74). */
     unsigned char nameLenByte;
-    if ((int)strlen(bsPair.name) != small.nameLen ||
-        Helper00468EE0_46(bsPair.name) != 0 ||
+    if ((int)strlen(arrays.name) != small.nameLen ||
+        Helper00468EE0_46(arrays.name) != 0 ||
         (nameLenByte = small.nameLen) < 3 ||
         nameLenByte > 0x14 ||
-        (findResult = pool->FindByName46(bsPair.name)) != 0) { // B20R5
+        (findResult = pool->FindByName46(arrays.name)) != 0) { // B20R5
         // B20R10F: duplicated reject WriteBits tail for
         // the name arm only (obj 1626 vs orig 1646).
         // Orig 0x49d422: push 1 / push 8 / lea eax,
@@ -1802,8 +1843,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
                homed in ebx replacing the leas with mov
                ecx,ebx and size dropping well under 1646.
                Same object/calls/order, not mangled. */
-            CBig46 *bigPtr = &bsPair.big;
-            bigPtr->Method0049CD80(bsPair.auth, 0x10,
+            CBig46 *bigPtr = &arrays.big;
+            bigPtr->Method0049CD80(arrays.auth, 0x10,
                                (unsigned char *)findResult,
                                (unsigned char *)findResult);
             bigPtr->Method0049B4C0(0x3e9, &small.out);
@@ -2069,8 +2110,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
            moves before the bool. Semantics identical:
            same B860 call, same authStr, same AddPlayer
            args/order. */
-        failed = pool->AddPlayer46(playerId, bsPair.name,
-            bigPtr->Method0049B860(0x10).Str46(), bsPair.gpci,
+        failed = pool->AddPlayer46(playerId, arrays.name,
+            bigPtr->Method0049B860(0x10).Str46(), arrays.gpci,
             0) == 0; /* B20R110: bigPtr, see declaration above */
             /* B20R88: swap the two addr arguments to orig:
                failed arm closes addr2 (mov edi,[esp+0x28]
@@ -2112,7 +2153,7 @@ reject2: /* B20R40: orig 0x49d422 name arm */
                in the post-auth arm position R40 created. */
             volatile unsigned char reason2;
             reason2 = 2;
-            bsPair.Out46().WriteBits46((char *)&reason2, 8, 1); /* B20R101: pair member, see declaration */
+            bsOutPtr->WriteBits46((char *)&reason2, 8, 1); /* B20R141: bsOut claimant pointer, see CArrays46 */
         }
         goto rejectSend;
 reject1: /* B20R40: orig 0x49d432 */
@@ -2121,10 +2162,10 @@ reject1: /* B20R40: orig 0x49d432 */
 reject4: /* B20R40: orig 0x49d439, falls into reject WriteBits */
         small.reason = 4;
 reject:
-        bsPair.Out46().WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile, B20R101 pair member
+        bsOutPtr->WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile, B20R141 claimant pointer
     rejectSend: // B20R10F: name arm joins here (above)
         g_0051C18C_46->SendRPC46(&g_004C0170_46,
-                                 (CBit46 *)&bsPair.Out46(), 1, 6, 0,
+                                 (CBit46 *)bsOutPtr, 1, 6, 0,
                                  small.addr, 0, 0, g_004EBDDC_46,
                                  g_004EBDE0_46, 0);
         g_0051C18C_46->CloseConnection46(small.addr);

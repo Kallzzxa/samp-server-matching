@@ -2117,7 +2117,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                    lets VC7.1 fold them one byte shorter.
                    Nesting only here keeps out-branch
                    ebp/esi/edi seating untouched. */
-                if (entry->m_0) {
+                if (entry->m_0 != 0) { /* R141: explicit byte != 0 else arm, truthiness dropped (orig cmp byte [eax],0/jz 0x44ffe4 mirrors out arm 0x44ff88; R138 made out arm explicit, else arm truthiness in every dose; obj 213 hoists xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, xor edx only in out branch). Confirm +0x6 85 c0 size 213; refute xor edx persists/size moves. */
                     if (eight == entry->m_cb0) /* R136: else-arm eight equality flipped, field-first dropped (R135 flipped out arm only; orig else cmp [eax+0xcb0],edx 0x44ffe9 with mov edx,8 hoisted, guard test eax,eax/je +0x6, size 213). Confirm 213 test eax,eax guard and edx eight kept; refute xor edx hoist persists or imm cmp/size change. */ /* B20R102: see eight birth above */
                         found++; /* B20R109: postfix found else-branch (preinc always; orig inc ebx 44fff1 discarded, guard test eax,eax +0x6, size213 vs obj hoisted xor edx). Discarded-value renumbers found claimant behind shared zero, distinct entry++ R108. Confirm +0x6 85 c0 size213; refute inert. */
                 }
@@ -2700,7 +2700,7 @@ struct CUnk00451910 {
     virtual unsigned char V21(int a1, void *a2, void *a3, int a4, int a5, /* B20R128: V21 field args pointer-typed, f3/f0 passed without (int) casts below (orig edx=[a2] f0 / eax=[a2+0xc] f3 pushed as data pointers, seats ebx/esi/edi only; obj 175 push ebp +0x7 vs orig 174 push esi thru pointer f0/f3 R127 with int callee slots). Callee pointer class reseeds claimant union behind excess ebp seat; V21 decl-only, Method mangling unchanged, else 0,0 still valid null pointers. Confirm push esi +0x7 size 174; refute 175 push ebp persists. */
                               int a6, CId30 id, int a8, int a9, int a10,
                               int a11, int a12);
-    __forceinline unsigned char Send139(void *data, int bits, int a1, int a3, int a4, int a5, unsigned int a6, int a7, int a8, int a9, int a10, int a11, int a12) { return V21(a1, data, (void *)bits, a3, a4, a5, CId30(a6, (unsigned short)a7), a8, a9, a10, a11, a12); } /* R140: forceinline helper over duplicated V21 call, id built inside (obj 175 vs orig 174 push ebp +0x7 vs orig push esi; virtual/vtable/goto/getters inert, helper boundary never). Confirm push esi +0x7 size 174; refute 175/not inlined. */
+    __forceinline unsigned char Send139(int bits, void *data, int a1, int a3, int a4, int a5, unsigned int a6, int a7, int a8, int a9, int a10, int a11, int a12) { return V21(a1, data, (void *)bits, a3, a4, a5, CId30(a6, (unsigned short)a7), a8, a9, a10, a11, a12); } /* R140: forceinline helper over duplicated V21 call, id built inside (obj 175 vs orig 174 push ebp +0x7 vs orig push esi; virtual/vtable/goto/getters inert, helper boundary never). Confirm push esi +0x7 size 174; refute 175/not inlined. */
     // B19R11: a6/a7 top-level volatile params (scalar
     // volatile is unmangled; see body comment).  R10 had
     // volatile a5/a7 with id=(a5,a7) -- push-offset
@@ -3415,7 +3415,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4, /* B20R116:
         /* R139: named bits/data locals in orig load order, inline call-arg field reads dropped (obj 175 push ebp +0x7 vs orig 174 push ebx/esi/edi only; orig mov edx,[eax] bits 0x451932 then mov eax,[eax+0xc] data 0x451939, a2 dies at second load, push edx/push eax tail -- bits claimant born before data, opposite textual arg order in every dose since typed CArg R104). Birthing both before the call in orig order lets a2 die ahead of the push sequence, aiming drop excess ebp seat. Same values/push order. Confirm push esi +0x7 size 174; refute 175 push ebp persists. */
         int bits139 = ((CArg00451910 *)a2)->GetNumberOfBitsUsed();
         void *data139 = ((CArg00451910 *)a2)->GetData();
-        return Send139(data139, bits139, a1, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12); /* R140: helper boundary */
+        return Send139(bits139, data139, a1, /* R141: helper param order swapped to bits,data aligning claimant order with orig bits-first load 0x451932/data 0x451939 and R139 local birth; helper R140 param order never dosed, obj 175 push ebp vs orig 174 push esi. Confirm push esi +0x7 size 174; refute 175 persists. */ a3, a4, a5, a6, a7, a8, a9, a10, a11, a12); /* R140: helper boundary */
     }
 else00451910: { /* B20R102: goto target, see dispatch above */
         // B18R7: mapping re-derived counting pushes: id=

@@ -653,10 +653,15 @@ int Func00471C40(register const SAmx00471C40 amx,
        at +0x3, lea/mov [ebp-4], size 130; refute:
        inert at 127. Semantics/mangling unchanged,
        twin 0x004774c0 untouched. */
-    if (len > 0) { /* R140: plain macro branch */
-        str = (char *)_alloca(n);
-        if (str) Helper00403350(str, (int)params, 0, n); else str = g_buf00471C40;
-    } else str = g_buf00471C40;
+    /* R141: goto fail-label layout (orig 471c6e jle fail / 471c84 jz fail / jmp over single mov esi,0x4fc400 at 471c9a; nested if/else R140 cross-jumps, goto only tried pre-aggregate/pre-varargs R10-R14). Confirm one fail label + push ecx len slot, size 130; refute inert 127. */
+    if (len <= 0) goto fail141;
+    str = (char *)_alloca(n);
+    if (!str) goto fail141;
+    Helper00403350(str, (int)params, 0, n);
+    goto done141;
+fail141:
+    str = g_buf00471C40;
+done141:;
     /* B20R16: comma use of the a copy in the tail str
        argument, return ternary dropped (obj 129 vs orig
        130; SLen aggregate B20R12, decl placement B20R15

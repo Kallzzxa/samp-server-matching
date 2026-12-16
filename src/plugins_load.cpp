@@ -900,8 +900,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             goto tick_null;
         }
         /* B20R128: ProcessTick resolution through the templated out-param helper, Amx pair unchanged (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru helper forms R118-R127 on Amx sites only, ProcessTick always direct index form since R113). Orig tick reload mov ecx,[esi] 0x46a6d1 is the third reload rotation; an out-reference destination claimant at this site changes the whole-function allocator graph and may reseat the Amx pair edx then eax. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360. Refute: seats unchanged or size moves. Same call, name, order and store. */
-        ResolveAmx0046A5D0(pPluginData, "ProcessTick",
-                           pPluginData->ProcessTick);
+        ((ProcessTick_t *)pPluginData)[5] = /* R141: direct GetProcAddress for ProcessTick, templated helper dropped at this site (obj 349 vs orig 360; helper since R128, direct last pre-R128, never with R139 member-compare + R140 homed-local). Orig edi=GetProcAddress IAT live across both else arms, ProcessTick resolved last call edi 0x46a6d9, else NULL stores imm mov [esi+0x18/0x1c/0x14],0 7B each, no ebx. Helper form lets edi hoist die at AmxUnload, freeing a callee-saved zero for the volatile NULL stores (~11B = the gap). Confirm ~360 imm stores no ebx; refute size unchanged or past 360. Same call/order/store. */
+            (ProcessTick_t)GetProcAddress(((HMODULE *)pPluginData)[0], "ProcessTick");
         goto tick_done;
     tick_null:
         *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL; /* B20R54: imm mov [esi+0x14],0 as orig */

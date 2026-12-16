@@ -2350,7 +2350,7 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             CHKMEM_D();
             CHKMEM_END(alt, operand);
             d = *(unsigned char *volatile *)&data;
-            pri = memcmp(d + pri, d + alt, operand);
+            pri = memcmp(d + alt, d + pri, operand); /* R141: memcmp arg order to orig/upstream (obj 5180 vs orig 5176; CMPS only ever dosed R54 volatile data read, arg order never checked). Orig 0x402a00 mov eax,[esp+0x30] data / 0x402a04 mov edx,[esp+0x14] alt / 0x402a08 lea edi,[ebx+eax] pri / 0x402a0b lea esi,[edx+eax] alt / repe cmpsb: intrinsic memcmp(a,b) a=ESI b=EDI so orig is memcmp(alt,pri), upstream amx.c pri=memcmp(data+alt,data+pri,offs); source had args swapped, leas reversed, sign flipped. Confirm CMPS leas edi=pri/esi=alt, toward 5176 or inert 5180 fewer diff bytes; refute cascade past 5180 then revert. */
             break;
         }
         case OP_FILL:

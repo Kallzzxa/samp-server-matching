@@ -805,7 +805,25 @@ void __stdcall ProcessNetworkPacket(
         return;
     }
 
-    if (data[0] == 0x19 && (unsigned int)length <= 2) {
+    /* R141: early-dispatch id fused into one unsigned char
+       claimant (obj 3007 attractor vs orig 2989; R138-R140
+       length*8/throttle axes inert, ping-tail pingId fused
+       R111 but early chain never). Orig loads al once after
+       the banned branch (0x45676a mov al,[ebx]) and feeds
+       cmp al,0x19 0x45676c / 0x1d 0x456973 / 0x1f 0x456977 /
+       0x24 0x45697b / 0x18 0x456bae from it, no reload, no
+       slot; source derefs data[0] at all five tests. No
+       calls intervene on any path reaching a later test
+       (banned/0x19 return, cookie else-if skipped after the
+       1d body), so id == data[0] at every use; deliberately
+       not extended to the 1d packet byte (orig reloads
+       0x456a21) or Handle-false checks (orig reloads al
+       0x456b04). Confirm obj drops from 3007 toward
+       2991/2989; refute inert 3007 (al already CSEd) or
+       growth, revert. Semantics/EH/mangling unchanged,
+       funclets 4b0ea6/4b18db/4b1d10 untouched. */
+    unsigned char id = data[0];
+    if (id == 0x19 && (unsigned int)length <= 2) {
         /* B20R41: register hint on the 0x19-branch lengthBits, the only one of the three V08-loop lengthBits still plain (obj 2991 vs orig 2989, +2; R39 hinted the banned-branch one inert, R40 throttle pair inert, third already register). Orig seats this one in esi with no spill slot: 0x456790 lea esi,[ecx*8] under the plugin-count guard, push esi per V08 iteration, edi=i. Hinting this middle claimant completes the orig claimant set (edi/esi/esi) and targets the 2B pad excess; semantics/EH unchanged. */
         register int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
@@ -865,7 +883,7 @@ void __stdcall ProcessNetworkPacket(
         return;
     }
 
-    if ((data[0] == 0x1d || data[0] == 0x1f || data[0] == 0x24) &&
+    if ((id == 0x1d || id == 0x1f || id == 0x24) &&
         (unsigned int)length <= 2) {
         /* B20R42: register hints on the pending/first/node trio of the 0x1d/0x1f/0x24 branch (obj 2991 vs orig 2989, +2; R39-R41 lengthBits/throttle hints inert, mutex/ba/found/ping axes exhausted). Orig seats all three in callee-saved regs with no spill slot in this branch: 0x45698c lea esi,[ebp+0x3c4] (pending, mov ecx,esi at every PopNode/Advance/SetHead), 0x456999 mov ebx,eax (first, cmp edi,ebx / push ebx), 0x45699d mov edi,ebx (node, cmp [edi+0x118],1). Source leaves the trio plain -- the only unhinted callee-saved claimant set left; hinting all three mirrors orig seating and targets the 2B pad excess. Semantics/EH unchanged. */
         register CPendingListB5 *pending = &rakPeer->m_3c4;
@@ -1011,7 +1029,7 @@ void __stdcall ProcessNetworkPacket(
             queue->InsertNode()->m_0 = packet;
             queue->Push();
         }
-    } else if (data[0] == 0x18 && length == 3) {
+    } else if (id == 0x18 && length == 3) {
         /* B20R50: widen cookie claimant to unsigned int (obj 2991 vs orig 2989, +2; R49 mode-local removal and R48/R47 packet/remote hints inert, register-hint axis exhausted). Orig loads the cookie word into full esi claimant 0x456bc4 mov si,word [ebx+1], live across Func00491E30, then 0x456bdf xor eax,esi / cmp ax,dx -- only low word compared, upper esi bits don't matter, and esi is reused as the next full-width claimant (now/remote). Source's unsigned short cookie type was never varied; widening to register unsigned int mirrors the full-register claimant (movzx esi,word load, same 4B) and reshuffles coloring/pad targeting -2. Both compares cast to unsigned short, semantics/EH unchanged. */
         register unsigned short cookie = /* R81: register+ushort combo untried (R50 widened plain ushort to register uint, inert); orig 0x456bc4 mov si,word [ebx+1] then xor eax,esi/cmp ax,dx -- no movzx */
             *(unsigned short *)(data + 1);
