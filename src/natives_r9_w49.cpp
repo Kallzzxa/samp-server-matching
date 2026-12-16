@@ -213,6 +213,7 @@ extern char g_sz004BE888[];
    flips to ecx/edx/eax, size stays 95; refute: same
    rotation, or size/epilogue shape changes under "s"
    (then the unit is speed-regime and axis is closed). */
+#pragma optimize("x", on) /* B20R123: Pentium-Pro scheduling scoped to this unit (size 95 exact, GetAddr args rotated edx/eax/ecx vs orig mov ecx,[edi+8] addr / mov edx,[esp+0x10] amx / lea eax,[esp+8] &dest, push eax/ecx/edx; s tried R100/removed R101, x never scoped here, every in-body claimant axis R21-R122 inert on the rotation). Scheduling regime reseeds the load order/colouring of addr/amx/&dest aiming ecx/edx/eax. Confirm: rotation flips to ecx/edx/eax, size stays 95; refute: same rotation or size/epilogue moves. Restore after the function. */
 int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), structural dose below */(register void * const amx, register int * const params) /* B20R105: register amx formal (orig mov edx,[esp+0x10] amx reload / ecx=[edi+8] addr / lea eax=&dest push eax/ecx/edx, size 95; obj rotated edx/eax/ecx, const amx R91 + register params R95 kept, register amx dosed only on twin 0x479f70 R95, never here, and never on assignment-in-condition+goto+enum-addr/fastcall-this skeleton). Register hint on write-once amx home reseeds colouring aiming amx edx, addr ecx, &dest eax. Confirm rotation flips size 95; refute same rotation. Mangling unchanged (register top-level). */ /* B20R95: register formal params (orig mov edi,[esp+0x14] params write-once live across both calls, GetAddr ecx=[edi+8] addr/edx=amx reload/lea eax=&dest push eax/ecx/edx, size 95; obj rotated edx/eax/ecx R21-R94 incl const amx+params R91/R92, register dest R93, volatile-this wrapper R94 -- register hint this formal never tried here, only twin 00479f70 R92). Register home mirrors orig edi claimant entry, reseeding colouring aiming addr ecx, amx edx, &dest eax. Confirm rotation flips size 95; refute same. Semantics/mangling unchanged. */ /* B20R92: top-level const params added to const amx R91 (orig edi=params live across both calls, GetAddr ecx=[edi+8] addr, edx=amx reload, lea eax,[esp+8] dest, push eax/ecx/edx, size 95; obj rotated edx/eax/ecx through R21-R91 incl volatile dest, member-fastcall wrapper, register wrapper params, reference out, const elem, wrapper return, const amx only; const params tried only on twin 00479f70 R86, never here). Write-once params claimant reseeds colouring priority of the edi home against addr/amx/dest aiming ecx/edx/eax. Mangling QAXQAH, units.csv update needed. Confirm: rotation flips, size 95; refute: same rotation. Semantics identical, params never assigned. */ /* B20R91: top-level const amx only (orig edi=params live across both calls, amx reloaded mov edx,[esp+0x10] for GetAddr, addr mov ecx,[edi+8], lea eax,[esp+8] dest, push eax/ecx/edx, size 95; obj rotated edx/eax/ecx through R21-R90 incl volatile dest, member-fastcall wrapper, register wrapper params, reference out, const elem, wrapper return; const params tried only on twin 00479f70 R86, never here). Read-only amx home reseeds colouring priority of amx claimant aiming edx, addr ecx, dest lea eax. Mangling unchanged, top-level cv dropped. Confirm: rotation flips, size 95; refute: same rotation. Semantics identical. */
 {
     /* B20R21: single-live-local reduction (obj 90 vs
@@ -442,6 +443,7 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
         return 0;
     }
 }
+#pragma optimize("", on) /* B20R123: restore default optimization after Func00479F10 x-scoping above. */
 
 // 0x00479f70 FindTextureFileNameFromCRC
 // Fix4: same as FindModelFileNameFromCRC above
@@ -646,7 +648,8 @@ int Func00479F70(register void * const amx, register int * const params) /* B20R
            ecx/edx/eax, size 98; refute: same
            rotation or this-home growth. Same
            arguments, order and values. */
-        __forceinline int __fastcall Run(void *amx, int *params, int **destp)
+        /* B20R123: Run parameter order swapped (orig edi=params, amx stack reload mov edx,[esp+0x10], ecx=[edi+8] addr, lea eax=&dest, size 98; obj rotated edx/eax/ecx thru R122, fastcall Run(amx,params,destp) seats amx edx/params stack, inverse of orig homes). Params takes edx parameter home, amx/destp stack homes, reseeding colouring aiming addr ecx/amx edx/&dest eax. Confirm: rotation flips, size 98; refute: same rotation or params-home growth. Same values/order/semantics. */
+        __forceinline int __fastcall Run(int *params, void *amx, int **destp)
         {
             enum EAddrTexW49 { EAddrTexW49_ };
             register const EAddrTexW49 addr =
@@ -705,7 +708,7 @@ int Func00479F70(register void * const amx, register int * const params) /* B20R
             return 1;
         }
     };
-    return ((CBodyW49 *)elem)->Run(amx, params,
+    return ((CBodyW49 *)elem)->Run(params, amx,
                                    &dest.p); /* B20R122: direct &dest.p, conversion operator dropped at call site (orig lea eax,[esp+8] &dest, ecx=[edi+8] addr, edx=amx, add esi,0x112, size 98; obj rotated edx/eax/ecx, static_cast conversion claimant kept since R93 through R117-R121 Run skeleton, dest.p direct only as reload R109). Plain member-address lea reseeds colouring aiming &dest eax, addr ecx, amx edx. Confirm rotation flips size 98; refute same rotation. Same slot/value/order, operator now dead. */
 failW49b: /* B20R104 goto target: fail epilogue last, as orig 0x479fcc */
     return 0;
@@ -1123,7 +1126,10 @@ int Func0047A120(register void * const amx, register int * const params) /* B20R
            on the pv/veh skeleton, and the comma
            into Send is dropped as in the twins. */
         bs.WriteW49(id); /* B20R111: id reused for Write/Send instead of fresh (unsigned short)params[1] casts (orig a1 mov eax,ds:g / mov ecx,[eax+0xc] pool, ax reloads from [esi+4] at Write 0x47a17f and Send 0x47a1bf, size 263; obj 264 8b0d g coalesced into pool ecx, id only a bound/slot claimant in every dose R74-R110). Tying both value nodes to id, rematerialised from [esi+4], reseeds entry colouring aiming g eax a1, pool ecx. Confirm: 263, a1 at +0xe; refute: 264/8b0d unchanged or id stack-home growth. */
-        bs.Write8W49((unsigned char)*(params + 2)); /* B20R113 ptr-arith cell */
+        /* B20R123: named Write8 interior-byte claimant (orig a1 mov eax,ds:g, ecx=[eax+0xc] pool, dl=[esi+8] 0x47a1a4 dying at Write8 temp store, size 263; obj 264 8b0d coalesced thru R122, Write8 arg direct cell read in every dose here, named byte only siblings 47ab50 R115/47ad00 R120). Write-once dl claimant born between the Writes reseeds entry colouring aiming g eax a1/pool ecx. Confirm: obj 263, a1 at +0xe, dl reload kept; refute: still 264/8b0d or mode callee-saved. Same cell/value/order. */
+        register const unsigned char mode =
+            (unsigned char)*(params + 2);
+        bs.Write8W49(mode);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  id,
                                  0xffff, 2);

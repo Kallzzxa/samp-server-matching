@@ -2944,7 +2944,7 @@ int Func0049E480(unsigned int ip,
         // 1974 vs orig 1986) keeps the clamp in a
         // register and stores once.
         /* B20R111: hostname pointer as register local bound before frame store (orig 1957; assignment-in-condition hostLen R108, register gamemode R105, hostname always frame-member assign + strlen(frame.hostname) reload). Orig keeps hostname ptr in eax across slot store and strlen scan: mov [esp+0x1c],eax, lea edx,[eax+1], scan through eax, cmp eax,0x32, pre-jbe slot store, no slot reload before scan; register local dying into hostLen claims eax ptr-to-len chain, frame.hostname still owns slot for memcpy reload mov esi,[esp+0x1c] 0x49e6c6. Confirm slot store then scan through eax, no hostname reload, size toward 1957; refute inert or hostname spills rotating gamemode off ebp. Same value/order. */
-        register char *hostname =
+        register char *const hostname = /* B20R123: const hostname, register kept (orig mov [esp+0x1c],eax slot store 0x49e59e, lea edx,[eax+1], strlen scan through eax, cmp eax,0x32, pre-jbe hostLen slot store, no hostname reload before scan; register hostname R111, const claimants on bufI/poolI/passLen/cmdLen/name/throttled R94-R103, hostname constness never varied). Write-once const claimant may pin the single eax ptr-to-len chain and drop a reload. Confirm: slot store then scan through eax, no hostname slot reload, size toward 1957; refute: inert or hostname spills rotating gamemode off ebp. Same value/order, not mangled. */
             g_004FC43C_46->GetString46("hostname");
         frame.hostname = hostname;
         /* B20R108: assignment-in-condition hostLen clamp

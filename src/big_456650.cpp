@@ -869,8 +869,33 @@ void __stdcall ProcessNetworkPacket(
         (unsigned int)length <= 2) {
         /* B20R42: register hints on the pending/first/node trio of the 0x1d/0x1f/0x24 branch (obj 2991 vs orig 2989, +2; R39-R41 lengthBits/throttle hints inert, mutex/ba/found/ping axes exhausted). Orig seats all three in callee-saved regs with no spill slot in this branch: 0x45698c lea esi,[ebp+0x3c4] (pending, mov ecx,esi at every PopNode/Advance/SetHead), 0x456999 mov ebx,eax (first, cmp edi,ebx / push ebx), 0x45699d mov edi,ebx (node, cmp [edi+0x118],1). Source leaves the trio plain -- the only unhinted callee-saved claimant set left; hinting all three mirrors orig seating and targets the 2B pad excess. Semantics/EH unchanged. */
         register CPendingListB5 *pending = &rakPeer->m_3c4;
-        register CNodeB5 *first = pending->PopNode();
-        register CNodeB5 *node = first;
+        /* B20R123: grouped first/node declarators in the
+           0x1d/0x1f/0x24 branch (obj 2991 vs orig 2989, +2;
+           R121 banned V07 for-init fold inert, R119 0x19
+           guard-sunk lengthBits and R122 prologue store-order
+           swap both overshot to 3007 and were reverted, not
+           repeated). Orig seats the pair from one PopNode
+           result in a single sequence: 0x456994 call PopNode,
+           0x456999 mov ebx,eax (first), test ebx, 0x45699d
+           mov edi,ebx (node copy), found byte init last at
+           0x45699f -- no intervening statement. The sibling
+           0x19 branch already uses grouped declarators
+           (B20R100, which flipped allocation -12, proving
+           grouping is a live lever here), while this branch
+           kept separate declarations with only register hints
+           varied (B20R42). One declaration statement with
+           left-to-right initializers (node = first after
+           PopNode returns, semantics/EH identical) presents
+           first/node to VC7.1 as a single claimant group
+           against pending esi and the volatile found byte,
+           reseeding coloring behind the 2B pad excess.
+           Confirm: obj 2989 or byte gain at
+           0x45698c-0x4569a4; refute: obj stays 2991
+           (grouping inert in this branch) or grows/flips
+           (revert). Mangling unchanged, funclets
+           4b0ea6/4b18db/4b1d10 untouched. */
+        register CNodeB5 *first = pending->PopNode(),
+                         *node = first;
         // Round 7: R6 found-alias REVERTED (obj 3011 vs
         // orig 2989, +15 over R4 2996): separate found
         // local restored exactly as R4, lengthBits revert

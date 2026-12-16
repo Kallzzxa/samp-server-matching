@@ -78,11 +78,12 @@
    copy born alongside. Confirm: 4 diff bytes
    +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360. Refute:
    seats unchanged or size moves. Same calls/order. */
-static __forceinline FARPROC ResolveAmx0046A5D0(
-    PluginData_s *pPluginData, const char *szName)
+template <typename T>
+static __forceinline void ResolveAmx0046A5D0(
+    PluginData_s *pPluginData, const char *szName, T &out)
 {
-    return GetProcAddress(pPluginData->hModule, szName);
-}
+    out = (T)GetProcAddress(pPluginData->hModule, szName);
+} /* B20R123: templated out-parameter Amx helper (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru return-by-value helpers R118-R122 in all param shapes, caller-side index store after call in every form). Out-reference destination claimant born before the call reseats the hModule reload pair. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360; refute: seats unchanged, lea materialises, or size moves. Same calls/names/order/stores. */
 
 /* B20R119: AmxUnload resolution through its own
    forceinline helper too, symmetric with R118
@@ -854,10 +855,10 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                360. Refute: seats unchanged. */
             /* B20R110: Amx stores via function-pointer array index [6]/[7] instead of member access (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R109 Load-fail goto/R105 alias-drop/R96 plain member stores; destination index form never tried, hModule-alias/cast/volatile-store axes were source-side). Orig stores mov [esi+0x18],eax / mov [esi+0x1c],eax; index addressing gives the store DAG a scaled-offset node distinct from member-offset, reseating preceding hModule reloads edx then eax. Same calls/order/values. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360; refute: seats unchanged or size moves. */
             /* B20R112: Amx hModule source via index form [0] instead of member hModule (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx through R111 index-form destination stores upstream and R72-R110 capture/temp/alias/cast/goto axes; source load always member form). Scaled-index addressing gives each reload load a distinct DAG node from member-offset, reseating reloads edx then eax as orig, stores mov [esi+0x18/0x1c],eax unchanged. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360; refute: seats unchanged or size moves. Same calls/order/values. */
-            ((AmxLoad_t *)pPluginData)[6] =
-                (AmxLoad_t)ResolveAmx0046A5D0(pPluginData, "AmxLoad");
-            ((AmxLoad_t *)pPluginData)[7] =
-                (AmxUnload_t)ResolveAmx0046A5D0(pPluginData, "AmxUnload");
+            ResolveAmx0046A5D0(pPluginData, "AmxLoad",
+                               pPluginData->AmxLoad);
+            ResolveAmx0046A5D0(pPluginData, "AmxUnload",
+                               pPluginData->AmxUnload);
         }
         goto amx_done;
     amx_null:

@@ -1090,8 +1090,10 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
                at Send so plain g can seat a1 + mov
                ecx,eax). Volatile read pins load at
                call with ecx destination, cf. AD00 R49. */
-            net->Send00493C10(g_sz004BE8C8, &bs, /* B20R84 Send via net local: keeps net live past both guards/teleports forcing callee-saved esi 8b35 seat, rematerialised as mov ecx,ds:g 8b0d at Send; call-form axis untried here (prior Send plain/volatile g) */
-                               *(unsigned short *)&params[1], 2); /* B20R99: Send arg lvalue-read (obj 425 vs 426 one a1 seat; Write-lvalue R95, nested guard R96, const tid R97/tguard R98 inert, Send arg never respelled; orig xor edx,edx/mov dx,[ebx+4] true 16-bit load). Confirm 426 first g 8b35; refute 425. */
+            /* B20R123: named Send-id claimant (obj 425 vs orig 426 one a1 seat thru R122; wid named R120/mode named R115, Send id direct lvalue read since R99, never a named value). Orig xor edx,edx/mov dx,[ebx+4] 0x47ac97 dying at push, mov ecx,ds:g 8b0d Send this. Write-once dx claimant born after Write8 reseeds Send colouring aiming ecx 8b0d seat. Confirm: obj 426, xor edx,edx/mov dx,[ebx+4] and 8b0d kept; refute: still 425 or sid callee-saved. Same word/value/order. */
+            register const unsigned short sid =
+                *(volatile unsigned short *)&params[1];
+            net->Send00493C10(g_sz004BE8C8, &bs, sid, 2);
             }
             return 1;
         }
@@ -1489,9 +1491,11 @@ int Func0047AD00(register void * const amx, register int * const params) /* B20R
         register const unsigned short wid = /* B20R118: named Write16 id claimant (obj 290 vs orig 289; bs copy-init R114, clone pointer-arith slot R115, pragma sx R116, forceinline clone getter R117 inert, Write16 arg direct lvalue-read since R84, never a named value here -- team byte named R97/enum R110, Write8 arg direct). Orig xor edx,edx/mov dx,[esi+4] 0x47ad7e-80 after bs ctor, dx dying at the Write16 temp store, then mov cl,[esi+8] Write8 reload and mov ecx,ds:g 8b0d Send, net edx/pool ecx/params esi seats with dying ebx/edi clone pair. Named write-once dx claimant born between bs ctor and Write16 reseeds global colouring aiming drop the +1. Confirm: obj 289, xor edx,edx/mov dx,[esi+4] kept, dying ebx/edi pair kept; refute: still 290 or wid takes callee-saved seat. Same volatile word reload/value/order. */
             *(volatile unsigned short *)&params[1];
         bs.Write(wid); /* B20R84 Write arg lvalue-read form */
-        register const unsigned char wteam = /* B20R120: named Write8 team claimant (obj 290 vs orig 289; named wid R118, pragma asx R119 inert, Write8 arg direct lvalue-read in every form -- team store byte named/enum R97/R110, Write16 id named R118). Orig mov cl,[esi+8] 0x47ada5 after the Write16 call, cl dying at the Write8 temp byte store, then mov ecx,ds:g 8b0d Send, net edx/pool ecx/params esi seats with dying ebx/edi clone pair. Named write-once cl claimant born between the Writes reseeds global colouring aiming drop the +1. Confirm: obj 289, mov cl,[esi+8] kept, dying ebx/edi pair kept; refute: still 290 or wteam takes callee-saved seat. Same volatile byte reload/value/order. */
-            *(volatile unsigned char *)&params[2];
-        bs.Write(wteam);
+        /* B20R123: enum-typed Write8 team claimant (obj 290 vs orig 289 thru R122; wteam named uchar R120 inert, team store enum R110, Write8 claimant itself never enum-typed). Orig mov cl,[esi+8] 0x47ada5 dying at Write8 temp store, mov ecx,ds:g 8b0d Send, dying ebx/edi clone pair. Int-width enum claimant born between the Writes reseeds colouring aiming drop the +1; cast keeps uchar Write overload/temp. Confirm: obj 289, mov cl,[esi+8] kept, dying pair kept; refute: still 290 or wteam callee-saved/movzx growth. Same volatile byte reload/value/order. */
+        enum EWteam0047AD00 { EWteam0047AD00_ };
+        register const EWteam0047AD00 wteam =
+            (EWteam0047AD00)*(volatile unsigned char *)&params[2];
+        bs.Write((unsigned char)wteam);
         /* B20R49: Send this from volatile g read (asm
            mov ecx,ds:g 8b0d / push 2 / push 0xffff / lea
            eax bs / push eax / push rpc; obj +1 with dtor

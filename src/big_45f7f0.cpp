@@ -756,9 +756,36 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                Confirm: 2614 -> 2613, +0x33e shift clears;
                refute: still 2614 (VC already ebp-homes the
                anonymous first At) or frame grows if slot-homed. */
-            CRange0045F7F0 *range = ackRanges.At(i);
-            if (range->m_0 > ackRanges.At(i)->m_2)
-                return false;
+            /* B20R123: brace-scope the R115 range pointer
+               to the head check only (obj 2614 vs orig
+               2613, +1 before +0x33e cleanup reloc;
+               R115 named range, R118 braced rangeMin,
+               R119 rangeHole and R121 register rangeMin
+               overshot 2630, R120 firstPacket==0
+               overshot 2630 -- this pointer's lifetime
+               never varied). Orig reuses ebp three times
+               in this body: range mov ebp,eax 0x45f990,
+               rangeMin mov ebp,eax 0x45f9b4, seq mov
+               bp,[eax] 0x45fa01 -- the check pointer is
+               dead at the ja 0x45f9a3. Unbraced, range
+               nominally lives to the end of the do-while
+               body with rangeMin/seq nested inside its
+               scope, so its claimant competes for the
+               ebp home across the whole iteration (the
+               B18R3 same-scope claim lesson); ending
+               its scope at the check mirrors the orig
+               ebp lifetime exactly, like the braced
+               rangeMin below. At(i) count (2), compare,
+               return and EH scopes unchanged.
+               Confirm: 2614 -> 2613, +0x33e shift
+               clears; refute: still 2614 (VC already
+               ends the live range at the ja) or
+               overshoot like R119/R121. */
+            {
+                CRange0045F7F0 *range = ackRanges.At(i);
+                if (range->m_0 > ackRanges.At(i)->m_2)
+                    return false;
+            }
             /* B20R118: named m_0-side range pointer at
                the m_3d8 acked-count accumulation (obj
                2614 vs orig 2613, +1 before +0x33e
