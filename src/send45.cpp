@@ -330,7 +330,30 @@ struct CAddr45 {
            word stores, ~7B/site = the deficit.
            Confirm obj->1595 slot fill both sites;
            refute inert 1580 or overshoot. */
-        (void)memcpy(this, &o138, sizeof(*this));
+        /* R158: copy ctor body via implicit copy
+           assignment (obj 1584 vs orig 1595; memberwise
+           field body r138 inert, memcpy body r143 kept
+           since, implicit ctor r145 reverted, named and
+           const addrCopy153 inside Dispatch137 r153/r154
+           inert -- assignment-operator node inside the
+           copy ctor never tried). Orig fills the V9 arg
+           slot through a materialised destination: sub
+           esp,8 / mov eax,esp / mov [eax],ebx ip / mov
+           bx,word port / mov [eax+4],bx at
+           0x45e7fe-0x45e80a, twin 0x45eac3, ecx=plugin
+           and edx=vtable held to call [edx+0x24].
+           Memcpy intrinsic lets VC7.1 scalarise the
+           6-byte copy back into field pushes; spelling
+           it as copy assignment gives the inliner an
+           operator node whose this-destination must be
+           materialised before the dword and word member
+           stores, at both Dispatch137 inline sites.
+           Same 6 bytes copied (m_0 then m_4, pack 1, no
+           padding), same order, Send mangling unchanged.
+           Confirm: size toward 1595 with sub esp,8 slot
+           fill at both V9 sites; refute: inert 1584 push
+           form retained or overshoot. */
+        *this = o138;
     }
 };
 #pragma pack(pop)

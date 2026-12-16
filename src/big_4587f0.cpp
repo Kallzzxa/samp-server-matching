@@ -2027,7 +2027,7 @@ bool CRakPeer::RunUpdateCycle()
                        Confirm obj toward 4780 / funclet
                        credited; refute stays 4767 (inert) or
                        shrinks (revert). Semantics unchanged. */
-                    for (int j = 0; j < 16; j++)
+                    for (register int j = 0; j < 16; j++) /* R158: register j claimant in sha xor loop (obj 4777 vs orig 4780, funclet 0x4b0ff7 uncredited; for-init j scope R123/R128 inert, register never on j; register allow/nextPingIndex/tick/confirmedHash R153-R157 inert are different seats). Orig has no j slot: loop unrolled 4/iter, index derived in ecx from data-pointer arithmetic 0x4596bd-0x45973b, sha esp+0xa0, funclet lea ecx,[ebp-0x890]. Register claimant inside EH block may reseat block slot toward ebp-0x890 and add missing +3. No EH object/scope/state change, semantics identical. Confirm obj toward 4780 and/or 0x4b0ff7 credits, bs funclets kept; refute inert 4777 or overshoot/funclet loss, revert. */
                         decrypted[j] = keystream[j] ^ data[j + 1]; /* R134 */
                     Method004558C0(remote, (CBig4 *)decrypted, 1); /* R134 */
                 }

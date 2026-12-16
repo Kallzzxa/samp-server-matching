@@ -882,8 +882,27 @@ void __stdcall ProcessNetworkPacket(
             }
             node = pending->PopNode();
         }
-        if (first)
-            pending->SetHead(first);
+        /* R158: early-return shape at the 0x19 SetHead tail
+           (obj 3005 vs orig 2989; register/const/grouped
+           claimant doses R151-R157 all inert on this base,
+           and this tail was always the positive if(first)
+           guard falling into the branch return). Orig tests
+           first and jumps straight to the epilogue on null:
+           0x45695e test ebx,ebx / 0x456960 jz 0x4571e2, only
+           then push ebx / mov ecx,esi / call SetHead at
+           0x456966-0x456969 and jmp epilogue -- the negative
+           early-return polarity, with SetHead on the
+           fallthrough path. Mirroring that polarity reseeds
+           block layout and first/pending coloring behind the
+           +16 excess without touching the 0x1d twin tail.
+           Confirm obj drops below 3005 toward 2989 or byte
+           gain at 0x456956-0x45696e; refute obj stays 3005
+           (polarity canonicalised, inert) or grows, revert.
+           Semantics/EH/mangling unchanged, funclets
+           untouched. */
+        if (!first)
+            return;
+        pending->SetHead(first);
         return;
     }
 

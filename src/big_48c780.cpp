@@ -2429,7 +2429,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                             price2; /* B20R57: R56 volatile price2 read reverted -- it shrank obj 4545 -> 4534 vs orig 4548 (-11, freed-register tightening like R55 len); plain price2 restores the 4545 base for the dist dose below */
                         stateNext = g_004BF13C[stateNext];
                         {
-                            unsigned int posStateNext =
+                            register const unsigned int posStateNext = /* R158: register+const match+lit posStateNext (obj 4552 vs orig 4548 +4, frame 0x64 vs 0x6c; R157 register+const dosed only the lit+short-rep seat, this match+lit seat stayed plain write-once, grouped declarators R153/R156 and register+const price temps R152/R154/R155 inert). Orig value ECX-resident across the EXTEND loop 0x48d7ad-0x48d846, no slot store or reload. Confirm: size toward 4548 and/or frame toward 0x6c, ECX-resident chain kept; refute: inert 4552, frame 0x64. Write-once, semantics and call order unchanged. */
                                 (position + len + 1) & EU(p, 0x58);
                             price3 +=
                                 GetPrice1(p, EW(p, 0x32408 +

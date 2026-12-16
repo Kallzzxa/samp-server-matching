@@ -1434,8 +1434,8 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
            identical. */
         opcode = (enum OPCODE)*cip++;
         switch (opcode) {
-        case OP_LOAD_PRI:
-            pri = *(cell *)(data + *cip++);
+        case OP_LOAD_PRI: /* R158: operand-first commute, never-dosed handler (exact 5176 byte mismatch; ADDR_PRI/ADDR_ALT commutes R156/R157, _S operand-first series R137-R154 inert, LOAD_PRI still data + *cip++ data-claimant-first). Orig 0x401e2f mov eax,[ebp] operand first / 0x401e32 mov ebx,[eax+esi] with data=ESI as index base / add ebp,4: operand born first in EAX, data second. Commute mirrors orig claimant order with no new local or frame slot. Confirm exact 5176 kept, operand load before data use, fewer diff bytes; refute inert canonicalised or size change, revert. Semantics identical (integer plus pointer, same address). */
+            pri = *(cell *)(*cip++ + data);
             break;
         case OP_LOAD_ALT:
             alt = *(cell *)(data + *cip++);

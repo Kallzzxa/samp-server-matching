@@ -655,11 +655,17 @@ int Func00471C40(const SAmx00471C40 amx, /* R143: plain params, register hints d
        inert at 127. Semantics/mangling unchanged,
        twin 0x004774c0 untouched. */
     /* R141: goto fail-label layout (orig 471c6e jle fail / 471c84 jz fail / jmp over single mov esi,0x4fc400 at 471c9a; nested if/else R140 cross-jumps, goto only tried pre-aggregate/pre-varargs R10-R14). Confirm one fail label + push ecx len slot, size 130; refute inert 127. */
-    if (len > 0 && (str = (char *)_alloca(n = len + 1))) { /* B20R150: see n note above */ /* R146: combined short-circuit condition, split goto dropped (orig jle fail, alloca jz fail, jmp over single fail arm; obj 127 vs orig 130 len coalesces dead amx slot). Confirm 130, push ecx +0x3, lea/mov [ebp-4]; refute inert 127 or layout grows */
-        Helper00403350(str, (int)params, 0, n);
-    } else {
-        str = g_buf00471C40;
-    }
+    /* R158: explicit goto fail/done layout restored under full register claimant set (obj 129 vs orig 130, len coalesces dead amx home; goto last tried R141 before register p R151, amx-ternary R152, register str R153, register n R154, const direct-init p R156, register len R157, and combined-if R146 replaced it). Orig is literally two jumps to one fail label: test eax,eax, jle fail 0x471c6e, lea edi,[eax+1] 0x471c72, alloca probe, mov esi,esp, test esi,esi, jz fail 0x471c84, GetString, jmp over single mov esi,0x4fc400 at 0x471c9a; push ecx len slot 0x471c43, lea eax,[ebp-4] 0x471c5e, mov eax,[ebp-4] 0x471c68, lea esp,[ebp-0x10] epilogue. Removing cross-jump synthesis under current claimants may reseat len onto own slot. Confirm size 130, push ecx at +0x3, lea and mov [ebp-4]; refute inert 129 or layout grows. Same calls, order and values, mangling unchanged, twin untouched. */
+    if (len <= 0)
+        goto fail00471C40;
+    str = (char *)_alloca(n = len + 1); /* B20R150: see n note above */
+    if (!str)
+        goto fail00471C40;
+    Helper00403350(str, (int)params, 0, n);
+    goto done00471C40;
+fail00471C40:
+    str = g_buf00471C40;
+done00471C40:;
     /* B20R16: comma use of the a copy in the tail str
        argument, return ternary dropped (obj 129 vs orig
        130; SLen aggregate B20R12, decl placement B20R15
