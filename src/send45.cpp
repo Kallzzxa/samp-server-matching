@@ -1327,26 +1327,9 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                        struct-copy argument can only be
                        built in the arg slot at the call.
                        Same 6 field bytes. */
-                    /* R148: Dispatch137 open-coded at both
-                       sites with named plugin claimant (obj
-                       1584 vs orig 1595; helper+const-ref addr
-                       since R137/R141, named claimant inside
-                       helper R147, memcpy copy-ctor R143;
-                       direct dispatch last pre-helper r139
-                       in push-field addr shape, never with
-                       memcpy ctor). Orig per iteration:
-                       ecx=plugins->m_0[j], edx=[ecx] vtable,
-                       sub esp,8 addr slot fill, call [edx+0x24]
-                       0x45e7f0-0x45e81a / twin 0x45eab1.
-                       Removing the inliner frame identity may
-                       reseat plugin/vtable claimants and the
-                       addr slot fill. Confirm obj toward 1595;
-                       refute inert 1584 or shrink. Same call/
-                       args/order. */
-                    { CPlugin45 *plugin148 = plugins->m_0[j];
-                      plugin148->V9(packet, m_6f8, /* R137: member dispatch, see CPlugins45. */ /* R135: forward by-value addr parameter directly at both V9 sites, addrCopy temp dropped (const/drop-const/field-by-field/aggregate-assign addrCopy inert, obj 1580 vs orig 1595); orig sub esp,8 arg slot filled per iteration ebx=[esp+0x54]/bx=word[esp+0x58] 0x45e7f2-0x45e80a and priority twin 0x45eab7-0x45eacf, no addr temp; confirm obj 1595 with per-iteration param-slot arg fill at both sites, refute inert 1580 or temp materialises. */
+                    plugins->Dispatch137(j, packet, m_6f8, /* R137: member dispatch, see CPlugins45. */ /* R135: forward by-value addr parameter directly at both V9 sites, addrCopy temp dropped (const/drop-const/field-by-field/aggregate-assign addrCopy inert, obj 1580 vs orig 1595); orig sub esp,8 arg slot filled per iteration ebx=[esp+0x54]/bx=word[esp+0x58] 0x45e7f2-0x45e80a and priority twin 0x45eab7-0x45eacf, no addr temp; confirm obj 1595 with per-iteration param-slot arg fill at both sites, refute inert 1580 or temp materialises. */
                                         addr, /* R141: lvalue addr into const-ref Dispatch137, see signature (was R136 explicit copy-construction temporary at both V9 sites (obj 1580 vs orig 1595; forwarding addr directly r135 and const/field-by-field/aggregate-assign addrCopy inert). Orig builds the by-value arg in an 8-byte stack slot per iteration: sub esp,8 / mov eax,esp / mov [eax],ebx (ebx=[esp+0x54]) / mov bx,word [esp+0x68] / mov [eax+4],bx at 0x45e7fe-0x45e80a and priority twin 0x45eac3-0x45eacf, about 7 bytes per site over push-field form, matching the 15-byte deficit. A named temporary object may materialise in that arg slot instead of being pushed field-wise. Confirm obj toward 1595 with sub esp,8 slot fill at both sites; refute inert 1580 push form retained. */
-                                        (int)timeMs, 1); }
+                                        (int)timeMs, 1);
                 } while ((j = j + 1) < plugins->m_4); /* R118: explicit load-add-store j increment in resend plugin-loop condition (prev: explicit form exhausted at statement sites R84-R116, register timeMs R117; fused ++j in condition never respelled, obj ~1593 vs orig 1595). Orig tail 0x45e81d-0x45e827: ebx=plugins slot, eax=plugins->m_4, inc edi (j), cmp edi,eax, jc body -- j materialised as edi value node before compare. Naming j as value operand may seat that edi node vs fused preincrement folding into compare. Confirm obj 1595 inc edi/cmp edi,eax; refute inert 1593. Same value/order, priority ++j untouched. */
             }
         }
@@ -1729,9 +1712,9 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                            directly from param slots
                            ebx=[esp+0x54] / bx=word
                            [esp+0x58], no addr temp. */
-                        { CPlugin45 *plugin148 = plugins->m_0[j];
-                          plugin148->V9(packet, m_6f8, addr,
-                                            (int)timeMs, 1); } /* R148 twin, see resend site */
+                        plugins->Dispatch137(j, packet, m_6f8,
+                                            addr, /* R141: lvalue addr, priority twin, see Dispatch137 signature */
+                                            (int)timeMs, 1); /* R137: member dispatch twin */
                     } while ((j = j + 1) < plugins->m_4); /* B20R119: explicit load-add-store j increment in priority plugin-loop condition, completing R118 resend site (obj ~1593 vs orig 1595; fused priority preincrement never respelled). Orig tail 0x45eae2-0x45eaec: ecx=plugins slot, eax=plugins->m_4, inc edi (j) 0x45eae9, cmp edi,eax, jc body -- same edi value node as resend tail 0x45e824. Naming j as value operand at both sites may seat that node vs fused preincrement folding into compare. Confirm obj 1595 inc edi/cmp edi,eax at both tails; refute inert 1593. Same value/order. */
                 }
             }

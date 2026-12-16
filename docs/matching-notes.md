@@ -5114,3 +5114,42 @@ uncredited). samp-server **3569/3740 (95.43%, bytes
 85.65%)**, total **4008/5243**. Remaining 171 (166
 units + 5 funclets). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 148 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 166-unit pool:
+145 dosed, 6 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0, zero lost to worker errors. Zero unit gains
+zero unit losses, funclets 178/183, CI 49893008573
+success: 3831/4152 (compile fix 0c82ddb1 for sr.m_14
+leftover in 0x4717e0 alias drop, CI 49892388200 fail
+C2065). Only 22 units changed obj detail; rest inert.
+Improvements kept: StatisticsToString switch-to-if-chain
+2351->exact 2341 byte mismatch, 0x480d70 const-float
+quartet 333->exact 345, 0x453ac0 useData single claimant
+795->779 vs 772, 0x468c80 pragma xa 126->141 vs 152,
+0x46a5d0 load-fail arm dedup 349->355 vs 360, 0x48aad0
+historySize early birth 366->370 vs 374, 0x47fac0 drop
+s-pragma only 277->334 vs 333, 0x489360 memcpy m_86
+467->460 vs 465, 0x4701c0 plain m_1c arg 399->398 vs
+396. Record commit reverts size regressions: 0x40e190
+pragma tgxyaiw 204->255 vs 228, send45 Dispatch137
+open-code 1584->1575 vs 1595, 0x46d680 entry fmt-NUL
+check 1018->1034 vs 1010, 0x47b810 guard polarity
+exact->341 vs 340, 0x47edf0 getter open-code 270->264
+vs 292, 0x4809f0 len2 claimant 906->907 vs 894,
+0x482f40 pragma as exact->128 vs 140, 0x484c20
+volatile highest 650->665 vs 654, 0x48d950 priceV
+snapshot exact->749 vs 762, 0x48f600 ctor store order
+285->286 vs 268, 0x494dc0 comma gm load first-diff
+earlier at exact size. amx_Exec OP_SREF_S_PRI
+operand-first / GetOptimum price2 claimant drop /
+ProcessNetworkPacket + RunUpdateCycle honest skips all
+inert (5176 exact / 4552 vs 4548 / 3005 vs 2989 /
+4773 vs 4780, funclet 0x4b0ff7 uncredited).
+samp-server **3569/3740 (95.43%, bytes 85.65%)**, total
+**4008/5243**. Remaining 171 (166 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.
