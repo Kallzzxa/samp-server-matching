@@ -3017,6 +3017,28 @@ struct CPool0048966F {
     CElem0048966F *m_pp2[1000];
     char _pad3[0x30d50 - 0x25d84 - 4000];
     int m_highest;
+    /* R117: genuine pool-method form, manual bounds+subscript
+       guards in every prior dose (orig cmp si,0x3e8/movzx eax,si/
+       mov ebx,[edx+eax*4+0x24de4]/test ebx/jz then mov eax,
+       [edx+eax*4+0x25d84]/test eax/jz 0x489680-a0: exactly an
+       inlined IsConnected(id) then Get(id) pair, the pool idiom
+       used by the natives in this file; obj 95 vs orig 96, only
+       delta loop-head pad nop +0x10 vs mov edi,edi +0x11).
+       Method-call inlining context renumbers the present/e
+       claimants behind head-pad selection. Confirm size 96 pad
+       8b ff head +0x11; refute still 95 or a second bounds cmp. */
+    __forceinline void *IsConnected(unsigned short id)
+    {
+        if (id >= 1000)
+            return 0;
+        return m_pp[id];
+    }
+    __forceinline CElem0048966F *Get(unsigned short id)
+    {
+        if (id >= 1000)
+            return 0;
+        return m_pp2[id];
+    }
 };
 struct CUnk0048966F {
     char _pad[0x64];
@@ -3241,7 +3263,7 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
                -- untried). Formalising idx may shift head
                allocation/alignment onto the 2-byte pad (+1). */
             register const unsigned short idx((unsigned short)v.i); /* B20R111: idx direct-init, copy-init every prior (orig mov edi,edi pad 0x48967e, cmp si,0x3e8 +0x11; obj 95 vs 96). Confirm 96 pad 8b ff head +0x11; refute 95. */  /* R77: register const idx (register idx B20R73, register const highest R76, register present/e/state, ushort i, switch, guard, goto all obj 95 vs orig 96, only delta loop-head pad orig mov edi,edi head +0x11 vs obj nop head +0x10). Orig cmp si,3e8/movzx eax,si: idx is the invariant head claimant itself, never const-qualified; register+const may raise its allocator priority and shift head alignment onto the 2-byte pad (+1 -> 96). CI confirms at size 96 head +0x11, refutes if still 95. */
-            if (idx >= 1000 || !*(idx + pool->m_pp)) { /* R107: compound-|| bounds+present guard fusion, present claimant dropped below (split guards/switch/split state ifs R103/constant-left R104/index-first R105-106 inert; obj 95 vs orig 96, only loop-head pad nop +0x10 vs mov edi,edi +0x11). Orig cmp si,3e8/jnc, mov ebx,[edx+eax*4+24de4]/test/jz next. Confirm size 96, pad 8b ff, head +0x11; refute still 95 or body moves. */
+            if (!pool->IsConnected(idx)) { /* R117: see IsConnected above */ /* R107: compound-|| bounds+present guard fusion, present claimant dropped below (split guards/switch/split state ifs R103/constant-left R104/index-first R105-106 inert; obj 95 vs orig 96, only loop-head pad nop +0x10 vs mov edi,edi +0x11). Orig cmp si,3e8/jnc, mov ebx,[edx+eax*4+24de4]/test/jz next. Confirm size 96, pad 8b ff, head +0x11; refute still 95 or body moves. */
                 continue;
             }
             /* B20R30: register present (obj 95 vs orig 96, only
@@ -3267,7 +3289,6 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
                loop-head alignment onto the 2-byte pad
                (+1 -> 96). CI confirms at size 96 head
                +0x11, refutes if still 95. */
-            (void)*(idx + pool->m_pp); /* R105: index-first SIB operand order on present load (direct subscript in every dose; orig movzx eax,si/mov ebx,[edx+eax*4+24de4]/test ebx/jz 0x489687-93, mov edi,edi pad head +0x11; obj 95 vs orig 96 nop head +0x10). Index-base addressing node may shift loop-head alignment onto 2-byte pad. Confirm size 96 pad 8b ff head +0x11; refute still 95. */ /* R86: const-pointee present (const-pointer R78 inert 95 vs 96, loop-head pad delta; const never on pointee) */
             {
                 // B20R11F: register e (obj 95 vs orig
                 // 96, only delta loop-head pad orig
@@ -3295,7 +3316,7 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
                    (+1 -> 96). CI confirms at size 96 head
                    +0x11, refutes if still 95. */
                 register const CElem0048966F * const e = /* B20R99: const-pointee e (obj 95 vs 96 loop-head pad mov edi,edi +0x11 vs nop +0x10; register-const-pointer R79, assume R96/R97, optimize xat R98 inert, const never on e pointee; e read-only m_3022/m_2f95). Confirm 96 head +0x11; refute 95. */
-                    *(idx + pool->m_pp2); /* B20R106: index-first SIB operand order on the e load, the last base-first subscript in this unit (present m_pp index-first R105, constant-left state tests R104, split state ifs R103 all inert; obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop head +0x10). Orig movzx eax,si / mov ebx,[edx+eax*4+0x24de4] / test ebx / mov eax,[edx+eax*4+0x25d84] / test eax / jz 0x489687-9e: idx eax reused as index against pool base edx at both loads. Matching that addressing node at the second load may shift loop-head alignment onto the 2-byte pad. Semantics/type identical. Confirm size 96 pad 8b ff head +0x11; refute still 95 or body bytes move. */
+                    pool->Get(idx); /* R117: see Get above */ /* B20R106: index-first SIB operand order on the e load, the last base-first subscript in this unit (present m_pp index-first R105, constant-left state tests R104, split state ifs R103 all inert; obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs nop head +0x10). Orig movzx eax,si / mov ebx,[edx+eax*4+0x24de4] / test ebx / mov eax,[edx+eax*4+0x25d84] / test eax / jz 0x489687-9e: idx eax reused as index against pool base edx at both loads. Matching that addressing node at the second load may shift loop-head alignment onto the 2-byte pad. Semantics/type identical. Confirm size 96 pad 8b ff head +0x11; refute still 95 or body bytes move. */
                 if (!e) {
                     continue;
                 }
@@ -3402,10 +3423,24 @@ __declspec(noinline) int __fastcall Func0048966F /* R83: noinline (obj 95 vs ori
 
 // ---- 0x0048a230 (thiscall, ret 8; SEH from BitStream ctor/dtor) ----
 struct CBit0048A230 {
+    /* R117: member Write16, int w temp + direct Method calls in
+       every dose since R93, free Write16U helper in B18 era
+       (orig xor eax/mov ax,[edi+0x64]/push 1/16/lea ecx,slot/
+       push ecx/lea ecx,bs/SEH=0/mov [slot],eax, second write
+       mov [slot],ebx: by-value ushort Write<T> temp with this
+       materialised after the slot-address push, as member
+       Write16 emits at 0x47d7a0; obj 261 exact, only self=esi/
+       slot=edi swapped vs orig self=edi/slot=esi). Member-call
+       this evaluation may recolor self=edi/slot=esi. Confirm
+       +0x28=57 +0x4a=56 size 261; refute swap persists. */
     int _pad[0x114 / 4]; /* B20R101: bs object alignment 4 via int pad, char pad (align 1) in every prior dose (orig cmp bx,3e8/push edi/mov edi,ecx/jc 0x48a253-5b, push esi/lea esi,[ecx+edi+b7] 0x48a27a/7b, lea ecx,[esp+0x10] bs ctor 0x48a298; obj 261 exact only self=esi/slot=edi swapped, register-const params R100, unsigned idx R99, optimize awx R98, assume self R97 inert). Real RakNet BitStream holds pointers/ints, so bs is a 4-aligned local; stating that alignment changes its slot-alignment constraint in the allocator's global coloring, may seat self=edi/slot=esi. Size 0x114 and frame unchanged. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists/frame moves. */
     CBit0048A230();
     ~CBit0048A230();
     void Method0044DF40(char *data, int bits, int flag);
+    __forceinline void Write16(unsigned short v)
+    {
+        Method0044DF40((char *)&v, 16, 1);
+    }
 };
 struct CNet0048A230 {
     // B19R4: Send id dummy back to ushort (int dummy
@@ -3738,10 +3773,8 @@ __declspec(noinline) void CUnk0048A230::Wrap(register const int a1, register con
             goto done0048A230; /* B20R102: c-exit goto extraction over a scoped bs block below (guard-clause returns since B20R75 through align-4 bs R101, register-const params R100, unsigned idx R99, optimize awx R98 inert, obj 261 exact only self=esi/slot=edi swapped; goto never tried in this unit). Orig TEST CL,CL/JZ 0x48a31b and CMP EDX,EAX/JNZ 0x48a31b both land on the POP ESI-only exit past the bs dtor block, while the model guards JC/JA land at 0x48a31c without the esi pop: the c exits bypass the bs scope entirely in the orig CFG. Stating that directly (goto over the bs block to a done label, bs/w scoped inside the block so no initialization is skipped) changes the EH/CFG shape the allocator colors self/slot against, which may seat self=edi/slot=esi. Same tests, writes, Send, final store. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */
         {
             CBit0048A230 bs;
-            int w = v.self->m_64; /* R105: both m_64 reads routed through struct-pair v.self on R104 pair base (this-routing since R85/R92 pre-pair; orig push edi/mov edi,ecx between bx compares, push esi/lea esi slot, m_64 via edi both sites; obj 261 exact only self=esi/slot=edi swapped). Unifying lea-base and m_64 claimant in v.self extends its live range past slot's, may seat self=edi/slot=esi. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */ /* B20R93: int w temp (orig both writes store full dword to the temp slot: xor eax/mov ax,[edi+0x64]/mov [esp+0x18],eax, then mov [esp+0x18],ebx model; ushort w + *(int*)&w cast store through R92, size exact 261 only self=esi/slot=edi swapped). A genuine int temp mirrors the dword stores without the cast-store claimant and may recolor self=edi/slot=esi; Method reads low 16 bits either way. Confirm push edi between bx compares, push esi at lea, size 261; refute swap persists. */ /* B20R92: w read via implicit this, not self alias (Send m_64 via this R85, but w via self since R53; assume slot R91, volatile-pointee slot R90, slot-at-top R89, plain self between guards R88 all size exact 261 with self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc, push esi/lea esi slot). Orig m_64 read via edi at both sites while slot=esi lives lea through final byte store; routing both m_64 reads through this leaves self a single-use lea-base claimant, dropping it below slot in allocation priority, may seat slot=esi and self/this=edi. Confirm push edi early, push esi at lea, size 261; refute swap persists. */
-            bs.Method0044DF40((char *)&w, 16, 1);
-            w = model; /* B20R93: plain int store, see above */
-            bs.Method0044DF40((char *)&w, 16, 1);
+            bs.Write16(v.self->m_64); /* R117: member Write16, see CBit0048A230 */ /* R105: both m_64 reads routed through struct-pair v.self on R104 pair base (this-routing since R85/R92 pre-pair; orig push edi/mov edi,ecx between bx compares, push esi/lea esi slot, m_64 via edi both sites; obj 261 exact only self=esi/slot=edi swapped). Unifying lea-base and m_64 claimant in v.self extends its live range past slot's, may seat self=edi/slot=esi. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */ /* B20R93: int w temp (orig both writes store full dword to the temp slot: xor eax/mov ax,[edi+0x64]/mov [esp+0x18],eax, then mov [esp+0x18],ebx model; ushort w + *(int*)&w cast store through R92, size exact 261 only self=esi/slot=edi swapped). A genuine int temp mirrors the dword stores without the cast-store claimant and may recolor self=edi/slot=esi; Method reads low 16 bits either way. Confirm push edi between bx compares, push esi at lea, size 261; refute swap persists. */ /* B20R92: w read via implicit this, not self alias (Send m_64 via this R85, but w via self since R53; assume slot R91, volatile-pointee slot R90, slot-at-top R89, plain self between guards R88 all size exact 261 with self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between cmp bx,3e8 and jc, push esi/lea esi slot). Orig m_64 read via edi at both sites while slot=esi lives lea through final byte store; routing both m_64 reads through this leaves self a single-use lea-base claimant, dropping it below slot in allocation priority, may seat slot=esi and self/this=edi. Confirm push edi early, push esi at lea, size 261; refute swap persists. */
+            bs.Write16((unsigned short)model); /* R117: member Write16, see CBit0048A230 */
             /* B20R52: a local dropped, a1 direct at Send (with t revert above restoring 261; orig mov eax,[esp+0x134] a1 loaded late, push 2/push eax/lea edx,bs/push ecx id -- a1 is a late transient, the named a claimant born after the writes was never dropped in plain body and may affect this=edi/slot=esi coloring). */
             g_pNetGame0048A230->Send00493B20(
                 g_sz0048A230, &bs, v.self->m_64, a1, 2);  /* R105: v.self routing, see w above */ /* R85: Send id read via implicit this, not self alias (R83 register-const self + R84 bind-between-guards: size exact 261, only self=esi/slot=edi swapped vs orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7], m_64 read via edi at both sites). All this-uses via self since B20R53 lets implicit this die at the alias binding; reviving the this claimant at the late Send m_64 read extends its live range to match orig edi (used for slot lea, both m_64 reads) and may raise its allocation priority to edi ahead of slot=esi. Same value/address; mangling unchanged. */

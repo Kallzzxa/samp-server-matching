@@ -339,147 +339,44 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
        edx, &dest lea eax. Confirm rotation flips
        size 95; refute same rotation or fail-block
        merge size change. Semantics identical. */
-    register CElemW49 *elem; /* B20R106: register elem claimant (orig mov esi,eax elem/test esi/add esi,0xd, GetAddr ecx=addr/edx=amx/lea eax=&dest push eax/ecx/edx size 95; obj rotated edx/eax/ecx, elem plain on this skeleton, register amx R105 kept). Register hint on esi-resident elem reseeds colouring. Confirm: rotation flips ecx/edx/eax 95; refute: same rotation) */ /* B20R104: assignment-in-condition elem, goto fail kept (twin 0x479f70 R103 form; orig test esi,esi/je fail-end, GetAddr ecx=addr/edx=amx/lea eax=&dest, size 95; obj rotated edx/eax/ecx, elem always declaration-init here). Confirm rotation flips size 95; refute same rotation. */ if (!(elem = /* B20R89: const elem pointer in condition (orig mov esi,eax elem/test esi, GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest push eax/ecx/edx, add esi,0xd name, size 95; obj rotated edx/eax/ecx R21-R88 incl. register elem R22 era, const params twin-only). Write-once esi claimant untried; reseeds colouring priority vs addr/amx/&dest aiming ecx/edx/eax. Confirm: rotation flips, size 95; refute: same rotation. Semantics identical. */
-            g_004FC444->Method00496EE0(*(params + 1)))) goto failW49a;
-    /* B20R103: goto extraction to trailing fail
-       label (orig 0x479f32 je 0x479f69 fail epilogue
-       AFTER success return 1 at 0x479f60, g-fail
-       inline early, GetAddr ecx=[edi+8] addr /
-       edx=amx / lea eax=&dest push eax/ecx/edx,
+    register CElemW49 *elem;
+    struct CAddrThisW49 {
+        __forceinline int __fastcall Call(int *&out, register void *a) volatile
+        {
+            return Helper00403100(a, (int)this, &out);
+        }
+    };
+    enum EAddrW49 { EAddrW49_ }; register EAddrW49 addr;
+    enum ELenW49 { ELenW49_ }; register ELenW49 len;
+    register int *destPtr;
+    /* B20R117: short-circuit return-expression CFG
+       (orig 0x479f30 test esi,esi / je 0x479f69 fail
+       epilogue at end, success mov eax,1 inline,
+       GetAddr ecx=[edi+8] addr / edx=amx reload /
+       lea eax=&dest push eax/ecx/edx, len eax=
+       [edi+0xc], dest reload ecx, add esi,0xd,
        size 95; obj rotated edx/eax/ecx through
-       claimant/wrapper/cast axes R21-R101 and
-       R102 sequential if(!elem) return 0, goto
-       form never tried on either twin). Explicit
-       goto mirrors orig block layout exactly
-       (fail last, success inline), reseeding
-       elem/dest liveness + colouring aiming addr
-       ecx, amx edx, &dest lea eax. Confirm:
-       rotation flips, size 95; refute: same
-       rotation (layout inert) or jump growth.
-       Semantics identical, mangling unchanged. */
-    /* B20R104: elem test merged into assignment above. */
-    {
-        /* B20R50: asm evidence: orig has exactly one
-           frame slot (push ecx at entry) and GetAddr
-           loads ecx=[edi+8] addr, edx=amx, lea
-           eax=&dest; obj rotated edx/eax/ecx with
-           destTop declared before the g guard
-           (R38-R48 claimant-first axes inert). The
-           slot's only uses are inside the elem block,
-           so dest is declared there, after elem:
-           elem becomes the first claimant and dest
-           the second, reseeding the allocator order
-           for the addr/amx/&dest loads. Frame slot
-           allocation (push ecx) is unchanged. */
-        /* B20R52: asm evidence: orig GetAddr loads
-           ecx=[edi+8] addr FIRST, then edx=amx, then
-           lea eax=&dest, pushes eax/ecx/edx; obj
-           rotated edx/eax/ecx under direct args (R50)
-           and addr/a/dest locals in load order (R51
-           inert, same 4 bytes). Orig load order is
-           addr before amx despite amx being arg1:
-           comma-sequence the addr assignment inside
-           arg1 so addr is evaluated/seated first
-           (ecx), amx second (edx), &dest lea last
-           (eax), mirroring orig evaluation order.
-           Semantics identical. */
-        /* B20R54: asm evidence: orig GetAddr loads
-           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
-           pushes eax/ecx/edx, dest reload mov ecx,
-           [slot] for SetString; obj rotated edx/eax/
-           ecx under direct args, addr/a/dest locals
-           (R51) and comma-sequenced addr (R52), all
-           inert. Dest as a 1-element array: arg3 is
-           array decay (lea of frame base, same bytes)
-           instead of &local, a different claimant
-           shape never tried; addr/amx direct again.
-           Semantics identical. */
-        /* B20R56: asm evidence: orig GetAddr loads
-           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
-           push eax/ecx/edx; obj rotated edx/eax/ecx
-           through in-body locals, hints, volatile/
-           comma sequencing, dest type/array and the
-           R55 arg type-category swap (inert, same 4
-           bytes). Untried axis: a forceinline wrapper
-           whose parameter order is orig load order
-           (addr, amx, out), so the inlined parameter
-           claimants seat ecx/edx/eax as orig; dest
-           back to plain int* with &dest out. */
-        /* B20R57: asm evidence: orig GetAddr loads
-           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
-           push eax/ecx/edx, dest reload mov ecx,
-           [slot]; obj rotated edx/eax/ecx through
-           locals/hints/volatile/comma/dest-type/
-           array/type-swap/forceinline-wrapper
-           (R50-R56 inert, same 4 bytes). Untried
-           axis: dest as a struct member -- &dest.p
-           is a member-address claimant and dest.p
-           the reload claimant, reseeding allocator
-           order; lea/reload bytes unchanged, direct
-           Helper call restored. Semantics identical. */
-        /* B20R59: asm evidence: orig GetAddr loads
-           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
-           push eax/ecx/edx; obj rotated edx/eax/ecx
-           through locals/hints/volatile/comma/dest
-           type/array/type-swap/cdecl-wrapper/struct/
-           union (R50-R58 inert). Orig addr/amx seats
-           are exactly the __fastcall ecx/edx parameter
-           seats: route through a forceinline __fastcall
-           wrapper (addr, amx, out) so the inlined
-           parameter claimants keep ecx/edx preference
-           and &dest lea takes eax. Semantics same. */
-        /* B20R73: asm evidence: orig ecx=[edi+8] addr,
-           edx=amx, lea eax=&dest, push eax/ecx/edx;
-           obj rotated edx/eax/ecx (R21-R72 inert,
-           incl. cdecl wrapper in orig load order
-           addr/amx/out R56 and __fastcall R59).
-           Orig seats map to claimant creation in
-           exact reverse argument order (&dest first
-           -> eax, addr -> ecx, amx -> edx, the
-           allocator preference order), so the
-           wrapper parameters are (out, addr, amx):
-           reverse of the call, untried (R56 was
-           load order). Semantics identical. */
-        /* B20R83: out declared before addr (orig
-           GetAddr ecx=[edi+8] addr, edx=amx,
-           lea eax=&dest, push eax/ecx/edx; obj
-           rotated edx/eax/ecx with addr-then-out
-           locals in load order). Declaring the
-           &dest claimant first (reverse of orig
-           load order, matching eax-first seat
-           preference) reseeds allocator order
-           aiming &dest eax, addr ecx, amx edx;
-           reverse local declaration order was
-           never tried (R51 load-order inert). */
-        /* B20R85: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest,
-           push eax/ecx/edx; obj rotated edx/eax/ecx through locals/
-           hints/volatile/comma/dest-type/array/struct/union/reference
-           and cdecl/__fastcall/__stdcall/reverse/template wrappers
-           (R21-R84 inert). Untried calling-convention claimant:
-           __thiscall member wrapper with the addr value itself as
-           this -- the this claimant has the ecx seat preference orig
-           shows for addr, leaving edx for amx and eax for &dest lea.
-           Confirm: 4 rotated bytes flip to ecx/edx/eax, size 95;
-           refute: same rotation persists. Semantics identical. */
-        /* B20R86: member __fastcall wrapper (orig GetAddr ecx=addr/edx=amx/lea eax=&dest, push eax/ecx/edx, size 95; obj rotated edx/eax/ecx through R21-R85). Free __fastcall R59 and member __thiscall R85 each inert alone; combination untried: this=addr takes ecx, first explicit param a=amx takes edx (VC7.1 member-fastcall seats), out stays stack so lea eax=&dest is free. Confirm: 4 rotated bytes flip to ecx/edx/eax, size 95. Refute: same rotation. */
-        struct CAddrThisW49 {
-            __forceinline int __fastcall Call(int *&out, register void *a /* B20R101: wrapper parameter order swapped (orig 0x479f34 mov ecx,[edi+8] addr / 0x479f37 mov edx,[esp+0x10] amx / 0x479f3b lea eax,[esp+8] &dest, push eax/ecx/edx, size 95; obj rotated edx/eax/ecx through claimant/wrapper/cast axes R21-R100 incl pragma-s R100 rejected, this=addr wrapper always (amx,out) order). Out-first parameter homes change inlined claimant birth/evaluation order (&dest ref binding first, amx second, this addr) reseeding colouring aiming addr ecx, amx edx, &dest lea eax. Confirm rotation flips size 95; refute same rotation. Semantics/order of Helper args unchanged. */ /* B20R88: reference parameter home (orig ecx=[edi+8] addr/edx=amx/lea eax,[esp+8] &dest push eax/ecx/edx; obj rotated edx/eax/ecx R21-R87 incl. register wrapper params). &dest lea becomes reference-binding inside inlined wrapper, untried claimant class. Confirm: rotation flips to ecx/edx/eax, size 95; refute: same rotation. Mangling unchanged. */) volatile /* B20R94: volatile-qualified member wrapper, this claimant cv-varied (orig ecx=[edi+8] addr, edx=amx reload, lea eax=&dest, push eax/ecx/edx, size 95; obj rotated edx/eax/ecx through R93 register dest, member-fastcall this=addr R86, register params R87, reference out R88, return claimant R90, const amx+params R91/R92 -- cv tried on params/elem/dest, never on wrapper this). Volatile this reseeds addr claimant priority aiming ecx, amx edx, &dest eax. Confirm: rotation flips, size 95; refute: same rotation or this materialisation growth. Semantics identical, local forceinline only. */ /* B20R87: orig mov ecx,[edi+8] addr/mov edx,[esp+0x10] amx/lea eax,[esp+8] &dest push eax/ecx/edx; obj rotated edx/eax/ecx R21-R86. Register hints on locals/function params, never wrapper parameter homes (R56-R86 wrappers plain). Register a/out reseat aiming a edx, &dest eax, this ecx. Confirm rotation flips size 95; refute same. Mangling unchanged. */
-            {
-                return Helper00403100(a, (int)this, &out); /* B20R90: wrapper return-value claimant (orig ecx=[edi+8] addr, edx=amx, lea eax=&dest, push eax/ecx/edx, GetAddr eax discarded, size 95; obj rotated edx/eax/ecx through R21-R89 incl member-fastcall R86, register params R87, reference out R88, const elem R89, wrapper always void). Returning helper int ignored at call site adds eax return claimant reseeding colouring aiming addr ecx, amx edx, &dest eax. Confirm rotation flips size 95; refute same rotation. */
-            }
-        };
-        enum EAddrW49 { EAddrW49_ }; register const EAddrW49 addr = (EAddrW49)*(params + 2); /* B20R111: enum-typed addr on direct skeleton (orig mov ecx,[edi+8] addr 0x479f34 / mov edx,[esp+0x10] amx / lea eax,[esp+8] &dest push eax/ecx/edx, size 95; obj rotated edx/eax/ecx, enum addr R97 only on wrapper skeleton, plain-int addr R109/R110 ptr-arith on direct+(void) skeleton, enum+ptr-arith+direct combo never). Enum claimant class for ecx-seat addr reseeds colouring aiming addr ecx, amx edx, &dest lea eax; (int)addr at call unchanged. Confirm rotation flips ecx/edx/eax size 95; refute same rotation. */ /* B20R110: pointer-arithmetic deref form for all params cells in this unit (orig mov eax,[edi+4] crc / mov ecx,[edi+8] addr / edx=amx reload / lea eax=&dest push eax/ecx/edx / mov eax,[edi+0xc] len, size 95; obj rotated edx/eax/ecx, params cells subscript-form in every dose here incl plain-int addr R109, ptr-arith dosed only on twin 0x479f70 R102). *(params+n) is a distinct address-computation claimant from params[n] subscript (disp folded off edi either way), reseeding colouring aiming addr ecx, amx edx, &dest lea eax. Confirm rotation flips ecx/edx/eax size 95; refute same rotation. Same cells/order/semantics, mangling unchanged) */ /* B20R109: plain-int addr claimant (orig ecx=[edi+8] addr/edx=amx/lea eax=&dest push eax/ecx/edx size 95; obj rotated edx/eax/ecx, enum addr since R97 only wrapper skeletons, direct+(void) R107/R108 never plain-int addr). Confirm rotation ecx/edx/eax 95; refute same. */ /* B20R97: named const register addr local feeding reinterpret_cast this (obj rotated edx/eax/ecx vs orig ecx/edx/eax, size 95; reinterpret_cast this R96, register params R95, volatile-this wrapper, register dest, const formals tried, addr never a named local, always inline params[2] cell read). Orig mov ecx,[edi+8] addr 0x479f34, mov edx,[esp+0x10] amx, lea eax,[esp+8] &dest, push eax/ecx/edx. Inline cell read is a memory claimant VC7.1 can schedule into edx rotating amx/&dest; named write-once register addr is the ecx claimant orig shows, born before the call sequence, reseeding colouring aiming addr ecx, amx edx, &dest lea eax. No frame/EH change, dest slot unchanged. Confirm: rotation flips ecx/edx/eax, size 95; refute: same rotation. Same value/order. */
-        /* B20R107: dummy-helper drop, direct GetAddr (orig ecx=[edi+8] addr/edx=amx/lea eax=&dest push eax/ecx/edx size 95; obj rotated edx/eax/ecx, wrapper since R86, direct unjudged since R79). Confirm rotation ecx/edx/eax 95; refute same. */
-        /* B20R108: explicit (void) discard of GetAddr return (orig eax result dropped, ecx=addr/edx=amx/lea eax=&dest push eax/ecx/edx size 95; obj rotated edx/eax/ecx, bare discarded call in every direct form). Void-cast expression type reseeds return claimant colouring. Confirm rotation ecx/edx/eax 95; refute same. */
-        (void)Helper00403100(amx, (int)addr, &dest); /* B20R101 param-order */ /* B20R96: reinterpret_cast this claimant (C-style cast in every wrapper form R85-R95; cast-kind axis never tried in this TU). Orig mov ecx,[edi+8] addr 0x479f34, mov edx,[esp+0x10] amx, lea eax,[esp+8] &dest, push eax/ecx/edx, size 95; obj rotated edx/eax/ecx through member-fastcall this=addr R86, volatile this R94, register dest R93, register params R95. Reinterpret-cast conversion is a distinct claimant class from C cast for the this=addr value, reseeding colouring aiming addr ecx, amx edx, &dest lea eax. No frame/EH change (no EH here, dest slot unchanged). Confirm: rotation flips to ecx/edx/eax, size 95; refute: same rotation (cast kind inert). Semantics identical, mangling unchanged. */ /* B20R78: orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx; obj rotated edx/eax/ecx. R77 intended this exact matched-w19 shape (Func00473140: Helper00403100(amx, params[1], (int *)&cell), int* cell) but the function-local extern int** decl shadowed the file-scope overload set, host compile failed, and f7fc7c8 "fixed" it to (int **)&dest -- so the int*-overload claimant was never CI-judged on this skeleton. Removing the local extern decl + (int *) cast routes to the file-scope int* overload (line 8), reseeding &dest claimant type. Confirm: rotated bytes flip to ecx/edx/eax, size 95; refute: same rotation (overload type inert). Semantics identical. */
-        enum ELenW49 { ELenW49_ }; register const ELenW49 len = (ELenW49)*(params + 3); /* B20R113: enum-typed len claimant (orig ecx=[edi+8] addr 0x479f34, edx=amx 0x479f37, lea eax,[esp+8] &dest, eax=[edi+0xc] len 0x479f47, size 95; obj rotated edx/eax/ecx, enum only addr R97/R111, len plain int incl register-const R112). Enum distinct type class for post-GetAddr eax-seat len, reseeding backward colouring aiming addr ecx/amx edx/&dest eax; (int)len exact helper arg. Confirm rotation ecx/edx/eax size 95; refute same rotation. Same value/read point/semantics. */ /* B20R112: post-GetAddr register const len claimant (orig eax=[edi+0xc] len loaded first for SetString 0x479f47, ecx=dest reload, GetAddr ecx=addr/edx=amx/lea eax=&dest, size 95; obj rotated edx/eax/ecx, register len only preloaded across GetAddr R21/R22). Len claimant born at orig eax point between the calls reseeds backward colouring aiming addr ecx, amx edx, &dest eax. Confirm: rotation flips, size 95; refute: same rotation. Same value and read point relative to both calls. */
-        /* B20R114: named dest-reload claimant (orig ecx=[edi+8] addr, edx=amx, lea eax=&dest, len eax=[edi+0xc] then dest reload ecx=[esp+0x14] 0x479f47-4a, size 95; obj rotated edx/eax/ecx, dest reload always inline arg here, named destPtr only twin 0x479f70 R113). Write-once register destPtr is the ecx-seat reload claimant born at orig point after len, reseeding backward colouring aiming addr ecx/amx edx/&dest eax. Confirm rotation flips ecx/edx/eax size 95; refute same rotation/extra reload. Same pointer/order/semantics. */
-        register int * const destPtr = dest;
-        elem = (CElemW49 *)((char *)elem + 0xd); /* B20R115: in-place elem advance, twin 0x479f70 R107 form never here; orig add esi,0xd mutates elem seat, GetAddr ecx=addr/edx=amx/lea eax=&dest size 95, obj rotated edx/eax/ecx. Confirm rotation flips ecx/edx/eax size 95; refute same rotation. */ Helper00403250(destPtr, (char *)elem, 0, 0, (int)len); /* B20R113 enum len cast back */ /* B20R99: address-of-subscript name claimant. Confirm rotation flips ecx/edx/eax; refute same. */ /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, SetString eax=params[3] first, ecx=dest reload, add esi,0xd at push; obj GetAddr rotated edx/eax/ecx through R21-R78 incl. direct (int *)&dest. Drop SetStrW49 reverse wrapper: its len/name/dest parameter homes are claimants in the same colouring; direct+direct original-source shape on current skeleton unjudged. Confirm: flip to ecx/edx/eax, size 95; refute: same rotation. Semantics identical. */
-        return 1;
-    }
-failW49a: /* B20R103 goto target: fail epilogue last, as orig 0x479f69 */
-    return 0;
+       claimant/wrapper/cast/layout axes R21-R115
+       incl nested-positive, sequential and goto
+       fail forms -- the whole success body was
+       always a statement block, never a short-
+       circuit expression). Elem test and both
+       calls become one && return expression with
+       comma-sequenced assignments in orig order;
+       addr/len/destPtr predeclared (const dropped,
+       assignment requires it), dead CAddrThisW49
+       kept. Confirm: rotation flips ecx/edx/eax,
+       size 95, fail epilogue last; refute: same
+       rotation or bool-materialisation growth.
+       Semantics/order/values identical. */
+    return (elem = g_004FC444->Method00496EE0(*(params + 1))) != 0 &&
+        (addr = (EAddrW49)*(params + 2),
+         (void)Helper00403100(amx, (int)addr, &dest),
+         len = (ELenW49)*(params + 3),
+         destPtr = dest,
+         elem = (CElemW49 *)((char *)elem + 0xd),
+         Helper00403250(destPtr, (char *)elem, 0, 0, (int)len),
+         1);
 }
 
 // 0x00479f70 FindTextureFileNameFromCRC
@@ -646,117 +543,42 @@ int Func00479F70(register void * const amx, register int * const params) /* B20R
        Semantics identical. */
     register CElemW49 *elem; /* B20R105: register elem claimant (orig mov esi,eax elem / test esi,esi / add esi,0x112 name, GetAddr ecx=[edi+8] addr / edx=amx / lea eax=&dest, size 98; obj rotated edx/eax/ecx, elem plain/const in every dose here, register elem only on twin 0x479f10 R22-era skeleton). Register hint on the esi-resident elem reseeds colouring priority vs addr/amx/&dest aiming ecx/edx/eax. Confirm rotation flips size 98; refute same rotation. Semantics/mangling unchanged. */ /* B20R103: assignment-in-condition elem (orig 0x479f90 test esi,esi / je 0x479fcc fail-end, GetAddr ecx=[edi+8] addr / edx=amx / lea eax=&dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx through R21-R100, R101 sequential polarity with const function-scope elem init, R102 ptr-arith cells -- elem always born by declaration-init or condition-declaration R72, never predeclared + assigned inside the branch test). Assignment claimant born in the test itself reseeds esi/addr/amx/&dest colouring aiming ecx/edx/eax; const elem R89 dropped as assignment requires it. Confirm: rotation flips, size 98; refute: same rotation. Semantics identical, mangling unchanged. */ if (!(elem = /* B20R101: branch polarity + elem temp scope (orig 0x479f90 test esi,esi / 0x479f92 je 0x479fcc fail epilogue at end, success return 1 inline 0x479fc4, g-fail inline early, GetAddr ecx=[edi+8]/edx=amx/lea eax=&dest push eax/ecx/edx size 98; obj rotated edx/eax/ecx, elem always condition-scoped nested-positive on current skeleton R50-R100). Sequential pool-fail return: elem function-scoped, if(!elem) return 0, body in bare scope, return 1 fallthrough -- block layout + elem liveness scope reseeds colouring aiming addr ecx, amx edx, &dest eax. Confirm rotation flips size 98; refute same rotation or size change from fail-block merge. Semantics identical. */ /* B20R89: const elem in condition (plain elem in every dose; const params R86/operator holder R87/helper-return dest R88 kept, obj rotated edx/eax/ecx vs orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, size 98). Write-once esi claimant reseeds colouring vs addr/amx/dest aiming ecx/edx/eax, twin 479f10 same axis this round. Confirm flip size 98; refute same rotation. Coordinator dose, worker 429. */
             g_004FC444->Method00496F20(*(params + 1)))) /* B20R104: goto extraction to trailing fail label (twin 0x479f10 R103 form; orig je 0x479fcc fail-end after return 1, GetAddr ecx=addr/edx=amx/lea eax=&dest, size 98; obj rotated edx/eax/ecx). Confirm rotation flips size 98; refute same rotation. */ goto failW49b; /* B20R103 assignment-in-condition close; sequential fail return kept */ /* B20R102: pointer-arithmetic deref operand form for all params cells in this unit (orig mov eax,[edi+4] crc / mov ecx,[edi+8] addr / mov eax,[edi+0xc] len, GetAddr ecx addr/edx amx/lea eax=&dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx, params cells subscript-form in every dose R21-R101 incl enum addr R100 and sequential polarity R101). *(params+n) is a distinct address-computation claimant from params[n] subscript (disp folded off edi either way), reseeding colouring aiming addr ecx, amx edx, &dest lea eax. Confirm rotation flips size 98; refute same rotation (operand form inert). Same cells/order/semantics, mangling unchanged. */
-    {
-        extern int Helper00403100(void *amx, int addr,
-                                  int **out);
-        /* B20R50: exact twin of Func00479F10: orig
-           one frame slot (push ecx), edi=params,
-           esi=elem, GetAddr ecx=[edi+8]/edx=amx/
-           lea eax=&dest, name add esi,0x112 at push;
-           obj rotated edx/eax/ecx with destTop
-           declared before the guard. Dest declared
-           inside the elem block (only use scope),
-           after elem, reseeding claimant order. */
-        /* B20R52: exact twin of Func00479F10: orig
-           GetAddr loads ecx=[edi+8] addr first, then
-           edx=amx, lea eax=&dest, pushes eax/ecx/edx,
-           name add esi,0x112 at push; obj rotated
-           edx/eax/ecx (R51 addr/a/dest locals inert,
-           same 4 bytes). Comma-sequence addr=p[2]
-           inside arg1 so addr evaluates/seats first
-           (ecx), amx second (edx), &dest lea last
-           (eax), as orig. Semantics identical. */
-        /* B20R54: exact twin of Func00479F10: orig
-           GetAddr ecx=[edi+8]/edx=amx/lea eax=&dest,
-           pushes eax/ecx/edx, name add esi,0x112 at
-           push; obj rotated edx/eax/ecx (R51 locals
-           and R52 comma inert). Dest as 1-element
-           array, arg3 = array decay lea (same bytes,
-           new claimant), addr/amx direct. */
-        /* B20R56: asm evidence: orig GetAddr loads
-           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
-           push eax/ecx/edx; obj rotated edx/eax/ecx
-           through in-body locals, hints, volatile/
-           comma sequencing, dest type/array and the
-           R55 arg type-category swap (inert, same 4
-           bytes). Untried axis: a forceinline wrapper
-           whose parameter order is orig load order
-           (addr, amx, out), so the inlined parameter
-           claimants seat ecx/edx/eax as orig; dest
-           back to plain int* with &dest out. */
-        /* B20R57: exact twin of Func00479F10: orig
-           GetAddr ecx=[edi+8]/edx=amx/lea eax=&dest,
-           push eax/ecx/edx, name add esi,0x112 at
-           push; obj rotated edx/eax/ecx (R50-R56
-           inert). Same untried axis: dest as struct
-           member, &dest.p member-address claimant,
-           dest.p reload claimant, direct Helper
-           call. Semantics identical. */
-        /* B20R59: exact twin of Func00479F10: orig
-           GetAddr loads ecx=[edi+8] addr, edx=amx,
-           lea eax=&dest, push eax/ecx/edx, name add
-           esi,0x112 at push; obj rotated edx/eax/ecx
-           (R50-R58 inert). Orig addr/amx seats are
-           the __fastcall ecx/edx parameter seats:
-           forceinline __fastcall wrapper (addr, amx,
-           out) so inlined parameters keep ecx/edx
-           preference, &dest lea eax. Semantics same. */
-        /* B20R73: exact twin of Func00479F10: orig
-           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
-           push eax/ecx/edx, name add esi,0x112 at
-           push; obj rotated edx/eax/ecx (R21-R72
-           inert). Same reverse-argument-order
-           wrapper (out, addr, amx) so claimant
-           creation seats &dest eax, addr ecx, amx
-           edx as orig. Semantics identical. */
-        /* B20R77: asm evidence: orig GetAddr loads
-           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
-           push eax/ecx/edx, name add esi,0x112 at
-           push; obj rotated edx/eax/ecx through
-           locals/hints/volatile/comma/dest-type/
-           array/struct/union and cdecl/fastcall/
-           reverse/template wrappers (R21-R76 inert,
-           same 4 bytes). Untried claimant shape: a
-           reference alias for dest -- &destRef is a
-           reference-address claimant distinct from
-           &dest and from every wrapper parameter
-           home, reseeding allocator order so &dest
-           lea seats eax, addr ecx, amx edx as orig.
-           Direct Helper call restored; semantics
-           identical. Confirm: 4 rotated bytes flip,
-           size 98; refute: same rotation persists. */
-        /* B20R81: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest,
-           push eax/ecx/edx, name add esi,0x112 at push; obj rotated
-           edx/eax/ecx through R21-R79. Untried axis: bare scope block
-           around both calls (phys scoped inside), changing claimant
-           scope depth/order so &dest seats eax, addr ecx, amx edx. */
+    /* B20R117: whole-body forceinline member
+       extraction, this=elem (orig mov esi,eax elem /
+       test esi,esi / je fail-end, GetAddr ecx=
+       [edi+8] addr / edx=amx reload / lea eax=&dest
+       push eax/ecx/edx, len eax=[edi+0xc], dest
+       reload ecx, add esi,0x112, size 98; obj
+       rotated edx/eax/ecx through claimant/wrapper/
+       cast/layout axes R21-R115; free-function
+       helper extraction R21 grew on the old
+       skeleton, member-this body never tried).
+       Success body moves into a local-struct
+       forceinline member with elem as this (esi
+       claimant by convention), dest conversion
+       evaluated as the destp argument, name via
+       in-place this advance kept. Confirm:
+       rotation flips ecx/edx/eax, size 98; refute:
+       same rotation or extraction growth.
+       Semantics/order/values identical. */
+    struct CBodyW49 {
+        __forceinline int Run(void *amx, int *params, int **destp)
         {
-        /* B20R83: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest,
-           push eax/ecx/edx, name add esi,0x112 at push; obj rotated
-           edx/eax/ecx through locals/hints/volatile/comma/dest-type/
-           array/struct/union/reference and cdecl/__fastcall/reverse/
-           template wrappers plus R81 bare scope (R21-R82 inert).
-           Untried calling-convention claimant: a __stdcall forceinline
-           wrapper (out, addr, amx) -- callee-clean parameter homes
-           are a distinct claimant class from every cdecl/fastcall/
-           template home tried, reseeding allocator order so &dest
-           lea seats eax, addr ecx, amx edx as orig. Scope/phys and
-           direct SetString unchanged. Confirm: 4 rotated bytes flip
-           to ecx/edx/eax, size 98; refute: same rotation persists.
-           Semantics identical. */
-        /* B20R108: dead CDestOfW49 reference-return struct dropped (orig ecx=addr/edx=amx/lea eax=&dest push eax/ecx/edx add esi,0x112 size 98; obj rotated edx/eax/ecx, Of uninvoked since conversion form R93). Removing dead local type reseeds dest claimant colouring. Confirm rotation ecx/edx/eax 98; refute same. */
-        enum EAddrTexW49 { EAddrTexW49_ };
-        register const EAddrTexW49 addr = (EAddrTexW49)*(params + 2); /* B20R102 ptr-arith */ /* B20R100: enum-typed register-const addr local (orig 0x479f94 mov ecx,[edi+8] addr / 0x479f97 mov edx,[esp+0x10] amx / 0x479f9b lea eax,[esp+8] &dest, push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx through R21-R99 incl. plain register-const int addr R99, static_cast &dest R97, subscript name R96, operator/ctor/conversion dest, register amx/params -- addr was int-typed or an inline params[2] cell read in every form here; enum addr was dosed only on twin 0x479f10 R97). Enum claimant is a distinct type class for the write-once addr value, reseeding colouring aiming addr ecx, amx edx, &dest lea eax; (int)addr restores the exact helper argument. No frame/EH change, dest object/slot unchanged. Confirm: rotation flips ecx/edx/eax, size 98; refute: same rotation (enum type inert here). Same value/order/semantics, mangling unchanged. */
-            (void)Helper00403100(amx, (int)addr, static_cast<int **>(dest)); /* B20R110: explicit (void) discard of GetAddr return (orig ecx=[edi+8] addr / edx=amx reload / lea eax=&dest push eax/ecx/edx, call eax result dropped, add esi,0x112, size 98; obj rotated edx/eax/ecx, bare call statement in every dose here, (void) discard dosed only on twin 0x479f10 R108). Discard conversion kills the eax return claimant explicitly, reseeding colouring aiming addr ecx, amx edx, &dest lea eax. Confirm rotation flips ecx/edx/eax size 98; refute same rotation. Semantics/mangling unchanged) */ /* B20R97: static_cast conversion to int** for &dest (obj rotated edx/eax/ecx vs orig ecx/edx/eax, size 98; address-of-subscript name R96, register amx R95, operator/ctor/conversion dest forms, C-style cast in every conversion form, cast-kind axis never tried here). Orig mov ecx,[edi+8] addr 0x479f94, mov edx,[esp+0x10] amx, lea eax,[esp+8] &dest, push eax/ecx/edx, add esi,0x112 at SetString. Static-cast conversion is a distinct claimant class from C cast for the &dest value, reseeding colouring aiming addr ecx, amx edx, &dest lea eax. No frame/EH change, dest object/slot unchanged. Confirm: rotation flips ecx/edx/eax, size 98; refute: same rotation. Same value/order. */ /* B20R93: conversion-operator return &dest (orig lea eax,[esp+8] &dest push eax, ecx=[edi+8] addr, edx=amx reload, add esi,0x112, size 98; obj rotated addr edx/amx eax/&dest ecx through R21-R92 incl operator& holder+ctor R85/R87, const params/register params R86/R92, Of pointer/reference return R88/R91 -- &dest never a user-defined conversion return claimant). Explicit (int**)dest makes &dest a conversion return value (eax seat by convention, cf helper-return VidOfW49) aiming lea eax, addr ecx, amx edx; lea/reload bytes unchanged, Of struct now unused. Confirm: rotation flips, size 98; refute: same rotation. Semantics identical, mangling unchanged. */ /* B20R88: orig mov ecx,[edi+8] addr/mov edx,[esp+0x10] amx/lea eax,[esp+8] &dest push eax/ecx/edx add esi,0x112; obj rotated edx/eax/ecx R21-R87 incl operator&/ctor holder, const params, cdecl/fastcall/stdcall/reverse/template wrappers. &dest never a helper return-value claimant (eax seat by convention, cf VidOfW49 R16); Of() return reseeds aiming &dest eax addr ecx amx edx. Confirm flip size 98; refute same rotation. Signature untouched. */ /* B20R79: orig GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, push eax/ecx/edx, name add esi,0x112 at push; obj rotated edx/eax/ecx through R21-R78. Template wrapper judged R76 only with SetStrW49 wrapper homes in the colouring, direct SetString R78 only with destRef reference claimant; template GetAddrW49 + direct SetString + plain &dest is unjudged. Confirm: flip to ecx/edx/eax, size 98; refute: same rotation. Semantics identical. */
-        /* B20R107: in-place elem advance (orig add esi,0x112 mutates elem seat before push esi, size 98; obj rotated edx/eax/ecx, elem write-once). Confirm rotation ecx/edx/eax 98; refute same. */
-        elem = (CElemW49 *)elem->m_112; /* B20R115: member-array decay advance; orig add esi,0x112 at 0x479fb3, GetAddr ecx=addr/edx=amx/lea eax=&dest size 98, obj rotated edx/eax/ecx. Confirm rotation flips ecx/edx/eax size 98; refute same rotation. */
-        /* B20R114: enum-typed len claimant (orig ecx=[edi+8] addr, edx=amx, lea eax=&dest, len eax=[edi+0xc] 0x479fa7 before dest reload ecx 0x479faa, add esi,0x112, size 98; obj rotated edx/eax/ecx, enum addr R100/destPtr R113 kept, len always inline cell here, enum len only twin 0x479f10 R113). Enum distinct type class for eax-seat len born at orig point before destPtr, reseeding backward colouring aiming addr ecx/amx edx/&dest eax. Confirm rotation flips ecx/edx/eax size 98; refute same rotation. Same value/read point/semantics. */
-        enum ELenTexW49 { ELenTexW49_ }; register const ELenTexW49 len = (ELenTexW49)*(params + 3);
-        register int * const destPtr = dest.p; /* B20R113: named dest-reload claimant born at orig reload point (orig ecx=[edi+8] addr 0x479f94, edx=amx, lea eax,[esp+8] &dest, dest reload mov ecx,[esp+0x14] 0x479faa, add esi,0x112, size 98; obj rotated edx/eax/ecx, dest.p inline R109/conversion R90-R97, copy-init dest R112). Write-once register destPtr is ecx-seat reload claimant, reseeding backward colouring aiming addr ecx/amx edx/&dest eax. Confirm rotation ecx/edx/eax size 98 add esi,0x112 kept; refute same rotation/extra reload. Same pointer/order/semantics. */
-        Helper00403250(destPtr, (char *)elem, 0, 0, (int)len); /* B20R109: direct member reload (orig ecx=addr/edx=amx/lea eax=&dest, dest reload ecx, add esi,0x112 size 98; obj rotated edx/eax/ecx, conversion-return dest since R90/R93, dest.p last R57 plain-struct). Confirm rotation ecx/edx/eax 98; refute same. */ /* B20R102 ptr-arith */ /* B20R96: name via address-of-subscript &elem->m_112[0] (member-array decay in every form since R84 struct-pointer elem, char* cast before; subscript-address claimant never tried). Orig mov ecx,[edi+8] addr 0x479f94, mov edx,[esp+0x10] amx, lea eax,[esp+8] &dest, push eax/ecx/edx, add esi,0x112 at SetString push 0x479fb3, size 98; obj rotated edx/eax/ecx through operator&/ctor/conversion dest R85-R94, register amx R95. Address-of-element is a distinct claimant from array decay for the esi+0x112 value, reseeding colouring aiming addr ecx, amx edx, &dest lea eax. No frame/EH change. Confirm: rotation flips to ecx/edx/eax, add esi,0x112 kept, size 98; refute: same rotation. Semantics identical, same name pointer. */ /* B20R90: phys temp elimination (orig ecx=[edi+8] addr, edx=amx, lea eax=&dest, push eax/ecx/edx, dest reload ecx, add esi,0x112, size 98; obj rotated edx/eax/ecx through R21-R89 incl operator holder R85, const params R86, ctor R87, Of return R88, const elem R89, phys local since R81). Conversion claimant in argument position instead of named local reseeds colouring aiming addr ecx, amx edx, &dest eax. Confirm rotation flips size 98; refute same rotation. */
+            enum EAddrTexW49 { EAddrTexW49_ };
+            register const EAddrTexW49 addr =
+                (EAddrTexW49)*(params + 2);
+            (void)Helper00403100(amx, (int)addr, destp);
+            CBodyW49 *self = (CBodyW49 *)((char *)this + 0x112);
+            enum ELenTexW49 { ELenTexW49_ };
+            register const ELenTexW49 len =
+                (ELenTexW49)*(params + 3);
+            register int * const destPtr = *destp;
+            Helper00403250(destPtr, (char *)self, 0, 0, (int)len);
+            return 1;
         }
-        return 1;
-    }
+    };
+    return ((CBodyW49 *)elem)->Run(amx, params,
+                                   static_cast<int **>(dest));
 failW49b: /* B20R104 goto target: fail epilogue last, as orig 0x479fcc */
     return 0;
 }
@@ -1056,7 +878,24 @@ int Func0047A120(register void * const amx, register int * const params) /* B20R
     /* B20R107: reversed-subscript SIB order (orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool/movzx edx,ax/slot eax=[ecx+edx*4+0x3f54] size 263; obj 264 8b0d coalesced, base-first always). Confirm 263 a1 +0xe; refute 264/8b0d. */
     if (id >= 2000 || !(veh = *(pool->m_3f54 + (int)id) /* B20R115: pointer-arithmetic slot load; orig a1 mov eax,ds:g 0x47a12e, mov ecx,[eax+0xc] pool, movzx edx,ax, slot eax=[ecx+edx*4+0x3f54] size 263, obj 264 8b0d g coalesced ecx. Confirm obj 263 a1 at +0xe; refute still 264/8b0d. */) /* B20R114 fix: enum id needs int cast for reversed subscript (CI 49687321819 C2676) */) /* B20R104: short-circuit bound + assignment-in-condition veh on direct-slot/goto skeleton (orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool, cmp ax,0x7d0 jae fail-end, slot eax=[ecx+edx*4+0x3f54] test eax je fail-end, size 263; obj 264 8b0d g coalesced into pool ecx). Confirm obj 263 a1 at +0xe; refute still 264/8b0d. */ goto failW49; /* B20R102: goto extraction to end fail block (orig cmp ax,0x7d0 jae 0x47a20f and test eax,eax je 0x47a20f -- both fails land on the single fail epilogue AFTER the success return 1 at 0x47a1f4, mov eax,ds:g a1 / mov ecx,[eax+0xc] pool, size 263; obj 264 8b0d g coalesced into pool ecx through claimant axes R74-R100 and R101 sequential early return 0, goto never tried here). Explicit goto to a trailing fail label mirrors orig block layout exactly (fail epilogue last, success inline), reseeding entry colouring / bs EH-state liveness aiming g eax a1, pool ecx. Confirm obj 263 a1 at +0xe; refute still 264/8b0d (layout inert) or jump-size growth. Semantics identical, signature untouched. */ /* B20R101: pool-fail branch polarity (orig 0x47a12e mov eax,ds:g a1 / 0x47a13a mov ecx,[eax+0xc] pool, cmp ax,0x7d0 jae fail-end 0x47a20f, test eax,eax je fail-end, success return 1 inline, size 263; obj 264 8b0d g coalesced into pool ecx through claimant axes R74-R100, veh always nested-positive if(veh){...return 1} return 0). Sequential if(!veh) return 0, body in bare scope, return 1 fallthrough: fail-block layout + veh/bs liveness reseeds entry colouring aiming g eax a1, pool ecx. Confirm obj 263 a1 at +0xe; refute 264/8b0d or layout size change. Semantics identical, signature untouched. */
     {
-        veh->m_a2 = *(params + 2); /* B20R113: pointer-arithmetic interior-cell reads both mentions (orig a1 mov eax,ds:g 0x47a12e, mov ecx,[eax+0xc] pool, ecx=[esi+8] store [eax+0xa2] 0x47a16b, dl=[esi+8] 0x47a1a4, size 263; obj 264 8b0d g coalesced pool ecx, ptr-arith only id R110, pool index R112, id reuse R111). *(params+2) distinct address claimant for esi-base cell vs params[2], reseeding entry colouring aiming g eax a1/pool ecx. Confirm 263 a1 +0xe; refute inert 264/8b0d. Same cell/order/semantics. */
+        /* B20R117: aggregate dword-copy interior
+           store (orig 0x47a12e mov eax,ds:g a1 /
+           0x47a13a mov ecx,[eax+0xc] pool, ax id cmp
+           ax,0x7d0 jae, movzx edx,ax, slot eax=
+           [ecx+edx*4+0x3f54], ecx=[esi+8] stored
+           [eax+0xa2], size 263; obj 264 8b0d g
+           coalesced into pool ecx through entry
+           claimant axes R74-R115, interior store
+           always a scalar int assignment). Struct-
+           assignment copy makes the store an
+           aggregate-copy DAG node (same mov ecx /
+           mov store bytes) reseeding backward
+           colouring aiming g eax a1, pool ecx.
+           Confirm: obj 263, a1 at +0xe; refute:
+           still 264/8b0d or copy-loop growth.
+           Same cell/value/order/semantics. */
+        struct SDwordW49 { int v; };
+        *(SDwordW49 *)&veh->m_a2 = *(SDwordW49 *)(params + 2); /* B20R113: pointer-arithmetic interior-cell reads both mentions (orig a1 mov eax,ds:g 0x47a12e, mov ecx,[eax+0xc] pool, ecx=[esi+8] store [eax+0xa2] 0x47a16b, dl=[esi+8] 0x47a1a4, size 263; obj 264 8b0d g coalesced pool ecx, ptr-arith only id R110, pool index R112, id reuse R111). *(params+2) distinct address claimant for esi-base cell vs params[2], reseeding entry colouring aiming g eax a1/pool ecx. Confirm 263 a1 +0xe; refute inert 264/8b0d. Same cell/order/semantics. */
         CBitW49 bs = CBitW49(); /* B20R109: bs copy-init-from-temporary (orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool size 263; obj 264 8b0d g coalesced pool ecx through entry axes R74-R108, bs construction never dosed). Confirm 263 a1 +0xe; refute 264/8b0d or temp growth. */
         /* B20R56: asm evidence: orig xor eax,eax /
            mov ax,[esi+4] Write value in eax, push

@@ -1545,12 +1545,12 @@ void CUnk00487730::Wrap()
            between pairs; refute: rotation persists or a
            head test grows size. */
         i = 0, slot = m_2f61;
-        while (i < 10) {
+        do { /* R117: do-while slot walk, while since R107 (orig head cmp [ebx],0 no entry test, tail inc/add/cmp/jl 0x487763-77, obj 166 exact rotated z/x/y; do-while only on pre-R105 bases). Confirm 166 orig load order; refute rotation persists) */
             if (*slot) {
                 Method00486270(i);
             }
             ++i, ++slot; /* B20R116: prefix slot-walk increments, postfix before (orig inc edi/add ebx,4 loop tail 0x487770-71, obj 166 exact rotated z/x/y tail; prefix spelling never here. Confirm 166 orig load order/colors; refute rotation persists) */
-        }
+        } while (i < 10);
         // Round 9: named locals declared z/x/y, z pair stored
         // first (orig loads 2ffb->ECX, 2ff3->EDX, 2ff7->EAX,
         // stores 8c/2d05, push 0/mov ecx,esi, then
@@ -2197,8 +2197,7 @@ void CUnk00483AA0::Wrap(register const int id, unsigned char flag) /* R109: cons
        jz layout and may reseat push/mov/push at both
        sites. Confirm: 224 push/mov/push both sites;
        refute: order unchanged or size changes. */
-    if (!flag) goto notify00483AA0;
-    {
+    if (flag) { /* R117: positive flag branch, goto-notify since R107 (orig test al,al/jz notify 0x483af8-fa fallthrough dist check, obj 224 exact push order; if-form only pre-goto bases). Confirm 224 push/mov/push both sites; refute order unchanged) */
         // Batch 18 R14: threshold inlined into the compare
         // (orig fld/fmul, arg loads interleaved, fstp to
         // the slot after both pushes, fcomp that slot;
@@ -2231,7 +2230,6 @@ void CUnk00483AA0::Wrap(register const int id, unsigned char flag) /* R109: cons
             return;
         }
     }
-    notify00483AA0: ;
     // Round 8: pool/subA locals used at the call sites with
     // field-form pid (orig pool lives in EBP from entry --
     // mov eax,[g]/mov ebp,[eax+0xc] before the m_30b5 test --
@@ -4898,13 +4896,8 @@ unsigned short CUnk00487E90::Wrap(char * const s, int a, int b, /* B20R112: cons
        gives the inlined helper body its own case block boundary
        distinct from every if-spelling, so the shrink-wrapper
        should sink push ebp/edi to body entry past the -1 case. */
-    if (id == 1024) { /* B20R105: if early-return dispatch, switch since R83 (orig push ebx/esi only 0x487e90/91, cmp si,0x400/jne body 0x487eb6-bb, -1 return fallthrough, push ebp/edi only at body entry 0x487ec6/c7, movzx ebp,si after calloc; obj 209 vs 208 ebp at +0x1 thru R104 plain buf + R103 flag ptr-arith + R101 separate idx + tawgy helper/Wrap R99/R100; if early-return only tried pre-switch, never on this base). Switch case block boundary may keep the inlined helper claimants live across the scan in the shrink-wrapper's view; a plain negated-test early return with straight-line body should sink push ebp/edi past the -1 return as orig jne-to-body layout. Same values/order/semantics, no frame/EH/mangling change. Confirm: 208, ebp/edi only after 1024 test; refute: inert 209 or layout/size changes. */
-        return 0xffff;
-    }
-        /* B20R89: assume scan bound in body branch (orig push ebx/esi only, push ebp/edi at +0x36 past scan/1024-return, movzx ebp,si after calloc; obj 209 vs orig 208, ebp at +0x1, on switch/s-last-but-one/idx-call-arg/optimize-s+no-alias base, optimize-x R86, optimize-s R87 and no-alias B20R88 inert). Switch only proves id!=1024 to the inliner, not id<1024 from the scan exit; the assume gives the tail helper that range fact with no code, which may reseat id=esi and shrink-wrap ebp/edi past the -1 return. */
-        /* R108: __assume(id<1024) dropped (orig push ebx/esi only 0x487e90/91, push ebp/edi only at body entry 0x487ec6/c7 past scan/1024 return, movzx ebp,si after calloc; obj 209 vs 208 ebp at +0x1 thru R107 commuted subscript + R106 plain idx + R105 if-dispatch; assume added R89 on switch base and kept through every base change since, never removed). The range-fact node in the body branch may anchor id/idx claimants across the scan in the shrink-wrapper's view; without it ebp/edi should sink past the -1 return, if-dispatch already proves id!=1024. Confirm: 208 ebp/edi after 1024 test; refute: inert 209. */
-    AddAt00487E90(a, b, c, d, e, f, g, h, s, id); /* R85: s last-but-one */
-    return id;
+    return id == 1024 ? (unsigned short)0xffff /* R117: ternary dispatch, if early-return since R105, switch R83, goto R51 (orig cmp si,0x400/jne body, pop esi/or ax,0xffff fallthrough, ebp/edi only body entry 0x487ec6; obj 209 vs 208 ebp at +0x1; ternary never here). Single return node, helper in conditional arm gives shrink-wrapper its branch boundary. Confirm 208 ebp/edi past return; refute inert 209) */
+        : (AddAt00487E90(a, b, c, d, e, f, g, h, s, id), id);
 }
 #pragma optimize("", on) /* R86: restore, see Wrap above */
 

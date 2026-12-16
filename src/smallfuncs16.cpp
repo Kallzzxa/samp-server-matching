@@ -2122,8 +2122,10 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
        interleaved order. Confirm: size toward 228,
        sum before p reload; refute: inert or stores
        emitted m_18/m_1c before m_20 (size same). */
-    *(__int64 *)&p->m_18 = len + offset;
+    __int64 endPos = len + offset; /* B20R117: dword-split tail stores in orig order (obj 233 vs orig 228; whole-int64 store before m_20 since R93, named endPos R84/R92, split int-view stores never). Orig sum ecx/edx, p eax, stores m_20=ebx then m_18=ecx then m_1c=edx interleaved with pops 0x40e260-6c. Int views avoid allshr shift call. Confirm toward 228 m_20 store before m_18/m_1c; refute inert 233 or endPos homing grows. Same sum/stores/order. */
     p->m_20 = node;
+    ((int *)&p->m_18)[0] = ((int *)&endPos)[0];
+    ((int *)&p->m_18)[1] = ((int *)&endPos)[1];
     return 0;
 }
 #pragma optimize("", on) /* B20R100: restore defaults, see above */

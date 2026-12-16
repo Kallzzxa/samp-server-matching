@@ -785,8 +785,29 @@ int Func0047B180(register void *amx, register int *params) /* B20R115: register 
        named local to home; R57 nested pool conditions
        and R59 void* helper kept, so this combination
        is untried. Same values, guard order, epilogues. */
-    if (!((CPlayerPoolW51 *)pools.player)->GetSlotState(
-            (unsigned short)p[1])) {
+    /* B20R117: direct SIB player slot guard,
+       GetSlotState helper removed (orig mov eax,ds:g
+       a1 0x47b18e, mov ecx,[eax+8] playerPool /
+       test/je, mov edx,[eax+0xc] vehiclePool /
+       test/je, ax=[esi+4] cmp ax,1000 jae slot-fail,
+       movzx eax,ax, edi=[ecx+eax*4+0x24de4] test
+       edi je slot-fail, vehicle slot eax=
+       [edx+ecx*4+0x2014], size 486; obj exact 486
+       sole diff playerPool=edx/vehiclePool=eax vs
+       orig ecx/edx through pool/net/guard/claimant/
+       pragma axes R20-R115, player guard routed
+       through the inline GetSlotState member since
+       R34 while vehicle guard is direct -- orig
+       shows both slot loads as direct SIB, no
+       helper). Symmetric direct merged guard makes
+       playerPool a plain SIB base claimant like
+       vehiclePool instead of a this-claimant.
+       Confirm: pool bytes flip ecx/edx at exact
+       486; refute: same 4 bytes, slot seat moves
+       off edi, or size moves. Same bound/slot/
+       tests/order/epilogues/semantics. */
+    if ((unsigned short)p[1] >= 1000 ||
+        !((CPlayerPoolW51 *)pools.player)->m_24de4[(unsigned short)p[1]]) {
         return 0;
     }
     /* B20R12: direct sequential vehicle guard instead of

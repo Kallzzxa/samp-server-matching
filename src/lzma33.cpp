@@ -376,7 +376,16 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     enum EDelta0048ADC0 { EDelta0048ADC0_ }; register EDelta0048ADC0 delta; /* B20R116: register+enum delta combo (register delta pre-enum B19R8/R27/R44, enum delta plain since R97, combo never; obj 229 vs orig 227 entry son-first +2). Orig edx=matchPos first 0x48adc1, ecx=son, store, ecx=pos/sub ecx,edx delta in ecx. Register claimant on enum delta may reorder entry loads edx-first and drop +2 rotation. Confirm 227 edx-first; refute 229 son-first inert. */ /* B20R97: enum-typed delta (obj 229 vs orig 227, entry son-first +2; const sonLocal R96, plain sonLocal R95, enum mp R90, register/volatile params R85-R92 tried, delta plain/signed/register tried, delta type class never varied). Orig delta is ecx: mov ecx,[pos slot] 0x48add3, sub ecx,edx mp 0x48addc, cmp ecx,esi cyclicBufferSize 0x48ae05, sub edx,ecx pb and sub edi,ecx cyclicPos chain, dec ecx at write 0x48ae6f, tail sub ecx,edx 0x48ae91, while edx=mp, ecx=son then delta, ebx=len, ebp=cur, esi/edi rotate. Plain delta is an equal mutable claimant born before son store and may rotate entry loads son-first; enum delta distinct from mp/pos/son claimants seats ecx after edx mp. Assignments cast below, uses promote identically, no frame/EH change, mangling unchanged. Confirm: 227 edx mp first, ecx delta; refute: 229 son-first. */ /* B20R78: plain unsigned delta (obj 229 vs orig 227, entry son-first +2; plain signed delta R75, volatile-pointee son R76, volatile cyclicBufferPos R77 all inert, unsigned delta only ever register pre-R75). Asm push ecx, edx=matchPos first, ecx=son, ebx=len(eax), eax=cyclicBufferPos, store, ecx=pos, ecx-=edx, cmp ecx,esi/jnc unsigned, dec ecx at write. Plain+unsigned is the untried combo: delta claimant joins the unsigned pos/mp class instead of the signed class, reshuffling entry allocator order so mp seats edx first, son ecx, len eax->ebx, dropping +2 rotation. Casts already present (&cur[-(int)delta]); compare/store values identical. */ /* B20R75: plain delta (obj 229 vs orig 227, entry son-first +2; register delta since B19R8, signed register R27/R44, plain delta never in current mp/diff/len2 context). Asm edx=matchPos first, ecx=son, ebx=len(eax), ecx=pos, ecx-=edx delta short-lived in ecx, recomputed at tail. Register delta is an early allocator claimant rotating entry loads son-first; plain delta seats ecx by liveness, mp edx first, son ecx, dropping +2 rotation. */ /* B20R44: signed delta in mp-before-decl/split context (obj 229 vs orig 227, prefix +0x2 orig 54 mov edx,[matchPos] obj 4c mov ecx first; register mp R43/plain mp R42/split R41 inert, signed delta only pre-R38 at obj232). Asm edx=matchPos first, ecx=son, ebx=len(eax), eax=cyclicBufferPos, store, ecx=pos, ecx-=edx. Signed delta claimant cannot coalesce with unsigned pos/mp chain, changing entry allocator order so mp seats edx, son ecx, len eax->ebx, dropping +2 rotation. Comparisons convert to unsigned, values identical. */
     /* B20R76: volatile-pointee son accesses via cast (obj 229 vs orig 227, entry son-first +2; volatile son param R74 mangles RAI vs units PAI so cannot sequence the load that way, plain delta R75 left rotation). Asm push ecx, edx=matchPos FIRST, ecx=son, ebx=len(eax), eax=cyclicBufferPos, store, son reloaded from slot per iteration. A volatile store is sequenced after the volatile matchPos read feeding mp, so the son address load cannot hoist ahead of it; edx=matchPos, ecx=son, dropping +2 rotation. Param type/mangling unchanged; confirm = 227/entry order, refute = still 229 son-first. */
     unsigned int *volatile &sonLocal = son; /* B20R100: reference alias to volatile son parameter replacing const-pointer sonLocal copy (plain sonLocal R95/const R96 inert, reference form never for son; mp reference alias R18 was a different local), orig evidence 0x48adc1 mov edx,[matchPos] first, 0x48adc5 mov ecx,[son] second, 0x48add0 store [ecx+eax*4]=edx, son reloaded from slot 0x48ae1f each iteration; copy local is an early son claimant hoisting son load ahead of matchPos (obj 229 vs orig 227 son-first +2), reference alias has no claimant of its own so the volatile son load is sequenced at the store after the volatile matchPos read feeding mp, confirm/refute: confirm 227 with edx=matchPos entry order, refute 229 son-first inert or extra reload */ /* B20R96: const-pointer sonLocal (obj 229 vs orig 227, entry son-first +2; plain sonLocal R95, register/volatile/enum claimants R85-R92 inert). Asm mov edx,[matchPos] 0x48adc1 FIRST, mov ecx,[son] 0x48adc5, store 0x48add0, ecx reused pos-mp delta 0x48addc -- ecx caller-saved write-once, register hint risks callee-saved claim instead of sequencing load second. No slot/frame/EH change, mangling unchanged. Confirm: 227 edx-first; refute: 229 son-first. */ // B20R95: named son pointer local born after mp (orig loads edx=matchPos first, then ecx=son, eax=cyclicBufferPos, store, ecx=pos, ecx-=edx; named son-local claimant born after mp never tried, mp enum/register/signed/decl-order and volatile-son casts inert, obj 229 vs orig 227 son-first -- may sequence son load second ecx drop +2 entry rotation. Confirm 227 edx-first; refute 229 inert)
-    (cyclicBufferPos[sonLocal] = mp, /* B20R110: comma-sequenced entry store+delta birth in one expression (separate statements in every dose; split cyclicPos R109/compound delta R108/reversed subscript R105 inert 229 vs orig 227 entry son-first +2). Orig edx=matchPos first, ecx=son, ebx=len(eax), eax=cyclicBufferPos, store, ecx=pos, sub ecx,edx delta -- one sequenced chain. Comma node binds store claimant after mp and delta birth after store in a single expression tree, reseeding entry allocator so edx=mp loads before ecx=son, dropping +2. Confirm 227 edx-first; refute 229 son-first. */ /* B20R105: reversed subscript entry store, index claimant evaluated before son base (subscript base-first in every dose, obj 229 vs orig 227 entry son-first +2; goto R103/enum diff R99/reference sonLocal R100 inert). Orig push ecx, edx=matchPos first, ecx=son, ebx=len(eax), eax=cyclicBufferPos, [ecx+eax*4]=edx, ecx=pos, ecx-=edx. Index-first form births cyclicBufferPos/mp claimants ahead of the son load, reseeding entry allocator so edx=mp loads before ecx=son, dropping +2 rotation. Same address/value, mangling unchanged. Confirm: 227 edx-first; refute: 229 son-first inert. */ /* B20R79: volatile read of son variable via cast (obj 229 vs orig 227, entry son-first +2; volatile-pointee store R76/plain delta R75/unsigned delta R78 inert, volatile son param R74 mangles RAI). Asm push ecx, edx=matchPos first, ecx=son, ebx=len(eax), eax=cyclicBufferPos, [ecx+eax*4]=edx. Plain son load hoists ahead of the volatile matchPos read feeding mp; a volatile son-variable read is sequenced after that volatile read and cannot hoist, seating edx=mp, ecx=son, dropping +2. Param type/mangling unchanged; confirm=227, refute=229 son-first. */
+    // B20R117: aggregate entry claimant, mp field initialized before son field
+    // (obj 229 vs orig 227, entry son-first +2; comma chain R110, goto R103,
+    // register/enum claimants R111-R116 inert, local aggregate never tried).
+    // Orig edx=matchPos loaded first 0x48adc1, ecx=son, store, ecx=pos-matchPos.
+    // Aggregate initialization order seats the mp load ahead of the son load
+    // in the claimant graph, dropping the +2 rotation. Confirm 227 edx-first;
+    // refute 229 son-first.
+    struct SEntry0048ADC0 { EMp0048ADC0 mp; unsigned int *son; };
+    SEntry0048ADC0 entry0048ADC0 = { mp, sonLocal };
+    (cyclicBufferPos[entry0048ADC0.son] = entry0048ADC0.mp, /* B20R110: comma-sequenced entry store+delta birth in one expression (separate statements in every dose; split cyclicPos R109/compound delta R108/reversed subscript R105 inert 229 vs orig 227 entry son-first +2). Orig edx=matchPos first, ecx=son, ebx=len(eax), eax=cyclicBufferPos, store, ecx=pos, sub ecx,edx delta -- one sequenced chain. Comma node binds store claimant after mp and delta birth after store in a single expression tree, reseeding entry allocator so edx=mp loads before ecx=son, dropping +2. Confirm 227 edx-first; refute 229 son-first. */ /* B20R105: reversed subscript entry store, index claimant evaluated before son base (subscript base-first in every dose, obj 229 vs orig 227 entry son-first +2; goto R103/enum diff R99/reference sonLocal R100 inert). Orig push ecx, edx=matchPos first, ecx=son, ebx=len(eax), eax=cyclicBufferPos, [ecx+eax*4]=edx, ecx=pos, ecx-=edx. Index-first form births cyclicBufferPos/mp claimants ahead of the son load, reseeding entry allocator so edx=mp loads before ecx=son, dropping +2 rotation. Same address/value, mangling unchanged. Confirm: 227 edx-first; refute: 229 son-first inert. */ /* B20R79: volatile read of son variable via cast (obj 229 vs orig 227, entry son-first +2; volatile-pointee store R76/plain delta R75/unsigned delta R78 inert, volatile son param R74 mangles RAI). Asm push ecx, edx=matchPos first, ecx=son, ebx=len(eax), eax=cyclicBufferPos, [ecx+eax*4]=edx. Plain son load hoists ahead of the volatile matchPos read feeding mp; a volatile son-variable read is sequenced after that volatile read and cannot hoist, seating edx=mp, ecx=son, dropping +2. Param type/mangling unchanged; confirm=227, refute=229 son-first. */
     /* B20R41: split delta birth (obj 229 vs orig 227, prefix +0x2 orig 54 mov edx,[matchPos] obj 4c mov ecx first; plain mp B20R40 / register mp B20R39 inert). Asm: edx=matchPos, ecx=son, eax=cyclicBufferPos, [ecx+eax*4]=edx, then ecx=pos, ecx-=edx delta in two steps. Fused delta=pos-mp births the pos claimant before the son store, seating ecx first; split form births pos in ecx only after the store, reusing edx=mp for the sub as orig, dropping the +2 entry rotation. */
     delta = (EDelta0048ADC0)pos, /* B20R110: comma chain, see store above */ /* B20R97 enum assign */
     (int &)delta -= mp); /* R108: compound in-place delta sub (orig sub ecx,edx 0x48addc + tail sub ecx,edx 0x48ae91; explicit enum reassign since R97, obj 229 vs orig 227 entry son-first +2). In-place node pins delta as ecx claimant born after the son store, reseeding entry so edx=matchPos loads before ecx=son. Confirm 227 edx-first; refute 229 son-first. */
@@ -717,7 +726,16 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
         enum EAvail0048B7A0 { EAvail0048B7A0_ }; register EAvail0048B7A0 avail; /* B20R116: register+enum avail combo (register avail pre-enum R36, enum avail plain since R100, combo never; obj 165 vs orig 163 +2 mov ecx,edx copy). Orig ebp=avail held across iteration, crc/mask/pos in edi, hash base ecx free no copy. Register claimant on enum avail claims ebp at birth, may reseat hash chain and drop copy -2. Confirm 163 no copy; refute 165 inert. */ /* B20R100: enum-typed avail claimant (avail plain/register R36/signed R74 tried, type class never varied; enum crc R90/hv R97/byte2 R96/mask R95/oldPos R99 inert), orig evidence 0x48b7a8 mov ebp,[esi+0x10] avail held across iteration to 0x48b808 push ebp, 0x48b7be edi=crc then 0x48b7d0 edi=mask, 0x48b7cb ecx=hash base, edx=hashValue index at 0x48b7d7; obj 165 vs orig 163 +2 mov ecx,edx copy with crc/mask=ebx hash=edi, distinct enum avail claimant reshuffles callee-saved seats so hash takes ecx and the copy drops, confirm/refute: confirm 163 no ecx,edx copy, refute 165 inert */ /* B20R74: signed avail (obj 165 vs orig 163, +2 mov ecx,edx copy; GET_HASH_3 fused R73/plain p R56/signed oldPos R57 inert, avail signedness never varied, plain since R52). Asm ebp=avail held to helper push, edi=crc->mask->pos, ecx=data->hash, edx=hashValue, ebx=oldPos, no copy. Signed avail claimant cannot coalesce with unsigned pos/oldPos chain, reshuffling seats so hash takes freed ecx and copy drops -2. Casts below keep cmp/jnc and helper arg bits. */ /* B20R52: plain avail in hv context (obj 165 vs orig 163, +2 mov ecx,edx copy; signed plain mask R51/plain data R50 inert, avail register since R36 never de-claimed in hv context). Asm ebp=[esi+0x10] avail held across iteration, pushed last to helper, edi=crc->mask->pos, ecx=data->hash base, edx=hashValue, ebx=oldPos, no copy. Register avail claims ebp early rotating crc/mask/hash and birthing copy; plain avail seats ebp by liveness to push, hash freed ecx, copy drops -2. */
         if ((unsigned int)(avail = (EAvail0048B7A0)(int)p->m_10) < 3) { /* B20R107: assignment-in-condition, avail born at cmp as orig ebp */
             Func0048B160((CUnk0048B160 *)p);
-        } else {
+            // B20R117: goto-tail branch layout (obj 165 vs orig 163, +2 mov
+            // ecx,edx copy; register/enum claimants R111-R116 inert, branch
+            // layout never varied). Orig cmp ebp,3 / jnc main 0x48b7ae, call
+            // B160, jmp tail dec-count 0x48b7b7 -- call block jumps over the
+            // main block, not an else. Goto form makes that the source block
+            // order, reseating crc/mask/pos edi, hash ecx, hashValue edx and
+            // dropping the copy. Confirm 163 no copy; refute 165.
+            goto tail0048B7A0;
+        }
+        {
             // B19R6: register oldPos/pos declared before
             // data/crcValue (orig edi=crc->mask->pos,
             // ecx=data->hash, ebx=oldPos; R5 exact size
@@ -960,6 +978,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                 }
             }
         }
+        tail0048B7A0: ;
     } while (--count != 0);
 }
 
@@ -1038,9 +1057,18 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
     volatile int availSlot; /* B20R59: volatile signed availSlot (obj 210 vs orig 213; plain availSlot R58 moved 212->210 away, const data R56/signed crc R55/plain p R57 inert at 212). Asm eax=m_10, cmp eax,4, mov [esp+0x14],eax into reused pRef slot, jnc, avail reloaded from slot for helper push, edi=hash2 copy, edx=hash3 copy, long and edi,0x3ff/and edx,0xffff. Volatile restores the slot store/reload plain dropped (-2); signed claimant (unsigned cast keeps cmp/jnc polarity, helper arg already cast) cannot coalesce with unsigned byte2/pos/oldPos chain rotating one copy into eax short and-form, +1. */
     do {
         CUnk0048B850 *p = &pRef;
-        if ((unsigned int)(availSlot = (int)p->m_10) < 4) { /* R104: assignment-in-condition, orig cmp eax,4 before slot store */
+        // B20R117: switch branch layout on avail<4 (obj 212 vs orig 213, -1
+        // short and-form; register/enum claimants R111-R116 inert, branch
+        // form never varied). Orig cmp eax,4 / jnc main 0x48b863, call B160,
+        // jmp tail; switch case/default block order reseats the hash trio
+        // claimants so hash2 copy edi keeps the long and edi,0x3ff. Confirm
+        // 213 long and; refute 212 short and.
+        switch ((unsigned int)(availSlot = (int)p->m_10) < 4) {
+        case 1: { /* R104: assignment-in-condition, orig cmp eax,4 before slot store */
             Func0048B160((CUnk0048B160 *)p);
-        } else {
+            break;
+        }
+        default: {
             { /* B20R88: inner block scope hash calc+helper, tail sibling block (obj 212 vs orig 213 -1 short and-form; const hash R87/volatile m_0 R86/loop p R85 inert, scope never varied, B7A0 twin inner block). Hash claimants dying at block exit reshuffles priority vs tail so copies do not coalesce eax short and +1. */
             // B18R2: hash2/hash3 as unmasked copies,
             // masked at the stores (orig and edx,0xffff
@@ -1424,6 +1452,8 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                 }
             }
         }
+        break;
+        }
     } while (--count != 0);
 }
 
@@ -1488,7 +1518,16 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
         int avail = (int)p->m_10; /* R86: signed loop-scoped avail claimant (obj 165 vs orig 171, -6 copies coalesced; plain unsigned avail R85/loop p R84/register masked pair R83/const hash R82 inert, signed avail never here). Asm cmp [esi+0x10],4/jnc unsigned, ebp=mask, ebx=pos, mov edi,eax hash2, mov edx,eax hash3, long ands, tail jnz rel32. Unsigned avail coalesces with unsigned mask/pos chain so copies born edi/edx none materialise; signed avail distinct claimant class reshuffles priority hv stays eax both copies edi/edx long ands +6. Unsigned cast in guard keeps cmp/jnc. */ /* R85: plain loop-scoped avail claimant (obj 165 vs orig 171, -6 copies coalesced; loop p R84/register masked pair R83/const hash R82 inert, plain avail never in hv context - only volatile avail outside loop B18R13 overshot pre-hv, direct field test since). Asm cmp [esi+0x10],4 direct, ebp=mask, ebx=pos, mov edi,eax hash2, mov edx,eax hash3, long ands. Short-lived avail claimant born at loop head before hash chain reshuffles allocator priority so hv stays eax and both copies materialise edi/edx +6; plain avail optimises to direct cmp as orig. */
         if ((unsigned int)avail < 4) {
             Func0048B160((CUnk0048B160 *)p);
-        } else {
+            // B20R117: goto-tail branch layout (obj 165 vs orig 171, -6 copies
+            // coalesced; register/enum claimants R111-R116 inert, branch layout
+            // never varied). Orig cmp m_10,4 / jnc main 0x48b93c, call B160, jmp
+            // tail dec-count 0x48b945 -- call block jumps over the main block,
+            // not an else. Goto form makes that the source block order, reseating
+            // hv eax with hash2 edi / hash3 edx copies and long ands. Confirm
+            // 171 both copies; refute 165 coalesced.
+            goto tail0048B930;
+        }
+        {
             // R8: mask/pos locals before the hash calc (orig
             // ebp=mask then oldPos, ebx=pos; R7 no ebp push,
             // mask as mem operand, lea slot address).
@@ -1908,6 +1947,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                 }
             }
         }
+        tail0048B930: ;
     } while (--count != 0);
 }
 

@@ -666,6 +666,18 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
     return 0;
 }
 
+/* B20R117: forceinline cloned neg getter for 0x47ab50 only (obj 425 vs orig 426 one a1 seat; shared CPlayerPoolW50Neg GetPlayer is plain inline, orig both getters inlined neg-form cmp ax,0x3e8 jb load xor edi/esi at 0x47abbf and 0x47abe8, g loads 8b35/8b15/8b0d). Clone with forceinline changes inline boundary at both sites without touching shared helper or matched siblings. Confirm obj 426 first g 8b35; refute still 425. Same bound/index/values. */
+struct CPlayerPoolW50Spectate {
+    char _pad[0x25d84];
+    CPlayerW50 *m_25d84[1000];
+    __forceinline CPlayerW50 *GetPlayer(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_25d84[id];
+    }
+};
 // 0x0047ab50 PlayerSpectatePlayer(playerid, targetid,
 // mode) -- target must be connected (m_24de4); player is
 // teleported to the target pos, state 9.
@@ -898,7 +910,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
             /* B20R51: player getter via net->m_8, net kept live (asm evidence: orig push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained through both guards and GetPlayer cmp ax,jb via kept ecx, no pool reload; obj -1 = one a1 seat, and with int tid claiming eax at the target getter the remaining a1 candidate is the net load -- net currently dies at pool=net->m_8 so VC can seat it eax a1 and load pid ax after. Getter expression net->m_8 keeps net live past the ax guard and both slot temps edx/edi, forcing the callee-saved esi seat 8b35, while pool ecx CSEs with no reload as orig). */
             /* B20R53: player getter via retained pool ecx, not net->m_8 (asm cmp ax,1000 / jb / movzx eax,ax / mov edi,[ecx+eax*4+0x25d84], no [esi+8] reload; obj 429 vs orig 426 = that 3-byte reload, dtor shifted +3 at seh tail). */
             register CPlayerW50 * const player = /* B20R88: const player claimant (asm player edi retained across target getter/teleports/state/Write/Send, m_30ad/m_30ac stores via edi, write-once; obj 425 vs orig 426 = one a1 seat after register/volatile/const tpool R87, bare scope R86, Send-via-net R84 all inert -- const tried on tpool/net only, never on the long-lived player seat; explicit const claim reseeds allocator so g loads take orig 8b35/8b15/8b0d non-eax seats. Confirm: obj 426; refute: still 425) */
-                ((CPlayerPoolW50Neg *)pool)->GetPlayer(pid); /* B20R101: player getter arg via retained pid local, not params[1] cell (obj 425 vs orig 426, one a1 seat; Write-lvalue R95, nested guard R96, const tid/tguard R97/R98, Send-lvalue R99, bound cast R100 inert; getter arg form never respelled in current shape). Orig getter re-check reuses the guard's ax with no reload: mov ax,[ebx+4]/cmp ax,0x3e8 0x47ab73, slot edx, target guard dx, then cmp ax,0x3e8/jb 0x47abbf / movzx eax,ax / mov edi,[ecx+eax*4+0x25d84] -- pid is one retained 16-bit value across both guards into the getter. Passing the pid local spells that single claimant instead of a fresh int-cell truncation temp competing at the getter, reseeding colouring so first g load takes esi 8b35 not eax a1. Confirm: obj 426, first g 8b35, no params[1] reload before getter; refute: still 425 or pid reload appears. Same value/checks/order, local edit only. */
+                ((CPlayerPoolW50Spectate *)pool)->GetPlayer(pid); /* B20R101: player getter arg via retained pid local, not params[1] cell (obj 425 vs orig 426, one a1 seat; Write-lvalue R95, nested guard R96, const tid/tguard R97/R98, Send-lvalue R99, bound cast R100 inert; getter arg form never respelled in current shape). Orig getter re-check reuses the guard's ax with no reload: mov ax,[ebx+4]/cmp ax,0x3e8 0x47ab73, slot edx, target guard dx, then cmp ax,0x3e8/jb 0x47abbf / movzx eax,ax / mov edi,[ecx+eax*4+0x25d84] -- pid is one retained 16-bit value across both guards into the getter. Passing the pid local spells that single claimant instead of a fresh int-cell truncation temp competing at the getter, reseeding colouring so first g load takes esi 8b35 not eax a1. Confirm: obj 426, first g 8b35, no params[1] reload before getter; refute: still 425 or pid reload appears. Same value/checks/order, local edit only. */
             /* B20R102: spectate-id store via named
                register const int local (obj 425 vs orig
                426, one a1 seat; every register/volatile/
@@ -1049,7 +1061,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
             register CPlayerPoolW50 * const tpool =
                 (*(CNetW50 *volatile *)&g_004FC438)->m_8;
             register CPlayerW50 * const target = /* B20R89: const target claimant (asm target esi overwriting net temp at 0x47abfe, pos [esi+0x2cfd/2d01/2d05] reloaded for both teleports, write-once; obj 425 vs orig 426 = one a1 seat after const tpool R87 + const player R88 -- const tried on net/tpool/player, never on the esi target seat). Explicit const claim on the long-lived esi value reseeds allocator claim order so one g load takes its orig non-eax seat (8b35/8b15/8b0d) instead of a1. Confirm: obj 426; refute: still 425. Mangling unchanged. */
-                ((CPlayerPoolW50Neg *)tpool)->GetPlayer(tid);
+                ((CPlayerPoolW50Spectate *)tpool)->GetPlayer(tid);
             player->Method00486620(target->m_2cfd,
                                    target->m_2d01,
                                    target->m_2d05, 1);
@@ -1096,6 +1108,14 @@ fail0047AB50: /* B20R112: single shared fail tail as orig 0x47ace0 */
 struct CPlayerPoolW50Team {
     char _pad[0x24de4];
     void *m_24de4[1000];
+    CPlayerW50 *m_25d84[1000]; /* B20R117: forceinline cloned neg getter in exclusive Team clone (obj 290 vs orig 289; slot clone already forceinline, player getter via shared plain-inline Neg in every dose, orig getter inlined cmp ax,0x3e8 jb xor eax movzx eax,ax load via retained ecx 0x47ad58-65). Inline boundary at getter site only, shared helper and matched siblings untouched. Confirm obj 289 dying ebx/edi pair kept; refute still 290. Same bound/index/value. */
+    __forceinline CPlayerW50 *GetPlayer(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_25d84[id];
+    }
     /* B20R103: clone guard returns the slot pointer
        itself, not an int boolean (obj 290 vs orig 289
        thru R102 register+const idx, R101 select return
@@ -1388,7 +1408,7 @@ int Func0047AD00(void *amx, register int * const params) /* B20R92: register add
         /* B20R51: player getter via retained pool, not net->m_8 (asm evidence: orig mov edx,ds:g / mov ecx,[edx+8] pool / test ecx / ax guard with dying ebx/edi temps / getter cmp ax,1000 / jb / xor eax / movzx eax,ax / load [ecx+eax*4+0x25d84] -- pool ecx retained, NO [edx+8] reload, net edx dead after the pool load; obj +3 = exactly one 3-byte mov ecx,[edx+8] reload invited by the net->m_8 getter expression, shifting the dtor call at the SEH tail. Getter via pool local removes the reload; register params esi + clone register idx/e keep the ebx/edi dying-temp seat, cf. R38 getter-via-pool which predated register params and pool-first form). */
         /* B20R55: player getter via net->m_8, not pool (asm mov edx,ds:g 8b15 before SEH / mov ecx,[edx+8] pool / test ecx / push esi params / mov ax,[esi+4] / cmp ax,1000 / jae / push ebx / push edi / movzx edi,ax / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx / je / getter cmp ax,1000 / jb / movzx eax,ax / mov eax,[ecx+eax*4+0x25d84] via retained ecx, no reload -- net edx stays occupied through the clone guard so idx/e take dying ebx/edi, and pool ecx CSEs for the getter; obj 286 vs orig 289 = one missing dying push/pop pair plus a1 seat, R54 register net inert because net still dies at the guard expression freeing edx inside the accessor. Getter expression net->m_8 keeps register net live past the guard, forcing ebx/edi; combo with R54 register net + R53 int idx untried, R51 getter-via-pool predates both). */
         register CPlayerW50 *const player = /* B20R95: const added to register player (obj 290 vs orig 289; register player R85, const net R81, register+const net R94, const clone e R90, register+const params R92, nested guard R93 all inert, player itself never const here). Orig player is write-once: getter load mov eax,[ecx+eax*4+0x25d84], team store mov [eax+0x2fe9],cl, then dead, while net=edx/pool=ecx/params=esi force the dying ebx/edi clone pair; a const write-once claim on the eax seat reseeds colouring aiming to drop the extra byte. Confirm: obj 289, dtor call kept, dying pair kept; refute: still 290. Same getter/value/order. */ /* B20R85 register player claimant: orig getter load mov eax,[ecx+eax*4+0x25d84] then mov cl,[esi+8]/mov [eax+0x2fe9],cl, player dies at store while net edx/pool ecx/params esi seats force dying ebx/edi guard pair; register hints tried on net/params/idx/e, never player itself -- explicit claimant reshuffles global coloring seating net edx so clone idx/e take ebx/edi. Same getter/value. */
-            ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(pid); /* B20R96: getter arg as ushort lvalue read (obj 290 vs orig 289; guard-arg lvalue R86, Write-lvalue R84, nested guard R93, register+const net R94, const register player R95 inert, getter argument form never respelled). Orig retains ax across the clone guard: mov ax,[esi+4]/cmp ax,0x3e8 0x47ad34-38, dying ebx/edi slot pair, re-check cmp ax,0x3e8/jb 0x47ad58-5c, movzx eax,ax 0x47ad62, player load 0x47ad65 -- a true 16-bit lvalue, not a truncation of the 32-bit cell, whose conversion claimant can force the extra reload/movzx byte. Spelling the load width at the getter birth reseeds ax/eax colouring against net edx/pool ecx; same id, bound, EH and bs scope. Confirm: obj 289, dtor +0xe9, dying ebx/edi pair kept, ax retained to re-check; refute: still 290 or ax reloads. */
+            ((CPlayerPoolW50Team *)net->m_8)->GetPlayer(pid); /* B20R96: getter arg as ushort lvalue read (obj 290 vs orig 289; guard-arg lvalue R86, Write-lvalue R84, nested guard R93, register+const net R94, const register player R95 inert, getter argument form never respelled). Orig retains ax across the clone guard: mov ax,[esi+4]/cmp ax,0x3e8 0x47ad34-38, dying ebx/edi slot pair, re-check cmp ax,0x3e8/jb 0x47ad58-5c, movzx eax,ax 0x47ad62, player load 0x47ad65 -- a true 16-bit lvalue, not a truncation of the 32-bit cell, whose conversion claimant can force the extra reload/movzx byte. Spelling the load width at the getter birth reseeds ax/eax colouring against net edx/pool ecx; same id, bound, EH and bs scope. Confirm: obj 289, dtor +0xe9, dying ebx/edi pair kept, ax retained to re-check; refute: still 290 or ax reloads. */
         /* B20R87: register team-byte claimant (asm 0x47ad6c mov cl,[esi+8]/mov [eax+0x2fe9],cl dies at store, reload 0x47ada5 Write8; obj ~290 vs orig 289 R81-R86 inert. Register hints net/params/idx/e/player, never team byte; explicit cl claimant reshuffles coloring. Volatile read kept. Confirm 289; refute 290/push-pop. */
         /* B20R91: team local dropped, volatile byte read
            stored direct (asm 0x47ad6c mov cl,[esi+8] /

@@ -1122,7 +1122,8 @@ void __stdcall ProcessNetworkPacket(
                 break;
             }
         } else {
-            if (rakPeer->Method004507C0(ba) > 0x1e) {
+            /* B20R117: unsigned short cast on the Method004507C0 result (obj 2991 vs orig 2989, +2; R116 unsigned pingId kept, untouched). Orig compares at word width with no extension: 0x456d26 cmp ax,0x1e / 0x456d2a jbe -- the only word-compare site in the function not already cast or narrow-typed in source (cookie casts cmp ax,dx 0x456be1; V16/Method00450780 movzx both sides 0x456d75/0x456d80 because maxConn is a full int local, so maxConn narrowing would change V16()==0 semantics and is not dosed). Source left this ushort return to int promotion; the explicit cast mirrors the orig word compare and targets the 2B excess (movzx+cmp eax form would be +2 over cmp ax,imm16). Confirm: obj 2989 or byte gain at 0x456d1a-0x456d2c; refute: obj stays 2991 (VC7.1 already word-compares the ushort return, cast inert) or grows (revert). Semantics/EH/mangling unchanged, funclets 4b0ea6/4b18db/4b1d10 untouched. */
+            if ((unsigned short)rakPeer->Method004507C0(ba) > 0x1e) {
                 logprintf("Blocking %s due to a 'server full' "
                           "attack (1)",
                           rakPeer->V46(systemAddress));

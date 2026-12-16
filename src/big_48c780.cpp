@@ -643,7 +643,16 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * matchPrice reverts too and the price-family
      * volatile route is closed at 4539, leaving
      * partial-volatile price or a structural +9. */
-    unsigned int matchPrice; /* B18R15: volatile inert at 4539, reverted */
+    /* B20R117: matchPrice+repMatchPrice+litPrice as one struct local (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; struct grouping tried on repPair R101 and bytePair R115/R116, align(8) variants inert, commutes R96-R111 land 4552). Orig keeps the price family slot-resident at distinct slots (repMatchPrice slot [esp+0x48] class, load 0x48d2ac; price slot traffic throughout), while three loose phase temps alias initial-phase/loop-temp slots and keep the frame two slots short. One aggregate claimant forces three contiguous distinct slots toward frame 0x6c and reseats price-family displacements. Mentions unchanged via macros; newLen excluded (shadow local at main match). Confirm frame 0x6c and/or size toward 4548; refute inert 4552/0x64. Semantics identical. */
+    struct CPriceTrio117 {
+        unsigned int matchPrice;
+        unsigned int repMatchPrice;
+        unsigned int litPrice;
+    };
+    CPriceTrio117 priceTrio117;
+#define matchPrice priceTrio117.matchPrice
+#define repMatchPrice priceTrio117.repMatchPrice
+#define litPrice priceTrio117.litPrice
     /* Batch 18 round 13 (obj 4539 vs orig 4548, -9,
      * /Ob1): volatile price gained +16 (R12) and
      * volatile lenMain +4 (4535 -> 4539), leaving
@@ -662,7 +671,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * tightens allocation elsewhere (posState
      * lesson) -- then repMatchPrice reverts and
      * volatile matchPrice is the next dose. */
-    unsigned int repMatchPrice; /* B18R14: volatile reverted, -16 */
+    /* B20R117: repMatchPrice decl folded into CPriceTrio117 above */
     /* B19R8: litPrice hoisted to function scope
      * (R7 volatile-read-only in-loop litPrice
      * carried the full R5 dose: 4539 -> 4555 vs
@@ -680,7 +689,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * other way (+size) -- then litPrice volatile
      * route is closed and 4539 base + a different
      * +9 local is next. */
-    unsigned int litPrice;
+    /* B20R117: litPrice decl folded into CPriceTrio117 above */
     /* R84: isMatchProb hoisted to function scope (obj 4545 vs orig 4548, -3, frame sub 0x64 vs orig 0x6c; R83 do-while inert, volatile-read family exhausted). Orig homes the IsMatch prob pointer in slot [esp+0x44] (store 0x48cf1f, reload 0x48cff1) across the literal calls every main-loop iteration; declared inside the loop it can alias an initial-phase temp slot, keeping frame two slots short. Function-scope decl claims its own frame slot toward 0x6c, expected +3. Only volatile isMatchProb (inert, B19R9) was tried, never scope. */
     unsigned short *isMatchProb;
     /* B20R2: newLen hoisted to function scope

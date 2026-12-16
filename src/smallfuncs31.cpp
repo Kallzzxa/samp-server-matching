@@ -1269,7 +1269,8 @@ void CUnk0045D840::Wrap()
        orig mov esi,ecx / mov [esp+0x10],esi stack
        home before q ctor, Release ecx reloaded
        from that slot). */
-    q.Method0044E2A0(&self->m_10); /* B20R76: see m_10 note */
+    register CElem0045D840 *root = &self->m_10; /* B20R117: named register root pointer born after q ctor (orig 251: mov esi,ecx 0x45d85b / mov [esp+0x10],esi stack home / call q ctor 0x45d866 / add esi,0x10 0x45d86b destroying self in place / push esi / call Push; root passed as inline &self->m_10 expression in every dose since embedded member R76, through register const self R113 and ptr-deref cap-1 R114). A named root claimant succeeding self should seat the esi self-to-root-to-e succession and force the stack home for the later Release reload, instead of lea-ing the root address into a scratch while self stays register-resident. Confirm: mov esi,ecx / stack store / add esi,0x10 / push esi entry shape, size toward 251; refute: inert copy-prop or size moves. Semantics identical. */
+    q.Method0044E2A0(root);
     /* B20R37: upstream while(q.Size())/e=q.Pop() loop
        in the current claimant context (obj 249 vs
        orig 251, missing push/pop ebx; fused manual
@@ -2283,6 +2284,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        without volatile reloads.  Semantics identical. */
     /* R81: i born before ctx init and reused as its zero (for-init i R80 still mismatch vs orig 254; orig mov edi,src / xor esi,esi / cmp edi,esi / mov ebx,ecx / mov [ctx.m_8],esi -- i=0 in esi precedes and supplies the ctx.m_8 store, before the src-null jz). Birthing i here mirrors that birth order and zero reuse. */
     int i = 0;
+    register unsigned char srcOk = (src != 0); /* B20R117: named src-valid boolean born before self/ctx init (orig 254: mov edi,src 0x463c67 / xor esi,esi / cmp edi,esi 0x463c6d BEFORE mov ebx,ecx self 0x463c6f, mov [ctx.m_8],esi and the three ctx short stores, jz fail only at 0x463c8a after those stores; src test always inside the guard expression after ctx init in every dose, explicit src != 0 R102, register const hdr R113, register const self R114, register h R115, unsigned pad R116). Materialising the test as a named value at the orig cmp point anchors the src load and compare ahead of the self/ctx claimants while the branch stays after the ctx stores. Confirm: mov edi,src / xor esi,esi / cmp edi,esi before mov ebx,ecx and ctx stores, jz after them, size toward 254; refute: setne/test materialisation grows size or inert. Semantics identical: same short-circuit, len tests unchanged. */
     /* B20R93: late-born plain self copy (orig 254B: push ebx/ebp/esi/edi, mov edi,src, xor esi,esi, cmp edi,esi, mov ebx,ecx at 0x463c6f, mov [ctx.m_8],esi, ctx word stores, jz fail; ebx=this then succeeds to dst after loop). Prior: entry-born register self R58-R75 hoisted a load between entry pushes, implicit this R76-R92 still mismatch. A plain self temp born here, after i=0 and before ctx stores, mirrors the orig mov ebx,ecx birth point exactly (as late-born d/o aliases R86/R87 did for ebx/ebp successions) without an entry claimant. Confirm: all four pushes first, mov ebx,ecx after xor/cmp and before ctx.m_8 store, size toward 254; refute: inert copy-prop to implicit this or load still hoists between pushes. Semantics identical. */
     register CUnk00463C60 *const self = this; /* B20R114: register const self combo (orig mov ebx,ecx self home, const R94 plain, register+const never together thru R113). Confirm toward254; refute inert/size move. */ /* B20R94: const self, coordinator fill-in worker 429 (orig 254; plain self since birth, register n R89, address-of-subscript R90, compound xor R92 inert, self claimant never const). Write-once const reseeds colouring against src/dst/out/n. Confirm toward 254; refute inert. Semantics identical. */
     ctx.m_8 = i;
@@ -2307,7 +2309,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        return 0 after it mirrors orig block layout
        and short-circuit load order. Semantics
        identical. */
-    if (src != 0 && len >= 8 && len % 8 == 0) { /* B20R102: explicit src != 0 pointer compare, coordinator fill-in for 429 worker (orig 254: xor esi,esi / cmp edi,esi 0x463c6b-6d, src compared against the zero claimant that also births i and ctx.m_8 store; bare truthiness src in every dose, explicit != 0 never tried). Explicit compare node may anchor the esi zero claimant ahead of ebx=self. Confirm: xor esi/cmp edi,esi kept, size toward 254; refute: inert. Semantics identical. */
+    if (srcOk && len >= 8 && len % 8 == 0) { /* B20R102: explicit src != 0 pointer compare, coordinator fill-in for 429 worker (orig 254: xor esi,esi / cmp edi,esi 0x463c6b-6d, src compared against the zero claimant that also births i and ctx.m_8 store; bare truthiness src in every dose, explicit != 0 never tried). Explicit compare node may anchor the esi zero claimant ahead of ebx=self. Confirm: xor esi/cmp edi,esi kept, size toward 254; refute: inert. Semantics identical. */
     /* B20R79: plain for loop (hand-rotated if/do-while
        with i born in the guard, R76-R78, still mismatch
        vs orig 254, load hoisting between entry pushes).

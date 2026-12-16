@@ -694,7 +694,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
        the orig frame layout; both sites below now
        assign instead of declare, still only under
        their count guards, so values are identical. */
-    __int64 timeMs;
+    register __int64 timeMs; /* B20R117: register hint on timeMs (obj ~1593 vs orig 1595; register hints tried i/mtuSize/packet/j/size/bitStream, volatile axes incl isBuffered/plugins, explicit load-add-store series R84-R116 exhausted, timeMs itself only scope-hoisted R74). Orig homes quotient lo in EBP for the V9 push at both plugin sites (0x45e7e2 mov ebp,eax, push ebp 0x45e7fd; priority sibling) with hi stored to the top frame slot [esp+0x38] 0x45e7e4 -- a register-pair claimant, not a plain slot local. Hinting the __int64 claims that lo-register home and reseats allocation around both __alldiv sites, plausibly the -2. Confirm obj 1595 with ebp lo at both sites; refute inert 1593 (hint ignored for 64-bit) or overshoot. Semantics/mangling unchanged. */
     // B19R2: volatile needWrite0 (B19 literal-zero
     // inert 1590/1595). Orig byte slot traffic at
     // every site: mov byte [slot],0/1 stores, mov

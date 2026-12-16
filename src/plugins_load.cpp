@@ -396,106 +396,27 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            unchanged. Confirm: 4 diff bytes +0xcf/
            +0xd5/+0xdc/+0xe2 clear, size stays 360.
            Refute: seats unchanged or size moves. */
-        int iVersion =
-            (int)((pPluginData->dwSupportFlags = pPluginData->Supports()) &
-                  SUPPORTS_VERSION_MASK);
-        /* B20R104: version branch as inverted-guard goto
-           extraction (exact 360; Amx reload seats orig
-           edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx through
-           R103 Amx-flag goto). Orig CFG is cmp eax,0x220 /
-           jle 0x46a695 proceed, version log fallthrough,
-           jmp cleanup -- the proceed path is the branch
-           target, not the fallthrough the current
-           if (iVersion > 0x220) block spells. Goto was
-           tried on the cleanup tail (R43) and Amx flag
-           branch (R103), never on this version branch
-           directly upstream of the Amx pair; mirroring
-           orig jump layout changes CFG/allocator graph
-           for the two reloads, calls/stores/order same.
-           Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2
-           clear, size stays 360; refute: seats unchanged
-           (VC normalises goto back) or layout/size moves. */
-        if (iVersion <= 0x220) {
-            goto version_ok;
-        }
-        logprintf("  Unsupported version - This plugin requires version %x.",
-                  pPluginData->dwSupportFlags &
-                      SUPPORTS_VERSION_MASK);
-        goto cleanup_plugin;
-    version_ok:
-        ;
-        /* B20R44: plain-member flag/else segments (obj 341
-           vs orig 360, R43 goto inert). Orig flag checks
-           are test dword [esi+4],0x10000 / 0x20000 (f7 /0
-           mem,imm) and else stores are imm mov dword
-           [esi+0x18/0x1c/0x14],0 (c7 /0, 7B each) -- the
-           encodings plain member test/NULL assignment
-           emit with no zero register live. The volatile
-           &-load can emit mov reg,[esi+4]/test reg,imm
-           and 4-byte memset can emit xor zero-reg + reg
-           stores, both shorter than orig and reseating
-           regs. Drop both forcing devices here only;
-           version-log volatile reload, hModule temps,
-           pfnSupports and goto cleanup retained. */
-        /* B20R46: complete R45 single-temp reuse for the
-           remaining GPA calls (obj 341 vs orig 360). Orig
-           has one frame slot (pushed-ecx home of
-           pPluginData) and reloads hModule from [esi]
-           into a fresh register per call: mov edx,[esi]
-           (AmxLoad), mov eax,[esi] (AmxUnload), mov
-           ecx,[esi] (ProcessTick), each before push name /
-           push reg / call edi. The three distinct branch
-           temps left by R41/R45 can each claim a home
-           slot / extend live ranges across the flag
-           branches; assigning the one reused hGpaModule
-           temp mirrors orig's single-slot reload shape. */
-        /* B20R82: capture locals declared before the flag
-           test, assigned inside the branch (exact-size
-           360 shape; Amx reload seats orig edx/eax at
-           0x46a69e/0x46a6ab vs obj eax/ecx). In-branch
-           captures (R72/R79/R81) and hModule temps
-           (R73-R78) were inert; pre-branch declaration
-           changes the live-range start in the allocator
-           graph, cf. earlier-born pfnSupports seating
-           its reload edx at 0x46a649. Same calls/stores. */
-        /* B20R83: hModule reference alias for the Amx pair
-           (exact-size 360 shape; Amx reload seats orig
-           edx/eax at 0x46a69e/0x46a6ab vs obj eax/ecx).
-           Capture locals (R72/R79/R81/R82), hModule value
-           temps (R41/R45/R46/R73-R78) and register hints
-           (R78) all fold or stay inert. A reference alias
-           is a distinct named variable born before the
-           flag test whose uses still reload [esi] (orig
-           mov edx,[esi] / mov eax,[esi] before each push
-           name / push reg / call edi, stores from eax),
-           perturbing the allocator graph for exactly the
-           two reloads without a value copy or frame slot.
-           Confirm: 4 diff bytes at +0xcf/+0xd5/+0xdc/+0xe2
-           clear, size stays 360. Refute: seats unchanged. */
-        /* B20R103: Amx flag branch as inverted-guard
-           goto extraction, nested if/else dropped
+        /* B20R117: iVersion local and version goto
+           dropped, plain positive nested version if
            (exact 360; Amx reload seats orig edx/eax
-           0x46a69e/0x46a6ab vs obj eax/ecx through
-           R101 swapped alias declaration order and
-           R100 iVersion local). Orig CFG is literally
-           test dword [esi+4],0x10000 / jz 0x46a6ba
-           (else NULL stores) with the Amx pair falling
-           through and jmp 0x46a6c8 over the else arm.
-           Every dose R72-R101 perturbed claimants
-           inside the nested if/else (captures, hModule
-           temps, plain/volatile reference and pointer
-           aliases, register/const, casts, chain order,
-           declaration order); goto was tried only for
-           the outer cleanup tail (R43) and polarity
-           only on the Load guard (R42), never on this
-           flag branch. Mirroring the orig jump layout
-           in source changes the CFG/allocator graph
-           for exactly the two reloads while calls,
-           stores and order stay identical. Confirm:
-           4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear,
-           size stays 360; refute: seats unchanged
-           (VC normalises goto back to if/else) or
-           layout/size moves. */
+           vs obj eax/ecx thru R116 Load source index;
+           iVersion R100 and goto R104 each inert and
+           never removed together in index-form shape).
+           Orig call eax/mov [esi+4],eax/and eax,0xffff/
+           cmp eax,0x220/jle proceed, log fallthrough,
+           jmp cleanup: masked value dies in eax at cmp,
+           no named local claimant upstream of Amx pair.
+           Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2
+           clear size 360; refute seats unchanged or
+           layout/size moves. Same call/store/order. */
+        if (((pPluginData->dwSupportFlags =
+                  pPluginData->Supports()) &
+             SUPPORTS_VERSION_MASK) > 0x220) {
+            logprintf("  Unsupported version - This plugin requires version %x.",
+                      pPluginData->dwSupportFlags &
+                          SUPPORTS_VERSION_MASK);
+            goto cleanup_plugin;
+        }
         if (!(((DWORD *)pPluginData)[1] & /* B20R115: Amx flag test via index [1] (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R114). Orig test dword [esi+4],0x10000/jz then mov edx,[esi]. Confirm 4 diff bytes clear size 360; refute seats unchanged. */
               SUPPORTS_AMX_NATIVES)) {
             goto amx_null;
