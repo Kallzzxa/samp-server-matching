@@ -1633,41 +1633,6 @@ bool CRakPeer::RunUpdateCycle()
                EH offsets back to orig, re-crediting funclets even
                if parent size moves a few bytes. bits unmodified
                between Receive and fills; semantics identical. */ /* B20R56: plain bitSizePlain snapshot serving the 0x29 and user-packet fills (obj 4782 vs orig 4780, +2; R55 plain isState5 keeping volatile allow moved 4786->4782, continue shedding). Orig fills mov [eax+0xc],esi with bits register-resident and no slot reload at any fill; volatile bitSize (R46) currently reloads at all three fills. One plain snapshot read at loop head plus plain fills at two sites nets one fewer volatile reload (~-2..-3) while the 0x1e fill keeps the volatile read; bitSize unmodified in loop, semantics identical. */ /* B20R57: revert R56 plain snapshot (obj 4782->4805, +23 overshoot); orig fills mov [eax+0xc],esi at 0x4591f4/0x45953b with bits esi-resident, and the extra plain local only added register pressure. Restore volatile bitSize fills at all three sites, back toward 4782. */ /* B20R46: volatile bitSize snapshot (obj 4754 vs orig 4780, -26; R45 plain 0x1e fill overshot down from 4790, R44 volatile else-calc +36, R43 volatile origBytes +16). Volatile was tried on bits/ping/lastPing/i/socket/numberOfBitsUsed/pingShort, never on the bitSize snapshot itself. Orig keeps bits slot-resident (mov [esp+0x4c],esi at both Receive sites 0x458e88/0x4590d0, reload mov esi,[esp+0x4c] at Huffman exit 0x458fd5) with fills mov [eax+0xc],esi; a volatile snapshot must claim a frame slot, store once at loop head and reload at each of the three packet->m_c fills instead of riding a register copy, adding a few bytes per fill toward +26 without moving any declaration seat or EH scope. bitSize==bits, unmodified in loop; semantics identical. */
-            /* B20R118: security arrays hoisted to the packet-loop
-               head, before the Huffman bs, and sha back to a plain
-               local in the 0x10 branch (obj 4767 vs orig 4780,
-               funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950
-               uncredited; combined sha+cipher member wrapper R117
-               inert, every aggregate/base/member claim form
-               R80-R117 inert at 4767). Orig low frame is contiguous
-               decrypted esp+0x70 / keystream esp+0x80 / sha
-               esp+0xa0 (ctor 0x459590, EH state 5, dtor 0x45975d) /
-               cipher esp+0x158 / Huffman bs esp+0x178: cipher does
-               NOT overlap the Huffman seat even though the Huffman
-               scope has closed before the 0x10 branch runs, which
-               is exactly what obj does (sha seated directly under
-               Huffman at ebp-0x870, cipher colored over its bottom
-               0x20) when all four extents are declared inside the
-               0x10 branch, after Huffman. Declaring the three POD
-               arrays here, before the Huffman bs claim, makes
-               their frame claims precede/overlap the Huffman seat
-               in claim order, so cipher must seat below Huffman
-               and the plain sha local (unwind unit sha alone, orig
-               funclet form, no wrapper) below cipher at
-               ebp-0x890. Array declaration seat relative to
-               Huffman was never varied: R82/R83 reordered them
-               inside the 0x10 branch, R88+ folded them into the
-               aggregate. Order decrypted/keystream/cipher is orig
-               bottom-up frame order; volatile cipher kept (R103).
-               CShaBlockL/wrapper types become unused, no codegen;
-               EH state 5 and all accesses unchanged in value.
-               Confirm: 0x4b0ff7 credits, 7 bs funclets retained,
-               obj 4767 toward 4780. Refute: inert 4767 (claim
-               order vs Huffman is not the axis; scalar-area size
-               below the block is next) or bs funclet loss. */
-            char decrypted[16];
-            char keystream[32];
-            volatile char cipher[32];
             if (m_7dc) {
                 // Huffman decompression.
                 CBitStreamL bs(1492);
@@ -1995,9 +1960,9 @@ bool CRakPeer::RunUpdateCycle()
                    packed layout. EH state 5 / sha scope and
                    semantics unchanged. */
                 { /* B20R93: nested scope, see CShaBlockL above */
-                __declspec(align(8)) CShaL sha; /* B20R118: plain sha local, arrays hoisted to packet-loop head, see there */ /* B20R100: align(8) on the block VARIABLE declarator, never tried (R77 bs type, R80/81 sha type, R86 cipher array, R88/91/93 aggregate type, R98 sha member, R99 POD-base prefix all dead; funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited). Orig low frame every boundary 8-aligned: decrypted esp+0x70, keystream esp+0x80 (Wrap lea ecx,[esp+0x80] 0x4596a2), sha esp+0xa0 (ctor lea ecx,[esp+0xa0] call 0x462940 0x459590, EH state 5 at 0x4595a3, dtor lea ecx,[esp+0xa0] 0x45975d), cipher esp+0x158 (lea edi,[esp+0x158] 0x459699), Huffman bs esp+0x178. Type-level align claims evidently seat with the EH-type region like the bs locals; a declarator-level alignspec is a distinct VC7.1 allocation attribute on this one local and may claim the aligned seat at esp+0x70 (sha +0x30 = ebp-0x890) without changing sizeof 0x108, member offsets, EH state 5, or semantics. Confirm: 0x4b0ff7 credits, 7 bs funclets retained. Refute: inert or size/EH shift, killing declarator-align as the axis. */
-                /* B20R118: sha alias removed, plain local above */ /* B20R112: alias follows sha into shaWrap member, see CShaBlockL */ /* B20R108: reference alias to block.sha, all sha calls via alias (base-subobject shapes R105-R107 inert obj 4727 vs orig 4780, funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited; alias axis never tried on this block). Orig lea ecx,[esp+0xa0] at ctor 0x459590/Init/Final/GetDigest, lea ecx,[esp+0xa8] at Update, dtor lea ecx,[esp+0xa0] 0x45975d, cipher esp+0x158, Huffman bs esp+0x178. An address-taken alias claimant live across the whole scope may claim the full block extent below Huffman (base esp+0x70, sha ebp-0x890) where base/member claim forms did not; alias inlines to the same lea ecx forms, offsets/sizeof/EH state 5/semantics unchanged. Confirm 0x4b0ff7 credits, 7 bs funclets retained, obj toward 4780. Refute inert 4727 (alias canonicalised) or pointer slot materialises/cascade. */
-                /* B20R118: cipher alias removed, array at packet-loop head */ /* B20R109: cipher array reference alias beside R108 sha alias, full-scope claimant (sha alias inert obj 4727 vs orig 4780, funclet 0x4b0ff7 lea ecx,[ebp-0x890] uncredited; base splits R105-R107 inert). Orig cipher esp+0x158 lea edi 0x459699, Wrap lea edx,[esp+0x15c] 0x4596aa, sha esp+0xa0, Huffman bs esp+0x178. Confirm 0x4b0ff7 credits, 7 bs funclets kept, obj toward 4780; refute inert 4727/pointer slot. */
+                __declspec(align(8)) CShaBlockL block; /* B20R100: align(8) on the block VARIABLE declarator, never tried (R77 bs type, R80/81 sha type, R86 cipher array, R88/91/93 aggregate type, R98 sha member, R99 POD-base prefix all dead; funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited). Orig low frame every boundary 8-aligned: decrypted esp+0x70, keystream esp+0x80 (Wrap lea ecx,[esp+0x80] 0x4596a2), sha esp+0xa0 (ctor lea ecx,[esp+0xa0] call 0x462940 0x459590, EH state 5 at 0x4595a3, dtor lea ecx,[esp+0xa0] 0x45975d), cipher esp+0x158 (lea edi,[esp+0x158] 0x459699), Huffman bs esp+0x178. Type-level align claims evidently seat with the EH-type region like the bs locals; a declarator-level alignspec is a distinct VC7.1 allocation attribute on this one local and may claim the aligned seat at esp+0x70 (sha +0x30 = ebp-0x890) without changing sizeof 0x108, member offsets, EH state 5, or semantics. Confirm: 0x4b0ff7 credits, 7 bs funclets retained. Refute: inert or size/EH shift, killing declarator-align as the axis. */
+                CShaL &sha = block.shaCipherWrap.sha; /* B20R112: alias follows sha into shaWrap member, see CShaBlockL */ /* B20R108: reference alias to block.sha, all sha calls via alias (base-subobject shapes R105-R107 inert obj 4727 vs orig 4780, funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited; alias axis never tried on this block). Orig lea ecx,[esp+0xa0] at ctor 0x459590/Init/Final/GetDigest, lea ecx,[esp+0xa8] at Update, dtor lea ecx,[esp+0xa0] 0x45975d, cipher esp+0x158, Huffman bs esp+0x178. An address-taken alias claimant live across the whole scope may claim the full block extent below Huffman (base esp+0x70, sha ebp-0x890) where base/member claim forms did not; alias inlines to the same lea ecx forms, offsets/sizeof/EH state 5/semantics unchanged. Confirm 0x4b0ff7 credits, 7 bs funclets retained, obj toward 4780. Refute inert 4727 (alias canonicalised) or pointer slot materialises/cascade. */
+                volatile char (&cipher)[32] = block.shaCipherWrap.cipher; /* B20R109: cipher array reference alias beside R108 sha alias, full-scope claimant (sha alias inert obj 4727 vs orig 4780, funclet 0x4b0ff7 lea ecx,[ebp-0x890] uncredited; base splits R105-R107 inert). Orig cipher esp+0x158 lea edi 0x459699, Wrap lea edx,[esp+0x15c] 0x4596aa, sha esp+0xa0, Huffman bs esp+0x178. Confirm 0x4b0ff7 credits, 7 bs funclets kept, obj toward 4780; refute inert 4727/pointer slot. */
                 sha.Init();
                 sha.Update((unsigned char *)&id.m_0, 4);
                 sha.Update((unsigned char *)&id.m_4, 2);
@@ -2014,11 +1979,11 @@ bool CRakPeer::RunUpdateCycle()
                 }
                 {
                     memcpy((char *)cipher, data + 0x15, 32); /* B20R103: cast volatile away, orig lea edi,[esp+0x158] rep movsd */
-                    m_c3c.Wrap((int)(char *)cipher, (int)keystream);
+                    m_c3c.Wrap((int)(char *)cipher, (int)block.prefixWrap.keystream);
                     int j;
                     for (j = 0; j < 16; j++)
-                        decrypted[j] = keystream[j] ^ data[j + 1];
-                    Method004558C0(remote, (CBig4 *)decrypted, 1);
+                        block.prefixWrap.decrypted[j] = block.prefixWrap.keystream[j] ^ data[j + 1];
+                    Method004558C0(remote, (CBig4 *)block.prefixWrap.decrypted, 1);
                 }
             sha_done:
                 Helper004A1368(data);

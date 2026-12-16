@@ -4141,3 +4141,28 @@ bytes 557273/652768 = 85.37%)**, total **4001/5243
 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 118 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+171 dosed, 2 skipped (split10 0x471c40 allocator slot
+coalescing; logprintf/GetElapsedTime 0x492160 x87 axes
+exhausted). First CI 49730917721 failed compile: stray
+comma-chain remnant in lzma33 entry-helper dose, fixed
+0f625658. CI run 49731185207 success: byte-match summary
+3824/4152 (same as rounds 104-117), funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin 4, zero
+gains, zero losses. Packet_ClientJoin out-as-second-base
+CBsOut46: funclets still uncredited (pair EH structure
+remains the blocker). RunUpdateCycle POD-array hoist
+before Huffman bs REFUTED: obj 4767 -> 4796 vs orig 4780,
+reverted in this record commit. big_48c780 align(8)
+REFUTED: obj 4552 -> 4663 vs orig 4548, reverted.
+amx_Exec inner-switch 4/2/1 inert (obj 5192 vs orig
+5176); ProcessNetworkPacket guard-sunk lengthBits kept.
+matched.txt unchanged: samp-server **3562/3740 (95.24%,
+bytes 557273/652768 = 85.37%)**, total **4001/5243
+(76.31%, bytes 68.19%)**. Remaining: 178 (173 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round;
+100% all-C++ not near, link step not done.

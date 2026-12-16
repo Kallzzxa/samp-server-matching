@@ -649,7 +649,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         unsigned int repMatchPrice;
         unsigned int litPrice;
     };
-    __declspec(align(8)) CPriceTrio117 priceTrio117; /* R118: align(8) on price-trio aggregate (prev: trio struct R117, align(8) repPair R110/bytePair R116 inert alone, obj 4552 vs orig 4548 +4 frame 0x64 vs 0x6c). 12-byte 8-aligned aggregate cannot pack into 4-aligned gaps beside byte claimants, forcing alignment padding toward frame 0x6c and reseating price-family slots, same combination cell as bytePair R115->R116. Confirm frame 0x6c and/or size toward 4548, no and esp,-8 realign; refute inert 4552/0x64. Semantics identical. */
+    CPriceTrio117 priceTrio117;
 #define matchPrice priceTrio117.matchPrice
 #define repMatchPrice priceTrio117.repMatchPrice
 #define litPrice priceTrio117.litPrice
