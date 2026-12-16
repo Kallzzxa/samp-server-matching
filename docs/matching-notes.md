@@ -4590,3 +4590,25 @@ summary 3830/4152, zero gains zero losses, funclets
 total **4007/5243**. Remaining 172 (167 units + 5
 funclets). Plateau, satuan/round; 100% all-C++ not
 near, link step not done.
+
+## Batch 20 round 132 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+101 dosed, skipped smallfuncs44 x10 + logprintf
+0x492160 x87 + Packet_ClientJoin (displacement proven
+equal r127) + big_45f7f0 attractor. Notable: GetOptimum
+repointed to upstream src/lzma/LzmaEnc.c _GetOptimum --
+obj 4712 vs orig 4548, worse than custom 4552, reverted
+in record commit; amx_Exec plain stp/hlw bounds (B20R82
+volatile temps dropped), LZMA chained hash stores
+(lzma33/42), ReliabilityLayer __int64 time arg +
+direct m_30 guard, smallfuncs41 explicit Write temps +
+load-order reorders. First CI 49786865557 compile fail:
+local-class CBit38W2 clone C3640, moved file-scope
+164d8152. CI 49787139734 success: 3830 MATCH, zero
+gains zero losses, funclets 178/183, uncredited still
+0x4b0ff7 + Packet_ClientJoin 4. samp-server
+**3568/3740 (95.40%, bytes 85.57%)**, total
+**4007/5243**. Remaining 172 (167 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.
