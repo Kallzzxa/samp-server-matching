@@ -4978,3 +4978,40 @@ counter alias (exact->693), 0x46d680 tail lookahead
 **4007/5243**. Remaining 172 (167 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 144 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+143 dosed, skipped smallfuncs44 x10 + logprintf x87 +
+big_45f7f0 attractor + Packet_ClientJoin (refuted r141)
++ funclet-hazard parents 0x4802d0/0x4807f0 + 6 units
+lost to worker 429 (GetOptimum/send45/LoadPlugin,
+lzma33 x3) + 3 honest skips (0x484eb0, 0x46d2a0
+re-judge as-is, 0x496c30 SIB wall). Zero unit gains
+zero unit losses, funclets 178/183, CI 49872855305
+success: 3830/4152. Only 17 units changed obj detail;
+rest inert. Improvements kept: 0x47f9d0 169->exact 230
+byte mismatch (stack pragma drop), 0x487a50 368->exact
+370, ProcessNetworkPacket 3007->3005 vs orig 2989
+(field-wise 0x27 copy), 0x46f1c0 235->219 vs 215,
+0x474b40 239->228 vs 221, 0x489fc0 613->615 vs 618,
+0x47f7e0 477->478 vs 481, 0x48f420/0x465ea0 exact-size
+first-diff moved later. Semantic fixes kept:
+0x496450 fail-arm log arg tmp->ip restore (obj inert),
+0x468c80 peel cast drop (130->126 vs 152, byte-compare
+semantics). Record commit reverts size regressions:
+smallfuncs41 whole file (0x482fd0 724->701 vs 744,
+0x484c20 650->646 vs 654, rest inert), natives_r9_w08
+whole file (0x471550 99->97 vs 121), 0x47fac0 stack
+pragma drop (275->353 vs 333, pragma load-bearing;
+0x47f9d0 twin kept), 0x473c80 cell drop (exact->199),
+0x475830 &amx slot idiom (192->188 vs 197), 0x489e00
+enum idv removal (384->386 vs 382). amx_Exec
+OP_LREF_S_PRI operand-first inert 5180 vs 5176,
+RunUpdateCycle confirmedHash fuse inert 4773 vs 4780
+(funclet 0x4b0ff7 still uncredited), StatisticsToString
+alias drop inert 2351 vs 2341. samp-server
+**3568/3740 (95.40%, bytes 85.57%)**, total
+**4007/5243**. Remaining 172 (167 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

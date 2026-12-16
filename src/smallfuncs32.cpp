@@ -2477,7 +2477,7 @@ int Func00473B70(void *amx, int *params)
 // PUSH ECX/EBX/ESI/EDI before MOV EDI,params).
 int Func00473C80(void *amx, int *params) /* R140: wholesale plain macro-form restoration (E7 pattern, matched twin 0x473d50 shape; struct/count/pair/enum/assume soup, obj 196 vs orig 195). Plain cell/len/str locals, params re-reads, cell homed in dead params slot. Confirm 195 PUSH EBX +4 grouped; refute stays 196 or drops <=193. */
 {
-    int *p = params; /* R144: cell local dropped, twin 0x473d50 &params idiom + plain p alias for tail (r141 dose collateral-reverted unjudged in str-first/PAH form; obj 195 exact byte-mismatch). Orig PUSH ECX only (len [EBP-4]), cell in params slot LEA [EBP+0xc], EDI=params grouped pushes, tail via EDI. Confirm 195 grouped PUSH ECX/EBX/ESI/EDI + MOV EDI,params; refute size !=195 or delta unchanged. */
+    int *cell;
     char *str; /* R143: str before len, matched-twin 0x473d50 decl order in exact plain form (str-first only pre-r140 soup; obj 195 exact byte-mismatch). Orig PUSH ECX/EBX/ESI/EDI grouped, str=ESI, len [EBP-4]. Confirm 195 grouped pushes/MOV EDI,params; refute size !=195 or delta unchanged. */
     int len;
     if ((unsigned int)params[0] < 16) {
@@ -2488,15 +2488,15 @@ int Func00473C80(void *amx, int *params) /* R140: wholesale plain macro-form res
         Helper00491FA0(g_sz004BE59C, params[0]);
         return 0;
     }
-    Helper00403100(amx, params[1], (int *)&params);
-    Helper004031D0((int)params, &len);
+    Helper00403100(amx, params[1], (int *)&cell);
+    Helper004031D0((int)cell, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, len + 1);
+        Helper00403350(str, (int)cell, 0, len + 1);
     } else {
         str = 0;
     }
-    return g_004FC438->m_3c->Method00482FD0(str, p[2], p[3],
-                                            p, amx);
+    return g_004FC438->m_3c->Method00482FD0(str, params[2], params[3],
+                                            params, amx);
 }
 
 // 0x00473ff0 (PAWN native: hash two strings, store result)
@@ -2645,13 +2645,13 @@ int Func00475830(void *amx, int *params) /* R140: wholesale plain macro-form res
             (unsigned short)params[1], (unsigned short)params[2]);
         if (obj) {
             int *vec = obj->Method0049D8C0();
-            void *a = amx; /* R144: cell via &amx slot idiom + late plain a copy (cell local + r143 volatile re-read judged 192 vs orig 197; plain form exact 197). Orig EDI=[amx slot] after vec call 0x47589a, PUSH EDI x3, cell in amx arg slot LEA [ESP+0x14], ADD ESP,0x24 single cleanup, PUSH EBX=params first. Confirm 197 PUSH EBX first, EDI load after vec call; refute stays 192 or size !=197. */
-            Helper00403100(a, params[3], (int *)&amx);
-            *(int *)amx = vec[0];
-            Helper00403100(a, params[4], (int *)&amx);
-            *(int *)amx = vec[1];
-            Helper00403100(a, params[5], (int *)&amx);
-            *(int *)amx = vec[2];
+            int *cell;
+            Helper00403100(*(void *volatile *)&amx, params[3], (int *)&cell); /* R143: volatile amx slot re-read at first helper (orig MOV EDI,[amx slot] 0x47589a after vec call, PUSH EDI x3; plain amx entry claimant may rotate EBX=params/ESI=pool). Confirm 197 PUSH EBX first, EDI load after vec call; refute inert or grows from re-loads. */
+            *cell = vec[0];
+            Helper00403100(amx, params[4], (int *)&cell);
+            *cell = vec[1];
+            Helper00403100(amx, params[5], (int *)&cell);
+            *cell = vec[2];
             return 1;
         }
     }
