@@ -2904,7 +2904,7 @@ done41fmt:;
                     goto next41s;
             packcall41s:;
                 {
-                    const int physv151 = *(volatile int *)&phys; /* B20R151: const physv151 ecx claimant before empty-path Pack, phys reload extracted from arg list, mirror nonempty physv141 R141 in this unit (orig 483233 ecx=[ebp+0x14] phys before push 0x7fffffff/push eax/push eax/push esi/push ecx; inline volatile arg R92 evaluates RTL so imm/r/str pushes can precede the phys load or reseat it off ecx; confirm = 8b4d14 ahead of pushes, frame 0x428, size/match moves toward orig 744; refute = unchanged already ecx-first or claimant home slot grows frame/regresses) */ Helper00403250((int *)physv151, str, r, r, 0x7fffffff); // B20R92: volatile phys (see above)
+                    Helper00403250(*(int *volatile *)&phys, /* B20R151 physv151 refuted CI 755->701 vs orig 744, reverted */ str, r, r, 0x7fffffff); // B20R92: volatile phys (see above)
                     count = count + 1; /* B20R87: same count load/inc/store form, shared orig tail 483244/48324a/48324b */
                     ++out;
                 }

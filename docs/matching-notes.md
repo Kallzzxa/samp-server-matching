@@ -5218,3 +5218,32 @@ exact / 3005 vs 2989 / 4552 vs 4548). samp-server
 **4009/5243**. Remaining 170 (165 units + 5
 funclets). Plateau, satuan/round; 100% all-C++ not
 near, link step not done.
+
+## Batch 20 round 151 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+150 dosed, 0 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. Zero unit gains zero unit losses, funclets
+178/183, CI 49907357200 success: 3832/4152. Only 13
+units changed obj detail; rest inert. Improvements
+kept: 0x48a4c0 exact size 379 byte mismatch, 0x47ab50
+408->424 vs orig 426, 0x47f270 896->875 vs 860,
+0x4784b0 284->287 vs 303, 0x468c80 137->141 vs 152,
+0x40e190 202->204 vs 228. Record commit reverts size/
+symbol regressions: RunUpdateCycle aggregate id fill
+x2 4777->4791 vs 4780 (funclet 0x4b0ff7 still
+uncredited), 0x4717e0 exact->193 vs 195, 0x4793f0
+exact->385 vs 383, 0x47ad00 287->291 vs 289, 0x482fd0
+755->701 vs 744, 0x489e00 383->385 vs 382, 0x48f000
+203->219 vs 205, 0x470990 plain params MISSING SYM
+(const params mangling QAH->PAH). amx_Exec OP_FILL alt
+db7 tail / StatisticsToString const drop /
+ProcessNetworkPacket ungrouped first/node / GetOptimum
+const price2 drop all inert (5176 exact / 2341 exact /
+3005 vs 2989 / 4552 vs 4548). samp-server **3570/3740
+(95.45%, bytes 85.68%)**, total **4009/5243**.
+Remaining 170 (165 units + 5 funclets). Plateau,
+satuan/round; 100% all-C++ not near, link step not
+done.
