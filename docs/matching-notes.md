@@ -4166,3 +4166,40 @@ bytes 557273/652768 = 85.37%)**, total **4001/5243
 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 119 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+~140 dosed, skipped logprintf 0x492160 (x87 axes
+exhausted), split10 0x471c40 (allocator slot coalescing),
+smallfuncs44 x10 + natives w39 (axes exhausted).
+First CI 49733092203 failed compile: smallfuncs20 int**
+out-cell, smallfuncs34 unnamed temp vs volatile const
+ref (C2664 x2), fixed 1167ac84. CI 49733416993 success
+but byte-match summary 3821/4152 (-3): pool computation
+case mismatch put 4 already-matched smallfuncs39 units
+(uppercase addresses 0x45DF80/0x45F190/0x45F4C0/0x4639C0)
+in the pool and doses broke 3; all 4 reverted in the
+record commit. Overshoot doses also reverted:
+ProcessNetworkPacket guard-sunk lengthBits site 3 obj
+2991 -> 3007 vs orig 2989, big_45f7f0 rangeHole 2614 ->
+2630 vs 2613, GetOptimum state-pair struct 4552 -> 4663
+vs 4548. Packet_ClientJoin BitStream base subobjects
+inert obj 1649 vs orig 1646, funclets uncredited;
+RunUpdateCycle split prefix wrappers inert obj 4767 vs
+4780, funclet 0x4b0ff7 uncredited; amx_Exec OP_SWAP_ALT
+temp inert 5192 vs 5176. Read-only proposals for next
+round: Packet_ClientJoin separate bsIn/bsOut + reference
+alias early-use claimant (FuncInfo maxState=4 proves
+baseline is 2 separate BitStreams, any wrapper = 1 EH
+object); RunUpdateCycle cipher-only hoist (seating, not
+EH state); callee-names new IDs 0x453a50
+RakPeer::GetBestClockDifferential, 0x451910 RakPeer::RPC,
+0x4056e0 AMX n_fwrite, 0x463c60
+DataBlockEncryptor::Decrypt; variant manifest stale,
+flag x best-form cross-product untested.
+matched.txt unchanged pending re-verify CI:
+samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
+**4001/5243**. Remaining 178 (173 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

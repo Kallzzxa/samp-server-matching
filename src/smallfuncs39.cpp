@@ -2700,7 +2700,7 @@ CStat0045DF80 *CUnk0045DF80::Wrap(unsigned char a)
     m_2e8.m_78 = m_1c.Method0045C5E0();
     m_2e8.m_104 = 0;
     for (unsigned int i = 0; i < m_a8.Method0045B300(); i++)
-        stats->m_104 += (*m_a8.Method0045B2F0(i))->m_8.Method0045B300(); /* R119: accumulation thru stats pointer (orig lea ECX,[ESI+0x2e8] spilled, loop add [ESI+0x3ec],EAX; stats never dereferenced thru now. Confirm add-mem size toward 323; refute reload/iter) */
+        m_2e8.m_104 += (*m_a8.Method0045B2F0(i))->m_8.Method0045B300(); /* R119 reverted: 0x45df80 already matched, dose broke it obj 316 vs 323 */
     m_2e8.m_108 = m_c.Size();
     m_2e8.m_110 = m_470;
     if (!a)
@@ -3212,7 +3212,8 @@ void CUnk0045F190::Wrap(__int64 time)
 {
     for (unsigned int i = 0; i < m_a8.Size();) {
         if (time > (*m_a8.At(i))->m_0 + 10000000 &&
-            ((unsigned int)((*(*m_a8.At(i))->m_8.At(0))->m_c - 6) <= 1)) { /* R119: unsigned range test reliability 6/7, or-chain dropped (orig cmp m_c,6/cmp 7 two At reloads; range one load sub/cmp. Confirm single load size toward 329; refute cmp pair) */
+            ((*(*m_a8.At(i))->m_8.At(0))->m_c == 6 ||
+             (*(*m_a8.At(i))->m_8.At(0))->m_c == 7)) { /* R119 reverted: 0x45f190 already matched, range test broke it obj 302 vs 329 */
             for (unsigned int j = 0; j < (*m_a8.At(i))->m_8.Size(); j++) {
                 Helper004A1368_45F190((*(*m_a8.At(i))->m_8.At(j))->m_34);
                 m_728.Method0044EB60(*(*m_a8.At(i))->m_8.At(j));
@@ -3364,13 +3365,13 @@ void CUnk0045F4C0::Wrap()
         }
     }
     m_58.Method0044EA40(0x200);
-    { CQueue0045F4C0 *q = m_68; int k = 4; do { /* R119: pointer-walk queue loop countdown, indexed k dropped (orig lea ESI,[EBP+0x68]/mov EBX,4, add ESI,0x10/dec EBX/jnz. Confirm ESI walk size toward 804; refute inert) */
-        for (unsigned int i = 0; i < q->Size(); i++) {
-            Helper004A1368_45F4C0(q->At(i)->m_34);
-            m_728.Method0044EB60(q->At(i));
+    for (int k = 0; k < 4; k++) { /* R119 reverted: 0x45f4c0 already matched, pointer-walk broke it obj 793 vs 804 */
+        for (unsigned int i = 0; i < m_68[k].Size(); i++) {
+            Helper004A1368_45F4C0(m_68[k].At(i)->m_34);
+            m_728.Method0044EB60(m_68[k].At(i));
         }
-        q->Method0044EA40(0x20); ++q;
-    } while (--k); }
+        m_68[k].Method0044EA40(0x20);
+    }
     for (unsigned int i = 0; i < m_70c.m_4; i++) {
         Helper004A1368_45F4C0(m_70c.m_0[i]);
     }
@@ -3464,7 +3465,7 @@ void CUnk004639C0::Wrap(unsigned char *a, unsigned char *b)
     unsigned int *pa = (unsigned int *)b;
     unsigned int *pb = (unsigned int *)a;
     unsigned int sum = m_26c;
-    for (int i = 32; i > 0; i--) { /* R119: countdown counter, count-up dropped (orig jmp+pad aligned head 0x4639e0, counter slot dec/jnz unroll 4x; encrypt twin matched count-up, decrypt sum load shifts entry. Confirm jmp/pad size 389; refute inert/unroll change) */
+    for (int i = 0; i < 32; i++) { /* R119 reverted: 0x4639c0 already matched */
         *pa -= (((*pb << 4) ^ (*pb >> 5)) + *pb) ^
                (sum + m_25c[(sum >> 11) & 3]);
         sum -= m_270;
