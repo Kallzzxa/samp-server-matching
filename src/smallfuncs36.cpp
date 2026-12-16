@@ -1618,7 +1618,7 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    unchanged. Confirm: obj back to 452; refute: still
    456, meaning the +4 came from elsewhere in the TU. */
 #pragma optimize("x", off)
-#pragma optimize("a", off) /* R132 a-off; was B20R94 */
+#pragma optimize("a", on) /* R148: a-off layer dropped, assume-no-aliasing restored (exact 452, edi/esi homing loads rotated ahead of mov ebx,ecx at +0xd vs orig 0x4a9759 ebx/edi/esi/[ebp-0x20]=ebx/and [ebp-0x48],0; a-off inert when added B18R14/R132 and kept through typed-claimant sequence savedCatch/frameInfo/saved7c/saved80 R143-R147, all inert. Authentic CRT frame.cpp built plain /Os with aliasing assumption on; a-off is the last artificial scheduler layer beside x-off/i-off. Confirm 452 mov ebx,ecx first; refute same +0xd rotation or size/slot change. EH/mangling/semantics unchanged) */
 #pragma optimize("i", off) /* B20R124: inline-expansion off scoped to Func004A974D, 452B exact */
 /* B20R51: drop __declspec(noinline) (R50 y-off inert, same
    +0xd rotation: obj mov edi,[ebp+0xc] / mov esi,[ebp+8]

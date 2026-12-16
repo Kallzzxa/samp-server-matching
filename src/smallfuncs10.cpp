@@ -725,6 +725,7 @@ struct CUnk00465EA0 {
     void Wrap(int id);
 };
 
+#pragma optimize("x", on) /* R148: Pentium-Pro scheduling x scoped to Wrap only, restored x-off below (exact 93 post-R144 anonymous first load/R147 assume drop, byte mismatch remains; no optimize pragma ever scoped in this unit/TU, every claimant/register/volatile/goto/assume axis inert R20-R147). Orig interleaved seats: push ebx/push ebp/push edi/mov edi,ecx/mov ebp,[edi+0x30d50]/xor ebx/test ebp/jl, push esi inside guard, cmp bx,si head, ecx=m_pp[i] overwritten ecx=m_pp2[i], cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi/call, inc ebx/movzx eax,bx/cmp eax,ebp/jle tail -- remaining delta is pure scheduling/seat selection, the axis x varies. Confirm: stays 93, first-diff later or match, orig seat order; refute: size off 93 or inert, then drop pragma. Semantics/mangling unchanged. */
 void CUnk00465EA0::Wrap(int id)
 {
     // B19R6: orig-order nested-&& shape, not the R5
@@ -1097,6 +1098,7 @@ void CUnk00465EA0::Wrap(int id)
 
 
 }
+#pragma optimize("x", off) /* R148: restore, following units unaffected */
 
 // 0x0049cd20
 struct CUnk0049CD20 {

@@ -366,7 +366,7 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
         }
     };
     /* R144: dead EAddrW49 enum dropped (addr plain int since R141, enum unreferenced; orig ecx=[edi+8] addr 0x479f34/edx=amx/lea eax=&dest push eax/ecx/edx, 95B exact, obj rotated edx/eax/ecx; plain whole-function re-apply refuted r143). Confirm: rotation flips ecx/edx/eax, size 95; refute: same rotation (dead type inert, axis closed). */ /* B20R127: dead outer register addr/len claimants removed (inner-scope const since R122/R126, outer decls dead but never removed; orig loads [edi+8]/[edi+0xc] direct, size 95=95, GetAddr arg rotation edx/eax/ecx vs orig ecx/edx/eax). Confirm: rotation ecx/edx/eax size 95; refute: inert, then axes-exhausted. */
-    enum ELenW49 { ELenW49_ };
+    /* R148: dead ELenW49 enum dropped (len plain int since R145, enum unreferenced; orig plain mov eax,[edi+0xc] len 0x479f47, GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, size 95=95 obj rotated edx/eax/ecx; cf dead EAddrW49 drop R144). Confirm: rotation flips ecx/edx/eax, size 95; refute: same rotation (dead type inert). */
     /* B20R119: destPtr intermediate dropped (orig
        single dest reload mov ecx,[esp+0x14] for
        SetString, GetAddr ecx=addr/edx=amx/lea
@@ -614,9 +614,9 @@ int Func00479F70(register void * const amx, register int * const params) /* B20R
        seats eax, addr ecx, amx edx as orig. Confirm: 4 rotated
        bytes flip to ecx/edx/eax, size 98; refute: same rotation.
        Semantics identical. */
-    const int &crc139 = *(params + 1); /* R139: CRC bound as const reference claimant before elem birth (twin 0x479f10 R138 form, never here; orig mov eax,[edi+4] push eax call 0x496f20, mov esi,eax, GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, add esi,0x112, size 98=98, obj rotated edx/eax/ecx; CRC always a bare argument expression here). Reference seeded ahead of esi elem reseeds addr/amx/&dest colouring aiming ecx/edx/eax. Confirm: rotation flips ecx/edx/eax, size 98; refute: same rotation. Same value/order/semantics. */
+    /* R148: crc139 const-reference claimant dropped (added R139, twin 0x479f10 dropped R147; orig bare mov eax,[edi+4]/push eax 0x479f85-88, no reference claimant before elem esi birth, GetAddr ecx=[edi+8] addr/edx=amx/lea eax=&dest, add esi,0x112, size 98=98 obj rotated edx/eax/ecx). Confirm: rotation flips ecx/edx/eax, size 98; refute: same rotation. Same cell/value/order. */
     register CElemW49 *elem; /* B20R105: register elem claimant (orig mov esi,eax elem / test esi,esi / add esi,0x112 name, GetAddr ecx=[edi+8] addr / edx=amx / lea eax=&dest, size 98; obj rotated edx/eax/ecx, elem plain/const in every dose here, register elem only on twin 0x479f10 R22-era skeleton). Register hint on the esi-resident elem reseeds colouring priority vs addr/amx/&dest aiming ecx/edx/eax. Confirm rotation flips size 98; refute same rotation. Semantics/mangling unchanged. */ /* B20R103: assignment-in-condition elem (orig 0x479f90 test esi,esi / je 0x479fcc fail-end, GetAddr ecx=[edi+8] addr / edx=amx / lea eax=&dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx through R21-R100, R101 sequential polarity with const function-scope elem init, R102 ptr-arith cells -- elem always born by declaration-init or condition-declaration R72, never predeclared + assigned inside the branch test). Assignment claimant born in the test itself reseeds esi/addr/amx/&dest colouring aiming ecx/edx/eax; const elem R89 dropped as assignment requires it. Confirm: rotation flips, size 98; refute: same rotation. Semantics identical, mangling unchanged. */ if (!(elem = /* B20R101: branch polarity + elem temp scope (orig 0x479f90 test esi,esi / 0x479f92 je 0x479fcc fail epilogue at end, success return 1 inline 0x479fc4, g-fail inline early, GetAddr ecx=[edi+8]/edx=amx/lea eax=&dest push eax/ecx/edx size 98; obj rotated edx/eax/ecx, elem always condition-scoped nested-positive on current skeleton R50-R100). Sequential pool-fail return: elem function-scoped, if(!elem) return 0, body in bare scope, return 1 fallthrough -- block layout + elem liveness scope reseeds colouring aiming addr ecx, amx edx, &dest eax. Confirm rotation flips size 98; refute same rotation or size change from fail-block merge. Semantics identical. */ /* B20R89: const elem in condition (plain elem in every dose; const params R86/operator holder R87/helper-return dest R88 kept, obj rotated edx/eax/ecx vs orig ecx=[edi+8] addr/edx=amx/lea eax=&dest, size 98). Write-once esi claimant reseeds colouring vs addr/amx/dest aiming ecx/edx/eax, twin 479f10 same axis this round. Confirm flip size 98; refute same rotation. Coordinator dose, worker 429. */
-            g_004FC444->Method00496F20(crc139))) /* B20R104: goto extraction to trailing fail label (twin 0x479f10 R103 form; orig je 0x479fcc fail-end after return 1, GetAddr ecx=addr/edx=amx/lea eax=&dest, size 98; obj rotated edx/eax/ecx). Confirm rotation flips size 98; refute same rotation. */ goto failW49b; /* B20R103 assignment-in-condition close; sequential fail return kept */ /* B20R102: pointer-arithmetic deref operand form for all params cells in this unit (orig mov eax,[edi+4] crc / mov ecx,[edi+8] addr / mov eax,[edi+0xc] len, GetAddr ecx addr/edx amx/lea eax=&dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx, params cells subscript-form in every dose R21-R101 incl enum addr R100 and sequential polarity R101). *(params+n) is a distinct address-computation claimant from params[n] subscript (disp folded off edi either way), reseeding colouring aiming addr ecx, amx edx, &dest lea eax. Confirm rotation flips size 98; refute same rotation (operand form inert). Same cells/order/semantics, mangling unchanged. */
+            g_004FC444->Method00496F20(*(params + 1)))) /* B20R104: goto extraction to trailing fail label (twin 0x479f10 R103 form; orig je 0x479fcc fail-end after return 1, GetAddr ecx=addr/edx=amx/lea eax=&dest, size 98; obj rotated edx/eax/ecx). Confirm rotation flips size 98; refute same rotation. */ goto failW49b; /* B20R103 assignment-in-condition close; sequential fail return kept */ /* B20R102: pointer-arithmetic deref operand form for all params cells in this unit (orig mov eax,[edi+4] crc / mov ecx,[edi+8] addr / mov eax,[edi+0xc] len, GetAddr ecx addr/edx amx/lea eax=&dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx, params cells subscript-form in every dose R21-R101 incl enum addr R100 and sequential polarity R101). *(params+n) is a distinct address-computation claimant from params[n] subscript (disp folded off edi either way), reseeding colouring aiming addr ecx, amx edx, &dest lea eax. Confirm rotation flips size 98; refute same rotation (operand form inert). Same cells/order/semantics, mangling unchanged. */
     /* B20R117: whole-body forceinline member
        extraction, this=elem (orig mov esi,eax elem /
        test esi,esi / je fail-end, GetAddr ecx=
@@ -932,10 +932,6 @@ int Func0047A120(register void * const amx, register int * const params) /* B20R
        member load cannot coalesce with the g load, seating g
        in eax (a1) and pool in ecx as orig. Confirm: obj 263,
        a1 at +0xe; refute: still 264 / 8b 0d. Semantics same. */
-    struct CNetVehW49 {
-        char _pad[0xc];
-        CVehiclePoolW49 *const volatile m_c;
-    };
     /* B20R85: veh assignment inside the if condition
        (asm mov eax,ds:g a1 / mov ecx,[eax+0xc] pool /
        mov ax,[esi+4] / cmp ax,2000 jae / movzx edx,ax /
@@ -949,33 +945,6 @@ int Func0047A120(register void * const amx, register int * const params) /* B20R
        eax tested in place. Confirm: obj 263 a1 at +0xe;
        refute: still 264/8b0d. Semantics identical. */
     /* B20R87: const pool local (asm 0x47a12e mov eax,ds:g a1/0x47a13a mov ecx,[eax+0xc] pool, ax id, cmp ax,2000, slot [ecx+edx*4+0x3f54]; obj 264=8b0d mov ecx,ds:g coalesced through direct/pool/reference/getter/register/volatile/template/chain R74-R86, pool never const). Write-once const pool distinct claimant seating g eax pool ecx. Confirm 263 a1 +0xe; refute 264. No signature change. */
-    struct CNetGetW49 {
-        static __forceinline CNetVehW49 *Get()
-        {
-            /* B20R100: reinterpret_cast in helper-return
-               g claimant (orig 0x47a12e mov eax,ds:g a1
-               moffs / 0x47a13a mov ecx,[eax+0xc] pool
-               before sub esp, mov ax,[esi+4] id, cmp
-               ax,0x7d0 jae, movzx edx,ax, slot
-               eax=[ecx+edx*4+0x3f54], size 263; obj 264
-               = 8b0d mov ecx,ds:g, g coalesced into pool
-               ecx through R74-R99 incl. helper-return g
-               with C-style cast since R88, volatile m_c,
-               register+const pool/id/veh, fastcall
-               template getter, const amx -- cast-kind
-               axis never tried at this g load, only on
-               twins 0x479f10 R96 / 0x479f70 R97).
-               Reinterpret-cast conversion is a distinct
-               claimant class from C cast for the returned
-               g value, reseeding entry colouring aiming
-               g eax (a1) and pool ecx as orig. Confirm:
-               obj 263, a1 at +0xe; refute: still 264 /
-               8b0d (cast kind inert here). Same pointer
-               value/order, frame/EH and bs scope
-               untouched, mangling unchanged. */
-            return reinterpret_cast<CNetVehW49 *>(g_004FC438);
-        }
-    };
     /* B20R120: plain pool member chain, matched
        sibling 0x4718b0 shape (orig a1 mov eax,ds:g
        / mov ecx,[eax+0xc] pool before sub esp,
@@ -1006,6 +975,7 @@ int Func0047A120(register void * const amx, register int * const params) /* B20R
        obj 263, a1 at +0xe; refute: still 264/
        8b0d or pm materialisation growth.
        Same value/order, const pool kept. */
+    /* R148: dead CNetVehW49/CNetGetW49 local structs dropped (pool direct g_004FC438->m_c since R145, structs unreferenced since; orig plain a1 mov eax,ds:g 0x47a12e / mov ecx,[eax+0xc] pool, size 263 exact byte mismatch). Confirm: bytes flip to orig, size stays 263, a1 at +0xe; refute: same mismatch (dead types inert). */
     __assume(g_004FC438 != 0); /* R134: assume on g before pool load (orig 0x47a12e a1 mov eax,ds:g / 0x47a13a mov ecx,[eax+0xc] pool before sub esp, g derefed with no null test, size 263; obj 264 = 8b0d mov ecx,ds:g, g coalesced into pool ecx through entry claimant axes R74-R133, __assume never dosed in this unit -- only twins 479f10 R132/R133, 479f70 R133). Sequenced node directly on the g claimant before the pool deref renumbers entry colouring aiming g eax (a1 moffs) and pool ecx as orig. Confirm: obj 263, a1 at +0xe; refute: still 264/8b0d. Semantics/mangling unchanged (orig crashes on null g regardless). */
     /* R145: named g copy dropped, pool direct from global (obj 263 exact byte mismatch; orig g dying eax temp mov eax,ds:0x4fc438 0x47a12e/mov ecx,[eax+0xc] pool, g reloaded fresh Send 0x47a1cf, never named copy claimant). Confirm bytes flip orig a1 at +0xe size 263; refute same/size moves. */ /* R141: plain pointer g copy, reference dropped (orig a1 mov eax,ds:g, mov ecx,[eax+0xc] pool, g reload for Send, exact 263 byte mismatch after R140 plain tail; reference g137 R137 kept thru R140). Confirm a1 g-load at entry, pool ecx, size 263; refute 8b0d coalesced or size moves. */ /* R137: g accessed through a reference binding to the global pointer variable for both its loads (orig a1 mov eax,ds:g 0x47a12e / mov ecx,[eax+0xc] pool before sub esp, then g reloaded mov ecx,ds:g 0x47a1cf for Send, never kept in a callee-saved seat, size 263; obj 264 = 8b0d mov ecx,ds:g, g coalesced into pool ecx through entry claimant axes R74-R136 incl pool reference R77 and id reference R119, but g itself always a direct global-value claimant, never a reference-to-global). Binding makes each g use a load through the global address as orig shows, with g as its own claimant distinct from the pool destination, aiming g eax (a1 moffs) and pool ecx. Confirm: obj 263, a1 at +0xe, Send reload kept; refute: still 264/8b0d, or reference address kept callee-saved with growth. Same values/order/semantics, mangling unchanged. */
     // R138: pool via plain member access through the R137 reference-to-global, pointer-to-member pmC dropped (orig a1 mov eax,ds:g 0x47a12e / mov ecx,[eax+0xc] pool before sub esp, g reloaded mov ecx,ds:g 0x47a1cf for Send, size 263; obj 264 = 8b0d g coalesced into pool ecx; plain g->m_c last on direct-global skeleton R120, pmC since R121 kept through g-reference R137, plain-through-reference never tried). Removing the pmC claimant makes pool a plain displacement load off the g claimant as orig, aiming g eax (a1) and pool ecx. Confirm obj 263 a1 at +0xe; refute still 264/8b0d.

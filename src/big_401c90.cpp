@@ -1560,9 +1560,22 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_SREF_ALT:
             *(cell *)(data + *(cell *)(data + *cip++)) = alt;
             break;
-        case OP_SREF_S_PRI:
-            *(cell *)(data + *(cell *)(data + frm + *cip++)) = pri;
+        case OP_SREF_S_PRI: {
+            /* R148: operand-first block-local addr148
+               (obj 5176 = orig 5176 byte mismatch;
+               _S operand-first series LOAD_S/STOR_S/
+               LREF_S R137-R147 inert, SREF_S family
+               never dosed, still frm + *cip++).
+               Orig 0x402018 mov eax,[ebp] operand
+               first, mov edx,[esp+0x24] frm, add
+               ebp,4, add eax,edx, mov eax,[eax+esi],
+               mov [esi+eax],ebx pri. Confirm exact
+               size kept, operand load before frm;
+               refute inert. Semantics identical. */
+            cell addr148 = *cip++ + frm;
+            *(cell *)(data + *(cell *)(data + addr148)) = pri;
             break;
+        }
         case OP_SREF_S_ALT:
             *(cell *)(data + *(cell *)(data + frm + *cip++)) = alt;
             break;

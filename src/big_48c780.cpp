@@ -1731,8 +1731,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             // orig evaluates the IsMatch price before the
             // literal call and keeps the partial sum in a slot
             // (0x48cfad-0x48cfc6), adding the call result after
-            unsigned int price2 = GetPrice(p, *isMatchProb) + price; /* B20R102: commute literal price2 add, the one price-add site R96-R100 commutes missed (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; struct repPair R101, guard shapes, shadow newLen, volatile matchByte all land 4552 class). Orig 0x48cf34-0x48cf46: price slot loaded ECX [esp+0x2c], GetPrice result in EAX (mov eax,[ebp+eax*4+0x30d34] 0x48cf3b), ADD EAX,ECX 0x48cf42, partial sum stored [esp+0x34] -- GetPrice is LEFT addend/destination, price the right, opposite of source order here, same pattern as R96/R97 sites. GetPrice pure inline lookup, price volatile read unchanged, semantics/no new local. Confirm size drops toward 4548 or frame grows toward 0x6c; refute inert 4552 add canonicalised. */
-            price2 +=
+            litPrice = GetPrice(p, *isMatchProb) + price; /* R148: price2 claimant dropped, literal price computed directly into litPrice (obj 4552 vs orig 4548 +4, frame 0x64 vs 0x6c; litPrice hoist/volatile/read-half and price-trio/repPair/byte-pair claimant drops R142/R143/R145 all land 4552, but the block-local price2 copy into litPrice was never removed). Orig has ONE slot for this value: partial sum [esp+0x34] 0x48cfaf, add call result, store [esp+0x34] 0x48cfbb, cmp vs optimum Price, later add [esp+0x34] at 0x48d16a -- no second claimant/copy. Confirm size toward 4548/frame 0x6c; refute inert 4552. Semantics identical, same reads/call order. */ /* B20R102: commute literal price2 add, the one price-add site R96-R100 commutes missed (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; struct repPair R101, guard shapes, shadow newLen, volatile matchByte all land 4552 class). Orig 0x48cf34-0x48cf46: price slot loaded ECX [esp+0x2c], GetPrice result in EAX (mov eax,[ebp+eax*4+0x30d34] 0x48cf3b), ADD EAX,ECX 0x48cf42, partial sum stored [esp+0x34] -- GetPrice is LEFT addend/destination, price the right, opposite of source order here, same pattern as R96/R97 sites. GetPrice pure inline lookup, price volatile read unchanged, semantics/no new local. Confirm size drops toward 4548 or frame grows toward 0x6c; refute inert 4552 add canonicalised. */
+            litPrice +=
                 (state >= 7
                      ? GetMatchedLiteralPrice(
                            matchByte, curByte, litProbs,
@@ -1741,7 +1741,6 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                                        (unsigned int *)EP(p, 0x30d34)));
             // B19R7: plain store; the read below is
             // volatile (see decl).
-            litPrice = price2;
             /* B20R30: literal optimum[cur+1] cluster via
                the already-bound optCur base (optCur[1]),
                twin of the reconstruction segment where
@@ -1749,8 +1748,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                recomputes the stride-0x30 address per
                mention. No new claimant local (R29 fresh
                opt cache cost +16). */
-            if (price2 < optCur[1].Price) {
-                optCur[1].Price = price2;
+            if (litPrice < optCur[1].Price) {
+                optCur[1].Price = litPrice;
                 optCur[1].PosPrev = cur;
                 optCur[1].BackPrev = 0xffffffff;
                 optCur[1].Prev1IsChar = 0;

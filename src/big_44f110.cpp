@@ -390,8 +390,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
 {
     if (s == 0) {
         Helper0049F710(buffer, "stats is a NULL pointer in statsToString\n");
-    } else switch (verbosityLevel) { /* R85W01: switch dispatch (see why); case blocks braced as before */
-    case 1: {
+    } else if (verbosityLevel == 1) { /* R148: sequential if/else dispatch restored, switch dropped (obj 2351 vs orig 2341, sole cluster +0x380 queue load 0x44f490 before spill 0x44f496/fmul 0x44f49a, obj spill first; orig dispatch is cmp eax,1/jnz 0x44f13e, cmp eax,2/jnz 0x44f379, cmp eax,4 0x44f8e0, no jump table. Switch R85 inert at exact 2341 but kept through const-cast walk +10 and cumulative cast/alias/field-const/7ULL drops R142-R147 all inert at 2351; it is the sole remaining non-orig dispatch artifact. Confirm size toward 2341 or first diff past +0x380; refute inert 2351 identical cluster. Semantics identical: 1/2/4 branches, other values no-op) */
         // Medium: instantaneous rates since the previous call.
         // The statics are the globals at 0x004ed5c8 (lastTime),
         // 0x004ed5d0 (lastBytesSent) and 0x004ed5d8
@@ -454,9 +453,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             s->bitsPerSecondOverLastSecond * 0.001,
             bytesSentPerSecond * 0.001,
             bytesReceivedPerSecond * 0.001);
-        break;
-    }
-    case 2: {
+    } else if (verbosityLevel == 2) { /* R148: see dispatch note */
         // High. Elapsed time is float arithmetic in the original
         // (unsigned diff, * 0.001f); the KBits/sec values are
         // double. Header byte counts are total minus data.
@@ -1923,9 +1920,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                should stay 2341. */
             kbitsPerSecondReceived);
         } /* R84W01 close nested scope */
-        break;
-    }
-    case 4: {
+    } else if (verbosityLevel == 4) { /* R148: see dispatch note */
         // Low: same counters as medium, without the rates.
         Helper0049F710(
             buffer, "Messages in Send buffer: %u\n"
@@ -1959,9 +1954,5 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                             7) >> 3),
             s->acksReceivedGood,
             s->duplicateAcksReceived);
-        break;
-    }
-    default:
-        break;
-    }
+    } /* R148: default no-op, see dispatch note */
 }

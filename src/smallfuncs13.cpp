@@ -1819,7 +1819,7 @@ int CUnk00496C30::Wrap(register char *volatile dst, int, register char *src) /* 
     // rotation tail-duplicates dst[j] = 0 / return
     // j as the empty epilogue before esi is pushed.
     i = 0; j = i; /* B20R116: j zeroed first, i copies j (i=0/j=i in every form, chained j=i=0 B19R3 inert; obj 93 exact, only SIB swapped vs orig at 0x496c6d/76/85). Orig j=eax is SIB base in all three stores with dst esi/ecx as index; birthing j as primary zero claimant ahead of i may seat it as addressing base. Confirm 93 B, SIB 0x30/0x30/0x08; refute 93 B SIB inert or any size/home move. Same values/order of loop. */
-    i = j; // B20R36: plain j = i copy, see above
+    /* R148: redundant i=j copy dropped (exact 93, only SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx] at 0x496c6d/76/85; enum-c R137 + integer-first stores R136 + __assume drop R147 all inert, the i=j claimant copy from B20R36 was never removed in this context). Orig zeroes i=edx, edi=len, single mov eax,edx for j at 0x496c50, jz len==0 -- one copy, j=eax SIB base in all three stores. Dropping the second copy reseeds i/j claimant numbering at the store addressing nodes. Confirm 93B SIB 0x30/0x30/0x08; refute inert 93B SIB or size/home move. Semantics identical: i already 0. */
     // B19R7: empty test as i == len (R6 unsigned
     // counters inert, obj 90 vs orig 93; !len let
     // the compiler xor edx,edx + re-test len, -3

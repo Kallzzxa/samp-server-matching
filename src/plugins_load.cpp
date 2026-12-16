@@ -908,8 +908,25 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL; /* B20R54: imm mov [esi+0x14],0 as orig */
     tick_done:
         ;
-        if (!pPluginData->Load(m_pPluginData)) /* R137: Load arg via self137, see decl. */ /* B20R109: Load-fail goto shared cleanup, duplicated FreeLibrary/delete/return dropped (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R108 split guard/R107 inverted/R106 tick goto). Orig test al/jnz 0x46a6eb-ed, failure jmp 0x46a720 shared tail bypassing conform log. Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged/layout moves. */
-            goto cleanup_plugin;
+        /* R148: Load-fail arm duplicates only the
+           FreeLibrary call, sharing delete/return tail
+           (obj 349 vs orig 360; R109 shared-cleanup goto
+           and pre-R109 fully duplicated cleanup both
+           tried, this intermediate never). Orig has two
+           hModule push sites feeding one FreeLibrary
+           call: Load-fail mov edx,[esi]/push edx/jmp
+           0x46a6ef-0x46a720 bypassing conform/version
+           mov ecx,[esi]/push ecx 0x46a71d. A source-level
+           second FreeLibrary site with shared delete tail
+           may tail-merge into exactly that two-push/
+           one-call shape (+~8B toward 360). Confirm size
+           grows toward 360 with edx push at Load-fail;
+           refute inert 349 (merged to single push) or
+           duplicated call grows past 360. Same calls/order. */
+        if (!pPluginData->Load(m_pPluginData)) { /* R137: Load arg via self137, see decl. */ /* B20R109: Load-fail goto shared cleanup, duplicated FreeLibrary/delete/return dropped (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R108 split guard/R107 inverted/R106 tick goto). Orig test al/jnz 0x46a6eb-ed, failure jmp 0x46a720 shared tail bypassing conform log. Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged/layout moves. */
+            FreeLibrary(pPluginData->hModule);
+            goto delete_plugin;
+        }
         m_Plugins.push_back(pPluginData); /* R140: homed-local push_back, cast-temp dropped. Orig: push ecx entry / mov [esp+0xc],esi home store BEFORE LoadLibrary (0x46a609) / lea eax,[esp+0xc] push_back arg (0x46a6f4) -- pPluginData is a plain local with a pushed-ecx home slot, passed by const-ref. Source has carried a cast (rvalue temp copy) since R47 and a register hint since R134; neither was ever combined with the R126/R128 helper + R137 self137 shape, and the register hint denies the home slot orig shows. Notes r139 CI: obj 340->349 vs orig 360, contradicting the exact-360/4-diff-byte premise in R72-R139 comments; missing home traffic (push ecx + mov home + pop ecx x3 exits) is ~8-11B. Confirm: obj 349->~360 with home store before LoadLibrary and lea [esp+0xc] at push_back, or (if exact-360 premise was right) 4 Amx seat bytes +0xcf/+0xd5/+0xdc/+0xe2 clear at size 360. Refute: size/seats unchanged (home already materialised via temp), or growth past 360. Same call/order/value. */
         return TRUE;
     }
@@ -918,6 +935,7 @@ conform_plugin:
     logprintf("  Plugin does not conform to architecture.");
 cleanup_plugin:
     FreeLibrary(pPluginData->hModule);
+delete_plugin:
     delete pPluginData;
     return FALSE;
 }

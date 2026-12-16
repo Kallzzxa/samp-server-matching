@@ -724,24 +724,36 @@ int Func00476F10(void *amx, int *params) /* R142: plain re-apply r141 exact-176 
                     b = p.m_10; /* B20R127: b,c,d forward assignment under split-a R118 (reverse order since R108 when all four followed sub load; split-a + forward b,c,d = orig store order a,b,c,d never tried; obj 177 vs orig 176 g edx vs ecx). Confirm: 176 mov ecx,[g], params edx, stores a-d, je after stores; refute: inert 177 g edx or stores sink. */
                     c = p.m_14;
                     d = p.m_18;
-                    if (sub == 0) { /* B20R110: explicit sub==0 compare (!sub in every dose; guard polarity flips R101-R103 and split td guard R107 kept !sub form, a-d decl/assign order R106/R108, optimize-g R109; orig mov ecx,[ecx+0x2d4b]/test ecx,ecx 476f5e-64, a-d stores [esp+0x10..0x4] 476f66-7b, je fail delayed 476f7f, ecx chain g/pool/player/sub with params edx, obj 177 vs orig 176 g edx). Explicit equality node may reseat test/je scheduling across the a-d stores and entry colouring so g loads ecx. Confirm 176, mov ecx,[g] prefix, params edx, test ecx with je past stores; refute inert 177 g edx). */
-                        goto fail;
+                    /* R148: matched-sibling tail shape
+                       (obj 177 vs orig 176; td local +
+                       split goto guards since R107,
+                       nested id/e R146 + assume drop
+                       R147 inert). Orig mov dx,[edx+8]/
+                       cmp dx,0x100/movzx eax,dx/cmp
+                       [ecx+eax*4],0 then push edx
+                       0x476f81-a9: td is never a widened
+                       local, the raw params[2] cell
+                       truncates into dx and pushes as
+                       edx, exactly matched Show
+                       0x477050's nested if(sub){if(
+                       (ushort)params[2]<256 && slot){
+                       Method(params[2])}} form. Raw-arg
+                       + fused nested guard on the plain
+                       skeleton untried. Confirm 176,
+                       mov ecx,[g], push edx td; refute
+                       inert 177 or size moves. Same
+                       checks/values/order. */
+                    if (sub) {
+                        if ((unsigned short)params[2] < 256 &&
+                            sub->m_pp[(unsigned short)params[2]]) {
+                            sub->Method0046FD60(params[2],
+                                                *(int *)&a,
+                                                *(int *)&b,
+                                                *(int *)&c,
+                                                *(int *)&d);
+                            return 1;
+                        }
                     }
-                    unsigned short td = /* R142: td born word, orig mov dx/push edx */ /* R139: int td claimant (obj 177 vs orig 176, g=edx vs orig mov ecx,[g] 0x476f10; td unsigned short in every dose). Orig mov dx,[edx+8]/cmp dx,0x100/movzx eax,dx/push edx 0x476f81-a9 -- td born word then widened for the m_pp index and call push, an int local is that widened claimant from birth. Confirm 176 g=ecx chain; refute inert 177 or cmp widening grows. Same value/order, callee still takes ushort. */
-                        p.m_8;
-                    /* B20R107: split td guard, not fused || (obj 177 vs orig 176, g edx vs orig mov ecx,[g] 0x476f10; fused td guard kept thru R106 reverse a-d decl). Orig cmp dx,0x100/jae 0x476f85-8a then cmp [ecx+eax*4],0/je 0x476f8f-93, sub ecx chain, params edx. Separate tests reseat td/sub claimants aiming g ecx. Confirm: 176, mov ecx,[g] prefix, params edx. Refute: inert 177 g edx or size moves. Same checks/order. */
-                    if (256 <= td) { /* B20R111: constant-first td guard (obj 177 vs 176 g edx vs orig mov ecx,[g]; td>=256 every dose; orig cmp dx,0x100/jae 0x476f81). Confirm 176 mov ecx,[g] params edx; refute inert 177. */
-                        goto fail;
-                    }
-                    if (sub->m_pp[td] == 0) { /* B20R112: explicit slot compare (obj 177 vs orig 176, g edx vs orig mov ecx,[g] 0x476f10; negation form kept in every dose, explicit equality only sub==0 R110, constant-first only td bound R111). Orig cmp dword [ecx+eax*4],0 at 0x476f8f/je fail, sub ecx chain, params edx -- literal zero compare, no bool node. Confirm: 176, mov ecx,[g] prefix, params edx, cmp mem,0 kept. Refute: inert 177 g edx or size moves. Same check/order/semantics. */
-                        goto fail;
-                    }
-                    sub->Method0046FD60(td,
-                                        *(int *)&a,
-                                        *(int *)&b,
-                                        *(int *)&c,
-                                        *(int *)&d);
-                    return 1;
                 }
                 /* B20R75: clone/forwarder removal in the
                    R59+R74 layout (no top copies,
