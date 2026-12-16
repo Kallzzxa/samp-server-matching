@@ -1207,7 +1207,7 @@ void CUnk00468540::Process()
     // flag stores and member stores at +0x4d;
     // dropping the zero B20R10 lost that store,
     // member store shifted into its place).
-    m_7213 = 0, m_7217 = 0, m_721b = 0, m_721f = 0; /* R149 fix: comma-sequenced member zero stores orig order (chained form C2440 char*/int, CI 49897418300) (orig 863 obj ~866 frame 0x1158; orig four ESI stores m_7213..m_721f 0x468590-a2; separate thru plain src40b R148. Confirm four ESI stores orig order toward 863; refute inert/order flips) */
+    m_7213 = 0, m_7217 = 0, m_721b = 0, m_721f = 0; /* R149 fix: comma-sequenced member zero stores orig order (chained form C2440 pointer-int, CI 49897418300) (orig 863 obj ~866 frame 0x1158; orig four ESI stores m_7213..m_721f 0x468590-a2; separate thru plain src40b R148. Confirm four ESI stores orig order toward 863; refute inert/order flips) */
     iReceived = Method004683B0(szRecvBuffer, 0x1000);
     /* B20R117: recv loop as plain while, pre-test plus
        do-while dropped. Asm: orig initial recv, test
