@@ -2981,7 +2981,7 @@ int Func0049E480(unsigned int ip,
            clamp, size toward 1957; refute: inert or
            gamemode local spills to a slot. Same
            value/order, not mangled. */
-        register char *gamemode =
+        register char *const gamemode = /* B20R124: const gamemode, register kept (orig 0x49e5cf mov ebp,eax / mov [esp+0x20],eax frame store / lea ecx,[ebp+1] strlen scan through ebp, ebp reused as gameLen; register gamemode R105, const hostname R123, gamemode constness never varied). Write-once const claimant may reseat ebp birth/scan toward orig. Confirm: size toward orig with ebp scan shape; refute: inert or gamemode spills to a slot. Same value/order, not mangled. */
             g_004FC43C_46->GetString46("gamemodetext");
         frame.gamemode = gamemode;
         /* B20R110: assignment-in-condition gameLen clamp (orig sub ebp,ecx strlen result in ebp 0x49e5e0, cmp ebp,0x1e/jbe/mov ebp,0x1e 0x49e5e2-e7, no slot store; separate assign + ternary clamp since R85, assignment-in-condition dosed hostLen R108/langLen R109/pool R104/players R107, never gameLen). One ebp node feeding cmp and clamp store, mirroring host/lang shape but register-resident. Confirm cmp ebp,0x1e + jbe + mov ebp,0x1e, size toward 1957; refute inert/gameLen spills. Same value/order. */ if ((unsigned int)(gameLen = (int)strlen(gamemode)) > 30)

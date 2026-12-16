@@ -1134,7 +1134,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                the V9 call) at both plugin sites; the
                unguarded signed timeMs local was dropped
                in B19R8 in a different allocation. */
-            j = 0;
+            /* B20R124: j = 0 moved into the guard condition below */
             /* B20R41: count test-form guard (asm:
                mov ebx,[esp+0x5c] plugins / mov eax,
                [ebx+4] count / xor edi,edi / test eax,
@@ -1164,7 +1164,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                replaced j < count with the plain test,
                R46/R53 varied the priority guard only).
                Same branch target and semantics. */
-            if (plugins->m_4) { /* B20R59: plain count guard restored -- B20R57 >0 spelling shrank obj 1593->1591 vs orig 1595 (orig 0x45e7c4 mov eax,[ebx+4]/xor edi,edi/test eax,eax/jbe is the plain unsigned truthiness test; >0 changed scheduling -2), revert to the 1593 form */
+            if ((j = 0) < plugins->m_4) { /* B20R124: j zeroed as assignment-in-guard (obj ~1593 vs orig 1595; orig 0x45e7c4 mov eax,[ebx+4] count / xor edi,edi / test eax,eax / jbe skip -- j zero materialises between count load and test, 2B xor = deficit; plain test R41/R59, >0 R57 shrank, plain j<count with pre-zeroed j R33-R36 old allocation, assignment-in-condition never tried in Send). Confirm: obj 1595 with xor edi,edi between count load and test/jbe; refute: inert 1593 (zero folded/shared) or cmp-form guard. */ /* B20R59: plain count guard restored -- B20R57 >0 spelling shrank obj 1593->1591 vs orig 1595 (orig 0x45e7c4 mov eax,[ebx+4]/xor edi,edi/test eax,eax/jbe is the plain unsigned truthiness test; >0 changed scheduling -2), revert to the 1593 form */
                 /* B20R34: signed __int64 -- orig call
                    0x4a0d10 is __alldiv, not __aulldiv
                    (0x4a5380); R28's unsigned cast

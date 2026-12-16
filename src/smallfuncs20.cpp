@@ -1980,7 +1980,7 @@ char *Func004056E0(register const int amx, CUnk004056E0 *bParam) /* B20R108: reg
        edi=bOld, lea/reloads still [ebp+0xc]; refute:
        same swap inert, cellOut gets its own frame slot,
        or any size change. */
-    int cellOut;
+    int &cellOut = *(int *)&bParam; /* B20R124: cellOut as reference alias of bParam's own slot (143B bOld=esi/result=edi b-load-first thru R123 comma arg3; separate cellOut local since R119). Orig lea eax,[ebp+0xc] out-slot, mov ecx,[ebp+0xc] / mov eax,[ebp+0xc] reloads, edi=bOld preserved, xor esi,esi result. Confirm: 143B mov edx,[ebp+8] first, esi=result/edi=bOld, lea/reloads [ebp+0xc]; refute: same swap inert or size change. */
     /* B20R103: enum-typed register result claimant
        (orig mov edx,[ebp+8] amx first, push esi/push edi,
        mov edi,[ebp+0xc] bOld, mov ecx,[edi+8], lea

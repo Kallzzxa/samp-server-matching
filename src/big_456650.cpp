@@ -1053,7 +1053,8 @@ void __stdcall ProcessNetworkPacket(
                 // alias form.
                 /* B20R18: single-site systemAddress.m_0 at the cookie-reply SendTo (obj 2986 vs orig 2989, -3). All-four-sites field form (B19R9, +41) and single-site port-parameter doses (CSE-inert) differ: this len-3 site is not part of the shared len-2 SendTo tail, and orig pushes the disp8 systemAddress field here, so one field load (push [esp+0x10], 4B) in place of the ba register push (1B) should net exactly +3 without unmerging any tail. EH scopes untouched, funclets stay credited. */
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 3,
-                                  systemAddress.m_0, port);
+                                  systemAddress.m_0,
+                                  systemAddress.m_4); /* B20R124: single-site systemAddress.m_4 at the cookie-reply SendTo (obj 2991 vs orig 2989, +2; R122 prologue store swap and R123 grouped first/node overshot 3007, reverted, not repeated). Orig pushes both args from the disp8 systemAddress slot here: 0x456c08 mov ecx,[esp+0x14] (port) / 0x456c12 mov edx,[esp+0x10] (addr), push ecx/push edx, then the shared SendTo tail. Source already reads m_0 fieldwise (B20R18, kept) but still passes the ushort port parameter, inviting a disp32 movzx reload (7B) over orig's disp8 dword slot load (4B) -- the 2B excess plus pad. All-four-sites field form was +41 (B19R9, tail unmerge); this len-3 site alone, m_4 only, is untried. Confirm obj 2989 or byte gain at 0x456c08-0x456c2a; refute inert 2991 (port already CSE'd to the slot) or grows (revert). Same value (m_4 = port, never rewritten), semantics/EH/mangling unchanged, funclets 4b0ea6/4b18db/4b1d10 untouched. */
                 return;
             }
         }

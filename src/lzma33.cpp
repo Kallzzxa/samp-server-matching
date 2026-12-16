@@ -313,7 +313,7 @@ static __forceinline unsigned int __fastcall Scan0048ADC0( /* B20R123: __fastcal
 // in orig write order reseat the backward claimant graph so the
 // matchPos load takes edx ahead of son ecx, dropping the +2 entry
 // rotation. Confirm 227 edx-first; refute 229 son-first.
-static __forceinline unsigned int *Write0048ADC0(
+static __forceinline unsigned int *__fastcall Write0048ADC0( /* B20R124: __fastcall write helper, distances=ecx len2=edx (obj 229 vs orig 227 entry son-first +2; plain write boundary R120, fastcall entry R122/scan R123 inert, fastcall on write never tried). Orig edi=distances slot reload, [edi]=len2, dec ecx delta at 0x48ae66-0x48ae79, edx=matchPos first at entry 0x48adc1. Distances/len2 as ecx/edx claimants reseat backward allocator priority so matchPos loads edx before son ecx, dropping +2. Confirm 227 edx-first; refute 229 inert. */
     unsigned int *distances, unsigned int len2, unsigned int delta)
 {
     *distances++ = len2;
@@ -757,7 +757,8 @@ static __forceinline int __fastcall Store0048B7A0(
 {
     int oldPos = hash[0x400 + hv3];
     *(hash + 0x400 + hv3) = pos;
-    *(hash + (hv & 0x3ff)) = pos;
+    hv &= 0x3ff; /* B20R124: in-place mask of hv parameter inside Store helper (obj 165 vs orig 163, +2 mov ecx,edx copy; forward R123, fastcall store R122, bitfield hv3 R121 inert, mask folded into store index in every dose). Orig and eax,0x3ff in place 0x48b7e8, ecx=hash, edx=hashValue, ebx=oldPos, no copy. Mutating the hv parameter claimant reseats backward priority so hash takes freed ecx and the copy drops -2. Confirm 163 no copy; refute 165 inert. */
+    *(hash + hv) = pos;
     return oldPos;
 }
 
@@ -1141,6 +1142,24 @@ static __forceinline int __fastcall Store0048B850(
     *(hash + hash3 + 0x400) = pos;
     *(hash + hash2) = pos; /* B20R121 hash2 pre-masked by bitfield width */
     return oldPos;
+}
+/* B20R124: forceinline forwarding boundary for the 0x48b030 call,
+   args in orig push order cut/cycSize/cycPos/son/data/pos/oldPos/
+   avail (obj 212 vs orig 213, -1 short and-form; in-place hash3
+   mask R123, fastcall store R122, bitfield hash2 R121 inert,
+   call-push boundary never here, only B7A0 twin R123). Orig
+   interleaves loads/pushes 0x48b8ce-0x48b8ea with edi=hash2 copy,
+   edx=hash3 copy, long and edi,0x3ff/and edx,0xffff; push-order
+   claimant birth reseeds backward priority so neither copy
+   coalesces into eax short and-form +1. Confirm 213 both long
+   ands; refute 212 inert. */
+static __forceinline void Forward0048B850(
+    unsigned int cutValue, unsigned int cyclicSize,
+    unsigned int cyclicPos, unsigned int *son, unsigned char *data,
+    unsigned int pos, int oldPos, unsigned int avail)
+{
+    Helper0048B850_0048B030(avail, (unsigned int)oldPos, pos, data, son,
+                            cyclicPos, cyclicSize, cutValue);
 }
 __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
 {
@@ -1544,8 +1563,8 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // stores, then ecx=m_4 reloaded and pushed;
             // pos local passed B18R5-R10 obj 208 vs
             // orig 213).
-            Helper0048B850_0048B030((unsigned int)availSlot, oldPos, p->m_4, p->m_0,
-                                    p->m_28, p->m_14, p->m_18, p->m_30);
+            Forward0048B850(p->m_30, p->m_18, p->m_14, p->m_28, p->m_0,
+                            p->m_4, oldPos, (unsigned int)availSlot);
             }
             {
                 // B18R2: all four loads first, incs, cmp,
@@ -1656,6 +1675,21 @@ static __forceinline unsigned int __fastcall Store0048B930(
     *(hash + 0x400 + hash3) = pos;
     *(hash + hash2) = pos;
     return oldPos;
+}
+/* B20R124: forceinline son-store helper boundary (obj 165 vs orig
+   171, -6 both hash copies coalesced; in-place hash3 mask R123,
+   fastcall store R122, bitfield copies R121 inert, son-store
+   boundary never tried). Orig mov edi,eax hash2 copy 0x48b96f,
+   mov edx,eax hash3 copy 0x48b977, long and edx,0xffff/and
+   edi,0x3ff, then edx=m_14/eax=m_28/[eax+edx*4]=ebp son store.
+   By-value son/cyclicPos/oldPos claimants born at the son-store
+   call add store-block pressure reseeding backward priority so
+   both copies materialise in edi/edx with long and-forms +6.
+   Confirm 171 both copy movs; refute 165 inert. */
+static __forceinline void __fastcall Son0048B930(
+    unsigned int *son, unsigned int cyclicPos, unsigned int oldPos)
+{
+    son[cyclicPos] = oldPos;
 }
 __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
 {
@@ -2065,7 +2099,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                [eax+edx*4]=ebp with no extra live ranges; removing
                both claimants reshuffles pressure at the hash2/hash3
                copy points toward mov edi,eax / mov edx,eax. */
-            *(p->m_28 + p->m_14) = oldPos; /* B20R102:
+            Son0048B930(p->m_28, p->m_14, (unsigned int)oldPos); /* B20R102:
                pointer-dereference form for son store (field
                subscript in every prior dose; son/cyclicPos
                temps R21 and direct form R33 both subscript,

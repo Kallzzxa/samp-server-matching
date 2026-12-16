@@ -1618,7 +1618,8 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    unchanged. Confirm: obj back to 452; refute: still
    456, meaning the +4 came from elsewhere in the TU. */
 #pragma optimize("x", off)
-#pragma optimize("a", on) /* B20R94: assume-no-aliasing scoped to Func004A974D (orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and dword [ebp-0x48],0, 452B; obj rotates edi/esi homing loads ahead of ebx claim at +0xd through const params R90-R93). a-off (B18R14, = default) was inert, a-on never compiled for this function: with no-aliasing the result=est copy-init and its [ebp-0x20] store carry no aliasing obligation against the pCatch/pExcept param slots, so mov ebx,ecx should schedule first, mirroring orig claimant order ebx/edi/esi/flag. Existing optimize("a",on) restore after the function keeps TU state; EH/slots/mangling unchanged. Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation or any size/slot change. */
+#pragma optimize("a", on) /* B20R94: assume-no-aliasing scoped to Func004A974D
+#pragma optimize("i", off) /* B20R124: inline-expansion off scoped to Func004A974D (orig 0x4a9759 mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx / and dword [ebp-0x48],0, 452B exact; obj rotates edi/esi homing loads ahead of ebx claim at +0xd through typed est/pCatch R121/R122 and optimize a/w/t/g/y/x). "i" never scoped here; disabling inline-expansion marking changes the inliner/scheduler claimant model for the entry block without touching EH/slots/mangling. Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation or any size change (e.g. _exception_info call shape). */ (orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and dword [ebp-0x48],0, 452B; obj rotates edi/esi homing loads ahead of ebx claim at +0xd through const params R90-R93). a-off (B18R14, = default) was inert, a-on never compiled for this function: with no-aliasing the result=est copy-init and its [ebp-0x20] store carry no aliasing obligation against the pCatch/pExcept param slots, so mov ebx,ecx should schedule first, mirroring orig claimant order ebx/edi/esi/flag. Existing optimize("a",on) restore after the function keeps TU state; EH/slots/mangling unchanged. Confirm: 452B mov ebx,ecx first; refute: same +0xd rotation or any size/slot change. */
 /* B20R51: drop __declspec(noinline) (R50 y-off inert, same
    +0xd rotation: obj mov edi,[ebp+0xc] / mov esi,[ebp+8]
    ahead of orig mov ebx,ecx / mov edi,[ebp+0xc] /
@@ -2219,6 +2220,7 @@ static __declspec(noinline) void *Func004A974D( /* R85: noinline restored in pla
     }
     return result;
 }
+#pragma optimize("i", on) /* B20R124: restore inherited i-on */
 #pragma optimize("y", on) /* B20R50: restore inherited y-on */
 #pragma optimize("x", off) /* B20R75: restore x-off */
 #pragma optimize("a", on)

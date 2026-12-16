@@ -1048,6 +1048,7 @@ struct CUnk0045D840 {
     void Wrap();
 };
 
+#pragma optimize("x", on) /* B20R124: PPro scheduling scoped to Wrap (orig push ebx/ebp/esi/mov esi,ecx 0x45d85b/push edi/stack home/add esi,0x10; no pragma ever in this TU through register-const root R123) */
 void CUnk0045D840::Wrap()
 {
     // B19R9: upstream BPlusTree::FreePages shape
@@ -1476,6 +1477,7 @@ void CUnk0045D840::Wrap()
         *(int volatile *)e = 0; /* B20R120: volatile-qualified dword zero store (orig 251: call Release 0x45d907, mov dword ptr [esi],0 0x45d90c, jmp loop top -- full-width immediate store through esi=e after the call, never a cached/register zero; e pointee became volatile R119 but this cast still dropped the qualifier, as in every prior dose). Keeping volatile on the store mirrors the memory-resident [esi] dword write and may reseat esi=e succession against head/cap across Release. Confirm mov dword [esi],0 after call kept, size toward 251; refute inert or store reseats/size moves. Semantics identical. */
     }
 }
+#pragma optimize("x", off) /* B20R124: restore, following units unaffected */
 
 // ---- 0x0045e2e0 (read count + ranges from bitstream) ----
 struct CBit0045E2E0 {
@@ -2205,6 +2207,7 @@ struct CUnk00463C60 {
 // ebx/ebp/esi/edi as orig mov edi,[esp+0x20] / xor
 // esi,esi.  Top-level volatile is unmangled, row
 // unchanged.
+#pragma optimize("x", on) /* B20R124: PPro scheduling scoped to Wrap (orig push ebx/ebp/esi/edi first, mov edi,src/xor esi,esi/cmp edi,esi/mov ebx,ecx 0x463c67-6f; load hoists between pushes in obj, no pragma ever in this TU) */
 unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
                                  unsigned char *dst,
                                  int *out)
@@ -2406,6 +2409,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     fail: /* B20R105: shared fail label, see h check above */
     return 0;
 }
+#pragma optimize("x", off) /* B20R124: restore, following units unaffected */
 // ---- 0x004645d0 (pool slot allocation) ----
 struct CVec004645D0 {
     int m_0;

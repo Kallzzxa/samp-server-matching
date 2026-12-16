@@ -1311,9 +1311,36 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
            Semantics identical: index unwritten. Risk: obj
            already reloads the slot here (inert, 5172) or
            the extra mention re-seats index/cip (cascade). */
-        cip = (cell *)(ucell)*(cell *)(
+        cell *func; /* B20R124: stock func entry-pointer claimant
+           (obj 5192 vs orig 5176, +16; register opcode R123,
+           split offs R122, opcode decl stock-last R121, enum
+           opcode R120 all inert, amx/data seat swap persists:
+           orig push edi/amx=EDI 0x401c94, data=ESI claimed
+           0x401cd4, obj amx=ESI/data=EDI). func is the one
+           stock amx.c local never modeled in this file (hdr,
+           code/data, pri/alt/stk/frm/hea, reset pair, cip,
+           codesize, op, offs/val all present in some form);
+           stock computes func=GETENTRY(hdr,publics,index)
+           then cip=code+func->address, and orig materializes
+           that entry pointer in the cip seat before derefing
+           it: 0x401d91 mov eax,[esp+0x38] hdr reload /
+           0x401d95 imul ebp,edx / 0x401d98 add ebp,[eax+0x20]
+           publics / 0x401d9b mov ebp,[eax+ebp]. The fused
+           single-expression deref here never gives that
+           pointer a claimant/live range in the entry cluster
+           where the seat swap lives. Splitting it mirrors
+           stock/orig and is a fresh allocator input that may
+           rotate amx/data to orig EDI/ESI, size-neutral.
+           Confirm: entry push edi, amx=EDI, data=ESI, size
+           toward 5176; refute: swap persists inert at 5192,
+           or func takes a frame slot/callee-saved seat and
+           cascades, then revert. Semantics identical: same
+           address computed, same cell loaded. C89 declaration
+           at block start under /TC. */
+        func = (cell *)(
             amx->base + (*(AMX_HEADER *volatile *)&hdr)->publics +
             *(volatile int *)&index * hdr->defsize);
+        cip = (cell *)(ucell)*func;
     } else {
         return AMX_ERR_INDEX;
     }

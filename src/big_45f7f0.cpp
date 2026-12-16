@@ -1636,7 +1636,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                operands mirrors orig load/cmp order;
                != is symmetric, semantics identical. */
             if (m_254[orderedChannel] != packet->m_12) {
-                m_3b8++;
+                ++m_3b8; /* R124W06: prefix ++m_3b8 ordered out-of-order counter (obj 2614 vs orig 2613 +1 before +0x33e; orig INC [esi+0x3b8] 0x46002e, old value unused; prefix walk R105/R109/R110/R112/R114/R116 all held 2614, no 2630 cascade). Confirm 2614->2613; refute still 2614 canonicalised. */
                 heap = GetOrderingHeap(packet->m_10);
                 if (heap && heap->m_0 > messageHoleLimit) {
                     Func00491FA0(

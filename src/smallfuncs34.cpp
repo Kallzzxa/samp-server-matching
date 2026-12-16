@@ -741,8 +741,17 @@ static void Func0048C020(unsigned int *prices)
                                 (unsigned int)((symbol >> 7) & 1) };
         unsigned int &idx = v70[0];
         int &term = (int &)v70[1]; /* B20R123: array element and alias birth order swapped idx-first, term-first in array aggregate R122 and every pair form before (orig ebx term chain 0x48c080 before edi idx chain 0x48c088, xor edi,ebx 0x48c09c, mov ebx,[edx+edi*4]; obj 64 exact reversed idx=ebx/term=edi). Obj seats first-born term in edi and second-born idx in ebx, backwards vs orig; birthing idx first in aggregate and alias order may reseat idx=edi/term=ebx with orig xor direction. Same values/order of computation below, mangling/anchor unchanged. Confirm 64 xor edi,ebx + mov ebx,[edx+edi*4]; refute reversed pair persists or size moves. */ /* R118: ctor-init pair, member-init sequenced term-then-idx (orig mov ebx,ecx/shr ebx,7/and ebx,1 term chain 0x48c080 before mov edi,ecx/shr edi,8/movzx edi idx chain 0x48c088, xor edi,ebx; obj 64 exact reversed idx=ebx/term=edi through aggregate-init pair R115 whose initializer evaluation order is unspecified, ctor form never tried here). Sequenced member-init mirrors orig chain birth order, may reseat term=ebx/idx=edi. Confirm 64 xor edi,ebx + mov ebx,[edx+edi*4]; refute reversed persists. Same math/order, mangling/anchor unchanged. */ /* B20R113: pair idx widened to unsigned int (struct-pair R103/member-order R104/xor-split R105/register aggregate R106/mixed-sign R108/ushort idx R109/term-first B20R110, cast xor B20R112, obj 64 exact reversed idx=ebx/term=edi; orig ebx=term chain 0x48c080-96, edi=idx movzx/shr chain 0x48c088-99, xor edi,ebx 0x48c09c, mov ebx,[edx+edi*4] 0x48c09e). Full-width idx member changes aggregate claimant shape beside int term, may reseat term=ebx/idx=edi; values identical (ushort load, >>4, xor term<=0x7f, prices index). Confirm xor edi,ebx then mov ebx,[edx+edi*4], obj 64; refute identical reversed bytes or aggregate spills/grows. */ /* B20R110: term-first member order with ushort idx (orig ebx=term born 0x48c080 before edi=idx 0x48c088, xor edi,ebx 0x48c09c, mov ebx,[edx+edi*4]; obj 64 exact reversed xor/index pair through ushort-idx-first R109/mixed-sign R108; member reversal R104 was both-int, never with ushort idx). Term-first adjacency mirrors orig chain birth order, may reseat term=ebx/idx=edi. Confirm 64 xor edi,ebx + mov ebx,[edx+edi*4]; refute reversed pair persists or size moves. Same math/order, mangling unchanged. */ /* R109: ushort idx member mirroring movzx load width */ /* R108: mixed-sign pair, orig shr edi,4 logical idx / sar ebx,4 signed term; pair both-int since R103, obj 64 reversed xor/index pair. Confirm xor edi,ebx; refute reversed persists. */ /* R104: pair member-order reversal, orig xor edi,ebx / mov ebx,[edx+edi*4] */
-        term = (int)((symbol >> 7) & 1);
-        idx = symbol >> 8;
+        /* R124: both redundant reassignments dropped, idx/term born
+           once in the array aggregate init above (orig ebx term chain
+           0x48c080 before edi idx chain 0x48c088, xor edi,ebx
+           0x48c09c, mov ebx,[edx+edi*4]; obj 64 exact reversed
+           idx=ebx/term=edi through array idx-first R123/aggregate
+           R122/base-pair R119/ctor R118; single reassign drops
+           R116/R117 were struct-pair era, both-drop in array form
+           never tried). Single-birth claimants in aggregate order
+           may reseat term=ebx/idx=edi. Confirm 64 xor edi,ebx +
+           mov ebx,[edx+edi*4]; refute reversed pair persists or
+           size moves. Same values/order, mangling/anchor unchanged. */
         /* R116: term reassignment dropped, term born in aggregate init above (orig ebx term 0x48c080 before edi idx, xor edi,ebx 0x48c09c; redundant second claimant birth in pair era, obj 64 reversed). Confirm 64 xor edi,ebx; refute reversed persists. Same value. */ /* B20R99: signed term local (orig neg ebx/sar ebx,4 signed chain, xor edi,ebx, mov ebx,[edx+edi*4]; obj 64 exact, pair reversed through register+const prices R97/hint-swap R96). Signed term only tried pre-64 layout; signed claimant may reseat term=ebx/idx=edi. Same math/order, mangling unchanged. Confirm 64 xor edi,ebx; refute reversed pair or size moves. */ /* B20R96: ALTERNATIVE paired hint swap, term claimed + idx plain below (orig term=ebx born first 0x48c080-0x48c096, idx=edi 0x48c088-0x48c09c xor edi,ebx, 0x48c09e mov ebx,[edx+edi*4]; obj 64 exact with idx=ebx/term=edi reversed ModRM pair through split term R91/register idx R92/shift forms R94-R95, hint pair never swapped). Register idx gives idx first-claimant priority into ebx; claiming first-born term and dropping idx hint mirrors orig seat order at same claimant count/size. No frame/EH. Confirm xor edi,ebx + mov ebx,[edx+edi*4] at 64; refute reversed pair persists or size moves. */
         /* B20R88: xor fused into idx initializer,
            term-reuse kept (orig edi=prob chain
@@ -1088,10 +1097,20 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        R119/array R117, reference claimant never tried).
        Confirm 261 mov edx before pushes; refute 263. */
     unsigned short *&pr = probs;
-    unsigned int ab[2];
+    volatile unsigned int ab[2]; /* R124: volatile a/b frame slots
+       (orig sub esp,8/mov edx,[esp+0xc] probs before pushes, a
+       [esp+0x10] stored once/reloaded after each loop-1 call/
+       overwritten by base2, b [esp+0x14] reloaded each loop-3
+       iteration; obj 263 vs orig 261 pushes-first through array
+       frame R117/pr-ref R121/p1 widen R123, ab plain in every
+       form). Observable frame accesses mirror orig slot traffic
+       and may schedule sub esp,8 + edx load ahead of pushes,
+       -2 to 261. Confirm 261 mov edx before pushes; refute 263
+       pushes-first or growth. Same values/order, local volatile
+       not mangled, caller Func0048C430 unchanged. */
     /* R120: b reference declared before a, slots fixed by index (orig sub esp,8/mov edx,[esp+0xc] probs before pushes, a [esp+0x10] below b [esp+0x14]; obj 263 vs orig 261 pushes-first through entry alias R119/array frame R117). Reference claimant order was a-then-b in every form; b-first may reschedule the entry probs load ahead of the pushes, -2 to 261. Confirm 261 mov edx before pushes; refute 263. Same slots/values/mangling. */
-    unsigned int &b = ab[1];
-    unsigned int &a = ab[0]; /* B20R106: a/b struct-pair aggregate reference aliases a below b (orig sub esp,8 mov edx,[esp+0xc] probs before pushes a [esp+0x10] below b [esp+0x14]; obj 263 vs orig 261 pushes-first through grouped b,a R101/goto-exit R105; aggregate adjacency never tried here). Confirm 261 mov edx before pushes a below b; refute 263 pushes-first slot swap frame growth. Uses unchanged via aliases. */ /* B20R101: grouped b/a declarators in one declaration (orig 0x48c320 sub esp,8 / 0x48c323 mov edx,[esp+0xc] probs load before push ebx,ebp,esi, a slot [esp+0x10] below b slot [esp+0x14]; obj 263 vs orig 261 pushes-first through register+const p0 R100/p1 R99/const p1x-p0x R97/const prices R96/b-before-a R95; a/b always separate declarator statements, b never register-hinted). One grouped frame-local declaration statement changes claimant birth grouping at entry and may schedule the edx probs load ahead of the callee-save pushes, -2 to 261. Slot order b-then-a and values unchanged, mangling/matched caller Func0048C430 unchanged. Confirm 261 mov edx before pushes; refute 263 pushes-first or slot swap/growth. */ /* B20R95: b declared before a (orig b slot above a slot, mov edx,[probs] before pushes; obj 263 vs orig 261 pushes-first through p0-first R93/const t R92/register p0 R91/i R90/a R89, a/b decl order never swapped) */ /* R108: a/b aggregate+refs declared before p0 (orig sub esp,8 frame, mov edx,probs before pushes; obj 263 pushes-first, pair after p0 since R106, p0-first only scalar era). Confirm 261 mov edx before pushes; refute 263. */
+    volatile unsigned int &b = ab[1];
+    volatile unsigned int &a = ab[0]; /* B20R106: a/b struct-pair aggregate reference aliases a below b (orig sub esp,8 mov edx,[esp+0xc] probs before pushes a [esp+0x10] below b [esp+0x14]; obj 263 vs orig 261 pushes-first through grouped b,a R101/goto-exit R105; aggregate adjacency never tried here). Confirm 261 mov edx before pushes a below b; refute 263 pushes-first slot swap frame growth. Uses unchanged via aliases. */ /* B20R101: grouped b/a declarators in one declaration (orig 0x48c320 sub esp,8 / 0x48c323 mov edx,[esp+0xc] probs load before push ebx,ebp,esi, a slot [esp+0x10] below b slot [esp+0x14]; obj 263 vs orig 261 pushes-first through register+const p0 R100/p1 R99/const p1x-p0x R97/const prices R96/b-before-a R95; a/b always separate declarator statements, b never register-hinted). One grouped frame-local declaration statement changes claimant birth grouping at entry and may schedule the edx probs load ahead of the callee-save pushes, -2 to 261. Slot order b-then-a and values unchanged, mangling/matched caller Func0048C430 unchanged. Confirm 261 mov edx before pushes; refute 263 pushes-first or slot swap/growth. */ /* B20R95: b declared before a (orig b slot above a slot, mov edx,[probs] before pushes; obj 263 vs orig 261 pushes-first through p0-first R93/const t R92/register p0 R91/i R90/a R89, a/b decl order never swapped) */ /* R108: a/b aggregate+refs declared before p0 (orig sub esp,8 frame, mov edx,probs before pushes; obj 263 pushes-first, pair after p0 since R106, p0-first only scalar era). Confirm 261 mov edx before pushes; refute 263. */
     /* R122: p0 widened to full-width unsigned int (orig
        movzx eax,word[edx] 0x48c32c, p0 held full-width
        in eax through xor eax,0x7f0/shr eax,4, probs load
@@ -1693,7 +1712,17 @@ __declspec(noinline) static void Func0048C6A0(register unsigned int index, /* R1
        add eax,ecx and the align nop, +3 to 209.
        Confirm 209 add+nop; refute 206. Same
        loads/order/values, mangling unchanged. */
-    COpt6A0 &entry = *opt;
+    /* R124: dead entry reference dropped, opt sole base claimant
+       (orig mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/
+       add eax,ecx base materialisation 0x48c6b9/push edi/mov
+       [ecx+0x18],esi/nop align 0x48c6bf; obj 206 vs orig 209
+       missing add+nop through m_18 back-calc R123/memcpy-via-opt
+       R122/entry-ref R119/ctor R118; entry unused since R122,
+       kept as second claimant, its removal on top of the R123
+       back-calc never tried). Sole opt claimant live past the
+       nn loads into the m_18 store may materialise add eax,ecx
+       + align nop, +3 to 209. Confirm 209 add+nop; refute 206
+       or shrink. Same loads/values, mangling unchanged. */
     register CPair6A0 nn(0, 0);
     /* R120: nn born by memcpy from &entry.m_54c (orig lea eax,[esi+esi*2]/shl 4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx base 0x48c6b9/nop align; obj 206 vs orig 209 missing add+nop through entry reference R119/ctor pair R118/struct copy R113; memcpy pair birth never tried here). Intrinsic copy must materialise the source element address, may restore add eax,ecx+nop, +3 to 209. Confirm 209 add+nop; refute 206 or call emitted. Same loads/values/mangling. */
     /* R122: memcpy sourced direct through opt, entry
@@ -2404,6 +2433,18 @@ static __forceinline float Sq0048F000(register float v)
    volatile reads as one orig-order block, expected
    fstp at +0xa0 and paired loads late at +0xb8.
    Same values/order/stores, signature unchanged. */
+#pragma optimize("gixyt", on) /* R124: Pentium-Pro scheduling x
+   added to the /O2 letter set, scoped to Tail+Func0048F000
+   (orig fstp st0 +0xa0, yz/wx, s21 doubling +0xb2, only then
+   paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 +0xb8,
+   fstp [ecx]; obj 205 exact hoists m21 into the fstp slot
+   through tp aggregate R121-R123/ctor pair R117/volatile
+   members R119 and every scalar claimant form; no optimize
+   pragma ever scoped here). Scheduling-model change reprices
+   the load interleave against the x87 chain, aiming paired
+   loads late at +0xb8. Confirm 205 fstp st0 +0xa0, paired
+   loads +0xb8; refute hoist persists or size/reshuffle.
+   Restore after Func0048F000 below, symbol unchanged. */
 static __forceinline void Tail0048F000(float w, float x,
                                        float y, float z, /* B20R106: tail helper float params signature order w,x,y,z call site matched (orig fstp st0 0x48f0a0 fld y/fmul z fld w/fmul x doubling then paired m21/m12 loads 0x48f0b8; obj 205 exact hoists m21 into fstp slot; R101 signature order pointer params only float stayed y,z,w,x since R73). Confirm 205 fstp at +0xa0 paired loads +0xb8; refute hoist unchanged size moves. Body unchanged. */
                                        float *volatile &m12,
@@ -3044,6 +3085,7 @@ void Func0048F000(float w, float x, float y, float z,
 // ---- SA-MP member with EH frame ----
 
 // BitStream shape (size 0x114, as in smallfuncs21 CBit21)
+#pragma optimize("", on) /* R124: restore defaults, see above */
 struct CBit34 {
     int m_0;
     char _pad[0x0c - 0x04];
@@ -3068,7 +3110,7 @@ struct CBit34 {
        only by this unit, mangling unchanged. Confirm
        268 xor+mov cx no movzx frame 0x118; refute
        266 movzx persists or frame grows. */
-    template <class T> void Write16(T var) /* B20R122: Write16 param by value for CX temp (orig xor ecx,ecx/mov cx,[ebp+0xd5] 0x48f63c, push 1/push 0x10/lea edx,x/push edx, EH-state store, mov [x],ecx dword store 0x48f655; obj 266 vs orig 268 movzx fold through CX named temp on const-volatile-ref param R117-R120 and by-value scalar temps R101-R106; CX struct by value never tried). Address-taken by-value slot materialisation at the call point may force xor+mov cx+dword store interleaved after pushes, +2 to 268. Confirm 268 xor ecx,ecx/mov cx no movzx frame 0x118; refute 266 movzx persists or copy/frame growth. Same 16 bits, EH scope unchanged. */ /* B20R113: Write16 param by const volatile reference (orig xor ecx,ecx 0x48f63c/mov cx,[ebp+0xd5] 0x48f63e/push 1/push 0x10/lea edx,temp/push edx/EH-state store/mov [temp],ecx full-dword store 0x48f655; obj 266 vs orig 268 movzx fold through const volatile by-value param R112/unsigned-int temp R111/volatile-only R110 and every caller-side x form; callee param by-value in all forms since R101, reference binding never tried). Binding m_d5 to address-taken unsigned-int temporary must materialise temp slot at call point as orig xor+mov cx+dword store interleaved after pushes, +2 to 268. Confirm 268 xor ecx,ecx/mov cx no movzx frame 0x118; refute 266 movzx persists or frame/EH-state grows. Same 16 bits read, hi zero, EH scope of bs unchanged, CBit34 exclusive to this unit. */ /* B20R112: const volatile Write16 param (orig xor ecx,ecx 0x48f63c/mov cx,[ebp+0xd5] 0x48f63e/push 1/push 0x10/lea edx,temp/EH-state store/mov [temp],ecx full-dword store 0x48f655; obj 266 vs orig 268 movzx fold through volatile-only param R110/register+volatile R104/const temp R106/unsigned-int temp R111 and every caller-side x form; const and volatile were each tried alone on the callee temp, never combined). A const volatile address-taken dword slot must materialise at the call point as orig xor+mov cx+dword store interleaved after the pushes, +2 to 268. Confirm 268 xor ecx,ecx/mov cx no movzx frame 0x118; refute 266 movzx persists or frame grows. Same 16 bits read, hi zero, EH scope of bs unchanged, CBit34 exclusive to this unit. */ /* B20R110: volatile-only Write16 param, register dropped (orig xor ecx,ecx 0x48f63c/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,temp/EH store/mov [temp],ecx dword store; obj 266 vs orig 268 movzx fold through ushort Write16 R109/volatile x R108/register+volatile param R104; volatile-only param never tried, register claim may invite movzx into ecx). Address-taken volatile slot must materialise xor+mov cx+dword store, +2 to 268. Confirm 268 xor ecx,ecx/mov cx no movzx frame 0x118; refute 266 movzx/frame grows. Same 16 bits, EH scope unchanged, CBit34 exclusive to this unit. */ /* R104: register+volatile by-value param, orig xor ecx/mov cx slot store */
+    template <class T> void Write16(register T var) /* B20R124: register CX by-value Write16 param (register scalar param R103/R104, CX by-value plain R122 + explicit copy ctor R123, obj 266 vs orig 268 movzx fold; orig xor ecx,ecx/mov cx,[ebp+0xd5] 0x48f63c, push 1/push 0x10/lea edx,x/push edx, EH-state store, mov [x],ecx dword store 0x48f655). Register-claimed address-taken struct param must materialise slot at call point, may force xor+mov cx+dword store interleaved after pushes, +2 to 268. Confirm 268 xor+mov cx no movzx frame 0x118; refute 266 movzx persists or frame growth. Same 16 bits, EH scope unchanged, CBit34 exclusive to this unit. */ /* B20R122: Write16 param by value for CX temp (orig xor ecx,ecx/mov cx,[ebp+0xd5] 0x48f63c, push 1/push 0x10/lea edx,x/push edx, EH-state store, mov [x],ecx dword store 0x48f655; obj 266 vs orig 268 movzx fold through CX named temp on const-volatile-ref param R117-R120 and by-value scalar temps R101-R106; CX struct by value never tried). Address-taken by-value slot materialisation at the call point may force xor+mov cx+dword store interleaved after pushes, +2 to 268. Confirm 268 xor ecx,ecx/mov cx no movzx frame 0x118; refute 266 movzx persists or copy/frame growth. Same 16 bits, EH scope unchanged. */ /* B20R113: Write16 param by const volatile reference (orig xor ecx,ecx 0x48f63c/mov cx,[ebp+0xd5] 0x48f63e/push 1/push 0x10/lea edx,temp/push edx/EH-state store/mov [temp],ecx full-dword store 0x48f655; obj 266 vs orig 268 movzx fold through const volatile by-value param R112/unsigned-int temp R111/volatile-only R110 and every caller-side x form; callee param by-value in all forms since R101, reference binding never tried). Binding m_d5 to address-taken unsigned-int temporary must materialise temp slot at call point as orig xor+mov cx+dword store interleaved after pushes, +2 to 268. Confirm 268 xor ecx,ecx/mov cx no movzx frame 0x118; refute 266 movzx persists or frame/EH-state grows. Same 16 bits read, hi zero, EH scope of bs unchanged, CBit34 exclusive to this unit. */ /* B20R112: const volatile Write16 param (orig xor ecx,ecx 0x48f63c/mov cx,[ebp+0xd5] 0x48f63e/push 1/push 0x10/lea edx,temp/EH-state store/mov [temp],ecx full-dword store 0x48f655; obj 266 vs orig 268 movzx fold through volatile-only param R110/register+volatile R104/const temp R106/unsigned-int temp R111 and every caller-side x form; const and volatile were each tried alone on the callee temp, never combined). A const volatile address-taken dword slot must materialise at the call point as orig xor+mov cx+dword store interleaved after the pushes, +2 to 268. Confirm 268 xor ecx,ecx/mov cx no movzx frame 0x118; refute 266 movzx persists or frame grows. Same 16 bits read, hi zero, EH scope of bs unchanged, CBit34 exclusive to this unit. */ /* B20R110: volatile-only Write16 param, register dropped (orig xor ecx,ecx 0x48f63c/mov cx,[ebp+0xd5]/push 1/push 0x10/lea edx,temp/EH store/mov [temp],ecx dword store; obj 266 vs orig 268 movzx fold through ushort Write16 R109/volatile x R108/register+volatile param R104; volatile-only param never tried, register claim may invite movzx into ecx). Address-taken volatile slot must materialise xor+mov cx+dword store, +2 to 268. Confirm 268 xor ecx,ecx/mov cx no movzx frame 0x118; refute 266 movzx/frame grows. Same 16 bits, EH scope unchanged, CBit34 exclusive to this unit. */ /* R104: register+volatile by-value param, orig xor ecx/mov cx slot store */
     {
         Method0044DF40((char *)&var, 0x10, 1);
     }
