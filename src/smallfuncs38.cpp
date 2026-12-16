@@ -1663,7 +1663,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        ebx, then declaration order is not the allocator
        priority axis and register fn in last position
        is next) */
-    volatile unsigned char idx; /* B20R97: volatile idx byte home, minimal local (obj seats data ebx at +0x24 vs orig 0x451ff6 mov edi,[data]/0x45202f cmp byte [edi],0x28/0x45206c mov bl,al idx/0x452091 mov edi,eax fn; plain idx R96 after register idx since R43, register lenCopy R87/R95, register self/buf R88/R89 inert, idx never volatile). Orig idx/onStack share bl while data/fn share edi; pinning idx to its byte home removes it from the ebx pre-coloring chain, which may leave data to color edi after remaining register claimants. Single-token, no decl-order/frame/EH/signature change. Confirm +0x24 mov edi,[data], onStack bl, self/buf esi; refute data stays ebx or idx slot traffic grows. */ /* B20R96: plain idx, register dropped (orig 451ff6 mov edi,[data], 45202f cmp byte [edi],0x28, 45206c mov bl,al idx, 452091 mov edi,eax fn, onStack xor bl,bl 4520c5; obj seats data ebx at +0x24 in every dose through B20R95. idx has been register in every dose since B20R43 -- plain idx only existed before register lenCopy R87/R95, register self R88 and register buf R89 completed the claimant set. The first-declared register claimant may be what lets the allocator pre-color ebx for the idx/onStack chain and then reuse it for the earlier-dead data subrange; plain idx born from Method00460AC0's al should still seat bl, while data colors after the remaining register claimants to edi. Single-token, no decl-order/frame/EH/signature change, matched neighbors untouched. Confirm: +0x24 mov edi,[data], idx/onStack bl, self/buf esi; refute: data stays ebx or idx takes a slot) */
+    register unsigned char idx; /* B20R129: single byte idx merged with onStack flag, enum onStack deleted below (volatile idx R97+enum onStack R100 prevent coalescing, obj404=orig data=ebx vs edi +0x24). Orig one bl range: mov bl,al idx, cmp bl,0xff, xor bl,bl, mov bl,1, test bl,bl, no idx slot. Confirm mov edi,[data] +0x24 404; refute data ebx/idx slot. */
     /* R85: onStack is bool, not unsigned char (orig
        xor bl,bl / mov bl,1 / test bl,bl is the bool
        materialization pattern; onStack has been an
@@ -1675,8 +1675,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        uchar range, leaving edi to the long-lived data
        param. Minimal non-EH/non-frame type axis.
        Confirm: +0x24 mov edi,[data]; refute: inert). */
-    enum COnStack38 { OS38_OFF = 0, OS38_ON = 1 };
-    register COnStack38 onStack; /* B20R100: enum-typed onStack (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data], idx/onStack bl: 0x4520c5 xor bl,bl, 0x4520db mov bl,1, 0x452123 test bl,bl; onStack unsigned char B20R50-R84, bool R85 onward, volatile idx R97, const self R98, const diff2 R99 inert, enum typing never). A dword enum claimant may take ebx at full width ahead of the data subrange, leaving edi to data/fn while idx keeps bl. Confirm +0x24 mov edi,[data] with bl onStack ops; refute data ebx or mov ebx,1 grows obj. */
+    /* B20R129: onStack merged into idx, see idx decl */
     register CRak38 *const self = this; /* B20R98: const self pointer (obj data=ebx +0x24 vs orig data/fn=edi, self/buf=esi; register self R88..volatile idx R97 all kept data ebx, self never const, write-once). Confirm mov edi,[data]; refute data ebx/slot. */ /* B20R88: register self claimant for this/esi chain (orig mov esi,ecx at bs ctor, rpc.m_e store esi, add esi,0x80c for both m_80c calls, buf reuses esi; claimants tried idx/onStack/buf/fn/data-param/lenCopy B20R43-R87, this itself never named -- explicit register self declared after idx/onStack should claim esi in allocator order, leaving ebx to idx/onStack bl and edi to long-lived data/fn. Minimal non-EH, no frame/signature change. Confirm +0x24 mov edi,[data], self/buf esi; refute data stays ebx or self takes ebx/slot) */
     register char *buf; /* B20R89: register buf in current shape (register buf B20R46/B20R74 and plain buf R83 all predated register data param R86, register lenCopy R87 and register self R88; data still splits into ebx at +0x24 vs orig mov edi,[data]). Orig push ebx/esi/edi, mov edi,[data], idx/onStack bl, this/self esi then buf reusing esi after the m_80c calls, fn mov edi,eax. A register buf claimant coalescing with register self on the esi chain, declared after idx/onStack/self, completes the ebx/esi claimant set ahead of the long-lived data range and should leave edi to data/fn. Minimal non-EH, no frame/signature change. Confirm: +0x24 mov edi,[data], buf/self esi; refute: data stays ebx or buf takes a slot. */ /* R83: plain buf in R81 data-param-as-fn shape (register buf B20R46/B20R74 and plain buf B20R52 all predated param reassignment, when a separate fn local split data into ebx at +0x24). Orig push ebx/esi/edi, mov edi,[data], idx/onStack bl, buf esi after this+0x80c dies, fn mov edi,eax. Dropping buf's register claim on the esi chain leaves allocator priority to idx/onStack (ebx) and the long-lived data param (edi), buf still coalescing into esi. Minimal non-EH axis. Confirm: +0x24 mov edi,[data], buf in esi; refute: data stays ebx or buf takes a slot. */
     /* B20R79: register fn in last position (R78 trio-first
@@ -1799,20 +1798,20 @@ hasData38:
        into ebx ahead of idx's birth -- one byte variable
        with the extra xor/mov/test uses should claim bl
        first and push data to edi, fn reusing edi). */
-    onStack = OS38_OFF;
+    idx = 0; /* B20R129: idx as onStack flag, see decl */
     /* B20R50: onStack separate register byte, see above */
     if (diff2 >= 0x100000) { /* B20R109: alloca/heap polarity orig cmp eax,0x100000/jge heap 0x4520c7 alloca fallthrough; may reseat data ebx->edi */
         buf = (char *)Helper004A12F1(diff2);
     } else {
         buf = (char *)_alloca(diff2);
-        onStack = OS38_ON;
+        idx = 1; /* B20R129: idx as onStack flag */
     }
     if (bs.Read((unsigned short *)buf, rpc.m_4, 0)) /* B20R105: Read success goto polarity (orig 0x4520fc test al,al / jnz 0x452116 success, fail cleanup fallthrough; if(!Read) return success-fallthrough in every dose, data ebx +0x24 vs orig edi -- explicit jnz-to-success mirrors orig layout, may reseat data/fn range). Confirm +0x24 mov edi,[data], jnz success; refute data ebx/obj grows. */
         goto readOk38;
     return 0;
 readOk38:
     ((CRpcFn38 *)data)->Call((rpc.m_0 = buf, &rpc)); /* B20R112: see zero-arm Call above */
-    if (onStack || buf == 0) /* B20R122: cleanup buf explicit-zero test, goto extraction R110 kept (orig 0x452123 test bl,bl/jnz skip, 0x452127 test esi,esi/jz skip, push esi/call free; !buf form in every dose, explicit ==0 only on ReadC data guard R120/fn R121, never cleanup buf -- comparison node may reseat data/fn range live across cleanup to edi). Confirm: +0x24 mov edi,[data] test bl/jnz+test esi/jz; refute: data stays ebx or obj grows. */ /* B20R110: cleanup guard inverted goto extraction (orig 0x452123 test bl,bl/jnz 0x452134 skip, 0x452127 test esi,esi/jz skip, push esi/call free fallthrough; positive if(!onStack&&buf) block in every dose, obj data=ebx +0x24 vs orig mov edi,[data] -- explicit skip-to-return mirrors orig CFG and may reseat data/fn range live across cleanup to edi; confirm +0x24 mov edi,[data] test bl/jnz+test esi/jz, refute data ebx/obj grows) */
+    if (idx || buf == 0) /* B20R122: cleanup buf explicit-zero test, goto extraction R110 kept (orig 0x452123 test bl,bl/jnz skip, 0x452127 test esi,esi/jz skip, push esi/call free; !buf form in every dose, explicit ==0 only on ReadC data guard R120/fn R121, never cleanup buf -- comparison node may reseat data/fn range live across cleanup to edi). Confirm: +0x24 mov edi,[data] test bl/jnz+test esi/jz; refute: data stays ebx or obj grows. */ /* B20R110: cleanup guard inverted goto extraction (orig 0x452123 test bl,bl/jnz 0x452134 skip, 0x452127 test esi,esi/jz skip, push esi/call free fallthrough; positive if(!onStack&&buf) block in every dose, obj data=ebx +0x24 vs orig mov edi,[data] -- explicit skip-to-return mirrors orig CFG and may reseat data/fn range live across cleanup to edi; confirm +0x24 mov edi,[data] test bl/jnz+test esi/jz, refute data ebx/obj grows) */
         goto cleanupDone38;
     Helper004A1368(buf); /* B20R50: onStack test bl,bl */
 cleanupDone38:
@@ -2695,7 +2694,14 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                reusing eax sequentially as orig. Confirm:
                obj grows from ~705 toward 731 with eax
                load+push pairs; refute: obj unchanged). */
-            ((CPluginSend38 *)m_c28)->V00(
+            struct CPluginVt38 { /* B20R129: plugin call via distinct volatile fn-ptr node (plain virtual V00 every dose, volatile arg loads R83, obj ~705 vs731 cross-jumped arms). Orig mov ecx,[esi+0xc28]/mov edx,[ecx] before id copy, call [edx]; V12 arm separate call [edx+0x30]. Confirm toward731 ecx/edx ahead id copy call [edx] funclet kept; refute inert ~705/extra vtable load. */
+                void (__fastcall *volatile m_0)(
+                    CRemote38 *, int, char *, int, int, int,
+                    int, CId38);
+            };
+            struct CPluginObj38 { CPluginVt38 *volatile m_vt; };
+            ((CPluginObj38 *)m_c28)->m_vt->m_0(
+                m_c28, *(int *)m_c28,
                 *(char *volatile *)&bs.m_c,
                 *(int volatile *)&bs.m_0,
                 *(int volatile *)&prio,
@@ -3065,7 +3071,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        Confirm: obj 570 inc al/mov bl,al; refute: 569. */
     register const long slen = strlen(f.name) /* B20R115: reuse stored name ptr */; /* B20R124: long slen (obj 569 vs orig 570 inc eax vs inc al 0x4559fa, mov bl,al 0x4559fe, movzx edx,bl 0x455a2f; register const int slen since B20R104, helper Get R107, __assume R108, assignment-in-address R106/R112-R114, memcpy key R119/R122, direct-init id R121 and Write2 cast-drop R123 all kept inc eax, type class of the strlen claimant never varied). Orig strlen loop ends sub eax,ecx / inc al -- slen is the write-once claimant born in eax feeding only the byte len conversion, and a distinct long identity may let that conversion narrow the +1 to inc al before bl caching. Confirm: obj 570 inc al/mov bl,al/movzx edx,bl; refute: stays 569 inc eax or grows. Semantics identical: __assume range and Get(int) conversion unchanged. */ /* B20R104: named const strlen claimant split from len conversion (obj 569 vs orig 570 inc eax vs inc al at 0x4559fa, mov bl,al 0x4559fe, movzx edx,bl 0x455a2f; every len form R46-R103 and const id/idx/bsbits/fl R97-R100 inert, strlen result always anonymous inside the +1 -- a write-once claimant born in eax may let the assignment conversion narrow +1 to inc al before bl caching). Confirm: obj 570 inc al/mov bl,al; refute: 569 inc eax or slen slot traffic. */
     struct CLen38 { static __forceinline unsigned char Get(unsigned char n) /* B20R127: uchar helper param truncates at boundary (len forms exhausted, obj569 vs570 inc eax vs inc al). Confirm 570 inc al/mov bl,al; refute 569/movzx 572. */
-        { return (unsigned char)(n + 1); } }; /* B20R107: dummy-helper inline byte len (obj 569 vs orig 570 sub eax,ecx/inc al/push 1/mov bl,al 0x4559f8 vs obj inc eax; every len form kept inc eax. Confirm 570 inc al/mov bl,al; refute 569) */
+        { return ++n; } }; /* B20R129: pre-increment uchar helper param (cast n+1 since helper R127, pre-inc only locals/member R79-R88, obj569 vs570 inc eax vs inc al). Orig sub eax,ecx/inc al/mov bl,al. Confirm 570 inc al; refute 569/grows movzx. */ /* B20R107: dummy-helper inline byte len (obj 569 vs orig 570 sub eax,ecx/inc al/push 1/mov bl,al 0x4559f8 vs obj inc eax; every len form kept inc eax. Confirm 570 inc al/mov bl,al; refute 569) */
     __assume((slen & ~0xff) == 0); /* B20R108: __assume byte-range on slen (obj 569 vs orig 570 inc eax vs inc al 0x4559fa/mov bl,al; every len type/register/increment/helper form R46-R107 kept inc eax, __assume never -- proven byte range may let VC narrow +1 to inc al on truncated length). Confirm 570 inc al/mov bl,al; refute 569. */
     bs2.Write((f.c = 0xc, (char *)&f.c), 8, 1); /* B20R106: scratch byte stores as assignment-in-address at both bs2 byte Writes (obj 569 vs orig 570 inc eax vs inc al 0x4559fa, mov bl,al 0x4559fe; orig 0x455a02 lea eax,[scratch] / push eax / lea ecx,bs2 / 0x455a0b mov byte [scratch],0xc / call Write, then 0x455a19 lea ecx,[scratch] / push ecx / lea ecx,bs2 / 0x455a22 mov [scratch],bl len store sunk after the pushes -- store-then-Write in every dose schedules both as plain slot stores ahead of the pushes, assignment-in-address was only tried on sibling 4551a0 bitsCopy R104, never here, and tying the len store to the address node may keep len in bl across the push sequence and narrow the earlier +1 to inc al). Confirm: obj 570 inc al/mov bl,al with both byte stores sunk after lea/push; refute: stays 569 inc eax or stores hoist/grow. */
     bs2.Write((f.c = len = CLen38::Get(slen), (char *)&f.c), 8, 1); /* B20R126: chained len assignment inside f.c assignment-in-address (obj 569 vs orig 570 inc eax vs inc al 0x4559fa/mov bl,al; separate len=Get stmt since helper R107, long idx/slen R124/R125 inert, chained assignment never in this unit -- len born at the byte-store node may narrow +1 to inc al). Confirm obj 570 inc al/mov bl,al; refute 569/grows. */
@@ -3408,7 +3414,7 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
     // GetTime, second arm cross-jumps into the shared
     // arg tail; == true cmp form duplicated the whole
     // second SendImmediate arm, +4).
-    if (broadcast != 0) { /* B20R116: explicit broadcast nonzero test (orig mov al,[esp+0x13c] test al 4562ad lea ecx,id push g jz 4562c2). Confirm toward 367; refute inert. */
+    switch (broadcast) { case 0: goto v12Arm38; default: break; } { /* B20R129: broadcast dispatch as switch (if every dose, explicit !=0 R116, switch only eq R118; orig test al, Equal setup lea/push before jz cold V12, both arms call Equal). Confirm toward367 setup before jz two Equal/V12 sites; refute inert/arms merge. */
         // B20R2: bool eq (R14 explicit else return inert
         // 358 vs orig 367, -9; uchar eq may merge the
         // arm tails -- bool test form is untried in the
@@ -3558,7 +3564,9 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
            and eq arms both jmp the dtor tail, else
            fallthrough; refute: inert or arms merge). */
         goto done;
-    } else {
+    }
+v12Arm38:
+    {
         // B19R12: volatile id copy in the eq arm (R11
         // plain idCopy + return still cross-jumped into
         // a shared push-1/push-0 tail, -44; orig
@@ -4339,8 +4347,8 @@ drain:
            distinct rotation node VC cannot un-rotate into
            the bottom test as readily. Confirm: obj 362, two
            Head sites, node edi; refute: still 350 merged). */
-        void *drainNode;
-        register void *next; /* B20R127: bottom test on next range below (drainNode test every dose merged Head, obj350 vs362 two Head sites). Confirm 362 two Head; refute coalesce 350/spill. */
+        register void *drainNode; /* B20R129: register claimant swapped to drainNode, next plain (register next R127/R128, register drainNode only pre-distinct-next R83/R89, obj350 merged vs362 two Head sites). Orig edi drain range both sites, second Head before Push lea. Confirm 362 two Head edi; refute 350/spill. */
+        void *next; /* B20R127: bottom test on next range below (drainNode test every dose merged Head, obj350 vs362 two Head sites). Confirm 362 two Head; refute coalesce 350/spill. */
         if ((drainNode = list->Head()) != 0) {
             do {
                 p = ((void **)drainNode)[0]; /* B20R111: drain p subscript form (deref every dose, obj 350 merged vs 362 two Head sites; orig mov eax,[edi]/mov [esp+0x10],eax 457cf3-f7). Confirm 362 two Head; refute inert 350. */
@@ -4891,7 +4899,6 @@ xorLoop: /* B20R103: XOR loop as label+goto extraction,
        drops below the R76 size, then half-struct was
        load-bearing and the missing byte is elsewhere) */
     memcpy(buf + 0x15, &res, sizeof(res));
-    register const unsigned int now38((unsigned int)Helper0044E910()); /* B20R114: now38 direct-initialized, copy-init since R105 (orig rep movsd 458798/call GetTime 45879a, push 0/push eax amid Send arg setup, 7-byte lea esp,[esp] pad 4586f9 before XOR head 458700; obj 1023 vs orig 1024). Construction-form birth node for the eax claimant may reseat arg-push scheduling and the alignment-pad choice. Confirm obj 1024 with 7-byte pad, push 0/eax intact; refute inert 1023 or now38 spills. */ /* B20R105: named const now claimant split from Send arg (orig rep movsd 0x458798 then call GetTime 0x45879a, eax pushed amid arg setup; inline (unsigned int)Helper arg in every dose, obj 1023 vs orig 1024 lea-esp pad short -- write-once claimant born in eax may reseat arg-push scheduling/pad). Confirm obj 1024 7-byte pad; refute inert/spills. */
-    Method00453AC0(buf, 0x1a8, 0, 6, 0, remote->m_1, 0, 0,
-                   now38);
+    Method00453AC0(buf, 0x1a8, 0, 6, 0, remote->m_1, 0, 0, /* B20R129: time call inline in Send arg list, named now38 dropped (named local every form, direct-init R114, obj1023 vs1024 pad short). Orig call 0x44e910 after rep movsd, push 0/push eax amid args, no named home. Confirm 1024 7B pad, call before push0/push eax; refute 1023/call sinks. */
+                   (unsigned int)Helper0044E910());
 }

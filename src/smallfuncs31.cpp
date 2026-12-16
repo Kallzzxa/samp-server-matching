@@ -1049,6 +1049,7 @@ struct CUnk0045D840 {
 };
 
 #pragma optimize("x", on) /* B20R124: PPro scheduling scoped to Wrap (orig push ebx/ebp/esi/mov esi,ecx 0x45d85b/push edi/stack home/add esi,0x10; no pragma ever in this TU through register-const root R123) */
+#pragma optimize("i", on) /* B20R129: add i inline-expansion, x only since R124 i never scoped (obj toward orig 251, orig push ebx/ebp/esi mov esi,ecx). Confirm 251; refute inert/size moves. */
 void CUnk0045D840::Wrap()
 {
     // B19R9: upstream BPlusTree::FreePages shape
@@ -1479,6 +1480,7 @@ void CUnk0045D840::Wrap()
     }
 }
 #pragma optimize("x", off) /* B20R124: restore, following units unaffected */
+#pragma optimize("i", off) /* B20R129: restore i, following units unaffected */
 
 // ---- 0x0045e2e0 (read count + ranges from bitstream) ----
 struct CBit0045E2E0 {
@@ -2209,6 +2211,7 @@ struct CUnk00463C60 {
 // esi,esi.  Top-level volatile is unmangled, row
 // unchanged.
 #pragma optimize("x", on) /* B20R124: PPro scheduling scoped to Wrap (orig push ebx/ebp/esi/edi first, mov edi,src/xor esi,esi/cmp edi,esi/mov ebx,ecx 0x463c67-6f; load hoists between pushes in obj, no pragma ever in this TU) */
+#pragma optimize("i", on) /* B20R129: add i inline-expansion, x only since R124 i never scoped (obj toward orig 254, orig push ebx/ebp/esi/edi first). Confirm 254 entry order; refute inert/size moves. */
 unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
                                  unsigned char *dst,
                                  int *out)
@@ -2411,6 +2414,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     return 0;
 }
 #pragma optimize("x", off) /* B20R124: restore, following units unaffected */
+#pragma optimize("i", off) /* B20R129: restore i, following units unaffected */
 // ---- 0x004645d0 (pool slot allocation) ----
 struct CVec004645D0 {
     int m_0;

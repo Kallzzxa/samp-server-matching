@@ -3290,7 +3290,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
            toward 1957; refute: inert (load sunk to push)
            or sockR takes a slot/home. Same value/order,
            not mangled. */
-        int sockR = sock;
+        const int sockR = sock; /* B20R129: const sockR write-once claimant (orig 49ea19 mov edx,[esp+0x48] sock preload before mov ecx,console/pushes/push edx/call; plain copy R121, constness never varied). Confirm edx preload ahead of ecx load, size toward 1986; refute inert load sunk to push or sockR slot/home grows */
         g_004FC43C_46->Method00490770(sockR, dataCopy, &g_0051C190_46,
                                       16);
         return 1;

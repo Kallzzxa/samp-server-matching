@@ -1973,21 +1973,25 @@ bool CRakPeer::RunUpdateCycle()
                 CShaL &sha = block.shaCipherWrap.sha; /* B20R112: alias follows sha into shaWrap member, see CShaBlockL */ /* B20R108: reference alias to block.sha, all sha calls via alias (base-subobject shapes R105-R107 inert obj 4727 vs orig 4780, funclet 0x4b0ff7 lea ecx,[ebp-0x890] jmp 0x462950 uncredited; alias axis never tried on this block). Orig lea ecx,[esp+0xa0] at ctor 0x459590/Init/Final/GetDigest, lea ecx,[esp+0xa8] at Update, dtor lea ecx,[esp+0xa0] 0x45975d, cipher esp+0x158, Huffman bs esp+0x178. An address-taken alias claimant live across the whole scope may claim the full block extent below Huffman (base esp+0x70, sha ebp-0x890) where base/member claim forms did not; alias inlines to the same lea ecx forms, offsets/sizeof/EH state 5/semantics unchanged. Confirm 0x4b0ff7 credits, 7 bs funclets retained, obj toward 4780. Refute inert 4727 (alias canonicalised) or pointer slot materialises/cascade. */
                 volatile char (&cipher)[32] = block.shaCipherWrap.cipher; /* B20R109: cipher array reference alias beside R108 sha alias, full-scope claimant (sha alias inert obj 4727 vs orig 4780, funclet 0x4b0ff7 lea ecx,[ebp-0x890] uncredited; base splits R105-R107 inert). Orig cipher esp+0x158 lea edi 0x459699, Wrap lea edx,[esp+0x15c] 0x4596aa, sha esp+0xa0, Huffman bs esp+0x178. Confirm 0x4b0ff7 credits, 7 bs funclets kept, obj toward 4780; refute inert 4727/pointer slot. */
                 /* B20R126: R125 Update this+8 REVERTED -- orig lea ecx,[esp+0xa8] before call 0x462760 (0x4595ba etc.) follows push len + push data, so esp is 8 lower and esp+0xa8 == sha esp+0xa0 exactly (ctor/Init/Final/GetDigest lea [esp+0xa0] with no pushes pending; Final internal Update mov ecx,esi, no +8; same push compensation in 0x4560f0 lea [esp+0x50] after 2 pushes vs ctor [esp+0x48]). R125 cast therefore displaced all six Update leas 8 high of the sha seat; plain sha.Update restores orig-relative addressing. Size predicted inert 4767 vs orig 4780, funclet 0x4b0ff7 (lea ecx,[ebp-0x890] jmp 0x462950) still uncredited -- EH claim/seating/alias/wrap forms swept R80-R124, no honest new EH lever; this dose only removes a known byte error. Confirm: six Update lea disp = sha seat +8-from-pushes, 7 bs funclets kept. */
+                bool confirmedHash; /* B20R129: upstream form RakPeer.cpp:5040 (obj 4767 vs orig 4780, funclet 0x4b0ff7; drop-alias refuted r127 4869, SHA xor j-init inert r128). Orig folds bool into control flow JZ cipher 0x459616/JNZ free 0x459687, no bool slot; claimant live across both hashes may reseat sha ebp-0x870 -> orig -0x890. Confirm obj->4780 and/or funclet credits, 7 bs funclets kept; refute inert 4767 or overshoot/bs loss. */
+                confirmedHash = false;
                 sha.Init();
                 sha.Update((unsigned char *)&id.m_0, 4);
                 sha.Update((unsigned char *)&id.m_4, 2);
                 sha.Update((unsigned char *)m_d9c, 0x14);
                 sha.Final();
-                if (memcmp(data + 1, sha.GetDigest(), 20) != 0) {
+                if (memcmp(data + 1, sha.GetDigest(), 20) == 0) {
+                    confirmedHash = true;
+                } else {
                     sha.Init();
                     sha.Update((unsigned char *)&id.m_0, 4);
                     sha.Update((unsigned char *)&id.m_4, 2);
                     sha.Update((unsigned char *)m_db0, 0x14);
                     sha.Final();
-                    if (memcmp(data + 1, sha.GetDigest(), 20) != 0)
-                        goto sha_done;
+                    if (memcmp(data + 1, sha.GetDigest(), 20) == 0)
+                        confirmedHash = true;
                 }
-                {
+                if (confirmedHash) {
                     memcpy((char *)cipher, data + 0x15, 32); /* B20R103: cast volatile away, orig lea edi,[esp+0x158] rep movsd */
                     m_c3c.Wrap((int)(char *)cipher, (int)block.keystreamWrap.keystream);
                     /* B20R128: xor-loop j declared in the
@@ -2013,7 +2017,6 @@ bool CRakPeer::RunUpdateCycle()
                         block.decryptedWrap.decrypted[j] = block.keystreamWrap.keystream[j] ^ data[j + 1];
                     Method004558C0(remote, (CBig4 *)block.decryptedWrap.decrypted, 1);
                 }
-            sha_done:
                 Helper004A1368(data);
                 } /* B20R93: block dtor here, after free, as orig */
                 goto next_packet;

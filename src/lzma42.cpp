@@ -136,11 +136,11 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
     }
     (unsigned int &)size = dictSize; (unsigned int &)size >>= 1; /* B20R126: two-step size birth (orig mov eax,edi/shr eax,1 0x48aaf3-f5, reseats mov eax,edi/shr eax,3 0x48aaff-01 and shr eax,2 0x48ab0e-10 mutate eax size home; fused enum shifts since R96, compound axis used pool/hash/cyclic R109-R125 never size. Confirm eax chain, 374 push edi first; refute inert 376/push ebp) */
     /* B20R101: size tests inverted/nested (orig cmp edi,0xc0000000 / jc 0x48ab06 to the 0x80000000 test at 0x48aaf7-0x48ab06, shr eax,3 fallthrough 0x48aaff-01 then jmp pool, shr eax,2 only in the below-c arm 0x48ab0e-10; if>=c/else-if>=8 form before. Confirm jc-to-second-test layout, size toward orig 374 push edi first; refute inert 376/push ebp) */
-    if (dictSize < 0xc0000000) {
-        if (dictSize >= 0x80000000)
-            (unsigned int &)size = dictSize; (unsigned int &)size >>= 2; /* B20R126 two-step size, see above */
-    } else
+    if (dictSize >= 0xc0000000) { /* B20R129: upstream if/else-if size chain (obj 376 vs orig 374; initial size=dict>>1 kept). Confirm 374; refute inert 376. */
         (unsigned int &)size = dictSize; (unsigned int &)size >>= 3; /* B20R126 two-step size, see above */
+    } else if (dictSize >= 0x80000000) {
+        (unsigned int &)size = dictSize; (unsigned int &)size >>= 2;
+    } /* B20R126 two-step size, see above */
     {
         /* R85: m_40/m_44 stores interleaved with the pool
            accumulation in asm order (orig ecx=a3, edx=dict+a3+1,
@@ -677,7 +677,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // matchPos; delta-first rotated ptr/len homes
     // and put delta in esi, +2 bytes).
     struct PairEntry424 { unsigned int lo; unsigned int hi; }; /* B20R107: ptr0 born via pair-struct index (orig lea eax,[son+cyclic*8] 0x48aec7, lea ecx,[eax+4] ptr1, mov esi,eax; in-loop pair R102/twin b030 entry pair-struct, ptr0 element arithmetic son+(cyclic<<1) never varied. SIB scale form may reseat son/cyclic claimants at entry. Confirm lea [son+cyclic*8]+lea ptr1, size toward orig 373 frame 0x10; refute inert/frame grows) */
-    register unsigned int *ptr0 = &((PairEntry424 *)son)[cyclicBufferPos].lo; /* B20R125: register ptr0 (orig lea eax,[son+cyclic*8] 0x48aec7, lea ecx,[eax+4] ptr1, mov esi,eax ptr0 slot store, esi=ptr0 reseat lea esi,[eax+4] decide, frame 0x10, orig 373; register ptr1 R116/dist R124/delta two-step R123 kept, register ptr0 last judged B19 pre-pair/enum skeleton -- both ptr claimants hinted untried current form. Confirm: esi=ptr0 entry/decide, size toward 373 frame 0x10; refute: inert or frame grows) */
+    register unsigned int *ptr0 = son + (cyclicBufferPos << 1); /* B20R129 upstream shift re-judged; orig lea [eax+edi*8]. Confirm ->373; refute inert. */ /* B20R125: register ptr0 (orig lea eax,[son+cyclic*8] 0x48aec7, lea ecx,[eax+4] ptr1, mov esi,eax ptr0 slot store, esi=ptr0 reseat lea esi,[eax+4] decide, frame 0x10, orig 373; register ptr1 R116/dist R124/delta two-step R123 kept, register ptr0 last judged B19 pre-pair/enum skeleton -- both ptr claimants hinted untried current form. Confirm: esi=ptr0 entry/decide, size toward 373 frame 0x10; refute: inert or frame grows) */
     register unsigned int *ptr1 = ptr0 + 1; /* B20R116: register ptr1, twin of b030 R114 form (orig lea ecx,[eax+4] 0x48aeca, slot store [esp+0x14]; register ptr0/delta/len tried, ptr1 always plain. Confirm slot order toward orig; refute inert) */
     // B19R10: register len0/len1, plain delta
     // below (orig edx=delta, esi=ptr0, ebp=
@@ -1244,7 +1244,7 @@ __declspec(noinline) void Func0048B030(
         register unsigned int *const sonReg = son; /* B20R106: const-pointer sonReg (obj 304 vs orig 301 frame 0xc; enum delta/cyclicReg/len/len0/len1 R98-R105 and const size/cyclic/pb/curReg kept, sonReg register-only since R82, const never on it). Orig sonReg is eax caller-saved entry-only: mov ecx,[cyclicBufferPos slot] 0x48b033, mov eax,[son slot] 0x48b037, push ebx, lea eax,[eax+ecx*8] ptr0 0x48b03c, dead after the lea while the loop reloads son from its slot 0x48b08b and esi/ebx len0/len1, ebp matchPos, edi pair own callee-saved seats. Plain mutable register sonReg is an equal claimant against cyclicReg/ptr0tmp at entry and may rotate the ecx/eax load order; write-once const-pointer may seat eax as lea base. Confirm: ecx cyclic load before eax son load, lea [eax+ecx*8], size toward 301 frame 0xc; refute: inert 304 or cyclicReg loses ecx) */ /* R82 register sonReg: asm mov eax,[son] second entry load, lea base; cyclicReg/ptr0tmp/matchPosReg already register, sonReg the plain asymmetry */
         register unsigned int *ptr0tmp; /* R80 */
         ptr1 = (ptr0tmp =
-            &((Pair424 *)sonReg)[cyclicReg].a) + 1;
+            sonReg + (cyclicReg << 1) /* B20R129 upstream shift, 304 vs 301 */) + 1;
         /* B20R55: matchPosReg read + ptr0 alias store
            delayed past the len0/len1 zeroing below
            (obj309 vs orig301, prefix+0xf orig8d lea
@@ -1971,7 +1971,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
        pointer live with the difference taken after the
        tail, so the tails still merged; len's home is
        already edi from len=2). */
-    (int &)len = (int)result; (int &)len -= (int)dist; (int &)len >>= 2; /* B20R123: byte-difference + arithmetic-shift len materialisation (orig mov edi,eax result 0x48b36e / sub edi,ebx dist 0x48b370 / sar edi,2 0x48b377 mutates edi len home in place before advance tail; pointer-difference form since R13/R108 lets VC scale in a fresh seat and reseat len off edi. Confirm: edi result/dist sub + sar edi,2 before tail increments, size toward orig 396 frame 0x8; refute: inert or shr/fresh-seat difference) */
+    len = (ELen0048B210)(result - dist); /* B20R129 upstream pointer-diff re-judged; orig sub/sar edi. Confirm ->396; refute inert. */ /* B20R123: byte-difference + arithmetic-shift len materialisation (orig mov edi,eax result 0x48b36e / sub edi,ebx dist 0x48b370 / sar edi,2 0x48b377 mutates edi len home in place before advance tail; pointer-difference form since R13/R108 lets VC scale in a fresh seat and reseat len off edi. Confirm: edi result/dist sub + sar edi,2 before tail increments, size toward orig 396 frame 0x8; refute: inert or shr/fresh-seat difference) */
     /* B20R74: second advance tail in plain upstream
        MovePos field-increment form, same as tail1
        (obj 387-392 vs orig 396; asm tail2 ebp=m_14/
@@ -2176,8 +2176,8 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
            count is a copy of the eax=2 len value, not
            a second literal 2 materialisation). */
         len = (ELen0048B3A0)2; /* B20R112 enum assign */
-        *dist = len; /* B20R111: dist stores in pointer-deref form, twin 0x48b210 R84 form (obj 444 vs orig 446; orig mov [ebp],eax 0x48b462 and mov [ebp+4],ecx 0x48b465, ebp=dist base with displacement only, no index register; index-form dist stores here since R36/R47 can strength-reduce or seat an index claimant rotating ebp/eax/ecx, deref form dosed only on the twin, never here. Same values/order, frame 0x10 expected unchanged, no EH. Confirm: displacement-only stores from ebp base, size toward 446; refute: inert 444) */
-        *(dist + 1) = delta2 - 1;
+        dist[0] = len; /* B20R129 upstream index stores 444 vs 446. */ /* B20R111: dist stores in pointer-deref form, twin 0x48b210 R84 form (obj 444 vs orig 446; orig mov [ebp],eax 0x48b462 and mov [ebp+4],ecx 0x48b465, ebp=dist base with displacement only, no index register; index-form dist stores here since R36/R47 can strength-reduce or seat an index claimant rotating ebp/eax/ecx, deref form dosed only on the twin, never here. Same values/order, frame 0x10 expected unchanged, no EH. Confirm: displacement-only stores from ebp base, size toward 446; refute: inert 444) */
+        dist[1] = delta2 - 1;
         count = (ECount0048B3A0)len; /* B20R120 enum assign */
     }
     /* R80: volatile delta3 read at the condition
@@ -2616,11 +2616,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
         dist[count - 2] = len;
         if (len == lenLimitReg) { /* B20R59: cmp eax,edx */
             /* R84: son store via field copies in orig load order (asm mov edx,[esi+0x14] / mov eax,[esi+0x28] / mov ecx,[esp+0x18] matchPos / mov [eax+edx*4],ecx at 0x48b68e-0x48b698; direct p->m_28[p->m_14] form can fold to a single indexed store with different reg seats -- field-copy form proven at both calls, untried at this store). */
-            {
-                const unsigned int aCyc = p->m_14; /* B20R111: const son-store field copies (orig mov edx,[esi+0x14] 0x48b68e and mov eax,[esi+0x28] 0x48b691 write-once, mov ecx,[esp+0x18] matchPos, mov [eax+edx*4],ecx 0x48b698, neither copy retained; field-copy form R84 and const call-arg copies R109 kept, these two copies are the last plain mutable claimants in the unit and may take callee-saved or slot homes rotating edx/eax/ecx. Same values/order, frame 0x10 expected unchanged, no EH. Confirm: edx/eax load pair into the indexed son store, size toward orig 425; refute: inert or frame grows) */
-                unsigned int *const aSon = p->m_28;
-                aSon[aCyc] = matchPos;
-            }
+            p->m_28[p->m_14] = matchPos; /* B20R129 upstream direct son[cyclic]=matchPos 426 vs 425. Confirm 425; refute inert. */
             goto advance;
         }
     } else {

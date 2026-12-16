@@ -362,8 +362,8 @@ static __forceinline double ScaleKbitsReceived(
 }
 
 void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top-level const on s param; sole cluster +0x380 orig mov edi,[esi+0x108] before mov [esp+0x78],ecx spill/fmul, obj spill first (R80 const connectionStartTime, R79 implicit receivedBits, R77 array-overlay queue all inert). Qualifier flags dosed on fields/locals/queue tree but never on the s parameter whose ESI base feeds both competing loads; s never reseated, loads/spill/vararg slots bit-identical, size should stay 2341. Risk: flag canonicalizes. */
-                                          char *buffer,
-                                          int verbosityLevel)
+                                          char *const buffer, /* B20R129: queued char*const + const verbosityLevel (size-exact 2341, sole cluster +0x380 queue load late; 7ULL badBitsReceived overshot 2351 r126, const s r81 inert; buffer/verbosity never reseated, orig verbosity loaded once cmp 1/2). Confirm cluster flips/size 2341; refute identical diff or size change. */
+                                          const int verbosityLevel)
 {
     if (s == 0) {
         Helper0049F710(buffer, "stats is a NULL pointer in statsToString\n");

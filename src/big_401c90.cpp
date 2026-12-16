@@ -1848,13 +1848,16 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             inert at 5192 or cascade, then revert. Semantics
             identical: cip holds the offset only until the
             bounds check, error path returns with cip dead. */
-            frm = *(cell *)(data + stk);
-            stk += sizeof(cell);
-            cip = (cell *)(ucell)*(cell *)(data + stk);
-            stk += sizeof(cell);
-            if ((ucell)cip >= (ucell)codesize)
-                RETURN_ERROR(AMX_ERR_MEMACCESS);
-            cip = (cell *)(code + (cell)cip);
+            { /* B20R129: OP_RET delayed-store frm temp (obj 5192 vs orig 5176; OP_RETN frm temp inert r128, OP_PUSH_R cnt split inert r127). Orig OP_RET 0x4023da frm born EDX, slot store [esp+0x24] delayed to 0x4023f3 after codesize cmp, before code add; OP_RETN stores immediately. Holding frmTmp across cip load/stk bumps/bounds check mirrors orig claimant; frm dead on RETURN_ERROR path. Confirm frm reg-held across cmp/size<=5192; refute inert 5192 or slot cascade, revert. */
+                cell frmTmp = *(cell *)(data + stk);
+                stk += sizeof(cell);
+                cip = (cell *)(ucell)*(cell *)(data + stk);
+                stk += sizeof(cell);
+                if ((ucell)cip >= (ucell)codesize)
+                    RETURN_ERROR(AMX_ERR_MEMACCESS);
+                frm = frmTmp;
+                cip = (cell *)(code + (cell)cip);
+            }
             break;
         case OP_RETN: /* B20R126: twin of the R125 OP_RET dose
             -- return address loaded straight into cip,
