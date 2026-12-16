@@ -1961,6 +1961,26 @@ char *Func004056E0(register const int amx, CUnk004056E0 *bParam) /* B20R108: reg
     struct CLen004056E0 {
         int m_0;
     } len;
+    /* B20R120: cellOut declared here, before result/bOld
+       (143B bOld=esi/result=edi b-load-first thru R119
+       separate cellOut; cellOut was born in R119 declared
+       last, immediately before the Helper00403100 call,
+       so its declaration position in the claimant order
+       is untried in the current skeleton). Orig mov
+       edx,[ebp+8] amx first, push esi/push edi, mov
+       edi,[ebp+0xc] bOld, mov ecx,[edi+8], lea
+       eax,[ebp+0xc] out-slot, push eax,ecx,edx, xor
+       esi,esi result: the address-taken out-cell is the
+       first frame claimant after len (push ecx), ahead
+       of both callee-saved claimants. Declaring cellOut
+       in that position should reseat result=esi /
+       bOld=edi with the amx edx load leading, cellOut
+       still coalescing into the dead bParam slot.
+       Confirm: 143B mov edx,[ebp+8] first, esi=result/
+       edi=bOld, lea/reloads still [ebp+0xc]; refute:
+       same swap inert, cellOut gets its own frame slot,
+       or any size change. */
+    int cellOut;
     /* B20R103: enum-typed register result claimant
        (orig mov edx,[ebp+8] amx first, push esi/push edi,
        mov edi,[ebp+0xc] bOld, mov ecx,[edi+8], lea
@@ -2180,7 +2200,7 @@ char *Func004056E0(register const int amx, CUnk004056E0 *bParam) /* B20R108: reg
        result; orig has no such local (push ecx len home is
        the only frame slot). Mangling unchanged. */
     /* B20R117: duplicate pre-call result zero dropped, sole birth is the R115 comma inside first argument (143B bOld=esi/result=edi thru R116 register+const cell; R111 statement zero + R115 comma zero = two births, orig single xor esi,esi at 0x4056f5 after arg pushes). Removing dead first birth changes result claimant identity, aiming esi=result/edi=bOld, mov edx,[ebp+8] first. Confirm 143B seats orig; refute same swap/size change. */
-    int cellOut; /* B20R119 fix: int out-cell (CI C2664 int** vs int*) */ /* B20R119: separate cell out-local, bOld copy kept (143B bOld=esi/result=edi b-load-first thru R118 unsigned cell; R40 separate cell dropped bOld entirely, pre-enum-result R103, optimize-t R114, comma zero R115). Orig lea eax,[ebp+0xc] out-slot, reloads [ebp+0xc] after, edi=bOld original, esi=result, mov edx,[ebp+8] amx first: the out-cell coalesces into the bParam slot dead after the bOld copy, so the bParam slot is no longer the call-written out-cell and its load need not hoist ahead of amx or claim esi through bOld. Confirm: 143B mov edx first, esi=result/edi=bOld, lea/reloads still [ebp+0xc]; refute: same swap inert, cellOut gets its own frame slot, or any size change. */
+    /* B20R120: cellOut declaration moved above result/bOld */ /* B20R119 fix: int out-cell (CI C2664 int** vs int*) */ /* B20R119: separate cell out-local, bOld copy kept (143B bOld=esi/result=edi b-load-first thru R118 unsigned cell; R40 separate cell dropped bOld entirely, pre-enum-result R103, optimize-t R114, comma zero R115). Orig lea eax,[ebp+0xc] out-slot, reloads [ebp+0xc] after, edi=bOld original, esi=result, mov edx,[ebp+8] amx first: the out-cell coalesces into the bParam slot dead after the bOld copy, so the bParam slot is no longer the call-written out-cell and its load need not hoist ahead of amx or claim esi through bOld. Confirm: 143B mov edx first, esi=result/edi=bOld, lea/reloads still [ebp+0xc]; refute: same swap inert, cellOut gets its own frame slot, or any size change. */
     Helper00403100((result = EResult004056E0_, (void *)amx), (bOld = /* B20R115: result zero born inside first Helper00403100 argument via comma (143B bOld=esi/result=edi thru R114; result zero declaration-init then pre-call statement, never in argument DAG). Orig xor esi,esi result last at 0x4056f5 after arg pushes; RTL arg evaluation mirrors birth order. Confirm 143B edx first, esi=result/edi=bOld; refute same swap/size change. */ *(CUnk004056E0 *volatile *)&bParam)->m_8, &cellOut); /* B20R89: bOld born from a volatile read of the bParam slot inside the m_8 argument (orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]/push eax,ecx,edx/xor esi,esi, esi=result edi=bOld; R80-R88 type/hint/scheduling/alloca/m_4 axes still seat bOld=esi/result=edi with the plain bParam copy hoisted first via eax). Volatile bOld slot loads were only tried born in a prior statement (pre-B20R41), never born-in-argument beside const bOld (R86) + register bParam (R83): the volatile slot read cannot be CSEd with the register bParam value or hoisted ahead of the amxOld load, so mov edi,[ebp+0xc] should seat after mov edx,[ebp+8] with result claiming esi. Mangling unchanged. */ /* R77W24: direct cdecl call, fastcall wrapper bypassed (orig is a plain cdecl site: mov edx,[ebp+8] amx / push esi / push edi / mov edi,[ebp+0xc] bOld / mov ecx,[edi+8] m_8 / lea eax,[ebp+0xc] / push eax,ecx,edx / xor esi,esi result; the R72 short-dummy __fastcall wrapper was added to force edx=amx but every wrapper round R72-R76 still loads bParam first with bOld=esi/result=edi swapped, so the dummy/wrapper value node is pure cost in the current combo). Direct call was last tried at B20R42 (obj 145), before init-at-declaration result (R47), bOld register-hint drop (R75) and amxOld alias-read (R76); direct + those three seat/load levers is untried. Wrapper struct/dummy left declared but dead. Mangling unchanged. */
     Helper004031D0((void *)cellOut, &len.m_0); /* B20R119: cellOut */
     if (!len.m_0)

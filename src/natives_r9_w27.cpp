@@ -77,8 +77,23 @@ struct CObjPoolW27 {
     // return. Confirm: 221, mov ecx,eax with cmp cx
     // traffic and pushes amid rot stores; refute:
     // movzx ecx,ax appears, inert, or size moves.
-    unsigned short Method00465380(int model, void *pos,
-                                  void *rot, float dist);
+    /* B20R120: callee params all int, matching its
+       units.csv mangling ?Wrap@CUnk00465380@@QAEGHHHH@Z
+       (still mismatched thru R119 ushort return; the
+       void*/void*/float parameter types here were
+       never varied). Orig pushes four plain dwords:
+       push edx (dist bits) / lea+push rot / lea+push
+       pos / push eax (model) 0x474b8c-9b, no x87. The
+       float dist parameter makes the fused dist arg a
+       float claimant and the void* casts pointer
+       claimants in the arg DAG amid the push ebp/esi/
+       edi interleave; int parameters (the callee's
+       true declared form) seat all four args as plain
+       dword claimants. Same values/order/frame.
+       Confirm: 221, four dword pushes, pushes amid
+       rot stores; refute: inert or size moves. */
+    unsigned short Method00465380(int model, int pos,
+                                  int rot, int dist);
     __forceinline CObjW27 *GetAt(unsigned short id)
     {
         if (id >= 2000) {
@@ -416,9 +431,9 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        Same value/order. */
     int dist00474B40 = params[8]; /* B20R116: named dist/model load temps sequenced dist-first (orig dist mov edx,[eax+0x20] 0x474b86 then model mov eax,[eax+4] destroying params base, push edx, frame store; model always params[1] in arg list unspecified order, rot temps R115. Confirm 221 single dist load before model, push edx before frame store; refute inert/reloads) */
     int model00474B40 = params[1];
-    id = pool->Method00465380(model00474B40, (void *)&pos,
-                              (void *)&rot,
-                              *(float *)&(dist = dist00474B40));
+    id = pool->Method00465380(model00474B40, (int)&pos,
+                              (int)&rot,
+                              (dist = dist00474B40));
     if (id == 0xffff) { return id; } { /* B20R107: id guard polarity -- early return, body in bare block (still mismatched thru R106 highest guard; id guard always nested-positive). Orig cmp cx,0xffff/je 0x474ba3-ac to shared movzx eax,cx return tail 0x474c0a, obj/ppool/highest region fallthrough. Confirm: 221, je to return tail, pushes amid rot stores. Refute: inert, duplicate return tail, or size moves. Same checks/values/order. */
         /* B20R74: net local dropped, direct g chain
            (R58/R59 kept the named net claimant;

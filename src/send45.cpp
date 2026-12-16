@@ -1319,7 +1319,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
        B20R20 while-form + q local inhibits it
        (obj 1588 vs orig 1595). i still zeroed in
        ACK arms, no for-init. */
-    for (; i < 4; i++) {
+    for (; i < 4; i = i + 1) { /* B20R120: explicit load-add-store i increment in priority for-tail, completing R118/R119 j sites (obj ~1593 vs orig 1595; fused i++ never respelled, last fused loop increment in Send). Orig tail 0x45ec03-0x45ec28: eax=[esp+0x2c] i slot, ecx=m308ptr, inc eax, add ecx,4 / add ebx,8 / add edi,0x10 induction pointers, cmp eax,4, then i/induction slot stores interleaved, jc head -- i materialised as eax value node beside the pointer increments. Naming i as value operand may seat that eax node vs fused i++ folding into the slot/compare. Confirm obj 1595 inc eax/cmp eax,4 tail; refute inert 1593. Same value/order, no frame/EH/mangling change. */
         while (m_68[i].Size()) { /* B20R59: plain truthiness priority Size test (orig 0x45e986 test eax,eax/jz exit -- plain exit-on-zero test, no compare; !=0 spelling never varied in current allocation, and plain-vs->0 at resend guard was +2) */
             packet = m_68[i].Pop();
             /* B20R30: split size -- plain priority-loop

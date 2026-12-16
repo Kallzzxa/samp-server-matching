@@ -1531,7 +1531,32 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
        hoists ahead of cachedLo again (seats swap),
        then restore the pin. Same values/semantics,
        mangling untouched. */
-    char *&dest2 = dest;
+    /* B20R120: dest2 reference alias eliminated, dest
+       param used directly (obj 233 vs orig 228 thru
+       R119 pin drop; dest2 alias dates from when dest
+       was a plain param, but dest became register
+       R112, p register-const R113/R116, pp alias
+       eliminated R118 -- the form now carries TWO
+       claimants for one value, register dest plus a
+       reference alias forcing slot RMW at every use,
+       the same duplication R108/R118 removed for
+       off/pp. Orig has ONE dest claimant: mov
+       eax,[esp+0xc] after ecx=cachedLo, homed back
+       into its own arg slot [esp+0x1c] 0x40e1ae after
+       edi=len, reloaded edi at the copy head
+       0x40e20f, loaded ecx/add eax(n)/stored after
+       rep movs 0x40e227-33. With ebx=node, ebp/esi=
+       offset, edi=remaining there is no callee-saved
+       seat for dest, so a sole register dest mutated
+       directly should home in its arg slot exactly
+       so, shedding the alias RMW traffic toward 228.
+       R50 dropped dest2 only with plain dest + pp +
+       off copy present; register dest without the
+       alias is untried. Same values/order/semantics,
+       mangling untouched. Confirm: size toward 228,
+       eax=dest entry, dest store after edi=len;
+       refute: inert 233 or dest claims a callee-saved
+       seat/size grows, then restore the alias. */
     /* B20R91: node declaration moved to function top (see there) */
     /* B20R39: register remaining, declared after node.
        Orig push order ebx(node), ebp(offset-lo, cmp
@@ -2082,7 +2107,7 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
            polarity or the loop-tail order. Same
            address/semantics. */
         register char *const src = rem + (char *)(node + 1); /* B20R110: const write-once src (obj 233 vs orig 228 thru R109 register avail; register src R23, split R24, operand-order R86, const dosed on pp/cachedLo/avail/n/offset but never src). Orig lea esi,[esi+ebx+4] 0x40e21a births src in esi once, rep movsd/movsb consume it, never reseated in source. Const claimant may pin esi birth against rem (also esi) coalescing and shed homing toward 228. Confirm: size toward 228, lea esi,[esi+ebx+4] before rep movs; refute: inert 233 or reseat/size grows. Same address/semantics. */ /* R86: src operand order flipped, rem first (orig lea esi,[esi+ebx+4] at 0x40e21a: SIB base=esi=rem, index=ebx=node; node-first spelling since B20R23/R82 asks base=node/index=rem, opposite SIB byte. Split-vs-single src tried B20R24/R82, operand order never. Same address/semantics) */
-        memcpy(dest2, src, n); /* B20R51: dest2 slot reload edi */
+        memcpy(dest, src, n); /* B20R120: dest direct, see alias note above */
         /* B20R25: remaining update before dest2
            update (obj 225 vs orig 228, need +3).
            Register/volatile/hoist/selection/loop-
@@ -2126,7 +2151,7 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
            dest2/rem updates move before the break as
            orig. Node still not advanced when
            newRem<0, advanced when newRem==0. */
-        dest2 += n;
+        dest += n; /* B20R120 */
         /* R75W28: newRem eliminated -- orig has ONE
            remaining value: edi homed [esp+0x10],
            sub edi,edx, stored back, js on the sub

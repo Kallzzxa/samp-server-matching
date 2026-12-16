@@ -801,6 +801,7 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
     // toward 5176; LCTRL sites kept.
     AMX_HEADER *hdr;
     register cell operand; /* B20R94 coordinator fill-in (worker 429): register operand (amx/data seat swap +0x4 persists through R85-R93 K&R/alias/decl-order/codesize-type doses; operand plain slot local in every dose, &operand never taken). Orig operand slot [esp+0x2c]-class beside code/data slots, pri=EBX/cip=EBP seated; hinting this slot claimant is a fresh allocator-priority input that may rotate amx/data to orig EDI/ESI or reseat operand/code/data slots, size-neutral if ignored. Confirm entry push edi/amx=EDI/data=ESI; refute swap persists or frame/cascade, revert. */
+    enum OPCODE opcode; /* B20R120: see dispatch head */
     /* B20R50: drop the register hint on data (obj 5160 vs orig 5176, -16;
        R49 register amx inert, R48/R47 volatile hdr reloads inert -- first
        diff still the amx/data callee-saved swap at +0x4: orig push edi /
@@ -1367,7 +1368,31 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
     CHKSTACK();
 
     for (;;) {
-        switch (*cip++) {
+        /* B20R120: named enum opcode local (obj 5192 vs
+           orig 5176, +16; ALIGN_PRI/EQ_C_ALT/XCHG/BOUNDS/
+           LCTRL/case-label/SWAP_ALT-temp/inner-switch
+           doses inert R103-R119, seat swap amx=ESI/
+           data=EDI vs orig amx=EDI/data=ESI persists).
+           Stock amx.c dispatch assigns the fetched opcode
+           to an OPCODE-typed local before the switch;
+           this file has always switched on *cip++ direct,
+           so the enum claimant never entered the allocator
+           input. Orig dispatch head 0x401e16 mov eax,[ebp]
+           / add ebp,4 / dec eax / cmp eax,0x88 / ja
+           0x402cfa / jmp table: pure EAX transient, no
+           slot store, exactly a short-lived opcode local
+           dead after dispatch. Adding it is a fresh
+           claimant-order input that may rotate amx/data
+           to orig EDI/ESI; size-neutral expected (same
+           dec/cmp/table head, no home slot, address never
+           taken, C89 declaration at block start below).
+           Confirm: entry push edi, amx=EDI, data=ESI,
+           size toward 5176; refute: swap persists inert
+           at 5192, or opcode takes a frame slot and
+           displacements cascade, then revert. Semantics
+           identical. */
+        opcode = (enum OPCODE)*cip++;
+        switch (opcode) {
         case OP_LOAD_PRI:
             pri = *(cell *)(data + *cip++);
             break;

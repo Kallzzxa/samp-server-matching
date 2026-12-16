@@ -1055,7 +1055,36 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         register CPacket0045F7F0 *firstPacket =
             DeserializePacket(&bs, time);
         packet = firstPacket;
-        if (!firstPacket)
+        /* B20R120: equality null test on firstPacket
+           (obj 2614 vs orig 2613, +1 before +0x33e
+           cleanup reloc; R53 assign-in-condition, R54
+           plain temp, R56 store-after-test +16, R106
+           register temp, R117 positive early-exit
+           guard 2602 and R119 rangeHole 2630 all
+           inert/refuted -- the null test's node form
+           itself never varied, always !firstPacket).
+           Orig 0x45fb1d-0x45fb36: mov ebp,eax / test
+           ebp,ebp / mov [esp+0x14],ebp / jnz loop /
+           lea ecx,[esp+0x20] / mov byte
+           [esp+0x16c],AL / call ~CRangeList -- the
+           EH-state byte reuses AL, the known-zero
+           DeserializePacket result still in eax
+           (7-byte encoding vs 8-byte imm-0 at the
+           other cleanups 0x45fb58/0x460158, exactly
+           the +1). The ! node lets VC treat the test
+           as a boolean negation and kill eax before
+           the return cleanup, emitting imm-0; an
+           explicit == 0 equality node binds the
+           comparison to the zero value itself,
+           inviting eax-zero liveness into the
+           cleanup and the AL state store. Same
+           call, slot store, branch target, return
+           and EH scopes; semantics identical.
+           Confirm: 2614 -> 2613, +0x33e shift
+           clears; refute: still 2614 (VC
+           canonicalises == 0 to the same test node
+           and imm-0 state store). */
+        if (firstPacket == 0)
             return hasAcks;
     }
 

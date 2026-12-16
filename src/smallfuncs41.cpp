@@ -319,18 +319,13 @@ done241g:; // B20R11F: done label
     const int gid41 = U16_A41(*(volatile unsigned short *)&params[1]); /* B20R110: const gid41 eax claimant statement between poolr41 reload and Get call, id conversion extracted from arg list (orig 4799cc mov ecx,[ebp-0x10] pool / 4799cf xor eax,eax / 4799d1 mov ax,[esi+4] / push eax / call Get -- conversion seats eax after ecx reload and completes before the push; inline U16/volatile arg conversion evaluates inside the call expression so xor/mov ax can seat a scratch or sink relative to the pool reload, R90 sequenced only the pool reload and R98 const obj41, conversion claimant never extracted here. Confirm xor eax/mov ax,[esi+4]/push eax after ecx reload, frame 0x10, size toward orig 351; refute unchanged already eax form, or gid41 home slot grows frame) */
     CObj28A41 *const obj41 = poolr41->Get0046FE10(gid41); /* B20R98: const obj41 eax claimant (orig Get result held eax across arg pushes, mov ecx,eax last; plain obj can reseat/spill; renamed obj41, outer obj decl same scope cannot shadow). Confirm eax held to 8b c8 size->351; refute unchanged/home slot */
     if (!obj41) goto ret041g;
-    const int a841 = *(volatile int *)&params[8]; /* B20R95: const a841 edx claimant, held across a941/a741 loads to test/setnz dl (4799df-4799eb); no frame/EH change, frame stays 0x10. Confirm: edx par8 load first, push ecx par9, size toward 351; refute: unchanged or a841 home slot grows frame */ /* B20R89: par8/par9 pre-call locals in orig load order (asm 4799df edx=params[8] load, 4799e2 ecx=params[9] load, push ecx, then ecx=params[7] -- both loads precede every push; orig 351, obj post-R88 unknown. Volatile reads inside the arg list evaluate right-to-left, so par9 can load before par8 despite R85 IntA41 drop. Plain short-lived locals force both loads before arg pushes begin; eax=obj, ebx=str1, esi=params, edi=str2 leave only ecx/edx free, so a841 seats edx and a941 ecx as orig, no frame slot expected. Confirm: edx par8 load before ecx par9 load+push, frame stays 0x10; refute: load order unchanged or a home slot grows frame) */
-    const int a941 = *(volatile int *)&params[9]; /* B20R96: const a941 ecx claimant (asm 4799df edx=params[8], 4799e2 ecx=params[9], 4799e5 push ecx, 4799e6 ecx=params[7] -- par9 sits in ecx only until its push, across no load but immediately before the par7 load reuses ecx; R95 made a841 const, a941 stayed plain and can reseat to a scratch or spill since its sole use is the final arg push. Const single-def claimant pins the ecx seat and push-before-par7-load order, mirror const a841 R95/const pid41 pattern. No decl-order/frame/EH change, frame stays 0x10, ebx=str1/esi=params/edi=str2 unchanged. Confirm: 8b 4e 24 51 8b 4e 1c sequence after edx par8 load, size toward 351; refute: unchanged, or a941 gains a home slot and frame grows) */
-    /* B20R97: const a741 ecx claimant completing R95/R96 const a841/a941 set (orig 4799e6 ecx=params[7] after push ecx par9, held to BoolA41 arg; plain a741 can reseat/spill). Confirm ecx par7 load after par9 push, size toward 351; refute unchanged/home slot grows frame 0x10 */ const int a741 = *(volatile int *)&params[7]; /* B20R92: par7 pre-call local extending R89 par8/par9 (orig 4799df edx par8/ecx par9/push ecx/4799e6 ecx par7/test edx setnz/test ecx; volatile par7 in arg list evaluates after Bool par8 RTL so test can precede load; statement forces load first, push a941 frees ecx; no EH/frame. Confirm seq size->351; refute unchanged/spill) */
-    const bool b841 = (bool)a841; /* B20R117: bool conversion claimants interleaved in orig test order, casts extracted from arg list (orig 4799df edx par8/ecx par9/push ecx/ecx par7/4799e9 test edx/setnz dl/test ecx/setnz cl/push edx/edx par6/push ecx/ecx par5/test edx/setnz dl/test ecx/setnz cl/push edx/edx par4/push ecx/push edx -- each bool conversion seats dl/cl right after its pair load, before next pair loads; R107 direct casts in arg list evaluate RTL so all four test/setnz can cluster at call. b8/b7 born after a7 load, b6/b5 after a5 load, a4 last. Confirm test/setnz pairs interleaved with pushes, frame 0x10, size toward 351; refute unchanged or bool home slots grow frame) */
-    const bool b741 = (bool)a741; // B20R117: b741 cl claimant (see b841)
-    const int a641 = *(volatile int *)&params[6]; /* B20R103: const a6/a5/a4 snapshots completing R95-R97 const a8/a9/a7 set (orig 4799f4 edx=[esi+0x18] par6/test/setnz dl after a7 push, 4799f8 ecx=[esi+0x14] par5/test/setnz cl, 479a06 edx=[esi+0x10] par4 push edx -- a6/a5/a4 stayed inline volatile arg reads R40, evaluated right-to-left inside the call so loads can sink/reseat vs pre-call a8/a9/a7 claimants. Snapshots in orig load order a6,a5,a4 name edx/ecx/edx claimants; no decl/frame/EH change expected, frame 0x10. Confirm: edx par6/ecx par5/edx par4 loads in orig slots, size toward orig 351; refute: unchanged already that order, or home slots grow frame) */
-    const int a541 = *(volatile int *)&params[5]; // B20R103: const a5 ecx claimant (see a6 above)
-    const bool b641 = (bool)a641; // B20R117: b641 dl claimant after a5 load (see b841)
-    const bool b541 = (bool)a541; // B20R117: b541 cl claimant (see b841)
-    const int a441 = *(volatile int *)&params[4]; // B20R103: const a4 edx claimant (see a6 above)
-        /* B20R107: BoolA41 dummy-helper drop, direct bool casts on const a5-a8 claimants (orig test/setnz dl/cl pairs interleaved with pushes 4799e9-479a0a; helper copy claimant can reseat edx/ecx pairing now that snapshots are const R95-R103. Confirm test/setnz interleave, size toward orig 351, frame 0x10; refute unchanged or cast widening) */ obj41->Method0048F710(str1r, str2, a441, b541, /* B20R40: volatile-source arg reads (asm 4799df edx=[esi+0x20] par8, ecx=[esi+0x24] par9 push ecx, ecx=[esi+0x1c] par7 test/setnz, edx=[esi+0x18], ecx=[esi+0x14], edx=[esi+0x10] par4 push edx -- every arg is a register load before test/push; BoolA41/IntA41 identity helpers R39 inert at obj 346 vs orig 351 because copy-propagation folds back to cmp dword[esi+off],0 / push dword[esi+off] memory forms, 1 byte shorter each. Volatile source reads cannot fold to memory cmp/push, forcing mov reg,[esi+off] + test reg/setnz and mov+push) */
-                        b641, b741, b841, a941); /* B20R89: a841/a941 locals as final args (see decl above; supersedes R85 volatile par9 arg read) */
+    obj41->Method0048F710(str1r, str2, /* B20R120: final-call args inline volatile reads + bool casts in arg list, claimant statements dropped (orig 4799df edx=params[8]/ecx=params[9]/push ecx/ecx=params[7]/test edx/setnz dl/test ecx/setnz cl/push edx/edx=params[6]/push ecx/ecx=params[5]/test/setnz pairs/push edx/edx=params[4]/push ecx/push edx -- loads/tests/pushes interleaved right-to-left exactly as arg evaluation; R95-R117 claimant statements hoist all loads/tests ahead of pushes). Confirm interleave, frame 0x10, size toward 351; refute unchanged or bool temp slots grow frame) */
+                        *(volatile int *)&params[4],
+                        (bool)*(volatile int *)&params[5],
+                        (bool)*(volatile int *)&params[6],
+                        (bool)*(volatile int *)&params[7],
+                        (bool)*(volatile int *)&params[8],
+                        *(volatile int *)&params[9]);
     return 1;
 ret041g: // B19R9: return-0 tail after return 1 (orig layout)
     return 0;
@@ -347,14 +342,14 @@ int Func0047A230(void *amx, int *params)
        soup obj 333 vs orig 332. Confirm 332; refute moves away. */
     CBitA41 bs;
     if (g_004FC438_A41->m_8->Entry25A41((unsigned short)params[1])) {
-        float x = *(float *)&params[2];
-        float y = *(float *)&params[3];
-        float z = *(float *)&params[4];
-        float w = *(float *)&params[5];
+        float x = *(float *)&params[2]; /* B20R120: y/z/w int locals, only x float (orig 47a2b3 eax=[esi+0xc] y / fld [esi+8] x / ecx=[esi+0x10] z / fstp x / edx=[esi+0x14] w, int stores to y/z/w slots interleaved with first Write pushes; R119 four float locals can fld/fstp all four). Confirm one fld/fstp + int loads, frame 0x128/bs esp+0x18, size toward 332; refute unchanged/already int loads or slot shift) */
+        int y = params[3];
+        int z = params[4];
+        int w = params[5];
         Write32A41(&bs, *(int *)&x);
-        Write32A41(&bs, *(int *)&y);
-        Write32A41(&bs, *(int *)&z);
-        Write32A41(&bs, *(int *)&w);
+        Write32A41(&bs, y);
+        Write32A41(&bs, z);
+        Write32A41(&bs, w);
         g_004FC438_A41->Send00493C10(g_sz004BE884_A41, &bs,
                                      (unsigned short)params[1], 2);
         return 1;
@@ -552,8 +547,9 @@ int Func0047B4F0(void *amx, int *params)
        bs ebp-0x124, frame 0x118. Prior soup obj vs orig 341.
        Confirm 341; refute moves away / funclet lost. */
     int len;
-    if (g_004FC438_A41->m_8->EntryA41((unsigned short)params[1])) {
-    Helper00403100(amx, params[2], (int *)&params);
+    int *par = params; /* B20R120: plain par edi claimant, guard/Write16 id read via par (orig edi=params held whole function, ax=[edi+4] guard and Write16 id, cell in params home [ebp+0xc]; R119 params[1] after Helper00403100 overwrites params with cell reads through cell, not params). Confirm edi=params, frame 0x118/bs ebp-0x124, size toward 341; refute par home slot grows frame) */
+    if (g_004FC438_A41->m_8->EntryA41((unsigned short)par[1])) {
+    Helper00403100(amx, par[2], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
@@ -563,7 +559,7 @@ int Func0047B4F0(void *amx, int *params)
     }
     int slen = strlen(str);
     CBitA41 bs;
-    Write16A41(&bs, (unsigned short)params[1]);
+    Write16A41(&bs, (unsigned short)par[1]);
     Write8A41(&bs, (unsigned char)slen);
     bs.Write2(str, (unsigned char)slen);
     ((CNetA41u *)g_004FC438_A41)
@@ -584,7 +580,8 @@ int Func0047B810(void *amx, int *params)
        Confirm 340 + funclet 0x4b1650 intact; refute moves away. */
     int time;
     int len;
-    Helper00403100(amx, params[1], (int *)&params);
+    int *par = params; /* B20R120: plain par ebx claimant, time/style read via par after extraction (orig ebx=params, eax=[ebx+8] time to ebp-0x10, ebx=[ebx+0xc] style; R119 params[2]/[3] after Helper00403100 overwrites params with cell reads through cell). Confirm ebx=params then style, frame 0x11c, size toward 340, funclet intact; refute par home slot) */
+    Helper00403100(amx, par[1], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
@@ -592,8 +589,8 @@ int Func0047B810(void *amx, int *params)
     } else {
         str = 0;
     }
-    time = params[2];
-    int style = params[3];
+    time = par[2];
+    int style = par[3];
     if (!str)
         str = g_004FC400_A41;
     int slen;
@@ -2054,7 +2051,7 @@ int Func00481C60(void *amx, int *params)
         arr = e->m_8;
         int i;
         char **pp = arr;
-        for (i = 0; ; i++, pp++) {
+        for (i = 0; i < count; i++, pp++) { /* B20R120: counted for loop, found block inline (orig edi=i/edx=pp, strcmp, inc edi/add edx,4/cmp edi,[ebp-0xc] count/jl head, found test i bounds out-of-line; R119 for(;;)+i+1>=count break can rotate/test differently). Confirm jl back-edge on count slot, frame 0x18, size toward 393; refute unchanged) */
             if (!strcmp(str, *pp)) {
                 if (i >= 0 && i < count) {
                     char *value = arr[(e->m_10 + 1) * count + i];
@@ -2065,8 +2062,6 @@ int Func00481C60(void *amx, int *params)
                 }
                 break;
             }
-            if (i + 1 >= count)
-                break;
         }
     }
     Helper0046FCB0(amx, params[3], g_sz004B6404_C41, params[4]);
@@ -2106,11 +2101,9 @@ int Func00481DF0(void *amx, int *params)
     arr = e->m_8;
     int i;
     char **pp = arr;
-    for (i = 0; ; i++, pp++) {
+    for (i = 0; i < count; i++, pp++) { /* B20R120: counted for loop (orig edi=i/edx=pp, strcmp, inc edi/add edx,4/cmp edi,[ebp-8] count/jl head, fallthrough return 0, found bounds test; R119 for(;;)+i+1>=count return can rotate/test differently; i==count falls into bounds return below). Confirm jl back-edge, frame 0x14, size toward 331; refute unchanged) */
         if (!strcmp(str, *pp))
             break;
-        if (i + 1 >= count)
-            return 0;
     }
     if (i < 0 || i >= count)
         return 0;

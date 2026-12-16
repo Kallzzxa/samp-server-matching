@@ -252,6 +252,21 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
        plus exact int** GetAddr overload below (never
        combined: R37 int* dest still cast to the int*
        helper) removes both cast claimants. */
+    /* B20R120: dest declared before the g guard
+       (orig push ecx dest slot is the first
+       instruction, before the g-null test, then
+       GetAddr ecx=[edi+8] addr / edx=amx reload /
+       lea eax=&dest push eax/ecx/edx, size 95;
+       obj rotated edx/eax/ecx, dest after the
+       guard since R75 on older skeletons, never
+       dest-first on the R117 short-circuit +
+       R118 m_d + R119 destPtr-drop skeleton).
+       First-local dest claimant seeded before
+       the guard/elem claimants, aiming &dest
+       lea eax, addr ecx, amx edx. Confirm:
+       rotation flips ecx/edx/eax, size 95;
+       refute: same rotation. Semantics same. */
+    register int *dest;
     if (!g_004FC444) {
         return 0;
     }
@@ -272,7 +287,8 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
        volatile-qualified dest pointer never). Volatile dest makes
        &dest/reload volatile claimants, reseeding allocator order
        aiming &dest eax, addr ecx, amx edx; reload already orig. */
-    register int *dest; /* B20R93: register dest (orig lea eax,[esp+8] &dest push eax, ecx=[edi+8] addr, edx=amx reload, size 95; obj rotated addr edx/amx eax/&dest ecx through R21-R92 incl register elem/params/wrapper-params, const amx+params R91/R92, member-fastcall+reference-out+return wrapper R86-R90 -- register hint never on the address-taken dest local itself). Register claimant raises &dest colouring priority aiming lea eax, addr ecx, amx edx as orig; address-taken so slot/push ecx frame unchanged. Confirm: rotation flips, size 95; refute: same rotation (hint ignored for address-taken local). Semantics identical, mangling unchanged. */
+    /* B20R120: dest decl moved before g guard above. */
+    /* B20R93: register dest (orig lea eax,[esp+8] &dest push eax, ecx=[edi+8] addr, edx=amx reload, size 95; obj rotated addr edx/amx eax/&dest ecx through R21-R92 incl register elem/params/wrapper-params, const amx+params R91/R92, member-fastcall+reference-out+return wrapper R86-R90 -- register hint never on the address-taken dest local itself). Register claimant raises &dest colouring priority aiming lea eax, addr ecx, amx edx as orig; address-taken so slot/push ecx frame unchanged. Confirm: rotation flips, size 95; refute: same rotation (hint ignored for address-taken local). Semantics identical, mangling unchanged. */
     /* B20R22: register elem claimant, plain len
        (obj 97 vs orig 95, orig push edi at +0x10
        where obj has a mov).  Prior register hints
@@ -615,10 +631,24 @@ int Func00479F70(register void * const amx, register int * const params) /* B20R
             register const EAddrTexW49 addr =
                 (EAddrTexW49)*(params + 2);
             (void)Helper00403100(amx, (int)addr, destp);
-            CBodyW49 *self = (CBodyW49 *)((char *)this + 0x112);
             enum ELenTexW49 { ELenTexW49_ };
             register const ELenTexW49 len =
                 (ELenTexW49)*(params + 3);
+            /* B20R120: name advance born after len
+               (orig GetAddr ecx=[edi+8] addr /
+               edx=amx / lea eax=&dest, then len
+               eax=[edi+0xc], dest reload ecx,
+               add esi,0x112 at the SetString push,
+               size 98; obj rotated edx/eax/ecx,
+               self advance computed before len
+               since the R117 member extraction).
+               Orig birth order: name claimant last,
+               after len/dest, reseeding colouring
+               aiming addr ecx, amx edx, &dest eax.
+               Confirm: rotation flips ecx/edx/eax,
+               size 98; refute: same rotation.
+               Same value/order/semantics. */
+            CBodyW49 *self = (CBodyW49 *)((char *)this + 0x112);
             /* B20R119: destPtr intermediate dropped,
                twin of 0x479f10 (orig single dest
                reload mov ecx,[esp+0x14], GetAddr
@@ -892,7 +922,22 @@ int Func0047A120(register void * const amx, register int * const params) /* B20R
             return reinterpret_cast<CNetVehW49 *>(g_004FC438);
         }
     };
-    CVehiclePoolW49 * const pool = ((CVehiclePoolW49 *const volatile *)CNetGetW49::Get())[3]; /* B20R112: pool load via index form [3] instead of member m_c (orig a1 mov eax,ds:g 0x47a12e / mov ecx,[eax+0xc] pool 0x47a13a, size 263; obj 264 8b0d g coalesced into pool ecx through R74-R111 claimant axes, pool load always member-offset form). Scaled-index addressing gives the pool load a distinct DAG node from member-offset, reseeding entry colouring aiming g eax a1, pool ecx; volatile load and offset 0xc preserved. Confirm: obj 263, a1 at +0xe; refute: still 264/8b0d unchanged. Same value/order, mangling unchanged. */ /* B20R105: register dropped from const pool (orig a1 mov eax,ds:g / mov ecx,[eax+0xc] pool, slot eax=[ecx+edx*4+0x3f54], size 263; obj 264 8b0d g coalesced into pool ecx, register+const pool R95 kept through direct-slot/goto/short-circuit skeleton R102-R104, plain const pool unjudged on it). Removing pool's register claimant frees entry colouring so g can seat eax (a1) and pool ecx as orig. Confirm obj 263 a1 at +0xe; refute still 264/8b0d. Semantics/mangling unchanged. */ /* B20R95: register+const pool (orig a1 mov eax,ds:g / mov ecx,[eax+0xc] pool before sub esp, ax id cmp ax,2000 jae, slot eax=[ecx+edx*4+0x3f54], size 263; obj 264 8b0d g coalesced pool ecx R74-R94 incl register pool plain R80, const pool R87, helper-return g R88, fastcall getter R91, const amx R94 -- register and const pool never combined). Write-once register pool claimant seats ecx orig, forcing g load eax a1 moffs. Confirm obj 263 a1 +0xe; refute 264/8b0d. Semantics identical. */ /* B20R88: orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool before sub esp, ax id, cmp ax,2000, slot [ecx+edx*4+0x3f54]; obj 264=8b0d mov ecx,ds:g coalesced through direct/pool/reference/getter/register/volatile/template/chain/const R74-R87, g never a helper return-value claimant (eax seat by convention, cf VidOfW49 R16). Get() return seats g eax a1, pool ecx; volatile m_c + const pool kept. Confirm 263 a1 +0xe; refute 264/8b0d. No signature change. */ /* B20R90: pool declared before id, orig birth order (orig a1 mov eax,ds:g then mov ecx,[eax+0xc] pool before sub esp, ax id after params esi, cmp ax,2000, slot [ecx+edx*4+0x3f54]; obj 264 8b0d g coalesced into pool ecx through direct/pool/reference/getter/named-id/register/volatile/template/chain/const-pool/helper-return R74-R88, const id before pool R89; pool-first only on plain R76-R79 skeleton, never with const id plus const pool plus helper-return g plus volatile m_c). Reseeding birth order to orig should seat g eax pool ecx. Confirm 263 a1 +0xe; refute 264 8b0d. Independent initialisers, semantics identical. */
+    /* B20R120: plain pool member chain, matched
+       sibling 0x4718b0 shape (orig a1 mov eax,ds:g
+       / mov ecx,[eax+0xc] pool before sub esp,
+       ax id cmp ax,0x7d0 jae, movzx edx,ax, slot
+       eax=[ecx+edx*4+0x3f54], size 263; obj 264
+       8b0d g coalesced into pool ecx, pool expr
+       helper-return + volatile + index [3] since
+       R88/R84/R112, plain g->m_c last on the
+       R76/R83 skeletons, never on the R102 goto +
+       R117 aggregate + R119 id-reference skeleton).
+       Dropping the three non-orig claimants seats
+       g eax (a1) and pool ecx as in the matched
+       sibling. Confirm: obj 263, a1 at +0xe;
+       refute: still 264/8b0d. Same value/order,
+       const pool kept, mangling unchanged. */
+    CVehiclePoolW49 * const pool = g_004FC438->m_c; /* B20R112: pool load via index form [3] instead of member m_c (orig a1 mov eax,ds:g 0x47a12e / mov ecx,[eax+0xc] pool 0x47a13a, size 263; obj 264 8b0d g coalesced into pool ecx through R74-R111 claimant axes, pool load always member-offset form). Scaled-index addressing gives the pool load a distinct DAG node from member-offset, reseeding entry colouring aiming g eax a1, pool ecx; volatile load and offset 0xc preserved. Confirm: obj 263, a1 at +0xe; refute: still 264/8b0d unchanged. Same value/order, mangling unchanged. */ /* B20R105: register dropped from const pool (orig a1 mov eax,ds:g / mov ecx,[eax+0xc] pool, slot eax=[ecx+edx*4+0x3f54], size 263; obj 264 8b0d g coalesced into pool ecx, register+const pool R95 kept through direct-slot/goto/short-circuit skeleton R102-R104, plain const pool unjudged on it). Removing pool's register claimant frees entry colouring so g can seat eax (a1) and pool ecx as orig. Confirm obj 263 a1 at +0xe; refute still 264/8b0d. Semantics/mangling unchanged. */ /* B20R95: register+const pool (orig a1 mov eax,ds:g / mov ecx,[eax+0xc] pool before sub esp, ax id cmp ax,2000 jae, slot eax=[ecx+edx*4+0x3f54], size 263; obj 264 8b0d g coalesced pool ecx R74-R94 incl register pool plain R80, const pool R87, helper-return g R88, fastcall getter R91, const amx R94 -- register and const pool never combined). Write-once register pool claimant seats ecx orig, forcing g load eax a1 moffs. Confirm obj 263 a1 +0xe; refute 264/8b0d. Semantics identical. */ /* B20R88: orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool before sub esp, ax id, cmp ax,2000, slot [ecx+edx*4+0x3f54]; obj 264=8b0d mov ecx,ds:g coalesced through direct/pool/reference/getter/register/volatile/template/chain/const R74-R87, g never a helper return-value claimant (eax seat by convention, cf VidOfW49 R16). Get() return seats g eax a1, pool ecx; volatile m_c + const pool kept. Confirm 263 a1 +0xe; refute 264/8b0d. No signature change. */ /* B20R90: pool declared before id, orig birth order (orig a1 mov eax,ds:g then mov ecx,[eax+0xc] pool before sub esp, ax id after params esi, cmp ax,2000, slot [ecx+edx*4+0x3f54]; obj 264 8b0d g coalesced into pool ecx through direct/pool/reference/getter/named-id/register/volatile/template/chain/const-pool/helper-return R74-R88, const id before pool R89; pool-first only on plain R76-R79 skeleton, never with const id plus const pool plus helper-return g plus volatile m_c). Reseeding birth order to orig should seat g eax pool ecx. Confirm 263 a1 +0xe; refute 264 8b0d. Independent initialisers, semantics identical. */
     /* B20R114: enum-typed id claimant (orig a1 mov eax,ds:g 0x47a12e, mov ecx,[eax+0xc] pool, mov ax,[esi+4] id, cmp ax,0x7d0 jae, movzx edx,ax, slot eax=[ecx+edx*4+0x3f54], size 263; obj 264 8b0d g coalesced into pool ecx, id ushort in every dose incl register-const lvalue R97/ptr-arith R110/reuse R111, enum id never here). Distinct enum ax claimant pins id against pool ecx so g seats eax a1. Confirm obj 263 a1 at +0xe; refute still 264/8b0d or movzx id materialisation. Same load/value/order, bound/index/Write/Send convert implicitly. */
     const unsigned short &id = *(unsigned short *)(params + 1); /* B20R119: id as const reference to the params word (orig a1 mov eax,ds:g / mov ecx,[eax+0xc] pool, mov ax,[esi+4] cmp ax,0x7d0 jae, movzx edx,ax slot, then id word reloaded fresh at Write xor eax/mov ax,[esi+4] and Send xor ecx/mov cx,[esi+4] -- orig never keeps an id value claimant, size 263; obj 264 8b0d g coalesced into pool ecx, id a value claimant in every dose incl ushort lvalue copy R96, register-const R97, enum R114, reuse R111). Reference binding makes every id use a fresh [esi+4] word load exactly as orig and removes the entry id value claimant competing with g/pool, aiming g eax a1, pool ecx. Confirm: obj 263, a1 at +0xe, three 66 8b reloads; refute: still 264/8b0d. Same checks/values/order, mangling unchanged. */ /* B20R110: pointer-arithmetic address form for the id word load (orig a1 mov eax,ds:g / mov ecx,[eax+0xc] pool / mov ax,[esi+4] id / cmp ax,0x7d0 jae / movzx edx,ax / slot eax=[ecx+edx*4+0x3f54], size 263; obj 264 8b0d g coalesced into pool ecx, id address always &params[1] subscript-address or cast-of-cell in every dose incl register-const lvalue id R97). (params+1) address computation is a distinct claimant from &params[1] (disp folded off esi either way, word width kept), reseeding entry colouring aiming g eax a1, pool ecx, id ax. Confirm 263 a1 at +0xe; refute 264/8b0d unchanged. Same id/checks/order, mangling unchanged) */ /* B20R97: register added to const lvalue id (obj 264 vs orig 263, 8b0d g coalesced pool ecx; lvalue id R96, register+const pool R95, const id R89, helper-return g, fastcall getter, const amx tried, register id never combined with const lvalue form). Orig a1 mov eax,ds:g 0x47a12e, mov ecx,[eax+0xc] pool, mov ax,[esi+4] id overwriting eax, cmp ax,0x7d0/jae, movzx edx,ax, slot eax=[ecx+edx*4+0x3f54], size 263. Register const word claimant strengthens ax live set against pool ecx so g load seats eax a1 instead of coalescing into pool. Frame/EH unchanged, bs scope untouched. Confirm: obj 263, a1 at +0xe, 66 8b 46 04; refute: still 264/8b0d. Same id/checks/order. */ /* B20R96: id via genuine ushort lvalue (cast-of-int-cell in every named-id form since R79, const id R89, register+const pool R95; lvalue id never tried here, twin EDF0/F7E0/FAC0 R78-R80). Orig a1 mov eax,ds:g 0x47a12e, mov ecx,[eax+0xc] pool, mov ax,[esi+4] id overwriting eax, cmp ax,0x7d0/jae, movzx edx,ax, slot eax=[ecx+edx*4+0x3f54], size 263; obj 264 8b0d g coalesced into pool ecx. Word-field lvalue load is the ax claimant orig shows, distinct from cast movzx claimant, reseeding entry so g seats eax a1 and pool ecx. Frame/EH unchanged (bs scope untouched). Confirm: obj 263, a1 at +0xe, 66 8b 46 04; refute: still 264/8b0d or movzx id load. Same id/checks/values. */ /* B20R89: const id local (plain id since named-id dose; const pool R87/helper-return g R88 kept, obj 264 8b0d vs orig 263 a1 mov eax,ds:g/mov ecx,[eax+0xc] pool, ax id cmp ax,2000). Write-once id claimant reseeds entry colouring so g seats eax and pool ecx. Confirm 263 a1; refute 264. Coordinator dose, worker 429. */
     /* B20R93: const veh born by initialisation, not

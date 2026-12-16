@@ -1749,7 +1749,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        body-local, no frame/EH/decl change. Confirm:
        +0x24 mov edi,[data], cmp bl,0xff standalone;
        refute: data stays ebx or test bytes grow). */
-    if (!bs.ReadC(&rpc.m_4, 32, 1) || !data)
+    if (!bs.ReadC(&rpc.m_4, 32, 1) || data == 0) /* B20R120: explicit data==0 vs !data in ReadC guard (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data], 0x45207d test al,jz fail after ReadC, cmp bl,0xff standalone; !data form in every dose since R93 split, explicit-zero never tried here -- comparison node may reseat data/fn range live across ReadC to edi). Confirm: +0x24 mov edi,[data]; refute: data stays ebx or obj grows. */
         return 0;
     /* B20R76: fn (still holding data) is re-tested
        after idx is born (orig mov edi,[data], cmp
@@ -2109,7 +2109,7 @@ sendLoop38:
                 m_3c4.m_18[(unsigned char)*(j + data)] = /* B20R109: explicit self-assign vs postfix++ (771 vs orig 772; orig load/lea/inc edx/store data reload per iter 0x453b90) */
                     m_3c4.m_18[(unsigned char)*(j + data)] + 1;
                 while (++j < (unsigned int)bytes);
-            m_3c4.m_420 += bytes;
+            m_3c4.m_420 = m_3c4.m_420 + bytes; /* B20R120: m_420 explicit self-assign vs compound += (obj 771 vs orig 772; orig 0x453bad add [esi+0x7e4],ebx single RMW after histogram loop; compound form in every dose, self-assign only on m_428 R113 and histogram cell R109, never m_420 -- explicit load/add/store node may restore merged byte). Confirm: obj 772 add [esi+0x7e4],ebx kept; refute: stays 771 or grows. */
         }
         /* B20R91: m_41c Huffman test through a
            volatile int view (obj 771 vs orig 772;
@@ -2488,7 +2488,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         case 3:
             goto plugin38;
         }
-        f.indices[0] = idx;
+        *f.indices = idx; /* B20R120: deref store vs f.indices[0] subscript (obj ~705 vs orig 731; orig 0x455249 mov [edi],eax idx store through alloca ptr in edi, count=1 store after; subscript form in every dose, deref never tried here -- plain deref node may reseat indices/idx scheduling toward orig). Confirm: obj toward 731, mov [edi],eax kept; refute: inert ~705 or grows. */
         goto haveCount38;
     plugin38:
         ;
@@ -2861,7 +2861,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        idx 0..255 identical. R40 dose dropped untested
        in file revert.) */
     register const int idx = Helper004A1E09() % 256; /* B20R98: const idx (obj 569 vs 570 inc eax vs inc al; idx register plain since R41 never const, len forms R46-R97 kept inc eax; write-once ebx/bl chain ahead of len). Confirm 570 inc al; refute 569. */
-    remote->m_cb4 = (unsigned char)idx;
+    remote->m_cb4 = idx; /* B20R120: implicit conversion, byte cast dropped (obj 569 vs orig 570 inc eax vs inc al 0x4559fa, mov bl,al 0x4559fe; orig 0x4559c8 mov [edi+0xcb4],bl byte store from ebx idx chain ahead of bs2 ctor/strlen; explicit cast in every dose, implicit only on len R96-R103 -- assignment conversion to byte member may narrow idx chain and reseat len +1 to inc al). Confirm: obj 570 inc al/mov bl,al; refute: stays 569 or grows. */
     CBit38 bs2;
     /* B20R44: byte-cast index (orig movzx eax,bl /
        lea eax,[eax+eax*2] / shl eax,5 name entry;
@@ -3433,7 +3433,7 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
         // call; orig duplicates GetTime per arm into
         // a shared arg tail -- asymmetry should break
         // the suffix identity).
-        const unsigned char eq = id.Equal(&g_004CAC3C); /* B20R97: const eq both arms, minimal local (const bsdata/bsbits pair R96, plain pair R95, register pair dropped earlier inert; eq plain through type/load/volatile/register doses, const eq never tried). Orig head 0x45625d mov esi,ecx this/0x45625f mov eax,[esi+0xc] stored-bits load ahead of bs ctor and the broadcast/Equal branch split; eq is the write-once Equal result selecting broadcast vs V12/vtable send in each arm, and const cannot coalesce with bsdata/bsbits/now ranges, which may reseat that branch scheduling. No frame/EH/layout change. Confirm size toward orig with head esi/m_c load order intact; refute unchanged or grows. */ // B20R13: orig Equal call, test al, then ebx/edi field loads, then jz
+        register const unsigned char eq /* B20R120: register+const eq, broadcast arm only (orig 0x4562c4 call Equal/test al,al, ebx/edi bs loads, jz else; const eq R97, register+const never on eq). Confirm toward 367 test+loads before jz; refute inert/grows. */ = id.Equal(&g_004CAC3C); /* B20R97: const eq both arms, minimal local (const bsdata/bsbits pair R96, plain pair R95, register pair dropped earlier inert; eq plain through type/load/volatile/register doses, const eq never tried). Orig head 0x45625d mov esi,ecx this/0x45625f mov eax,[esi+0xc] stored-bits load ahead of bs ctor and the broadcast/Equal branch split; eq is the write-once Equal result selecting broadcast vs V12/vtable send in each arm, and const cannot coalesce with bsdata/bsbits/now ranges, which may reseat that branch scheduling. No frame/EH/layout change. Confirm size toward orig with head esi/m_c load order intact; refute unchanged or grows. */ // B20R13: orig Equal call, test al, then ebx/edi field loads, then jz
         /* B20R14: register bsbits/bsdata (obj -9; eq type,
            load sequencing, volatile reload/idCopy and
            arm-asymmetry doses recorded, arms still merge
@@ -4061,7 +4061,7 @@ void *CRak38::Method00457CA0()
        Confirm: obj toward 362, two Head sites, first
        loop jbe-skip/inc/cmp/jc; refute: inert 350). */
     i = 0;
-    if (m_3b8.m_4) {
+    if (0 < m_3b8.m_4) { /* B20R120: first plugin-loop entry guard 0<count operand order (obj 350 merged vs orig 362 two Head sites; orig 0x457cb4 mov eax,[esi+0x3bc]/xor edi,edi/test eax,jbe drain, i=0 separate xor never compare operand; plain truth guard in every dose, count-alone 0< only on siblings 453ac0 R110/4551a0 R114 -- guard node may reseat i/queue/list claimants and unmerge Head). Confirm: obj toward 362, two Head sites; refute: inert 350 or grows. */
         do {
             ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
         } while (++i < m_3b8.m_4);
@@ -4740,7 +4740,7 @@ accept38:;
        bound/step/store unchanged, no frame/EH/local
        change. Confirm: obj 1024 with 7-byte pad, i in
        esi; refute: inert 1023). */
-    for (register int i = 0; i != 0x14; i = i + 4) /* B20R113: random-fill update as explicit i = i + 4, compound-assign in every dose (orig xor esi,esi 45858e / call rand / mov [esp+esi+0x18],eax 458595 / add esi,4 / cmp esi,0x14 / jl 458599-45859f, loop exit feeding the interleaved r/keyObj zeroing 4585a1-4586a4; register i R96, bound R109, guard goto R107, register node R108, prefix packet R110, subscript payload R111 and direct-init list38 R112 inert, obj 1023 vs orig 1024 lea-esp pad short at 4586f9). Explicit-assignment update node may reseat loop-exit/zeroing scheduling and the alignment-pad choice. Confirm: obj 1024 with 7-byte pad, i in esi add/cmp/jl; refute: inert 1023). */ /* R109: bound != orig cmp esi,0x14/jl 45859c (1023 vs orig 1024 pad) */
+    for (register int i = 0; i < 0x14; i = i + 4) /* B20R120: random-fill bound signed-less vs != (obj 1023 vs orig 1024, 7-byte lea esp pad 0x4586f9 short; orig 0x45858e xor esi,esi/call rand/store [esp+esi+0x18]/add esi,4/cmp esi,0x14/jl 0x458599-9f signed-less exit into zeroing interleave; != bound in every dose, R113 only changed update form -- jl-shaped bound node may reseed zeroing schedule/pad). Confirm: obj 1024 with 7-byte pad, cmp/jl kept; refute: inert 1023 or grows. */ /* B20R113: random-fill update as explicit i = i + 4, compound-assign in every dose (orig xor esi,esi 45858e / call rand / mov [esp+esi+0x18],eax 458595 / add esi,4 / cmp esi,0x14 / jl 458599-45859f, loop exit feeding the interleaved r/keyObj zeroing 4585a1-4586a4; register i R96, bound R109, guard goto R107, register node R108, prefix packet R110, subscript payload R111 and direct-init list38 R112 inert, obj 1023 vs orig 1024 lea-esp pad short at 4586f9). Explicit-assignment update node may reseat loop-exit/zeroing scheduling and the alignment-pad choice. Confirm: obj 1024 with 7-byte pad, i in esi add/cmp/jl; refute: inert 1023). */ /* R109: bound != orig cmp esi,0x14/jl 45859c (1023 vs orig 1024 pad) */
         *(unsigned int *)((char *)random + i) = Helper0045AF90();
     /* B20R95: r zeroed by eight explicit scalar stores
        instead of the memset intrinsic (orig 4585a1 xor
