@@ -4537,3 +4537,33 @@ vs orig 1595. ReliabilityLayer upstream bodies measured:
 542, 0x45eee0 obj 645 vs orig 677 — kept for r130
 lever work, revert if no progress. Plateau, satuan/
 round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 130 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 172-unit pool:
+126 dosed, skipped smallfuncs44 x10 + logprintf
+0x492160 x87 + Packet_ClientJoin (displacement proven
+equal r127) + smallfuncs41 EH-coupled 16 +
+big_45f7f0/GetOptimum attractors + 6 units on worker
+429 + 8 patch pairs failed exact-match. Mid-round the
+relay LZMA SDK adoption d705f032 landed (+5 CI-verified
+3830/4152: _Hc_GetMatchesSpec, _GetMatchesSpec1,
+_SkipMatchesSpec, _LitEnc_GetPrice, _LenEnc_SetPrices
+from src/lzma/LzFind.c + LzmaEnc.c /Ob1 /TC). First CI
+49780647577: 3793/4152, zero gains, 37 losses all in
+smallfuncs13.cpp — dropping __stdcall from the Store
+helpers inlined them TU-wide; file reverted 4a66a350.
+CI 49781202570 success: 3830/4152, zero gains zero
+losses vs LZMA state, funclets 178/183, uncredited
+still 0x4b0ff7 + Packet_ClientJoin 4. matched.txt +5
+LZMA units: samp-server **3568/3740 (95.40%, bytes
+85.57%)**, total **4007/5243**. Remaining 172 (167
+units + 5 funclets). Inert: amx_Exec drop volatile hdr
+reload obj 5192 vs orig 5176, ProcessNetworkPacket
+length<<3 obj 3007 vs orig 2989 (attractor), send45
+drop const addr obj 1580 vs orig 1595, RunUpdateCycle
+undosed (patch anchor indent), ReliabilityLayer
+0x45c120 obj 693 vs orig 677 / 0x45ecc0 obj 565 vs
+orig 542 / 0x45eee0 obj 645 vs orig 677 unchanged.
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.
