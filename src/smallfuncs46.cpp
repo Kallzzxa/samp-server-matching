@@ -2905,8 +2905,9 @@ int Func0049E480(unsigned int ip,
     g_0051C190_46.m_0 = 2;
     g_0051C190_46.m_2 = Helper004B225C_46(port);
     /* B20R19: second ipCopy assignment removed */
+    unsigned char logQuery = g_004FC458_46; /* R135: log-flag load/test bound before the sockaddr ip store, orig mov al,[0x4fc458]/test al,al at 0x49e4e2 then mov [0x51c194],esi ip store then jz; written order currently stores ip before the flag test, and claimant/const/register/store-form doses R76-R134 never varied this statement order. Confirm: load/test, ip store, jz interleave as orig, size toward 1986; refute: inert 2010 or logQuery takes a frame slot. Distinct globals, semantics/mangling unchanged. */
     g_0051C190_46.m_4 = ipCopy; // B20R10F
-    if (g_004FC458_46)
+    if (logQuery)
         Helper00491FA0_46("[query:%c] from %s", dataCopy[10],
                           Helper004B2258_46(ipCopy));
 

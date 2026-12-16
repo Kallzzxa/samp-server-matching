@@ -942,6 +942,7 @@ int Func0047AB50(register void *amx, register int * const params) /* B20R124: re
             enum ESpectate0047AB50 { ESpectate0047AB50_ }; /* B20R114: enum-typed spectate claimant (orig movzx ecx,word [ebx+8] 0x47abd3, mov [edi+0x30ad],ecx, g loads 8b35/8b15/8b0d, size 426; obj 425 one a1 seat, spectate int R102/long R110 inert, enum pid/tid/tguard kept, spectate type class never enum). Distinct enum ecx-seat claimant between player edi and tid ax reseeds colouring so a g load takes orig non-eax seat. Confirm obj 426 first g 8b35 movzx ecx store kept; refute still 425. Same volatile reload/value/store. */
             register const ESpectate0047AB50 spectate = (ESpectate0047AB50) /* B20R110: long-typed spectate claimant (orig movzx ecx,word [ebx+8] 0x47abd3/mov [edi+0x30ad],ecx full-dword store, then mov ax,[ebx+8] tid, mov edx,ds:g 8b15 tpool, size 426 vs obj 425 one a1 seat; spectate int since R102, enum pid R103/tid R108, guard polarities R105-R107, int tslot R109 inert, spectate type class never varied). Distinct long claimant in the ecx store seat reseeds colouring so a g load takes orig 8b35/8b15/8b0d seat instead of a1. Confirm: obj 426, fresh g 8b15; refute: still 425. Same volatile reload/value/store. */
                 *(volatile unsigned short *)&params[2];
+            __assume(player != 0); /* R135: assume on player before its first store, player never assumed here (assume net R133/pool R134 inert); orig player edi from slot load 0x47abcc, mov [edi+0x30ad],ecx 0x47abd7 and mov byte [edi+0x30ac],1 with no player test, g loads esi 0x47ab7c/edx 0x47abec/ecx 0x47ac91, size 426, obj 425 one a1 seat; sequenced node on the edi claimant between spectate birth and tid/tpool reseeds colouring aiming a g load takes its orig 8b35/8b15/8b0d seat instead of a1; confirm obj 426 first g 8b35, refute stays 425. True in every non-crashing execution (orig derefs player). */
             player->m_30ad = spectate;
             player->m_30ac = 1;
             /* B20R34: register fresh-g claimant (orig
@@ -1503,7 +1504,7 @@ int Func0047AD00(register void * const, register int * const params) /* R132 */ 
         enum EWteam0047AD00 { EWteam0047AD00_ };
         register const EWteam0047AD00 wteam =
             (EWteam0047AD00)*(volatile unsigned char *)&params[2];
-        bs.Write((unsigned char)wteam);
+        bs.Write(unsigned char(wteam)); /* R135: functional-cast Write8 arg, symmetric with wid R128 (obj 290 vs orig 289; Write8 arg C-cast in every dose, enum wteam R123); orig mov cl,[esi+8] 0x47ada5 dying at Write8 temp store, mov ecx,ds:g 0x47adbe Send, dying ebx/edi pair 0x47ad42-51; confirm obj 289 pair kept, refute still 290. */
         /* B20R49: Send this from volatile g read (asm
            mov ecx,ds:g 8b0d / push 2 / push 0xffff / lea
            eax bs / push eax / push rpc; obj +1 with dtor

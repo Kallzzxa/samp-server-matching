@@ -24,6 +24,7 @@ typedef struct _CMatchFinder
   UInt32 cyclicBufferSize; /* it must be = (historySize + 1) */
 
   UInt32 matchMaxLen;
+  UInt32 reserved20; /* R135: orig-layout CMatchFinder for Bt3/Bt4/Hc4 Skip repoint, hash +0x24/son +0x28/hashMask +0x2c/cutValue +0x30/crc +0x60 in orig asm vs vendored +0x20/+0x24/+0x28/+0x2c/+0x70; confirm three Skip units match at 163/213/171, refute displacement-only diffs remain (then revert header+rows). */
   CLzRef *hash;
   CLzRef *son;
   UInt32 hashMask;
@@ -39,15 +40,15 @@ typedef struct _CMatchFinder
 
   UInt32 numHashBytes;
   int directInput;
-  size_t directInputRem;
   int btMode;
   int bigHash;
   UInt32 historySize;
+  UInt32 crc[256];
+  size_t directInputRem;
   UInt32 fixedHashSize;
   UInt32 hashSizeSum;
   UInt32 numSons;
   SRes result;
-  UInt32 crc[256];
 } CMatchFinder;
 
 #define Inline_MatchFinder_GetPointerToCurrentPos(p) ((p)->buffer)

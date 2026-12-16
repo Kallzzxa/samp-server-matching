@@ -354,8 +354,8 @@ static __inline unsigned short *LiteralProbs(CLzmaEnc *p,
                                              unsigned int position,
                                              unsigned char prevByte)
 {
-    unsigned int index = ((position & EU(p, 0x54)) << EU(p, 0x48)) +
-                         (prevByte >> (8 - EU(p, 0x48)));
+    unsigned int index = (prevByte >> (8 - EU(p, 0x48))) + /* R135: commute LiteralProbs index add, prevByte part left/destination (orig add eax,esi 0x48c9b0, add eax,edi 0x48cf6d, add ecx,edx 0x48d3b9 -- shifted prevByte is destination at every inlined site, position part right; price-add commutes R96-R111 never touched this helper, no new claimant so no 4663 attractor class); confirm size drops 4552 toward 4548 and/or index lea reseats, refute inert 4552 add canonicalised. */
+                         ((position & EU(p, 0x54)) << EU(p, 0x48));
     return (unsigned short *)EU(p, 0x60) + index * 0x300;
 }
 

@@ -1122,8 +1122,20 @@ void __stdcall ProcessNetworkPacket(
            mirrors that range shape and targets the 2B
            pad excess; semantics/EH unchanged (rss dead
            at the Handle re-fetch). */
+        /* R135: throttle-pass global stores sunk into the rss
+           initializer as a comma sequence, orig interleaves
+           them inside the Method00453950 by-value arg setup
+           (0x456ca8 mov [g_004ED718],0 / 0x456cb2 mov
+           [g_004ED71C],esi between the systemAddress copy
+           stores, call 0x456cbc) instead of as a pre-statement
+           block; confirm stores schedule into the arg setup /
+           obj drops from the 3007 attractor toward 2989,
+           refute inert (comma canonicalised to statements,
+           revert). Stores still sequenced before the call,
+           semantics/EH/mangling unchanged. */
         register CRemoteB5 * const rss = /* B20R99: const write-once rss (obj 2991 vs orig 2989 +2 pad; const pending R95, found=1 R97, const queue R98 inert; rss assigned once, orig esi claimant in cookie branch cmp byte [esi+0x748],1). Immutable claimant reseeds coloring behind pad excess. Confirm 2989; refute inert 2991. Semantics/EH unchanged, funclets untouched. */
-            rakPeer->Method00453950(systemAddress, 1, 1);
+            (g_004ED718 = 0, g_004ED71C = now,
+             rakPeer->Method00453950(systemAddress, 1, 1));
         if (rss && rss->m_748 != 1) {
             /* B20R49: drop the mode local, compare the member
                direct (obj 2991 vs orig 2989, +2; R48 packet hint

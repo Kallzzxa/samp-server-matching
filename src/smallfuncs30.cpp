@@ -2046,7 +2046,8 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                    seating and the else branch untouched,
                    targeting the missing byte. */
                 if (entry->m_0) {
-                    if (entry->m_cb0 == eight) { /* B20R121: shared eight, see birth above. */
+                    /* R135: out-arm eight equality flipped to eight == entry->m_cb0, else arm kept field-first (orig out cmp dword [eax+0xcb0],8 at 0x44ff8d vs else cmp [eax+0xcb0],edx at 0x44ffe9, test eax,eax/je guard +0x6, xor edx only in out branch; operand flips dosed on pre-check R96/bound R97, never this cmp); confirm +0x6 85 c0 size 213, refute xor edx persists at +0x6 or size moves. */
+                    if (eight == entry->m_cb0) { /* B20R121: shared eight, see birth above. */
                         /* B20R17: explicit ushort cast on the
                            volatile found in the bound test
                            (obj 212 vs orig 213; nested tests
@@ -2824,7 +2825,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4, /* B20R116:
         int m_0; /* B20R121: plain CArg fields (volatile fields since B19R5, typed CArg R104 kept volatile members; obj 175 push ebp at +0x7 vs orig 174 push esi, edx=[a2]/eax=[a2+0xc] interleaved with edi tail pushes, seats ebx/esi/edi only, through split birth R119 + plain f3/f0 R120). Volatile field claimants span the tail-push sequence like the volatile home-slot reads removed R90-R112; plain fields keep f0/f3 comma-birth loads in edx/eax. Confirm push esi +0x7, size 174, load interleave kept; refute 175/push ebp persists, loads hoist, or push-from-memory shrinks below 174. */
         char _pad[8];
         int m_c;
-        int GetWriteOffset() const { return m_0; } /* B20R129: authentic inline getters, direct fields thru R128 (obj 175 push ebp +0x7 vs orig 174 push esi, edx=[a2]/eax=[a2+0xc] interleaved edi pushes). Confirm 174; refute inert/grows. */
+        /* R135: __forceinline on nested GetWriteOffset, outer getters already forceinline since R129 (orig edx=[a2] at 0x451932 / eax=[a2+0xc] at 0x451939 interleaved with edi tail pushes, seats ebx/esi/edi only, obj 175 push ebp +0x7 vs orig 174 push esi); confirm push esi +0x7 size 174, refute 175/push ebp persists. */
+            __forceinline int GetWriteOffset() const { return m_0; } /* B20R129: authentic inline getters, direct fields thru R128 (obj 175 push ebp +0x7 vs orig 174 push esi, edx=[a2]/eax=[a2+0xc] interleaved edi pushes). Confirm 174; refute inert/grows. */
         __forceinline int GetNumberOfBitsUsed() const { return GetWriteOffset(); }
         __forceinline void *GetData() const { return (void *)m_c; }
     };

@@ -1552,7 +1552,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             (s->badBitsReceived + 7) >> 3,
             s->packetsReceivedGood + s->packetsReceivedBad,
             s->packetsReceivedGood,
-            s->packetsReceivedBad,
+            (const unsigned int)s->packetsReceivedBad, /* R135: const cast packetsReceivedBad arg, next plain load node after acksReceivedGood (R134 cast there size-regressed/reverted, packetloss commute R133 inert); orig sole cluster +0x380 mov edi,[esi+0x108] queue load 0x44f490 before mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first, this load mov edx,[esi+0xdc] 0x44f69c/push edx 0x44f6a9 never const-dosed in field or cast form (sum use above untouched); confirm cluster flips/past +0x380 at size 2341, refute identical diff (canonicalised) or size change. */
             s->acksReceivedGood + s->duplicateAcksReceived,
             s->acksReceivedGood,
             (const unsigned int)s->duplicateAcksReceived, /* B20R130: const cast duplicateAcksReceived arg (post-revert exact 2341, sole cluster +0x380 orig queue load 0x44f490 before spill 0x44f496, obj spill first; const-cast walk R96-R113 inert, this plain load node mov edx,[esi+0xf4] 0x44f691 never cast). Confirm cluster flips/past +0x380 at 2341; refute identical diff or size change. */

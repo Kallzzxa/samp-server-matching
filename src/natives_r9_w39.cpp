@@ -381,7 +381,7 @@ int Func00476F10(void *amx, int *params) /* B20R115: plain params formal */ /* B
        Confirm: 176, mov ecx,[g] prefix, params edx,
        all guards branch to one xor eax,eax tail;
        refute: inert 177 g edx or size moves. */
-    if (!g_004FC438) {
+    if (g_004FC438 == 0) { /* R135: explicit g==0 entry compare (negation form in every dose incl R134 __assume; explicit equality only sub R110/slot R112, never the entry g test), orig mov ecx,ds:0x4fc438 0x476f10 / sub esp,0x10 / test ecx,ecx / push esi / je fail 0x476f16-1c -- literal zero test on the head claimant of the ecx chain g->pool->player->sub with params edx, reseeding entry colouring; confirm 176, mov ecx,[g] prefix, params edx, ecx chain throughout, refute inert 177 g edx or size moves. */
         goto fail;
     }
     __assume(g_004FC438 != 0); /* R134: __assume g non-null after guard (never assumed here; claimant/const/pragma/goto axes R91-R133 inert, obj 177 g edx vs orig 176 mov ecx,[g] 0x476f10). Orig g is the head of the single ecx chain g->[ecx+8] pool->player->[ecx+0x2d4b] sub with params edx: the guard test result stays live as a fact for every later chain load. __assume extends that g claimant's live range past the je instead of letting it die at the test and params out-claim ecx. Guard already establishes the fact, semantics unchanged. Confirm: 176, mov ecx,[g] prefix, params edx, ecx chain; refute: inert 177 g edx or size moves. */

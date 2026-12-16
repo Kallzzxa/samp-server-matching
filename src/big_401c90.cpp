@@ -1775,10 +1775,12 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             stk -= sizeof(cell);
             *(cell *)(data + stk) = *(cell *)(data + *cip++);
             break;
-        case OP_PUSH_S:
+        case OP_PUSH_S: { /* R135: operand-first block-local addr, twin of R134 PUSHADDR (obj 5180 vs orig 5176 after R134; PUSH_S never dosed). Orig 0x4022fe mov eax,[ebp] operand / 0x402301 mov ecx,[esp+0x18] stk / 0x402305 mov edx,[esp+0x24] frm / sub ecx,4 / add ebp,4 / add eax,edx / mov eax,[eax+esi] / stk store 0x402314 / mov [ecx+esi],eax: frm+operand sum born first as pure EAX transient, stk updated after; source updated stk before reading *cip/frm. Confirm PUSH_S eax-sum form, entry push edi amx=EDI data=ESI, size toward 5176; refute inert 5180 or addr frame slot cascade, revert. C89 declaration at block start under /TC. Semantics identical: stk/frm locals independent of *cip read, load still precedes store. */
+            cell addr = frm + *cip++;
             stk -= sizeof(cell);
-            *(cell *)(data + stk) = *(cell *)(data + frm + *cip++);
+            *(cell *)(data + stk) = *(cell *)(data + addr);
             break;
+        }
         case OP_POP_PRI:
             pri = *(cell *)(data + stk);
             stk += sizeof(cell);

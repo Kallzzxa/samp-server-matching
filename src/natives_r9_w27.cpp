@@ -544,7 +544,7 @@ int Func00474B40(void *, /* B20R100: register params formal (still mismatched th
                test. Bound, slot, values identical. */
             if ((unsigned short)i < 1000 &&
                 *(void * volatile *)
-                     &ppool->m_24de4[(unsigned short)i]) {
+                     &ppool->m_24de4[(unsigned short)i] != 0) { /* R135: explicit slot !=0 compare (truthy deref in every dose; explicit equality only on sub/slot in w39, never this loop slot), orig mov edx,[edi+eax*4+0x24de4] 0x474bed / test edx,edx / je inc 0x474bf4-f6 -- literal zero test on the edx slot claimant, no bool node, reseeding loop colouring against obj ebp/ppool edi/i esi/highest ebx; confirm 221, test edx,edx with je to inc and pushes amid rot stores, refute inert or size moves. */
                 obj->Method0049DFC0(i);
             }
             } /* R109: in-place pre-increment of i, orig inc esi/cmp esi,ebx/jle 0x474c04-07 (enum assign-of-add since R97 births an add-temp claimant; still mismatched thru R108 dist fused arg). In-place node pins i as the esi claimant. Confirm 221 inc/cmp/jle, pushes amid rot stores; refute inert/size moves. */ /* B20R96 guarded do-while close */

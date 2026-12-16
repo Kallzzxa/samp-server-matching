@@ -895,7 +895,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         }
     amx_done:
         /* B20R106: ProcessTick branch inverted-guard goto extraction, nested if/else dropped (exact 360; Amx reload orig edx/eax vs obj eax/ecx through R105 alias-drop/R104 version goto/R103 Amx goto). Orig test [esi+4],0x20000/jz else imm store, GetProcAddress arm falls through, jmp over else. Goto dosed cleanup/Amx/version, never this last nested if/else; completing orig jump layout changes CFG/allocator graph for Amx reload pair, calls/stores/order identical. Confirm: 4 diff bytes clear size 360; refute: seats unchanged or layout/size moves) */
-        if (!(pPluginData->dwSupportFlags &
+        if (!(((DWORD *)pPluginData)[1] & /* R135: ProcessTick flag test via index [1], completing Amx flag index form R115 (tick hModule source index R113, tick flag test member-form in every dose); orig test dword [esi+4],0x20000 0x46a6c8 then third reload mov ecx,[esi] 0x46a6d1, Amx reloads edx/eax 0x46a69e/0x46a6ab; confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360, refute seats unchanged/size moves. */
               SUPPORTS_PROCESS_TICK)) {
             goto tick_null;
         }

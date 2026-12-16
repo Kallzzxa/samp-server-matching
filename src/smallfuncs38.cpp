@@ -1713,7 +1713,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        decl change. Confirm: +0x24 mov edi,[data]
        with dword/m_e/word store interleave kept;
        refute: data stays ebx or obj grows. */
-    memcpy(&rpc.m_8, &id, sizeof(id));
+    memcpy(&rpc.m_8, &id, 6); /* R135: literal-size id memcpy vs sizeof(id) (memcpy form R119 always sizeof; orig 0x45200a mov ecx,[id]/mov dx,[id+4]/mov [rpc.m_8],ecx, then EH-state/m_e stores interleaved before mov [rpc.m_8+4],dx 0x452026, data=edi 0x451ff6 vs obj data=ebx +0x24, obj404=orig; literal-size intrinsic is a distinct copy node, cf. sibling 4558c0 R122). Confirm 404 with mov edi,[data] +0x24 and dword/m_e/word interleave; refute data stays ebx or obj grows. */
     rpc.m_e = self;
     bs.IgnoreBits(8);
     /* B20R103: '(' test as inverted goto extraction
@@ -2332,7 +2332,7 @@ sendLoop38:
                   i + 1 == f.count), b, etlo, ethi);
             if (aa && !f.flag &&
                 i + 1 == f.count)
-                f.flag = true;
+                f.flag = 1; /* R135: flag store as int literal 1, bool conversion dropped (obj771 vs orig772; orig 0x453d52 test bl,bl/0x453d54 mov ebx,[bytes]/jz/0x453d59 mov byte [flag],1 -- plain byte-imm store interleaved with the bytes reload, f.flag is unsigned char since R47 but this store has always used the bool literal true, adding a bool->uchar conversion node; entry flag=false comma store R126 untouched). Confirm obj772 with test bl/mov ebx reload/mov byte [flag],1 interleave; refute stays 771 or grows. */
         }
         if (rel != 8 && rel != 9 && rel != 10) { if (1) /* B20R115: rel dispatch as switch */ /* B20R111: rel guard constant-first (obj 771 vs 772; orig mov eax,[rel]/cmp eax,8/jz,9/jz,10/jnz 0x453d5d; rel-first every dose incl R105). Confirm 772 cmp chain; refute 771/grows. */ /* B20R105: rel guard inverted goto extraction (orig cmp 8/jz, cmp 9/jz, cmp 10/jnz 0x453d6d to loop tail, timestamp body fallthrough; positive if(rel==8||9||10) block in every dose, obj 771 vs orig 772 -- explicit jnz-skip mirrors orig CFG/tail layout). Confirm obj 772 cmp/jnz tail; refute inert/grows. */
             goto relDone38; }
@@ -2759,7 +2759,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                across arms. Confirm: V12 arm gains the
                eax-channel/ecx-rel load order; refute:
                obj unchanged or channel spills). */
-            register int ch = channel;
+            register const int ch = channel; /* R135: const ch, write-once V12 claimant (obj ~705 vs orig731; orig 0x455421 mov eax,[channel]/0x455424 mov ecx,[rel]/push eax/0x455428 mov eax,[prio] -- channel born first in eax and held across the rel load; const applied to ridx R99/c R128/idx R134 in this unit, ch/rl/pr claimant trio never const, decl order ch/rl/pr R123 kept). Confirm obj grows toward 731, channel/rel/prio load order as orig; refute inert ~705 or ch spills. */
             /* B20R87: rel register local V12 arm, completing pr/ch set (obj ~705 vs orig 731; orig 455421 mov eax,[channel]/mov ecx,[rel]/push eax/mov eax,[prio]/push ecx/push eax; pr B20R74 ch R81 left rel plain param collapsing push dword [rel] 3 vs load+push 4). Minimal non-EH no decl reorder. Confirm ecx rel load+push; refute unchanged/spill. */
             register int rl = rel;
             register int pr = prio; /* B20R123: pr declared after rl, V12 claimant declaration order ch/rl/pr mirroring orig load order (obj ~705 vs orig 731; orig 0x455421 mov eax,[channel] / 0x455424 mov ecx,[rel] / push eax / 0x455428 mov eax,[prio] / push ecx / push eax -- channel born first, prio last, but pr-before-ch/rl declaration order in every dose since pr B20R74, ch R81, rl B20R87 were added in that sequence; claimant set, arm position and bs funclet slot unchanged, only birth order of the three ranges). Confirm: obj grows toward 731, channel/rel/prio load order as orig; refute: inert ~705 or pr spills. */
@@ -2845,7 +2845,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
    priority back to len inc al/mov bl,al). Confirm: obj 570
    inc al/mov bl,al with all three stores sunk after lea/push;
    refute: stays 569 inc eax or grows. */
-    bs.Write((f.x = id->m_4, (char *)&f.x), 16, 1);
+    bs.Write((f.x = (unsigned int)id->m_4, (char *)&f.x), 16, 1); /* R135: explicit unsigned-int zero-extend on port word, implicit conversion dropped (obj569 vs orig570 inc eax vs inc al 0x4559fa, mov bl,al 0x4559fe; orig 0x45593a xor eax,eax/0x45593c mov ax,[edi+5] then store sunk 0x455950 after lea/push/lea bs -- explicit width node matches orig zero-extend exactly, implicit ushort->int conversion in every dose since R31, assignment-in-address R113 kept; distinct from the reverted R133 CId38 copy dose). Confirm obj570 inc al/mov bl,al with xor eax/mov ax port load; refute stays 569 inc eax or grows. */
     bs.Write((f.x = Method004538A0(*id, 1), (char *)&f.x), 16, 1); /* B20R114: sysIdx store as assignment-in-address (obj 569 vs orig 570 inc eax vs inc al 0x4559fa; orig push 1/mov [scratch],eax/push 0x10/lea/push/lea bs 0x455975, store sunk between pushes; R113 covered addr/port/global and excluded sysIdx, R106/R112 byte writes, this store never claimed). Confirm 570 inc al/mov bl,al, store sunk; refute 569/grows. */
     bs.Write((f.x = g_004FC470, (char *)&f.x), 32, 1);
     /* B20R35: int idx (obj -10; orig full signed
@@ -3577,7 +3577,7 @@ v12Arm38:
         // Volatile copy traffic should break the suffix
         // identity and restore the duplicated call.
         register unsigned char eq; /* B20R126: else-arm eq assignment-in-condition below, const dropped (orig 0x45631a call Equal/test al,je else V12; const eq init-at-decl since R121, now direct-init R125 inert, assignment tied to test node never in this unit -- may reseat eq/arm scheduling toward orig 367). Confirm obj toward 367 test al/je kept; refute inert/grows. */ /* B20R121: register+const else-arm eq (orig 0x45631a call Equal/test al,je else V12, eq arm fallthrough; R120 register+const was broadcast arm only, else eq plain const since R97 -- claimant may reseat V12 arm layout toward orig 367). Confirm toward 367 two V12 sites; refute inert/arms merge. */ /* B20R97: const eq both arms, minimal local (const bsdata/bsbits pair R96, plain pair R95, register pair dropped earlier inert; eq plain through type/load/volatile/register doses, const eq never tried). Orig head 0x45625d mov esi,ecx this/0x45625f mov eax,[esi+0xc] stored-bits load ahead of bs ctor and the broadcast/Equal branch split; eq is the write-once Equal result selecting broadcast vs V12/vtable send in each arm, and const cannot coalesce with bsdata/bsbits/now ranges, which may reseat that branch scheduling. No frame/EH/layout change. Confirm size toward orig with head esi/m_c load order intact; refute unchanged or grows. */
-        if ((eq = id.Equal(&g_004CAC3C)) != 0) { /* B20R126 see eq decl; B20R115 */
+        if ((eq = id.Equal(&g_004CAC3C))) { /* R135: plain truth test on assignment-in-condition, explicit !=0 dropped (explicit form since R126, (bool)eq cast R115, switch only on broadcast/eq-broadcast arms R118/R129; orig call Equal/test al,al/je else-V12 45631a-456321, obj vs orig 367); confirm obj toward 367, test al/je kept, two V12 sites, refute inert/grows. */
             // B20R10F: plain id in the eq V12 arm,
             // volatile copy only in the else arm
             // (symmetric volatile copies merged both
@@ -4487,7 +4487,7 @@ pluginLoop38:
             }
         } while (++i < m_3b8.m_4);
     }
-    return packet;
+    return (void *)pkt; /* R135: final return via pkt claimant, plain packet in every dose (V15 arg via pkt R125 only; orig packet in edi from Pop through 0x28/0x15 arms and V04 loop, mov eax,edi 457dfa at exit, obj 350 merged vs orig 362 two Head sites); confirm obj toward 362, two Head sites, packet edi/mov eax,edi kept, refute inert 350 merged. */
 }
 
 // ---- 0x004583f0 (handle connection request / key exchange) ----
@@ -4663,7 +4663,7 @@ void CRak38::Method004583F0(register CRemote38 * const remote, register char *pa
        4584ce mov ecx,[ebx+0x15]/mov [esp+0x14],ecx then
        lea esi,[ebx+0x19]/rep movsd into in) */
     memcpy(&id, packet + 0x15, sizeof(id)); /* B20R101: id load via 4-byte memcpy intrinsic (orig mov ecx,[ebx+0x15] 4584ce / mov [esp+0x14],ecx 4584d1 plain dword store before rep movsd in-copy 4584dd, guard lea edx,[esp+0x14] reload, late mov ecx,[esp+0x14] 45867b; cast-deref load in every dose, unsigned cast R94/grouped declarators R100/claimants R96-R99 inert obj 1023 vs orig 1024 lea-esp pad short at 4586f9). Intrinsic copy node schedules as a block-copy against the adjacent 32-byte in memcpy instead of a scalar load/store pair, which may reseat frame-slot/alignment-pad choice by the missing byte. Confirm: obj 1024 with 7-byte pad, id ecx load/store intact; refute: inert 1023, intrinsic folded identically). */ /* B20R94: unsigned id load cast (obj 1023 vs orig 1024, lea-esp pad short at 4586f9; id decl made unsigned R84 but load cast stayed signed int, the last signedness mismatch in the unit -- orig mov ecx,[ebx+0x15]/mov [esp+0x14],ecx plain dword, guard memcmp(&id), late mov ecx,[esp+0x14] 45867b, no sign use anywhere. Body-local one-token change, no frame/EH/local/shared-helper change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023, signedness axis exhausted) */
-    memcpy(&in, packet + 0x19, sizeof(in));
+    memcpy(&in, packet + 0x19, 32); /* R135: literal 32 in-copy size, sizeof(in) in every dose since memcpy form R23 (orig mov ecx,8/lea esi,[ebx+0x19]/lea edi,[esp+0x1b8]/rep movsd 4584d5-4584e4, obj 1023 vs orig 1024, 7-byte lea esp pad short at 4586f9; not the reverted field-by-field id dose); confirm obj 1024 with 7-byte pad, rep movsd kept, refute inert 1023. */
     // B20R6: nested m_d95 guard (obj hoisted the m_d95/
     // m_d94 tests ahead of the in copy, orig copies in
     // and loads id first, obj -1; nesting should keep

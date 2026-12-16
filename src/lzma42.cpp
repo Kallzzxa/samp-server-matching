@@ -160,15 +160,9 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
                prefix.  Confirm: a3 load before push ebx,
                m_44 lea [a5+a4]; refute: still 376/push ebp,
                pool birth order is not the extra seat). */
-        enum EPool0048AAD0 { EPool0048AAD0_ }; EPool0048AAD0 poolSize = (EPool0048AAD0)a3; /* B20R97: enum-typed poolSize (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; enum size R96, direct hashSizeSum R95, register/const/volatile dict/a4/alloc/p tried, poolSize type class never varied). Orig poolSize is ecx caller-saved: mov ecx,[esp+0x10] a3 0x48ab13, add ecx,ebp 0x48ab26, add ecx,edx 0x48ab2f, shr ecx,1 0x48ab34, lea ecx,[ecx+eax+0x80000] 0x48ab3d, dies as call arg while edi=dict, ebp=a4, esi=p, ebx=alloc own callee-saved seats. Plain poolSize is an equal mutable claimant from its birth and may claim the fifth seat behind the extra push/pop; enum class distinct from dictSize/a4/size cannot coalesce with them. Explicit reassigns below promote identically, no frame/EH change. Confirm: 374 push edi first, ecx pool chain; refute: 376 push ebp inert. */
-        const unsigned int m40 = dictSize + a3 + 1; /* B20R114: const m40 temp born before pool+=a4 (orig lea edx before pool add, 376 vs374 thru R113). Confirm 374 lea first; refute inert376. */
-        (unsigned int &)poolSize += a4; /* B20R121: compound-assign pool adds (orig add ebp,ecx 0x48ab26 / add edx,ecx 0x48ab2f mutate ecx pool home in place; plain enum reassigns since R97, shr compound R117. Confirm ecx pool chain, size toward orig 374 push edi first; refute inert 376) */
-        EU424(p, 0x40) = m40;
-        (unsigned int &)poolSize += a5; /* B20R121 compound pool add, see above */
-        const unsigned int m44 = a5 + a4; /* B20R118: const m44 temp born before pool shr, twin m40 R114 form (orig lea ebx,[edx+ebp] 0x48ab31 before shr ecx,1 0x48ab34, m_44 store 0x48ab36 after; direct store expr after shr since R117 lets scheduler compute a5+a4 at the store, ebx seat claim order vs alloc load differs. Confirm lea before shr, size toward 374 push edi first; refute inert 376) */
-        (unsigned int &)poolSize >>= 1; /* B20R117: pool shr sequenced before m44 store (orig shr ecx,1 0x48ab34 then m44 store 0x48ab36, alloc load, lea ecx pool 0x48ab3d; fused shr in final lea expr since R97 lets scheduler sink shr after store. Confirm shr before m44 store, size toward 374; refute inert 376) */
-        EU424(p, 0x44) = m44; /* B20R118 m44 temp store, see above */
-        (unsigned int &)poolSize += (unsigned int)size + 0x80000; /* B20R123: compound-assign final pool lea (orig lea ecx,[ecx+eax+0x80000] 0x48ab3d mutates ecx pool home in place, dies as call arg; pool adds compound R121, shr compound R117, this final step plain enum reassign since R97 may reseat poolSize off the ecx chain behind obj 376 vs orig 374 extra push/pop push-ebp-first. Confirm: lea ecx,[ecx+eax+0x80000], 374 push edi first; refute: inert 376/push ebp) */
+        enum EPool0048AAD0 { EPool0048AAD0_ }; EPool0048AAD0 poolSize = (EPool0048AAD0)(((a3 + a4 + a5) / 2) + (unsigned int)size + 0x80000); /* R135: upstream MatchFinder_Create pool form, sizeReserv single expression + direct keepSizeBefore/After stores, no m40/m44 temps or stepwise pool accumulation (R85/R88/R114/R117/R118/R121/R123 all stepwise/interleaved variants), orig ecx pool chain 0x48ab13-0x48ab3d with lea edx,[edi+ecx+1] m_40 and lea ebx,[edx+ebp] m_44 values; confirm 374 push edi first, ecx pool chain; refute inert 376/push ebp or a3/a4/a5 reloads grow it. */ /* B20R97: enum-typed poolSize (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; enum size R96, direct hashSizeSum R95, register/const/volatile dict/a4/alloc/p tried, poolSize type class never varied). Orig poolSize is ecx caller-saved: mov ecx,[esp+0x10] a3 0x48ab13, add ecx,ebp 0x48ab26, add ecx,edx 0x48ab2f, shr ecx,1 0x48ab34, lea ecx,[ecx+eax+0x80000] 0x48ab3d, dies as call arg while edi=dict, ebp=a4, esi=p, ebx=alloc own callee-saved seats. Plain poolSize is an equal mutable claimant from its birth and may claim the fifth seat behind the extra push/pop; enum class distinct from dictSize/a4/size cannot coalesce with them. Explicit reassigns below promote identically, no frame/EH change. Confirm: 374 push edi first, ecx pool chain; refute: 376 push ebp inert. */
+        EU424(p, 0x40) = dictSize + a3 + 1; /* B20R114: const m40 temp born before pool+=a4 (orig lea edx before pool add, 376 vs374 thru R113). Confirm 374 lea first; refute inert376. */
+        EU424(p, 0x44) = a4 + a5;
         if (!Helper0048A7E0_424(p, poolSize, alloc))
             goto fail;
     }
@@ -1649,8 +1643,8 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
     // indexing took ebx for the hash, edx for pos and
     // reloaded the hash pointer, -15 bytes).
     {
-        matchPos = (EMatchPos0048B210)hash[0x400 + hashValue]; /* B20R114 enum assign */
-        (unsigned int &)delta2 = pos; (unsigned int &)delta2 -= hash[hash2Value]; /* B20R122: two-step delta2 birth (orig mov edx,ebx pos 0x48b26b / sub edx,[ecx+edi*4] hash[hash2] 0x48b26d mutates edx delta2 home, hash stores follow; fused pos-hash enum assign since R100, delta2 dec compound kept. Confirm mov/sub edx chain, size toward orig 396 frame 0x8; refute inert) */
+        (unsigned int &)delta2 = pos; (unsigned int &)delta2 -= hash[hash2Value]; /* R135: upstream Bt3 order, delta2 born before curMatch load (LzFind.c Bt3_MatchFinder_GetMatches), orig mov ebp,[ecx+ebp*4+0x1000] curMatch 0x48b264 / mov edx,ebx / sub edx,[ecx+edi*4] delta2 0x48b26b-6d, disjoint hash reads, chained stores R134 kept; confirm size toward orig 396 frame 0x8, ebp curMatch + edx delta2 chains; refute inert ~392. */
+        matchPos = (EMatchPos0048B210)hash[0x400 + hashValue]; /* B20R114 enum assign */ /* B20R122: two-step delta2 birth (orig mov edx,ebx pos 0x48b26b / sub edx,[ecx+edi*4] hash[hash2] 0x48b26d mutates edx delta2 home, hash stores follow; fused pos-hash enum assign since R100, delta2 dec compound kept. Confirm mov/sub edx chain, size toward orig 396 frame 0x8; refute inert) */
         // Batch 18 R11: no delta2 volatile spill store
         // (orig delta2 in edx for the compare and the
         // dec/store pair; R10 spill overshot, +9).
@@ -2230,7 +2224,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
         /* B20R40: negDelta aliased onto dead hash2Value slot, twin 0x48b560 form (asm neg edx, mov [esp+0x1c],edx -- same slot as hash2 store at 48b401, loop reload mov ebx,[esp+0x1c]; address-taken hash2Value gets the frame home + store/reload pair orig has, without volatile reloads at delta2/hash uses). */
         volatile int &negDelta = *(volatile int *)&hash2Value;
         negDelta = -(int)delta2;
-        pp = len + cur;
+        pp = cur + len; /* R135: upstream Bt4 pp seed operand order cur+maxLen, twin 0x48b560 form, orig add eax,ebx 0x48b4a4 (eax=len, ebx=cur) into pp=eax loop inc/sub chain 0x48b4bb-0x48b4c4; confirm size toward orig 446 frame 0x10, eax pp chain; refute inert 444. */
         /* B20R38: named end pointer (obj 444 vs orig
            446; asm ecx=lenLimit loaded before the
            count test, eax=cur+len, lea edx,[ebx+ecx]
@@ -2639,7 +2633,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
                                     aCyc, aCycSize,
                                     aCut,
                                     dist + count);
-        count = (ECount0048B560)(((char *)result - (char *)dist) >> 2); /* B20R108 enum assign */
+        count = (ECount0048B560)(result - dist); /* R135: upstream Hc4 footer pointer-difference offset form, twin 0x48b3a0 form and 0x48b210 R129, orig mov edi,eax / sub edi,ebp / sar edi,2 0x48b6d2-0x48b6d9; confirm size toward orig 425 frame 0x10, edi sub/sar chain; refute inert 426. */
     }
 advance:
     /* R34: spelled advance tail, twin 0x48b3a0 R33

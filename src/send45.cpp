@@ -1251,11 +1251,8 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                        struct-copy argument can only be
                        built in the arg slot at the call.
                        Same 6 field bytes. */
-                    CAddr45 addrCopy45;
-                    addrCopy45.m_0 = addr.m_0;
-                    addrCopy45.m_4 = addr.m_4;
-                    plugins->m_0[j]->V9(packet, m_6f8,
-                                        addrCopy45,
+                    plugins->m_0[j]->V9(packet, m_6f8, /* R135: forward by-value addr parameter directly at both V9 sites, addrCopy temp dropped (const/drop-const/field-by-field/aggregate-assign addrCopy inert, obj 1580 vs orig 1595); orig sub esp,8 arg slot filled per iteration ebx=[esp+0x54]/bx=word[esp+0x58] 0x45e7f2-0x45e80a and priority twin 0x45eab7-0x45eacf, no addr temp; confirm obj 1595 with per-iteration param-slot arg fill at both sites, refute inert 1580 or temp materialises. */
+                                        addr,
                                         (int)timeMs, 1);
                 } while ((j = j + 1) < plugins->m_4); /* R118: explicit load-add-store j increment in resend plugin-loop condition (prev: explicit form exhausted at statement sites R84-R116, register timeMs R117; fused ++j in condition never respelled, obj ~1593 vs orig 1595). Orig tail 0x45e81d-0x45e827: ebx=plugins slot, eax=plugins->m_4, inc edi (j), cmp edi,eax, jc body -- j materialised as edi value node before compare. Naming j as value operand may seat that edi node vs fused preincrement folding into compare. Confirm obj 1595 inc edi/cmp edi,eax; refute inert 1593. Same value/order, priority ++j untouched. */
             }
@@ -1639,9 +1636,8 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                            directly from param slots
                            ebx=[esp+0x54] / bx=word
                            [esp+0x58], no addr temp. */
-                        CAddr45 addrCopy45 = addr; /* R134: aggregate-assign addrCopy at priority V9 site (orig sub esp,8 arg slot filled ebx=[esp+0x54]/bx=word[esp+0x58] per iteration; field-by-field copy r131 resend/r133 priority, aggregate assign untried in by-value shape). Confirm obj toward 1595, per-iteration arg-slot fill; refute inert/hoisted temp. */
                         plugins->m_0[j]->V9(packet, m_6f8,
-                                            addrCopy45,
+                                            addr,
                                             (int)timeMs, 1);
                     } while ((j = j + 1) < plugins->m_4); /* B20R119: explicit load-add-store j increment in priority plugin-loop condition, completing R118 resend site (obj ~1593 vs orig 1595; fused priority preincrement never respelled). Orig tail 0x45eae2-0x45eaec: ecx=plugins slot, eax=plugins->m_4, inc edi (j) 0x45eae9, cmp edi,eax, jc body -- same edi value node as resend tail 0x45e824. Naming j as value operand at both sites may seat that node vs fused preincrement folding into compare. Confirm obj 1595 inc edi/cmp edi,eax at both tails; refute inert 1593. Same value/order. */
                 }
