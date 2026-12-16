@@ -4806,3 +4806,39 @@ samp-server **3568/3740 (95.40%, bytes 85.57%)**, total
 **4007/5243**. Remaining 172 (167 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 139 (2026-12-16)
+
+48 workers (6 coordinators x 8; 32 dosing + 16
+analysis) over the 167-unit pool: 147 dosed, 7 honest
+skips, skipped smallfuncs44 x10 + logprintf 0x492160
+x87 + Packet_ClientJoin (displacement proven equal
+r127; E6 analysis: +3B = one dword EH state store from
+single CBsPair46 EH object vs orig two EH locals with
+byte store, two honest doses left: function-try-block
+pair ctor / separate locals + strong bsOut claimant)
++ big_45f7f0 attractor. Notable: amx_Exec OP_PUSH_C
+operand-first obj 5180->5192 vs orig 5176 (reverted),
+ProcessNetworkPacket duplicate throttle store removed
+obj 3007 vs orig 2989 (inert, attractor), RunUpdateCycle
+sibling EH locals reconstruction obj 4773->4796 vs orig
+4780 + funclet 0x4b0fc0 lost (reverted), StatisticsToString
+unsigned __int64 counter obj 2351 vs orig 2341 (inert;
+note r138 record revert did not restore 2341, CI
+49827335662 baseline already 2351), GetOptimum memcpy
+Backs copy obj 4663->4683 vs orig 4548 (reverted;
+baseline likewise 4663 not 4552), send45 direct dispatch
+obj 1580->1573 vs orig 1595 (reverted), smallfuncs41
+v1 temp-copy doses lost funclets 0x4b16d0/0x4b16f0
+(reverted). Size improvements kept: 0x484600 1033->1010
+vs 1008, 0x48c6a0 241->206 vs 209, 0x4066c0 417->404 vs
+386, LoadPlugin 340->349 vs 360. CI 49832869781
+success: 3830/4152, zero unit gains zero unit losses,
+funclets 175/183 pre-revert. samp-server **3568/3740
+(95.40%, bytes 85.57%)**, total **4007/5243**.
+Remaining 172 (167 units + 5 funclets). Plateau,
+satuan/round; 100% all-C++ not near, link step not
+done. Next-round proposals in goal hidden_files
+round139-variant-E1..E8 (natives plain macro-form
+pattern, 0x484c20 fcomp flip, ReliabilityLayer repoint
+probe 0x45be90, GenerateDatagram signature 0x45e610).

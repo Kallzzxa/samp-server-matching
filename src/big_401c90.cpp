@@ -1722,12 +1722,10 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             stk -= sizeof(cell);
             *(cell *)(data + stk) = alt;
             break;
-        case OP_PUSH_C: { /* R139: operand-first block-local val139 (obj 5180 vs orig 5176; R134 PUSHADDR operand-first gained 5192->5180, R135 PUSH_S / R137 LOAD_S_PRI / R138 STOR_S_PRI inert, R136 OP_PUSH regressed+reverted; PUSH_C never dosed). Orig 0x402295 mov ecx,[ebp] operand / mov eax,[esp+0x18] stk / add ebp,4 / sub eax,4 / stk store / mov [eax+esi],ecx: operand claimant born first as pure ECX transient, stk updated after, data=ESI. Source updated stk before reading *cip. Block-local val139 mirrors orig claimant order, fresh allocator input for amx=EDI/data=ESI seating. Confirm PUSH_C ecx-operand-first form, entry push edi amx=EDI data=ESI, size toward 5176; refute inert 5180 or val139 frame-slot cascade, then revert. C89 declaration at block start under /TC. Semantics identical: stk local independent of *cip read, load still precedes store. */
-            cell val139 = *cip++;
+        case OP_PUSH_C:
             stk -= sizeof(cell);
-            *(cell *)(data + stk) = val139;
+            *(cell *)(data + stk) = *cip++;
             break;
-        }
         case OP_PUSH_R: {
             /* B20R53: hoisted volatile home-slot read of data (obj 5188 vs orig 5176 after R52 MOVS cascade; MOVS reverted above back to 5172 baseline, need +4). Orig PUSH_R loads data from its home slot once before the loop, 0x4022bc mov edx,[esp+0x30], stores pri via [eax+edx] in the loop and reloads esi from the slot after (0x4022d5); source mentions plain data inside the loop so obj feeds the store from the data register with no home-slot load -- one 4-byte mov short. A single hoisted volatile re-read into a block-local mirrors orig's one-load-before-loop shape at a single-mention site, unlike MOVS's double mention which cascaded +16. Semantics identical: data unwritten. Risk: block-local claims a slot/callee-saved reg (cascade) or obj already loads the home slot here post-R51 (inert, 5172). */
             cell cnt = *cip++; /* B20R127: OP_PUSH_R cnt split, count load before data home-slot load (obj 5192 vs orig 5176, amx/data seat swap persists; claimant-removal R104-R126 inert incl RET/RETN ebp-direct R125/R126, PUSH_R count still homed in register-hinted operand). Orig 0x4022ae count born in ecx mov ecx,[ebp]/add ebp,4/test ecx,jz, dec ecx loop 0x4022c7, data home-slot load 0x4022bc after count test; source loaded data volatile before count and homed count in operand -- reversed. Block-local cnt mirrors ecx transient, operand claimant dropped at this loop-count site. Confirm entry push edi amx=EDI data=ESI size toward 5176; refute inert 5192 or cnt frame slot cascade, revert. Semantics identical. */
