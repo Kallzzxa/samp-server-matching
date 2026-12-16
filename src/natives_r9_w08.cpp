@@ -348,6 +348,7 @@ static __forceinline float CtofW8(int &c)
 // the tree that scheduling implies (equivalently an
 // inlined squared-distance method compared against
 // range*range).
+#pragma optimize("xatwgpyi", on) // R138: full /O2 letter set + x scheduling scoped to this unit only (R134 g-only with off-restore broke following matched units; x never scoped here, "" restore below is the w20 form). Orig sinks params/id loads between pool test and je 0x4714c8-d2, push/pop esi slot temp 0x4714de-e8, fstp pops interleaved fnstsw/test ah 0x471538-45; obj 138 vs orig 144 slot folded to memory compare. Confirm push/pop esi, 138 toward 144, following units unchanged; refute inert 138.
 int Func004714C0(void *amx, register int *params) /* R137: register-hinted params formal, p copy claimant dropped below (formal never hinted in this TU; volatile-fed register p since R54, obj 138 vs orig 144 slot folded to memory compare). Orig single edx=params load 0x4714ca live through mov cx,[edx+4] id, push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi slot temp and fld range/x/y/z [edx+8..0x14], no second params identity. Hinting the formal itself claims that edx seat directly instead of via a substitutable copy, renumbering pool eax/id ecx so the dying slot value needs esi. Confirm: push/pop esi slot temp, 138 toward 144, single edx params load; refute: stays 138 memory compare or params reloads from its slot. Same values/checks/order, mangling unchanged. */
 {
     // B20R10F: reference-cell CtofW8 arguments (see
@@ -488,6 +489,7 @@ int Func004714C0(void *amx, register int *params) /* R137: register-hinted param
 fail004714C0: /* B20R103: shared fail tail, see pool guard */
     return 0;
 }
+#pragma optimize("", on) // R138: restore command-line defaults, following units unaffected (not the R134 off-restore)
 
 // 0x00471550 GetPlayerDistanceFromPoint(playerid,
 // Float:x, Float:y, Float:z) -- float bits returned.
@@ -500,6 +502,7 @@ fail004714C0: /* B20R103: shared fail tail, see pool guard */
 // dead params slot, y/x reload pushes, call,
 // fstp result to the params slot; fail tail loads
 // [esp].
+#pragma optimize("xatwgpyi", on) // R138: full /O2 letter set + x scheduling scoped to this unit only (R134 a-only with off-restore broke following matched units; x never scoped here, "" restore below). Orig sinks mov [esp],0 between id load and pool je 0x471561-6c, push/pop esi slot temp 0x471578-82, dead z spill after push eax 0x4715a2-a7; obj 116 vs orig 121 slot folded. Confirm push/pop esi, 116 toward 121, following matched units unchanged; refute inert 116.
 int Func00471550(void *amx, int *params)
 {
     /* B20R12: named ushort id local born between
@@ -804,6 +807,7 @@ int Func00471550(void *amx, int *params)
 fail00471550:
     return *(volatile int *)&y; /* B20R115: volatile fail-tail home read (orig mov eax,[esp] 0x4715c2 loads the zero/y home slot; plain return y lets VC prove y==0 on fail paths and xor eax, folding the home load; volatile read at fail tail untried). Confirm mov eax,[esp] fail tail, 116 toward 121; refute inert. Same value, y is 0 on every fail path. */ /* B20R102: shared fail label, see pool guard */ /* B20R78: fail tail mov eax,[esp], the y/zero home */
 }
+#pragma optimize("", on) // R138: restore command-line defaults, following units unaffected (not the R134 off-restore)
 
 // 0x00471650 IsPlayerStreamedIn(playerid, forplayerid)
 // Orig: both id words loaded first (dx/cx), pool

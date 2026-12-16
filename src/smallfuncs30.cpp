@@ -2046,7 +2046,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                    this test leaves cnt/out/index/cached
                    seating and the else branch untouched,
                    targeting the missing byte. */
-                if (entry->m_0) {
+                if (entry->m_0 != 0) { // R138: explicit byte != 0 out arm, truthiness dropped (orig cmp byte [eax],0/jz 0x44ff88, guard test eax,eax/je +0x6, xor edx only in out branch, size 213; explicit field compare never dosed, R135/R136 eight flips only). Confirm +0x6 85 c0 size 213; refute xor edx persists/size moves.
                     /* R135: out-arm eight equality flipped to eight == entry->m_cb0, else arm kept field-first (orig out cmp dword [eax+0xcb0],8 at 0x44ff8d vs else cmp [eax+0xcb0],edx at 0x44ffe9, test eax,eax/je guard +0x6, xor edx only in out branch; operand flips dosed on pre-check R96/bound R97, never this cmp); confirm +0x6 85 c0 size 213, refute xor edx persists at +0x6 or size moves. */
                     if (eight == entry->m_cb0) { /* B20R121: shared eight, see birth above. */
                         /* B20R17: explicit ushort cast on the
@@ -2880,7 +2880,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4, /* B20R116:
        interleave.  Else branch untouched. */
     /* B20R54: plain arg, register hint dropped (plain else-self R53 inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi; register arg added in 172 context before t11/idd/idw claimants). Orig seats exactly ebx=a6/bx word, esi=vtable/else a6, edi=shuttle, eax=a2 tested at entry and dead after field loads; plain arg keeps eax test/field reads but yields excess callee-saved claimant forcing ebp. */     /* B20R102: goto extraction of else arm (if/else form in every prior dose, obj 175 vs orig 174, push ebp at +0x7 vs orig push esi; orig test eax,eax / push ebx,esi,edi / jz else-block after the if-arm return). Inverting to a forward goto makes else a separate labelled block rather than a nested else arm, changing branch weighting/claimant union behind the excess ebp seat while keeping orig layout: if-arm fallthrough, else block after. Confirm push esi at +0x7, size 174; refute 175/push ebp persists. */
      typedef unsigned char (__fastcall *Fn00451910)(void *, void *, int, int, int, int, int, int, CId30, int, int, int, int, int);
-     if (!a2) goto else00451910;
+     if (a2 == 0) goto else00451910; // R138: explicit a2 == 0 guard, !a2 dropped (orig mov eax,a2/test eax,eax/push ebx,esi,edi/jz else 0x451910-19, seats ebx/esi/edi only; obj 175 push ebp +0x7 thru R137 pointer m_c, guard truthiness in every dose incl goto R102). Confirm push esi +0x7 size 174; refute inert 175/push ebp.
      { /* R80 arg claimant removed */
         // B19R4: id as inline CId30 ctor temporary in the
         // call below, volatile ctor-arg reads retained

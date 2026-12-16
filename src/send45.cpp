@@ -301,6 +301,25 @@ struct CSec45 {
 struct CAddr45 {
     int m_0;                 // ip
     unsigned short m_4;      // port
+    /* R138: user-defined forceinline copy ctor, memberwise
+       (obj 1580 vs orig 1595 since by-value addr r128; const/
+       field/aggregate addrCopy, direct forward r135, explicit
+       CAddr45(addr) temp r136, member Dispatch137 r137 all
+       inert -- CAddr45 stayed trivial POD, VC coalesces by-value
+       arg into pushes). Orig builds V9 arg memberwise in
+       outgoing stack slot per iteration: sub esp,8 / mov
+       eax,esp / mov [eax],ebx / mov bx,word port / mov
+       [eax+4],bx at 0x45e7fe-0x45e80a, twin 0x45eac3 -- shape
+       of non-trivial copy ctor (upstream RakNet PlayerID has
+       ctors) inlined into arg slot, ~7-8B/site = 15B deficit.
+       Mangling UCAddr45@@ unchanged, sole unit in TU. Confirm
+       obj toward 1595 sub esp,8 slot fill both V9 sites;
+       refute inert 1580 or double-copy overshoot. */
+    __forceinline CAddr45(const CAddr45 &o138)
+    {
+        m_0 = o138.m_0;
+        m_4 = o138.m_4;
+    }
 };
 #pragma pack(pop)
 

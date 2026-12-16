@@ -146,9 +146,7 @@ struct CPool004715D0 {
     }
     __forceinline CObj004715D0 *GetObject(unsigned short id) /* B20R56: forceinline pair, orig obj load mov ecx,[eax+ecx*4+0x3f54] inline after slot test */
     {
-        if (id >= (unsigned short)2000) { // B20R10F
-            return 0;
-        }
+        /* R138: GetObject bound re-check dropped (obj 125 vs orig 121 after R137 assume-drop 136->125; orig single cmp cx,0x7d0/jnc 0x4715ee, current caller id>1999 goto-fail + GetSlotState re-check + this re-check, elimination always assumed, removal never tried). Sole caller proved id<=1999 with idx=id before the slot test, so the check is dead in context; dropping it sheds any uneliminated cmp/jcc toward 121. Confirm size toward 121 single bound cmp push/pop esi slot kept; refute inert 125 or size moves away, then restore. */
         register CObj004715D0 *o = m_3f54[id]; /* R83: helper-local register object temp, mirroring GetSlotState's register e (only the slot helper ever got a register temp; GetObject returned the array element directly through R75-R82 caller register doses). Orig obj load/test in ecx retained as Wrap this across coord loads while slot temp dies push/pop esi; a register claimant inside the inlinee strengthens the id->obj ecx chain at its birth, forcing dying slot value to esi. Same value/checks/order. */
         return o;
     }
@@ -917,7 +915,7 @@ void Func0046D2A0(register char **const out, /* R134: top-level const out (exact
         *p = ' ';
         ++p; /* B20R118: prefix ++p in pad loop, postfix p++ before (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] 0x46d2a5, pad mov [ecx],0x20/inc ecx 0x46d310-13 with prec/pad dec edx; prefix spelling tried copy ++p R111 and scan ++n R116, pad increment never varied). Prefix form renumbers the p claimant against prec at its pad-loop use, aiming p falls to ecx and prec/pad claim edx. Confirm: size stays 126, entry mov ecx,[ebx], prec scan/clamp/pad in edx; refute: swap persists or size moves. Same values/order, p already dereferenced. */
     }
-    *out = (char *)p; /* B20R76: orig final mov [ebx],ecx; B20R128 cast back */
+    out[0] = (char *)p; /* R138: final store via out[0] subscript, mirroring R135 entry subscript birth (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] 0x46d2a5 / prec=edx mov edx,[esp+0x1c] 0x46d2b2, final mov [ebx],ecx 0x46d318; deref final store in every dose, subscript only at p birth since R135). Confirm size 126 entry mov ecx,[ebx] prec/pad edx; refute swap persists or size moves, then revert. */ /* B20R76: orig final mov [ebx],ecx; B20R128 cast back */
 }
 #pragma optimize("x", off) /* B20R127: restore, following units unaffected */
 #pragma optimize("i", off) /* B20R129: restore i, following units unaffected */

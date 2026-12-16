@@ -1518,9 +1518,11 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_STOR_ALT:
             *(cell *)(data + *cip++) = alt;
             break;
-        case OP_STOR_S_PRI:
-            *(cell *)(data + frm + *cip++) = pri;
+        case OP_STOR_S_PRI: { // R138: operand-first block-local addr138, store-side claimant (obj 5180 vs orig 5176; load-side twins R135/R137 inert, OP_PUSH R136 regressed, STOR_S_PRI never dosed). Orig 0x401fc6 mov eax,[ebp] operand / mov ecx,[esp+0x24] frm / add ebp,4 / add eax,ecx / mov [eax+esi],ebx: operand+frm sum born first as pure EAX transient, pri stored direct from EBX, data=ESI. Block-local addr138 mirrors orig claimant order. Confirm STOR_S_PRI eax-sum form, size toward 5176; refute inert 5180 or frame-slot cascade, revert. Semantics identical.
+            cell addr138 = *cip++ + frm;
+            *(cell *)(data + addr138) = pri;
             break;
+        }
         case OP_STOR_S_ALT:
             *(cell *)(data + frm + *cip++) = alt;
             break;

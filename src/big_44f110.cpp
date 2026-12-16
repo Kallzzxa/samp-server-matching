@@ -1512,7 +1512,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             s->messageSendBuffer[0], s->messageSendBuffer[1],
             s->messageSendBuffer[2], s->messageSendBuffer[3],
             s->messagesSent[0], s->messagesSent[1],
-            s->messagesSent[2], s->messagesSent[3],
+            s->messagesSent[2], (const unsigned int)s->messagesSent[3], /* R138: const cast messagesSent[3] arg (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE spill 0x44f496/fmul 0.001, obj spill first; const-cast walk R96-R130 inert, R134/R135 sum-shared casts overshot 2351, R137 alias inert). Array-element load nodes never qualifier-dosed; this one (mov eax,[esi+0x1c] 0x44f891) single-use high branch, not CSE-shared. Confirm cluster flips/past +0x380 at 2341; refute identical diff or size change. */
             (s->messageDataBitsSent[0] + 7) >> 3,
             (s->messageDataBitsSent[1] + 7) >> 3,
             (s->messageDataBitsSent[2] + 7) >> 3,

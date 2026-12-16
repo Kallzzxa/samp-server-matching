@@ -1474,7 +1474,7 @@ void CUnk0045D840::Wrap()
             cap = q.m_c, head = q.m_4; /* B20R110: comma-sequenced cap/head reload after inner loop (orig mov ebp,[esp+0x20] 45d8fa/mov ebx,[esp+0x18] 45d8fe paired reloads; R107 comma was initial loads only, reload always two statements; confirm paired reload order, size toward 251; refute inert) */
         } }
         release: ;
-        self->Method0045C910((CElem0045D840 *)e);
+        self->Method0045C910(const_cast<CElem0045D840 *>(e)); // R138: const_cast volatile-drop at Release, C-style cast dropped (orig mov ecx,[esp+0x10]/push esi/call 0x45d902-07, mov dword [esi],0 after; e volatile-pointee since R119, cast form never varied thru i-scope R137). Confirm push esi/call/zero store kept size toward 251; refute inert/size moves.
         *(int volatile *)e = 0; /* B20R120: volatile-qualified dword zero store (orig 251: call Release 0x45d907, mov dword ptr [esi],0 0x45d90c, jmp loop top -- full-width immediate store through esi=e after the call, never a cached/register zero; e pointee became volatile R119 but this cast still dropped the qualifier, as in every prior dose). Keeping volatile on the store mirrors the memory-resident [esi] dword write and may reseat esi=e succession against head/cap across Release. Confirm mov dword [esi],0 after call kept, size toward 251; refute inert or store reseats/size moves. Semantics identical. */
     }
 }
@@ -2403,7 +2403,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     }
     /* B20R90: address-of-subscript source in both copy arms (orig 254B, asm func_00463c60.s: cmp edi,ebx / jnz memcpy arm; memmove arm lea eax,[esi+edi+2] push eax push ebx call Helper004A0850, memcpy arm lea esi,[esi+edi+2] then rep movsd/movsb -- pad in esi is the index, src in edi the base, in both arms). Prior: subscript form was only dosed on the loop call (R84, Method004639C0(&src[i], &src[i+4])); the tail arms kept pointer-add src+pad+2 through R85 folded store, R86 register d, R87 register o, R88 named n, R89 register n, all still mismatch. Subscript addressing in the tail mirrors the orig index+base lea shape and may reseat the lea/push order and the esi succession out of pad. Semantics identical. Confirm: lea [esi+edi+2] in both arms, size toward 254; refute: same bytes/size as R89 (inert) or any size growth. */
     if (src != d) { /* B20R106: tail branch polarity swap (orig 254: cmp edi,ebx 0x463d0d, jnz 0x463d2f memcpy arm, memmove Helper004A0850 arm is the fallthrough, both return 1 epilogues duplicated; obj mismatch vs 254 through assignment-expression n R103, assignment-in-condition h R104, goto fail R105 -- tail always src==d Helper-first in source). Writing the jumped-to memcpy arm first mirrors orig jnz layout exactly and may reseat lea [esi+edi+2]/esi succession in both arms. Confirm: cmp edi,ebx/jnz memcpy, memmove fallthrough, size toward 254; refute: inert (already laid out so) or epilogue merge/size change. Semantics identical. */
-        memcpy(d, &src[pad + 2], *o);
+        memcpy(d, &src[2 + pad], *o); // R138: commuted subscript index memcpy arm only, memmove arm kept pad + 2 (orig lea esi,[esi+edi+2] 0x463d34 pad=esi index/src=edi base, obj 255 vs orig 254 thru R137 plain srcOk; index order never commuted in tail arms). Confirm lea [esi+edi+2] kept size 254; refute inert 255/lea flips.
         return 1;
     }
     Helper004A0850(d, &src[pad + 2], *o);

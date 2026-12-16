@@ -1745,7 +1745,7 @@ void __stdcall ProcessNetworkPacket(
     if (pingId == 0x37 && length >= 2 && length < 0x192) {
         packet = Alloc0044FD50(length);
         memcpy(packet->m_10, data, length);
-        packet->m_c = length << 3; /* B20R109: 0x37-branch m_c shift, 0x27 keeps length * 8 (obj ~2979 vs orig 2989; R104 un-shared tail/R106 aggregate m_2 failed vs cross-jump; R107/R108 shifts banned/final sites). Orig duplicates raw blocks 0x457101-15f vs 0x457172-1cc, share from 0x4571d0; asymmetric operator defeats merge. Confirm obj toward 2989 both blocks; refute inert ~2979/overshoot >2991. */
+        packet->m_c = length * 8; /* R138: 0x37-branch m_c back to multiply/lea form, asymmetry flipped vs R109 (obj 3007 attractor vs orig 2989; R130 both branches length<<3 flipped 2991->3007, R133-R137 inert at 3007). Orig lea both sites: 0x27 lea edx,[ecx*8] 0x45712c, 0x37 lea ecx,[eax*8] 0x45719d. Restoring asymmetry opposite side (0x27 keeps <<3, this *8) untried. Confirm obj drops toward 2989/2991; refute stays 3007/grows, revert. */ /* B20R109: 0x37-branch m_c shift, 0x27 keeps length * 8 (obj ~2979 vs orig 2989; R104 un-shared tail/R106 aggregate m_2 failed vs cross-jump; R107/R108 shifts banned/final sites). Orig duplicates raw blocks 0x457101-15f vs 0x457172-1cc, share from 0x4571d0; asymmetric operator defeats merge. Confirm obj toward 2989 both blocks; refute inert ~2979/overshoot >2991. */
         packet->m_2.m_0 = systemAddress.m_0;
         packet->m_2.m_4 = systemAddress.m_4;
         packet->m_0 = (unsigned short)

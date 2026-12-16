@@ -3007,10 +3007,9 @@ int Func0049E480(unsigned int ip,
         register CPool46b *const poolI = g_004FC438_46c->m_8; /* B20R96: const poolI, register kept (orig 1957, frame sub esp,0x24; 'i'-case pool homes in esi with no slot store: mov esi,[ecx+8] 0x49e623, test esi,esi 0x49e626, mov ecx,esi Count 0x49e62e, mov ecx,esi NpcCount 0x49e649, esi then reused for hostLen 0x49e66a; register poolI R77, const bufI R94, plain/volatile bufI/ptrI R88-R93, register name/nameLen R91/R92, cmdLen advance R95). poolI is write-once and never reseated, but a plain register pointer can still spill to a frame slot beside playersI/bufI or be reloaded from g_004FC438_46c->m_8 at the NpcCount site; the const write-once claimant (same axis as R94 bufI, untried on poolI) aims to pin the single esi home across both calls with no slot traffic. Confirm: mov esi,[ecx+8] with ecx=esi at both calls, no poolI slot store/reload in 'i', size toward 1957; refute: inert or poolI spills/reloads. Frame/EH impact: none expected (case-local pointer, no destructible, frame stays 0x24, no EH state change). Same value/order, not mangled. */
         if (!poolI)
             return 1;
-        playersI = poolI->Count46();
         /* B20R31: split maxPlayers: orig GetInt first
            (mov edi,eax), then NpcCount, sub edi,eax. */
-        maxPlayers = g_004FC43C_46->GetInt46("maxplayers");
+        maxPlayers = g_004FC43C_46->GetInt46((playersI = poolI->Count46(), "maxplayers")); /* R138: playersI Count assignment comma-sunk into GetInt arg, standalone store dropped (orig push "maxplayers" 0x49e63b, mov [esp+0x1c],eax playersI store 0x49e640, call GetInt 0x49e644; obj 2010 vs orig 1986, statement-order R135-R137, playersI only volatile R76. Confirm playersI store after string push, size toward 1986; refute inert/store hoists) */
         maxPlayers = maxPlayers - poolI->NpcCount46(); /* B20R98: binary-assign form (compound -= since R31; R85-R97 claimants elsewhere assignment form never varied). Orig mov edi,eax GetInt before NpcCount call, sub edi,eax value held edi across call; naming maxPlayers value operand untried node shape edi home. Confirm edi across call toward 1957; refute inert. Same value/order. */
         password = // B20R10: plain local (above)
             g_004FC43C_46->GetString46("password")[0] != 0;
