@@ -807,7 +807,7 @@ void __stdcall ProcessNetworkPacket(
 
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         /* B20R41: register hint on the 0x19-branch lengthBits, the only one of the three V08-loop lengthBits still plain (obj 2991 vs orig 2989, +2; R39 hinted the banned-branch one inert, R40 throttle pair inert, third already register). Orig seats this one in esi with no spill slot: 0x456790 lea esi,[ecx*8] under the plugin-count guard, push esi per V08 iteration, edi=i. Hinting this middle claimant completes the orig claimant set (edi/esi/esi) and targets the 2B pad excess; semantics/EH unchanged. */
-        register int lengthBits = length * 8;
+        register const int lengthBits = length * 8; /* R156: const on register 0x19-branch lengthBits (obj 3005 vs orig 2989; register hint B20R41, grouped/ungrouped first-node R100/R151, const pending R152, grouped 0x1d R153, direct-init outData R154, const mutex R155 all inert; const never on any of the three lengthBits locals). Orig 0x456790 lea esi,[ecx*8] seats it write-once in ESI with no spill slot, push esi per V08 iteration, edi=i. Write-once const claimant reseeds coloring against first/node/pending behind the +16 excess. Confirm shrink below 3005 toward 2989, lea esi form kept; refute inert 3005 or grows, revert. Semantics/EH/mangling unchanged. */
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                  systemAddress);

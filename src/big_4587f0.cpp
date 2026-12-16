@@ -1235,8 +1235,7 @@ bool CRakPeer::RunUpdateCycle()
     // the in-loop initialised lastRequest/unassigned
     // compete for the same homes.  Branch structure
     // unchanged (send fallthrough, as orig).
-    bool condition1; /* B20R53: plain condition1 again -- R52 volatile condition1 regressed obj 4778->4769 vs orig 4780 (-11), so revert that axis exactly; orig requested loop setz byte [esp+0x14] 0x458a11 with mov al,[esp+0x10] reloads at 0x458a1d/0x458a84 is the plain loop-scope bool slot home (B19R7), and forcing volatile reshuffled the cascade smaller. Target return to 4778 (-2) as the base for a different +2 axis. Semantics identical. */
-    bool condition2;
+    bool condition1, condition2; /* R156: grouped plain declarators for condition1+condition2 (obj 4777 vs orig 4780, funclet 0x4b0ff7 uncredited; volatile condition1 refuted R52, plain separate decls since R53, register allow R153/nextPingIndex R154/tick R155 inert are different claimants, grouping never tried in this TU). Orig requested loop: condition1 byte slot setz [esp+0x14] 0x458a11, reload mov al,[esp+0x10] 0x458a1d/0x458a84, condition2 materialised in bl -- two distinct slot/register claimants born as one declaration node; slot-claim order is the proven cascade lever in this function. No EH scope/try-catch/object lifetime change. Confirm size toward 4780, funclets incl. bs kept; refute inert 4777 or overshoot/bs loss, revert. Semantics identical. */
     first = m_3c4.Next(); // B19R11: upstream split assignment
     req = first;          // B19R11: no register hint / chain
     while (req) {

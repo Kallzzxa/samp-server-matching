@@ -1959,7 +1959,7 @@ char *Func004056E0(int amx, CUnk004056E0 *bParam) /* R142: plain-strip */ /* B20
     // Declaring len first, result second mirrors that
     // frame/claimant order in the current combo.
     // Mangling unchanged (local order only).
-    int len; /* R142: plain len, struct wrapper dropped */
+    register int len; /* R156: register len claimant (exact 143, bOld=esi/result=edi b-load-first; plain len since R142, register never on this frame local; orig push ecx frame, mov edx,[ebp+8] amx 0x4056e4 first, mov edi,[ebp+0xc] bOld, xor esi,esi result 0x4056f5, lea eax,[ebp-4] len 0x4056ff, mov ecx,[ebp-4] 0x405709). First frame claimant renumbered ahead of bOld/result may seat esi=result/edi=bOld with amx load leading; address-taken slot unchanged. confirm=143 mov edx,[ebp+8] first, esi=result/edi=bOld; refute=same swap inert or size moves. */ /* R142: plain len, struct wrapper dropped */
     /* B20R120: cellOut declared here, before result/bOld
        (143B bOld=esi/result=edi b-load-first thru R119
        separate cellOut; cellOut was born in R119 declared

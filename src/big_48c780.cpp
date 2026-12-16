@@ -533,8 +533,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * loop).  Plain restores the 4539 form; the
      * new +9 lever is the ascending optimum-init
      * loop below. */
-    unsigned int repMaxIndex;
-    unsigned int repMaxLen;
+    unsigned int repMaxIndex, repMaxLen; /* R156: grouped plain declarators for repMaxIndex+repMaxLen (obj 4552 vs orig 4548 +4, frame 0x64 vs 0x6c; volatile pair refuted B19R3, plain separate decls since B19R4, R153 grouped repMatchPrice/litPrice inert is a different pair, R152/R154/R155 register+const price claimants inert). Orig both slot claimants in initial phase: repMaxIndex slot [esp+0x34] zeroed 0x48c830, byte-offset companion [esp+0x38] 0x48c841, stored from counter [esp+0x28] at 0x48c8aa/0x48c8ae, repMaxLen loaded edi,[esp+ecx*4+0x6c] 0x48c8e0. One declaration node reseats initial-phase slot claims toward frame 0x6c. Confirm size toward 4548 and/or frame toward 0x6c; refute inert 4552/0x64, grouping cell closed for this pair. Semantics identical. */
     /* Batch 18 round 8 (obj 4503 vs orig 4548, -45,
      * /Ob1): alias-pointer EXTEND_OPTIMUM kept (+8 in
      * round 7).  Fresh lever for the remaining gap:

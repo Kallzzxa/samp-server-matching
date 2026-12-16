@@ -1532,8 +1532,8 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_CONST_ALT:
             alt = *cip++;
             break;
-        case OP_ADDR_PRI:
-            pri = frm + *cip++;
+        case OP_ADDR_PRI: /* R156: operand-first commute, never-dosed handler (exact 5176 byte mismatch; _S operand-first series R137-R154 inert, OP_ZERO operand-first refuted r155 5176->5196 was block-local form, ADDR_PRI never dosed, still frm + *cip++ frm-claimant-first). Orig 0x401f7c mov ebx,[ebp] operand first into pri=EBX / 0x401f7f mov eax,[esp+0x24] frm / add ebp,4 / 0x401f86 add ebx,eax: operand born first in destination register, frm loaded second as EAX transient. Commute mirrors orig claimant order with no new local/frame slot. Confirm exact 5176 kept, operand load before frm, fewer diff bytes; refute inert canonicalised or size change, revert. Semantics identical (frm/*cip independent). */
+            pri = *cip++ + frm;
             break;
         case OP_ADDR_ALT:
             alt = frm + *cip++;

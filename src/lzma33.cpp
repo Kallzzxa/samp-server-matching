@@ -1054,7 +1054,8 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                stays eax and the ecx copy drops. Same address. */
                 register const unsigned int cut154 = p->m_30; /* R154: new const claimant extracting Forward cutValue load from arg list, m_30 read inline in every prior dose; orig mov eax,[esi+0x30]/push eax 0x48b7f0-f9 first interleaved push load, ecx=hash base 0x48b7cb, edx=hv3, no copy; obj 165 vs orig 163 +2 mov ecx,edx copy. confirm=163 no mov ecx,edx; refute=165 inert or grows. */
                 register const unsigned int cyc155 = p->m_18; /* R155: new const claimant extracting Forward cyclicSize load, m_18 inline in every prior dose, cut154 R154 kept; orig mov ecx,[esi+0x18] 0x48b7f3 held across m_14 load push ecx 0x48b7fd, ecx=hash base 0x48b7cb/edx=hv3 no copy; obj 165 vs orig 163 +2 mov ecx,edx. Confirm: 163 no mov ecx,edx; refute: 165 inert/grows. */
-                  p->Forward0048B7A0(cut154, cyc155, p->m_14, p->m_28, p->m_0,
+                register const unsigned int cycPos156 = p->m_14; /* R156: new const claimant extracting Forward cyclicPos load, m_14 inline in every prior dose, cut154 R154/cyc155 R155 kept; orig mov edx,[esi+0x14] 0x48b7f6 held across push eax/ecx, push edx 0x48b800, ecx=hash base 0x48b7cb/edx=hv3 no copy; obj 165 vs orig 163 +2 mov ecx,edx copy. Confirm 163 copy drops; refute 165 inert. Same value, no writes between. */
+                  p->Forward0048B7A0(cut154, cyc155, cycPos156, p->m_28, p->m_0,
                                 p->m_4, oldPos, (unsigned int)avail);
             }
             {
@@ -1604,7 +1605,8 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // pos local passed B18R5-R10 obj 208 vs
             // orig 213).
             register const unsigned int cut155 = p->m_30; /* R155: new const claimant extracting Forward cutValue load, m_30 inline in every prior dose, twin 0x48b7a0 R154; orig mov edx,[esi+0x30] 0x48b8ce held across m_18/m_14 loads push edx 0x48b8d7, edi=hash2 copy long and edi,0x3ff 0x48b8c5, edx=hash3 copy long and edx,0xffff 0x48b8b8; obj 212 vs orig 213 -1 short and. Confirm: 213 both long ands edx load/push; refute: 212 inert/overshoot. */
-            p->Forward0048B850(cut155, p->m_18, p->m_14, p->m_28, p->m_0,
+            register const unsigned int cyc156 = p->m_18; /* R156: new const claimant extracting Forward cyclicSize load, m_18 inline in every prior dose, cut155 R155 kept, twin 0x48b7a0 R155; orig mov eax,[esi+0x18] 0x48b8d1 held across m_14 load, push eax 0x48b8db, edi=hash2 copy long and edi,0x3ff 0x48b8c5; obj 212 vs orig 213 -1 short and-form. Confirm 213 long and-form; refute 212 inert. Same value, no writes between. */
+            p->Forward0048B850(cut155, cyc156, p->m_14, p->m_28, p->m_0,
                             p->m_4, oldPos, (unsigned int)availSlot); /* R139: unsigned oldPos, bits unchanged */
             }
             {
@@ -1688,7 +1690,7 @@ struct CUnk0048B930 {
         unsigned int pos, unsigned int &oldPosOut);
     __forceinline void Son0048B930(unsigned int oldPos137) /* R137: son store as member method, this=p, reading m_28/m_14 inside (obj 165 vs orig 171 copies coalesced; free fastcall Son helper R124 with by-value son/cyclicPos/oldPos claimants, member son never tried, only member Store R127). Orig edx=m_14 0x48b9a0, eax=m_28 0x48b9a3, mov [eax+edx*4],ebp oldPos, then m_14 reloaded ebx for inc; hash2/hash3 copies mov edi,eax/mov edx,eax with long ands. This-claimant at the son store removes two by-value claimants born after the hash stores, reseeding backward priority so hv stays eax and both copies materialise edi/edx. Confirm 171 both copy movs + long ands; refute 165 inert. Same load/store/order, mangling unchanged. */
     {
-        unsigned int cyclicPos139 = m_14; /* R139: cyclicPos read first inside member Son, orig edx=m_14 0x48b9a0 before eax=m_28 0x48b9a3 (obj 165 vs orig 171 copies coalesced; subscript m_28[m_14] R137, deref form R102, by-value son/cyclicPos args R124 inert, index-first local inside member never tried). Index claimant born before base claimant reseeds backward priority at hash2/hash3 copy points so hv stays eax and both copies materialise edi/edx with long ands. Confirm size toward 171 both copy movs; refute 165 inert. Same load/store/order, mangling unchanged. */
+        register const unsigned int cyclicPos139 = m_14; /* R156: register+const on cyclicPos inside member Son, plain since R139 (register son/cyclicPos pair R21 was caller-side pre-member form; hint inside Son never tried); orig mov edx,[esi+0x14] 0x48b9a0 before mov eax,[esi+0x28] 0x48b9a3, mov [eax+edx*4],ebp 0x48b9a6, mov edi,eax 0x48b96f/mov edx,eax 0x48b977 copies long ands; obj 165 vs orig 171 copies coalesced. Immutable register claimant born at the son-store load reseeds backward priority at hash2/hash3 copy points. Confirm toward 171 both copy movs + long ands; refute 165 inert. Same value/store, mangling unchanged. */ /* R139: cyclicPos read first inside member Son, orig edx=m_14 0x48b9a0 before eax=m_28 0x48b9a3 (obj 165 vs orig 171 copies coalesced; subscript m_28[m_14] R137, deref form R102, by-value son/cyclicPos args R124 inert, index-first local inside member never tried). Index claimant born before base claimant reseeds backward priority at hash2/hash3 copy points so hv stays eax and both copies materialise edi/edx with long ands. Confirm size toward 171 both copy movs; refute 165 inert. Same load/store/order, mangling unchanged. */
         m_28[cyclicPos139] = oldPos137;
     }
 };

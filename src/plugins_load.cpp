@@ -507,8 +507,8 @@ BOOL CPlugins::LoadPlugin(const char * volatile szPluginPath) /* R155: volatile 
                           SUPPORTS_VERSION_MASK);
             goto cleanup_plugin;
         }
-        if (!(((DWORD *)pPluginData)[1] & /* B20R115: Amx flag test via index [1] (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R114). Orig test dword [esi+4],0x10000/jz then mov edx,[esi]. Confirm 4 diff bytes clear size 360; refute seats unchanged. */
-              SUPPORTS_AMX_NATIVES)) {
+        if (!(SUPPORTS_AMX_NATIVES & /* R156: operand-first Amx flag test, constant LHS (obj 355 vs orig 360; index-[1] form since R115, volatile formal R155/register+const pfnSupports R154/plain+alias pPluginData R153 inert, operand order at this test never dosed). Orig 0x46a695 test dword ptr [esi+4],0x10000 / jz 0x46a6ba imm NULL stores -- memory test with immediate, no flag load into a register; constant-first source form targets that test-mem,imm scheduling and reseats the Amx reload pair edx/eax 0x46a69e/0x46a6ab. Confirm size toward 360 with test dword [esi+4],0x10000 shape; refute inert 355 (operand order canonicalised) or size moves away, revert. Semantics identical, same branch/store order. */
+              ((DWORD *)pPluginData)[1])) {
             goto amx_null;
         }
         {

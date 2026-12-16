@@ -747,7 +747,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            the swap). Storage-class flags are proven
            tie-break input at this slot (B18R14). Value and
            multiset unchanged, size should stay 2341. */
-        const double inverseElapsedTime = 1.0 / elapsedTime;
+        register const double inverseElapsedTime = 1.0 / elapsedTime; /* R156: register re-added to const inverseElapsedTime only (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 before mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; register dropped cumulatively from all 7 FP locals R149, single re-adds instKbits R154 / elapsedSeconds R155 inert, this local never re-added in current forest, B20R42 was old forest). Its value is the ST1 operand of both kbits fmul trees (fmul ST1 0x44f488 received / 0x44f4c2 sent) bracketing the swap, so its storage-class flag is a fresh scheduler tie-break input there. Confirm cluster flips/past +0x380 at 2341; refute identical diff/size change. Hint only, semantics identical. */
         // B19R11: messagesInQueue declared here, after
         // the GetTime call but before every FP local
         // (wall, one new idea).  Dose/response: at the
