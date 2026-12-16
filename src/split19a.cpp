@@ -646,9 +646,21 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
                (both sides unsigned char), mangling
                unchanged. */
             b = (const unsigned char *)sub; /* R140: unnamed peel */
+            /* R144: peel RHS cast dropped, char==char
+               (orig mov dl,al 0x468cc7 / cmp dl,al
+               0x468cd7 raw byte compare; cast was
+               symmetric only while peel LHS was
+               unsigned char ca R103, R140 unnamed
+               peel left it the sole asymmetric compare
+               vs scan char first R139 / inner uchar
+               ca, and it breaks peel for bytes >=0x80
+               sign- vs zero-extension). Confirm 152
+               push ebx first, cmp dl,al + volatile
+               re-call kept; refute inert 154 push esi
+               first. Mangling/semantics = orig. */
             if (Helper00468C60_19(
                      (unsigned char)*s) ==
-                (unsigned char)Helper00468C60_19(
+                Helper00468C60_19(
                     (unsigned char)*
                         (volatile const char *)sub)) {
                 /* B20R87: named diff = s - sub inside the

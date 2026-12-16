@@ -1201,7 +1201,7 @@ int Func004732A0(void *amx, int *params) /* R141: plain formals, obj 238 vs orig
                three-move claimant sequence. Semantics
                identical. */
             /* R141: out dropped */ /* B20R111: const write-once out, zero arm, completing R108 const out angle arm (obj 241 vs orig 237, +4 extra reload; const pool R100/bits zero R109/p R110, out constness never varied in this arm, out never reassigned). Orig zero arm mov ecx,[esi+0x92] 0x473314 / mov edx,[esp+8] cell 0x47331a / mov [edx],ecx 0x47331e, cell pointer materialised in EDX between bits load and store. Write-once const makes out a distinct claimant against bits/veh, may drop the extra reload. Confirm 237, ecx bits / edx cell store; refute inert 241 or reshuffle. Semantics identical. */
-            *cell = *(int *)&veh->m_92; /* R141: plain direct store, orig mov ecx,[esi+0x92] direct, no bits/out temps */
+            int bits = *(int *)&veh->m_92; *cell = bits; /* R144: plain bits claimant, zero arm only (register-const bits/out dropped in R141 plainification 238->235, direct store since; obj 235 vs orig 237, r142 combined bound+slot guard overshot to 239 and was reverted - this is a +2-class lever, guard untouched); orig mov ecx,[esi+0x92]/mov edx,[esp+8]/mov [edx],ecx 0x473314-1e loads bits first, then reloads cell. Confirm: 235 toward 237 with bits-then-cell order, angle arm unchanged; refute: inert 235 (bits folded into direct store) or overshoot past 237. */
             return 1;
         }
     }

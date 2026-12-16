@@ -1456,9 +1456,11 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_LREF_ALT:
             alt = *(cell *)(data + *(cell *)(data + *cip++));
             break;
-        case OP_LREF_S_PRI:
-            pri = *(cell *)(data + *(cell *)(data + frm + *cip++));
+        case OP_LREF_S_PRI: { /* R144: operand-first block-local addr144 (obj 5180 vs orig 5176; _S quartet R137/R138/R140/R142 + PUSHADDR R134/PUSH_S R135 dosed, OP_INC_S pointer claimant refuted R143 5180->5212, LREF_S family never). Orig 0x401ead mov eax,[ebp] operand / 0x401eb0 mov ecx,[esp+0x24] frm / add ebp,4 / add eax,ecx / 0x401eb9 mov edx,[eax+esi] / 0x401ebc mov ebx,[esi+edx]: operand+frm sum born first EAX transient, data=ESI base of both derefs. Confirm eax-sum form, amx=EDI/data=ESI, size toward 5176; refute inert 5180 or frame-slot cascade, revert. */
+            cell addr144 = *cip++ + frm;
+            pri = *(cell *)(data + *(cell *)(data + addr144));
             break;
+        }
         case OP_LREF_S_ALT:
             alt = *(cell *)(data + *(cell *)(data + frm + *cip++));
             break;

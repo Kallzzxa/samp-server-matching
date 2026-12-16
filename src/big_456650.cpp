@@ -1749,7 +1749,9 @@ void __stdcall ProcessNetworkPacket(
            share only at Method/QueuePacket. Refute: inert
            ~2979 (copy canonicalised + re-merged) or overshoot
            >2991, revert. Semantics/EH/funclets unchanged. */
-        packet->m_2 = systemAddress;
+        /* R144: 0x27 m_2 field-wise, symmetric with 0x37 (obj 3007 attractor vs orig 2989; aggregate copy was B20R106 anti-merge dose on -10 base, symmetric length*8 inert r140, early-dispatch refuted r141, joint revert r142 stayed 3007). Orig field-wise both raw sites: 0x45713d mov [ebx+2],eax / 0x457147 mov [ebx+6],cx and 0x4571ae mov [ebx+2],edx / 0x4571b8 mov [ebx+6],ax. Confirm obj drops toward 2991/2989; refute stays 3007/grows, revert. EH/funclets untouched. */
+        packet->m_2.m_0 = systemAddress.m_0;
+        packet->m_2.m_4 = systemAddress.m_4;
         packet->m_0 = (unsigned short)
             rakPeer->Method004538A0(systemAddress, 1);
         rakPeer->QueuePacket(packet); /* B20R104: raw-packet tail un-shared, own QueuePacket+return (obj ~2979 vs orig 2989; orig shares only QueuePacket at 0x4571db, shared tail is a size sink on this base). Confirm obj up toward 2989; refute overshoot >2991 or re-merged unchanged, revert. */

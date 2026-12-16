@@ -1626,13 +1626,13 @@ struct CPool0047D7A0 {
     void *m_24de4[1000];
     char _pad2[0x2de6c - 0x24de4 - 4000];
     void *m_2de6c[1000];
-    __forceinline void *Is(unsigned short id)
+    __forceinline void *Is(unsigned short id) const /* R144: const Is/At accessors, non-const in every dose (orig push ebx/push esi/lea ecx,bs 0x47d7bb-bd, pool ebx read-only at m_24de4/m_2de6c loads 0x47d7f5/0x47d823, mov esi,params only after pool jz 0x47d7e1; obj 250 exact only push esi shrink-wrapped past lea +0x1c). Const-this claimant in both inlined accessors may regroup callee-saved saves ahead of lea. Confirm +0x1c=56 8d 4c 24 size 250; refute diff stays. */
     {
         if (id >= 1000)
             return 0;
         return m_24de4[id];
     }
-    __forceinline void *At(unsigned short id)
+    __forceinline void *At(unsigned short id) const /* R144: see Is above */
     {
         return m_2de6c[id];
     }
@@ -3028,7 +3028,7 @@ struct CPool0048966F {
     {
         if (id >= 1000)
             return 0;
-        return (int)m_pp[id];
+        return (int)*(m_pp + id); /* R144: IsConnected via pointer-add deref, subscript in every dose since R117 method form (Get pointer-add since R138; orig mov ebx,[edx+eax*4+0x24de4]/test ebx/jz 0x48968a-93 symmetric with mov eax,[edx+eax*4+0x25d84] 0x489695, mov edi,edi pad 0x48967e head cmp si,0x3e8 +0x11; obj 95 vs 96 nop head +0x10). Confirm size 96 pad 8b ff head +0x11; refute still 95. */
     }
     __forceinline CElem0048966F *Get(unsigned short id) const /* R120: const, see IsConnected above */
     {
@@ -3619,7 +3619,8 @@ __declspec(noinline) void CUnk0048A230::Wrap(register const int a1, register con
     /* R140: CPairA230 dropped, scalar self/slot orig decl order (exact 261 self/slot swapped vs orig self=edi slot=esi; pair since ~R113, plain /O2 R139). Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */
     register CUnk0048A230 *self = this; register unsigned char *slot; /* R141: register slot restored on plain scalar skeleton (261 exact self/slot swapped vs orig push edi self 0x48a258/push esi slot lea 0x48a27a; register slot only pre-R139-plain/pre-R140-scalar). Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */ /* R140: scalar self/slot */
     /* B20R111: dead slot store dropped, aggregate {0,0} already zeroes, overwritten at lea before read (obj 261 exact self=esi/slot=edi swapped; orig push edi/mov edi,ecx, push esi/lea esi). Confirm +0x28=57 +0x4a=56 261; refute swap persists. */ /* R108: slot claimant born (dead init, overwritten at lea) before self bind (orig cmp bx,3e8/push edi/mov edi,ecx/jc, push esi/lea esi,[ecx+edi+b7]; obj 261 exact only self=esi/slot=edi swapped, pair slot-first R106 + c-fusion R107 inert). Earlier slot birth may claim esi ahead of self=edi. Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */
-    if ((unsigned short)model < 0x3e8 || (unsigned short)model > 0x4a9) /* B20R128: compound model range guard (split guards every dose thru pair-init R126; orig cmp bx,0x3e8/jc exit 0x48a253-5b, cmp bx,0x4a9/ja same exit 0x48a261-66, model ebx, self edi between compares). Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */
+    if ((unsigned short)model < 0x3e8) return; /* R144: split model range guard, compound || since R128 (orig cmp bx,0x3e8/push edi/mov edi,ecx/jc 0x48a253-5b then cmp bx,0x4a9/ja 0x48a261-66, two exit edges to 0x48a31c with self save interleaved, push esi/lea esi,[ecx+edi+0xb7] 0x48a27a-7b; obj 261 exact only self=esi/slot=edi swapped, frame-struct R143 refuted exact->259). Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */
+    if ((unsigned short)model > 0x4a9) /* B20R128: compound model range guard (split guards every dose thru pair-init R126; orig cmp bx,0x3e8/jc exit 0x48a253-5b, cmp bx,0x4a9/ja same exit 0x48a261-66, model ebx, self edi between compares). Confirm +0x28=57 +0x4a=56 size 261; refute swap persists. */
         return;
         /* B20R37: self/slot/idx claimant zoo dropped, plain
            slot pointer + direct this (register self ref +
