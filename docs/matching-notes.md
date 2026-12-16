@@ -4057,3 +4057,31 @@ Remaining: 178 (173 units + 5 funclets).
 samp-npc/announce regression check: no losses (392/1373,
 47/130 unchanged). Plateau, satuan/round; 100% all-C++
 not near, link step not done.
+
+## Batch 20 round 115 (2026-12-16)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+173-unit mismatch pool: 168 units dosed across 41 files
+(8f2ba97), 5 skipped -- Packet_ClientJoin 0x49cea0 (no
+honest new structural lever, obj still 1649 vs orig 1646,
+its 4 funclets still uncredited), split10 0x471c40 (pure
+allocator slot coalescing, claimant forms exhausted),
+amx_Exec 0x401c90 (entry seat swap diffuse, obj 5192 vs
+orig 5176, claimant axes inert R104-114), logprintf
+0x492160 (x87-tail axes exhausted), RunUpdateCycle
+0x4587f0 (EH prefix/sha/cipher claim forms swept R80-114,
+obj 4767 vs orig 4780, funclet 0x4b0ff7 not credited).
+0 rejects, 0 worker failures. First CI 49689798917 failed
+compile: dose comment in smallfuncs15 contained a stray
+comment terminator (void-ptr/enum spelling), fixed 9c4d37e.
+CI run 49690066647 success: byte-match summary 3824/4152
+(same as rounds 104-114), funclets 178/183, uncredited
+still 0x4b0ff7 + Packet_ClientJoin 4, zero gains, zero
+losses (matched.txt set fully present in CI MATCH +
+credited funclets; no pool unit newly matched).
+matched.txt unchanged: samp-server **3562/3740 (95.24%,
+bytes 557273/652768 = 85.37%)**, total **4001/5243
+(76.31%, bytes 68.19%)**. Remaining: 178 (173 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round;
+100% all-C++ not near, link step not done.
