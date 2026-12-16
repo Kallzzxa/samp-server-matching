@@ -2856,7 +2856,7 @@ done41fmt:;
                                 goto next41s;
                             { /* R141: nonempty Pack setup restored, shared-tail goto dropped (orig 483204 edx=[ebp+0x14] phys/pushes/jmp 48323f shared Pack call+count tail, empty setup 483233 ecx phys falls through; R140 single setup obj 722 vs orig 744). Confirm two setups one call site, frame 0x428, size toward 744; refute setups re-merged inert or full block duplicated overshoot */
                                 const int physv141 = *(volatile int *)&phys;
-                                Helper00403250(physv141, str, r, r, 0x7fffffff);
+                                Helper00403250((int *)physv141, str, r, r, 0x7fffffff); /* R141 fix3: cast claimant to int* param */
                                 count = count + 1;
                                 ++out;
                                 goto next41s;
