@@ -374,8 +374,26 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
          (void)Helper00403100(amx, (int)addr, &dest),
          len = (ELenW49)*(params + 3),
          destPtr = dest,
-         elem = (CElemW49 *)((char *)elem + 0xd),
-         Helper00403250(destPtr, (char *)elem, 0, 0, (int)len),
+         /* B20R118: name via member-array decay
+            elem->m_d (orig add esi,0xd at the
+            SetString push, GetAddr ecx=addr /
+            edx=amx / lea eax=&dest, size 95; obj
+            rotated edx/eax/ecx through R21-R117,
+            name always an in-place elem reseat
+            plus cast or a char cast of elem, the
+            declared m_d field at +0xd never used
+            as the name expression). Member-array
+            decay makes the name a field-address
+            DAG node off the unreseated struct-ptr
+            elem claimant and drops the elem
+            assignment claimant from the comma
+            chain, reseeding colouring aiming
+            addr ecx, amx edx, &dest eax. Confirm:
+            rotation flips ecx/edx/eax, size 95,
+            add esi,0xd kept; refute: same
+            rotation, or lea name form / size
+            moves. Same field, value and order. */
+         Helper00403250(destPtr, elem->m_d, 0, 0, (int)len),
          1);
 }
 
@@ -562,7 +580,27 @@ int Func00479F70(register void * const amx, register int * const params) /* B20R
        same rotation or extraction growth.
        Semantics/order/values identical. */
     struct CBodyW49 {
-        __forceinline int Run(void *amx, int *params, int **destp)
+        /* B20R118: __fastcall member Run (orig
+           GetAddr ecx=[edi+8] addr / edx=amx
+           reload / lea eax=&dest push eax/ecx/
+           edx, elem esi across both calls, size
+           98; obj rotated edx/eax/ecx through
+           R21-R117, member-this body R117 plain
+           thiscall form, fastcall wrappers tried
+           only as free/member wrappers on older
+           skeletons, never on the this=elem
+           body). Fastcall parameter homes seat
+           this in ecx and amx in edx at inline
+           entry: amx takes its orig edx seat as
+           a parameter home while this, live
+           across the GetAddr call for the name
+           advance, must still spill to callee-
+           saved esi, leaving addr ecx and
+           &dest eax. Confirm: rotation flips
+           ecx/edx/eax, size 98; refute: same
+           rotation or this-home growth. Same
+           arguments, order and values. */
+        __forceinline int __fastcall Run(void *amx, int *params, int **destp)
         {
             enum EAddrTexW49 { EAddrTexW49_ };
             register const EAddrTexW49 addr =
@@ -607,6 +645,7 @@ int Func0047A0C0(void *amx, int *params)
 // did not flip it.  B20R10: bound+load moved into
 // inline GetVehicleW49 getter + inline cast Write,
 // changing liveness so value reload lands in eax.
+#pragma optimize("s", on) /* B20R118: favor-small scoped to this unit only, restored after it below (orig a1 mov eax,ds:g 5-byte moffs / mov ecx,[eax+0xc] pool, size 263; obj 264 = 8b0d mov ecx,ds:g 6-byte form, g coalesced into pool ecx through every entry claimant axis R31-R117, no optimize pragma ever scoped on this unit). The sole diff is literally the 1-byte-longer g encoding: favor-small allocation should prefer the eax moffs seat for g with pool in ecx over the coalesced ecx form the speed regime picks. Confirm: obj 263, a1 at +0xe; refute: still 264/8b0d, or size/shape moves elsewhere under s. Source, semantics and symbol unchanged. */
 int Func0047A120(register void * const amx, register int * const params) /* B20R108: register amx formal (orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool, amx never loaded, size 263; obj 264 8b0d g coalesced pool ecx, const amx R94, register amx never dosed here). Register hint on unused amx reseeds entry colouring g=eax pool=ecx. Confirm 263 a1; refute 264. Mangling unchanged. */ /* B20R94: const amx formal, coordinator fill-in worker 429 (orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool, size 263, obj 264 8b0d coalesced through R93 const veh; params register-const R92, amx formal never dosed, twin 0x479f70 const amx). Write-once amx home reseeds entry colouring so g seats eax. Confirm 263 a1; refute 264. Top-level const unmangled. */ /* B20R92: register const formal params (orig mov eax,ds:g a1, mov ecx,[eax+0xc] pool before sub esp, mov esi,[esp+0x134] params write-once read-only, mov ax,[esi+4] cmp ax,2000 jae, movzx edx,ax, slot eax=[ecx+edx*4+0x3f54], size 263; obj 264 8b0d mov ecx,ds:g coalesced through direct/pool/reference/getter/named-id/register-pool/volatile/template/chain/condition-assign/const-pool/helper-return/const-id/fastcall-getter R74-R91, signature never dosed). Write-once register params home claimed at entry reseeds colouring so g seats eax a1 and pool ecx as orig. Confirm: obj 263, a1 at +0xe; refute: still 264/8b0d or params spill. Semantics identical, mangling QAH units.csv update needed. */
 {
     /* B20R31: asm-guided faithful: orig mov eax,[g],
@@ -972,6 +1011,7 @@ int Func0047A120(register void * const amx, register int * const params) /* B20R
 failW49: /* B20R102 goto target: fail epilogue last, as orig 0x47a20f */
     return 0;
 }
+#pragma optimize("", on) /* B20R118: restore defaults after Func0047A120, matched siblings below unaffected */
 
 // 0x0047a380 SpawnPlayer
 // Fix4: local ushort id was obj 260 vs orig 258.

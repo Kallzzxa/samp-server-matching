@@ -1445,13 +1445,27 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
        (declaration order inert across register classes)
        or entry p/cachedLo load order breaks. */
     register CNode0040E190 *node;
-    register CUnk0040E190 *const pp = p; /* B20R89: const-qualified register pp (obj 233 vs orig 228 through R81 register pp and R88 off-pair doses; orig edx=p whole selection, ecx=cachedLo, eax=dest. Write-once const claim on pp was never tried; it may pin the edx seat and entry load order. Same value/order) */ /* R81: register pp, first claimant (plain pp since B20R43; register tried on node/rem/off/pos/src/remaining/cachedLo, never pp). Orig edx=p for whole selection: mov edx,[esp+8]/mov ecx,[edx+0x18]/cmp ecx,ebp, hi [edx+0x1c], node [edx+0x20]/[edx+0x4], p reloaded only at tail. Register pp born first asks VC to seat pp in edx from entry instead of reloading p per selection access, freeing ecx=cachedLo/eax=dest prologue order. Same values/order. */
+    /* B20R118: pp alias eliminated, p used directly in
+       selection (obj 233 vs orig 228 thru R117 split tail;
+       pp born B20R43 when p was a plain param, register-const
+       R81/R89, but p itself became register R113 + const R116,
+       so the form now carries TWO register-const claimants for
+       one value -- same duplication R108 removed for off/offset.
+       Orig has ONE p claimant: mov edx,[esp+8] 0x40e191,
+       [edx+0x18]/[edx+0x1c]/[edx+0x20]/[edx+0x4] through the
+       selection, p reloaded only at the tail mov eax,[esp+0x14]
+       0x40e260. Sole register-const p asks for that single edx
+       claim ahead of cachedLo/dest and sheds duplicate-claimant
+       homing toward 228. Same values/order/semantics, mangling
+       untouched. Confirm: size toward 228, edx=p first,
+       cmp ecx,ebp before push esi; refute: inert 233 or p
+       reloads appear per selection access/size grows. */
     /* B20R47: register cachedLo (orig ecx=cachedLo
        cmp ecx,ebp, eax=dest; obj seats swapped
        eax/ecx). Short-lived register claimant born
        first, before node/dest2/remaining. */
     /* B20R53: plain cachedLo, register hint dropped (orig mov ecx,[edx+0x18] short-lived cmp ecx,ebp operand, eax=dest next; CI +0x6 obj 42 vs orig 4a = register claimant seats cachedLo in eax, dest in ecx). Plain local in current plain-dest2/volatile-dest-read combo asks ecx for the cmp temp and eax for dest. */
-    const int cachedLo = *(volatile int *)&pp->m_18; /* B20R95: const write-once cachedLo (obj 233 vs orig 228 through R93; register cachedLo B20R47 seated it in eax, plain B20R53 restored, volatile read kept, but const never dosed on this local). Orig mov ecx,[edx+0x18] / mov eax,dest / cmp ecx,ebp: cachedLo is a single-assignment short-lived cmp operand in ecx while dest takes eax. Const claimant flag may pin that ecx seat/entry order without a register hint. Same volatile read, value and compares. Confirm: size toward 228, ecx=cachedLo/eax=dest; refute: inert or seats swap again. */
+    const int cachedLo = *(volatile int *)&p->m_18; /* B20R95: const write-once cachedLo (obj 233 vs orig 228 through R93; register cachedLo B20R47 seated it in eax, plain B20R53 restored, volatile read kept, but const never dosed on this local). Orig mov ecx,[edx+0x18] / mov eax,dest / cmp ecx,ebp: cachedLo is a single-assignment short-lived cmp operand in ecx while dest takes eax. Const claimant flag may pin that ecx seat/entry order without a register hint. Same volatile read, value and compares. Confirm: size toward 228, ecx=cachedLo/eax=dest; refute: inert or seats swap again. */
     /* B20R37: plain remaining, register hint dropped.
        Orig prologue: mov ecx,[edx+0x18] cachedLo,
        mov eax,[esp+0xc] dest, push ebx/ebp,
@@ -1829,7 +1843,7 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
        mov eax,[edx+0x1c] / cmp eax,esi (hi, esi = offset
        hi loaded in the prologue), jnz walk, or ecx,esi /
        jz walk. Int-view hi loads mirror that exactly:
-       ((int *)&pp->m_18)[1] is [edx+0x1c], short-circuited
+       ((int *)&p->m_18)[1] is [edx+0x1c], short-circuited
        behind the lo test as orig, and ((int *)&offset)[1]
        is the offset-hi arg slot, asking for the prologue
        esi load. cachedLo entry-order dose and the walk/
@@ -1850,13 +1864,13 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
        compare alone was pre-R29/R55 without the cachedLo
        pre-test; this combination is untried. Same semantics. */
     if (cachedLo == (int)offset &&
-        pp->m_18 == offset &&
+        p->m_18 == offset &&
         offset) {
-        node = pp->m_20;
+        node = p->m_20;
     } else {
     __int64 pos = 0; /* B20R115: register hint dropped on pos (obj 233 vs orig 228 thru R114 optimize-sg; R104 tail assign-in-cond, R105/R107 n-forms, R106 guarded do-while walk, R108 off-copy elim, R109 register avail, R110 const src, R111 optimize-s, R112 register dest, R113 register p, R114 sg). Orig pos is a pure caller-saved pair: xor eax,eax/xor ecx,ecx 0x40e1cd-cf after mov ebx,[edx+4], add eax,0x3fc/adc ecx,0, cmp ecx,esi/cmp eax,ebp 0x40e1dd-e3, never homed, dead at the join. Current form carries TWO register __int64 claimants (pos + register-const offset param R97) competing for the ebp/esi pair orig gives offset alone, on top of register node/pp/rem/avail/src and register p/dest/len params; register pos was inert back at R9 in a far smaller claimant set and has never been dropped in the current set. Plain pos asks VC7.1 to seat it eax/ecx as orig and leave ebp/esi to offset in the staggered prologue, shedding homing toward 228. Same type/value/order/semantics, mangling untouched. Confirm: size toward 228, xor eax/ecx pos after node load, cmp ecx,ebp before push esi; refute: inert 233 or walk reseat/size grows. */
     /* R85: walk as for-loop, advance in loop header (R84 was tail endPos store-order; walk while+manual advance since early rounds). Orig walk: test ebx,ebx/jz join, add eax,0x3fc/adc ecx,0, cmp ecx,esi jg/jl, cmp eax,ebp ja join, mov ebx,[ebx], test ebx,ebx/jnz add -- node advance+test is the loop back-edge, pos compare breaks before advancing. For-header advance spells that back-edge directly instead of a body-tail advance the scheduler can hoist. Same values/order/exit. */
-    node = pp->m_4;
+    node = p->m_4;
     if (node) do { /* B20R106: guarded do-while walk with assignment-in-condition advance (obj 233 vs orig 228 thru R105 n-form; walk was while+manual-advance early, for-header since R85, guarded do-while never). Orig walk is exactly this shape: mov ebx,[edx+4]/test ebx,ebx/jz join 0x40e1ca-d3, add eax,0x3fc/adc ecx,0, cmp ecx,esi jg/jl, cmp eax,ebp ja join, mov ebx,[ebx]/test ebx,ebx/jnz add 0x40e1e7-eb -- one entry guard, advance+test fused at the back-edge, no loop-head re-test node. The for form keeps a head-test claimant that may rotate node ebx against the offset pair; spelling the guard+back-edge renumbers node at both seams. Same values/order/exits (pos>off break leaves node unadvanced, null node exits). Confirm: size toward 228, test ebx/jz guard and mov ebx,[ebx]/test/jnz back-edge; refute: inert 233 or reseat/size grows. */
         pos += 0x3fc;
         if (pos > offset) { /* B20R47: direct __int64 compare */

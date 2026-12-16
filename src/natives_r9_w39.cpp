@@ -649,6 +649,34 @@ int Func00476F10(void *amx, int *params) /* B20R115: plain params formal */ /* B
                    prefix, params edx, je past stores;
                    refute: inert 177 g edx, stores sink. */
                 {
+                    /* B20R118: split a assignment before the
+                       sub load (obj 177 vs orig 176, g edx vs
+                       orig mov ecx,[g] 0x476f10; plain params
+                       R115, optimize gx R116, typed-struct p
+                       R117 all inert). Orig interleave is
+                       mov eax,[edx+0xc] 0x476f5b BEFORE
+                       mov ecx,[ecx+0x2d4b] sub 0x476f5e,
+                       test ecx, store a [esp+0x10], then
+                       b/c/d loads+stores, je sub-null delayed
+                       0x476f7f: a is born before sub, b-d
+                       after it. Split a was only tried in
+                       the sunk union/volatile/top-decl eras
+                       (R56/R78/R81, obj 157 class), never as
+                       plain scalars under the R102 early-
+                       return guards + R105 direct body + R117
+                       typed p; every dose since R105 assigns
+                       all of d,c,b,a after the sub load.
+                       a-first birth reseeds the ecx chain
+                       (g/pool/player/sub) against p in edx.
+                       Confirm: 176, mov ecx,[g] prefix,
+                       params edx, a load before sub load,
+                       stores [esp+0x10..0x4], je past stores;
+                       refute: inert 177 g edx or stores sink.
+                       Same values/order/semantics, bit-exact;
+                       a read stays unconditional pre-je as
+                       orig. */
+                    float d, c, b, a;
+                    a = p->m_c;
                     register CSubW39 *const sub =
                         player->m_2d4b;
                     /* B20R106: a-d declared in reverse slot
@@ -671,7 +699,6 @@ int Func00476F10(void *amx, int *params) /* B20R115: plain params formal */ /* B
                        (decl order canonicalised) or slots
                        flip/size moves. Same values/order/
                        semantics, bit-exact. */
-                    float d, c, b, a;
                     /* B20R108: a-d assigned d,c,b,a
                        (decl reversed R106, assignments
                        a-d in every dose; obj 177 vs orig
@@ -687,7 +714,6 @@ int Func00476F10(void *amx, int *params) /* B20R115: plain params formal */ /* B
                     d = p->m_18;
                     c = p->m_14;
                     b = p->m_10;
-                    a = p->m_c;
                     if (sub == 0) { /* B20R110: explicit sub==0 compare (!sub in every dose; guard polarity flips R101-R103 and split td guard R107 kept !sub form, a-d decl/assign order R106/R108, optimize-g R109; orig mov ecx,[ecx+0x2d4b]/test ecx,ecx 476f5e-64, a-d stores [esp+0x10..0x4] 476f66-7b, je fail delayed 476f7f, ecx chain g/pool/player/sub with params edx, obj 177 vs orig 176 g edx). Explicit equality node may reseat test/je scheduling across the a-d stores and entry colouring so g loads ecx. Confirm 176, mov ecx,[g] prefix, params edx, test ecx with je past stores; refute inert 177 g edx). */
                         return 0;
                     }

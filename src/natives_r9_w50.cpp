@@ -681,6 +681,7 @@ struct CPlayerPoolW50Spectate {
 // 0x0047ab50 PlayerSpectatePlayer(playerid, targetid,
 // mode) -- target must be connected (m_24de4); player is
 // teleported to the target pos, state 9.
+#pragma optimize("x", on) /* B20R118: Pentium-Pro scheduling scoped to this unit only (obj 425 vs orig 426, one a1 seat; claimant enum/register/volatile/const/long, guard polarity/goto R105-R112, bs copy-init R113, enum spectate R114, named mode R115, first-guard inline R116, forceinline clone getter R117 inert, no optimize pragma ever scoped here -- AD00 got s R113/sx R116, this unit never). Orig scheduling is the dense PPro interleave: cmp ax,0x3e8 then push esi/mov esi,ds:g 8b35/mov ecx,[esi+8]/push edi before jae 0x47ab77-86, fresh mov edx,ds:g 8b15/mov ecx,[edx+8] between cmp ax,0x3e8 and jb 0x47abe8-f5, SEH state store interleaved in the Write16 pushes 0x47ac57-6b. x scheduling re-prices that interleave against the a1 g-load seat aiming first g 8b35. Confirm: obj 426, first g 8b35, cmp/jae interleave kept; refute: still 425 or reshuffle. x turned off after this unit so AD00 sx dose below is unchanged; semantics/symbol unchanged. */
 int Func0047AB50(void *amx, register int * const params) /* B20R92: const added to register params (orig push ebx, mov ebx,[esp+0x134] params write-once, mov ax,[ebx+4] cmp ax,1000, push esi mov esi,ds:g, mov ecx,[esi+8] pool, push edi, jae fail, size 426; register params since R43, const pool R90, const player R88, const target R89, tslot drop R91 -- params itself never const in this unit, twin 0x47ad00 got const params R89). Write-once ebx claimant reseeds colouring of net esi/pool ecx/player/target edi aiming orig seats. Mangling QAH, units.csv update needed. Confirm: ebx=params single load, esi=ds:g 8b35, size 426; refute: inert or params spill. Coordinator dose, worker 429. */ /* B20R43: register params claimant, clean re-apply of dropped-untested R42 axis (asm push ebx / mov ebx,params / mov ax,[ebx+4] guard / mov dx,[ebx+8] target guard / reloads [ebx+8],[ebx+0xc],[ebx+4]; siblings got register params in R41, this signature was still plain, obj -1) */
 {
     /* B20R31: orig-asm reconstruction. Orig frame
@@ -1094,6 +1095,7 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
 fail0047AB50: /* B20R112: single shared fail tail as orig 0x47ace0 */
     return 0;
 }
+#pragma optimize("x", off) /* B20R118: restore, see above */
 
 // 0x0047ad00 SetPlayerTeam(playerid, teamid) -- team byte
 // stored, then broadcast to all except 0xffff (0x00493960).
@@ -1470,7 +1472,9 @@ int Func0047AD00(void *amx, register int * const params) /* B20R92: register add
            dtor +0xe9; refute: back to 292). */
         { /* B20R88: bare scope around bs/Writes/Send (asm bs lea ecx,[esp+0xc] / Write16 temp frame+0 xor edx,edx mov dx,[esi+4] / Write8 temp frame+0 mov cl,[esi+8] / Send mov ecx,ds:g 8b0d; obj ~290 vs orig 289 after const net R81, Write-lvalue R84, register player R85, guard-lvalue R86, register team R87 all inert -- bare scope tried in AB50 R86 only, never here; scope depth reseeds allocator claim order for bs/Send seats. Confirm: obj 289 dtor +0xe9; refute: still 290) */
         CBitW50 bs = CBitW50(); /* B20R114: bs copy-init construction (orig mov edx,ds:g 0x47ad06 before SEH, mov ecx,[edx+8] pool, dying push ebx/push edi clone pair 0x47ad42-51, lea ecx,[esp+0xc] bs ctor 0x47ad75, size 289; obj 290 thru goto R112/pragma-s R113, bs plain-declared every dose here, copy-init only siblings 0x47ab50 R113/0x47a120 R109). Construction-from-temporary makes bs EH claimant birth a distinct region after team store, reseeding colouring aiming drop the +1. Confirm obj 289 edx=ds:g before 6a ff dying pair kept single ctor/dtor; refute still 290, copy not elided, or size moves. Same frame/values/order. */
-        bs.Write(*(unsigned short *)&params[1]); /* B20R84 Write arg lvalue-read form */
+        register const unsigned short wid = /* B20R118: named Write16 id claimant (obj 290 vs orig 289; bs copy-init R114, clone pointer-arith slot R115, pragma sx R116, forceinline clone getter R117 inert, Write16 arg direct lvalue-read since R84, never a named value here -- team byte named R97/enum R110, Write8 arg direct). Orig xor edx,edx/mov dx,[esi+4] 0x47ad7e-80 after bs ctor, dx dying at the Write16 temp store, then mov cl,[esi+8] Write8 reload and mov ecx,ds:g 8b0d Send, net edx/pool ecx/params esi seats with dying ebx/edi clone pair. Named write-once dx claimant born between bs ctor and Write16 reseeds global colouring aiming drop the +1. Confirm: obj 289, xor edx,edx/mov dx,[esi+4] kept, dying ebx/edi pair kept; refute: still 290 or wid takes callee-saved seat. Same volatile word reload/value/order. */
+            *(volatile unsigned short *)&params[1];
+        bs.Write(wid); /* B20R84 Write arg lvalue-read form */
         bs.Write(*(unsigned char *)&params[2]);
         /* B20R49: Send this from volatile g read (asm
            mov ecx,ds:g 8b0d / push 2 / push 0xffff / lea

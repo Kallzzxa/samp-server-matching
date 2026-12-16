@@ -1764,8 +1764,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
     }
     if (!(data = (char *)self->m_80c.Method00460AB0(*(int *)&data))) /* B20R104: assignment-in-condition fn lookup (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data], 0x452091 mov edi,eax / 0x452093 test edi,edi / jz fail; separate assign-then-test in every dose R31-R103, all claimant/goto shuffles inert -- tying the null test to the assignment node births the data/fn range tested in edi). Confirm: +0x24 mov edi,[data]; refute: data stays ebx or slot store appears. */
         return 0;
-    if (rpc.m_4) /* B20R106: rpc.m_4 test as inverted goto extraction (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data]; orig 0x452097 mov eax,[rpc.m_4] / test eax,eax / jnz 0x4520b1 diff path, zero arm fallthrough lea rpc/push/mov rpc.m_0,0/call [edi+4]/jmp success cleanup; if(!rpc.m_4){...return 1} positive-zero block in every dose, R103/R105 gotos were the '(' and Read branches, rpc.m_4 polarity/layout never tried -- explicit jnz-to-diff mirrors orig CFG and may reseat the data/fn range live across it to edi). Confirm: +0x24 mov edi,[data], test/jnz to diff; refute: data stays ebx or obj grows. */
-        goto hasData38;
+    switch (rpc.m_4) { case 0: break; default: if (1) /* B20R118: rpc.m_4 test as switch dispatch, goto extraction R106 kept inside default (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data], 0x452097 mov eax,[rpc.m_4]/test eax,eax/jnz 0x4520b1 diff path, zero arm fallthrough Call; switch CFG tried on '(' R108, idx R113, diff R114 in this unit, never rpc.m_4 -- dispatch form may reseat data/fn range live across it to edi). Confirm: +0x24 mov edi,[data], test/jnz diff kept; refute: data stays ebx or obj grows. */ /* B20R106: rpc.m_4 test as inverted goto extraction (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data]; orig 0x452097 mov eax,[rpc.m_4] / test eax,eax / jnz 0x4520b1 diff path, zero arm fallthrough lea rpc/push/mov rpc.m_0,0/call [edi+4]/jmp success cleanup; if(!rpc.m_4){...return 1} positive-zero block in every dose, R103/R105 gotos were the '(' and Read branches, rpc.m_4 polarity/layout never tried -- explicit jnz-to-diff mirrors orig CFG and may reseat the data/fn range live across it to edi). Confirm: +0x24 mov edi,[data], test/jnz to diff; refute: data stays ebx or obj grows. */
+        goto hasData38; }
     ((CRpcFn38 *)data)->Call((rpc.m_0 = 0, &rpc)); /* B20R112: rpc.m_0 stores as assignment-in-address at both fn Calls (obj data=ebx +0x24 vs orig mov edi,[data] 0x451ff6, mov edi,eax fn 0x452091; orig 0x45209e lea ecx,[rpc] / push ecx / mov dword [rpc],0 / call [edi+4], then 0x452116 lea eax,[rpc] / push eax / mov [rpc],esi buf / call [edi+4] -- both stores sunk after lea/push, store-then-Call in every dose schedules them as plain slot stores ahead of the pushes, assignment-in-address only tried on siblings 4551a0 R104 and 4558c0 R106, never here; tying each store to the address node may sink both as orig and reseat data/fn range to edi). Confirm: +0x24 mov edi,[data] with both rpc.m_0 stores sunk after lea/push; refute: data stays ebx or obj grows. */
     return 1;
 hasData38:
@@ -1982,8 +1982,10 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         *(unsigned int **)&broadcast =
             (unsigned int *)_alloca(4);
         const int idx2 = Method004538A0(id, 1); /* B20R99: const idx2 (obj 771 vs 772; const bc R98, const bytes R97, scan-idx assign R96 inert, idx2 plain since B20R36 never const; orig cmp eax,-1 mov ecx,eax/imul ecx,0xcb8 indices[0] store). Confirm 772; refute 771/grows. */ /* B20R36: signed idx, cmp eax,-1/imul */
-        if (idx2 == -1)
+        switch (idx2) { /* B20R118: idx2 invalid test as switch dispatch (obj 771 vs orig 772; orig 0x453b2f cmp eax,-1/jz fail ahead of state cmp/je chain 0x453b4d-0x453b62; state switch R112 explicitly split from this plain if, rel switch R115, idx2 dispatch never tried -- may restore merged byte in entry cmp layout). Confirm: obj 772 cmp eax,-1/jz fail kept; refute: stays 771 or grows past 772. */
+        case -1:
             return 0;
+        }
         switch (m_33c[idx2].m_cb0) { /* B20R112: state check as switch, split from idx2==-1 (obj 771 vs orig 772; orig 0x453b2f cmp eax,-1/jz fail, 0x453b38 mov edx,[m_33c]/mov ecx,eax/imul ecx,0xcb8/mov ecx,[ecx+edx+0xcb0], then cmp ecx,1/jz, cmp ecx,2/jz, cmp ecx,3/jz fail 0x453b4d-0x453b62 -- standalone cmp/je chain, combined guard in every dose here, switch CFG only tried on sibling 4551a0 R108, never here; dispatch form may restore the merged byte in the cmp/je chain layout). Confirm: obj 772 with cmp/je x3 to fail; refute: stays 771 or grows past 772. */
         case 1:
         case 2:
@@ -2459,8 +2461,10 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         // B19R7: nested valid-target guard (orig separate
         // cmp/je to plugin check, indices[0]/count=1 only
         // on valid; single guard + state local was +10).
-        if (idx == -1)
+        switch (idx) { /* B20R118: idx invalid test as switch dispatch (obj ~705 vs orig 731; orig 0x455210 cmp eax,-1/jz 0x455314 plugin ahead of state cmp/je chain 0x45522e-; state switch R108 explicitly split from this plain if, bits switch R115, idx dispatch never tried here -- may restore cmp/je chain layout/traffic). Confirm: obj toward 731 cmp eax,-1/jz plugin kept; refute: inert ~705 or grows. */
+        case -1:
             goto plugin38;
+        }
         switch (m_33c[idx].m_cb0) { /* B20R108: state check as switch, split from idx==-1 (obj ~705 vs orig 731; orig 0x455227 mov ecx,[state]/cmp 1,2,3 each je 0x455314 cold plugin, combined || guard in every dose, switch CFG never tried -- dispatch form may restore cmp/je chain layout/traffic). Confirm size toward 731 cmp/je x3 to plugin; refute unchanged/grows. */
         case 1:
         case 2:
@@ -3076,8 +3080,8 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     register const unsigned char fl = /* B20R100: const fl (obj 569 vs orig 570 inc eax vs inc al; const id R99, const idx R98, register-const bsbits R97 inert, fl register plain since R93 never const; orig 0x455a79 mov al,[flag]/0x455a80 test al,al/0x455a82 mov [remote+0x8ac],al). Write-once const tail claimant may reseed allocator priority back to len inc al/mov bl,al. Confirm 570 inc al; refute 569/grows. */
         *(volatile unsigned char *)&flag;
     remote->m_8ac = fl;
-    if (!fl) /* B20R105: flag guard inverted goto extraction (orig 0x455a79 mov al,[flag]/test al,al/store m_8ac/jz 0x455ab7 end, key-copy fallthrough; if(fl){copy} positive block in every dose, obj 569 vs orig 570 -- explicit jz-to-end mirrors orig layout, away from exhausted len forms). Confirm obj 570 jz end; refute inert/grows. */
-        goto flagDone38;
+    switch (fl) { case 0: if (1) /* B20R118: flag guard as switch dispatch, goto extraction R105 kept inside case 0 (obj 569 vs orig 570 inc eax vs inc al 0x4559fa; orig 0x455a79 mov al,[flag]/test al,al/store m_8ac/jz 0x455ab7 end, key-copy fallthrough; no switch dose ever in this unit, len forms exhausted -- dispatch CFG may reseat tail claimant priority back to len inc al/mov bl,al). Confirm: obj 570 inc al, test/jz end kept; refute: stays 569 or grows. */ /* B20R105: flag guard inverted goto extraction (orig 0x455a79 mov al,[flag]/test al,al/store m_8ac/jz 0x455ab7 end, key-copy fallthrough; if(fl){copy} positive block in every dose, obj 569 vs orig 570 -- explicit jz-to-end mirrors orig layout, away from exhausted len forms). Confirm obj 570 jz end; refute inert/grows. */
+        goto flagDone38; }
     {
         /* B20R32: key copied as one struct assignment
            (orig lea eax,[edi+0x89c] then four [eax+N]
@@ -3468,7 +3472,8 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
            arms merge). */
         char * const bsdata(bs.m_c);
         const int bsbits(bs.m_0); /* B20R112: bsdata/bsbits direct-initialized, copy-init in every prior dose (orig Equal call 4562c4, test al, mov ebx,[bs.m_c] 4562cb / mov edi,[bs.m_0] 4562cf held across each arm GetTime into shared tail push edi/push ebx; register pair B20R14/R33, plain B20R95, const B20R96, register broadcast R110 and register storedData R111 inert toward orig 367). Construction-form birth nodes for the ebx/edi pair may reseat their loads after the Equal test. Confirm obj toward 367, ebx/edi loads after test, two GetTime sites, shared tail; refute inert or arms merge. */
-        if (eq) {
+        switch (eq) { case 0: goto eqElse38; default: break; } /* B20R118: broadcast-arm eq test as switch dispatch (orig 0x4562c4 call Equal/0x4562c9 test al,al, ebx/edi bs loads, 0x4562d3 jz 0x45630c else arm, eq arm fallthrough GetTime/push 1 into shared tail; plain if(eq) in every dose here, (bool)eq cast R115 was else-arm V12 test only, no switch dose ever in this unit -- dispatch CFG may reseat eq-arm fallthrough/else cold layout toward orig 367). Confirm: obj toward 367, eq fallthrough push 1, else cold push 0, two GetTime sites; refute: inert or arms merge. */
+        {
             /* B20R53: named now local in eq arm only
                (orig duplicates GetTime per arm: 4562d5
                call GetTime/push 0/push eax/push 0/push 1
@@ -3493,11 +3498,17 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
                sites; refute: arms merge or layout same) */
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
-        } else {
+        }
+        goto eqDone38;
+    eqElse38:
+        ;
+        {
             const unsigned int now = (unsigned int)Helper0044E910(); /* B20R98: const now else arm (const eq R97, bsdata/bsbits R96; now plain, write-once, cannot coalesce eq ranges). Confirm toward 367 two GetTime sites shared tail; refute unchanged/arms merge. */
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
                            now);
         }
+    eqDone38:
+        ;
         /* B20R34: explicit bs dtor before the broadcast
            return (obj -9 across eq/register/volatile/
            asymmetry doses, plain returns cross-jump to
@@ -4402,8 +4413,10 @@ drain:
         size = queue->m_c - queue->m_4 + queue->m_8;
     else
         size = queue->m_8 - queue->m_4;
-    if (!size)
+    switch (size) { /* B20R118: size zero test as switch dispatch (obj 350 merged vs orig 362 two Head sites; orig 0x457d30 test eax,eax/jz 0x457e02 exit after size sub/wrap arms 0x457d1f-0x457d2e, Pop fallthrough; plain if(!size) in every dose, switch CFG tried on 0x15 R115 and pluginResult in this unit, never size -- dispatch form may reseat size eax/Pop packet range and unmerge Head sites). Confirm: obj toward 362, test/jz exit kept, two Head sites; refute: inert 350 or grows. */
+    case 0:
         return 0;
+    }
     packet = queue->Pop();
     CPacket38 * const pkt((CPacket38 *)packet); /* B20R116: pkt direct-init, copy-init since R98 (orig packet edi Pop through arms/V04 loop, obj 350 merged vs orig 362 two Head sites). Confirm 362; refute inert 350. */
     if ((unsigned int)pkt->m_8 < 5 || pkt->m_10[0] != 0x28) /* B20R105: 0x28 guard inverted goto extraction (orig cmp [edi+8],5/jc 0x457d91 skip, cmp byte [eax],0x28/jnz skip, call fallthrough; positive >=5 && ==0x28 block in every dose, obj 350 vs orig 362 merged Head -- explicit jc/jnz-skip mirrors orig guard layout). Confirm toward 362 two Head sites; refute inert/grows. */
@@ -4808,7 +4821,7 @@ xorLoop: /* B20R103: XOR loop as label+goto extraction,
        of obj -1). */
     ((int *)(buf + 1))[0] = ((int *)packet)[0]; /* B20R111: first payload dword subscript (cast-deref since R74, obj 1023 vs 1024 pad short 4586f9; orig mov eax,[ebx]/mov [esp+0x181],eax). Confirm 1024 7-byte pad; refute inert 1023. */
     ((int *)(buf + 5))[0] = ((int *)(packet + 4))[0]; /* B20R116: second payload dword subscript form, cast-deref since R74 first dword subscripted R111 (orig mov ecx,[ebx+4] mov [esp+0x185],ecx 45874b, obj 1023 vs 1024 lea-esp pad). Confirm 1024; refute inert 1023. */
-    *(int *)(buf + 17) = *(int *)(packet + 16);
+    ((int *)(buf + 17))[0] = ((int *)(packet + 16))[0]; /* B20R118: third payload dword subscript form, cast-deref since R74, first dword subscripted R111, second R116 (orig 0x458765 mov ecx,[ebx+0x10]/0x458768 mov [esp+0x191],ecx ahead of buf[0]=0x10 store, obj 1023 vs orig 1024 lea-esp pad). Confirm: obj 1024, ecx load/store order kept; refute: inert 1023. */
     buf[0] = 0x10;
     *(int *)(buf + 9) = *(int *)(packet + 8);
     *(int *)(buf + 13) = *(int *)(packet + 12);

@@ -1399,15 +1399,36 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_LODB_I:
             operand = *cip++;
             CHKMEM();
+            /* B20R118: inner-switch block order 4/2/1, as
+               orig (obj 5192 vs orig 5176, +16; claimant/
+               temp/decl axes inert R98-R114, explicit
+               FILE/JUMP_PRI/CASETBL labels R114 inert,
+               R115/R117 skipped). Orig LODBI compare
+               chain dec/jz1, dec/jz2, sub2/jnz dispatch
+               falls through into the case-4 block at
+               0x401f38, then case-2 at 0x401f44 and
+               case-1 at 0x401f51, each jmp dispatch;
+               STRBI below is the same 4/2/1 layout
+               (0x4020a3/0x4020af/0x4020b8). Source order
+               was 1/2/4 in every prior dose, so VC's
+               fallthrough block and jump distances need
+               not match orig. Reordering both inner
+               switches to orig block order is a pure
+               layout lever: same cases, same chain
+               values, semantics identical. Confirm:
+               case-4 fallthrough in both blocks, size
+               toward 5176; refute: VC canonicalises
+               block order (inert 5192) or cascade,
+               then revert. */
             switch (operand) {
-            case 1:
-                pri = *(unsigned char *)(data + pri);
+            case 4:
+                pri = *(cell *)(data + pri);
                 break;
             case 2:
                 pri = *(unsigned short *)(data + pri);
                 break;
-            case 4:
-                pri = *(cell *)(data + pri);
+            case 1:
+                pri = *(unsigned char *)(data + pri);
                 break;
             }
             break;
@@ -1454,15 +1475,17 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_STRB_I:
             operand = *cip++;
             CHKMEM_D();
+            /* B20R118: STRBI half of the inner-switch
+               4/2/1 block-order dose (see OP_LODB_I). */
             switch (operand) {
-            case 1:
-                *(unsigned char *)(data + alt) = (unsigned char)pri;
+            case 4:
+                *(cell *)(data + alt) = pri;
                 break;
             case 2:
                 *(unsigned short *)(data + alt) = (unsigned short)pri;
                 break;
-            case 4:
-                *(cell *)(data + alt) = pri;
+            case 1:
+                *(unsigned char *)(data + alt) = (unsigned char)pri;
                 break;
             }
             break;

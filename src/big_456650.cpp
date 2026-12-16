@@ -719,10 +719,42 @@ void __stdcall ProcessNetworkPacket(
         // unconditional lengthBits locals restored in
         // all three V08 loops exactly as R4.
         /* B20R39: register hint on the banned-branch lengthBits (obj 2991 vs orig 2989, +2; R36-R38 register hints in ping tail inert, mutex/ba/found axes exhausted). Orig seats length<<3 in esi across this V08 loop (lea esi,[ecx*8] before loop, push esi per iteration, cf. 0x456790/0x456ec0 shape) with no spill slot; only the third lengthBits carries a register hint in source, the first two are plain. Hinting this first claimant mirrors orig seating and targets the 2B pad excess; semantics/EH unchanged. */
-        register int lengthBits = length << 3; /* B20R107: banned-branch lengthBits as shift, not multiply (obj ~2979 vs orig 2989, -10 through R106 aggregate-copy tail dose; Handle assignment-in-condition R103, ping outData re-cache R105, raw-tail un-share R104/aggregate R106 all in other regions, banned branch last dosed R39 register hint on the old +2 base). Orig computes this one in-place: 0x4566c5 mov edi,[esp+0x388] / 0x4566cc shl edi,3, push edi per V08 iteration, final loop likewise 0x456ecc mov esi,length / shl esi,3 -- only the 0x19 branch uses lea esi,[ecx*8] at 0x456790, where length already sits in ecx from the id/length test. Spelling all three sites length * 8 invites VC7.1 to pick the lea form here too and lose the copy+shl claimant traffic this -10 base needs; length << 3 mirrors the orig in-place shift at this site only, other two lengthBits unchanged. Same value, semantics/EH/mangling unchanged, funclets 4b0ea6/4b18db/4b1d10 untouched. Confirm: obj up toward 2989 or byte gain at 0x4566b9-0x456706; refute: inert ~2979 (shift canonicalised to multiply) or shrink, revert. */
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
-                                 systemAddress);
+        /* B20R118: guard-sunk banned-branch lengthBits
+           (obj 2991 vs orig 2989, +2; R117 word-compare
+           cast inert, R116 unsigned pingId kept). Orig
+           tests the plugin count and jbe-skips BEFORE
+           computing length<<3 here: 0x4566b9 mov
+           eax,[ebp+0x3bc] / xor esi,esi / test eax,eax
+           / jbe 0x456706, only then 0x4566c5 mov
+           edi,length / shl edi,3 under the guard, push
+           edi per V08 iteration. Source computed
+           lengthBits unconditionally before the for.
+           Guard-sinking was only ever dosed at the
+           final V08 loop alone (R115, inert on the
+           2986 base, esi claimant) and at all three
+           loops confounded with the buffer[8] alias
+           (B18R2/B18R3, +100 together, culprit never
+           isolated); this banned site alone, edi
+           claimant in the first block after the
+           prologue, is untried. Wrapping loop+decl in
+           if (m_3b8.m_4) forces the orig
+           guard-then-shift order and keeps the shift
+           claimant out of the zero-plugin path,
+           targeting the 2B pad excess. Confirm: obj
+           2989 or byte gain at 0x4566b9-0x456706;
+           refute: obj stays 2991 (guard merged with
+           for test, site inert like R115) or grows
+           (duplicated count test, revert). lengthBits
+           used only in this loop, for still re-reads
+           m_4 per iteration; semantics/EH/mangling
+           unchanged, funclets 4b0ea6/4b18db/4b1d10
+           untouched. */
+        if (rakPeer->m_3b8.m_4) {
+            register int lengthBits = length << 3; /* B20R107: banned-branch lengthBits as shift, not multiply (obj ~2979 vs orig 2989, -10 through R106 aggregate-copy tail dose; Handle assignment-in-condition R103, ping outData re-cache R105, raw-tail un-share R104/aggregate R106 all in other regions, banned branch last dosed R39 register hint on the old +2 base). Orig computes this one in-place: 0x4566c5 mov edi,[esp+0x388] / 0x4566cc shl edi,3, push edi per V08 iteration, final loop likewise 0x456ecc mov esi,length / shl esi,3 -- only the 0x19 branch uses lea esi,[ecx*8] at 0x456790, where length already sits in ecx from the id/length test. Spelling all three sites length * 8 invites VC7.1 to pick the lea form here too and lose the copy+shl claimant traffic this -10 base needs; length << 3 mirrors the orig in-place shift at this site only, other two lengthBits unchanged. Same value, semantics/EH/mangling unchanged, funclets 4b0ea6/4b18db/4b1d10 untouched. Confirm: obj up toward 2989 or byte gain at 0x4566b9-0x456706; refute: inert ~2979 (shift canonicalised to multiply) or shrink, revert. */
+            for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+                rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+                                     systemAddress);
+        }
         buffer[0] = 0x24;
         buffer[1] = 0;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)

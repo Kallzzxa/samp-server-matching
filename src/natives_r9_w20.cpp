@@ -111,7 +111,7 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
        speaks directly to that callee-saved seating
        without touching id, pool or angle forms.
        Semantics identical. */
-    register const CVehicleW20 *veh; /* B20R112: const-pointee veh (obj 241 vs orig 237, +4 extra reload, guard byte-exact; const pool R100/out R108+R111/bits R109/p R110, register veh R27, veh reference alias R93-R105 all inert, veh pointee constness never varied). Orig veh born esi at slot load mov esi,[ecx+eax*4+0x3f54] 0x4732cb, held across Helper00403100, fields read straight off esi (fld [esi+0x1c]/[esi+0x20], mov ecx,[esi+0x92]), never written through. Read-only pointee makes veh a distinct claimant against pool/p/out/bits, aiming to drop the extra reload. Confirm 237, esi veh throughout, no extra reload; refute inert 241 or reshuffle. Semantics identical: veh only read in this unit. */
+    /* B20R118: veh entry decl removed, see init-decl at slot load below. */ /* B20R112: const-pointee veh (obj 241 vs orig 237, +4 extra reload, guard byte-exact; const pool R100/out R108+R111/bits R109/p R110, register veh R27, veh reference alias R93-R105 all inert, veh pointee constness never varied). Orig veh born esi at slot load mov esi,[ecx+eax*4+0x3f54] 0x4732cb, held across Helper00403100, fields read straight off esi (fld [esi+0x1c]/[esi+0x20], mov ecx,[esi+0x92]), never written through. Read-only pointee makes veh a distinct claimant against pool/p/out/bits, aiming to drop the extra reload. Confirm 237, esi veh throughout, no extra reload; refute inert 241 or reshuffle. Semantics identical: veh only read in this unit. */
     enum EId004732A0 { EId004732A0_ }; register EId004732A0 id; /* B20R99: register enum id, hint never on id (orig ax cmp/push esi/jae/movzx, no +4 reload). Confirm 237; refute inert 241 */ /* B20R97: enum-typed split-decl id (obj 241 vs orig 237, +4 extra reload; split-decl id R96, nested-else adjust R95, veh reference, optimize xas, register veh/p, frame/alias/volatile forms tried, id type class never varied). Orig pool test first no push 0x4732a5-ad, mov ax,[edx+4]/cmp ax,0x7d0/push esi/jae fail 0x4732b9-c2, movzx eax,ax/slot esi 0x4732c8-cb, veh esi retained. Plain ushort id is an equal mutable claimant against veh/p/pool and may coalesce forcing extra reload; enum id distinct claimant born at entry beside veh reseeds claim order so slot load lands esi without reload. Assignment casts through ushort below preserving truncation, bound/index promote identically, no frame/EH change. Confirm: 237, ax id, esi slot, no extra reload; refute: 241 inert. */ /* B20R96: split-decl id, declared with veh at entry, assigned after pool guard below (obj 241 vs orig 237, +4 extra reload; id load width/form R16-R26, register veh/p, frame/alias/volatile/decl-order, veh reference R93, optimize xas R94, nested-else adjust R95 all tried, id claimant birth point never split). Orig pool test first with no push 0x4732a5-ad, then mov ax,[edx+4]/cmp ax,0x7d0/push esi/jae fail 0x4732b9-c2, movzx eax,ax/slot esi 0x4732c8-cb. An entry-declared id claimant region starts beside veh esi instead of being born after the pool branch, reseeding veh/id/p claim order so the slot load lands in esi without the extra reload, while the assignment (and params touch) stays after the pool guard exactly as orig. No EH in this unit; values/order unchanged. Confirm: obj 237, push esi between cmp ax,2000 and jae, slot born esi; refute: still 241 or push esi hoists above pool test. */
     /* B20R17: named pool local (obj 247 vs orig 237,
        prefix diff +0x24 in guard area; prior doses
@@ -404,7 +404,7 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
        Confirm: 237, shared pop-esi fail tail, extra
        reload gone; refute: inert 241 or reshuffle.
        Same loads/tests/order/values. */
-    if (id >= 2000 || !(veh = pool->m_3f54[id])) { /* B20R104: combined || guard, assignment-in-condition (obj 241 vs orig 237; orig jae + je to one shared fail tail, slot born esi). Confirm 237 shared tail; refute inert 241 or merged single test. */
+    if (id >= 2000) { /* B20R118: bound guard alone, veh init-decl below */ /* B20R104: combined || guard, assignment-in-condition (obj 241 vs orig 237; orig jae + je to one shared fail tail, slot born esi). Confirm 237 shared tail; refute inert 241 or merged single test. */
         goto fail004732A0;
     }
     /* B20R93: reference alias to *veh for every field
@@ -428,6 +428,33 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
        loads throughout. Refute: inert or reshuffle. */
     /* B20R105: veh reference alias v dropped, direct veh-> field access below (alias since R93 thru R104 combined-|| guard, obj 241 vs orig 237 +4 extra reload; alias-drop under current goto/||/operand-swap skeleton never tried, cf. R104 Flag-dummy drop win). Orig veh esi across Helper00403100, fields fld [esi+0x1c]/[esi+0x20], mov ecx,[esi+0x92], no extra claimant/reload. Confirm 237 esi field loads, reload gone; refute inert 241/reshuffle. Same fields/order/values. */
     {
+        /* B20R118: veh born by init-decl at the slot
+           load inside this block, null test as its own
+           goto to the shared fail tail (obj 241 vs orig
+           237, +4 extra reload, guard byte-exact thru
+           R115 register params; R53 separate veh assign,
+           R57 ternary, R59/R103 separate guards and R104
+           combined-or guard all kept veh entry-declared
+           uninitialised beside id, assigned later -- its
+           claimant birth point was never moved). Orig:
+           cmp ax,2000 / push esi / jae fail, then movzx
+           eax,ax / mov esi,[ecx+eax*4+0x3f54] / test
+           esi,esi / je fail, veh in esi across the
+           Helper00403100 call with fields read off esi.
+           An entry-born veh claimant competes with
+           pool/id/p through the guard even though no
+           value exists yet; init-decl makes the slot
+           load itself the birth, as orig, while the
+           shared pop-esi fail tail still forces push
+           esi ahead of the bound jae. Confirm: 237,
+           slot born esi, test esi, no extra reload;
+           refute: inert 241 or push esi sinks below
+           the jae. Same bound, slot, null test, order
+           and values; register/const-pointee kept. */
+        register const CVehicleW20 *veh = pool->m_3f54[id];
+        if (!veh) {
+            goto fail004732A0;
+        }
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
         // fcomp 0 / fld reload before fnstsw, fadd on

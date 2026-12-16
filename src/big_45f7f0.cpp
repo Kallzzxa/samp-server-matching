@@ -759,7 +759,38 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             CRange0045F7F0 *range = ackRanges.At(i);
             if (range->m_0 > ackRanges.At(i)->m_2)
                 return false;
-            m_3d8 += ackRanges.At(i)->m_2 - ackRanges.At(i)->m_0;
+            /* B20R118: named m_0-side range pointer at
+               the m_3d8 acked-count accumulation (obj
+               2614 vs orig 2613, +1 before +0x33e
+               cleanup reloc; R115 named the first At
+               at the range check above, R116 prefix
+               ++m_45c, R117 positive early-exit guard
+               overshot 2614 -> 2602 and was reverted --
+               this site's temp identity never varied).
+               Orig 0x45f9a9-0x45f9c5: At(i) result
+               homed callee-saved (mov ebp,eax
+               0x45f9b4), second At(i) left in eax,
+               movzx eax,[eax+2] / movzx ecx,[ebp] /
+               sub eax,ecx / add [esi+0x3d8],eax -- the
+               FIRST call is the m_0 side with an
+               ebp-length live range spanning the
+               second call. The anonymous
+               At->m_2 - At->m_0 expression lets VC
+               evaluate the m_2 side first (left-to-
+               right) and home it in ebp instead,
+               reshuffling this early pad by the +1.
+               Naming the m_0-side result first mirrors
+               the orig call order and ebp identity
+               exactly; At(i) count (2), subtraction,
+               m_3d8 update and EH scopes unchanged.
+               Confirm: 2614 -> 2613, +0x33e shift
+               clears; refute: still 2614 (VC already
+               ebp-homes the m_0 side) or frame grows
+               if slot-homed. */
+            {
+                CRange0045F7F0 *rangeMin = ackRanges.At(i);
+                m_3d8 += ackRanges.At(i)->m_2 - rangeMin->m_0;
+            }
             if (ackRanges.At(i)->m_2 - ackRanges.At(i)->m_0 >
                 messageHoleLimit) {
                 Func00491FA0(

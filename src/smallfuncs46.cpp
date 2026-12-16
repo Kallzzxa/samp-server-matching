@@ -715,7 +715,32 @@ struct CBsIn46 {
     {
     }
 };
-struct CBsPair46 : CBsIn46 {
+/* B20R118: out as second base subobject, not a member
+   (prev: obj 1649 vs orig 1646, frame 0x748, 4 funclets
+   uncredited; in-as-base R109 inert, pair removal R117
+   obj 1669 refuted, explicit pair dtor R116 obj 1672
+   refuted, decl/temp/volatile/register/align/pad axes
+   exhausted). Orig EH: state dword 0 stored between
+   bsOut lea and its ctor (0x49cf09-17), state byte 1
+   after (0x49cf55), funclets lea [ebp-0x708] in /
+   [ebp-0x5f0] out each jmp BitStream dtor; obj writes
+   the state-1 store dword-wide (+3B). In-base + out-
+   member still makes out a member-destruction action
+   of the pair object; two bases construct in,out in
+   declaration order and destroy in reverse as separate
+   subobject phases, the untried construction form --
+   offsets unchanged (in +0, out +0x118, gap/arrays/big
+   after both bases). Confirm: byte state-1 store +
+   funclet leas ebp-0x708/-0x5f0, size 1649 -> 1646;
+   refute: inert (same member-action unwind) or frame/
+   offsets move. Same objects/order/uses, not mangled. */
+struct CBsOut46 {
+    CBit46s out;
+    __forceinline CBsOut46() : out()
+    {
+    }
+};
+struct CBsPair46 : CBsIn46, CBsOut46 {
     /* B20R106: bsIn restored into the adjacency block
        (R103 folded {in,out,gap,name,gpci,auth,big},
        obj 1649 vs orig 1646, frame 0x748; R105 split
@@ -754,7 +779,7 @@ struct CBsPair46 : CBsIn46 {
        credit, size toward 1646; refute: block
        allocated before/away from bsIn or inert.
        Same objects/order/uses, not mangled. */
-    CBit46s out;
+    /* B20R118: out is the CBsOut46 base member above */
     /* B20R103: fold gap/name/gpci/auth/big into the pair
        struct (adjacency geometry only; R101 pair alone
        obj 1669 -> 1651 vs orig 1646, frame 0x748, 4
@@ -791,7 +816,7 @@ struct CBsPair46 : CBsIn46 {
        0x44d930, lea esp+0x170/call 0x44d8a0); see
        B20R106 restore note at the in member. */
     __forceinline CBsPair46(char *data, int bytes)
-        : CBsIn46(data, bytes), out() /* B20R109: base phase, see CBsIn46 */
+        : CBsIn46(data, bytes), CBsOut46() /* B20R118: two base phases, see CBsOut46 */
     {
     }
     /* B20R116: explicit empty forceinline dtor on the
@@ -3064,7 +3089,22 @@ int Func0049E480(unsigned int ip,
             register char *const name = pool->GetName46(i); /* B20R103: const name, register kept (orig 1957; name homes esi both loops mov esi,eax 0x49e814/0x49e93e, strlen scan + rep movsb source through esi, esi reloaded with pool only after Score 0x49e84e; register name R91, register nameLen R92, const claimants on bufI/poolI/passLen/cmdLen R94/R96/R99/R100, name constness never varied). Write-once const claimant pins the single esi home across strlen/memcpy with no name slot. Confirm: mov esi,eax retained, no slot store/reload, size toward 1957; refute: inert or name spills. Same value/order, not mangled. */
             register unsigned char nameLen = /* B20R92: register nameLen in the c/d loops (orig 1957; nameLen was always plain while register went to buf/ptr/players/i/poolI/passLen/cmdLen and name R91). Orig homes nameLen in edx/cl in both loops with no slot: movzx edx,cl at 0x49e829 c and 0x49e94e d, mov byte [ebp],cl, rep-movs memcpy count from edx, add ebp,edx. A plain nameLen competes for a frame slot beside pool. Confirm: movzx edx,cl home retained, no nameLen slot, size toward 1957; refute: inert or nameLen spills. Same value/order, not mangled. */
                 (unsigned char)strlen(name);
-            *ptr++ = nameLen;
+            /* B20R118: split byte-store advance in c/d
+               loops (prev: orig 1957, chained ptr=buf
+               R117, explicit ptrI advances R113/R116
+               i-case only, fused *ptr++ in loops never
+               varied). Orig c: mov [ebp],cl nameLen
+               0x49e82c, inc ebp interleaved in the
+               memcpy count setup 0x49e836; d: mov
+               [ebp],bl 0x49e932, inc ebp between the
+               GetName arg pushes 0x49e938, mov [ebp],cl
+               0x49e951 + inc ebp 0x49e95b -- store and
+               advance are separate scheduled nodes.
+               Confirm: inc ebp at those interleave
+               points, size toward 1957; refute: inert
+               or ptr takes a slot. Same writes/order. */
+            *ptr = nameLen;
+            ptr = ptr + 1;
             memcpy(ptr, name, nameLen);
             ptr += nameLen;
             *(int *)ptr = pool->Score46(i);
@@ -3120,11 +3160,13 @@ int Func0049E480(unsigned int ip,
                 continue;
             if (!pool->Method00466020(i))
                 continue;
-            *ptr++ = (char)i;
+            *ptr = (char)i; /* B20R118: split advance, see c loop */
+            ptr = ptr + 1;
             register char *const name = pool->GetName46(i); /* B20R103: const name, see c loop */ /* B20R91: see c loop, orig mov esi,eax at 0x49e93e */
             register unsigned char nameLen = /* B20R92: see c loop, orig movzx edx,cl at 0x49e94e */
                 (unsigned char)strlen(name);
-            *ptr++ = nameLen;
+            *ptr = nameLen; /* B20R118: split advance, see c loop */
+            ptr = ptr + 1;
             memcpy(ptr, name, nameLen);
             ptr += nameLen;
             *(int *)ptr = pool->Score46(i);

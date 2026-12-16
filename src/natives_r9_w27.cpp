@@ -351,10 +351,14 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        221, pos+0x10/rot+0x4 slots, pushes amid rot
        stores, single eax params load; refute: inert,
        slot flip, or size moves. Bit-identical copies. */
-    *(int *)&pos.x = params[2];
-    *(int *)&pos.y = params[3];
-    *(int *)&pos.z = params[4];
-    *(int *)&rot.x = params[5];
+    int posx00474B40 = params[2]; /* B20R118: named load temps for pos.x/y/z and rot.x, completing the temp set (still mismatched thru R117 for-loop back-edge; named temps only on rot.y/z R115 and dist/model R116, these four copies stayed direct load-store assign nodes in every dose). Orig all seven pos/rot/dist copies are edx load/store pairs off the single eax params load 0x474b55, model loaded last, push ebp/esi/edi interleaved amid the rot.y/z stores 0x474b75-82: every params load is a separate short-lived claimant born in copy order. Giving pos.x/y/z and rot.x the same plain named-temp form as rot.y/z makes the claimant set uniform across the copy block instead of four anonymous assign nodes competing with the register obj/i/ppool seats born amid the rot stores. Same loads/values/order/slots, no frame or mangling change. Confirm: 221, single eax params load, push ebp between rot.y load and store, push esi/edi between rot.z load and store; refute: inert, temps rematerialised as params reloads, or size moves. */
+    *(int *)&pos.x = posx00474B40;
+    int posy00474B40 = params[3];
+    *(int *)&pos.y = posy00474B40;
+    int posz00474B40 = params[4];
+    *(int *)&pos.z = posz00474B40;
+    int rotx00474B40 = params[5];
+    *(int *)&rot.x = rotx00474B40;
     /* B20R112: register obj/i/ppool declarations
        interleaved amid the rot copies at the orig
        push points (still mismatched thru R111

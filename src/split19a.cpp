@@ -483,7 +483,33 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
            Confirm: 152, first push ebx, cmp al,dl at
            scan; refute: inert 154 push esi first, or
            invariant re-called per scan iteration. */
-        while ((unsigned char)Helper00468C60_19((unsigned char)*sub) !=
+        /* B20R118: named scan invariant first, assigned
+           at outer top (obj 154 vs orig 152, push esi
+           first vs orig push ebx=ca; invariant unnamed
+           LICM temp in every dose since R44 dropped the
+           named first because the peel compare was then
+           CSE-proven and deleted, obj 136). Orig computes
+           helper(*sub) once into DL at outer top 0x468c92
+           (xor eax/mov al,[ebp]/push eax/call, mov dl,al
+           0x468ca0) and preserves DL across every scan
+           helper(c) call, cmp al,dl 0x468cab -- a named
+           byte claimant, not a hoisted temp. The R44
+           blocker is gone on the current base: peel RHS
+           is a volatile *sub re-call (R59+) and peel LHS
+           is named ca (R103), so the peel cannot CSE
+           against first or be proven from scan exit.
+           Naming first (declared inside the do block,
+           after ca/c, live only across the scan so DL is
+           free for the peel result) reseeds claimant
+           seating toward ebx=ca first. Confirm: 152,
+           first push ebx, dl=first at outer top, peel
+           re-call kept. Refute: inert 154 push esi first
+           (canonicalised to the LICM temp), or peel
+           deleted/size moves. Semantics/mangling
+           unchanged incl. empty sub. */
+        unsigned char first =
+            (unsigned char)Helper00468C60_19((unsigned char)*sub);
+        while (first !=
                    (unsigned char)Helper00468C60_19(c) && /* B20R116: scan casts unsigned like peel/inner, signed kept every dose (orig mov dl,al 0x468ca0 cmp al,dl byte-only; obj 154 push esi). Confirm 152 push ebx; refute inert 154. */
                (c = *++s) != 0) /* B20R113: explicit nonzero scan advance (obj 154 vs orig 152, push esi first vs orig push ebx=ca; explicit tests entry R108, inner cb R111, outer advance R112, scan advance implicit every dose). Orig 0x468caf mov cl,[esi+1]/inc esi/test cl,cl/jnz 0x468ca2 raw byte zero test on CL cache, no bool node beside ca/c; implicit truthiness last conversion claimant in scan loop. Confirm 152, push ebx first, test cl/jnz kept; refute inert 154 push esi or c homed growing. Semantics/mangling unchanged. */
             ;
