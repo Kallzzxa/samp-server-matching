@@ -856,7 +856,12 @@ void __stdcall ProcessNetworkPacket(
                     node = first;
                     continue;
                 }
-                node->m_0 = g_004CAC3C;
+                /* R146: node id field-wise, twin sites (obj 3005 vs
+                   orig 2989; r144 packet m_2 field-wise 3007->3005).
+                   Orig 0x456934/0x45693a dword + 0x45693c/0x456943
+                   word and 0x4569e6..0x4569f5 twin. EH untouched. */
+                node->m_0.m_0 = g_004CAC3C.m_0;
+                node->m_0.m_4 = g_004CAC3C.m_4;
             }
             node = pending->PopNode();
         }
@@ -953,7 +958,8 @@ void __stdcall ProcessNetworkPacket(
                     node = first;
                     continue;
                 }
-                node->m_0 = g_004CAC3C;
+                node->m_0.m_0 = g_004CAC3C.m_0; /* R146 twin, see above */
+                node->m_0.m_4 = g_004CAC3C.m_4;
             }
             node = pending->PopNode();
         }

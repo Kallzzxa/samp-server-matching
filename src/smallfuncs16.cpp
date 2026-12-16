@@ -2027,7 +2027,7 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
        take esi as offset-hi dies, restoring orig seat
        and pad bytes without volatile reload traffic. */
     /* B20R48: modulo on register off copy, not offset param (orig pushes esi/ebp offset regs as __allrem args at join; param read lets off die after walk, remaining claims ebp=len +0x11, cmp delayed past push esi +0x12, cachedLo/dest eax/ecx swapped). Extending off live range to modulo claims ebp/esi, pushes remaining to edi. */
-    register int rem = (int)(offset % 0x3fc);
+    register long rem = (long)(offset % 0x3fc); /* R146: long rem (obj 227 vs orig 228; orig rem born mov esi,eax after __allrem 0x40e1f6, lea ecx,[ecx] pad 0x40e1fd, avail sub edx,esi, src lea esi,[esi+ebx+4] 0x40e21a, reset mov esi,0; long dosed on cachedLo R127/remaining R134/n R136, never rem). Confirm 228 lea pad at loop head; refute inert 227/reseat, restore int. */
     /* B20R40: register remaining born last, after node/rem
        claimants (orig edi=remaining homed [esp+0x10],
        ebx=node, ebp/esi=offset then esi=rem; R39 register

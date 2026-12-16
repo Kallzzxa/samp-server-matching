@@ -507,7 +507,7 @@ int Func0047EDF0(void * const, int * const params) /* R142: plain tail completio
            size 292; refute inert, ecx load still sunk,
            or duplicate cmp. Same checks/index/values. */
         CObjW59 *obj = /* B20R118: obj117 alias collapsed into single obj claimant, redundant second null retest dropped (alias+retest artifact of R117 getter restoration; orig single mov ecx,[eax+ecx*4] slot load, test ecx,ecx, je fail 0x47ee6c-71, then mov al,[ecx+0x96] -- one ecx claimant, one test; retest drops twin F7E0 R110/R111, FAC0 R110, never EDF0 obj). Confirm single test ecx je fail, 8b542408 8b0d38c44f00 before 6aff, size 292; refute inert or size moves. Same getter/checks/index/values. */
-            objPool->GetPlayer((unsigned short)params[1],
+            objPool->GetPlayer(params[1], /* R146: implicit truncation cast dropped (obj 270 vs orig 292; orig cmp si,0x3e8/jae getter re-check 0x47ee4d-52 CSE-dropped via proven playerid+explicit cast, w30-proven breaker guard-on-local pass raw params; never tried EDF0, r145 volatile variant reverted not reproposed). Confirm cmp/jae emitted size toward 281+; refute inert 270/extra movzx. Same value/checks/index. */
                                objectid);
         if (!obj) { /* B20R88: explicit objectid bound check before objPool load. Orig mov di,[edx+8]/cmp di,0x7d0/mov eax,[ecx+0x14] objPool/jae fail/re-cmp si,0x3e8 -- one di cmp with objPool load interleaved between cmp and jae; bound cmp currently only inside inlined GetPlayer after objPool decl. Explicit check at objectid birth mirrors orig check order, getter oid re-check CSEs away (objectid proven <2000), playerid re-cmp kept via fresh cast below. Same checks/values, return 0 merges to shared fail epilogue (no bs yet). Confirm: cmp di,0x7d0 then mov eax,[ecx+0x14] then jae, size 292; refute: duplicate cmp di, objPool load still after jae, or size moves */
             goto fail103;
@@ -1938,7 +1938,7 @@ int Func0047F9D0(void *, int * const params) /* R142: plain player birth + signa
            refute: dl/eax seating persists or frame
            grows. */
         /* R140: level assignment dropped */ /* R136: level temp fed via genuine byte lvalue (byte-index assignment since R129 temp birth; lvalue into level temp never tried), orig mov al,[esi+8] 0x47fa2d then push1/push8/lea ecx,temp/push ecx/lea ecx,bs/mov [temp],al, size 230; confirm 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410 size 230, refute dl/eax seating persists or size moves. */
-        bs.Method0044DF40(*(unsigned char *)&params[2]); /* R140: by-value re-read, level assignment above now dead-store removed next line */
+        W8Ref90::Write(bs, (unsigned char)params[2]); /* R146: const-ref Write8 via existing W8Ref90 (exact 230 dl/eax vs orig mov al,[esi+8]/push1/push8/lea ecx,temp/push ecx/lea ecx,bs/mov [temp],al 0x47fa2d-48; const-ref last r90-97 pre-plain shrink regime, never exact-230 plain base; cast rvalue forces temp not direct bind). Confirm bytes 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410 size 230; refute dl/eax persists/direct lea/size moves. */
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
            FC10/EDF0 siblings all direct). Asm: mov
@@ -2243,16 +2243,9 @@ int Func0047FAC0(void *, int * const params) /* R142: plain Write pair + registe
        for style set; switch never dosed here. Case
        order mirrors orig cmp order; goto valid /
        fallthrough fail layout preserved. Same checks. */
-    switch (style) {
-    case 4:
-    case 5:
-    case 6:
-    case 7:
-    case 15:
-    case 16:
+    if (style == 4 || style == 5 || style == 6 || /* R146: explicit cmp/je chain, switch dropped (obj 275 vs orig 333; orig six cmp bl,imm/je valid 0x47faf9-fb15 fallthrough shared fail; switch under retained s-pragma compresses, all-drop overshot 353 r144, s-drop reverted r145, stack untouched; || chain last r83 pre-plain). Confirm six cmp/je pairs 4,5,6,7,15,16 size toward 333 mov edx,[g] pre-SEH kept; refute inert 275/overshoot. Same checks/order/fail. */
+        style == 7 || style == 15 || style == 16) {
         goto valid;
-    default:
-        break;
     }
 fail: /* R132 */
     return 0;

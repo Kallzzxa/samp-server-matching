@@ -100,7 +100,7 @@ static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size);
    pair back to orig edi/ebp and dropping the extra
    callee-saved claim behind the +2.  Top-level register
    is unmangled, row unchanged. */
-int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const-pointer p (obj 376 vs orig 374 extra push/pop push-ebp-first; orig push esi/mov esi,[esp+0x14] 0x48ab21-22, esi=p whole body never reseated, edi=dict ebp=a4 ebx=alloc/history other seats; register p R24 tried, const a3/a5/alloc2 R106-R110 kept, const-pointer p never -- plain mutable p equal claimant may rotate dict/a4 claim order. Top-level const unmangled. Confirm: 374 push edi first, esi=p; refute: inert 376/push ebp) */
+int Func0048AAD0(CUnk0048AAD0 *const p, const unsigned int dictSize, /* R146: const dictSize alone (obj 372 vs orig 374; orig push edi/mov edi,[esp+0xc] 0x48aad0-a1 edi write-once thru m_50 store; a3/a4/a5 const p/alloc const-ptr dictSize last plain scalar, const judged only jointly a4 R2 pre-R137/R139; top-level const unmangled). Confirm 374 push edi first; refute inert 372. */ /* B20R113: const-pointer p (obj 376 vs orig 374 extra push/pop push-ebp-first; orig push esi/mov esi,[esp+0x14] 0x48ab21-22, esi=p whole body never reseated, edi=dict ebp=a4 ebx=alloc/history other seats; register p R24 tried, const a3/a5/alloc2 R106-R110 kept, const-pointer p never -- plain mutable p equal claimant may rotate dict/a4 claim order. Top-level const unmangled. Confirm: 374 push edi first, esi=p; refute: inert 376/push ebp) */
                  const unsigned int a3, const unsigned int a4, /* R144: const a4 alone (obj 372 vs orig 374; orig push edi=dictSize first 0x48aad0, ebp=a4 0x48ab1d held across call to m_20 store, esi=p ebx=alloc/history; const a3/a5 R108/R110 and const-pointer p/alloc R113/R124 kept, a4 last plain scalar param, const dict+a4 judged only jointly R2 at 376 pre-R137/R139). Confirm 374 push edi first, ebp=a4; refute inert 372 or push ebp first */ /* B20R108: const a3 (obj 376 vs orig 374 push-ebp-first; orig ecx=[a3 slot] 0x48ab13 write-once feeding lea edx m_40 + pool add, dead after, while edi=dict ebp=a4 esi=p ebx=alloc own seats; const dict/a4 R2, register a3 dropped R31, const a3 never tried -- plain mutable a3 may claim fifth seat. Confirm 374 push edi first; refute inert 376) */
                  /* B20R38: volatile alloc pointer (obj 376
                     vs orig 374, prefix push ebp vs orig
@@ -1421,7 +1421,7 @@ __declspec(noinline) void Func0048B030(
 }
 
 // ---- 0x0048b210 Bt2_GetMatches-like ----
-unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) /* B20R98 register p esi twin asymmetry */ /* B20R89: register distances param (dist local copy plain, register dist twin forms R85/R87 in b3a0/b560; hint on distances param itself untried here, orig ebp distances home for dist stores. Confirm ebp home, size toward orig; refute inert) */
+unsigned int Func0048B210(register CMf424 *p, unsigned int *distances) /* R146: register distances param dropped (obj 409 vs orig 396; orig distances slot-homed until mov ebx,[esp+0x20] 0x48b281 ebx=dist after; register param R89 old shape + register dist local double-claim, twins b3a0/b560 plain param+register dist only; register unmangled). Confirm toward 396 late ebx slot load; refute inert 409. */ /* B20R98 register p esi twin asymmetry */ /* B20R89: register distances param (dist local copy plain, register dist twin forms R85/R87 in b3a0/b560; hint on distances param itself untried here, orig ebp distances home for dist stores. Confirm ebp home, size toward orig; refute inert) */
 {
     unsigned int &lenLimit = *(unsigned int *)&p;
     lenLimit = p->m_10;
@@ -2660,9 +2660,9 @@ advance:
            m_4 store; never tried here). */
         {
             unsigned int posCheck = cpos;
-            p->m_4 = cpos;
             p->m_14 = cbp;
             p->m_0 = ccur;
+            p->m_4 = cpos; /* R146: orig store order m_14/m_0/m_4 (mov [esi+0x14],ebp 0x48b6ee/mov [esi],ebx 0x48b6f1/mov [esi+4],edx 0x48b6f4; source m_4/m_14/m_0 copied twin b3a0 whose orig m_4-first 0x48b543-49, R34 comment wrong here; obj 426 vs orig 425). Confirm 425 m_14/m_0/m_4; refute inert 426. */
             if (posCheck == clim)
                 Helper0048AD70_424(p);
         }

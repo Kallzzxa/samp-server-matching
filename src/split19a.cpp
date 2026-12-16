@@ -645,79 +645,14 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
                the shuffle. Byte equality unchanged
                (both sides unsigned char), mangling
                unchanged. */
-            b = (const unsigned char *)sub; /* R140: unnamed peel */
-            /* R144: peel RHS cast dropped, char==char
-               (orig mov dl,al 0x468cc7 / cmp dl,al
-               0x468cd7 raw byte compare; cast was
-               symmetric only while peel LHS was
-               unsigned char ca R103, R140 unnamed
-               peel left it the sole asymmetric compare
-               vs scan char first R139 / inner uchar
-               ca, and it breaks peel for bytes >=0x80
-               sign- vs zero-extension). Confirm 152
-               push ebx first, cmp dl,al + volatile
-               re-call kept; refute inert 154 push esi
-               first. Mangling/semantics = orig. */
-            if (Helper00468C60_19(
-                     (unsigned char)*s) ==
-                Helper00468C60_19(
-                    (unsigned char)*
-                        (volatile const char *)sub)) {
-                /* B20R87: named diff = s - sub inside the
-                   peel block (orig mov edi,esi/sub edi,ebp
-                   at 468cdb only after the peel cmp passes,
-                   nop pad, inner load [edi+ecx] 468cea,
-                   push edi delayed to 468c8b after entry
-                   test cl). Every other callee-saved
-                   claimant is named (ca/c/cb/b locals,
-                   s/sub params); edi is an unnamed SR temp
-                   from s[b-sub]. Named offset only tried
-                   pre-twin R7 (lea rebuild, homed base);
-                   a/b R51 and index R56+ never named it.
-                   Declaring diff last, inside the peel
-                   block, should seat edi as the final
-                   claimant with delayed push and give the
-                   [edi+ecx] inner load directly.
-                   Semantics identical: b[diff]==s[b-sub]. */
-                /* B20R88: register diff edi claimant (orig push edi delayed 0x468c8b, edi=esi-ebp 0x468cdb after peel, inner mov al,[edi+ecx] 0x468cea; ca/c/b/cb/s/sub all named/hinted, R87 named diff plain, hint never on offset). Seats edi=diff final claimant. */
-                diff = (int)s; diff -= (int)sub; /* B20R125: assignment to top-declared diff, see decl above */ /* B20R109: diff born as s copy then compound-subtract (obj 154 vs 152 push esi first vs orig push ebx; prior diff doses single-expression birth; orig mov edi,esi/sub edi,ebp). Confirm 152 push ebx first; refute inert 154. */ /* B20R106: diff as integer subtraction, not pointer difference (obj 154 vs orig 152, push esi first vs orig push ebx=ca; diff claimant axes were named R87 / register R88 / const R99 / subscript-order R105, always born from pointer-typed s-sub). Orig edi is a raw dword value: mov edi,esi / sub edi,ebp at 0x468cdb, then SIB base in mov al,[edi+ecx] 0x468cea -- no pointer-difference claimant ever exists. Birthing diff from integer casts makes it a plain int claimant from birth, reseeding callee-saved seating toward ebx=ca first. Confirm: 152, first push ebx, edi=esi-ebp and [edi+ecx] kept. Refute: inert 154 push esi first (canonicalised to same IR) or size moves. Value identical for all s/sub, semantics/mangling unchanged. */ /* B20R99: const write-once diff, edi claimant (obj 154 vs orig 152; register diff R88, plain diff R87, const never; orig push edi delayed 0x468c8b, edi=esi-ebp 0x468cdb, mov al,[edi+ecx] 0x468cea). Immutable offset claimant reseeds callee-saved seating toward ebx=ca first. Confirm 152 push ebx first; refute inert 154. Semantics identical. */
-                /* B20R127: cb decl moved to function top. */ /* B20R98: drop register cb on R95-R97 base, orig cb DL-only no callee seat, ebx=ca pushes first, obj154 orig152. Confirm 152 push ebx first; refute inert. */ /* B20R89: register cb (obj 154 vs orig 152, push esi vs orig ebx; register diff R88, named diff R87, goto ret0 R76 kept, cb scope/condition/type doses R80-R85, hint never tried). Orig dl=cb preload/test/push edx in inner loop while ebx=ca pushes first; hinting cb as a byte claimant beside register ca reseats inner-loop priority, which may seat ebx=ca first and drop excess shuffle. Semantics identical. */ /* R85: unsigned char cb (orig mov dl,[ecx+1]/test dl/je found, push edx raw for helper(cb) at 468cf3, byte compares only; signed char cb through R80-R84 scope/condition doses may force sign-extension claimant vs ca unsigned char -- type axis after R84 scope dose, semantics identical) */
-                for (;;) {
-                    /* R81: cb = *++b (orig 468ce0: mov
-                       dl,[ecx+1] / inc ecx / test dl /
-                       je found -- preload-then-inc is the
-                       scheduling of a pre-increment deref
-                       bound to named cb; separate b[1]/++b
-                       statements R80 still mismatch and
-                       *++q was only tried unnamed R38). */
-                    if ((cb = *++b) == 0) /* B20R111: explicit inner cb compare (obj 154 vs 152 push esi first vs orig push ebx=ca; implicit negation since R83, explicit only entry R108; orig inner test dl/jz 0x468ce0). Confirm 152 push ebx first; refute inert 154. */ /* R83: cb assignment in condition (orig mov dl,[ecx+1]/inc ecx/test dl/je found: preload, inc, test as one condition expression; separate cb=*++b statement + if(!cb) R81 lets scheduler split inc/test or reload cb) */
-                        goto found;
-                    /* B20R101: inner branch polarity --
-                       equal-continue / fallthrough break,
-                       not unequal-break (orig cmp bl,al
-                       / je inner head 0x468d00, mismatch
-                       falls through to advance cl=[esi+1]
-                       0x468d02; obj 154 vs orig 152, push
-                       esi first vs orig push ebx through
-                       claimant/type/scope/goto/pragma
-                       doses, inner test always written
-                       as != break). Writing the equal
-                       case as the taken branch mirrors
-                       orig block layout directly and
-                       reseeds ca/bl claimant seating
-                       toward ebx-first, dropping the 2
-                       shuffle bytes. Call order/values
-                       unchanged. Confirm: 152, first
-                       push ebx, cmp bl,al/je inner head.
-                       Refute: inert 154 push esi first,
-                       or jne-to-advance layout. */
-                    /* B20R105: inner load written diff[b], SIB base/index swapped (obj 154 vs orig 152, push esi first vs orig push ebx=ca; operand-order doses were scan compare R102 and inner polarity R101, subscript order never swapped). Orig inner load is mov al,[edi+ecx] 0x468cea: edi=diff is the SIB base, ecx=b the index, while b[diff] seats b as base claimant ahead of ca. diff[b] is the identical address/value with diff written as base, mirroring orig claimant roles toward ebx=ca first. Confirm: 152, first push ebx, mov al,[edi+ecx] kept. Refute: inert 154 push esi first (canonicalised). Semantics/mangling unchanged. */
-                    if ((ca = (unsigned char)Helper00468C60_19(
-                             (unsigned char)diff[b])) ==
-                        (unsigned char)Helper00468C60_19(cb))
-                        continue;
-                    break;
-                }
+            b = (const unsigned char *)sub; /* R146: peel+inner as one while-condition loop, peel-if+for(;;) dropped (orig rotated inner while, peel=first condition eval, body preload dl/inc/test/je found, cmp bl,al/je head; obj 126 vs orig 152 CSE deletes peel re-calls in split form). Confirm size toward 152, peel re-calls restored, push ebx first; refute still ~126 or overshoot >152 */
+            diff = (int)s; diff -= (int)sub;
+            cb = *b;
+            while ((ca = (unsigned char)Helper00468C60_19(
+                        (unsigned char)diff[b])) ==
+                   (unsigned char)Helper00468C60_19(cb)) {
+                if ((cb = *++b) == 0)
+                    goto found;
             }
         }
     } while ((c = *++s) != 0); /* B20R112: explicit nonzero outer advance (obj 154 vs orig 152, push esi first vs orig push ebx=ca; explicit ==0 dosed entry R108 and inner cb R111, outer advance implicit in every dose, scan advance untouched). Orig 0x468d02 mov cl,[esi+1]/inc esi/test cl,cl/jnz 0x468c92 is a raw byte zero test, no bool node beside ca/c claimants. Confirm: 152, first push ebx, advance test cl/jnz kept. Refute: inert 154 push esi first, or c homed/reloaded growing size. Semantics identical. */

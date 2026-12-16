@@ -1465,7 +1465,27 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             alt = *(cell *)(data + *(cell *)(data + frm + *cip++));
             break;
         case OP_LOAD_I:
-            CHKMEM();
+            /* R146: per-site MEMACCESS tail form. Orig LOAD_I
+               jumps to the db7 tail (0x401eed/0x401ef6 ->
+               0x402db7: eax=reset_stk, ecx=reset_hea, stk
+               stored first), while CHKMEM's hea-first
+               RETURN_ERROR is the d15 tail (eax/edx) that
+               orig uses at LODB_I/LIDX only. The temp-bound
+               form below is the db7 text (as in CHKMEM_END's
+               body), so this site cross-jumps to the db7
+               tail. Size-neutral expected (same check, same
+               27 B tail, only jump displacement changes);
+               confirm LOAD_I jumps land on the eax/ecx tail
+               at size 5176, refute inert (VC merges into
+               d15 anyway) or a 4th tail appears (+27,
+               revert). Semantics identical. */
+            if (((pri >= hea) && (pri < stk)) ||
+                ((ucell)pri >= (ucell)amx->stp)) {
+                cell _reset_stk = reset_stk;
+                amx->hea = reset_hea;
+                amx->stk = _reset_stk;
+                return AMX_ERR_MEMACCESS;
+            }
             pri = *(cell *)(data + pri);
             break;
         case OP_LODB_I:

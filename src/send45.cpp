@@ -297,7 +297,7 @@ struct CSec45 {
     unsigned char Get();                           // 0x00463810
 };
 
-#pragma pack(push, 1)
+/* R146: unpack CAddr45 to upstream PlayerID layout (obj 1584 vs orig 1595; HEAD memcpy copy ctor r143 kept, implicit r145 regressed 1584->1580 reverted whole-file, dtor r142 refuted, none repeated; every addr dose r128-r145 kept pack(1) sizeof 6). Orig V9 arg 8-byte slot sub esp,8/mov eax,esp/mov [eax],ebx/mov bx,word port/mov [eax+4],bx 0x45e7fe-80a twin 0x45eac3, addr param ip [esp+0x54]/port [esp+0x58]/plugins [esp+0x5c]. Upstream PlayerID unpacked NetworkTypes.h:66 sizeof 8 (PlayerID_Size 6 data size); unpacking makes existing ctor copy full 8B into slot. Offsets/mangling UCAddr45@@ unchanged. Confirm obj->1595 slot fill both sites; refute inert/shrink/overshoot pack axis closed. */
 struct CAddr45 {
     int m_0;                 // ip
     unsigned short m_4;      // port
@@ -332,8 +332,7 @@ struct CAddr45 {
            refute inert 1580 or overshoot. */
         (void)memcpy(this, &o138, sizeof(*this));
     }
-};
-#pragma pack(pop)
+}; /* R146: pack(pop) dropped with unpack above */
 
 #define V45(n) virtual void V##n();
 struct CPlugin45 {

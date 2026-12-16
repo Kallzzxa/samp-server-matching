@@ -1377,7 +1377,7 @@ struct CUnk00487730 {
     // tried in z/x/y and x/y/z orders, plain y/x/z
     // right-to-left evaluation loads z/x/y and should
     // seat them ecx/edx/eax by evaluation order).
-    __forceinline void Copy00487730(register int y, register int x, register int z) /* R142: register helper params (exact 166 rotation) */
+    __forceinline void Copy00487730(int y, int x, int z) /* R146: plain Copy params, register dropped on R144/R145 skeleton (exact 166 z/x/y rotation; orig loads z=ECX/x=EDX/y=EAX 0x487779-85, push 0/mov ecx,esi between pairs 0x487797-99; x/y/z short-lived caller-saved in orig, R142 register hints predate R144/R145 skeleton). Confirm 166 z/x/y=ecx/edx/eax push 0 between pairs; refute rotation persists/size moves, restore register. */
     {
         // B20R5: x/y stores source-grouped (x pair,
         // then y pair) instead of dest-grouped
@@ -2491,11 +2491,11 @@ void CUnk00483AA0::Wrap(register const int id, unsigned char flag) /* R109: cons
     /* B20R28: pid by const reference, id by value in both mid helpers (orig push pid/mov ecx,this/push id at +0x94 and +0xd1; obj pushes id/uid ahead of mov ecx, exact size). Reference-id B20R27 and by-value pid in every helper form were inert; deferring the pid load to a deref inside the inlined helper, evaluated first right-to-left, should pin push pid ahead of mov ecx,this, with id push after. Same callees/args. */
     /* B20R30: this-pointer by reference in both mid helpers (orig push pid/mov ecx,this/push id at +0x94 and +0xd1; obj pushes id/uid ahead of mov ecx, exact size). By-value this, const-ref pid/id, register this-temps and every arg-order form were inert; a reference-to-pointer this claimant defers the this load to a deref inside the inlined helper, sequenced between the pid and id pushes in right-to-left evaluation. Same callees/args, call sites pass the existing register lvalues. */
     struct Notify1Mid_00483AA0 {
-        static __forceinline void Call(int id, CPool00483AA0 *const &pool, const unsigned short &pid) /* R144: const-ref this so const pool binds, Mid revival below */
+        static __forceinline void Call(int id, CPool00483AA0 *const &pool, unsigned short pid) /* R146: pid by value (exact 224; orig pid load+push first both sites 0x483b2a-36/0x483b69-73 before mov ecx,this/push id; const-ref R144 defers load into helper; by-value inert pre-R144 B20R28, never on revived-Mid skeleton). Confirm 224 push pid/mov ecx,this/push id both sites; refute unchanged/size moves, restore const-ref. */
         { pool->Method00467860U(id, pid); }
     };
     struct Notify2Mid_00483AA0 {
-        static __forceinline int Call(unsigned short id, CSub00483AA0A *const &sub, const unsigned short &pid) /* R144: const-ref this so const subA binds, Mid revival below */
+        static __forceinline int Call(unsigned short id, CSub00483AA0A *const &sub, unsigned short pid) /* R146: pid by value, see site1 */
         { return sub->Method0046ECA0U(id, pid); }
     };
     /* B20R20: const-pointer this local + direct call
@@ -4934,9 +4934,10 @@ unsigned short CUnk00487E90::Wrap(char * const s, int a, int b, /* B20R112: cons
        gives the inlined helper body its own case block boundary
        distinct from every if-spelling, so the shrink-wrapper
        should sink push ebp/edi to body entry past the -1 case. */
-    return id != 1024 /* R135: swapped ternary arms, helper in taken arm (== form since R117), orig cmp si,0x400/jne body 0x487eb6-bb, pop esi/or ax,0xffff fallthrough, push ebp/edi only at body entry 0x487ec6-c7; confirm 208 with ebp/edi shrink-wrapped past the -1 return, refute inert 209 with ebp at +0x1. */
-        ? (AddAt00487E90(a, b, c, d, e, f, g, h, s, id), id)
-        : (unsigned short)0xffff;
+    if (id == 1024) /* R146: early-return guard on R144/R145 skeleton (obj 209 vs orig 208 push ebp +0x1; orig push ebx/esi only, cmp si,0x400/jne body 0x487eb6-bb, fallthrough pop esi/or ax,0xffff/pop ebx/ret, push ebp/edi only at body 0x487ec6-c7; early-return tried older bases B20R41/R59, never R144 elem144+R145 Fill137 skeleton). Confirm 208 ebp/edi only after 1024 test; refute inert 209 ebp +0x1, restore ternary. */
+        return (unsigned short)0xffff;
+    AddAt00487E90(a, b, c, d, e, f, g, h, s, id);
+    return id;
 }
 #pragma optimize("", on) /* R86: restore, see Wrap above */
 
