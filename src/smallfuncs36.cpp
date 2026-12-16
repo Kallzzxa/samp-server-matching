@@ -1618,7 +1618,7 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    unchanged. Confirm: obj back to 452; refute: still
    456, meaning the +4 came from elsewhere in the TU. */
 #pragma optimize("x", off)
-#pragma optimize("a", on) /* B20R94: assume-no-aliasing scoped to Func004A974D */
+#pragma optimize("a", off) /* R132 a-off; was B20R94 */
 #pragma optimize("i", off) /* B20R124: inline-expansion off scoped to Func004A974D, 452B exact */
 /* B20R51: drop __declspec(noinline) (R50 y-off inert, same
    +0xd rotation: obj mov edi,[ebp+0xc] / mov esi,[ebp+8]

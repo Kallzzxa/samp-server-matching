@@ -873,8 +873,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                Same calls/names/order/stores. */
             ResolveAmx0046A5D0(pPluginData, "AmxLoad",
                                pPluginData->AmxLoad);
-            ((AmxUnload_t *)pPluginData)[7] =
-                (AmxUnload_t)GetProcAddress(((HMODULE *)pPluginData)[0], "AmxUnload");
+            pPluginData->AmxUnload =
+                (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload"); /* R132 */
         }
         goto amx_done;
     amx_null:

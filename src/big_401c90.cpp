@@ -1796,12 +1796,10 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                cannot fold into the cmp, forcing load+cmp
                reg,reg (+2 B); OP_HEAP twin below is the
                other +2. stp unwritten here. */
-            cell _stp;
             alt = stk;
             stk += *cip++;
             CHKSTACK();
-            _stp = *(volatile cell *)&amx->stp;
-            if (stk > _stp)
+            if (stk > amx->stp) /* R132 plain bound */
                 return AMX_ERR_STACKLOW;
             break;
         }
@@ -1811,12 +1809,10 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                cmp eax,[edi+0x1c] (3 B); bound volatile
                read forces load+cmp reg,reg (+2 B).
                hlw unwritten here. */
-            cell _hlw;
             alt = hea;
             hea += *cip++;
             CHKSTACK();
-            _hlw = *(volatile cell *)&amx->hlw;
-            if (hea < _hlw)
+            if (hea < amx->hlw) /* R132 plain bound */
                 return AMX_ERR_HEAPLOW;
             break;
         }

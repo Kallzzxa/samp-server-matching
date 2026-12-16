@@ -3636,7 +3636,7 @@ samp-server,0x00456650,?ProcessNetworkPacket@@YGXIGPBDHPAUCRakB5@@@Z,src/big_456
 samp-server,0x004587f0,?RunUpdateCycle@CRakPeer@@QAE_NXZ,src/big_4587f0.cpp,
 samp-server,0x0045f7f0,?Wrap@CUnk0045F7F0@@QAE_NPBDHUCAddr0045F7F0@@AAUCList0045F7F0@@HPA_N@Z,src/big_45f7f0.cpp,
 samp-server,0x00460b40,?Transform@CSHA1@RakNet@@AAEXQAIQAE@Z,src/raknet/Source/SHA1.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
-samp-server,0x0048c780,?GetOptimum@@YAIPAUCLzmaEnc@@IPAI@Z,src/big_48c780.cpp,/Ob1
+samp-server,0x0048c780,_GetOptimum,src/lzma/LzmaEnc.c,/Ob1 /TC /DWIN32 /D_7ZIP_ST /Isrc/lzma
 samp-server,0x004aa206,__input,lib:libcmt.lib,
 samp-server,0x004a3fce,__output,lib:libcmt.lib,
 samp-server,0x0045ae70,?reloadMT@RakNet@@YAIXZ,src/raknet/Source/Rand.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include

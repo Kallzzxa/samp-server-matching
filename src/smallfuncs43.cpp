@@ -633,8 +633,22 @@ void Func0048DDE0(CEnc43a *enc)
                does not block unrolling here either. */
             j = 4;
             while (j < 0x80) { /* R105: j post-increment in index (orig inc eax at 0x48df1e before mov [ecx],edi store, add ecx,4 after; separate lp++/j++ tail in every prior dose. Post-inc node seats j increment between load/add and store as orig; confirm inc eax before store, frame/size toward 0x214/407; refute inert) */
-                *lp = distPrices[EB43a(enc, 0x30534 + j++)] +
-                    *(unsigned int *)((char *)lp + diffCache);
+                /* B20R132: explicit load/add/inc/store lp-loop body
+                   (orig 407 frame 0x214; asm 0x48df10 movzx edi,
+                   byte[eax+ebp+0x30534], mov edi,[ebx+edi*4],
+                   add edi,[edx+ecx], inc eax, mov [ecx],edi,
+                   add ecx,4, cmp eax,0x80/jc -- value fully formed
+                   in edi, j incremented BEFORE the store, lp
+                   advanced after; post-inc-in-index form since R105
+                   seats the inc inside the address computation).
+                   Confirm: edi load/add, inc j, store, add lp
+                   sequence, frame toward 0x214/size toward 407;
+                   refute: inert or unroll returns. Same values. */
+                register unsigned int val =
+                    distPrices[EB43a(enc, 0x30534 + j)];
+                val += *(unsigned int *)((char *)lp + diffCache);
+                ++j;
+                *lp = val;
                 lp++;
             }
         }
@@ -862,19 +876,27 @@ static __declspec(noinline) unsigned int Func0048D950(
                 if ((EU43a(enc, 0x20) = newLen) >= 2) { /* B20R110: m_20 store as assignment-in-condition (orig 762, cmp eax,2 0x48db5d / mov [ebx+0x20],eax 0x48db60 / jc skip -- store scheduled between cmp and branch; separate store-then-test in every prior dose; confirm cmp/store/jc order size toward 762; refute inert). Same store/value/branch. */
                     register const unsigned int dist = EU43a( /* B20R121: const dist local, register kept (orig 762 obj 764, dist=edx with ebp shr copy 0x48db6a/86; register dist R99, const never on dist itself, never reseated). Write-once edx claimant may drop the +2. Confirm toward 762; refute inert 764. Same value/uses. */ /* B20R99: register dist, orig edx + ebp shr copy 0x48db6a/0x48db86, always plain; confirm dist=edx toward 762; refute inert. */
                         enc, 0x30f30 + *distPtr * 4);
-                    if (newLen >= mainLen && dist < price)
-                        return 1;
-                    /* B20R78: orig 0x48db86 mov ebp,dist /
-                       shr ebp,7 / cmp ebp,price slot / jbe
-                       return-1 -- polarity is <=, not >. */
-                    register const unsigned int mainLen1 = mainLen + 1; /* B20R123: const mainLen1, register kept (orig 762 obj 764, mainLen1=ecx lea ecx,[edi+1] 0x48db7f held across cmp eax,ecx 0x48db82, shr/cmp price, second cmp eax,ecx 0x48db91 before ja; register mainLen1 since R111, const dosed on rep R118/R119, distPtr R120, dist R121, bestV R122, never mainLen1, never reseated). Write-once ecx claimant may reseat colouring and drop the push/pop ebx +2. Same value/predicates. Confirm: size toward 762 with single lea ecx,[edi+1]; refute: inert 764 or lea recomputed. */ /* B20R111: named mainLen+1 temp born between the two checks (orig 762 obj 764, lea ecx,[edi+1] 0x48db7f held across cmp eax,ecx 0x48db82, shr/cmp price, and second cmp eax,ecx 0x48db91 before ja; repeated mainLen+1 expression in every prior dose incl pre-increment R106 and assign-in-cond R110). Named claimant may seat ecx once and drop a recomputed lea, trimming toward 762; refute inert 764. Same predicates, mainLen unchanged between checks. */
-                    if (newLen == mainLen1 &&
-                        (dist >> 7) <= price)
-                        return 1;
-                    if (newLen > mainLen1)
-                        return 1;
-                    if (++newLen >= mainLen && /* B20R106: pre-increment newLen in third check (orig 762 obj 764; 0x48db93 inc eax/cmp eax,edi mainLen, newLen dead after block, source +1 may pay lea). Confirm inc eax form size toward 762; refute inert 764. Same predicate. */
-                        mainLen >= 3 && (price >> 7) > dist)
+                    /* B20R132: upstream single OR-chain for the four
+                       return-1 checks, mainLen+1 as repeated expression
+                       (orig 762 obj 764; asm 0x48db65 cmp eax,edi/jc,
+                       cmp edx,esi/jc return; lea ecx,[edi+1] 0x48db7f
+                       born only after first clause, cmp eax,ecx
+                       0x48db82, shr ebp,7/cmp ebp,esi/jbe return,
+                       cmp eax,ecx again 0x48db91/ja return, inc eax
+                       0x48db93 -- one shared return-1 target 0x48dbfd,
+                       ecx CSE'd from repeated mainLen+1, no named
+                       claimant; separate ifs + register-const mainLen1
+                       since R111/R123 inert at 764). Confirm: size
+                       toward 762, single lea ecx,[edi+1] at second
+                       clause with re-cmp before ja; refute: inert 764
+                       or lea hoisted/recomputed. Same predicates,
+                       ++newLen still short-circuit-gated. */
+                    if ((newLen >= mainLen && dist < price) ||
+                        (newLen == mainLen + 1 &&
+                         (dist >> 7) <= price) ||
+                        (newLen > mainLen + 1) ||
+                        (++newLen >= mainLen && mainLen >= 3 &&
+                         (price >> 7) > dist))
                         return 1;
                 }
                 {
@@ -1089,10 +1111,16 @@ int Func0048E0B0(CEnc43a &encRef,
         startPos = pos;
     }
 
-    unsigned int readRes =
-        (*(unsigned int (**)(void *))EP43a(enc, 8))(
-            *(void **)EP43a(enc, 0));
-    if (!readRes)
+    /* B20R132: inline available-bytes test, no readRes local
+       (orig 1452 obj 1451; asm 0x48e17a call [ebp+8], test eax,eax,
+       jz 0x48e5fd finish, jmp loop body -- result tested in eax
+       only, no home slot/claimant; named readRes since pre-R131
+       loop-head form, hoisted R131 still a claimant spanning the
+       whole loop via the tail reassignment). Confirm: 1452 and/or
+       pos=esi reload at loop head 0x48e18e form; refute: inert
+       1451. Same call/check. */
+    if (!(*(unsigned int (**)(void *))EP43a(enc, 8))(
+            *(void **)EP43a(enc, 0)))
         goto finish;
     for (;;) {
         len = EU43a(enc, 0x64) /* R107: ternary len assignment, single post-join store (orig eax both arms, len store after join 0x48e1c1; confirm 1452, refute inert 1451). Same calls. */
@@ -1270,9 +1298,8 @@ int Func0048E0B0(CEnc43a &encRef,
             if (EU43a(enc, 0x84) >= 0x10)
                 Helper43a0048DD90(enc);
         }
-        readRes = (*(unsigned int (**)(void *))EP43a(enc, 8))(
-            *(void **)EP43a(enc, 0));
-        if (!readRes)
+        if (!(*(unsigned int (**)(void *))EP43a(enc, 8))(
+                *(void **)EP43a(enc, 0)))
             break;
         {
             register unsigned int processed = pos - startPos; /* B20R98: register processed, born eax sub/add 0x112c/cmp 0x20000, always plain, obj1451 orig1452; confirm 1452; refute inert. */
@@ -2615,7 +2642,7 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
                 (unsigned char)strlen(name);
             *pCur++ = (char)bNameLen; /* R126: fused length-byte store+inc (orig mov [ebp],al then inc ebp 0x4908b9-c6 after movzx/shr setup, obj 518+table; split store/inc since R85). Confirm toward 518; refute inert. Same byte/order. */ /* R85: split length-byte store and pCur inc (asm mov [ebp],al/movzx eax,al/mov ecx,eax/mov edx,ecx/shr ecx,2/inc ebp/mov edi,ebp/rep movsd, twice; post-inc in the store statement in every prior dose may birth the inc claimant at the store and block the sunk inc-after-shr schedule, +2 excess). Same bytes/pCur. */
             /* R126: pCur inc fused above */
-            register char *const pVal43 = szVal; /* B20R119: const pVal43, register kept (orig 518+table, lea esi,szVal 0x4908c9 before rep movsd; pVal43 register plain, const only bNameLen/bValLen R117/R118, never reseated). Write-once esi claimant may pin lea order. Confirm toward 518+table; refute inert. Same pointer. */ /* R104: early szVal claimant for value strlen, born before name memcpy (orig lea eax,szVal sunk before rep movsb tail); confirm lea before rep movsb, size toward 518+table; refute inert or pVal43 homed. Decl in outer scope so strlen below can use it. */
+ /* B20R119: const pVal43, register kept (orig 518+table, lea esi,szVal 0x4908c9 before rep movsd; pVal43 register plain, const only bNameLen/bValLen R117/R118, never reseated). Write-once esi claimant may pin lea order. Confirm toward 518+table; refute inert. Same pointer. */ /* R104: early szVal claimant for value strlen, born before name memcpy (orig lea eax,szVal sunk before rep movsb tail); confirm lea before rep movsb, size toward 518+table; refute inert or pVal43 homed. Decl in outer scope so strlen below can use it. */
             {
                 register char *const dst43 = pCur; /* B20R121: register const dst43 (orig 518+table, inc ebp/mov edi,ebp/rep movsd name copy; register dst43 R90 then plain R99, const never, in const-pVal43/advance-before-dstVal context untried). Write-once edi claimant may pin copy schedule. Confirm toward 518+table edi seat; refute inert/homed. Same bytes/pCur. */ /* B20R99: plain dst43, register claimant dropped (orig inc ebp/mov edi,ebp/rep movsd name copy; confirm size toward 518+table, refute inert/homed) */ /* B20R90: register dst43 (asm inc ebp/mov edi,ebp/rep movsd/and ecx,3/add ebp,eax/lea eax,szVal/rep movsb in the name copy; obj excess through count-zero order R89 and plain flag test R88). Named dst43 R86 was always plain; orig dst seats in edi, so a register claimant born at pCur mirrors that seat and may free the ebp advance to schedule as orig, trimming excess. Confirm: add ebp,eax before rep movsb with dst=edi, size toward 518+table; refute: inert or dst recompute grows obj. Same bytes/pCur, not mangled. */ /* R86: advance pCur before
                    the name memcpy via named dst (asm inc ebp/
@@ -2633,6 +2660,7 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
                 pCur += bNameLen;
                 memcpy(dst43, name, bNameLen);
             }
+            register char *const pVal43 = szVal; /* R132: pVal43 born after name memcpy (orig lea eax,szVal 0x4908a2 value strlen, lea esi,szVal 0x4908c9 value copy; no szVal claimant live across name rep movsd/movsb 0x490899-a6; bound pre-name-copy in every prior dose) */
             register const unsigned char bValLen = (unsigned char)strlen(pVal43); /* R118: const register uchar bValLen, mirroring bNameLen R117 (orig strlen eax/mov [ebp],al/movzx eax,al 0x4908b9, length held through rep movsd/movsb, add ebp,eax after esi/edi reloads; value side const uint R112, uchar combo only name side R117). Confirm size toward 518+table with al-store/movzx pair kept; refute inert. Same length/bytes. */ /* B20R112: const register bValLen, mirroring bNameLen const R111 (orig mov [ebp],al/movzx eax,al 0x4908b9, length held in eax through rep movsd/movsb, add ebp,eax after esi/edi reloads 0x4908de; bValLen plain register since R97, never const-qualified, length never reseated). Confirm: size toward 518+table with add ebp,eax after reloads and no length reload; refute: inert or bValLen homed. Same length/bytes. */ /* B20R97: register bValLen (orig 518, val length byte stored then memcpy then pCur advanced by the same length, short-lived claimant after dstVal43; bValLen plain through plain dstVal43 R95 and plain head43 R96, register dst43 only on the name side; confirm: bValLen in caller-saved reg across memcpy, no reload for pCur add; refute: inert, size/seats unchanged). Same values and order, not mangled. */
             *pCur = (char)bValLen;
             pCur++;
@@ -4946,7 +4974,7 @@ void CUnk00495140::Wrap(register CPacket43d *packet) /* B20R59: register packet 
                    shrink-wrap ebp save ahead of buf lea
                    and restore push/pop + lea hoist bytes.
                    Same checks/order/values. */
-                { register CScript43d *gm; /* R125: plain block-entry gm, for-wrapper dropped (orig push ebp 0x4951ee veh-valid entry before lea edx,buf, ebp=[esi] 0x495200 after fs test, pop ebp 0x495240, no back-edge; obj 309 vs orig 317 through unbound for-init gm R123; plain block form only sibling 0x494dc0 R124). Artificial loop CFG may block ebp shrink-wrap + lea ecx,&bs hoist. Confirm toward 317 push ebp before lea; refute inert 309. Same values, return inside block. */ /* B20R123: plain unbound gm, volatile dropped (orig push ebp 0x4951ee veh-valid entry before lea edx,buf, ebp=[esi] 0x495200 after fs test, pop ebp 0x495240; obj 309 vs orig 317, unbound gm R122 kept volatile from R99/R111 era and a volatile local may force a stack home blocking the ebp seat; siblings dropped volatile R121/R122 but stayed init-bound const, unbound+plain untried anywhere). Hypothesis: plain register claimant seats gm=ebp shrink-wrapped to block entry. Confirm: toward 317 push/pop ebp + lea ecx,&bs before state jnz; refute: inert 309. Same values, gm binds in fs guard below. */ /* R122: unbound for-init gm (orig push ebp 0x4951ee first insn veh-valid block, ebp=[esi] loaded speculatively 0x495200 only after fs test, pop ebp 0x495240; obj 309 vs orig 317). For-init gm was always init-bound to m_0 (R101/R107), forcing a gm load before the 0x487550 player call that orig lacks; unbound claimant claims the ebp seat at block entry while the value still binds in the fs guard below, mirroring orig load point. Confirm 317 with push/pop ebp; refute inert 309. Same values, gm never read unbound. */ /* B20R101: for-loop gm wrap, return at body end below (orig 317, push ebp 0x4951ee first insn veh-valid block before lea edx,buf, ebp=[esi] 0x495200 after player call between test ecx(m_4)/jz, pop ebp 0x495240, lea ecx,&bs 0x4951a5 before state jnz; obj 309 vs orig 317 through plain bufp R100/volatile gm R99/volatile state R97/early-return R96/flat m_4 R95). Gm was guard-spanning decl + block-entry assign in every form here, never loop-carried; siblings 0x494dc0/0x494fd0 use for-init gm live across the player call via back-edge, and the loop form here makes gm a loop-carried claimant across Method00487550, which may force the ebp shrink-wrap save/pop pair + lea hoist (+8). Return inside loop prevents re-evaluation, kick goto unchanged. Confirm: obj toward 317 push/pop ebp in block; refute: inert 309 or duplicated cleanup. Same checks/values, not mangled. */ /* R85: gm assigned at veh-valid block entry before player call, comma reload in condition below kept (orig push ebp first insn of veh-valid block before lea buf, ebp=[esi] reloaded after player call between test ecx(m_4)/jz, pop ebp; obj 309 vs orig 317). R84 comma-assign defines gm only after the call, so no gm value is live across it to force ebp save at block entry; pre-call assignment makes gm live across the call (forcing shrink-wrapped push/pop ebp) while the condition reload reproduces orig post-call ebp=[esi] load. Same checks/values. */
+                { /* R132: gm decl moved to fs guard below as const condition-decl, block-entry decl dropped; was plain block-entry gm R125 (orig push ebp 0x4951ee veh-valid entry before lea edx,buf, ebp=[esi] 0x495200 after fs test, pop ebp 0x495240, no back-edge; obj 309 vs orig 317 through unbound for-init gm R123; plain block form only sibling 0x494dc0 R124). Artificial loop CFG may block ebp shrink-wrap + lea ecx,&bs hoist. Confirm toward 317 push ebp before lea; refute inert 309. Same values, return inside block. */ /* B20R123: plain unbound gm, volatile dropped (orig push ebp 0x4951ee veh-valid entry before lea edx,buf, ebp=[esi] 0x495200 after fs test, pop ebp 0x495240; obj 309 vs orig 317, unbound gm R122 kept volatile from R99/R111 era and a volatile local may force a stack home blocking the ebp seat; siblings dropped volatile R121/R122 but stayed init-bound const, unbound+plain untried anywhere). Hypothesis: plain register claimant seats gm=ebp shrink-wrapped to block entry. Confirm: toward 317 push/pop ebp + lea ecx,&bs before state jnz; refute: inert 309. Same values, gm binds in fs guard below. */ /* R122: unbound for-init gm (orig push ebp 0x4951ee first insn veh-valid block, ebp=[esi] loaded speculatively 0x495200 only after fs test, pop ebp 0x495240; obj 309 vs orig 317). For-init gm was always init-bound to m_0 (R101/R107), forcing a gm load before the 0x487550 player call that orig lacks; unbound claimant claims the ebp seat at block entry while the value still binds in the fs guard below, mirroring orig load point. Confirm 317 with push/pop ebp; refute inert 309. Same values, gm never read unbound. */ /* B20R101: for-loop gm wrap, return at body end below (orig 317, push ebp 0x4951ee first insn veh-valid block before lea edx,buf, ebp=[esi] 0x495200 after player call between test ecx(m_4)/jz, pop ebp 0x495240, lea ecx,&bs 0x4951a5 before state jnz; obj 309 vs orig 317 through plain bufp R100/volatile gm R99/volatile state R97/early-return R96/flat m_4 R95). Gm was guard-spanning decl + block-entry assign in every form here, never loop-carried; siblings 0x494dc0/0x494fd0 use for-init gm live across the player call via back-edge, and the loop form here makes gm a loop-carried claimant across Method00487550, which may force the ebp shrink-wrap save/pop pair + lea hoist (+8). Return inside loop prevents re-evaluation, kick goto unchanged. Confirm: obj toward 317 push/pop ebp in block; refute: inert 309 or duplicated cleanup. Same checks/values, not mangled. */ /* R85: gm assigned at veh-valid block entry before player call, comma reload in condition below kept (orig push ebp first insn of veh-valid block before lea buf, ebp=[esi] reloaded after player call between test ecx(m_4)/jz, pop ebp; obj 309 vs orig 317). R84 comma-assign defines gm only after the call, so no gm value is live across it to force ebp save at block entry; pre-call assignment makes gm live across the call (forcing shrink-wrapped push/pop ebp) while the condition reload reproduces orig post-call ebp=[esi] load. Same checks/values. */
                 register char *const bufp = &buf[0]; /* B20R114: register-const bufp, address-of-element init (orig push ebp 0x4951ee first veh-valid before lea edx,buf, pop 0x495240; obj 309 vs 317; plain R100/array-ref R108 here, register-const only siblings R112/R113). Confirm toward 317 push ebp before lea; refute inert 309. Same buf. */ /* R108: array-reference bufp (orig push ebp 0x4951ee first in veh-valid block before lea edx,buf/push edx; obj 309 vs orig 317, plain char* bufp since R100, ref-alias only siblings 0x494dc0 R94/0x494fd0 R106; ref binding emits no lea/claimant at decl so buf lea born at call setup after gm save; confirm toward 317 push ebp before lea, refute inert 309.) */ /* B20R100: named plain bufp for player call (orig push ebp 0x4951ee first insn veh-valid block before lea edx,buf 0x4951ef/push edx/mov ecx,ebx, ebp=[esi] 0x495200 after call, pop ebp 0x495240, lea ecx,&bs 0x4951a5 before state jnz; obj 309 vs orig 317 through volatile gm R99; buf arg was always bare array-decay here, named bufp claimant only tried siblings 0x494dc0 R91/0x494fd0 R99; pointer born after gm=m_0 makes lea a sequenced local init following gm birth, may pin shrink-wrapped ebp save to block entry and restore push/pop + lea hoist +8; confirm obj toward 317 push ebp before lea buf, refute inert 309 or bufp callee-saved). Same buf/value/checks, not mangled. */
                 register CPlayer43d *const player91 = player; /* R115: register-const receiver alias born after for-init gm/bufp (orig push ebp 0x4951ee first insn veh-valid block before lea edx,buf/push edx/mov ecx,ebx, pop ebp 0x495240, lea ecx,&bs 0x4951a5 before state jnz; obj 309 vs orig 317; receiver always bare player here, alias only sibling 0x494dc0 R113). Write-once claimant between bufp birth and call may pin ebp save to block entry. Confirm toward 317 push ebp before lea edx,buf; refute inert 309. Same player, local not mangled. */
                 player91->Method00487550(bufp);
@@ -4957,7 +4985,7 @@ void CUnk00495140::Wrap(register CPacket43d *packet) /* B20R59: register packet 
                 // the missing bytes)
                 {
                     register CScript43d *const fs43 = m_4; /* R121: const fs43 init-decl, sibling 0x494dc0 R118 form (orig mov ecx,[esi+4]/test ecx, mov ebp,[esi] speculative 0x495202, push ebp 0x4951ee/pop 0x495240; obj 309 vs orig 317; assign-in-guard R119, const never here). Confirm toward 317; refute inert 309. Same pointer/checks. */
-                    if (fs43) if ((gm = m_0)) /* R129: nested fs/gm guard, && dropped (orig mov ecx,[esi+4]/test ecx/mov ebp,[esi]/jz/test ebp/jz 0x4951fb-206 speculative gm load, push ebp 0x4951ee/pop ebp 0x495240; obj 309 vs orig 317, flat && since B20R95, nested only sibling 0x494dc0 R126). Separate nested ifs mirror orig two test/jz pairs, may restore gm=ebp shrink-wrap + lea ecx,&bs hoist. Confirm toward 317 push/pop ebp; refute inert 309. Same checks/order/values. */ /* B20R119: named fs43 claimant assigned in guard, receiver below (orig 309 vs orig 317, push ebp 0x4951ee/pop 0x495240, mov ecx,[esi+4]/test ecx, mov ebp,[esi] speculative; m_4 field form in every prior dose here, named fs only sibling 0x494dc0 R118). Fs claimant born at test may reseat gm=ebp shrink-wrap. Confirm toward orig push/pop ebp; refute inert. Same pointer/checks. */ { /* B20R95: flat m_4 && (gm=m_0) (orig push ebp 0x4951ee veh-valid entry, mov ecx,[esi+4]/test ecx, mov ebp,[esi] speculated between test/jz 0x495202, test ebp/jz, pop ebp 0x495240, lea ecx,&bs before state jnz; obj 309 vs orig 317 through register pool R94). Comma-sequenced gm=m_0 before m_4 test since R84, flat short-circuit form (siblings 0x494dc0 R87/0x494fd0 R88) never tried here; mirroring orig test/speculative-load/jz order may restore ebp shrink-wrap + lea hoist (+8). Confirm obj toward 317; refute inert 309. Same checks/values, gm reload kept. */ /* R84: gm assignment sequenced in condition before m_4 test (orig push ebp at veh-valid entry, mov ecx,[esi+4]/test ecx/mov ebp,[esi]/jz/test ebp/jz, pop ebp; obj 309 vs orig 317). Nested if(m_4){gm=m_0;if(gm)} in every prior context (guard-spanning register gm R81, veh43 R83) defines gm only after the player call, no live value forcing ebp save at block entry. Comma-sequenced assignment makes gm's first use precede the m_4 test (cf. smallfuncs35 0x495280 R79), so shrink-wrapped push ebp pins to veh-valid entry and ebp=[esi] load speculates between test/jz as orig. Same checks/values; one brace level removed below. */
+                    if (fs43) if (CScript43d *const gm = m_0) /* R132: const gm condition-decl born after fs test (orig mov ecx,[esi+4]/test ecx/mov ebp,[esi]/jz/test ebp/jz 0x4951fb-206 speculative gm load, push ebp 0x4951ee/pop ebp 0x495240, obj 309 vs orig 317; const gm never here, unbound assign-in-cond since R125, sibling const gm was for-init bound pre-call R122 different birth point). Write-once gm born at orig load point, live across fs call to receiver, may seat ebp shrink-wrap. Confirm toward 317 push/pop ebp; refute inert 309. Same checks/values. */ /* R129: nested fs/gm guard, && dropped (orig mov ecx,[esi+4]/test ecx/mov ebp,[esi]/jz/test ebp/jz 0x4951fb-206 speculative gm load, push ebp 0x4951ee/pop ebp 0x495240; obj 309 vs orig 317, flat && since B20R95, nested only sibling 0x494dc0 R126). Separate nested ifs mirror orig two test/jz pairs, may restore gm=ebp shrink-wrap + lea ecx,&bs hoist. Confirm toward 317 push/pop ebp; refute inert 309. Same checks/order/values. */ /* B20R119: named fs43 claimant assigned in guard, receiver below (orig 309 vs orig 317, push ebp 0x4951ee/pop 0x495240, mov ecx,[esi+4]/test ecx, mov ebp,[esi] speculative; m_4 field form in every prior dose here, named fs only sibling 0x494dc0 R118). Fs claimant born at test may reseat gm=ebp shrink-wrap. Confirm toward orig push/pop ebp; refute inert. Same pointer/checks. */ { /* B20R95: flat m_4 && (gm=m_0) (orig push ebp 0x4951ee veh-valid entry, mov ecx,[esi+4]/test ecx, mov ebp,[esi] speculated between test/jz 0x495202, test ebp/jz, pop ebp 0x495240, lea ecx,&bs before state jnz; obj 309 vs orig 317 through register pool R94). Comma-sequenced gm=m_0 before m_4 test since R84, flat short-circuit form (siblings 0x494dc0 R87/0x494fd0 R88) never tried here; mirroring orig test/speculative-load/jz order may restore ebp shrink-wrap + lea hoist (+8). Confirm obj toward 317; refute inert 309. Same checks/values, gm reload kept. */ /* R84: gm assignment sequenced in condition before m_4 test (orig push ebp at veh-valid entry, mov ecx,[esi+4]/test ecx/mov ebp,[esi]/jz/test ebp/jz, pop ebp; obj 309 vs orig 317). Nested if(m_4){gm=m_0;if(gm)} in every prior context (guard-spanning register gm R81, veh43 R83) defines gm only after the player call, no live value forcing ebp save at block entry. Comma-sequenced assignment makes gm's first use precede the m_4 test (cf. smallfuncs35 0x495280 R79), so shrink-wrapped push ebp pins to veh-valid entry and ebp=[esi] load speculates between test/jz as orig. Same checks/values; one brace level removed below. */
                             /* B20R78: script checks reload
                                packet->m_0, pid43 feeds Get only
                                (asm movzx eax,word [edi]/push eax
@@ -5009,20 +5037,19 @@ kick43d:
 struct CDest00495490 {
     int m_0;
     int m_4;
-    int m_8;
-    char _pad[0x10 - 0xc];
+    char _pad0[0xc - 0x8];
+    int m_c; /* R132: orig dest+0xc store 0x495598, was m_8 */
     int m_10;
     int m_14;
-    int m_18;
-    char _pad2[0x30 - 0x1c];
+    char _pad2[0x2c - 0x18];
+    int m_2c; /* R132: orig dest+0x2c store 0x495582, was m_18 */
     int m_30;
     int m_34;
-    int m_38;
     // Batch 19 R1: dest back to 0x40 with a volatile
     // pad slot before bs below (orig dest esp+0x60,
     // bs esp+0xa0, frame 0x1a4; dest 0x44 shifted
     // bs by 4, obj +1).
-    char _pad3[0x40 - 0x3c];
+    char _pad3[0x40 - 0x38]; /* R132: m_38 dropped, size stays 0x40 */
 };
 
 #pragma pack(push, 1)
@@ -5126,7 +5153,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R95: plain packet in all-plain
         // B19R9: plain player, no volatile pad
         // (orig player=ebx packet=ebp frame 1a4;
         // register player + pad obj +1 frame -8).
-        struct { int _x; } pad43; /* B20R96: struct pad43, volatile dropped (orig frame 0x1a4 sub esp,0x1a4 at 0x4954a5, bs at esp+0xa0, packet=ebp 0x4954bf, this=edi, player=ebx, vehicle=esi, no volatile home traffic anywhere; obj ~571 vs orig 566 through plain packet R95). Volatile pad43 dates to B19R10, predating flat chain R57, manual Get R84, vehicle split R85 and the whole plain-drop sequence R89-R95; it is now the last volatile claimant in the function, while orig pays no volatile access. A struct-typed pad keeps the same 4-byte frame slot (cf. aS/flag struct-slot forms in this function) without the volatile claimant, which may trim the +5 scheduling excess. Frame must stay 0x1a4 (refute if frame shrinks); EH unchanged (pad has no ctor/dtor, bs EH state untouched). Confirm: obj toward 566 frame 0x1a4; refute: inert ~571 or frame -4/-8. Same values/checks. */ // B19R10: pad slot before bs (orig frame 0x1a4 bs esp+0xa0; no pad frame -8)
+        struct { volatile int _x; } pad43; /* R132: volatile restored, pad43 now receives orig dest-4 store below */ /* B20R96: struct pad43, volatile dropped (orig frame 0x1a4 sub esp,0x1a4 at 0x4954a5, bs at esp+0xa0, packet=ebp 0x4954bf, this=edi, player=ebx, vehicle=esi, no volatile home traffic anywhere; obj ~571 vs orig 566 through plain packet R95). Volatile pad43 dates to B19R10, predating flat chain R57, manual Get R84, vehicle split R85 and the whole plain-drop sequence R89-R95; it is now the last volatile claimant in the function, while orig pays no volatile access. A struct-typed pad keeps the same 4-byte frame slot (cf. aS/flag struct-slot forms in this function) without the volatile claimant, which may trim the +5 scheduling excess. Frame must stay 0x1a4 (refute if frame shrinks); EH unchanged (pad has no ctor/dtor, bs EH state untouched). Confirm: obj toward 566 frame 0x1a4; refute: inert ~571 or frame -4/-8. Same values/checks. */ // B19R10: pad slot before bs (orig frame 0x1a4 bs esp+0xa0; no pad frame -8)
         register CPlayer43d *const player = /* B20R120: register player, const kept (orig 566 obj ~571, player=ebx xor ebx,ebx / mov ebx,[eax+ecx*4+0x25d84] 0x4954d7-de kept across bs/script calls, this=edi/packet=ebp/vehicle=esi; const player plain since ternary form, register never on player here). Explicit ebx claimant may trim excess. Confirm toward 566 player=ebx; refute inert ~571. Same pointer/checks. */ idu.w < 1000 ?
             *(pool->m_25d84 + idu.w) : 0; /* R118: const ternary player init (orig cmp cx,0x3e8/jc load-arm mov ebx,[eax+ecx*4+0x25d84], xor ebx fallthrough, player=ebx no home; obj ~571 vs orig 566 through early-return guard R114/register gm R115/element-address Read R116/combined guard R117). Manual both-arms assign since R84 through inverted bound R107 and pointer-add R112; ternary+const write-once claimant born at the bound test mirrors orig jc layout and may seat ebx without home/reload excess. Confirm toward 566 jc load/xor fallthrough; refute inert ~571. Same value/check, local const not mangled. */ /* R84: manual Get inline, both arms assign player (asm xor ecx/mov cx,[ebp]/cmp cx,0x3e8/mov [esp+0x10],ecx id slot/jc load-arm, xor ebx,ebx/jmp join fallthrough, load-arm movzx ecx,cx/mov ebx,[eax+ecx*4+0x25d84], player=ebx no home; obj ~571 vs orig 566). Get() inline boundary was always the call form here (manual both-arm form only tried in sibling 0x4956d0 R59); spelling the bound test/array load/null arm directly mirrors orig jc-to-load layout and may trim the +5 inline-boundary scheduling excess. Same pool/index/null semantics; confirm obj drops toward 566, refute inert ~571. */ /* R107: inverted Get bound, zero arm first (orig cmp cx,0x3e8/jc load, xor fallthrough; confirm toward 566, refute inert ~571). Same value. */ /* B20R112: pointer-add Get (orig xor ecx/mov cx,[ebp]/cmp cx,0x3e8 0x4954c6, id slot store 0x4954d1, jc load arm movzx ecx,cx/mov ebx,[eax+ecx*4+0x25d84] 0x4954db, pool=eax, player=ebx, packet=ebp, vehicle=esi; obj ~571 vs orig 566 through register vehicle R111/struct buf R110/ushort cast R109, Get always array-index form here, siblings pointer-add R102/R109; explicit index expression may reseat pool/player colouring and trim home/reload excess; confirm toward 566 player=ebx packet=ebp, refute inert ~571 or seat swap). Same id/value/checks, not mangled. */ /* B20R78: plain player in flat-chain/vehPool/field-fs-gm/plain-flag context (asm this=edi, packet=ebp, player=ebx xor ebx,ebx/mov ebx,[eax+ecx*4+0x25d84] no home slot, vehicle=esi; obj ~571 vs orig 566, +5). Register player dates to R38 and has ridden through vehPool local (R54), flat check chain (R57), field-form fs/gm (R75), id-arg fix (R76) and plain flag (R77) with obj stuck at 571-572; plain player was last judged pre-R38 in a different claimant context. Orig player needs no explicit claimant to win ebx; dropping the register hint removes callee-save pressure against this/packet/vehicle and may trim the +5 spill/scheduling excess. Not mangled, same value; confirm: obj drops toward 566 with player still ebx, refute: inert 571 or player homes/seats elsewhere and obj grows. */
         CBit43d bs(packet->m_10, packet->m_8, 0);
@@ -5218,13 +5245,13 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R95: plain packet in all-plain
             dest.m_30 = *(int *)(buf + 0x1b);
             dest.m_34 = *(int *)(buf + 0x1f);
             dest.m_10 = *(int *)(buf + 0xf);
-            dest.m_38 = *(int *)(buf + 0x23);
+            pad43._x = *(int *)(buf - 1); /* R132: orig dest-4 store 0x4955b3 load dword[buf-1] 0x49559c, was dest.m_38=buf+0x23 (no orig counterpart); confirm store at dest-4 obj toward 566, refute inert ~571 */
             dest.m_14 = *(int *)(buf + 0x13);
             dest.m_0 = *(int *)(buf + 0x3);
             /* R126: b2 decl moved to test below */ /* B20R97: const b2 (orig 566, mov al,[esp+0x1e]/test al,al at 0x4955b7 amid dest stores, b2 dead after test; register b2 R82 and plain b2 R91 both tried, const qualifier untried through plain packet R95 and struct pad43 R96; confirm: b2 in al amid stores, obj toward 566; refute: inert, size/seats unchanged). Same values and order, not mangled. */ /* B20R91: plain b2 at 0x00495490 (asm mov al,[esp+0x1e]/test al,al amid dest stores, jnz flag=1 arm, b2 dead after the test, no callee-save seat; this=edi, packet=ebp, player=ebx, vehicle=esi; obj ~571 vs orig 566). Register b2 dates to R82, predating aS-direct R83, manual Get R84, vehicle split R85, register vehicle R87, comma a-zero R88, plain vehPool R89 and plain vehTest R90; the short-lived al test value needs no explicit claimant, and dropping its hint removes callee-save pressure against vehicle/player/packet, may trim the +5 excess. Confirm: obj toward 566 with b2 in al; refute: inert ~571. Same value/checks, not mangled. */ /* B20R41: buf[2] loaded amid dest stores (asm dest stores interleaved, mov al,[esp+0x1e]/test al after m_0 store and before m_18/m_4/m_8 stores, jnz to flag=1 arm; obj 571 vs orig 566). Prior axes kept buf[2] test after all nine stores; binding b2 between m_0 and m_18 mirrors orig load/test placement and may trim scheduling excess. Value identical. */ /* R82: register b2 (asm mov al,[esp+0x1e]/test al amid dest stores, jnz flag=1 arm after stores; this=edi, packet=ebp, player=ebx, vehicle=esi; obj ~571 vs orig 566). b2 was plain since its R41 amid-stores birth, through flat chain R57, field fs/gm R75, id-arg R76, plain flag R77, plain player R78, register vehicle R79, register vehPool R80 and aS slot form R81. An explicit b2 claimant may reseat dest-store scheduling / drop a home-reload pair toward orig. Not mangled, same value; confirm = obj drops toward 566, refute = inert ~571. */
-            dest.m_18 = *(int *)(buf + 0x17);
+            dest.m_2c = *(int *)(buf + 0x17); /* R132: orig dest+0x2c 0x495582 */
             dest.m_4 = *(int *)(buf + 0x7);
-            dest.m_8 = *(int *)(buf + 0xb);
+            dest.m_c = *(int *)(buf + 0xb); /* R132: orig dest+0xc 0x495598 */
             // B19R5: buf[2]!=0 arm first, arms swapped
             // (orig layout unknown; ==0-first form
             // obj +1, inverted test may shorten a
@@ -6334,7 +6361,9 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
     if (!g_004FC438)
         goto early117;
     pool = g_004FC438->m_8;
-    if (!pool || (unsigned short)id >= 1000) { /* B20R78: single combined guard (asm test eax,eax/je end, test [eax+8]/je end, cmp cx,0x3e8/jae end -- all three jump to the SAME add esp,0x118/ret epilogue before any push; obj +10 with two separate return statements). Separate if-returns let VC7.1 duplicate the 9-byte frame epilogue (add esp,0x118 + ret 0xc) instead of sharing it; one || guard short-circuits to a single return/epilogue, saving ~9-10 bytes toward orig 436. Player-null return stays separate (orig pops esi/ebx first). Confirm=~436-437 shared epilogue, refute=still +10 inert (epilogues already merged, excess elsewhere). */
+    if (!pool)
+        goto early117;
+    if ((unsigned short)id >= 1000) { /* B20R78: single combined guard (asm test eax,eax/je end, test [eax+8]/je end, cmp cx,0x3e8/jae end -- all three jump to the SAME add esp,0x118/ret epilogue before any push; obj +10 with two separate return statements). Separate if-returns let VC7.1 duplicate the 9-byte frame epilogue (add esp,0x118 + ret 0xc) instead of sharing it; one || guard short-circuits to a single return/epilogue, saving ~9-10 bytes toward orig 436. Player-null return stays separate (orig pops esi/ebx first). Confirm=~436-437 shared epilogue, refute=still +10 inert (epilogues already merged, excess elsewhere). */
         goto early117;
     }
     // B19R12: manual bounds + pid-first load (orig

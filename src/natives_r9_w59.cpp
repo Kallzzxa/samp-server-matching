@@ -151,6 +151,7 @@ extern CNetW59 *g_004FC438;
 // object Get (oid<2000 re-check, id<1000 re-check, index
 // (id+1001)*2000+oid); only a moving object clears bit 0
 // of m_96, writes the objectid and sends the RPC.
+#pragma optimize("s", on) /* R132 s added */
 #pragma optimize("w", on) /* B20R124: w (assume no aliasing across function calls) added, a+x retained (w never scoped on EDF0; x R122 and a R123 inert, obj sinks ecx=[g] past SEH pushes, orig mov edx,[esp+8]/mov ecx,ds:g before 6aff at 0x47edf6/fa, size 292). w reprices call-crossing claimant ranges (params/playerid/objectid across Write/Send, direct-g Send reload 0x47eebb) in the colouring pass seating the entry pair, aiming edx=params/ecx=[g] in the prologue gap. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: ecx load still sunk or size moves. Existing restore resets w+a+x; source/semantics/symbol unchanged. */
 #pragma optimize("a", on) /* B20R123: assume-no-aliasing a added, x retained (a never scoped on EDF0; x R122 inert, obj sinks ecx=[g] past SEH pushes, orig mov edx,[esp+8]/mov ecx,ds:g before 6aff at 0x47edf6/fa, size 292). a frees the [ecx+8] pool and [ecx+0x14] objPool loads from assumed aliasing with params, reseeding entry colouring toward edx=params/ecx=[g] in the prologue gap. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: ecx load still sunk or size moves. Existing restore resets a+x; source/semantics/symbol unchanged. */
 #pragma optimize("x", on) /* B20R122: Pentium-Pro scheduling scoped to EDF0 only, no optimize pragma ever in this TU; orig edx=params/ecx=[g] before SEH pushes, obj sinks ecx past pushes thru R121. Confirm 8b542408 8b0d38c44f00 before 6aff size 292; refute inert/size moves. Restore after function below. */
@@ -832,7 +833,7 @@ int Func0047F7E0(register void *, register int *params) /* B20R127: unnamed amx 
        swap seats or sink g load; register+const pins
        second claimant in orig order edx net, ecx
        objPool. Same guard/checks. */
-    register CObjPoolW59 *objPool(g_004FC438->m_14); /* B20R121: objPool direct-init birth, copy-init dropped (claimant-birth axis, twin pool R113/objectSlot R116/playerSlot R120 in this unit; objPool copy-init in every F7E0 form through const-drop R112, net-drop R119, playerSlot direct-init R120 -- last copy-init named claimant here). Orig mov edx,[g] net before SEH pushes, mov ecx,[edx+0x14] objPool transient ecx, size 481. Confirm 8b1538c44f00 before 6aff, 8b4a14 objPool load, size 481; refute inert, net/objPool seat swap, or size moves. */ /* B20R112: const dropped from register objPool (const-drop axis, twin EDF0 obj R111 and FAC0 player R111; register-const objPool since R86, retained through explicit checks, Send receiver and id forms, goto R105, slot births R106 and R107 and retest drops R110 and R111 -- plain register objPool only in the R35-era skeleton). Orig mov edx,[g] net before the SEH pushes, mov ecx,[edx+0x14] objPool after SEH registration, slot test off ecx, later mov ecx,[edx+8] pool, size 481: objPool is the transient ecx claimant, dead after the guard, while net stays edx. Removing its write-once const qualifier reseeds the net and objPool seat order toward edx net, ecx objPool. Same pool, guard and checks. Confirm: 8b1538c44f00 before 6aff, 8b4a14 objPool load, size 481; refute: inert, net and objPool seats still swapped, or size moves. */
+    CObjPoolW59 &objPool(*g_004FC438->m_14); /* R132 */ /* B20R121: objPool direct-init birth, copy-init dropped (claimant-birth axis, twin pool R113/objectSlot R116/playerSlot R120 in this unit; objPool copy-init in every F7E0 form through const-drop R112, net-drop R119, playerSlot direct-init R120 -- last copy-init named claimant here). Orig mov edx,[g] net before SEH pushes, mov ecx,[edx+0x14] objPool transient ecx, size 481. Confirm 8b1538c44f00 before 6aff, 8b4a14 objPool load, size 481; refute inert, net/objPool seat swap, or size moves. */ /* B20R112: const dropped from register objPool (const-drop axis, twin EDF0 obj R111 and FAC0 player R111; register-const objPool since R86, retained through explicit checks, Send receiver and id forms, goto R105, slot births R106 and R107 and retest drops R110 and R111 -- plain register objPool only in the R35-era skeleton). Orig mov edx,[g] net before the SEH pushes, mov ecx,[edx+0x14] objPool after SEH registration, slot test off ecx, later mov ecx,[edx+8] pool, size 481: objPool is the transient ecx claimant, dead after the guard, while net stays edx. Removing its write-once const qualifier reseeds the net and objPool seat order toward edx net, ecx objPool. Same pool, guard and checks. Confirm: 8b1538c44f00 before 6aff, 8b4a14 objPool load, size 481; refute: inert, net and objPool seats still swapped, or size moves. */
     // B20R12: named ushort id locals (prior axes were
     // float-slot declaration order and int bit-cast
     // hoists; obj still +2).  Repeated inline casts of
@@ -913,7 +914,7 @@ int Func0047F7E0(register void *, register int *params) /* B20R127: unnamed amx 
        proven above). Confirm: 8b1538c44f00 before
        6aff, single 66 3d d0 07, size 481; refute:
        net/objPool seat swap persists/size moves. */
-    register CObjW59 *objectSlot(objPool->m_f46280[*(unsigned short *)&params[1]]); if (!objectSlot) { goto fail105; } /* B20R116: objectSlot direct-init birth (assignment-in-condition since R107; orig dying eax claimant, size 481) */ /* B20R107: objectSlot assignment-in-condition birth (twin playerSlot R106; statement decl+test/const since R99). Orig movzx eax,ax/mov eax,[ecx+eax*4+0xf46280]/test/je fail, edx=[g] before SEH, size 481. Confirm 8b1538c44f00 before 6aff size 481; refute inert/swap/size moves. */ /* B20R99: typed objectSlot, void* conversion dropped (orig eax slot test/je, net edx before SEH pushes, ecx objPool, esi params; named slot R98 void*, typed playerSlot twin never dosed). Same slot/check/order, size 481; refute inert or net/objPool seat swap. */ /* B20R98: named const register objectSlot (twin R97 playerSlot, object slot never named; orig mov eax,[ecx+eax*4+0xf46280]/test eax/je, net edx/objPool ecx/params esi). Inline memory test may fold compare rotating seats; named write-once register temp eax claimant reseeds entry mov edx,[g] before SEH. Same check/order/frame/EH. Confirm load before 6aff eax test 481; refute memory compare/swap. */
+    register CObjW59 *objectSlot(objPool.m_f46280[*(unsigned short *)&params[1]]); if (!objectSlot) { goto fail105; } /* R132 */ /* B20R116: objectSlot direct-init birth (assignment-in-condition since R107; orig dying eax claimant, size 481) */ /* B20R107: objectSlot assignment-in-condition birth (twin playerSlot R106; statement decl+test/const since R99). Orig movzx eax,ax/mov eax,[ecx+eax*4+0xf46280]/test/je fail, edx=[g] before SEH, size 481. Confirm 8b1538c44f00 before 6aff size 481; refute inert/swap/size moves. */ /* B20R99: typed objectSlot, void* conversion dropped (orig eax slot test/je, net edx before SEH pushes, ecx objPool, esi params; named slot R98 void*, typed playerSlot twin never dosed). Same slot/check/order, size 481; refute inert or net/objPool seat swap. */ /* B20R98: named const register objectSlot (twin R97 playerSlot, object slot never named; orig mov eax,[ecx+eax*4+0xf46280]/test eax/je, net edx/objPool ecx/params esi). Inline memory test may fold compare rotating seats; named write-once register temp eax claimant reseeds entry mov edx,[g] before SEH. Same check/order/frame/EH. Confirm load before 6aff eax test 481; refute memory compare/swap. */
     /* B20R110: redundant objectSlot retest dropped, assignment-condition test sole (orig single mov eax,[ecx+eax*4+0xf46280]/test eax/je fail, edx=[g] before SEH pushes; confirm 8b1538c44f00 before 6aff, single eax test, size 481; refute unchanged/inert or seat swap) */
     /* B20R85: pool loaded through the const register
        net local, not a fresh g_004FC438 chain (chain-
@@ -2240,7 +2241,7 @@ int Func0047FAC0(register void *, register int * const params) /* B20R123: regis
        before 6aff, size 333; refute inert, je before
        loads, or duplicated fail epilogue. Same
        checks/values/order. */
-    if (pool) {
+    if (!pool) { goto fail; } /* R132 */
     /* B20R86: switch dispatch for style set. Asm six
        cmp bl,je valid order 4,5,6,7,15,16, fallthrough
        shared fail epilogue before valid block, bl
@@ -2260,8 +2261,7 @@ int Func0047FAC0(register void *, register int * const params) /* B20R123: regis
     default:
         break;
     }
-    }
-fail:
+fail: /* R132 */
     return 0;
 valid:
     /* B20R32: orig-asm reconstruction. Asm: pool-null je

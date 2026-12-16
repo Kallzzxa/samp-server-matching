@@ -373,7 +373,7 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
                 /* R78: upstream SzFree/SzAlloc form --
                    aa70 void, aab0 two-arg (orig ecx=total,
                    edx=alloc, eax ignored), no alloc2 home. */
-                CAlloc424 *volatile alloc2 = alloc; /* B20R106: const-pointer alloc2 (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; enum size/pool/history/total/cyclic/hashSizeSum R96-R105 and const numHashBytes/hashBytes/flag kept, alloc2 plain R92/register R86, const never on alloc2 -- the claimant R103-R105 refute paths named). Orig alloc2 is ebx=[alloc slot] 0x48abfd, eax=ebx aa70 arg, edx=ebx aab0 arg, push ebx fail tail 0x48ac35, never reseated, coalescing into the alloc/m_44/history ebx seat of only four callee-saved regs. Plain mutable alloc2 is an equal claimant that may claim the fifth seat; write-once const-pointer may coalesce into ebx. Confirm: 374 push edi first, single ebx alloc copy across both calls/fail tail; refute: inert 376/push ebp, extra seat is not alloc2) */ /* B20R92: plain alloc2, register hint dropped (last register hint in the function after R90 plain total and R91 plain historySize; register alloc2 R86 predates the R87 split aab0-fail exit where alloc2 now also feeds the aa90 fail tail, R88 asm-order pool accumulation and R89 in-place hashSizeSum; plain alloc2 last judged R80 pre-split-exit). Orig alloc2 is ebx=[alloc slot] at 0x48abfd, eax=ebx for aa70, edx=ebx for aab0, push ebx at the 0x48ac35 fail tail -- the same ebx seat alloc/m_44/history used, one of only four callee-saved regs (edi dictSize/total, ebp a4/hashBytes, esi p, ebx alloc/history/alloc2), obj 376 vs orig 374 push ebp first vs orig push edi=dictSize. The hint may claim alloc2 a distinct callee-saved seat in allocator order instead of coalescing into ebx, behind the extra push/pop +2. Confirm: 374 push edi first, ebx alloc copy held across both calls and the fail tail; refute: still 376/push ebp (extra seat elsewhere, register hints now exhausted) or alloc2 slots/reloads per call. */
+                CAlloc424 *alloc2 = alloc; /* B20R106: const-pointer alloc2 (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; enum size/pool/history/total/cyclic/hashSizeSum R96-R105 and const numHashBytes/hashBytes/flag kept, alloc2 plain R92/register R86, const never on alloc2 -- the claimant R103-R105 refute paths named). Orig alloc2 is ebx=[alloc slot] 0x48abfd, eax=ebx aa70 arg, edx=ebx aab0 arg, push ebx fail tail 0x48ac35, never reseated, coalescing into the alloc/m_44/history ebx seat of only four callee-saved regs. Plain mutable alloc2 is an equal claimant that may claim the fifth seat; write-once const-pointer may coalesce into ebx. Confirm: 374 push edi first, single ebx alloc copy across both calls/fail tail; refute: inert 376/push ebp, extra seat is not alloc2) */ /* B20R92: plain alloc2, register hint dropped (last register hint in the function after R90 plain total and R91 plain historySize; register alloc2 R86 predates the R87 split aab0-fail exit where alloc2 now also feeds the aa90 fail tail, R88 asm-order pool accumulation and R89 in-place hashSizeSum; plain alloc2 last judged R80 pre-split-exit). Orig alloc2 is ebx=[alloc slot] at 0x48abfd, eax=ebx for aa70, edx=ebx for aab0, push ebx at the 0x48ac35 fail tail -- the same ebx seat alloc/m_44/history used, one of only four callee-saved regs (edi dictSize/total, ebp a4/hashBytes, esi p, ebx alloc/history/alloc2), obj 376 vs orig 374 push ebp first vs orig push edi=dictSize. The hint may claim alloc2 a distinct callee-saved seat in allocator order instead of coalescing into ebx, behind the extra push/pop +2. Confirm: 374 push edi first, ebx alloc copy held across both calls and the fail tail; refute: still 376/push ebp (extra seat elsewhere, register hints now exhausted) or alloc2 slots/reloads per call. */
                 Helper0048AA70_424(alloc2, p);
                 EU424(p, 0x460) = total;
                 /* B20R102: alloc result assigned/tested in the condition (orig call 0x48aab0, test eax,eax 0x48ac17, mov [esi+0x24],eax 0x48ac19, jz fail 0x48ac1c -- test on the eax return value sequenced before the field store; store-then-field-test form before, buf local R74 dropped, assignment-in-condition never tried here. Obj 376 vs orig 374 extra push/pop push-ebp-first; tying test+store to the call result in one expression removes the field reload claimant and may reseat alloc2/total. Confirm test eax before m_24 store, size toward 374 push edi first; refute inert 376/push ebp) */
@@ -2147,18 +2147,10 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
         matchPos = hash[0x10400 + hashValue];
         /* B20R43: volatile hash2 read at hash store only (R42 mask temps inert obj444 vs orig446; full volatile hash2 R39 overshot 448. Asm store ebp,[esp+0x1c] hash2 slot, delta2 sub uses ebp directly, reload ebp,[esp+0x1c] before hash[hash2]=pos store -- half dose: slot reload at store, plain at delta2). */
         /* R77W11: volatile hash2 read at hash store, twin 0x48b560 form (orig reload ebp,[esp+0x1c] at 0x48b428 before hash[hash2]=pos; separate spill R74 + plain cur R76 context untried -- fused volatile birth+read R49 overshot on the pre-R76 base. If size unchanged, the reload was already emitted and this lever is inert). */
-        hash[*(volatile unsigned int *)&hash2Value] = pos;
-        /* B20R44: dist copy loaded between the hash
-           stores (R43 volatile hash2 read inert obj444
-           vs orig446; asm mov ebp,[esp+0x28] distances
-           between hash[hash2] and hash[hash3] stores,
-           ebp kept for both distance stores, lea
-           [ebp+edi*4] and sub edi,ebp -- parameter-direct
-           distances reloads instead of the single ebp
-           home, -2). */
         dist = distances;
-        hash[0x400 + hash3Value] = pos;
-        hash[0x10400 + hashValue] = pos;
+        hash[*(volatile unsigned int *)&hash2Value] =
+        hash[0x400 + hash3Value] =
+        hash[0x10400 + hashValue] = pos; /* B20R132: upstream chained triple hash store (LzFind.c Bt4 line 550; obj 444 vs orig 446, separate stores + dist-between since R44, chain never tried). Orig stores hash2 0x48b42c / hash3 0x48b433 / hash4 0x48b43e with ebp=distances 0x48b42f and ebx=cur reload 0x48b43a interleaved -- scheduling of one assignment expression, pos single RHS in edi. Confirm size toward 446 with interleaved ebp/ebx loads; refute inert 444 or loads sink after all stores. */
     }
     register const unsigned int cycSize = p->m_18; /* B20R99: const cycSize twin R97 form (orig ecx write-once cmp edx,ecx, ecx reused cur-delta2; plain here). Confirm ecx cmp frame 0x10; refute inert */ /* R81: mov ecx,[esi+0x18] at 0x48b445 before xor eax/edi, cmp edx,ecx; twin 0x48b210 R80 form, delta3 cmp stays direct cmp ecx,[esi+0x18] */ /* B20R128: register+const cycSize (const-only R99, obj 444 vs orig 446; orig mov ecx,[esi+0x18] 0x48b445, cmp edx,ecx write-once ecx, frame 0x10. Confirm ecx cmp toward 446; refute inert/frame grows) */
     len = (ELen0048B3A0)0; /* B20R112 enum assign */
@@ -2499,19 +2491,10 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
            directly, reload ebp,[esp+0x1c] 0x48b5e8 before
            hash[hash2]=pos store -- plain hash2 stays in
            register, slot store/reload pair vanishes). */
-        hash[*(volatile unsigned int *)&hash2Value] = pos;
-        /* B20R44: dist copy between hash stores, cur
-           plain again (R43 curReg regressed obj419 ->
-           436 vs orig425, R42 volatile matchPos inert
-           at 419; asm mov ebp,[esp+0x28] distances
-           between hash[hash2]/hash[hash3] stores, ebp
-           kept for stores/lea/sub, and mov ebx,
-           [esp+0x24] cur reload right after -- single
-           ebp dist home plus plain aliased cur, no
-           separate curReg value). */
         dist = distances;
-        hash[0x400 + hash3Value] = pos;
-        hash[0x10400 + hashValue] = pos;
+        hash[*(volatile unsigned int *)&hash2Value] =
+        hash[0x400 + hash3Value] =
+        hash[0x10400 + hashValue] = pos; /* B20R132: upstream chained triple hash store (LzFind.c Hc4 line 597; obj 426 vs orig 425, separate stores + dist-between since R44, chain never tried, twin 0x48b3a0 same dose). Orig stores hash2 0x48b5ec / hash3 0x48b5f3 / hash4 0x48b5fe with ebp=distances 0x48b5ef and ebx=cur reload 0x48b5fa interleaved. Confirm 425; refute inert 426. */
     }
     register const unsigned int cycSize = p->m_18; /* B20R97: const cycSize (obj toward orig 425; const mask and hash3 split R95/R96, register/const claimants on p/pos/dist/hash tried, cycSize constness never varied here). Orig cycSize is ecx write-once: mov ecx,[esi+0x18] 0x48b605, cmp edx,ecx delta2 0x48b60c, ecx reused cur-delta2 0x48b610, while esi=p, edi=pos/len, ebp=hash2/matchPos/dist, ebx=hash3/cur own callee-saved seats. Plain cycSize is an equal mutable claimant that may claim a seat or slot and rotate those; const write-once claimant seats ecx and dies at the compare. Same load/value/order, frame 0x10 expected unchanged, no EH. Confirm: ecx cycSize cmp, size toward 425; refute: inert. */ /* R82: mov ecx,[esi+0x18] at 0x48b605 before xor eax/edi, cmp edx,ecx; twin 0x48b3a0 R81 form, delta3 cmp stays direct cmp ecx,[esi+0x18] */
     len = (ELen0048B560)0; /* B20R110 enum zero */

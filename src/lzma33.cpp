@@ -758,9 +758,8 @@ struct CUnk0048B7A0 {
     __forceinline int Store0048B7A0(int *hash, unsigned int hv3, int hv, int pos) const /* B20R128: stdcall member Store (obj 165 vs orig 163 +2 mov ecx,edx copy; const member R127/member R125/fastcall free R122 inert, stdcall member never here). Orig ecx=hash 0x48b7cb, edx=hv3, edi=mask, ebx=oldPos, no copy. Stdcall-this claimant reseeds hash ecx ahead of hv3 edx, copy drops. Confirm 163 no copy; refute 165 inert. */ /* B20R127: const-qualified member Store (obj 165 vs orig 163 mov ecx,edx copy; member store R125/forward member R126 inert, const this never). Confirm 163 no copy, hash in free ecx; refute 165 inert. */
     {
         int oldPos = hash[0x400 + hv3];
-        *(hash + 0x400 + hv3) = pos;
-        hv &= 0x3ff;
-        *(hash + hv) = pos;
+        *(hash + (hv & 0x3ff)) =
+        *(hash + 0x400 + hv3) = pos; /* B20R132: upstream chained hash store (LzFind.c Bt3_Skip line 681: p->hash[hash2Value] = p->hash[kFix3+hashValue] = p->pos; obj 165 vs orig 163 +2 mov ecx,edx copy; masked-at-store R104 and member/fastcall/stdcall Store R122-R128 inert, chain never tried). Orig ebx=oldPos 0x48b7d7, edi=pos 0x48b7de, store hv3 0x48b7e1, and eax,0x3ff 0x48b7e8, store hash2 0x48b7ed, ecx=hash base 0x48b7cb, edx=hv3, no copy. Single pos RHS claimant may seat hash ecx / hv3 edx and drop the copy -2. Confirm 163 no copy; refute 165 inert. */
         return oldPos;
     }
     /* B20R126: forwarding boundary as member method, this=p (obj 165
@@ -1129,10 +1128,19 @@ struct CUnk0048B850 {
         int hashValue, unsigned int hash3, int *hash, int hash2, int pos)
     {
         int oldPos = hash[0x10400 + hashValue];
+        /* B20R132: upstream Bt4_MatchFinder_Skip chained stores
+           (obj 212 vs orig 213 -1 short and-form; separate stores +
+           in-place hash3 mask in every dose, chained form never
+           here). Orig ebp=oldPos 0x48b8a7, ebx=pos stored to main
+           slot 0x48b8b1, and edx,0xffff LONG 0x48b8b8, hash3 store,
+           and edi,0x3ff LONG 0x48b8c5, hash2 store -- one pos value
+           chained through all three slots with masks sunk to the
+           stores, exactly the LzFind.c Bt4 skip shape. Chained
+           assignment keeps hash2/hash3 copies live as distinct
+           address claimants so neither coalesces into eax short
+           and-form +1. Confirm 213 both long ands; refute 212. */
+        *(hash + hash2) = *(hash + 0x400 + (hash3 & 0xffff)) = pos;
         *(hash + 0x10400 + hashValue) = pos;
-        hash3 &= 0xffff;
-        *(hash + hash3 + 0x400) = pos;
-        *(hash + hash2) = pos;
         return oldPos;
     }
     __forceinline void Forward0048B850( /* B20R127: Forward as member method (obj 212 vs orig 213 short and-form; free forward R124/store member R126 inert, member forward only in B7A0 twin R126). Confirm 213 both long ands; refute 212 inert. */
@@ -1701,11 +1709,19 @@ __forceinline void CUnk0048B930::Store0048B930( /* B20R127: member definition, s
     unsigned int pos, unsigned int &oldPosOut) /* B20R122: __fastcall store helper, hashValue=ecx hash3=edx orig seats 0x48b975/0x48b977; plain helper R119/union byte2 R120/bitfield copies R121 inert obj 165 vs orig 171 copies coalesced. Confirm 171 both copy movs; refute 165 inert. */
 {
     oldPosOut = hash[0x10400 + hashValue];
-    *(hash + 0x10400 + hashValue) = pos;
-    hash3 &= 0xffff; /* B20R123: unmasked hv passed as hash3, masked in place inside Store helper (obj 165 vs orig 171, -6 copies coalesced; fastcall store R122, bitfield copies R121, union byte2 R120 inert, hash3 pre-masked by bitfield in every current dose). Orig mov edx,eax hash3 copy 0x48b977, and edx,0xffff long form 0x48b98a; an unmasked hv claimant mutated in place cannot coalesce into eax, materialising copy+long and +6. Confirm: 171 both copy movs. Refute: 165 inert. */
-    *(hash + 0x400 + hash3) = pos;
-    hash2 &= 0x3ff;
-    *(hash + hash2) = pos;
+    /* B20R132: upstream Hc4_MatchFinder_Skip triple-chained store
+       (obj 165 vs orig 171 copies coalesced; separate stores +
+       in-place masks R123 in every dose, chained form never here).
+       Orig mov edi,eax hash2 copy 0x48b96f, mov edx,eax hash3 copy
+       0x48b977, ebp=oldPos 0x48b97c, ebx=pos stored main 0x48b983,
+       and edx,0xffff LONG 0x48b98a, hash3 store, and edi,0x3ff LONG
+       0x48b997, hash2 store -- one pos chained through all three
+       slots, masks sunk, exactly the LzFind.c Hc4 skip shape.
+       Chained address claimants cannot coalesce into eax, both
+       copy movs + long ands materialise +6. Confirm 171 both
+       copies; refute 165 inert. */
+    *(hash + (hash2 & 0x3ff)) = *(hash + 0x400 + (hash3 & 0xffff)) =
+        *(hash + 0x10400 + hashValue) = pos;
 }
 /* B20R124: forceinline son-store helper boundary (obj 165 vs orig
    171, -6 both hash copies coalesced; in-place hash3 mask R123,
