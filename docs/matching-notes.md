@@ -5082,3 +5082,35 @@ scale move / RunUpdateCycle honest skip all inert
 **4007/5243**. Remaining 172 (167 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 147 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+146 dosed, 6 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0, zero lost to worker errors. **+1 unit gain,
+zero losses: 0x48f420 matched** (472B, head write via
+WriteT(m_d5), local w43 claimant dropped), funclets
+178/183, CI 49886131936 success: 3831/4152. Only 21
+units changed obj detail; rest inert. Improvements
+kept: 0x470990 exact size 264 (Str helper open-coded),
+0x4714c0 190->151 vs 144, 0x48dde0 506->490 vs 407,
+0x453ac0 800->795 vs 772, 0x482fd0 724->755 vs 744,
+0x47fac0 275->277 vs 333, 0x489fc0 613->615 vs 618.
+Record commit reverts size regressions: 0x456240
+exact->323 vs 367, 0x4717e0 exact->193 vs 195,
+0x475830 192->202 vs 197, 0x47a490 532->539 vs 530,
+0x4798d0 366->367 vs 351, 0x485670 283->286 vs 282,
+0x489e00 383->385 vs 382, 0x48f600 285->286 vs 268,
+0x4551a0 714->712 vs 731, 0x4583f0 951->949 vs 1024,
+0x468c80 volatile peel LHS 126->125 vs 152.
+amx_Exec OP_LREF_S_ALT / StatisticsToString cumulative
+7ULL drop / GetOptimum plain numPairs shadow /
+ProcessNetworkPacket + RunUpdateCycle honest skips all
+inert (5176 exact / 2351 vs 2341 / 4552 vs 4548 /
+3005 vs 2989 / 4773 vs 4780, funclet 0x4b0ff7
+uncredited). samp-server **3569/3740 (95.43%, bytes
+85.65%)**, total **4008/5243**. Remaining 171 (166
+units + 5 funclets). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
