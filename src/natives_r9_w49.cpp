@@ -416,7 +416,7 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
        jump-table growth. Same order/values. */
     elem = g_004FC444->Method00496EE0(*(params + 1));
     switch ((int)elem) { /* R134: direct pointer-value switch dispatch (orig 0x479f30 test esi,esi / je fail-end, GetAddr ecx=[edi+8] addr / edx=amx / lea eax=&dest push eax/ecx/edx, size 95; obj rotated edx/eax/ecx, switch since R121 always on the bool elem!=0). Dropping the bool-materialisation claimant makes the dispatch a direct test of the esi elem claimant as orig, reseeding addr/amx/&dest colouring aiming ecx/edx/eax. Confirm: rotation flips, size 95, fail epilogue last; refute: same rotation or cmp-form growth. Same cases/values/order/semantics. */
-    default:
+    default: { /* R137 fix: block scope so name137 init is not skipped by case 0 (C2360) */
         __assume(elem != 0); /* R136: assume on elem in success branch, elem never assumed here (assume params/amx R132/R133 inert); orig test esi,esi 0x479f30 je fail, add esi,0xd name, GetAddr ecx=[edi+8] addr edx=amx lea eax=&dest size 95 obj rotated; sequenced node on esi claimant before addr birth renumbers colouring aiming ecx/edx/eax; confirm rotation flips size 95, refute same rotation; semantics identical, default implies nonzero. */
         char (&name137)[0x105] = elem->m_d; /* R137: name as reference-to-array bound before GetAddr (orig esi=elem live across Helper00403100, name only materialised as add esi,0xd at the SetString push 0x479f53, GetAddr ecx=[edi+8] addr 0x479f34 / edx=amx reload / lea eax=&dest push eax/ecx/edx, size 95; obj rotated edx/eax/ecx, name always a decay/advance expression born at the SetString call R118-R136, never a reference claimant seeded before addr). Address-only binding off the esi elem claimant, decaying at use, reseeds colouring aiming addr ecx, amx edx, &dest lea eax. Confirm: rotation flips ecx/edx/eax, size stays 95, add esi,0xd kept; refute: same rotation, or name lea materialised/live across GetAddr with growth. Same field/value/order/semantics. */
         { register const EAddrW49 addr = (EAddrW49)*(params + 2); /* B20R122: const inner-scope addr born at GetAddr point (orig mov ecx,[edi+8] addr/edx=amx/lea eax=&dest size 95; obj rotated edx/eax/ecx, addr predeclared mutable since R117 comma chain, const never restored on R121 switch skeleton). Write-once scoped claimant reseeds colouring aiming ecx/edx/eax. Confirm rotation flips size 95; refute same rotation. Same value/order, outer addr decl now dead. */
@@ -442,7 +442,7 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
             rotation, or lea name form / size
             moves. Same field, value and order. */
         Helper00403250(dest, name137, 0, 0, (int)len); }
-        return 1;
+        return 1; }
     case 0:
         return 0;
     }
