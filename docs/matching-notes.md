@@ -4771,3 +4771,38 @@ alloca fusion 753->769 vs 744, 0x45bfb0 union overlay
 **4007/5243**. Remaining 172 (167 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 138 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+151 dosed, skipped smallfuncs44 x10 + logprintf
+0x492160 x87 + Packet_ClientJoin (displacement proven
+equal r127) + big_45f7f0 attractor + 3 honest skips
+(0x482f40, 0x496c30 exact-size scheduling deltas;
+0x403e00 no current obj size/first-diff on record).
+Notable: amx_Exec OP_STOR_S_PRI operand-first claimant
+obj 5180 vs orig 5176 (inert), ProcessNetworkPacket
+0x37-branch length*8 asymmetry obj 3007 vs orig 2989
+(attractor, unchanged), RunUpdateCycle whole-block
+alias obj 4773 vs orig 4780 (inert, funclet 0x4b0ff7
+still uncredited), send45 __forceinline memberwise
+copy ctor obj 1580 vs orig 1595 (inert), 0x484c20
+selfslot cache obj 658->650 vs orig 654 (overshoot,
+kept), LZMA upstream-form claimants without repoint:
+0x48aad0 numHashBytes reference alias obj 376->372 vs
+orig 374 (kept). First CI 49826262840 compile fail:
+smallfuncs41 self41c volatile C2440, fixed f46ba813
+cast. CI 49826570759 success: 3830/4152, zero unit
+gains zero unit losses, funclets 178/183, uncredited
+still 0x4b0ff7 + Packet_ClientJoin 4. Size regressions
+reverted in this record commit: StatisticsToString
+const-cast messagesSent obj 2341->2351 vs orig 2341,
+GetOptimum older-encoder guard form obj 4552->4663 vs
+orig 4548, LZMA Bt3/Bt4/Hc4 Skip upstream claimants
+obj 165->176/212->260/165->184 vs orig 163/213/171,
+LZMA Bt3/Bt4/Hc4 GetMatches upstream claimants obj
+~392->411/444->463/426->438 vs orig 396/446/425.
+samp-server **3568/3740 (95.40%, bytes 85.57%)**, total
+**4007/5243**. Remaining 172 (167 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

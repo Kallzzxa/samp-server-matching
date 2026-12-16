@@ -1352,20 +1352,11 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         if (len < 2)
             len = 2;
         price = GetPrice(p, EW(p, 0x32588 + state * 2)) + matchPrice; /* B20R109: commute initial-main-match price add (obj 4552 vs orig 4548, frame 0x64 vs 0x6c; commutes R96-R102/R107/R108 missed site). Orig GetPrice EAX 0x48cba4, matchPrice ECX [esp+0x3c] 0x48cb99, add eax,ecx 0x48cbab. Confirm size/frame toward 4548/0x6c; refute inert 4552. */
-        /* R138: initial main-match in older-encoder guard form
-           (obj 4552 vs orig 4548 +4; R131-R137 shadow/repoint/
-           align/commute/sameByte inert or 4663 attractor). Orig
-           tests len<=lenMain once (cmp/ja 0x48cbbc), scans pairs
-           once (0x48cbce), tails jmp 0x48cc15 with no lenMain
-           retest or pair rescan; break on pairIndex==numPairs
-           only, as upstream LzmaEnc.c. Confirm size toward 4548;
-           refute inert 4552 or 4663 attractor. */
-        if (len <= lenMain) {
-            while (len > EU(p, 0x30f34 + pairIndex * 4))
-                pairIndex += 2;
-            for (;; len++) {
+        while (len <= lenMain) {
             unsigned int dist;
             unsigned int price2;
+            while (len > EU(p, 0x30f34 + pairIndex * 4))
+                pairIndex += 2;
             dist = EU(p, 0x30f38 + pairIndex * 4);
             price2 = EU(p, 0x32e6c + (posState * 0x110 + len) * 4) +
                      price +
@@ -1399,7 +1390,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                 if (pairIndex == numPairs)
                     break;
             }
-            }
+            len++;
         }
     }
 
