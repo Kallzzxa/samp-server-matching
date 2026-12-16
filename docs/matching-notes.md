@@ -3994,3 +3994,30 @@ bytes 557273/652768 = 85.37%)**, total **4001/5243
 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 113 (2026-12-16)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+173-unit mismatch pool: 171 units dosed across 44 files
+(c5ccc6b), 2 skipped -- Packet_ClientJoin 0x49cea0 (no
+honest new structural lever, obj still 1649 vs orig 1646,
+its 4 funclets 0x4b1cc0/1ccb/1cd6/1cf8 still uncredited)
+and logprintf 0x492160 (x87-tail axes exhausted). One
+worker (smallfuncs30+31) returned no result; coordinator
+fill-in dosed those 4 units. RunUpdateCycle 0x4587f0:
+CShaPrefixL base made dtor-bearing beside both dtor wraps
+(R112 cell + base dtor); obj unchanged 4767 vs orig 4780,
+funclet 0x4b0ff7 not credited. ProcessNetworkPacket
+pingId reused in the 0x37 guard (completing R111/R112):
+obj 2986 -> 2994 vs orig 2989 (overshoot, was -3 now +5).
+amx_Exec OP_LCTRL assignment-in-switch discriminant, obj
+still 5192 vs orig 5176. CI run 49685125475 success first
+try: byte-match summary 3824/4152 (same as rounds
+104-112), funclets 178/183, uncredited still 0x4b0ff7 +
+Packet_ClientJoin 4, zero gains, zero losses.
+matched.txt unchanged: samp-server **3562/3740 (95.24%,
+bytes 557273/652768 = 85.37%)**, total **4001/5243
+(76.31%, bytes 68.19%)**. Remaining: 178 (173 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round;
+100% all-C++ not near, link step not done.
