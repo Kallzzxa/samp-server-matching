@@ -507,7 +507,7 @@ int Func0047EDF0(void * const, int * const params) /* R142: plain tail completio
            size 292; refute inert, ecx load still sunk,
            or duplicate cmp. Same checks/index/values. */
         CObjW59 *obj = /* B20R118: obj117 alias collapsed into single obj claimant, redundant second null retest dropped (alias+retest artifact of R117 getter restoration; orig single mov ecx,[eax+ecx*4] slot load, test ecx,ecx, je fail 0x47ee6c-71, then mov al,[ecx+0x96] -- one ecx claimant, one test; retest drops twin F7E0 R110/R111, FAC0 R110, never EDF0 obj). Confirm single test ecx je fail, 8b542408 8b0d38c44f00 before 6aff, size 292; refute inert or size moves. Same getter/checks/index/values. */
-            objPool->GetPlayer((unsigned short)params[1],
+            objPool->GetPlayer(*(volatile unsigned short *)&params[1], /* R145: volatile-read playerid getter arg, fresh cast dropped (orig cmp si,0x3e8/jae re-check 0x47ee4d-52, obj 270 vs 292 cmp/jae CSE-dropped in plain form. Confirm word reload+cmp/jae, size toward 292; refute cmp dropped/overshoot) */
                                objectid);
         if (!obj) { /* B20R88: explicit objectid bound check before objPool load. Orig mov di,[edx+8]/cmp di,0x7d0/mov eax,[ecx+0x14] objPool/jae fail/re-cmp si,0x3e8 -- one di cmp with objPool load interleaved between cmp and jae; bound cmp currently only inside inlined GetPlayer after objPool decl. Explicit check at objectid birth mirrors orig check order, getter oid re-check CSEs away (objectid proven <2000), playerid re-cmp kept via fresh cast below. Same checks/values, return 0 merges to shared fail epilogue (no bs yet). Confirm: cmp di,0x7d0 then mov eax,[ecx+0x14] then jae, size 292; refute: duplicate cmp di, objPool load still after jae, or size moves */
             goto fail103;
@@ -1045,16 +1045,7 @@ int Func0047F7E0(void *, int *params) /* R142: plain Write16 pair + signature */
            into temp slot. R51 struct+helper moved obj
            463->479 (orig 481); int-typed slots mirror
            the copy form in the type system. */
-        struct FSlots50 {
-            float f3;
-            int f6;
-            int f7;
-            int f8;
-            int pad;
-            int f4;
-            int f5;
-        };
-        FSlots50 fs;
+        /* R145: FSlots50 dropped, plain float writes below (orig fld [esi+0xc]/fstp temp + params[4..8] dword spills interleaved pushes 0x47f89b-ce, aliasing spill of by-value float Write args; struct+hoist scaffolding since R50, plain completions winning r141-144 obj 478 vs 481. Confirm fld/fstp + spills before first Write32, size 481; refute inert 478/reloads) */
         CBitW59 bs; /* R141: plain bs decl, copy-init dropped (E7; plain bs in EDF0 R134/F9D0 R139/FAC0 R140, never F7E0; orig lea ecx,bs ctor, edx=[g] before SEH pushes, size 481) */ /* B20R126: bs copy-init-from-temporary construction form (EH claimant-birth axis; bs plain default-declared in every F7E0 form through net-drop R119, playerSlot direct-init R120, objPool direct-init R121, a/w/x pragmas R122-R124, playerid guard flip R125; twin F9D0 bs copy-init R121 inert there, never F7E0). Orig mov edx,ds:g 0x47f7e6 before SEH pushes, ecx=[edx+0x14] objPool, esi=params, size 481; obj sinks edx=[g] past pushes. Construction-from-temporary makes bs EH birth a distinct region, reseeding entry colouring aiming edx=[g] in prologue gap; elided copy, same single ctor/dtor/frame/order. Confirm: 8b1538c44f00 before 6aff, size 481, single ctor/dtor; refute: inert, edx load still sunk, copy not elided, or size moves. */
         /* B20R14: all five int bit-cast hoists moved
            before the Write16s (prior axes: f4/f5 decl
@@ -1213,12 +1204,12 @@ int Func0047F7E0(void *, int *params) /* R142: plain Write16 pair + signature */
                          (unsigned int)*(unsigned short *)&params[1]);
         bs.Method0044DF40( /* R135: explicit uint widening on second Write16 only, orig xor edx/mov dx,[esi+8] edx claimant vs first xor eax/mov ax,[esi+4] 0x47f858-81, size 481; confirm 33d2 668b5608 second site + 33c0 668b4604 first, size 481, refute inert/seat swap. */
                          (unsigned int)*(unsigned short *)&params[2]);
-        fs.f3 = *(float *)(params + 3); /* B20R109: pointer arith orig fld [esi+0xc] displacement */
-        fs.f4 = params[4]; /* B20R128: redundant int cast dropped on f4 store only (f4 already int; cast form on all hoists in every dose, orig dword GP transfer [esi+0x10]). Confirm size 481; refute inert/size moves. */
-        *(int *)&fs.f6 = params[6];
-        *(int *)&fs.f5 = params[5];
-        *(int *)&fs.f7 = params[7];
-        *(int *)&fs.f8 = params[8];
+        /* R145 hoist dropped */ /* B20R109: pointer arith orig fld [esi+0xc] displacement */
+        /* R145 hoist dropped */ /* B20R128: redundant int cast dropped on f4 store only (f4 already int; cast form on all hoists in every dose, orig dword GP transfer [esi+0x10]). Confirm size 481; refute inert/size moves. */
+        /* R145 hoist dropped */
+        /* R145 hoist dropped */
+        /* R145 hoist dropped */
+        /* R145 hoist dropped */
         /* B20R21: params[3] written via the int32 helper
            (obj 482 vs orig 481; prior f3 axis was a hoist
            local R17, which overshot +9 by shifting the bs
@@ -1267,22 +1258,12 @@ int Func0047F7E0(void *, int *params) /* R142: plain Write16 pair + signature */
         /* B20R51: float writes direct-sink via fs.f3
            temp slot (see f3 decl): mov reg,[fN slot]/
            lea temp,esp+4/mov [temp],reg per orig. */
-        bs.Method0044DF40((char *)&fs.f3, 32, 1);
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f4),
-            32, 1);
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f5),
-            32, 1);
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f6),
-            32, 1);
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f7),
-            32, 1);
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f8),
-            32, 1);
+        bs.Method0044DF40(*(float *)(params + 3));
+        bs.Method0044DF40(*(float *)(params + 4));
+        bs.Method0044DF40(*(float *)(params + 5));
+        bs.Method0044DF40(*(float *)(params + 6));
+        bs.Method0044DF40(*(float *)(params + 7));
+        bs.Method0044DF40(*(float *)(params + 8));
         /* B20R27: single shared playerid2 for both Sends,
            playerid assignment-cache local dropped (obj
            482 vs orig 481, +1; prior axes id locals R12,
@@ -1985,7 +1966,7 @@ int Func0047F9D0(void *, int * const params) /* R142: plain player birth + signa
 // and sends playerid+style to streamed-in players and
 // to the player.
 /* B20R130: g pragma dropped (R129 g: 335->357 + seh-tail funclet); w/a/x retained */ /* B20R129: g global-optimizations added, w+a+x retained (g never scoped on FAC0; x R122 a R124 w R125 inert, obj335 vs333). Orig mov edx,ds:g before SEH pushes retained to [edx+8] reload. Confirm 8b1538c44f00 before 6aff toward333; refute inert 335. */
-#pragma optimize("s", on) /* B20R131: s (favor small code) added, w+a+x retained (s never scoped on FAC0; x R122 a R124 w R125 inert, g R129 regressed 335->357 and was dropped R130). Orig 333: mov edx,ds:g 0x47fac6 before SEH pushes retained to mov eax,[edx+8] reload 0x47fb50, bl=style/di=playerid across bs ctor and both Sends. Size-favouring regime reprices the retained-claimant colouring that seats the entry g load, aiming 8b1538c44f00 before 6aff and size 335->333. Confirm: that byte order + size toward 333; refute: inert at 335, epilogue sharing, or size moves either way. Existing restore resets s+w+a+x, matched FC10 below unaffected; source/semantics/symbol unchanged. */
+/* R145: s pragma dropped, w/a/x retained (obj 275 vs orig 333; r144 all-drop 353 overshoot, s size-directed added R131 inert pre-plain, single-drop interpolation untried. Confirm size toward 333, mov edx,[g] before SEH kept; refute inert 275 or jump ~353) */ /* B20R131: s (favor small code) added, w+a+x retained (s never scoped on FAC0; x R122 a R124 w R125 inert, g R129 regressed 335->357 and was dropped R130). Orig 333: mov edx,ds:g 0x47fac6 before SEH pushes retained to mov eax,[edx+8] reload 0x47fb50, bl=style/di=playerid across bs ctor and both Sends. Size-favouring regime reprices the retained-claimant colouring that seats the entry g load, aiming 8b1538c44f00 before 6aff and size 335->333. Confirm: that byte order + size toward 333; refute: inert at 335, epilogue sharing, or size moves either way. Existing restore resets s+w+a+x, matched FC10 below unaffected; source/semantics/symbol unchanged. */
 #pragma optimize("w", on) /* B20R125: w (assume no aliasing across function calls) added, a+x retained (w never scoped on FAC0; x R122, register-unnamed amx R123 and a R124 inert, obj 335 vs orig 333, orig mov edx,ds:g 0x47fac6 before SEH pushes retained to mov eax,[edx+8] reload 0x47fb50, bl=style/di=playerid across bs ctor and both Sends). w reprices call-crossing claimant ranges (params esi, style bl, playerid di, pool eax) in the colouring pass seating the entry load, aiming edx=[g] before 6aff and size toward 333. Confirm: 8b1538c44f00 before 6aff, size toward 333; refute: inert or size stays 335. Existing restore resets w+a+x, matched FC10 below unaffected; source/semantics/symbol unchanged. */
 #pragma optimize("a", on) /* B20R124: assume-no-aliasing a added, x retained (a never scoped on FAC0; x R122 and register-unnamed amx R123 inert, obj 335 vs orig 333, orig mov edx,[g] 0x47fac6 before SEH pushes retained to mov eax,[edx+8] reload 0x47fb50). a frees the g/pool loads from assumed aliasing with the params bl/di loads and the m_3020 byte store, reseeding prologue colouring so edx=[g] lands before 6aff. Confirm: 8b1538c44f00 before 6aff, size toward 333; refute: inert or size stays 335. Existing restore resets a+x, matched FC10 below unaffected; source/semantics/symbol unchanged. */
 #pragma optimize("x", on) /* B20R122: Pentium-Pro scheduling scoped to FAC0 only, no optimize pragma ever on this unit; orig mov edx,[g] before SEH pushes retained to [edx+8] reload, obj 335-class thru R121. Confirm 8b1538c44f00 before 6aff size toward 333; refute inert/size moves. Restore after function below, matched FC10 unaffected. */

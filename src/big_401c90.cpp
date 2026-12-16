@@ -2387,8 +2387,10 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                    to 5172). Orig FILL reload 0x402a82 mov ebx,[esp+0x10]
                    is already emitted by obj's alias analysis apparently,
                    and forcing it re-seated pri. */
-                while (operand-- != 0)
+                /* R145: OP_FILL do-while (obj 5180 vs orig 5176 +4; orig guard cmp eax,4/jc, shr, loop dec/jnz no pre-test; while form invites test/jz pre-test = +4) */
+                do
                     *p++ = pri;
+                while (--operand != 0);
             }
             break;
         case OP_BOUNDS:

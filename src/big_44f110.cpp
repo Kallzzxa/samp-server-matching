@@ -94,8 +94,8 @@ struct RakNetStatistics {
        high branch only; loads/stores/shifts/vararg
        slots bit-identical, size should stay 2341.
        Risk: flag canonicalizes (cluster unchanged). */
-    const unsigned __int64 messageDataBitsSent[4];  // 0x30
-    const unsigned __int64 messageTotalBitsSent[4]; // 0x50
+    unsigned __int64 messageDataBitsSent[4]; /* R145: cumulative const drop all 15 fields (obj 2351 vs orig 2341, +0x380 spill/load swap; signedness/cast-removal/optimize-x/alias inert r139-144, fields added singly inert exact-era never removed cumulatively, upstream non-const. Confirm size toward 2341/cluster flip; refute inert 2351) */  // 0x30
+    unsigned __int64 messageTotalBitsSent[4]; // 0x50
     unsigned int sentPacketsContainingOnlyAcks;     // 0x70
     unsigned int acksSent;                          // 0x74
     unsigned int acksInSendBuffer;                  // 0x78
@@ -147,7 +147,7 @@ struct RakNetStatistics {
        size should stay 2341. Confirm: cluster flips or
        first diff past +0x380; refute: identical diff
        (canonicalised) or size change. */
-    const __int64 reliableMessageDataBitsResent; // 0x90 /* R140: restore pre-R139 signed field + casts; obj 2351 vs orig 2341, sole cluster +0x380 orig mov edi,[esi+0x108] 0x44f490 before mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a. File at r138-record 446e9f8b is byte-identical to r137 dose state measured 2341 exact, no units.csv flag change; R139 unsigned change is the only delta vs that forest, kept on an unverified already-2351 baseline claim. Confirm: size returns 2341 (R139 owned the +10, cluster +0x380 sole diff as before). Refute: stays 2351 (baseline claim proven, signedness axis closed, next axis is accumulated const-cast removal). Bits/shifts/spill/slots identical either way. */
+    __int64 reliableMessageDataBitsResent; // 0x90 /* R140: restore pre-R139 signed field + casts; obj 2351 vs orig 2341, sole cluster +0x380 orig mov edi,[esi+0x108] 0x44f490 before mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a. File at r138-record 446e9f8b is byte-identical to r137 dose state measured 2341 exact, no units.csv flag change; R139 unsigned change is the only delta vs that forest, kept on an unverified already-2351 baseline claim. Confirm: size returns 2341 (R139 owned the +10, cluster +0x380 sole diff as before). Refute: stays 2351 (baseline claim proven, signedness axis closed, next axis is accumulated const-cast removal). Bits/shifts/spill/slots identical either way. */
     /* R82W84: const on reliableMessageTotalBitsResent.
        Asm: sole cluster +0x380 orig mov edi,[esi+0x108]
        (queue load) BEFORE mov [esp+0x78],ecx (spill of
@@ -165,7 +165,7 @@ struct RakNetStatistics {
        loads/shifts/conversion/vararg slots bit-
        identical, size should stay 2341. Risk: flag
        canonicalizes (cluster unchanged). */
-    const unsigned __int64 reliableMessageTotalBitsResent;// 0x98
+    unsigned __int64 reliableMessageTotalBitsResent;// 0x98
     unsigned int messagesWaitingForAck;             // 0xa0
     unsigned int messagesUnsplit;                   // 0xa4
     unsigned int messagesSplit;                     // 0xa8
@@ -188,9 +188,9 @@ struct RakNetStatistics {
        here (B18R14). Read-only in TU; loads/conversion/
        vararg slots bit-identical, size should stay 2341.
        Risk: qualifier canonicalizes (cluster unchanged). */
-    const unsigned __int64 actualBitsSent;          // 0xc0
-    const unsigned int sequencedMessagesOutOfOrder; // 0xc8 /* B20R98: const field itself (const-cast arg R96 inert, field never const-declared); cluster +0x380 queue load vs spill order. Confirm flip/past cluster size2341; refute identical. */
-    const unsigned int sequencedMessagesInOrder;    // 0xcc /* B20R95: const on sequencedMessagesInOrder. Asm: sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx resent-low spill 0x44f496 and fmul 0.001 0x44f49a; obj spill first, queue load one slot late (R94 unsigned-long queue cast, R93 competitor header cast, R91/R89/R87 const ordered/split fields all inert). Const was dosed on fields 0x30/0x50/0x90/0x98/0xc0/0xd0/0xd4/0xe0/0xe8/0x104/0x108/0x110/0x118, s parameter and every FP local, but never this field: next load node outward in reverse push order after R91, mov edi,[esi+0xcc] at 0x44f4f9 immediately following push edi (orderedMessagesOutOfOrder) at 0x44f4f8. Qualifier flags are proven scheduler tie-break input at this slot (B18R14). Read-only in TU; load/push/vararg slot bit-identical, size should stay 2341. Confirm: cluster +0x380 flips or first diff moves past it; refute: identical diff or size change. */
+    unsigned __int64 actualBitsSent;          // 0xc0
+    unsigned int sequencedMessagesOutOfOrder; // 0xc8 /* B20R98: const field itself (const-cast arg R96 inert, field never const-declared); cluster +0x380 queue load vs spill order. Confirm flip/past cluster size2341; refute identical. */
+    unsigned int sequencedMessagesInOrder;    // 0xcc /* B20R95: const on sequencedMessagesInOrder. Asm: sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx resent-low spill 0x44f496 and fmul 0.001 0x44f49a; obj spill first, queue load one slot late (R94 unsigned-long queue cast, R93 competitor header cast, R91/R89/R87 const ordered/split fields all inert). Const was dosed on fields 0x30/0x50/0x90/0x98/0xc0/0xd0/0xd4/0xe0/0xe8/0x104/0x108/0x110/0x118, s parameter and every FP local, but never this field: next load node outward in reverse push order after R91, mov edi,[esi+0xcc] at 0x44f4f9 immediately following push edi (orderedMessagesOutOfOrder) at 0x44f4f8. Qualifier flags are proven scheduler tie-break input at this slot (B18R14). Read-only in TU; load/push/vararg slot bit-identical, size should stay 2341. Confirm: cluster +0x380 flips or first diff moves past it; refute: identical diff or size change. */
     /* B20R91: const on orderedMessagesOutOfOrder. Asm:
        sole cluster +0x380 orig mov edi,[esi+0x108]
        (queue load, 0x44f490) BEFORE mov [esp+0x78],ecx
@@ -214,7 +214,7 @@ struct RakNetStatistics {
        flips or first diff moves past it. Refute:
        identical diff (flag canonicalizes) or size
        change. */
-    const unsigned int orderedMessagesOutOfOrder;   // 0xd0
+    unsigned int orderedMessagesOutOfOrder;   // 0xd0
     /* B20R89: const on orderedMessagesInOrder. Asm:
        sole cluster +0x380 orig mov edi,[esi+0x108]
        (queue load, 0x44f490) BEFORE mov [esp+0x78],ecx
@@ -234,7 +234,7 @@ struct RakNetStatistics {
        Read-only in TU; load/push/vararg slot bit-
        identical, size should stay 2341 = orig. Risk:
        flag canonicalizes (cluster unchanged). */
-    const unsigned int orderedMessagesInOrder;      // 0xd4
+    unsigned int orderedMessagesInOrder;      // 0xd4
     unsigned int packetsReceivedGood;               // 0xd8
     unsigned int packetsReceivedBad;                // 0xdc
     /* B20R49: const on actualBitsReceived field. Asm: sole cluster
@@ -247,7 +247,7 @@ struct RakNetStatistics {
        (B20R44) and elapsedTime (B20R48), all inert; never const
        on this field whose loads feed the fmul closing the swap.
        Read-only in TU; loads/conversion/slots bit-identical. */
-    const unsigned __int64 actualBitsReceived;      // 0xe0 (good)
+    unsigned __int64 actualBitsReceived;      // 0xe0 (good)
     /* B20R38: const on badBitsReceived. Asm evidence:
        sole cluster +0x380 is bracketed by this
        field's loads -- orig mov eax,[esi+0xe8] at
@@ -264,7 +264,7 @@ struct RakNetStatistics {
        return to 2341 with the B20R38 revert above.
        Risk: qualifier canonicalizes (cluster stays)
        or medium/low reads reschedule. */
-    const unsigned __int64 badBitsReceived;         // 0xe8
+    unsigned __int64 badBitsReceived;         // 0xe8
     unsigned int acksReceivedGood;                  // 0xf0
     unsigned int duplicateAcksReceived;             // 0xf4
     unsigned int messagesReceivedValid;             // 0xf8
@@ -290,7 +290,7 @@ struct RakNetStatistics {
        in TU; load/push/vararg slot bit-identical, size
        should stay 2341. Risk: flag canonicalizes
        (cluster unchanged). */
-    const unsigned int splitMessagesWaitingForReassembly; // 0x104
+    unsigned int splitMessagesWaitingForReassembly; // 0x104
     /* R33: signed field type for the queue count (sole
        cluster +0x380: orig mov edi,[esi+0x108] before
        mov [esp+0x78],ecx / received-kbits fmul, obj
@@ -341,7 +341,7 @@ struct RakNetStatistics {
        every prior volatile form). Back to const int,
        the exact-size 2341 form with sole cluster
        +0x380. */
-    const int messagesInInternalOutputQueue;        // 0x108
+    int messagesInInternalOutputQueue;        // 0x108
     char _pad10c[4];                                // 0x10c
     /* R75W01: const on bitsPerSecondOverLastSecond.
        Asm: sole cluster +0x380 orig mov edi,[esi+0x108]
@@ -359,8 +359,8 @@ struct RakNetStatistics {
        Read-only in TU (medium + high reads); loads,
        fmul and vararg slots bit-identical, size should
        stay 2341. Risk: flag canonicalizes. */
-    const double bitsPerSecondOverLastSecond;       // 0x110
-    const unsigned int connectionStartTime;         // 0x118 /* R80 */
+    double bitsPerSecondOverLastSecond;       // 0x110
+    unsigned int connectionStartTime;         // 0x118 /* R80 */
 
     static void StatisticsToString(RakNetStatistics *s, char *buffer,
                                    int verbosityLevel);

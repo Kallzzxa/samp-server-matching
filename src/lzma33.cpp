@@ -1143,8 +1143,8 @@ struct CUnk0048B850 {
            assignment keeps hash2/hash3 copies live as distinct
            address claimants so neither coalesces into eax short
            and-form +1. Confirm 213 both long ands; refute 212. */
-        *(hash + hash2) = *(hash + 0x400 + (hash3 & 0xffff)) = pos;
-        *(hash + 0x10400 + hashValue) = pos;
+        *(hash + hash2) = *(hash + 0x400 + (hash3 & 0xffff)) = /* R145: triple chain, orig store order main->hash3->hash2 (orig mov [eax+ecx*4+0x41000],ebx 0x48b8b1, and edx,0xffff/store 0x48b8b8-be, and edi,0x3ff/store 0x48b8c5-cb, both hash copies materialised; R132 chained only hash2/hash3, main stored last, obj 212 vs orig 213). Confirm obj 213, mov edi,eax/mov edx,eax + long ANDs; refute 212 inert. */
+            *(hash + 0x10400 + hashValue) = pos;
     }
     __forceinline void Forward0048B850( /* B20R127: Forward as member method (obj 212 vs orig 213 short and-form; free forward R124/store member R126 inert, member forward only in B7A0 twin R126). Confirm 213 both long ands; refute 212 inert. */
         unsigned int cutValue, unsigned int cyclicSize,

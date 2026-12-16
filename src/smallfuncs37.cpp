@@ -328,7 +328,7 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
         }
         return 0; /* B20R115: literal-zero no-params return (return count both paths since B18; orig no-params epilogue mov eax,edi zero-reg 0x403e7d, count slot loaded only on format return 0x403f41; address-taken count via case-0 volatile cast can block const-prop and slot-load here). Confirm zero-reg epilogue toward 333; refute inert. Count never modified in this branch. */
     }
-    if (* *(int *volatile *)&cells) { /* R83: volatile-cast read of cells arg slot at format entry (orig 00403e86 mov eax,[esp+0x90]/cmp [eax],ebx/push ebp/mov ebp,eax; plain cells can claim a callee-saved seat at entry beside ebx=0/esi/edi, volatile cells param R74 was mangling-fatal RAH, cast form as R77 amx cast untried for cells; address-taken homes cells in arg slot forcing disp32 load, mangling YAHPAXPAHRAHH unchanged) */ /* B20R28: sequential if after the returning no-params branch, else dropped (obj 334 vs orig 333, +1 ahead of printvalue reloc +0xea). Prior axes were decl/slot/register homes, count/state zeroing, i/chInt scoping, switch/loop-tail/test forms, addr temp and flush-store form; the else-if linkage itself was never changed. The no-params arm always returns, so the else only forces VC7.1 to keep a jump over / into the format arm; a plain following if lets the format walk fall through as orig, shedding the extra byte. Semantics identical. */
+    if (!* *(int *volatile *)&cells) return 0; /* R145: early return 0 on empty format, count provably 0 (orig cmp [eax],ebx/jz 0x403e7d shared edi=0 epilogue before push ebp, no count load; guard polarity at this site untried R107/R115 elsewhere. Confirm shared epilogue no count load toward 333; refute inert/growth) */ /* R83: volatile-cast read of cells arg slot at format entry (orig 00403e86 mov eax,[esp+0x90]/cmp [eax],ebx/push ebp/mov ebp,eax; plain cells can claim a callee-saved seat at entry beside ebx=0/esi/edi, volatile cells param R74 was mangling-fatal RAH, cast form as R77 amx cast untried for cells; address-taken homes cells in arg slot forcing disp32 load, mangling YAHPAXPAHRAHH unchanged) */ /* B20R28: sequential if after the returning no-params branch, else dropped (obj 334 vs orig 333, +1 ahead of printvalue reloc +0xea). Prior axes were decl/slot/register homes, count/state zeroing, i/chInt scoping, switch/loop-tail/test forms, addr temp and flush-store form; the else-if linkage itself was never changed. The no-params arm always returns, so the else only forces VC7.1 to keep a jump over / into the format arm; a plain following if lets the format walk fall through as orig, shedding the extra byte. Semantics identical. */
         /* B20R16: chInt declared inside the loop below
            (obj 343 vs orig 333, printvalue reloc +0xed
            vs orig +0xea; B20R14 pre-increment inert).
@@ -464,7 +464,6 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
             if (!p[1]) break; /* B20R114: lookahead tail, see above */
             ++p;
         } while (1); /* B20R32: p walk, see above */
-    }
     return count; // B18R8: orig returns count (edi 0) on both paths
 }
 #undef state

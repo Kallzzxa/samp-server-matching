@@ -658,11 +658,11 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
                push ebx first, cmp dl,al + volatile
                re-call kept; refute inert 154 push esi
                first. Mangling/semantics = orig. */
-            if (Helper00468C60_19(
-                     (unsigned char)*s) ==
-                Helper00468C60_19(
+            if ((ca = (unsigned char)Helper00468C60_19(
+                     (unsigned char)*s)) ==
+                (unsigned char)Helper00468C60_19(
                     (unsigned char)*
-                        (volatile const char *)sub)) {
+                        (volatile const char *)sub)) { /* R145: named ca peel restored (obj 126 vs orig 152; R140 unnamed peel deleted 154->130, R144 130->126; orig full peel mov dl,al/cmp dl,al 0x468cc7-d7 + volatile re-call, inner mov bl,al. Confirm peel reappears size toward 154/152; refute peel deleted ~126) */
                 /* B20R87: named diff = s - sub inside the
                    peel block (orig mov edi,esi/sub edi,ebp
                    at 468cdb only after the peel cmp passes,
