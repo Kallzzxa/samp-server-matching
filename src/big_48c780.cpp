@@ -1185,7 +1185,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
            toward it), frame 0x64/0x6c either way;
            refute: still 4552 (VC already kept EAX and
            sunk the volatile store for free). */
-        unsigned int shortRepPrice =
+        register const unsigned int shortRepPrice = /* R154: register+const head shortRepPrice (obj 4552 vs orig 4548 +4, frame 0x64 vs 0x6c; plain temp since B20R103, add commute B20R111, hint/const never on this claimant; distinct from r152 register+const repPrice and r151 const-drop on main-loop price2). Orig value EAX-resident only: add eax,esi 0x48ca79, cmp eax,ecx 0x48ca7e, mov [ebp+0x564],eax 0x48ca82, no slot store/reload. Confirm=size toward 4548 and/or frame toward 0x6c, EAX-resident compare/store kept; refute=inert 4552/0x64. Write-once, semantics/call order unchanged. */
             GetShortRepPrice(state, p, posState) + repMatchPrice; /* B20R111: commute head short-rep price add (obj 4552 vs orig 4548, frame 0x64 vs 0x6c; commutes R96-R102/R107-R109 missed site, R103 plain temp kept operand order, R110 align(8) inert). Orig 0x48ca6e call GetShortRepPrice, result EAX, 0x48ca79 add eax,esi esi=repMatchPrice, call result LEFT addend/destination opposite source. Confirm size toward 4548 or frame toward 0x6c; refute inert 4552 canonicalised. Semantics/call order unchanged. */
         if (shortRepPrice < p->optimum[1].Price) {
             p->optimum[1].Price = shortRepPrice;

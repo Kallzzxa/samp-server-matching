@@ -1159,7 +1159,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            instruction multiset unchanged, size stay 2341.
            Confirm cluster flips/past +0x380; refute
            identical diff (canonicalised) or size change. */
-        const double instKbits =
+        register const double instKbits = /* R154: register re-added to const instKbits only (exact 2341; register dropped cumulatively from all 7 FP locals R149, scaling-in-local R146/if-chain R148/pragma-drop R150/scope-drop R152/kbits const-drops R151/R153 landed since -- single register re-add in this forest never tried). Orig mov edi,[esi+0x108] queue load 0x44f490 before mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; instKbits tree tails the staging the queue load is held across, so its storage-class flag is a fresh scheduler tie-break input at the swap. Confirm: cluster +0x380 flips at 2341 or first diff past it; refute: identical diff (hint canonicalizes) or size change. Value/multiset unchanged. */
             s->bitsPerSecondOverLastSecond * 0.001;
         // B19R1: const kbits locals too (same size,
         // first diff moved +0x2d8 -> +0x386 under the

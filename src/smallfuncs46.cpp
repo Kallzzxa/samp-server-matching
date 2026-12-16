@@ -3314,7 +3314,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
            toward 1957; refute: inert (load sunk to push)
            or sockR takes a slot/home. Same value/order,
            not mangled. */
-        const int sockR = sock; /* B20R129: const sockR write-once claimant (orig 49ea19 mov edx,[esp+0x48] sock preload before mov ecx,console/pushes/push edx/call; plain copy R121, constness never varied). Confirm edx preload ahead of ecx load, size toward 1986; refute inert load sunk to push or sockR slot/home grows */
+        register const int sockR = sock; /* R154: register added to const sockR (plain copy R121, const R129, register never on sockR; orig mov EDX,[ESP+0x48] sock preload 0x49ea19 before mov ECX,[0x4fc43c] 0x49ea1d, push 0x10/addr/EBX, push EDX last 0x49ea2b, call 0x490770 -- EDX claimant retained through ECX load and all pushes, dies at call). Confirm=EDX preload ahead of ECX load, push EDX last, size toward 1986; refute=inert 2010, load sinks to final push, or sockR takes slot/callee-saved home. */ /* B20R129: const sockR write-once claimant (orig 49ea19 mov edx,[esp+0x48] sock preload before mov ecx,console/pushes/push edx/call; plain copy R121, constness never varied). Confirm edx preload ahead of ecx load, size toward 1986; refute inert load sunk to push or sockR slot/home grows */
         g_004FC43C_46->Method00490770(sockR, dataCopy, &g_0051C190_46,
                                       16);
         return 1;

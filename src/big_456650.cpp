@@ -1728,7 +1728,7 @@ void __stdcall ProcessNetworkPacket(
            >=2979 toward 2989; refute stays 2973
            (claimant inert) or overshoots >2991. */
         register int outBytes = out.GetNumberOfBytesUsed(); /* R142 joint revert (5/6) */
-        char *outData = out.GetData();
+        char *outData(out.GetData()); /* R154: direct-init outData (orig reloads out.m_c mov eax,[esp+0x48]/push eax per V07 iter 0x45706a, edi reload 0x457088/push edi SendTo2 0x4570b7; cached claimant copy-init in every dose, register R37/plain R102, direct-init birth node never); confirm=shrink from 3005 toward 2989, V07/SendTo2 pushes kept; refute=inert 3005 or grows */
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(outData, outBytes,
                                        systemAddress);

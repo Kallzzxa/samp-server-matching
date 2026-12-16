@@ -2202,7 +2202,7 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
                 state = unwind[state].m_0;
                 break;
             }
-            Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,
+            Func004A961B(pCatch, 0, (CFuncInfo36 *)b, /* R154: drop redundant (CReg36 *) cast on already-typed pCatch at unwind call, plain-form completion after R152/R153 cast drops elsewhere (exact 452, edi/esi homing rotated ahead of mov ebx,ecx +0xd vs orig 0x4a9759; orig handler push edi=pCatch 0x4a9872 last before call 0x4a961b); confirm=452, mov ebx,ecx first/first-diff later; refute=inert rotation or size/slot change */
                          state);
             result = 0;
         }
