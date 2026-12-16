@@ -5328,3 +5328,31 @@ samp-server **3570/3740 (95.45%, bytes 85.68%)**,
 total **4009/5243**. Remaining 170 (165 units + 5
 funclets). Plateau, satuan/round; 100% all-C++ not
 near, link step not done.
+
+## Batch 20 round 155 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+150 dosed, 0 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. Zero unit gains zero unit losses, funclets
+178/183, CI 49926328797 success: 3832/4152. Only 11
+units changed obj detail; rest inert. Improvements
+kept: 0x40e190 volatile src 217->224 vs orig 228,
+0x44ff40 volatile cnt 196->199 vs 213, 0x47f7e0
+union-alias f3 477->478 vs 481, 0x45eee0/0x4851d0
+back to exact size byte mismatch. Record commit
+reverts size regressions: amx_Exec OP_ZERO operand-
+first exact->5196 vs 5176, 0x45dd40 split m_448
+stores exact->403 vs 405, 0x47f9d0 volatile level155
+exact->238 vs 230, 0x49b4c0 volatile carryp 239->247
+vs 243, 0x49b5c0 volatile remp 201->215 vs 202.
+RunUpdateCycle register const tick / StatisticsToString
+register elapsedSeconds / ProcessNetworkPacket const
+register mutex / GetOptimum-family register-enum
+claimants all inert (4777 vs 4780, funclet 0x4b0ff7
+still uncredited / 2341 exact / 3005 vs 2989).
+samp-server **3570/3740 (95.45%, bytes 85.68%)**,
+total **4009/5243**. Remaining 170 (165 units + 5
+funclets). Plateau, satuan/round; 100% all-C++ not
+near, link step not done.
