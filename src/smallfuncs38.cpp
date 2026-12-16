@@ -4452,10 +4452,12 @@ pluginLoop38:
         do {
             int pluginResult( /* R144: plain pluginResult, register+const dropped (claimant since R97, direct-init R124, kept through R141 plain i/queue/list/drainNode/size; obj 350 merged vs orig 362 two Head sites). Orig V04 result eax-only test eax/jz 0x457de2, cmp eax,2/jz 0x457de6; plain upstream result may reseat edi/ebx claimant priority and unmerge Head. Confirm toward 362 two Head sites; refute inert 350 merged. */ /* B20R124: pluginResult direct-initialized, copy-init since register+const R97 (obj 350 merged vs orig 362 two Head sites; orig V04 result test eax,jz V15 / cmp eax,2,jz drain 457de2-457de9, direct-init next R114/pkt R116 inert in this unit, pluginResult never direct). Construction-form birth node for the per-iteration claimant may reseat i/packet ranges and unmerge Head sites. Confirm obj toward 362, two Head sites; refute inert 350 merged. */
                 ((CPlugin38 **)m_3b8.m_0)[i]->V04(this, (void *)pkt)); /* R137: V04 packet argument via pkt claimant, plain packet at this site in every prior dose (V15 arg via pkt R125 and final return via pkt R135 only; obj 350 merged vs orig 362 two Head sites; orig packet in edi from Pop through 0x28/0x15 arms and V04 loop, push edi at 457dde, i in ebx -- tying the per-iteration V04 argument to the register-const pkt range instead of the plain packet range may reseat edi claimant priority against ebx i across drain/plugin rotation and unmerge the Head sites). Confirm obj toward 362, two Head sites, push edi kept; refute inert 350 merged or grows. */
-            if (pluginResult == 0) /* R152: pluginResult plain if-chain, switch R109 dropped (obj 350 merged vs orig 362 two Head sites; orig test eax,eax/jz V15 0x457de2, cmp eax,2/jz drain 0x457de6 -- if-chain, not switch; switch predates plain strip R141/plain pkt R150/list-queue addressing R147-R149 and stayed inert through them, plain form in current context untried). Confirm: obj toward 362, two Head sites, test/jz + cmp2/jz kept; refute: inert 350 merged or grows. */
+            switch (pluginResult) { /* R109: dispatch switch orig test/jz + cmp2/jz 457de2 */
+            case 0:
                 goto v15_38;
-            if (pluginResult == 2)
+            case 2:
                 goto drain;
+            }
         } while (++i < m_3b8.m_4);
     }
     return (void *)pkt; /* R135: final return via pkt claimant, plain packet in every dose (V15 arg via pkt R125 only; orig packet in edi from Pop through 0x28/0x15 arms and V04 loop, mov eax,edi 457dfa at exit, obj 350 merged vs orig 362 two Head sites); confirm obj toward 362, two Head sites, packet edi/mov eax,edi kept, refute inert 350 merged. */

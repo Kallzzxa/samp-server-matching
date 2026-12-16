@@ -5247,3 +5247,30 @@ const price2 drop all inert (5176 exact / 2341 exact /
 Remaining 170 (165 units + 5 funclets). Plateau,
 satuan/round; 100% all-C++ not near, link step not
 done.
+
+## Batch 20 round 152 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+150 dosed, 0 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. Zero unit gains zero unit losses, funclets
+178/183, CI 49912523968 success: 3832/4152. Only 8
+units changed obj detail; rest inert. Improvements
+kept: 0x47b180 first-diff +0x6->+0x1d exact size,
+0x471c40 132->129 vs orig 130. Record commit reverts
+size regressions: amx_Exec OP_MOVS MEMACCESS tail
+exact 5176->5184, 0x457ca0 pluginResult switch-to-
+if-chain 361->402 vs 362, 0x468c80 optimize("cg",off)
+141->256 vs 152, 0x4793f0 p2v claimant removal
+exact->385 vs 383, 0x4784b0 dead p3v decl removal
+287->284 vs 303, 0x49b4c0 limb152 claimant 239->237
+vs 243. RunUpdateCycle const lastPingValue claimant /
+StatisticsToString nested-scope drop / ProcessNetwork-
+Packet const pending / GetOptimum register+const
+repPrice all inert (4777 vs 4780, funclet 0x4b0ff7
+still uncredited / 2341 exact / 3005 vs 2989 / 4552
+vs 4548). samp-server **3570/3740 (95.45%, bytes
+85.68%)**, total **4009/5243**. Remaining 170 (165
+units + 5 funclets). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
