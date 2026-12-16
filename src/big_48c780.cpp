@@ -720,28 +720,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * litPrice/newLen hoists -- then -3 is pure
      * scheduling/pad and decl-order route closes. */
     volatile unsigned int optimumEndIndex; /* B20R4 numFastBytes loop-local below */
-    /* B20R125: cur+i as one grouped declarator (obj 4552 vs
-       orig 4548 +4, frame sub 0x64 vs orig 0x6c; align8/
-       state-pair/volatile-shadow/bound-first-clamp/price2-
-       commute/const-head all hit the 4663 attractor and are
-       avoided, struct grouping R101/R115-R117, member swap
-       R112, commutes R96-R111, guard shapes, volatile reads
-       and hoists all land 4552). Orig homes cur in the low
-       slot [esp+0x14] (tail inc/cmp/store 0x48d905-0x48d914,
-       Backward arg reload 0x48d92d) directly below
-       optimumEndIndex [esp+0x18], while i/pairIndex lives in
-       the dead p-arg slot [esp+0x80] with no frame slot of
-       its own. Two separate declarators give VC two
-       independent claimants to seat/pack (frame two slots
-       short); one grouped declarator is the remaining
-       untried declaration-shape axis for this pair and
-       reseats claimant priority/slot packing without adding
-       a claimant (the 4663 trigger class). Confirm: size
-       drops toward 4548 and/or frame grows toward 0x6c;
-       refute: inert 4552/0x64 (grouping canonicalised) --
-       then declaration shape for cur/i is closed. Semantics
-       and mentions unchanged. */
-    unsigned int cur, i;
+    unsigned int cur;
+    unsigned int i;
     /* B20R45: one function-scope pairIndex for all
        three match phases (obj 4545 vs orig 4548, -3,
        frame sub 0x64 vs orig 0x6c; R44 repMaxLen read,

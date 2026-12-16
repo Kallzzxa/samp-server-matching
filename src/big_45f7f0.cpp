@@ -1181,7 +1181,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             i = 0;
             int pluginTime = (int)(time / 1000);
             for (;
-                 i < messageHandlerList.Size(); ++i) { /* B20R125: prefix ++i plugin-loop tail (obj 2614 vs orig 2613 +1 before +0x33e cleanup reloc; prefix ++seq/++i-ack/++m_414/++m_3c0/++m_3c4/++m_45c inert, ++m_3b8 cascaded 2630 reverted, this i site never varied). Orig inc edi 0x45fc6d feeds cmp edi,ecx 0x45fc6e directly -- incremented i itself is the tail-condition claimant; prefix ties update result to i node, reshuffling loop pad targeting -1. Confirm 2614->2613, +0x33e shift clears; refute still 2614 canonicalised. Iteration count/Size calls/EH unchanged. */
+                 i < messageHandlerList.Size(); i++) {
                 messageHandlerList.m_0[i]->OnReceive(
                     packet, m_6fc, systemAddress,
                     *(volatile int *)&pluginTime, 0);

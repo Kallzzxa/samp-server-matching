@@ -4359,3 +4359,31 @@ samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
 **4001/5243**. Remaining 178 (173 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 125 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool
+(case-insensitive vs matched.txt): ~119 dosed, ~36 units
+untouched on worker inference-proxy 429, skipped
+smallfuncs44 x10 + logprintf 0x492160 x87 +
+Packet_ClientJoin 0x49cea0 / 0x471c40 / 0x475830 axes
+exhausted. First CI 49759622384 failed compile:
+smallfuncs41 0x483320 tail end load via self41 out of
+scope (C2065), fixed 1ce96a00 restoring implicit this.
+CI 49760268033 success: byte-match summary 3824/4152
+(same as rounds 104-124), funclets 178/183, uncredited
+still 0x4b0ff7 + Packet_ClientJoin 4, zero gains, zero
+losses (no new samp-server MATCH). Overshoot doses
+reverted in this record commit: GetOptimum cur/i grouped
+declarator obj 4552 -> 4663 attractor vs orig 4548,
+big_45f7f0 plugin-loop ++i obj 2614 -> 2630 vs orig
+2613. amx_Exec OP_RET ebp-direct inert obj 5192 vs orig
+5176 (OP_RETN next candidate); RunUpdateCycle SHA
+Update +8 this-offset inert obj 4767 vs orig 4780,
+funclet 0x4b0ff7 uncredited; 0x49e480 register const
+language inert obj 2010 vs orig 1986.
+matched.txt unchanged pending re-verify CI:
+samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
+**4001/5243**. Remaining 178 (173 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.
