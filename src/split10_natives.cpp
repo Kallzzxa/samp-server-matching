@@ -41,7 +41,20 @@ extern char g_buf00471C40[];
 extern void Helper00495CC0(void *net, int v, const char *str);
 
 struct CNet00471C40 {
-    void Helper(int v, const char *str);
+    /* R139: authentic __cdecl varargs member tail
+       (units.csv 0x495cc0 ?Wrap@@QAAXHPBDZZ; orig
+       mov eax,[ebx+4] 0x471c9f, mov ecx,[g_pNetGame]
+       0x471ca2, push esi/eax/ecx, call, add esp,0xc;
+       obj 127 vs orig 130, len coalesces into dead amx
+       home [ebp+8] dropping push ecx len slot 0x471c43/
+       lea-mov [ebp-4]). Free-function Helper00495CC0
+       mimic and thiscall member tail R80 both tried;
+       __cdecl varargs member (hidden this pushed last)
+       never. Hidden-this claimant reseeds frame coloring
+       toward len claiming [ebp-4]. Confirm push ecx at
+       +0x3, lea/mov [ebp-4], size 130; refute inert 127.
+       Semantics/mangling unchanged, twin untouched. */
+    void __cdecl Helper(int v, const char *str, ...);
 };
 
 /* R86: aggregate by-value amx parameter (top-level const
@@ -703,7 +716,7 @@ done00471C40:
        align-len + register p + member-tail shape.  Keeping
        amx nominally live to the tail makes len's range
        overlap amx's, forcing its own [ebp-4] slot. */
-    const int pid137W1 = p[1]; /* R137: const pid137W1 eax claimant between done label and tail call, p[1] extracted from arg list (orig 471c9f mov eax,[ebx+4] before 471ca2 mov ecx,[g_pNetGame], then push esi/eax/ecx; obj 127 vs orig 130, len coalesces into dead amx home [ebp+8] dropping push ecx len slot 471c43/lea-mov [ebp-4]/lea esp,[ebp-0x10] epilogue; every prior claimant was len/amx/params/p/str/n, tail p[1] load never claimed, inline RTL arg eval can fold push dword[ebx+4] or seat ecx g-load first). Confirm mov eax,[ebx+4] ahead of ecx g-load, push ecx at +0x3, lea/mov [ebp-4], size 130; refute inert 127 or pid137W1 home slot grows frame. Semantics/mangling unchanged, twin untouched. */ CNetGameShared * const net138 = g_pNetGame; /* R138: const net138 ecx claimant after pid137W1, g_pNetGame extracted from arg list (orig 471c9f mov eax,[ebx+4] then 471ca2 mov ecx,[g_pNetGame], push esi/eax/ecx; obj 127 vs orig 130, len coalesces into dead amx home [ebp+8] dropping push ecx len slot 471c43/lea-mov [ebp-4]; R137 named only the eax claimant, ecx global load never named). Completing the tail claimant pair in orig order reseeds allocation toward len claiming [ebp-4]. Confirm: push ecx at +0x3, lea/mov [ebp-4], size 130, eax before ecx; refute: inert 127. Semantics/mangling unchanged, twin untouched. */ Helper00495CC0(net138, pid137W1, amx.p ? str : str);
+    const int pid137W1 = p[1]; /* R137: const pid137W1 eax claimant between done label and tail call, p[1] extracted from arg list (orig 471c9f mov eax,[ebx+4] before 471ca2 mov ecx,[g_pNetGame], then push esi/eax/ecx; obj 127 vs orig 130, len coalesces into dead amx home [ebp+8] dropping push ecx len slot 471c43/lea-mov [ebp-4]/lea esp,[ebp-0x10] epilogue; every prior claimant was len/amx/params/p/str/n, tail p[1] load never claimed, inline RTL arg eval can fold push dword[ebx+4] or seat ecx g-load first). Confirm mov eax,[ebx+4] ahead of ecx g-load, push ecx at +0x3, lea/mov [ebp-4], size 130; refute inert 127 or pid137W1 home slot grows frame. Semantics/mangling unchanged, twin untouched. */ CNetGameShared * const net138 = g_pNetGame; /* R138: const net138 ecx claimant after pid137W1, g_pNetGame extracted from arg list (orig 471c9f mov eax,[ebx+4] then 471ca2 mov ecx,[g_pNetGame], push esi/eax/ecx; obj 127 vs orig 130, len coalesces into dead amx home [ebp+8] dropping push ecx len slot 471c43/lea-mov [ebp-4]; R137 named only the eax claimant, ecx global load never named). Completing the tail claimant pair in orig order reseeds allocation toward len claiming [ebp-4]. Confirm: push ecx at +0x3, lea/mov [ebp-4], size 130, eax before ecx; refute: inert 127. Semantics/mangling unchanged, twin untouched. */ ((CNet00471C40 *)net138)->Helper(pid137W1, amx.p ? str : str);
     /* B20R14: amx liveness extended to the return
        expression (obj 129 vs orig 130 with the SLen
        aggregate inert: len still shares the dead amx

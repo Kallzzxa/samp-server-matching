@@ -487,7 +487,7 @@ int Func00474B40(void *, /* B20R100: register params formal (still mismatched th
            keeps the single eax=[g] reload live for
            mov edi,[eax+8] at 0x474bcd. Bound,
            values and order identical. */
-        obj = g_004FC438->m_14->GetAt(id);
+        obj = pool->GetAt(id); /* R139: obj via the pool local, not a g->m_14 reload (orig 221: mov esi,[eax+0x14] 0x474bbe reloads pool base after the create call clobbered ecx, ebp=[esi+edx*4+0xf46280]; g-reload spelling in every dose). Authentic native reads its pool local; compiler must still reload/home pool across the call, reseating claimants amid the rot-store pushes. Confirm 221 esi pool reload + ebp slot load; refute inert or pool homed callee-saved early/size moves. Same object/order. */
         /* R84: split obj/ppool tests with the ppool
            load between them (orig test ebp,ebp /
            mov edi,[eax+8] / je fail / test edi,edi /

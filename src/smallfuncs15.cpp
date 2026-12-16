@@ -127,9 +127,7 @@ struct CPool004715D0 {
     /* B20R56: __forceinline + register temp inside helper (matched-sibling GetSlotState shape; R52-R55 nested/caller-e/r/demote inert obj116 vs orig121). Orig push esi/mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi/jz with pool=eax/params=edx/id=ecx live: dying slot temp is helper-local register claimant, not caller e. Same checks/values. */
     __forceinline int GetSlotState(unsigned short id)
     {
-        if (id >= (unsigned short)2000) { // B20R10F
-            return 0;
-        }
+        /* R139: bound re-check dropped, mirroring R138 GetObject drop (obj 125 vs orig 121; orig single cmp cx,0x7d0/jnc 0x4715ee then movzx ecx,cx/push esi slot test, current caller id>1999 goto-fail + this re-check). Sole caller proved id<=1999 before the slot test, so the check is dead in context; dropping it sheds any uneliminated cmp/jcc toward 121. Confirm size toward 121 single bound cmp push/pop esi slot kept; refute inert 125 or size moves away, then restore. */
         /* B20R47: direct (int) slot return, exact matched
            sibling shape (smallfuncs9 GetSlotState returns
            (int)m_pp[id]; R46 helper-local e + return 0/1
@@ -892,7 +890,7 @@ void Func0046D2A0(register char **const out, /* R134: top-level const out (exact
        mov [ecx],al copy, mov [ecx],0x20 pad and mov
        [ebx],ecx final store, so restore single p for
        copy+pad+store; new axis is plain s above. */
-    for (register long i = n; i; --i) { /* R117: copy loop for-header, if+do-while before (orig test eax,jz pad, push ebp/mov ebp,eax, dec ebp/jnz 0x46d2ef-ff, exact 126 p/prec swap; counter born/stepped in loop node never here). Confirm 126 p=ecx/prec=edx; refute swap persists) */
+    while (n) { /* R139: copy counter is n itself, separate i claimant dropped (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] 0x46d2a5 / prec=edx; orig copy counter is the clamped n value itself moved eax->ebp because mov al,[esi] clobbers eax, test eax,eax/jz 0x46d2ef, dec ebp/jnz 0x46d2fe, n dead after prec=width-n -- no second counter value exists in orig, i copy claimant in every dose since R117 for-header). Removing the extra claimant reseeds caller-saved colouring so prec/pad claim edx and p falls to ecx. Same iterations/values/order. Confirm 126 mov ecx,[ebx] prec/pad edx; refute swap persists/size moves. */ /* R117: copy loop for-header, if+do-while before (orig test eax,jz pad, push ebp/mov ebp,eax, dec ebp/jnz 0x46d2ef-ff, exact 126 p/prec swap; counter born/stepped in loop node never here). Confirm 126 p=ecx/prec=edx; refute swap persists) */
             /* R86: p store/increment split both loops
                (exact 126, p=edx/prec=ecx swapped vs orig
                p=ecx mov ecx,[ebx]/mov [ecx],al/inc ecx,
@@ -906,6 +904,7 @@ void Func0046D2A0(register char **const out, /* R134: top-level const out (exact
             /* B20R111: prefix ++p in copy loop, postfix p++ before (orig p=ecx mov ecx,[ebx] 0x46d2a5, mov [ecx],al/inc ecx 0x46d2f8-fa, prec/pad=edx chain; obj exact 126 only p=edx/prec=ecx swapped thru R110 unsigned-long i + R107 fused pad + R106 split p; store/inc split since R86 but increment spelling never varied). Prefix form renumbers the p claimant against prec at its hottest use, aiming p falls to ecx and prec/pad claim edx. Same values/order, p already dereferenced. Confirm: size 126, entry mov ecx,[ebx], prec/pad edx; refute: swap persists or size moves. */
             ++p;
             ++s; /* B20R122: prefix s advance in copy loop, postfix s++ since R88 split (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] 0x46d2a5, prec=edx mov edx,[esp+0x1c] 0x46d2b2, copy mov [ecx],al/inc ecx/add esi,4 0x46d2f8-fb; prefix respellings done for scan n R116, copy p R111, pad prec R120, pad p R118 -- s the sole postfix increment left). Prefix spelling puts s in the same plain-counter claimant class as p at the copy node, aiming p falls to ecx and prec/pad keep edx. Confirm: size stays 126, entry mov ecx,[ebx], prec scan/pad in edx. Refute: swap persists or size moves. Same values/order, mangling unchanged. */
+            --n; /* R139: see while (n) above */
     }
     while (0 < prec) { /* B20R114: constant-left pad test, worker 429 fill (orig test edx,edx/jle 0x46d302 prec/pad edx, p=ecx; prec>0 spelling every dose, exact126 p/prec swap thru R113). Bound-first node may reseat prec/pad edx, p ecx. Confirm 126 mov ecx,[ebx] prec edx; refute swap persists. */ /* B20R104: pad loop as while head-test, if+do-while dropped (exact 126, only p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] 0x46d2a5 / prec=edx; scan/clamp/copy forms dosed R101-R103, pad loop form never varied). Orig pad is head-test: test edx,edx/jle exit 0x46d2302, head mov eax,[edi]/test eax,jz exit, dec store, dec edx, mov [ecx],0x20, inc ecx, test edx,edx/jg head 0x46d2314. While spelling puts prec's test at the loop head as orig, renumbering the prec/pad claimant ahead of the body so prec/pad should claim edx and p fall to ecx. Confirm size 126, entry mov ecx,[ebx], prec/pad edx; refute swap persists or size moves. Same checks/order/values. */
         if (!*r)

@@ -167,7 +167,7 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
             goto fail;
     }
     {
-        const unsigned int &numHashBytes = EU424(p, 0x48); // R138: upstream field-access numHashBytes reference alias, obj 376->372 vs orig 374 (CI 49826570759), kept; other R138 LZMA doses regressed and reverted in record commit. /* B20R127: register+const numHashBytes (obj 376 vs orig 374 extra push/pop, push ebp first; const-only R94, register+const never on this claimant). Orig edx caller-saved mov edx,[esi+0x48] 0x48ab53 cmp edx,2/3/4, 4 callee-saved seats. Confirm 374 push edi first; refute inert 376. */ /* B20R94: const numHashBytes local (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; plain total/historySize/alloc2 R90-R92 and late historySize birth R93 kept, register hints exhausted. Orig numHashBytes is caller-saved edx from 0x48ab53 through cmp edx,2/3/3/4, born while edi dictSize/ebp a4/esi p/ebx history are all live, so a callee-saved seat for this write-once plain local is the fifth seat behind the +2. Const tried on params R2, never on this local; const home may reseed it to edx. Confirm: 374 push edi first, edx numHashBytes; refute: still 376/push ebp, extra seat is elsewhere) */
+        /* R139: direct field access EU424(p,0x48) at each numHashBytes test, no local claimant (R138 reference alias overshot 376->372 vs orig 374; orig single edx load 0x48ab53 cmp 2/3/2/3/4 through 0x48abc5, upstream p->numHashBytes field form; value-copy local was 376, alias 372, direct field untried). Confirm: 374, edx cached across cmps; refute: inert 372 or reloads grow past 374. */ // R138: upstream field-access numHashBytes reference alias, obj 376->372 vs orig 374 (CI 49826570759), kept; other R138 LZMA doses regressed and reverted in record commit. /* B20R127: register+const numHashBytes (obj 376 vs orig 374 extra push/pop, push ebp first; const-only R94, register+const never on this claimant). Orig edx caller-saved mov edx,[esi+0x48] 0x48ab53 cmp edx,2/3/4, 4 callee-saved seats. Confirm 374 push edi first; refute inert 376. */ /* B20R94: const numHashBytes local (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; plain total/historySize/alloc2 R90-R92 and late historySize birth R93 kept, register hints exhausted. Orig numHashBytes is caller-saved edx from 0x48ab53 through cmp edx,2/3/3/4, born while edi dictSize/ebp a4/esi p/ebx history are all live, so a callee-saved seat for this write-once plain local is the fifth seat behind the +2. Const tried on params R2, never on this local; const home may reseed it to edx. Confirm: 374 push edi first, edx numHashBytes; refute: still 376/push ebp, extra seat is elsewhere) */
         /* B20R93: historySize birth deferred to the
            m_50/m_58/m_18 store block below (reorder;
            obj 376 vs orig 374, push ebp first vs orig
@@ -208,7 +208,7 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
            total's home is not the extra seat). */
         EU424(p, 0x20) = a4;
         EU424(p, 0x54) = 0;
-        if (numHashBytes == 2) {
+        if (EU424(p, 0x48) == 2) {
             hashSizeSum = (EHashSum0048AAD0)0xffff; /* B20R105 enum assign */
         } else { // B20R95: upstream form, hashSizeSum mutated directly, no v local (orig ecx/eax chain 0x48ab6f-0x48aba9 one value ending eax=hashSizeSum; separate v extra claimant may be fifth callee-saved seat obj 376 vs orig 374 push-ebp-first; direct mutation LZMA SDK form untried, R89 in-place only later sum. Confirm size toward 374 prefix order; refute inert/seat shift)
             hashSizeSum = (EHashSum0048AAD0)(dictSize - 1); /* B20R105 enum assign */
@@ -218,7 +218,7 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
             hashSizeSum = (EHashSum0048AAD0)((((unsigned int)hashSizeSum | 0x1fffe00) >> 8) | (unsigned int)hashSizeSum); /* B20R116: compound-assign >>8 smear step (orig mutates hash home in place, or eax,ecx/shr eax,1 tail; >>1/>>2/>>4/final compound R109-R115, >>8 plain reassign. Confirm size toward 374; refute inert 376) */ /* B20R105 enum smear, unsigned shift */
             (unsigned int &)hashSizeSum >>= 1; /* B20R115: compound-assign final smear shift (orig shr eax,1 in place 0x48ab92 after or eax,ecx 0x48ab90, cmp eax,0x1000000 0x48ab94; R109/R111/R112 compound-assigned only the >>1/>>2/>>4 or-steps, this final shift stayed plain enum reassign which may birth a second claimant for the fifth callee-saved seat, obj 376 vs orig 374 push-ebp-first. Confirm shr in place, size toward 374 push edi first; refute inert 376) */
             if (hashSizeSum > 0x1000000) {
-                if (numHashBytes == 3)
+                if (EU424(p, 0x48) == 3)
                     hashSizeSum = (EHashSum0048AAD0)0xffffff; /* B20R105 enum assign */
                 else
                     hashSizeSum = (EHashSum0048AAD0)((unsigned int)hashSizeSum >> 1); /* B20R105 enum shift, unsigned */
@@ -226,11 +226,11 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
         }
         EU424(p, 0x2c) = hashSizeSum;
         (unsigned int &)hashSizeSum += 1; /* B20R120: compound-assign hashSizeSum inc (orig inc eax in place 0x48abac after m_2c store, eax home through hashBytes add; smear steps compound R109-R116, this inc plain enum reassign. Confirm inc eax, size toward orig 374 push edi first; refute inert 376) */
-        if (numHashBytes > 2)
+        if (EU424(p, 0x48) > 2)
             EU424(p, 0x54) = 0x400;
-        if (numHashBytes > 3)
+        if (EU424(p, 0x48) > 3)
             EU424(p, 0x54) += 0x10000;
-        if (numHashBytes > 4)
+        if (EU424(p, 0x48) > 4)
             EU424(p, 0x54) += 0x100000;
         /* R33: cyclic local restored, hashBytes stays
            inlined (R32 removing both went 372 -> 378
@@ -1787,8 +1787,8 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
            index form was the B18R5 dose vs dist[count];
            deref form untried on current shape). */
         /* R137: limitHit flag claimant eliminated, direct len test after stores below (orig sub edi,eax len 0x48b2d4, dec edx, cmp edi,ecx lenLimit 0x48b2d7, mov [ebx],edi / mov [ebx+4],edx stores, mov ebp,2 count, jnz 0x48b2e3 -- flags only, no materialised flag home, upstream Bt3 distances/offset stores then if maxLen==lenLimit; obj ~392 vs orig 396 frame 0x8, const limitHit born before stores in every recent form). Confirm: cmp edi,ecx sequenced with stores/jnz, no flag home, size toward 396; refute: inert ~392 or cmp sinks past count changing push chain. */
-        *dist = len;
-        *(dist + 1) = delta2;
+        dist[0] = len; /* R139: upstream Bt2 index stores distances[0]/[1] (obj ~392 vs orig 396 frame 0x8; deref form since R84, index form last judged B18 pre-R137 direct-test shape; orig mov [ebx],edi / mov [ebx+4],edx 0x48b2d9-db ebx=dist base). Confirm: [ebx]/[ebx+4] stores, size toward 396; refute: inert ~392. */
+        dist[1] = delta2;
         count = (ECount0048B210)2; /* B20R112 enum assign */
         /* B20R55: plain lenLimit compare again (R54
            volatile compare overshot obj392->402 vs
@@ -2300,7 +2300,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
     if (!(len >= 3)) /* B20R117: negated clamp test, twin b560 R113 (orig cmp eax,3 / jnc 0x48b4f5-4ff over mov eax,3; len<3 form here. Confirm jnc layout, size toward 446; refute inert 444) */
         len = (ELen0048B3A0)3; /* B20R112 enum assign */
     {
-        register unsigned int *result; /* B20R109: register result twin forms orig edi result across tail 0x48b527 (444 vs orig 446) */
+        /* R139: result const decl-init at call below, no separate result claimant (obj 444 vs orig 446 frame 0x10; twins b210 R127/b560 R134 const result decl-init kept, here register result decl separated from call by field-arg copies since R109; orig mov edi,eax/sub edi,ebp/sar edi,2 0x48b527-2e). Confirm: edi result chain, size toward 446; refute: inert 444. */
         /* B20R53: cur arg reloaded from p->m_0 at second call too (obj443 vs orig446; asm mov edx,[esi] at 0x48b514 before push edx 0x48b51a for 0x48aeb0 call, same field reload R52 added at first call 0x48b4dd -- cur local register-resident misses it, -2 of the -3). */
         /* B20R55: volatile matchPos read at second
            call too (asm mov edx,[esp+0x34] matchPos
@@ -2319,14 +2319,14 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
             unsigned int *const aSon = p->m_28;
             unsigned char *const aCur = p->m_0;
             const unsigned int aPos = p->m_4;
-            result = Func0048AEB0(
+            unsigned int *const result = Func0048AEB0(
                 lenLimitReg,
                 matchPos,
                 aPos, aCur, aSon,
                 aCyc, aCycSize, aCut,
                 dist + count, len);
+            count = (ECount0048B3A0)(result - dist); /* R139 const result, see above */
         }
-        count = (ECount0048B3A0)(result - dist); /* B20R120 enum assign */
     }
 advance:
     /* R33: spelled advance tail (obj 443 vs orig
@@ -2436,8 +2436,9 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
     cur = p->m_0;
     const unsigned int c0 = cur[0]; /* B20R120: const c0/c1 byte temps, twin 0x48b3a0 R113 form (orig movzx edx,[ecx] 0x48b584, movzx eax,[ecx+1] 0x48b587 before crc load/xor eax,edi; inline cur[] reads since R102. Confirm movzx pair before crc, size toward orig 425 frame 0x10; refute inert) */
     const unsigned int c1 = cur[1];
+    const unsigned int crc = p->m_60[c0]; /* R139: named crc claimant born before c2shift, orig load order (obj 426 vs orig 425 frame 0x10; twin b3a0 R137 crc137 kept, here crc inline in hash xor after c2shift birth; orig mov edi,[esi+edx*4+0x60] crc 0x48b58e before xor edx,edx/mov dh,[ecx+2] 0x48b592-94, xor eax,edi 0x48b5a3). Confirm: crc load before dh store, size toward 425; refute: inert 426. */
     unsigned int c2shift = 0; ((unsigned char *)&c2shift)[1] = cur[2]; /* B20R118: byte-store c2shift, twin b210 R117/b3a0 R118 form (orig xor edx,edx / mov dh,[ecx+2] 0x48b592-94 before xor eax,edi crc fold 0x48b5a3, xor eax,edx 0x48b5aa; shift form cur[2]<<8 since skeleton can emit movzx/shl claimant instead of dh byte store. Confirm xor/mov dh pair, size toward 425 frame 0x10; refute inert 426 or frame grows) */
-    hashValue = (EHash0048B560)(c1 ^ p->m_60[c0]); /* B20R120 c0/c1 temps */ /* B20R107 enum assign */ /* B20R102: hash xor operands swapped cur[1]-first, twin 0x48b3a0 R101 form (orig movzx eax,cur[1] 0x48b587, crc in edi 0x48b58e, xor eax,edi 0x48b5a3 destination is the cur[1] register, then mov ebp,eax hash2 copy 0x48b5a8 and xor eax,edx c2shift fold 0x48b5aa; crc-first here makes the crc load the xor destination claimant and can rotate eax/edi homes. R101 swapped only the crc3 xor at 0x48b5b8. Confirm xor into cur[1] reg, size toward orig 425 frame 0x10; refute inert) */
+    hashValue = (EHash0048B560)(c1 ^ crc); /* R139 crc claimant, see above */ /* B20R120 c0/c1 temps */ /* B20R107 enum assign */ /* B20R102: hash xor operands swapped cur[1]-first, twin 0x48b3a0 R101 form (orig movzx eax,cur[1] 0x48b587, crc in edi 0x48b58e, xor eax,edi 0x48b5a3 destination is the cur[1] register, then mov ebp,eax hash2 copy 0x48b5a8 and xor eax,edx c2shift fold 0x48b5aa; crc-first here makes the crc load the xor destination claimant and can rotate eax/edi homes. R101 swapped only the crc3 xor at 0x48b5b8. Confirm xor into cur[1] reg, size toward orig 425 frame 0x10; refute inert) */
     /* B20R49: hash2Value born through a volatile slot store (obj419 vs orig425; asm ebp=hash2 stored [esp+0x1c] at 0x48b5c1 before delta2 sub, reload ebp,[esp+0x1c] at hash store -- plain birth + volatile read at store R47 leaves the slot store missing; volatile birth store, not R48 twin self-assign after finalisation which regressed b3a0). */
     /* R85: pos load before hash2 birth/spill (orig mov edi,[esi+4] at 0x48b5a5, before ebp hash2 copy/and ebp,0x3ff/slot store 0x48b5c1; pos born after the spill lets VC seat it late instead of edi live across hash2 masking). */
     pos = p->m_4;

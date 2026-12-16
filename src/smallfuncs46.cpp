@@ -3236,7 +3236,6 @@ int Func0049E480(unsigned int ip,
             memcpy(ptr, name, nameLen);
             ptr = ptr + nameLen; /* B20R126: see c loop */
             *(int *)ptr = pool->Score46(i);
-            ptr = ptr + 4;
             /* B20R32: nested GetPing(GetAddress(i)).
                Orig keeps the peer vtable in esi across
                GetAddress (mov esi,[ecx] / call [esi+0xe8],
@@ -3248,9 +3247,33 @@ int Func0049E480(unsigned int ip,
                both the peer global and its vtable before
                GetPing. The nested expression makes addr
                an unnamed temp as orig. Semantics same. */
-            *(int *)ptr =
+            /* R139: ping result bound before the ptr
+               advance (obj 2010 vs orig 1986 incl tail;
+               statement-order axis R135 log-flag / R136
+               sockaddr / R137 x len test / R138 playersI
+               store, this interleave never varied).
+               Orig score store 0x49e973, peer/vtable
+               load, push i, lea sret temp, push it, THEN
+               add ebp,4 at 0x49e984 inside the
+               GetAddress setup, call, ping store
+               0x49e9af: the advance is an independent
+               node scheduled inside the call setup.
+               Written order here completed the advance
+               as its own statement before the GetPing
+               statement existed, pinning add ebp,4 ahead
+               of the peer load/pushes. Binding the ping
+               value first renumbers call vs advance
+               claimants so the advance can sink into
+               the setup as orig. Confirm: add ebp,4
+               after the sret push, size toward 1986;
+               refute: inert 2010 or ping takes a frame
+               slot/home. Same call order, same packet
+               bytes, mangling unchanged. */
+            const int ping139 =
                 g_0051C18C_46->GetPing46(
                     g_0051C18C_46->GetAddress46(i));
+            ptr = ptr + 4;
+            *(int *)ptr = ping139;
             ptr = ptr + 4; /* B20R126: see c loop */
         }
         goto cdTail; // B20R36: shared c/d tail (see 'c')

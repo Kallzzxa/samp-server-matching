@@ -1251,10 +1251,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     // Expected +40..+80, landing ~4510-4550; if
     // neutral, VC already unrolled and the gap is in
     // EXTEND/reconstruction allocation.
-    p->optimum[0].Backs[0] = reps[0];
-    p->optimum[0].Backs[1] = reps[1];
-    p->optimum[0].Backs[2] = reps[2];
-    p->optimum[0].Backs[3] = reps[3];
+    memcpy(p->optimum[0].Backs, reps,
+           kNumReps * sizeof(unsigned int)); /* R139: intrinsic memcpy for optimum[0].Backs copy (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; explicit 4-store unroll since B18R4, memcpy only in reps reconstruction, never here; not older-encoder guard r138, not sameByte bind r137). Orig explicit load/store pairs 0x48cacd-0x48cafb; 16-byte intrinsic expands to the same pairs but as one block-copy claimant, reseating repPair/price-family slots toward orig frame. Confirm size toward 4548 and/or frame toward 0x6c; refute inert 4552/0x64 or 4663 attractor. Same values/order, mangling unchanged. */
     /* B19R4: ascending optimum-init loop, upstream
      * GetOptimum shape (descending form was in the
      * 4539 base; upstream writes for (i = 2; i <=

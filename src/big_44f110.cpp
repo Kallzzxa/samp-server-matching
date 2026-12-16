@@ -125,7 +125,29 @@ struct RakNetStatistics {
        stay bit-identical, size should stay 2341.
        Risk: qualifier canonicalizes (cluster
        unchanged). */
-    const __int64 reliableMessageDataBitsResent; // 0x90
+    /* R139: field back to unsigned, casts below dropped.
+       Sole cluster +0x380: orig mov edi,[esi+0x108] queue
+       load 0x44f490 BEFORE mov [esp+0x78],ecx spill of this
+       field's low dword (ecx=[esi+0x90] 0x44f44c, high edx
+       [esi+0x94] 0x44f482) and fmul 0.001 0x44f49a; obj
+       spill first, queue load one slot late (R137 stats
+       alias, R138 const-cast messagesSent +10 both inert/
+       regressed, not retried). Signedness here was an R78
+       dose kept inert, and it is the only signed 64-bit
+       counter in the struct -- every other bit counter and
+       the upstream RakNet field are unsigned; the signed
+       type forced the R88/R93 (unsigned __int64) casts on
+       both uses of the competitor tree whose spill competes
+       at the swap. Restoring the identified unsigned type
+       and dropping both casts removes those conversion
+       nodes above the ecx/edx loads in the current forest
+       (const fields/casts, stats alias all postdate R78).
+       Const kept to isolate signedness. Bits, add/sub,
+       shifts, spill, pushes and vararg slots identical,
+       size should stay 2341. Confirm: cluster flips or
+       first diff past +0x380; refute: identical diff
+       (canonicalised) or size change. */
+    const unsigned __int64 reliableMessageDataBitsResent; // 0x90
     /* R82W84: const on reliableMessageTotalBitsResent.
        Asm: sole cluster +0x380 orig mov edi,[esi+0x108]
        (queue load) BEFORE mov [esp+0x78],ecx (spill of
@@ -1632,8 +1654,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                size should stay 2341. Risk: c2
                canonicalizes add order (cluster stays). */
             /* B20R88: explicit unsigned conversion on competitor. Sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx resent low spill 0x44f496 and fmul 0.001 0x44f49a; obj spill first. Prior: const field R36, commuted +7 R39, 7ULL R47, un-commuted R72 inert; casts on queue arg R35/R73/R74 never competitor tree. Field uniquely signed const __int64, implicit conversion via 7ULL; explicit adds distinct IL conversion node above loads feeding spill, fresh scheduler tie-break. Bits/add/shift/spill unchanged, size stay 2341. Risk canonicalized inert. */
-            ((unsigned __int64)s->reliableMessageDataBitsResent +
-             7ULL) >> 3,
+            (s->reliableMessageDataBitsResent + 7ULL) >> 3, /* R139: cast dropped, field unsigned */
             /* R93: explicit unsigned cast on competitor in
                header argument. Asm: sole cluster +0x380 orig
                mov edi,[esi+0x108] queue load 0x44f490 BEFORE
@@ -1651,8 +1672,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                bits/sub/add/shift/spill/slots identical, size
                should stay 2341. Risk: canonicalizes inert. */
             ((s->reliableMessageTotalBitsResent -
-              (unsigned __int64)s->reliableMessageDataBitsResent) +
-             7ULL) >> 3, /* B20R110: 7ULL in header-resent subtraction tree (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] 0x44f490 before spill 0x44f496/fmul 0x44f49a, obj spill first; 7ULL dosed competitor R47, data-resent and total-resent R109, explicit cast on this tree R88, but its +7 stayed plain int). Orig header tree mov edi,[esp+0xb4]/add edi,7 0x44f578-7f is pure u64 add/shrd; dropping the int->u64 conversion node is a fresh scheduler tie-break input. Confirm: cluster flips/past +0x380, size 2341; refute: identical diff or size change. Bits/slots identical. */
+              s->reliableMessageDataBitsResent) + 7ULL) >> 3, /* R139: cast dropped */ /* B20R110: 7ULL in header-resent subtraction tree (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] 0x44f490 before spill 0x44f496/fmul 0x44f49a, obj spill first; 7ULL dosed competitor R47, data-resent and total-resent R109, explicit cast on this tree R88, but its +7 stayed plain int). Orig header tree mov edi,[esp+0xb4]/add edi,7 0x44f578-7f is pure u64 add/shrd; dropping the int->u64 conversion node is a fresh scheduler tie-break input. Confirm: cluster flips/past +0x380, size 2341; refute: identical diff or size change. Bits/slots identical. */
             (s->reliableMessageTotalBitsResent + 7ULL) >> 3, /* B20R109: 7ULL here (exact 2341, cluster +0x380 orig mov edi,[esi+0x108] 0x44f490 before spill 0x44f496, obj spill first; const-cast thru messagesSplit R108 inert; 7ULL only competitor tree R47). Next node mov edi,[esi+0x98] 0x44f537/add edi,7 0x44f543; pure-u64 add drops conversion node. Confirm cluster flips, size 2341; refute identical/size change. */
             (const unsigned int)s->messagesSplit, /* B20R108: const cast messagesSplit arg (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; const-cast walk thru messagesUnsplit 0xa4 R107 inert). Next load node in reverse push order: mov edi,[esi+0xa8] 0x44f530/push edi 0x44f536, never const-dosed in field or cast form. Qualifier node proven scheduler tie-break here (B18R14); value/load/push/vararg slot bit-identical, size stay 2341. Confirm cluster flips/past +0x380; refute identical (canonicalised) or size change. */
             (const unsigned int)s->messagesUnsplit, /* B20R107: const cast messagesUnsplit arg (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; const-cast walk 0xc8/0xcc/0xb8/0xac/0x104/0xd4/0xd0 R96-R106 inert). Next load node in reverse push order after messageSplitsPerformed 0xac: mov edi,[esi+0xa4] 0x44f529, never const-dosed in field or cast form. Qualifier node is proven scheduler tie-break input at this slot (B18R14); value/load/push/vararg slot bit-identical, size stay 2341. Confirm cluster flips/past +0x380; refute identical (canonicalised) or size change. */

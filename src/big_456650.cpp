@@ -1103,8 +1103,23 @@ void __stdcall ProcessNetworkPacket(
             g_004ED718 = ba;
             return;
         }
-        g_004ED718 = 0;
-        g_004ED71C = now;
+        /* R139: duplicate throttle-pass store pair removed.
+           R135 comma-sunk g_004ED718=0 / g_004ED71C=now into
+           the rss initializer below but left the original
+           pre-statement pair here, so source stores both
+           globals twice with no intervening read or call;
+           orig stores each exactly once, interleaved in the
+           Method00453950 arg setup (0x456ca8 mov
+           [g_004ED718],0 / 0x456cb2 mov [g_004ED71C],esi,
+           call 0x456cbc). R133-R138 all inert at the 3007
+           attractor vs orig 2989; deleting the dead first
+           pair (comma pair kept, still sequenced before the
+           call) is the untried isolated cleanup and may
+           unflip the allocation if VC7.1 was not already
+           dead-store-eliminating it. Confirm obj drops from
+           3007 toward 2991/2989; refute inert 3007 (pair was
+           already eliminated, revert) or growth. Semantics/
+           EH/mangling unchanged, funclets untouched. */
         /* B20R75: separate rss local in the cookie branch
            (obj 2991 vs orig 2989, +2; register-hint axis
            exhausted R36-R74, all inert). Upstream
