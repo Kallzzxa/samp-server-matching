@@ -5050,3 +5050,35 @@ StatisticsToString field-const drop inert 2351 vs
 85.57%)**, total **4007/5243**. Remaining 172 (167
 units + 5 funclets). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 146 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+109 dosed, 43 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0, zero lost to 429. Zero unit gains zero unit
+losses, CI 49881858155 success: 3830/4152, but funclet
+0x4b0e30 lost (177/183) to the 0x4551a0 plugin-arm
+volatile strip. Only 19 units changed obj detail; rest
+inert. Improvements kept: 0x47ab50 412->424 vs 426,
+0x476f10 169->177 vs 176, 0x487040 585->595 vs 593,
+0x45be90 279->284 vs 288, 0x403e00 355->352 vs 333,
+0x453ac0 801->800 vs 772, 0x487e90 223->221 vs 208,
+0x49b4c0 235->239 vs 243. Record commit reverts
+regressions: 0x4551a0 volatile strip (714->707 vs 731
++ funclet 0x4b0e30), 0x45bfb0 len overlay macro
+(372->390 vs 358), 0x468540 atoi temp (889->896 vs
+863), 0x468c80 peel while-condition (126->118 vs 152),
+0x47fac0 switch-to-cmp-chain (275->272 vs 333),
+GetOptimum volatile lenMain drop (4552->4532 vs 4548),
+send45 CAddr45 unpack (1584->1582 vs 1595).
+amx_Exec OP_LOAD_I temp tail / ProcessNetworkPacket
+field-wise node copies / StatisticsToString received
+scale move / RunUpdateCycle honest skip all inert
+(5176 exact / 3005 vs 2989 / 2351 vs 2341 / 4773 vs
+4780, funclet 0x4b0ff7 uncredited). samp-server
+**3568/3740 (95.40%, bytes 85.57%)**, total
+**4007/5243**. Remaining 172 (167 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

@@ -1523,23 +1523,18 @@ void CUnk00468540::Process()
                     } else {
                         szTmp[0] = 0;
                     }
-                    const int cl40b = Helper0049F7F0_40b(szTmp); /* R146: named atoi temp carried into length check below (orig 863 obj ~866; orig eax=atoi through cmp 0x100000/slot store/flag store into cmp ebx,eax 0x46874c, no iContentLen slot reload on fresh path, reload 0x468748 already-got-header only; named-temp at this site untried. Confirm: cmp ebx,eax after flag store, size toward 863; refute: inert ~866 or cl40b homes/extra copy) */
-                    if ((iContentLen = cl40b) > 0x100000) { /* B20R90: atoi assignment inside the bound test. Asm: orig call atoi / cmp eax,0x100000 / mov [esp+0x18],eax / jg fail -- the result is compared in EAX before the iContentLen slot store is committed, and the slot is only reloaded later at the check_len compare (mov eax,[esp+0x18]). The separate assignment statement (kept through R83 memcpy-dst, R84 flag-store, R85-R88 register/plain rotations and R89 m_721f store position, obj ~865 vs orig 863) lets the scheduler commit the slot store ahead of the cmp. Assignment-in-condition at this site is untried (R78 used the form at the realloc test, different statement). Confirm: cmp eax,0x100000 before mov [esp+0x18],eax, size toward 863; refute: store still ahead of cmp (inert) or size unchanged. */
+                    if ((iContentLen = Helper0049F7F0_40b(szTmp)) > 0x100000) { /* B20R90: atoi assignment inside the bound test. Asm: orig call atoi / cmp eax,0x100000 / mov [esp+0x18],eax / jg fail -- the result is compared in EAX before the iContentLen slot store is committed, and the slot is only reloaded later at the check_len compare (mov eax,[esp+0x18]). The separate assignment statement (kept through R83 memcpy-dst, R84 flag-store, R85-R88 register/plain rotations and R89 m_721f store position, obj ~865 vs orig 863) lets the scheduler commit the slot store ahead of the cmp. Assignment-in-condition at this site is untried (R78 used the form at the realloc test, different statement). Confirm: cmp eax,0x100000 before mov [esp+0x18],eax, size toward 863; refute: store still ahead of cmp (inert) or size unchanged. */
                         Method00468360();
                         m_4 = 5;
                         return;
                     }
                     bGotContentLen = 1;
-                    // R146: direct length check on the
-                    // carried atoi temp (orig jmp 874c
-                    // cmp ebx,eax/jge exit, then mov
-                    // ebx,[iTotalLen slot] into the total
-                    // check; check_len40b slot reload is
-                    // only for the already-got-header /
-                    // no-length-field paths).
-                    if (!(iTotalLen < cl40b))
-                        break;
-                    goto total40b;
+                    // B18R9: jump straight to the length
+                    // compare (orig jmp 874c cmp ebx,eax
+                    // with eax=atoi result; the flag test
+                    // at 8740 is only for the already-got-
+                    // header / no-length-field paths).
+                    goto check_len40b;
                 }
             /* B20R103: no-header-end path goto-extracted
                straight to the total-size check, skipping

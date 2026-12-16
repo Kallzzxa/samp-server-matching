@@ -2699,14 +2699,19 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
                obj grows from ~705 toward 731 with eax
                load+push pairs; refute: obj unchanged). */
             struct CPluginVt38 { /* B20R129: plugin call via distinct volatile fn-ptr node (plain virtual V00 every dose, volatile arg loads R83, obj ~705 vs731 cross-jumped arms). Orig mov ecx,[esi+0xc28]/mov edx,[ecx] before id copy, call [edx]; V12 arm separate call [edx+0x30]. Confirm toward731 ecx/edx ahead id copy call [edx] funclet kept; refute inert ~705/extra vtable load. */
-                void (__fastcall *m_0)( /* R146: plugin-arm volatile strip plain call (volatile fn-ptr R129+five volatile arg views R83+idRef R141 never stripped as set; orig plain mov/push plugin call 0x4553be, obj~705 vs orig731). Confirm grow toward731 plain mov/push id dword+word; refute inert705/shrinks. FUNCLET WATCH 0x4b0e30. */
+                void (__fastcall *volatile m_0)(
                     CRemote38 *, int, char *, int, int, int,
                     int, CId38);
             };
-            struct CPluginObj38 { CPluginVt38 *m_vt; };
+            struct CPluginObj38 { CPluginVt38 *volatile m_vt; };
+            CId38 &idRef38 = id; /* R141 id reference alias restored R146 record: volatile strip lost funclet 0x4b0e30, obj 714->707 vs orig 731 */
             ((CPluginObj38 *)m_c28)->m_vt->m_0(
                 m_c28, *(int *)m_c28,
-                bs.m_c, bs.m_0, prio, rel, channel, id);
+                *(char *volatile *)&bs.m_c,
+                *(int volatile *)&bs.m_0,
+                *(int volatile *)&prio,
+                *(int volatile *)&rel,
+                *(int volatile *)&channel, idRef38);
         }
         goto tailSend38; /* B20R110: see usePlugin goto above */
     v12Send38:

@@ -854,7 +854,7 @@ fail:
     return 0;
 cont:
     ;
-    #define len (*(unsigned short *)&reliability) /* R146: len overlays dead reliability slot, own local dropped (orig sole push-ECX frame 0x45bfb0, len lea 0x45c09b/movzx 0x45c0b3, reliability bs-slot byte 0x45c007-1b, bit time-slot 0x45c05b; obj 372 vs 358 two addr-taken locals reliability+len widen frame, reliability-onto-bs R142 regressed 385. Confirm: prefix 51 53 57 sole slot, lea/movzx len on reliability slot, size toward 358; refute: frame stays widened, extra reload, or size grows) */
+    unsigned short len; /* R134: len born at cont, see top decl note */
     // B19R10: separate m_18/m_1c zero stores, upstream
     // length check on packet->m_30 (orig movzx EAX,len
     // / cmp EAX,EBX / store m_30 / jbe / add/shr/cmp
@@ -887,7 +887,6 @@ cont:
            returns or m_30 reload persists) */
         if ((dataBytes = len, packet->m_30 = dataBytes, dataBytes <= zero)) goto fail; dataBytes = (dataBytes + 7) >> 3; if (dataBytes >= 0x5d4) /* R138: single dataBytes mutated in place, lenInt dropped (orig movzx EAX,word[len]/cmp/mov [ESI+0x30],EAX/add 7/shr 3/cmp 0x5d4/push EAX one claimant; obj 380 vs 358. Confirm single movzx, frame toward push-ECX, toward 358; refute reload/frame unchanged) */ /* R135: actually assign/use declared lenInt claimant (dead decl since R110 intent lost), orig movzx EAX,word[len] 0x45c0b3/cmp EAX,EBX/mov [ESI+0x30],EAX/jbe/add EAX,7/shr EAX,3/cmp EAX,0x5d4/push EAX; confirm single movzx retained through cmp/store/dataBytes/push, no m_30 reload, size toward 358, refute len reloads or lenInt takes slot/callee-saved reg. */
             goto fail;
-#undef len
     register char *const data = (char *)Helper0045BFB0_004A12F1(
         dataBytes);
     packet->m_34 = data; /* R86: alloc result in data temp, store split (orig call malloc/mov ECX,[ESI+0x30]/add7/shr3/mov [ESI+0x34],EAX/mov byte[ECX+EAX-1],BL -- EAX alloc result retained for the byte store, m_34 store interleaved; direct packet->m_34 assign + index through packet->m_34 invites an [ESI+0x34] reload. Confirm: byte store via [ECX+EAX-1] with no m_34 reload; refute: data takes a frame slot or reload persists) */ /* R85: alloc size from len local, same expression as length check (orig add eax,7/shr eax,3/cmp eax,0x5d4/jnc fail/push eax/call malloc, no m_30 reload for alloc; m_30 reloads only for the [size-1]=0 index and ReadAligned. Alloc arg on packet->m_30 breaks CSE with the check's EAX and forces a reload+add+shr before push. Confirm: push eax directly after jnc; refute: len reload from frame slot instead) */

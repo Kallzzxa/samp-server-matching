@@ -488,7 +488,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * then lenMain reverts and partial volatile
      * price (volatile only in the main-loop phase)
      * is the tune that remains. */
-    unsigned int lenMain; /* R146: volatile lenMain claimant dropped, plain upstream local (obj 4552 vs orig 4548 +4; added B18R12 measured +4 on the old -13 base, never removed since, r120/r133 shadow volatiles already gone r140, claimant drops r142/r145 brought attractor to 4552). Orig loads lenMain once into ESI 0x48d51b and reuses it for clamp cmp 0x48d523, newLen cmp 0x48d560 and EXTEND lea 0x48d590; volatile forces a slot reload at each of those three mentions. Head slot [esp+0x20] traffic (0x48c7db/0x48c90c/0x48cbbc) is plain allocator homing across calls. Confirm size drops toward/exact 4548; refute inert 4552 (volatile family closed) or undershoot below 4548 (restore, freed register tightened elsewhere). Mentions unchanged, semantics identical. */
+    volatile unsigned int lenMain;
     /* B19R2 (obj 4539 vs orig 4548, -9, /Ob1): the
      * one hypothesis this round is volatile
      * numPairs, smallest remaining plain local of

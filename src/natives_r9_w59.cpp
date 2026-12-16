@@ -2243,9 +2243,16 @@ int Func0047FAC0(void *, int * const params) /* R142: plain Write pair + registe
        for style set; switch never dosed here. Case
        order mirrors orig cmp order; goto valid /
        fallthrough fail layout preserved. Same checks. */
-    if (style == 4 || style == 5 || style == 6 || /* R146: explicit cmp/je chain, switch dropped (obj 275 vs orig 333; orig six cmp bl,imm/je valid 0x47faf9-fb15 fallthrough shared fail; switch under retained s-pragma compresses, all-drop overshot 353 r144, s-drop reverted r145, stack untouched; || chain last r83 pre-plain). Confirm six cmp/je pairs 4,5,6,7,15,16 size toward 333 mov edx,[g] pre-SEH kept; refute inert 275/overshoot. Same checks/order/fail. */
-        style == 7 || style == 15 || style == 16) {
+    switch (style) {
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+    case 15:
+    case 16:
         goto valid;
+    default:
+        break;
     }
 fail: /* R132 */
     return 0;
