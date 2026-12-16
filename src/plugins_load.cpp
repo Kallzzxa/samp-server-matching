@@ -871,8 +871,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360;
                refute: seats unchanged or size moves.
                Same calls/names/order/stores. */
-            ResolveAmx0046A5D0(pPluginData, "AmxLoad",
-                               ((AmxLoad_t *)pPluginData)[6]); /* R138: AmxLoad helper out-ref destination via index [6], AmxUnload/ProcessTick untouched (exact 360, 4 diff bytes; helper out-arg member-form in every dose r118-r128, index form only on direct-assign stores r110). Orig mov edx,[esi]/push "AmxLoad"/push edx/call edi/mov [esi+0x18],eax: scaled-index destination claimant may reseat first reload edx. Confirm 4 diff bytes clear size 360; refute seats unchanged or lea/size moves. */
+            ((AmxLoad_t *)pPluginData)[6] = /* R142: direct GetProcAddress for AmxLoad, last helper site dropped (orig all six resolutions direct call edi, edi=IAT live across else arms 0x46a62b-0x46a6d9, AmxLoad reload mov edx,[esi] 0x46a69e store [esi+0x18],eax; helper forms r118-r138 inert, direct last tried pre-r139 member-compare/r140 homed-local/r141 direct tick). Confirm Amx seats edx/eax and/or size toward 360 imm NULL stores no ebx; refute seats/size unchanged. Same call/name/order/store; unused template not instantiated. */
+                (AmxLoad_t)GetProcAddress(((HMODULE *)pPluginData)[0], "AmxLoad"); /* R138: AmxLoad helper out-ref destination via index [6], AmxUnload/ProcessTick untouched (exact 360, 4 diff bytes; helper out-arg member-form in every dose r118-r128, index form only on direct-assign stores r110). Orig mov edx,[esi]/push "AmxLoad"/push edx/call edi/mov [esi+0x18],eax: scaled-index destination claimant may reseat first reload edx. Confirm 4 diff bytes clear size 360; refute seats unchanged or lea/size moves. */
             pPluginData->AmxUnload =
                 (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload"); /* R132 */
         }

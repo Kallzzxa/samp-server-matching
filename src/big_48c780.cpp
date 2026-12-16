@@ -644,15 +644,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * volatile route is closed at 4539, leaving
      * partial-volatile price or a structural +9. */
     /* B20R117: matchPrice+repMatchPrice+litPrice as one struct local (obj 4552 vs orig 4548 +4, frame sub 0x64 vs orig 0x6c; struct grouping tried on repPair R101 and bytePair R115/R116, align(8) variants inert, commutes R96-R111 land 4552). Orig keeps the price family slot-resident at distinct slots (repMatchPrice slot [esp+0x48] class, load 0x48d2ac; price slot traffic throughout), while three loose phase temps alias initial-phase/loop-temp slots and keep the frame two slots short. One aggregate claimant forces three contiguous distinct slots toward frame 0x6c and reseats price-family displacements. Mentions unchanged via macros; newLen excluded (shadow local at main match). Confirm frame 0x6c and/or size toward 4548; refute inert 4552/0x64. Semantics identical. */
-    struct CPriceTrio117 {
-        unsigned int matchPrice;
-        unsigned int repMatchPrice;
-        unsigned int litPrice;
-    };
-    CPriceTrio117 priceTrio117;
-#define matchPrice priceTrio117.matchPrice
-#define repMatchPrice priceTrio117.repMatchPrice
-#define litPrice priceTrio117.litPrice
+    unsigned int matchPrice; /* R142: price trio struct claimant dropped, loose upstream locals (obj 4663 attractor vs orig 4548; code identical to pre-r133 4552 source, r133-r141 deltas all reverted yet attractor holds, so holder is an accumulated claimant family never removed in this baseline; trio struct added r117 inert at 4552, upstream declares loose matchPrice/repMatchPrice, orig slots independent [esp+0x3c]/[esp+0x40] stores 0x48ca56/0x48ca63). Confirm size drops toward 4552/4548; refute inert 4663, trio not the holder. Mentions unchanged, semantics identical. */
+    unsigned int repMatchPrice;
+    unsigned int litPrice;
     /* Batch 18 round 13 (obj 4539 vs orig 4548, -9,
      * /Ob1): volatile price gained +16 (R12) and
      * volatile lenMain +4 (4535 -> 4539), leaving

@@ -1894,11 +1894,21 @@ bool CRakPeer::RunUpdateCycle()
                     CBitStreamL out;
                     char c = 9;
                     out.Write(&c, 8, 1);
-                    out.Write((char *)&value, 32, 1);
+                    /* R142: 0x06 Writes via by-value temp in dead
+                       numberOfBitsUsed slot, as orig (value copy
+                       mov edx,[esp+0x68]/mov [esp+0x34],edx
+                       0x459400/0x459414; tick copy mov
+                       [esp+0x34],esi 0x459445, tick stays in esi
+                       for Send push 0x459459). Direct &value/&tick
+                       lacks both copies; obj 4773 vs orig 4780.
+                       No EH object/scope/state/decl change. */
+                    numberOfBitsUsed = value;
+                    out.Write((char *)&numberOfBitsUsed, 32, 1);
                     unsigned int tick = Helper0044E910();
                     currentTimeMS = tick;
                     time = Helper0044E970();
-                    out.Write((char *)&tick, 32, 1);
+                    numberOfBitsUsed = tick;
+                    out.Write((char *)&numberOfBitsUsed, 32, 1);
                     Method00453AC0(out.m_c, out.m_0, 0, 6, 0, id, 0,
                                    0, (__int64)tick);
                     if (data)

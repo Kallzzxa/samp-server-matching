@@ -3010,9 +3010,9 @@ int Func0049E480(unsigned int ip,
         /* B20R31: split maxPlayers: orig GetInt first
            (mov edi,eax), then NpcCount, sub edi,eax. */
         maxPlayers = g_004FC43C_46->GetInt46((playersI = poolI->Count46(), "maxplayers")); /* R138: playersI Count assignment comma-sunk into GetInt arg, standalone store dropped (orig push "maxplayers" 0x49e63b, mov [esp+0x1c],eax playersI store 0x49e640, call GetInt 0x49e644; obj 2010 vs orig 1986, statement-order R135-R137, playersI only volatile R76. Confirm playersI store after string push, size toward 1986; refute inert/store hoists) */
-        maxPlayers = maxPlayers - poolI->NpcCount46(); /* B20R98: binary-assign form (compound -= since R31; R85-R97 claimants elsewhere assignment form never varied). Orig mov edi,eax GetInt before NpcCount call, sub edi,eax value held edi across call; naming maxPlayers value operand untried node shape edi home. Confirm edi across call toward 1957; refute inert. Same value/order. */
-        password = // B20R10: plain local (above)
-            g_004FC43C_46->GetString46("password")[0] != 0;
+        /* R142: subtraction comma-sunk into password assignment below (orig sub edi,eax 0x49e65d after password push, before GetString call; obj 2010 vs orig 1986) */ /* B20R98: binary-assign form (compound -= since R31; R85-R97 claimants elsewhere assignment form never varied). Orig mov edi,eax GetInt before NpcCount call, sub edi,eax value held edi across call; naming maxPlayers value operand untried node shape edi home. Confirm edi across call toward 1957; refute inert. Same value/order. */
+        password = (maxPlayers = maxPlayers - poolI->NpcCount46(), // B20R10: plain local (above)
+            g_004FC43C_46->GetString46("password")[0] != 0);
         /* B20R31: orig total = langLen+gameLen+hostLen+0x1c
            (add edx,ebp / lea eax,[edx+esi+0x1c], esi=hostLen). */
         /* R133 total assigned at bufI */

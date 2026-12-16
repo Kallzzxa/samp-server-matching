@@ -1445,9 +1445,11 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             pri = *(cell *)(data + addr137);
             break;
         }
-        case OP_LOAD_S_ALT:
-            alt = *(cell *)(data + frm + *cip++);
+        case OP_LOAD_S_ALT: { /* R142: operand-first block-local addr142, last untouched member of the _S load/store quartet (obj 5180 vs orig 5176; R134 PUSHADDR gained 5192->5180, R135 PUSH_S / R137 LOAD_S_PRI / R138 STOR_S_PRI / R140 STOR_S_ALT inert, R136 OP_PUSH + R139 OP_PUSH_C stk-family regressed+reverted, R141 OP_CMPS arg-order inert; LOAD_S_ALT never dosed). Orig 0x401e6b mov eax,[ebp] operand / 0x401e6e mov ecx,[esp+0x24] frm / add ebp,4 / add eax,ecx / mov edx,[eax+esi] / mov [esp+0x14],edx: operand+frm sum born first as pure EAX transient, volatile alt stored last, data=ESI. Source computes data+frm+operand in one expression, frm claimant first. Block-local addr142 mirrors orig claimant order. Confirm LOAD_S_ALT eax-sum form, size toward 5176; refute inert 5180 or addr142 frame-slot cascade, then revert. C89 declaration at block start under /TC. Semantics identical. */
+            cell addr142 = *cip++ + frm;
+            alt = *(cell *)(data + addr142);
             break;
+        }
         case OP_LREF_PRI:
             pri = *(cell *)(data + *(cell *)(data + *cip++));
             break;

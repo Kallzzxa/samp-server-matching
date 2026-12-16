@@ -402,7 +402,7 @@ int Func004732A0(void *amx, int *params) /* R141: plain formals, obj 238 vs orig
        Confirm: 237, shared pop-esi fail tail, extra
        reload gone; refute: inert 241 or reshuffle.
        Same loads/tests/order/values. */
-    if (id >= 2000) { /* R141: plain bound */ // R138: word-cast bound (enum id plain compare since R97 invites 5B cmp eax,2000; orig 66 3d d0 07 cmp ax,0x7d0 at 0x4732bd then push esi/jae/movzx eax,ax, obj 238 vs orig 237 = +1). Bound casts only tried pre-enum R23-R26. Confirm 237 cmp ax guard unchanged; refute inert 238. Same id/bound/index, id already ushort-truncated. /* B20R118: bound guard alone, veh init-decl below */ /* B20R104: combined || guard, assignment-in-condition (obj 241 vs orig 237; orig jae + je to one shared fail tail, slot born esi). Confirm 237 shared tail; refute inert 241 or merged single test. */
+    CVehicleW20 *veh; if (id >= 2000 || !(veh = g_004FC438->m_c->m_3f54[id])) { /* R142: combined guard, veh live across bound branch (obj 235 vs orig 237, push esi before jae) */ /* R141: plain bound */ // R138: word-cast bound (enum id plain compare since R97 invites 5B cmp eax,2000; orig 66 3d d0 07 cmp ax,0x7d0 at 0x4732bd then push esi/jae/movzx eax,ax, obj 238 vs orig 237 = +1). Bound casts only tried pre-enum R23-R26. Confirm 237 cmp ax guard unchanged; refute inert 238. Same id/bound/index, id already ushort-truncated. /* B20R118: bound guard alone, veh init-decl below */ /* B20R104: combined || guard, assignment-in-condition (obj 241 vs orig 237; orig jae + je to one shared fail tail, slot born esi). Confirm 237 shared tail; refute inert 241 or merged single test. */
         goto fail004732A0;
     }
     /* B20R93: reference alias to *veh for every field
@@ -449,10 +449,7 @@ int Func004732A0(void *amx, int *params) /* R141: plain formals, obj 238 vs orig
            refute: inert 241 or push esi sinks below
            the jae. Same bound, slot, null test, order
            and values; register/const-pointee kept. */
-        CVehicleW20 *veh = g_004FC438->m_c->m_3f54[id]; /* R141: plain veh */ /* R140: word-cast slot index, pair of R138 bound cast 241->238 (obj 238 vs orig 237; orig movzx eax,ax 0x4732c8 SIB, veh esi). Confirm 237; refute inert 238 axis closed. */ /* B20R128: direct pool access, see guard */
-        if (!veh) {
-            goto fail004732A0;
-        }
+        /* R142: veh assigned in combined guard above */ /* R141: plain veh */ /* R140: word-cast slot index, pair of R138 bound cast 241->238 (obj 238 vs orig 237; orig movzx eax,ax 0x4732c8 SIB, veh esi). Confirm 237; refute inert 238 axis closed. */ /* B20R128: direct pool access, see guard */
         /* R141: assume dropped */ /* R136: assume veh non-null after guard (no assume ever in this unit; register/const veh, direct pool R128, union R129, direct store R134, union bits R135 inert, obj 241 vs orig 237 +4 extra reload, guard exact). Orig veh born esi slot load 0x4732cb, test esi/je fail, held esi across Helper00403100 with m_1c/m_20/m_92 read off esi and only volatile cell reloading per arm. Assume extends the veh claimant live range across the call instead of letting the guard fact die at the je, targeting the extra reload. Guard already establishes the fact, semantics unchanged. Confirm: 237, guard unchanged, esi veh throughout, no extra reload; refute: inert 241 or reshuffle. */
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
