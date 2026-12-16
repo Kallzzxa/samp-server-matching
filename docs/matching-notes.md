@@ -5300,3 +5300,31 @@ allow / GetOptimum grouped declarators all inert
 85.68%)**, total **4009/5243**. Remaining 170 (165
 units + 5 funclets). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 154 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+150 dosed, 0 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. Zero unit gains zero unit losses, funclets
+178/183, CI 49919672218 success: 3832/4152. Only 7
+units changed obj detail; rest inert. Improvements
+kept: 0x40e190 volatile endLo 210->217 vs orig 228,
+0x470070 pool claimant 325->exact size 324 byte
+mismatch, 0x481c60 idx claimant 397->396 vs 393.
+Record commit reverts size regressions: 0x45eee0
+volatile pool exact->683 vs 677, 0x4851d0 gx154
+claimant exact->1184 vs 1180, 0x4809f0 len1w154
+claimant 906->907 vs 894, 0x47f7e0 objPool154
+claimant 478->477 vs 481. amx_Exec OP_ZERO_S
+operand-first / StatisticsToString register instKbits
+/ ProcessNetworkPacket direct-init outData /
+RunUpdateCycle register nextPingIndex / GetOptimum
+register shortRepPrice all inert (5176 exact / 2341
+exact / 3005 vs 2989 / 4777 vs 4780, funclet
+0x4b0ff7 still uncredited / 4552 vs 4548).
+samp-server **3570/3740 (95.45%, bytes 85.68%)**,
+total **4009/5243**. Remaining 170 (165 units + 5
+funclets). Plateau, satuan/round; 100% all-C++ not
+near, link step not done.

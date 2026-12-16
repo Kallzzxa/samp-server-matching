@@ -807,8 +807,7 @@ void CUnk004851D0::Wrap()
                 // the comma (orig streamed byte load
                 // ahead of the dist compare; B20R3
                 // dist-first assignment inert).
-                register float gx154; /* R154: gang distance x-arg assignment claimant, bare m_2cfd arg dropped (orig 0x485619 mov edx,[esi+0x2d01]/0x48561f mov eax,[esi+0x2cfd]/push edx/push eax -- x load is a transient eax claimant after the y load, never named in any dose; assignment-in-arg births gx154 at the push site). Confirm: edx=m_2d01 then eax=m_2cfd push pair kept, frame 0x1c, size toward 1180; refute: inert 1184 or gx154 homes) */
-                if (gang->Method0048F2C0(gx154 = m_2cfd, m_2d01) <= thr) {
+                if (gang->Method0048F2C0(m_2cfd, m_2d01) <= thr) {
                     if (!m_28dd[(unsigned short)i])
                         Method00483DF0(i);
                 } else if (m_28dd[(unsigned short)i]) {
