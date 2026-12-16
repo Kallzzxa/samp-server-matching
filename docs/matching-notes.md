@@ -4508,3 +4508,32 @@ pending re-verify CI: samp-server **3562/3740
 Remaining 178 (173 units + 5 funclets). Plateau,
 satuan/round; 100% all-C++ not near, link step not
 done.
+
+## Batch 20 round 129 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+~108 dosed, skipped smallfuncs44 x10 + logprintf
+0x492160 x87 + Packet_ClientJoin (displacement proven
+equal r127) + smallfuncs41 EH-coupled 16 + big_45f7f0/
+GetOptimum (attractor overshoots, no honest lever) +
+natives w50/w61 x4 (worker 429). CI 49777633492
+success: byte-match summary 3825/4152 (+1), funclets
+178/183, uncredited still 0x4b0ff7 + Packet_ClientJoin 4,
+zero losses. NEW MATCH 0x453a50 (smallfuncs7): by-value
+PlayerID form from r128 + cmp operand flip
+`id.m_w4 < best` (orig cmp edx,esi/jge) exact 103B.
+matched.txt +0x00453a50: samp-server **3563/3740
+(95.27%, bytes 85.39%)**, total **4002/5243**.
+Remaining 177 (172 units + 5 funclets). Overshoot doses
+reverted in this record commit: ProcessNetworkPacket
+delete maxConn local obj 2991 -> 3007 attractor vs orig
+2989, StatisticsToString char *const buffer obj
+2341 -> 2351 vs orig 2341. Inert: amx_Exec OP_RET
+delayed-store obj 5192 vs orig 5176, RunUpdateCycle
+confirmedHash upstream obj 4767 vs orig 4780 (funclet
+0x4b0ff7 still uncredited), send45 const addr obj 1580
+vs orig 1595. ReliabilityLayer upstream bodies measured:
+0x45c120 obj 693 vs orig 677, 0x45ecc0 obj 565 vs orig
+542, 0x45eee0 obj 645 vs orig 677 — kept for r130
+lever work, revert if no progress. Plateau, satuan/
+round; 100% all-C++ not near, link step not done.
