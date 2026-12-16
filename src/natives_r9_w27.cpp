@@ -80,7 +80,7 @@ struct CObjPoolW27 {
     /* B20R120: callee params all int, matching its
        units.csv mangling ?Wrap@CUnk00465380@@QAEGHHHH@Z
        (still mismatched thru R119 ushort return; the
-       void*/void*/float parameter types here were
+       void-ptr/void-ptr/float parameter types here were
        never varied). Orig pushes four plain dwords:
        push edx (dist bits) / lea+push rot / lea+push
        pos / push eax (model) 0x474b8c-9b, no x87. The
