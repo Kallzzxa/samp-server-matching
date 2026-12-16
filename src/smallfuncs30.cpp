@@ -1514,7 +1514,7 @@ struct CUnk0044FF40 {
 /* B20R88: size-favour scheduling for Method only (orig test eax,eax/je tail at +0x6, cmp byte [ecx+4],1/je, xor edx only inside out branch; obj 213 still hoists xor edx,edx/cmp eax,edx at +0x6 through every guard/zero/claimant dose R18-R87 under default /O2, no optimize pragma ever applied in this file). Optimize-s re-prices the shared-zero materialisation ahead of the guard, aiming test eax in place, edx zeroed in-branch, size kept. Restored after Method below. */
 /* B20R94: speed-favour scheduling for Method only (optimize-s added R88 before register entry R89, register count param R90, entry birthed/tested pre-guard R91/R92 and register count local R93; obj still 213 hoisting xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je tail, cmp byte [ecx+4],1/je, xor edx only inside out branch). Size-favour pricing rewards the shared-zero CSE ahead of the guard; speed-favour re-prices it toward test eax in place with edx zeroed in-branch, in the current claimant context. Confirm +0x6 85 c0, size 213; refute xor edx persists or size moves. Restored after Method below. */
 #pragma optimize("tx", on) /* B20R116: x PPro scheduling added, s R88/t R94 only axes scoped (orig test eax,eax je +0x6 interleaved saves lea esp,[esp] pad 0x44ff7c; obj 213 hoists xor edx,edx). Confirm +0x6 85 c0 size 213; refute xor edx persists. */
-#pragma optimize("g", off) /* B20R129: g-off, g never scoped s/t/x only (exact 213 xor edx hoisted guard +0x6, orig test eax,eax/je 0x44ff46 edx zeroed in-branch). Confirm +0x6 85 c0 size 213; refute size moves/xor persists. */
+#pragma optimize("g", on) /* B20R129: g-off, g never scoped s/t/x only (exact 213 xor edx hoisted guard +0x6, orig test eax,eax/je 0x44ff46 edx zeroed in-branch). Confirm +0x6 85 c0 size 213; refute size moves/xor persists. */
 unsigned char CUnk0044FF40::Method(register CId30 *out,
                                    unsigned short *count) /* B20R120: plain count parameter (register count added R90, before register-const cnt R113, count-in-out-slot R117, bool m_4 R118, off-seeded-from-index R119; obj 213 hoists xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, cmp byte [ecx+4],1/je, xor edx only inside out branch, ebp=cnt loaded between push ebx/esi, count param slot reloaded only in zero tail). Double register claim on the same pointer (param + cnt copy) is excess claimant weight behind the shared-zero materialisation; cnt alone claims ebp as orig. Confirm +0x6 85 c0, size 213; refute xor edx persists or size moves. Register not mangled. */ /* B20R90: register count parameter (orig test eax,eax/je tail +0x6, cmp byte [ecx+4],1/je, xor edx only inside out branch, ebp=count between push ebx and push esi; obj 213 hoists xor edx,edx/cmp eax,edx +0x6 through guard/zero R18-R86, register out R87, optimize-s R88, register entry R89, count param always plain, only cnt copy register R86). Claiming ebp seat from parameter list reseeds entry claimants behind shared-zero materialisation. Confirm +0x6 85 c0 size 213; refute xor edx persists or size moves. Register not mangled. */
 {
@@ -2822,8 +2822,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4, /* B20R116:
         char _pad[8];
         int m_c;
         int GetWriteOffset() const { return m_0; } /* B20R129: authentic inline getters, direct fields thru R128 (obj 175 push ebp +0x7 vs orig 174 push esi, edx=[a2]/eax=[a2+0xc] interleaved edi pushes). Confirm 174; refute inert/grows. */
-        int GetNumberOfBitsUsed() const { return GetWriteOffset(); }
-        void *GetData() const { return (void *)m_c; }
+        __forceinline int GetNumberOfBitsUsed() const { return GetWriteOffset(); }
+        __forceinline void *GetData() const { return (void *)m_c; }
     };
     // B19R1: id declared once before the branch, fields
     // assigned per branch, combined with the volatile

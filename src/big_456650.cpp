@@ -1681,7 +1681,7 @@ void __stdcall ProcessNetworkPacket(
         (unsigned int)length < 0x195) {
         packet = Alloc0044FD50(length);
         memcpy(packet->m_10, data, length);
-        packet->m_c = length * 8;
+        packet->m_c = length << 3;
         /* B20R106: 0x27 branch aggregate-copies m_2, 0x37
            branch stays field-wise (obj ~2979 vs orig 2989,
            -10; R104 un-shared the QueuePacket tail in source

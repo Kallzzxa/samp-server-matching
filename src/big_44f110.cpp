@@ -1555,7 +1555,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             s->packetsReceivedBad,
             s->acksReceivedGood + s->duplicateAcksReceived,
             s->acksReceivedGood,
-            s->duplicateAcksReceived,
+            (const unsigned int)s->duplicateAcksReceived, /* B20R130: const cast duplicateAcksReceived arg (post-revert exact 2341, sole cluster +0x380 orig queue load 0x44f490 before spill 0x44f496, obj spill first; const-cast walk R96-R113 inert, this plain load node mov edx,[esi+0xf4] 0x44f691 never cast). Confirm cluster flips/past +0x380 at 2341; refute identical diff or size change. */
             s->messagesReceivedValid + s->messagesReceivedInvalid +
                 s->duplicateMessagesReceived,
             (const unsigned int)s->messagesReceivedValid, /* B20R121: const cast messagesReceivedValid arg (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; const-cast walk R96-R120 inert incl. messagesReceivedInvalid R120). Next plain load node in reverse push order after messagesReceivedInvalid: mov ebx,[esi+0xf8] 0x44f675 inside packetloss tail, push ebx 0x44f686; field never const-dosed in field or cast form (sum use above untouched). Qualifier node is proven scheduler tie-break input at this slot (B18R14); value/load/push/vararg slot bit-identical, size stay 2341. Confirm cluster flips or first diff past +0x380; refute identical diff (canonicalised) or size change. */

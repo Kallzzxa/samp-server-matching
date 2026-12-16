@@ -2528,6 +2528,7 @@ struct CHead46 {
     unsigned char m_a;
 };
 #pragma pack(pop)
+#pragma optimize("s", on)
 int Func0049E480(unsigned int ip,
                  unsigned short port,
                  char *data, int len,
