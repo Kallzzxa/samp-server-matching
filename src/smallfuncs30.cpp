@@ -2042,7 +2042,7 @@ unsigned char CUnk0044FF40::Method(register CId30 *out,
                            targeting the missing byte without
                            disturbing ebp/esi/edi seating. */
                         if (*cnt > count) { /* B20R97: bound relational flipped memory-operand-first (obj 213 hoists xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je, pre-check flip R96 and register index R95 inert; orig bound movzx ebx,word [ebp] 0x44ff96, cmp dword [esp+0x18],ebx count slot vs bound, jge skip 0x44ff9e). count-first spelling invites cmp ebx,[slot]/jle canonicalisation sharing the edx zero; *cnt-first mirrors orig slot-vs-bound cmp operand order. Same test/values, frame/EH unchanged. Confirm test eax,eax/je prefix or bound cmp [slot],ebx/jge at 213; refute inert canonicalised. */
-                            *out = entry->m_id;
+                            out->m_0 = entry->m_id.m_0; out->m_4 = entry->m_id.m_4; /* B20R114: member-wise id copy (orig dword+word ebx/ax shuttle, struct-copy every dose thru R113, obj213 hoisted xor edx). Confirm test eax,eax at +0x6 size213; refute xor persists/size move. */
                         }
                         count++; /* B20R110: postfix count out-branch (orig inc ebx/mov [esp+0x18],ebx discarded at 0x44ffad-b2, xor ebx count zero in-branch, test eax,eax/je +0x6, size 213; ++count in every prior dose, postfix only found/entry else R108/R109). Discarded-value form renumbers count claimant behind shared edx zero. Confirm +0x6 85 c0 size 213; refute inert/xor edx persists. */
                         out++; /* B20R111: postfix out walk (orig add esi,0x6 discarded 0x44ffb6, test eax/je, size 213; obj 213 hoists xor edx/cmp eax,edx; postfix count R110/found R109/entry R108, out never current shape). Confirm +0x6 85 c0 213; refute xor edx persists. */
@@ -2752,7 +2752,8 @@ struct CUnk00451910 {
    ebx/esi/edi and size 174. Top-level cv unmangled;
    declaration spelling unchanged. */
 /* B20R91: size-favour scheduling for this Method only (obj 175 vs orig 174, push ebp at +0x7 vs orig push esi, through claimant doses R21-R76, f0/f3 comma-birth R81-R89, plain a7 R85/R86, plain a9 R90; no optimize pragma ever applied to this unit). Orig seats exactly ebx=a6 with bx=a7 word, esi=vtable, edi=shuttle in if branch and esi=a6, edx=vtable, eax=shuttle in else, one callee-saved seat fewer than obj. Optimize-s re-prices the excess ebp seat against the mov+push shuttle sequence, aiming drop ebp push/pop to 174 with push ebx/esi/edi. Restored after Method below. */
-#pragma optimize("s", on)
+/* B20R114: speed-favour t superseding s R91 (orig174 shuttle interleave, obj175 push ebp, pragma s only ever here). Confirm push esi +0x7 size174; refute 175/grows. */
+#pragma optimize("t", on)
 unsigned char CUnk00451910::Method(int a1, void *volatile a2, int a3, int a4, /* B20R103: volatile a2 parameter, definition only (orig 174: eax=[esp+8] a2, test eax,eax, push ebx/esi/edi, jz else, edx=[eax]/eax=[eax+0xc] interleaved with edi tail pushes, seats ebx/esi/edi only; obj 175 push ebp at +0x7 vs orig push esi through R87-R102). Prior volatile param forms were a6/a7 only (R15/R18/R20/R43); a2 plain in every dose, f0/f3 comma-born R87-R89. Volatile a2 slot forces a2 reload claimant at test and both field reads, reseeding claimant union behind excess ebp seat. Top-level volatile does not alter mangling. Confirm push esi +0x7, size 174; refute 175/push ebp persists or a2 reloads grow size. */
                                    int a5, unsigned int a6,
                                    int a7, int a8, int a9,

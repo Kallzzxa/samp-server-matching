@@ -981,7 +981,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        frame packing toward 0x6c. Confirm size/frame
        move toward 4548/0x6c; refute inert 4552/0x64.
        Semantics identical, init site unchanged. */
-    unsigned char matchByte;
+    __declspec(align(8)) unsigned char matchByte; /* B20R114: align(8) matchByte byte claimant (orig sub esp,0x6c 0x48c780 size 4548; obj 4552 frame 0x64, align(8) repPair R110/curByte R113 and member-swap R112 inert, matchByte decl-beside-curByte R105 plain, volatile read R95). Orig homes matchByte byte slot [esp+0x13], curByte dead-arg byte [esp+0x80]; second 8-aligned byte cannot pack into 4-aligned gap beside curByte/repPair, forcing padding toward frame 0x6c and reseating array slots. Confirm frame 0x6c and/or size toward 4548, no and esp,-8 realign; refute inert 4552/0x64 or realign grows. Semantics identical. */
     data = GetData(p);
     curByte = data[0];
     repMaxIndex = 0;

@@ -1772,8 +1772,10 @@ hasData38:
     ;
     /* B20R92: register diff (plain every dose; claimants idx/onStack/self/buf/lenCopy/data R43-R91, diff never; orig diff test, (diff+7)>>3 feeds alloca/heap). May seat caller-saved across branch, no frame/EH change. Confirm diff reg-held through shift/alloca; refute inert/callee-saved/slot. Coordinator dose, worker 429. */
     register int diff = bs.m_0 - bs.m_8;
-    if (!diff)
+    switch (diff) { /* B20R114: diff zero test as switch (obj data=ebx +0x24 vs orig mov edi,[data] 0x451ff6, diff sub/jz fail 0x4520b1; plain if(!diff) every dose, switch only on '(' R108 and idx R113, diff dispatch never tried). Confirm +0x24 mov edi,[data], sub/jz fail kept; refute data ebx/obj grows. */
+    case 0:
         return 0;
+    }
     register const int diff2 = (diff + 7) >> 3; /* B20R99: shifted diff split write-once const temp (obj data=ebx +0x24 vs orig mov edi,[data]; register diff R92, volatile idx R97, const self R98 inert, diff one reassigned range; orig diff eax add 7/sar 3/cmp 0x100000 into alloca/heap). Confirm +0x24 mov edi,[data]; refute data ebx/diff2 slot traffic. */
     /* B20R34: idx reused as the onStack flag (obj same
        size, data seated ebx at +0x24 vs orig edi, idx/
@@ -2067,7 +2069,7 @@ sendLoop38:
                Confirm: obj 772 test ebx,jbe entry; refute:
                stays 771 merged or grows past 772. */
             unsigned int j = 0;
-            if (j < (unsigned int)bytes)
+            if (0 < (unsigned int)bytes) /* B20R114: histogram entry guard on bytes alone (obj 771 vs orig 772; orig xor eax,test ebx,jbe 0x453b8a, j=0 separate xor never compare operand; j<bytes since R103 lets VC merge guard traffic, count-alone only on main loop R110). Confirm 772 test ebx,jbe entry; refute 771/grows. */
                 do
                 /* B20R101: histogram byte via *(j + data)
                    operand order (obj 771 vs orig 772; orig
@@ -2512,7 +2514,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
            returns 0 via the !f.count check below. */
         /* B20R106: broadcast scan as guarded do-while, plain j, bound directly on m_8 (obj ~705 vs orig 731; orig 0x455327 movzx ebx,[m_8] / lea eax,[ebx*4] alloca / xor edi,edi / test ebx,ebx / jbe fail, body 0x455350, tail 0x45537c movzx eax,[m_8] / inc edi / add ebx,0xcb8 / cmp edi,eax / jc body -- entry test on the bound plus bottom inc/cmp is the guarded do-while shape; plain for-form since R76, register n + register j do-while R75 kept a cached bound, explicit !m_8 return R77 cost funclet 0x4b0e30 and is NOT repeated here since m_8==0 skips the body and returns via !f.count below; guarded do-while was only applied to the main loop R95 in this unit). Confirm: obj grows toward 731, entry test/jbe on m_8, ebx offset walk + movzx tail reload kept; refute: inert ~705, imul 0xcb8 in scan, or funclet 0x4b0e30 lost. */
         unsigned int j = 0;
-        if (j < m_8)
+        if (0 < m_8) /* B20R114: scan entry guard on m_8 alone (obj ~705 vs orig 731; orig xor edi,test ebx,jbe 0x45533d, j=0 separate xor never compare operand; j<m_8 since R106 lets VC merge guard traffic, count-alone only on main loop R102; no explicit return, funclet slot untouched). Confirm toward 731 test/jbe entry, ebx walk kept; refute inert/imul/funclet 0x4b0e30 lost. */
             do {
             /* B20R92: scan m_0 test volatile view (obj ~705 vs 731; orig mov cl,[eax+ebx]/test cl,cl load+test 5B, plain can fold cmp byte 4B; scan test never claimed, other tests R88/R89). No new local/EH/frame. Confirm +1 mov cl/test, ebx walk kept; refute cmp byte remains/imul appears. */
             if (*(volatile unsigned char *)&m_33c[j].m_0 &&
@@ -2819,8 +2821,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
    inc al/mov bl,al with all three stores sunk after lea/push;
    refute: stays 569 inc eax or grows. */
     bs.Write((f.x = id->m_4, (char *)&f.x), 16, 1);
-    f.x = Method004538A0(*id, 1);
-    bs.Write((char *)&f.x, 16, 1);
+    bs.Write((f.x = Method004538A0(*id, 1), (char *)&f.x), 16, 1); /* B20R114: sysIdx store as assignment-in-address (obj 569 vs orig 570 inc eax vs inc al 0x4559fa; orig push 1/mov [scratch],eax/push 0x10/lea/push/lea bs 0x455975, store sunk between pushes; R113 covered addr/port/global and excluded sysIdx, R106/R112 byte writes, this store never claimed). Confirm 570 inc al/mov bl,al, store sunk; refute 569/grows. */
     bs.Write((f.x = g_004FC470, (char *)&f.x), 32, 1);
     /* B20R35: int idx (obj -10; orig full signed
        mod sequence and ebx,0x800000ff/jns/dec/or/
@@ -3771,7 +3772,7 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
                and keep V12 sites unmerged without extra load.
                Confirm: obj toward 367, two V12 sites, else lea
                eax/call [edx+0x30]; refute: inert or arms merge). */
-            CRakBase38 * const self2 = this;
+            CRakBase38 * const self2(this); /* B20R114: self2 direct-initialized, copy-init since R103 (orig else arm lea eax,[bs] 456377/push eax/mov edx,[esi]/mov ecx,esi/call [edx+0x30] fallthrough, eq arm lea ecx/call [eax+0x30] jmp dtor, orig 367). Construction-form birth node for the const claimant may reseat the eax/edx rotation and keep both V12 sites unmerged. Confirm obj toward 367, two V12 sites, else lea eax/call [edx+0x30]; refute inert or arms merge. */
             self2->V12(&bs, 0, 8, 0, id, 0);
             // B19R14: explicit return in the else arm
             // too, symmetric with the eq arm (orig
@@ -4360,7 +4361,7 @@ drain:
                    change. Confirm: obj 362, two Head
                    sites, second before Push lea, node
                    edi; refute: still 350 merged). */
-                register void *const next = m_dd0.Head(); /* B20R100: const next (obj 350 merged vs orig 362; register size R99, const pkt R98, register-const pluginResult R97 inert, next distinct R95/register R96 never const; orig Head 0x457ce8 mov edi,eax, second Head 0x457d02 before Push lea 0x457d07, mov edi,eax 0x457d0e). Write-once const next may block coalescing with drainNode across Push, keeping two Head sites. Confirm 362 two Head; refute 350 merged. */
+                register void *const next(m_dd0.Head()); /* B20R114: next direct-initialized, copy-init since distinct-next R95 (orig initial Head 457ce8 mov edi,eax/test/jz, second Head 457d02 before Push lea 457d07, mov edi,eax 457d0e, test edi/jnz body; obj 350 merged vs orig 362 two Head sites). Construction-form birth node for the register-const range live across Push may block coalescing with drainNode and un-rotation to one Head site. Confirm obj 362, two Head sites, second before Push lea, node edi; refute inert 350 merged. */ /* B20R100: const next (obj 350 merged vs orig 362; register size R99, const pkt R98, register-const pluginResult R97 inert, next distinct R95/register R96 never const; orig Head 0x457ce8 mov edi,eax, second Head 0x457d02 before Push lea 0x457d07, mov edi,eax 0x457d0e). Write-once const next may block coalescing with drainNode across Push, keeping two Head sites. Confirm 362 two Head; refute 350 merged. */
                 /* R108: drainNode=next copy moved after Push below (copy-before-Push since R95 let next coalesce with drainNode, merged one Head site obj 350 vs orig 362 two Head sites, second Head 457d02 before Push lea, mov edi,eax 457d0e; next live across Push call blocks coalescing/un-rotation). Confirm 362 two Head sites; refute still 350/grows. */
                 /* B20R88: Push via member m_de8 (orig lea
                    ebp,[esi+0xde8]/lea ebx,[esi+0xdd0] once,
@@ -4830,7 +4831,7 @@ xorLoop: /* B20R103: XOR loop as label+goto extraction,
        drops below the R76 size, then half-struct was
        load-bearing and the missing byte is elsewhere) */
     memcpy(buf + 0x15, &res, sizeof(res));
-    register const unsigned int now38 = (unsigned int)Helper0044E910(); /* B20R105: named const now claimant split from Send arg (orig rep movsd 0x458798 then call GetTime 0x45879a, eax pushed amid arg setup; inline (unsigned int)Helper arg in every dose, obj 1023 vs orig 1024 lea-esp pad short -- write-once claimant born in eax may reseat arg-push scheduling/pad). Confirm obj 1024 7-byte pad; refute inert/spills. */
+    register const unsigned int now38((unsigned int)Helper0044E910()); /* B20R114: now38 direct-initialized, copy-init since R105 (orig rep movsd 458798/call GetTime 45879a, push 0/push eax amid Send arg setup, 7-byte lea esp,[esp] pad 4586f9 before XOR head 458700; obj 1023 vs orig 1024). Construction-form birth node for the eax claimant may reseat arg-push scheduling and the alignment-pad choice. Confirm obj 1024 with 7-byte pad, push 0/eax intact; refute inert 1023 or now38 spills. */ /* B20R105: named const now claimant split from Send arg (orig rep movsd 0x458798 then call GetTime 0x45879a, eax pushed amid arg setup; inline (unsigned int)Helper arg in every dose, obj 1023 vs orig 1024 lea-esp pad short -- write-once claimant born in eax may reseat arg-push scheduling/pad). Confirm obj 1024 7-byte pad; refute inert/spills. */
     Method00453AC0(buf, 0x1a8, 0, 6, 0, remote->m_1, 0, 0,
                    now38);
 }

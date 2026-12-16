@@ -1511,7 +1511,7 @@ void CUnk00487730::Wrap()
 {
     /* B20R103: early-return guard polarity, body in bare block (orig test eax,eax/jz 0x4877d4 epilogue 0x487739-3b, body fallthrough, push ebx/edi only inside body at 0x487753-54, z/x/y ECX/EDX/EAX 0x487779-8b; obj exact 166 scheduling rotated thru R102 named pool + R101 chained x/y + tawgy pragmas, positive if(m_301b){body} nesting kept through every dose). Negated guard + bare block is a distinct IL block boundary: pool/ebx/edi claimants born in straight-line code after a return edge, not inside a taken branch, which may reseat entry pressure feeding z/x/y rotation while jz-to-epilogue layout is preserved. Confirm: 166, jz epilogue, orig load order/colors, push0 between pairs; refute: rotation persists or size/layout changes. */
     if (!m_301b) return; {
-        CPool00487730 *pool = (CPool00487730 *)g_p004FC438->m_8; /* B20R102: named pool temp for the first call, inline global-deref cast before (orig mov ecx,[0x4fc438]/mov ecx,[ecx+8] 0x487741-47 pool seated in ecx BEFORE xor eax/mov ax,[esi+0x2d53] pid load and push ebx/push edi/push eax; obj exact 166 but scheduling rotated thru R101 chained x/y + R100 grouped decl + tawgy pragmas; a named pool local was never declared in this unit -- every dose was on the z/x/y tail, slot walk or pragmas). A distinct pool claimant born at the branch top should pin the ecx pool load ahead of the pid load/pushes exactly as orig and change entry register pressure feeding the z/x/y rotation. Same value/order/semantics, no frame/EH/mangling change. Confirm: 166 with pool loads before pid load and orig z/x/y load order; refute: rotation persists or size changes. */
+        register CPool00487730 * const pool = (CPool00487730 *)g_p004FC438->m_8; /* B20R114: register-const pool (orig pool ecx first 0x487741, obj166 rotated thru R113, register/const never on pool). Confirm 166 orig order; refute rotation/size move. */ /* B20R102: named pool temp for the first call, inline global-deref cast before (orig mov ecx,[0x4fc438]/mov ecx,[ecx+8] 0x487741-47 pool seated in ecx BEFORE xor eax/mov ax,[esi+0x2d53] pid load and push ebx/push edi/push eax; obj exact 166 but scheduling rotated thru R101 chained x/y + R100 grouped decl + tawgy pragmas; a named pool local was never declared in this unit -- every dose was on the z/x/y tail, slot walk or pragmas). A distinct pool claimant born at the branch top should pin the ecx pool load ahead of the pid load/pushes exactly as orig and change entry register pressure feeding the z/x/y rotation. Same value/order/semantics, no frame/EH/mangling change. Confirm: 166 with pool loads before pid load and orig z/x/y load order; refute: rotation persists or size changes. */
         const unsigned short pid = m_2d53; /* B20R112: const pid temp, plain named pid R106 before (orig pool ecx 0x487741-47, xor eax/mov ax,[esi+0x2d53] pid, push ebx/edi/eax, call, z/x/y ECX/EDX/EAX 0x487779-85, push0/mov ecx,esi between pairs; obj exact 166 scheduling rotated thru R111 ptr-arith z stores + R110 x/y stores + R109 register slot-walk; const never on this pid claimant). Const short-lived eax claimant renumbers entry pressure feeding z/x/y rotation. Same value/order, no frame/EH/mangling change. Confirm 166 orig load order/colors, push between pairs; refute rotation persists/size changes. */ /* B20R106: named pid temp born after pool decl R102 (orig mov ecx,[0x4fc438]/mov ecx,[ecx+8] pool 0x487741-47 seated first, then xor eax,eax/mov ax,[esi+0x2d53] pid 0x48774a-4c, push ebx/push edi/push eax, call 0x487756; obj exact 166 scheduling rotated thru R105 for-loop + R103 guard + R102 named pool + chained x/y R101 + tawgy pragmas; pid was never a named claimant, inline arg evaluation lets VC load it ahead of the pool chain or rotate it into the entry pressure feeding the z/x/y rotation). A distinct pid claimant born between pool and call should pin pool=ecx then pid=eax load order and reseat entry homes. Same value/order/semantics, no frame/EH/mangling change. Confirm: 166, pool loads before pid load, orig z/x/y load order/colors, push0 between pairs; refute: rotation persists or size changes. */
         pool->Method00465EA0(pid);
         // Batch 18 R11: explicit slot-pointer walk (orig
@@ -2161,7 +2161,7 @@ void CUnk00483AA0::Wrap(register const int id, unsigned char flag) /* R109: cons
     // +0x8b..+0x94 -- pinning uid=edi as a claimant
     // should seat the pid load in ecx and its push
     // ahead of mov ecx,pool).
-    register int uid = (unsigned short)id;
+    register const int uid = (unsigned short)id; /* B20R114: const uid (orig movzx edi,bx uid home both sites, obj224 push order thru R113, const never on uid). Confirm 224 push/mov/push; refute unchanged/size move. */
     if (m_53d[uid]) {
         return;
     }
@@ -4646,11 +4646,11 @@ CUnk00487E90::AddAt00487E90(
        after 1024 test, tail load/store order orig;
        refute: inert 209 or tail reschedules. */
     {
-        const unsigned char hv = h; /* R109: const hv/fv/gv short-lived temps */
+        register const unsigned char hv = h; /* B20R114: register hv/fv/gv tail temps, const-only R109 (orig ebp/edi pushes after 1024 test, tail loads interleaved, obj209 vs208 thru R113). Confirm 208; refute inert209. */ /* R109: const hv/fv/gv short-lived temps */
         m_elem[idx].m_14 = e;
-        const unsigned short fv = f;
+        register const unsigned short fv = f;
         m_elem[idx].m_18 = hv;
-        const unsigned short gv = g;
+        register const unsigned short gv = g;
         m_elem[idx].m_19 = -1;
         m_elem[idx].m_1d = fv;
         m_elem[idx].m_1f = gv;

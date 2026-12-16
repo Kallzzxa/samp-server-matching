@@ -508,7 +508,7 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
            Refute: disp stays 0x29 / size unchanged (block
            placement is frequency-driven, not source-driven).
            Semantics identical incl. empty sub. */
-        if (!*s)
+        if (*s == 0) /* B20R114: explicit zero post-scan test (obj 154 vs orig 152, push esi first vs orig push ebx=ca; explicit tests dosed entry R108, inner cb R111, advances R112/R113, this peel-head test implicit in every dose). Orig 0x468cb9 mov al,[esi] / test al,al / jz ret0 0x468d0a raw byte zero test. Confirm: 152, first push ebx, peel test/jz kept; refute: inert 154 push esi first. Semantics identical incl. empty sub. */
             goto ret0;
         {
             /* B20R50: inner ca as in-loop initializer +

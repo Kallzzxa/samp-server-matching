@@ -161,8 +161,9 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
                m_44 lea [a5+a4]; refute: still 376/push ebp,
                pool birth order is not the extra seat). */
         enum EPool0048AAD0 { EPool0048AAD0_ }; EPool0048AAD0 poolSize = (EPool0048AAD0)a3; /* B20R97: enum-typed poolSize (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; enum size R96, direct hashSizeSum R95, register/const/volatile dict/a4/alloc/p tried, poolSize type class never varied). Orig poolSize is ecx caller-saved: mov ecx,[esp+0x10] a3 0x48ab13, add ecx,ebp 0x48ab26, add ecx,edx 0x48ab2f, shr ecx,1 0x48ab34, lea ecx,[ecx+eax+0x80000] 0x48ab3d, dies as call arg while edi=dict, ebp=a4, esi=p, ebx=alloc own callee-saved seats. Plain poolSize is an equal mutable claimant from its birth and may claim the fifth seat behind the extra push/pop; enum class distinct from dictSize/a4/size cannot coalesce with them. Explicit reassigns below promote identically, no frame/EH change. Confirm: 374 push edi first, ecx pool chain; refute: 376 push ebp inert. */
+        const unsigned int m40 = dictSize + a3 + 1; /* B20R114: const m40 temp born before pool+=a4 (orig lea edx before pool add, 376 vs374 thru R113). Confirm 374 lea first; refute inert376. */
         poolSize = (EPool0048AAD0)(poolSize + a4);
-        EU424(p, 0x40) = dictSize + a3 + 1;
+        EU424(p, 0x40) = m40;
         poolSize = (EPool0048AAD0)(poolSize + a5); /* B20R97 enum reassign */
         EU424(p, 0x44) = a5 + a4;
         poolSize = (EPool0048AAD0)((poolSize >> 1) + size + 0x80000); /* B20R97 enum reassign */
@@ -874,7 +875,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                one matchPos slot store, after the delta sub;
                refute: size/prefix unchanged, VC already
                coalesced the store/reload pair). */
-        unsigned int newMatchPos;
+        enum ENewMatchPos0048AEB0 { ENewMatchPos0048AEB0_ }; ENewMatchPos0048AEB0 newMatchPos; /* B20R114: enum newMatchPos (orig eax hi/lo chain, type never varied thru R113). Confirm eax chain toward373 frame0x10; refute inert/frame grows. */
         /* B20R89: old matchPos hoisted to one local
            before the decide branch (orig 373; asm
            dl=pb[len] / esi=cur reload / cmp dl,cur[len]
@@ -915,12 +916,12 @@ __declspec(noinline) unsigned int *Func0048AEB0(
         if (pb[len] < cur[len]) {
             *ptr0 = oldMatchPos;
             ptr0 = &pair[1]; /* B20R110: index-address ptr0 reseat (orig lea esi,[eax+4] 0x48afdd, mov eax,[esi] pp->hi 0x48afe0, ptr0 slot store [esp+0x10],esi 0x48afe8 -- address and load share the +4 form off eax=pair; &pp->hi struct-member form before, twin 0x48b030 index-address R109, never here. Confirm lea [pair+4] feeding both slot store and hi load, size toward orig 373 frame 0x10; refute inert/frame grows) */
-            newMatchPos = pp->hi;
+            newMatchPos = (ENewMatchPos0048AEB0)pp->hi; /* B20R114 enum assign */
             *(volatile unsigned int *)&len1 = len;
         } else {
             *ptr1 = oldMatchPos;
             ptr1 = &pp->lo;
-            newMatchPos = pp->lo;
+            newMatchPos = (ENewMatchPos0048AEB0)pp->lo; /* B20R114 enum assign */
             *(volatile unsigned int *)&len0 = len;
         }
         /* B20R74: delta recomputed at the loop tail
@@ -1098,7 +1099,7 @@ __declspec(noinline) void Func0048B030(
        R57 shrank obj to orig size, so plain ptr1 on this
        shape is untried and should let the slot store
        sink behind push esi as orig, upstream form). */
-    unsigned int *ptr1;
+    register unsigned int *ptr1; /* B20R114: register ptr1 (orig edx lea/slot chain, plain since R72 thru R113, 304 vs301). Confirm toward301 frame0xc; refute inert/frame grows. */
     /* B20R50: register len0 (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm xor esi,esi len0 / xor ebx,ebx len1 pair, len0 slot store [esp+0x14], reload mov esi,[esp+0x14] in decide -- len1 register R48/R49 inert, len0 itself never hinted; seating esi home may reorder push/lea scheduling). */
     /* B20R57: plain len0/len1, volatile spill
        stores only at decide assignments below
@@ -1445,7 +1446,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
        forces the store at the assignment point, before
        delta2/hash-store traffic; plain+spill is the
        hashValue R51 form, untried for matchPos). */
-    unsigned int matchPos;
+    enum EMatchPos0048B210 { EMatchPos0048B210_ }; EMatchPos0048B210 matchPos; /* B20R114: enum matchPos (orig ebp+delayed slot store, type never varied thru R113). Confirm toward396 frame0x8; refute inert/frame grows. */
     enum EDelta20048B210 { EDelta20048B210_ }; EDelta20048B210 delta2; /* B20R100: enum-typed delta2, twin b3a0 R97/b560 R99 form untried here (orig edx delta2 chain, cmp edx,ecx cycSize 0x48b28b, retained to negDelta/dist store while esi=p, ebx=pos/dist, ebp=hashValue/count, edi=hash2/len; plain delta2 equal mutable claimant, register pos R99/const cycSize R97 kept. Confirm edx delta2, size toward orig 396 frame 0x8; refute inert) */
     register unsigned int pos; /* B20R99: register pos twin form (orig ebx=pos after mask dies, held across hash stores, then ebx=dist; plain pos here always). Confirm ebx=pos frame 0x8; refute inert/frame grows */
     /* B20R26: register count (obj 376 vs orig 396, -20
@@ -1631,7 +1632,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
     // indexing took ebx for the hash, edx for pos and
     // reloaded the hash pointer, -15 bytes).
     {
-        matchPos = hash[0x400 + hashValue];
+        matchPos = (EMatchPos0048B210)hash[0x400 + hashValue]; /* B20R114 enum assign */
         delta2 = (EDelta20048B210)(pos - hash[hash2Value]); /* B20R100 enum assign */
         // Batch 18 R11: no delta2 volatile spill store
         // (orig delta2 in edx for the compare and the
@@ -2117,7 +2118,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
     hashValue = (EHash0048B3A0)(hashValue & mask); /* B20R108 enum mask */ /* B20R51: and ecx,edx mask reg */
     register unsigned int *dist; /* R85: asm mov ebp,[esp+0x28] distances between hash stores at 0x48b42f, ebp kept for both dist stores, lea [ebp+edi*4] and sub edi,ebp; dist copy load position R44 dosed, register hint on dist itself untried here */
     {
-        register unsigned int *hash = p->m_24; /* B20R89: register hash local (plain hash in all prior forms, R88 cur2 xor ordering; orig hash base held across delta2/delta3/matchPos loads and hash stores; register claimant may seat hash base callee-saved and restore store scheduling toward orig 446. Confirm size toward 446; refute inert) */
+        register unsigned int *const hash = p->m_24; /* B20R114: const-pointer hash (orig eax hash base chain, register R89 const never here, 444 vs446). Confirm toward446 frame0x10; refute inert444. */ /* B20R89: register hash local (plain hash in all prior forms, R88 cur2 xor ordering; orig hash base held across delta2/delta3/matchPos loads and hash stores; register claimant may seat hash base callee-saved and restore store scheduling toward orig 446. Confirm size toward 446; refute inert) */
         /* B20R49: R48 hash2 self-assign spill removed (regressed obj444->458 vs orig446); slot store moved to hash2Value birth below instead. */
         delta2 = (EDelta20048B3A0)(pos - hash[hash2Value]); /* B20R97 enum assign */
         hash3Value = (EHash30048B3A0)(hash3Value & 0xffff); /* B20R107 enum mask */ /* B20R93: and ebx,0xffff at 0x48b40a, between delta2/delta3 subs */

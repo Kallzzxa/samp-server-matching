@@ -917,7 +917,8 @@ int Func0047AB50(void *amx, register int * const params) /* B20R92: const added 
                Confirm: obj 426, first g 8b35, movzx ecx
                store kept; refute: still 425. Same volatile
                reload/value/order, semantics identical. */
-            register const long spectate = /* B20R110: long-typed spectate claimant (orig movzx ecx,word [ebx+8] 0x47abd3/mov [edi+0x30ad],ecx full-dword store, then mov ax,[ebx+8] tid, mov edx,ds:g 8b15 tpool, size 426 vs obj 425 one a1 seat; spectate int since R102, enum pid R103/tid R108, guard polarities R105-R107, int tslot R109 inert, spectate type class never varied). Distinct long claimant in the ecx store seat reseeds colouring so a g load takes orig 8b35/8b15/8b0d seat instead of a1. Confirm: obj 426, fresh g 8b15; refute: still 425. Same volatile reload/value/store. */
+            enum ESpectate0047AB50 { ESpectate0047AB50_ }; /* B20R114: enum-typed spectate claimant (orig movzx ecx,word [ebx+8] 0x47abd3, mov [edi+0x30ad],ecx, g loads 8b35/8b15/8b0d, size 426; obj 425 one a1 seat, spectate int R102/long R110 inert, enum pid/tid/tguard kept, spectate type class never enum). Distinct enum ecx-seat claimant between player edi and tid ax reseeds colouring so a g load takes orig non-eax seat. Confirm obj 426 first g 8b35 movzx ecx store kept; refute still 425. Same volatile reload/value/store. */
+            register const ESpectate0047AB50 spectate = (ESpectate0047AB50) /* B20R110: long-typed spectate claimant (orig movzx ecx,word [ebx+8] 0x47abd3/mov [edi+0x30ad],ecx full-dword store, then mov ax,[ebx+8] tid, mov edx,ds:g 8b15 tpool, size 426 vs obj 425 one a1 seat; spectate int since R102, enum pid R103/tid R108, guard polarities R105-R107, int tslot R109 inert, spectate type class never varied). Distinct long claimant in the ecx store seat reseeds colouring so a g load takes orig 8b35/8b15/8b0d seat instead of a1. Confirm: obj 426, fresh g 8b15; refute: still 425. Same volatile reload/value/store. */
                 *(volatile unsigned short *)&params[2];
             player->m_30ad = spectate;
             player->m_30ac = 1;
@@ -1445,7 +1446,7 @@ int Func0047AD00(void *amx, register int * const params) /* B20R92: register add
            split and Send-via-net. Confirm: obj 289,
            dtor +0xe9; refute: back to 292). */
         { /* B20R88: bare scope around bs/Writes/Send (asm bs lea ecx,[esp+0xc] / Write16 temp frame+0 xor edx,edx mov dx,[esi+4] / Write8 temp frame+0 mov cl,[esi+8] / Send mov ecx,ds:g 8b0d; obj ~290 vs orig 289 after const net R81, Write-lvalue R84, register player R85, guard-lvalue R86, register team R87 all inert -- bare scope tried in AB50 R86 only, never here; scope depth reseeds allocator claim order for bs/Send seats. Confirm: obj 289 dtor +0xe9; refute: still 290) */
-        CBitW50 bs;
+        CBitW50 bs = CBitW50(); /* B20R114: bs copy-init construction (orig mov edx,ds:g 0x47ad06 before SEH, mov ecx,[edx+8] pool, dying push ebx/push edi clone pair 0x47ad42-51, lea ecx,[esp+0xc] bs ctor 0x47ad75, size 289; obj 290 thru goto R112/pragma-s R113, bs plain-declared every dose here, copy-init only siblings 0x47ab50 R113/0x47a120 R109). Construction-from-temporary makes bs EH claimant birth a distinct region after team store, reseeding colouring aiming drop the +1. Confirm obj 289 edx=ds:g before 6a ff dying pair kept single ctor/dtor; refute still 290, copy not elided, or size moves. Same frame/values/order. */
         bs.Write(*(unsigned short *)&params[1]); /* B20R84 Write arg lvalue-read form */
         bs.Write(*(unsigned char *)&params[2]);
         /* B20R49: Send this from volatile g read (asm

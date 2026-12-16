@@ -1645,7 +1645,9 @@ void __stdcall ProcessNetworkPacket(
         rakPeer->QueuePacket(packet); /* B20R104: raw-packet tail un-shared, own QueuePacket+return (obj ~2979 vs orig 2989; orig shares only QueuePacket at 0x4571db, shared tail is a size sink on this base). Confirm obj up toward 2989; refute overshoot >2991 or re-merged unchanged, revert. */
         return;
     }
-    if (pingId == 0x37 && length >= 2 && length < 0x192) { /* B20R113: pingId reused at 0x37 raw guard, completing fused-id claimant (obj ~2979 vs orig 2989 -10; R111 fused pingId ping guard, R112 reused 0x27, 0x37 still reloads data[0]). Orig id once mov al,[ebx] 0x456f54, cmp al,0x27 0x4570f0, cmp al,0x37 0x457161, no reload, length ecx. Extending pingId live range across both raw guards adds claimant traffic toward 2989. Confirm obj toward 2989, single al load feeding ping/0x27/0x37; refute inert ~2979/shrink/overshoot. Ping branch returns, data const, pingId==data[0]; semantics/EH/mangling unchanged. */
+    /* B20R114: split pingId live range before the 0x37 guard (R113 reuse there overshot obj 2986 -> 2994 vs orig 2989; R112 0x27 reuse kept). Orig keeps id in al from 0x456f54 through cmp al,0x27 0x4570f0 to cmp al,0x37 0x457161 with no slot, but obj apparently spills pingId across the returning 0x27 block. Refreshing pingId from data[0] (equal on every path reaching here: ping and 0x27 branches return) kills the cross-block range and reloads al like the R112 guard form. Confirm obj drops toward 2989/2986; refute stays 2994 (spill not the cause). Semantics/EH/mangling unchanged. */
+    pingId = data[0];
+    if (pingId == 0x37 && length >= 2 && length < 0x192) {
         packet = Alloc0044FD50(length);
         memcpy(packet->m_10, data, length);
         packet->m_c = length << 3; /* B20R109: 0x37-branch m_c shift, 0x27 keeps length * 8 (obj ~2979 vs orig 2989; R104 un-shared tail/R106 aggregate m_2 failed vs cross-jump; R107/R108 shifts banned/final sites). Orig duplicates raw blocks 0x457101-15f vs 0x457172-1cc, share from 0x4571d0; asymmetric operator defeats merge. Confirm obj toward 2989 both blocks; refute inert ~2979/overshoot >2991. */

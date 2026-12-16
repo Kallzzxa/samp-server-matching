@@ -2962,9 +2962,9 @@ int Func0049E480(unsigned int ip,
         *(int *)ptrI = gameLen;
         ptrI += 4;
         memcpy(ptrI, frame.gamemode, gameLen);
-        ptrI += gameLen;
-        *(int *)ptrI = langLen;
-        ptrI += 4;
+        /* B20R114: indexed langLen store, deferred ptrI advance (orig 1957; R113 advances stopped at gameLen store). Orig mov [eax+ebp],ecx 0x49e705 before add eax,ebp 0x49e708, lea edi,[eax+4] 0x49e70a. Confirm indexed store + add/lea toward 1957; refute inert/ptrI slot. Same writes/order. */
+        *(int *)(ptrI + gameLen) = langLen;
+        ptrI = ptrI + gameLen + 4;
         memcpy(ptrI, frame.language, langLen);
         Helper004B2264_46(sock, bufI, frame.total, 0, &g_0051C190_46, 16);
         Helper0049F666_46(bufI);

@@ -1670,7 +1670,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
 
 done:
     if (bitStream->m_0 > 0)
-        m_6f8++;
+        m_6f8 = m_6f8 + 1; /* B20R114: explicit load-add-store at final m_6f8 increment (obj ~1593 vs orig 1595; explicit form dosed R84-R109 at m_318/m_368/m_378/m_380/m_338/m_374/m_370/sent, never this tail site). Orig 0x45ec32 cmp dword [ecx],0 / jle skip / inc dword [esi+0x6f8] 0x45ec37, then sent reload. Confirm: size 1593 to 1595 with tail bytes matching; refute: inert ~1593 (folded back to inc) or overshoot. */
     return sent;
 }
 

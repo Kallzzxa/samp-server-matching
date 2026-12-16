@@ -302,7 +302,15 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
                     Helper0049F4EE_37A((buf[99] = 0, g_sz004B23AC_37A), buf); /* B20R103: flush terminator store folded into first printf arg (orig 00403e3c lea edx,buf / push edx / push fmt / 00403e46 mov byte [esp+0x8f],bl / call -- store scheduled AFTER both pushes; separate buf[99]=0 statement R93/absolute and indexed R27 both store before arg setup). First arg evaluates last in right-to-left setup, deferring the disp store to between/after pushes as orig. Prior axes: decl/slot/register homes, volatile casts, const setup temps, if/goto dispatch R101, byte-deref R102 -- flush-store scheduling via arg comma untried (cf ch-store fold R84, different site). Confirm store after push buf/fmt toward 333; refute inert/store still first or growth. Semantics identical: buf[99]=0 before call reads it. */
                     i = 0;
                 }
-            } while (*++p); /* B20R14: pre-increment in loop-tail test, both walks (obj 343 vs orig 333, printvalue reloc +0xed vs orig +0xea; separate p++/cells++ statements emit inc + reload/test pairs at both loop tails, orig ebp/esi walks inc-and-test the next cell in one form. Merging the increment into the while condition is untried -- prior axes were decl order, slot/register homes for count/state/ch and switch shape) */
+                if (!p[1]) break; /* B20R114: next-cell lookahead
+                   tail, both walks (orig mov edx,[esi+4] before
+                   add esi,4 at 0x403e57; mov ecx,[ebp+4] before
+                   add ebp,4 at 0x403f31; *++p since B20R14 is
+                   inc-then-load). Confirm next-cell load ahead
+                   of the advance, size toward 333; refute inert
+                   or growth. Semantics identical, p dead after. */
+                ++p;
+            } while (1); /* B20R14: pre-increment in loop-tail test, both walks (obj 343 vs orig 333, printvalue reloc +0xed vs orig +0xea; separate p++/cells++ statements emit inc + reload/test pairs at both loop tails, orig ebp/esi walks inc-and-test the next cell in one form. Merging the increment into the while condition is untried -- prior axes were decl order, slot/register homes for count/state/ch and switch shape) */
             if (i > 0) { /* B20R78: signed >0 flush test restored
                in current short shape (obj 328 vs orig 333 pre-R77
                volatile-amx cast; R20 if(i) shed the cmp byte when
@@ -452,7 +460,9 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
                 Helper0049F565_37A(*(volatile signed char *)&ch); /* B20R96: single-site volatile byte-cast ch read at case -1 (orig 00403f23 movsx ecx,byte ptr [ch slot] / push ecx / call putchar -- ch reloaded sign-extended from its byte slot, never the live chInt eax from formatstate setup 00403e94; plain (signed char)ch since R33 lets VC substitute chInt/a dword load, chInt reuse B20R30 shed bytes, volatile-cast count B20R95 was case 0 only). Volatile byte read forces the movsx slot reload at this site only, case-1 chVal untouched. Frame/EH unchanged (no new local). Confirm movsx reg,byte [ch] before push, size toward 333; refute inert (already slot reload) or growth. Semantics identical: ch holds sign-extended char, low byte is the value. */ /* R33: putchar reloads ch byte slot (orig movsx ecx,byte [ch]; obj -9, B20R30 chInt reuse shed bytes in older +1 shape) */ /* B20R30: putchar takes the live sign-extended chInt instead of reloading the ch byte slot (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i/chInt scoping and hint, switch/loop-tail/test forms, addr temp, flush-store form and state-reset placement; the case -1 argument source was never changed. Orig movsx eax,byte[cells] feeds formatstate from eax, so the putchar arm reusing that eax value drops the byte-slot reload/sign-extend. Semantics identical: ch == (char)chInt and putchar takes the int. */
             tail_37A: ;
             }
-        } while (*++p); /* B20R32: p walk, see above */
+            if (!p[1]) break; /* B20R114: lookahead tail, see above */
+            ++p;
+        } while (1); /* B20R32: p walk, see above */
     }
     return count; // B18R8: orig returns count (edi 0) on both paths
 }
@@ -1335,10 +1345,14 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
                esi=src ptr; refute: VC evaluates LHS first
                (done/dst call first) or inert/growth. Semantics
                identical. (R76 comment block above becomes stale.) */
-            count = count - 1; /* R107: count statement moved ahead of start/done increments (orig 004067df count slot load first, then inc ebx/inc edi, dec/test/store sink after; R84 binary form kept, statement order never varied). Semantics identical: count/start/done independent. */
-            start++;
-            done++;
-        } while (start & 3);
+ /* R107: count statement moved ahead of start/done increments (orig 004067df count slot load first, then inc ebx/inc edi, dec/test/store sink after; R84 binary form kept, statement order never varied). Semantics identical: count/start/done independent. */
+        } while ((count--, ++start, ++done, start & 3)); /* B20R114:
+           align tail fused into the loop condition (orig count
+           load/inc ebx/inc edi/dec ecx/test bl,3/store/jnz as one
+           tail sequence 0x4067df-0x4067f1; three separate tail
+           statements in every prior dose, R107 only reordered
+           them). Confirm dec/test/store tail order, size toward
+           386; refute inert or growth. Order/semantics identical. */
         // B19R14: dst copied to a named local before the
         // call (same size, diff at +0x137: orig mov
         // ecx,[esp+0x14] dst-slot load first, obj shr
@@ -3269,8 +3283,12 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
             mutexTick->Unlock();
             return;
         }
-        cur++;
-    } while (++i < count); /* R107: i increment fused into loop-tail test (orig inc edi/add ebp,4/cmp edi,edx/jc 00451a81; separate i++ statement in every prior dose). Semantics identical: one increment per non-hit iteration, compared after increment. */
+    } while ((++i, cur++, i < count)); /* B20R114: loop tail fused
+       in orig order inc edi/add ebp,4/cmp edi,edx/jc
+       0x451a81-0x451a87 (cur++ statement before ++i test in
+       every prior dose, R107 fused i only). Confirm inc/add/cmp
+       tail, size toward 386; refute inert or growth. Semantics
+       identical: i and cur independent. */ /* R107: i increment fused into loop-tail test (orig inc edi/add ebp,4/cmp edi,edx/jc 00451a81; separate i++ statement in every prior dose). Semantics identical: one increment per non-hit iteration, compared after increment. */
     }
     mutex->Unlock();
     register CElem37E *const elem = (CElem37E *)operator new(8); /* B20R100: const register elem (register elem R77, const copy R96, const tick/count R97/R98; elem constness never varied, elem never reassigned). Orig esi=elem from first operator new (00451a9d mov esi,eax) held across second new, timeout load/test 00451aa4, m_0/m_4 stores, strcpy and push esi at Push 00451b25, never reloaded; write-once const strengthens the esi claimant against copy eax / to ecx. Confirm: esi seat kept, size toward 386 frame sub 0x10; refute: inert or extra slot. Semantics identical. */ /* B20R77: register elem (obj 402 vs orig 386 pre-R76 register-cur/plain-mutex, prefix push ebp vs orig push ebx; elem plain R29, volatile elem R28 overshot 374->394, register elem never tried). Orig esi=elem at tail (mov esi,eax 00451a9d, [esi]/[esi+4] stores, push esi to Push) with ebx=name, ebp=mutex/cur, edi=i pushed in that order; esi earlier is memcmp/strcmp temp. Hinting tail-born elem reserves esi for it, so name/cur/i seat ebx/ebp/edi without an extra claimant rotating push order, shedding excess. Semantics identical; confirm=push ebx first, size toward 386; refute=inert/growth. */ /* B20R29: plain

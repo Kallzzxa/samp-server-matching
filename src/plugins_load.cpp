@@ -313,7 +313,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        [esi] into ecx/edx/eax per call, single frame slot;
        five distinct R41 temps dropped obj 345->341). */
     ((Unload_t *)pPluginData)[3] =
-        (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
+        (Unload_t)GetProcAddress(((HMODULE *)pPluginData)[0], "Unload"); /* B20R114: upstream Unload/Supports hModule source via index [0], completing R112 Amx/R113 tick source (exact 360; Amx reloads orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx; upstream sources member-form in every dose, Load keeps eax from LoadLibrary). Orig rotation ecx/edx for Unload/Supports then edx/eax Amx. Confirm: Amx diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360; refute: seats unchanged or size moves. */
     /* B20R38: orig never reloads Supports from
        [esi+0x10]: GPA result stays in eax across
        mov ecx,[esi+8] / test ecx / test eax /
@@ -351,7 +351,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        Refute: Supports reloads from [esi+0x10]
        (size grows) or seats unchanged. */
     ((Supports_t *)pPluginData)[4] =
-        (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
+        (Supports_t)GetProcAddress(((HMODULE *)pPluginData)[0], "Supports");
     /* B20R43: orig block layout is goto-cleanup shaped,
        not nested-else (obj 341 vs orig 360, R42 polarity
        inert). Orig: version log then jmp 0x46a71d shared

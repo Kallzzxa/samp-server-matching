@@ -2458,6 +2458,23 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             }
             RETURN_ERROR(operand);
             break;
+        /* B20R114: explicit labels for the three opcodes
+           omitted in every prior dose (fusion R102-R113
+           left obj 5192 vs orig 5176 and the +0x4
+           amx/data seat swap). Orig dispatch table
+           entries OP_FILE (124), OP_JUMP_PRI (128) and
+           OP_CASETBL (130) all point at the default
+           INVINSTR block 0x402cfa, exactly as OP_CALL_PRI
+           has its own explicit case; naming them changes
+           the switch case-set VC lowers the table from
+           without touching any block. Confirm: those
+           three table entries land on the default block
+           and size/seat move toward orig; refute:
+           canonicalised inert (5192, swap persists) or
+           cascade, then revert. Semantics identical. */
+        case OP_FILE:
+        case OP_JUMP_PRI:
+        case OP_CASETBL:
         default:
             RETURN_ERROR(AMX_ERR_INVINSTR);
             break;

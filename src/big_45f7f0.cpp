@@ -660,7 +660,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                semantics identical, slots/EH untouched.
                Untried site (R75 dosed only the success-
                path *8 form). */
-            m_3c4++;
+            ++m_3c4; /* B20R114: prefix ++m_3c4 decrypt-fail counter (obj 2614 vs orig 2613 +1 before +0x33e cleanup reloc; prefix ++seq/++i/++m_414/++m_3c0 R105/R109/R110/R112 and register crypt R113 inert, this counter never varied). Orig mov eax,[esi+0x3c4] 0x45f8ac/inc eax 0x45f8b4/store 0x45f8b5 ahead of m_3d0 lo/hi stores -- incremented value itself is claimant feeding that store; prefix ties update result to m_3c4 node, reshuffling early pad targeting -1. Confirm 2614->2613, +0x33e shift clears; refute still 2614 canonicalised. Value/order/EH unchanged. */
             m_3d0 += (__int64)(length << 3);
             return false;
     }
