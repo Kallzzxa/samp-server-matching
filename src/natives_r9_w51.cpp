@@ -994,7 +994,7 @@ int Func0047B180(register void *amx, register int *params) /* B20R115: register 
            seatid only at the zero test drops the slot
            store/byte-extract, targeting the remaining
            +4.  params is unchanged, values identical. */
-        CBitW51 bs;
+        CBitW51 bs = CBitW51(); /* B20R128: bs copy-init-from-temporary (exact 486 sole diff pools edx/eax vs orig ecx=[eax+8] playerPool/edx=[eax+0xc] vehiclePool; bs plain decl in every dose, copy-init used on twins 0x47a120 R109/0x47ad00 R114). Temporary-plus-copy claimant at bs birth reseeds pool colouring. Confirm pool bytes flip ecx/edx exact 486; refute same bytes. */
         bs.Write16((unsigned short)p[2]);  /* B20R73 */
         bs.Write8((unsigned char)p[3]);    /* B20R73 */
         /* B20R101: inner net declared BEFORE vehicleid (obj exact 486, sole diff playerPool=edx/vehiclePool=eax vs orig ecx/edx; const/register claimant sweep R83-R100 inert, decl order varied only among outer net/pools/p R39-R79, never this pair). Orig claim/emission order after the writes: mov ebx,ds:g 0x47b24a, mov ecx,[ebx+0xc], xor ebp,ebp / mov bp,[esi+8] 0x47b253, push ebp, call GetVehicle -- inner net (ebx) is claimed before vehicleid (ebp), while source declared vehicleid first. Declaration order feeds VC7.1 allocator priority; swapping this pair to orig order reseeds global colouring aiming playerPool ecx / vehiclePool edx instead of vehiclePool coalescing into dying eax outer net. Inits are independent (global load vs p[2] word), both after both Writes, vehicleid first use unchanged at GetVehicle arg; frame/EH unchanged. Confirm: pool bytes flip ecx/edx at exact 486, ebx/ebp load order unchanged. Refute: same 4 bytes, load order flips, or size moves. */

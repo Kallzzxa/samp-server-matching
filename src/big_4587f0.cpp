@@ -1990,8 +1990,26 @@ bool CRakPeer::RunUpdateCycle()
                 {
                     memcpy((char *)cipher, data + 0x15, 32); /* B20R103: cast volatile away, orig lea edi,[esp+0x158] rep movsd */
                     m_c3c.Wrap((int)(char *)cipher, (int)block.keystreamWrap.keystream);
-                    int j;
-                    for (j = 0; j < 16; j++)
+                    /* B20R128: xor-loop j declared in the
+                       for-init (obj 4767 vs orig 4780, -13,
+                       funclet 0x4b0ff7 uncredited; sha/cipher
+                       alias drop refuted R127, wrapper cells
+                       R88-R123 saturated). Orig has no j slot:
+                       the loop is unrolled 4/iteration with
+                       the index derived in ecx from the data
+                       pointer arithmetic (0x4596bd-0x45973b,
+                       cmp ecx,0x10 / jl), while source's
+                       separate block-scope declaration presents
+                       j as a slot claimant inside the EH block.
+                       For-init scope is the untried form here
+                       (j never dosed); POD local, no dtor, so
+                       EH states/funclet shape should be
+                       unchanged, but claimant reseating inside
+                       the block may reshuffle toward +13.
+                       Confirm obj toward 4780 / funclet
+                       credited; refute stays 4767 (inert) or
+                       shrinks (revert). Semantics unchanged. */
+                    for (int j = 0; j < 16; j++)
                         block.decryptedWrap.decrypted[j] = block.keystreamWrap.keystream[j] ^ data[j + 1];
                     Method004558C0(remote, (CBig4 *)block.decryptedWrap.decrypted, 1);
                 }

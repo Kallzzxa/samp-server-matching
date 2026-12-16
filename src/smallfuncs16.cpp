@@ -1931,8 +1931,33 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
        mov ecx,ebp / or ecx,esi pair, no __allshr. Whole
        compare alone was pre-R29/R55 without the cachedLo
        pre-test; this combination is untried. Same semantics. */
+    /* B20R128: hi-dword int-view compare replacing the
+       whole-int64 equality (obj 233 vs orig 228 thru R127
+       long cachedLo; hi int-view last tried R76/R88 when
+       p was a plain param with pp/off copies and no
+       register params -- since then p/dest/len/offset all
+       register R112/R113/R90/R97, pp/dest2 eliminated
+       R118/R120, pragma sgxya R126). Orig selection is
+       exactly two dword compares: cmp ecx,ebp lo
+       0x40e1a2, jnz walk, mov eax,[edx+0x1c] / cmp
+       eax,esi hi 0x40e1b8-bb, jnz walk, mov ecx,ebp /
+       or ecx,esi / jz walk -- the lo dword of m_18 is
+       never reloaded. The whole-int64 form asks VC7.1
+       to CSE the cachedLo pre-test against a fresh
+       m_18 lo load; if that CSE fails the extra lo
+       load+cmp is the +5 excess. Spelling hi-only via
+       int views of m_18 and offset removes the lo
+       reload by construction; offset hi already sits
+       in esi from the register-const param, zero test
+       kept whole for the or ecx,esi pair. Same values,
+       order, short-circuit and semantics, mangling
+       untouched. Confirm: size toward 228, single lo
+       cmp ecx,ebp before push esi, hi cmp eax,esi, no
+       m_18 lo reload; refute: inert 233, address-taken
+       offset forces a home/frame or size grows, then
+       restore whole-int64 equality. */
     if (cachedLo == (int)offset &&
-        p->m_18 == offset &&
+        ((int *)&p->m_18)[1] == ((int *)&offset)[1] &&
         offset) {
         node = p->m_20;
     } else {

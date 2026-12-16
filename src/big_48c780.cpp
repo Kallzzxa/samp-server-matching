@@ -948,12 +948,30 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         lenMain = EU(p, 0x20);
         numPairs = EU(p, 0x24);
     }
-    numAvailableBytes = EU(p, 0x28);
-    if (numAvailableBytes < 2) {
+    /* B20R128: head numAvailableBytes bound once in a plain
+     * temp (obj 4552 vs orig 4548, +4, frame sub 0x64 vs
+     * orig 0x6c; main-loop numFastBytes clamp assign-first
+     * R127 flipped to the 4663 attractor, this head site
+     * untried). Orig loads EU(p,0x28) once into EAX
+     * (0x48c7ef), cmps EAX,2 before the slot store
+     * (0x48c7f2/0x48c7f5), then cmps the same EAX,0x111
+     * (0x48c80e) with an imm clamp store -- zero reloads.
+     * Source reads the volatile local twice (the <2 test
+     * and the >0x111 test), which VC cannot CSE, so obj
+     * pays reload traffic orig does not. Binding the load
+     * in a plain temp, storing it to the volatile slot
+     * once, and testing the temp mirrors orig exactly;
+     * later volatile mentions unchanged. Confirm size
+     * toward 4548; refute inert 4552 (VC already kept EAX
+     * across the volatile reads) or 4663 attractor.
+     * Semantics identical: EU(p,0x28) read once either way. */
+    unsigned int numAvailHead = EU(p, 0x28);
+    numAvailableBytes = numAvailHead;
+    if (numAvailHead < 2) {
         *backRes = 0xffffffff;
         return 1;
     }
-    if (numAvailableBytes > 0x111)
+    if (numAvailHead > 0x111)
         numAvailableBytes = 0x111;
 
     /* B20R18: enc/curByte bound BEFORE the GetData call

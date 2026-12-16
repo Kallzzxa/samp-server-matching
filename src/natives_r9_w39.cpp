@@ -366,8 +366,23 @@ int Func00476F10(void *amx, int *params) /* B20R115: plain params formal */ /* B
        order; helper/frame unchanged. Confirm: 176,
        mov ecx,[g] prefix, params edx; refute: inert 177
        g edx or size moves. */
+    /* B20R128: shared goto fail tail (obj 177 vs orig
+       176, g edx vs orig mov ecx,[g] 0x476f10; nested-
+       positive pre-R102, early returns R102, claimant/
+       pragma/const/assign-order axes R109-R127 inert).
+       Orig sends all six guard branches to the one fail
+       tail 0x476fb9 (je 0x476f1c/0x476f45/0x476f7f/
+       0x476f93, jae 0x476f2e/0x476f8a) with success
+       mov eax,1 separate at 0x476faf: explicit goto to
+       a single labelled tail is the literal source form
+       of that layout, never tried here. Same checks/
+       values/order; label sits outside the inner blocks
+       so no in-scope initialization is crossed.
+       Confirm: 176, mov ecx,[g] prefix, params edx,
+       all guards branch to one xor eax,eax tail;
+       refute: inert 177 g edx or size moves. */
     if (!g_004FC438) {
-        return 0;
+        goto fail;
     }
     {
         /* B20R76: float a-d initialised here, inside
@@ -408,7 +423,7 @@ int Func00476F10(void *amx, int *params) /* B20R115: plain params formal */ /* B
         register CParams00476F10 * const p = (CParams00476F10 *)params; /* B20R126: const-qualify p itself, sole non-const register claimant (obj 177 vs orig 176, g edx vs orig mov ecx,[g] 0x476f10 thru R125 gxawys; const on id R92/e R94/player R95/td, register typed p R117, but p never const). Orig p=params write-once seated edx 0x476f22, ax=[edx+4], float cells [edx+0xc..0x18], dx=[edx+8] last use, g/pool/player/sub ecx chain. Immutable register claimant completes the const set, aiming g ecx / p edx. Confirm: 176, mov ecx,[g] prefix, params edx; refute: inert 177 g edx or size moves. Same loads/order/semantics, mangling unchanged. */ /* B20R117: typed params struct access (orig mov edx,params 0x476f22, ax=[edx+4], dx=[edx+8], float cells [edx+0xc..0x18], g/pool/player/sub ecx chain; int-star subscript+cast access every dose obj 177 g edx vs orig 176 mov ecx,[g]). One typed base claimant seats edx as orig. Confirm 176 mov ecx,[g] prefix; refute inert 177. */
         register const unsigned short id = p->m_4; /* B20R97: id via genuine ushort lvalue (obj 177 vs orig 176, g rotates edx vs orig mov ecx,[g] 0x476f10; register params R96, const register player R95, const register id R92, cast-of-int-cell id in every form, lvalue id never tried here). Orig mov edx,[esp+0x1c] params 0x476f22, mov ax,[edx+4] id, cmp ax,0x3e8/jae, movzx esi,ax index, ax retained across occupancy load to GetPlayer recheck, g/pool/player/sub ecx chain, params edx. Word-field lvalue is the ax claimant orig shows, distinct from cast movzx claimant, reseeding entry colouring so g loads ecx and params edx. No frame/EH change. Confirm: 176, mov ecx,[g] prefix, 66 8b 42 04; refute: inert 177 or movzx id. Same id/checks/order. */ /* B20R92: const-qualify R91 register id (register id/player, sub fastcall claimant, helper layout still mismatched; id never const, never reassigned). Orig seats id AX once, cmp ax,0x3e8/jae, movzx esi,ax index, retains AX across occupancy load/test/pop, rechecks cmp ax inside GetPlayer movzx eax,ax, g/pool/player/sub ECX chain params EDX. Const register word immutable named claimant, should materialise/retain single AX across guard chain instead of params out-claiming ECX. Confirm: 176, mov ecx,g prefix, AX retained to recheck; refute: const inert or size moves. */ /* B20R91: register id in the R82-R90 helper layout (id plain through every helper dose; register e in the guard, register player R90, sub fastcall claimant R89, but id itself never hinted). Orig seats id in AX once: mov ax,[edx+0x4] 0x476f26, cmp ax,0x3e8 jae, movzx esi,ax for the m_24de4 index, ax retained across the edi occupancy load/test/pop, then cmp ax,0x3e8 again inside GetPlayer at 0x476f47 with movzx eax,ax for m_25d84 -- one word claimant live across the whole guard chain while g/pool/player/sub run the ecx chain and params holds edx. An unhinted id lets params (live to the helper call) out-claim that chain for ecx; register priority on id claims the ax seat at birth and reshuffles the coloring so g loads ecx and params falls to edx as orig. Same load/bound/index/values/order. Confirm: size 176, mov ecx,[g] prefix, ax retained to the GetPlayer recheck; refute: same diff or size moves. */
         if (id >= 1000) { /* B20R102: early return, see g guard */
-            return 0;
+            goto fail;
         }
         {
             /* B20R77: float a-d moved below the id
@@ -444,7 +459,7 @@ int Func00476F10(void *amx, int *params) /* B20R115: plain params formal */ /* B
             register void * const e = /* B20R94: const occupancy local (register e plain since the early guard doses; const tried only on id R92 and the R55 const-ref forwarder, never on e). Orig seats the slot value in transient callee-saved edi: push edi 0x476f3a, mov edi,[ecx+esi*4+0x24de4], test edi, pop edi, je fail -- e is born, tested once and dead, never reassigned, while g/pool/player/sub run the ecx chain and params holds edx. An immutable register claimant may claim that edi seat at birth and stop the params/g rotation behind the persistent mov edx,[g] vs orig mov ecx,[g] +1 class. Same load/test/order. Confirm: 176, mov ecx,[g] prefix, push/pop edi around the slot test; refute: inert or size moves. */
                 g_004FC438->m_8->m_24de4[id];
             if (!e) { /* B20R102: early return, see g guard */
-                return 0;
+                goto fail;
             }
             {
                 /* B20R74: single-load id/td in the R59
@@ -715,16 +730,16 @@ int Func00476F10(void *amx, int *params) /* B20R115: plain params formal */ /* B
                     c = p->m_14;
                     d = p->m_18;
                     if (sub == 0) { /* B20R110: explicit sub==0 compare (!sub in every dose; guard polarity flips R101-R103 and split td guard R107 kept !sub form, a-d decl/assign order R106/R108, optimize-g R109; orig mov ecx,[ecx+0x2d4b]/test ecx,ecx 476f5e-64, a-d stores [esp+0x10..0x4] 476f66-7b, je fail delayed 476f7f, ecx chain g/pool/player/sub with params edx, obj 177 vs orig 176 g edx). Explicit equality node may reseat test/je scheduling across the a-d stores and entry colouring so g loads ecx. Confirm 176, mov ecx,[g] prefix, params edx, test ecx with je past stores; refute inert 177 g edx). */
-                        return 0;
+                        goto fail;
                     }
                     register const unsigned short td =
                         p->m_8;
                     /* B20R107: split td guard, not fused || (obj 177 vs orig 176, g edx vs orig mov ecx,[g] 0x476f10; fused td guard kept thru R106 reverse a-d decl). Orig cmp dx,0x100/jae 0x476f85-8a then cmp [ecx+eax*4],0/je 0x476f8f-93, sub ecx chain, params edx. Separate tests reseat td/sub claimants aiming g ecx. Confirm: 176, mov ecx,[g] prefix, params edx. Refute: inert 177 g edx or size moves. Same checks/order. */
                     if (256 <= td) { /* B20R111: constant-first td guard (obj 177 vs 176 g edx vs orig mov ecx,[g]; td>=256 every dose; orig cmp dx,0x100/jae 0x476f81). Confirm 176 mov ecx,[g] params edx; refute inert 177. */
-                        return 0;
+                        goto fail;
                     }
                     if (sub->m_pp[td] == 0) { /* B20R112: explicit slot compare (obj 177 vs orig 176, g edx vs orig mov ecx,[g] 0x476f10; negation form kept in every dose, explicit equality only sub==0 R110, constant-first only td bound R111). Orig cmp dword [ecx+eax*4],0 at 0x476f8f/je fail, sub ecx chain, params edx -- literal zero compare, no bool node. Confirm: 176, mov ecx,[g] prefix, params edx, cmp mem,0 kept. Refute: inert 177 g edx or size moves. Same check/order/semantics. */
-                        return 0;
+                        goto fail;
                     }
                     sub->Method0046FD60(td,
                                         *(int *)&a,
@@ -759,6 +774,7 @@ int Func00476F10(void *amx, int *params) /* B20R115: plain params formal */ /* B
             }
         }
     }
+    fail:
     return 0;
 }
 

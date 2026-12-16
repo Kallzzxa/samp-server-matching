@@ -1884,7 +1884,29 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             identical: cip holds the offset only until the
             bounds check, error path returns with cip dead,
             stk/amx->stk update order unchanged. */
-            frm = *(cell *)(data + stk);
+            /* B20R128: OP_RETN frm via block-local temp
+               (obj 5192 vs orig 5176, +16; ebp-direct
+               RET/RETN R125/R126 and OP_PUSH_R cnt split
+               R127 inert, seat swap amx=ESI/data=EDI vs
+               orig EDI/ESI persists). Orig RETN 0x402408
+               loads frm into ECX and stores it to its
+               slot [esp+0x24] as a register transient
+               before the return-address load/check;
+               source assigned the slot local frm directly,
+               no transient claimant at this site. A
+               block-local temp mirrors the ECX transient
+               (queued RETN/RET frm-temp lever, r127) and
+               may rotate amx/data to orig EDI/ESI or shed
+               slot traffic, size toward 5176. Confirm:
+               entry push edi amx=EDI data=ESI, size
+               toward 5176; refute: inert 5192 or temp
+               frame-slot cascade, then revert. Semantics
+               identical: frm stored before the bounds
+               check, error path unchanged. */
+            {
+                cell frmTmp = *(cell *)(data + stk);
+                frm = frmTmp;
+            }
             stk += sizeof(cell);
             cip = (cell *)(ucell)*(cell *)(data + stk);
             stk += sizeof(cell);

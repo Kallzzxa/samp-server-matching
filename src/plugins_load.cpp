@@ -899,8 +899,9 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
               SUPPORTS_PROCESS_TICK)) {
             goto tick_null;
         }
-        ((ProcessTick_t *)pPluginData)[5] = /* B20R113: ProcessTick store+source index form [5]/[0], completing R110 Amx [6]/[7] dest, R111 Load/Unload/Supports [2]/[3]/[4] dest, R112 Amx source [0] (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx; ProcessTick last member-form resolution). Orig 0x46a6d1 mov ecx,[esi]/push "ProcessTick"/push ecx/call edi/mov [esi+0x14],eax, reload rotation eax/ecx/edx then edx/eax/ecx. Uniform scaled-index DAG all six resolutions may reseat Amx pair edx/eax. Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged/size moves. Same call/order/value. */
-            (ProcessTick_t)GetProcAddress(((HMODULE *)pPluginData)[0], "ProcessTick");
+        /* B20R128: ProcessTick resolution through the templated out-param helper, Amx pair unchanged (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru helper forms R118-R127 on Amx sites only, ProcessTick always direct index form since R113). Orig tick reload mov ecx,[esi] 0x46a6d1 is the third reload rotation; an out-reference destination claimant at this site changes the whole-function allocator graph and may reseat the Amx pair edx then eax. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360. Refute: seats unchanged or size moves. Same call, name, order and store. */
+        ResolveAmx0046A5D0(pPluginData, "ProcessTick",
+                           pPluginData->ProcessTick);
         goto tick_done;
     tick_null:
         *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL; /* B20R54: imm mov [esi+0x14],0 as orig */

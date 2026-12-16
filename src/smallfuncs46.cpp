@@ -3037,8 +3037,24 @@ int Func0049E480(unsigned int ip,
         char *const bufI = (char *)Helper0049F654_46(frame.total); /* B20R94: const bufI, coordinator fill-in worker 429 (orig 1957, i-case buf slot frame+0x14 store under malloc push, reloads sendto/free; volatile bufI R88, plain bufI R90, plain ptrI R93, write-once const bufI untried). Const home aims slot store/reloads as orig. Confirm slot shape toward 1957; refute inert. Semantics identical. */ /* B20R90: plain bufI, volatile ptrI kept (orig 1957, i-case buf homed frame+0x14 store under malloc push, reloads for sendto/free, ptr riding eax add eax,0xb then homed slot with reloads across memcpy calls; volatile bufI R88 plus volatile ptrI R89 both slot-forcing). Volatile ptrI was only tried with volatile bufI; plain bufI with volatile ptrI is the untried combination, letting buf ride a register to the ptrI bind while ptrI keeps orig slot traffic. Confirm: size toward 1957 with ptr slot reloads and no buf slot pair; refute: inert or buf homes anyway. Same writes/order, not mangled. */
         *(CHead46 *)bufI = *(const CHead46 *)dataCopy; /* B20R106: struct header copy, see CHead46 */
         char *ptrI = bufI + 11; /* B20R93: plain ptrI, volatile dropped (orig 1957; R89 volatile ptrI + R90 plain bufI still mismatch). Re-reading orig 'i' tail: ptr never owns a slot -- buf slot store mov [esp+0x14],eax under the malloc push (0x49e6ab), then ptr rides eax the whole sequence: add eax,0xb (0x49e6af), word stores [eax+1]/[eax+2] with inc/add eax, dword [eax+2]=hostLen, rep-movs dest via edi=eax, add eax,edx/ebp advances, dword length stores through eax (0x49e6af-0x49e705), no ptr store/reload anywhere. Volatile ptrI forces a slot store+reload at every *ptrI++/store/memcpy-dest site orig lacks. Plain ptrI was only tried pre-R80 slot-alias/store-order/ternary doses and with volatile bufI (R88); plain bufI+plain ptrI on the current base is untried and lets ptr take the eax chain while bufI keeps its slot pair. Confirm: eax ptr chain, no ptr slot traffic, size toward 1957; refute: inert or ptr claims callee-saved home. Same writes/order, not mangled. */
-        *ptrI++ = password; // B20R10
-        *(unsigned short *)ptrI = (unsigned short)playersI;
+        /* B20R128: split password store, indexed players
+           store, deferred ptrI advance at i-case head
+           (obj 2010 vs orig 1986 incl tail; indexed
+           hostLen/langLen stores R114/R115, split
+           byte-store advances c/d R118, explicit ptrI
+           advances R113/R116, fused post-increment
+           password store never varied). Orig: password
+           byte store, add eax,0xb, mov word [eax+1],dx
+           players 0x49e6b2, inc eax 0x49e6b9, mov word
+           [eax+2],di maxPlayers -- players store is
+           indexed off the pre-advance ptr node and the
+           inc is a separate scheduled node. Confirm:
+           word [eax+1] players + inc eax shape, size
+           toward 1986; refute: inert or ptrI slot.
+           Same writes/order, not mangled. */
+        *ptrI = password;
+        *(unsigned short *)(ptrI + 1) = (unsigned short)playersI;
+        ptrI = ptrI + 1;
         ptrI = ptrI + 2; /* B20R113: explicit load-add-store ptrI advances 'i' case (orig 1957; plain ptrI R93, const bufI R94, register hostname/gamemode/language R105/R111/R112, assignment-in-condition clamps R108-R110; fused += advance never varied). Orig ptr rides eax slotless: add eax,0xb 0x49e6af, inc eax, add eax,2, add eax,2, add eax,4, rep-movs edi=eax, add eax,edx hostLen 0x49e6e4, each advance named eax value node feeding next store/memcpy. Fused += may fold advances into store addressing dropping eax chain. Confirm eax add chain no ptrI slot size toward 1957; refute inert or ptrI callee-saved. Same writes/order, not mangled. */
         *(unsigned short *)ptrI = (unsigned short)maxPlayers;
         *(int *)(ptrI + 2) = hostLen; /* B20R115: indexed hostLen store before deferred separate advances, mirror langLen indexed store R114 at tail never mid-sequence (orig 49e6ba mov [eax+2],di / 49e6c1 mov [eax+2],esi hostLen / 49e6cf add eax,2 / 49e6d2 add eax,4 before hostname memcpy; R113 explicit advances kept store at base). Confirm mov [eax+2] hostLen + separate add 2/add 4, size toward orig 1957; refute inert advances folded to add 6 or ptrI takes slot) */

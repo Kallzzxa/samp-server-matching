@@ -418,7 +418,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, register const unsigned char c
        jz/jl to epilogue; refute identical bytes. */
     if (m_8 && (highest = m_8->m_30d50) >= 0) { /* R121: positive guard wrap restored with comma-for loop (early-return guards since R101, nested-positive only pre-R101 with old loop forms, obj 254 vs orig 262 short 8-byte align pad; orig je/jl to epilogue, xor edi then jmp over pad to head). Positive block layout may restore loop-head alignment pad. Confirm obj 262 with pad; refute identical 254. */
             /* R108: bare enclosing block removed (scope axis; block present in every dose, obj short 8-byte loop-align pad vs orig 262, do-while R107; orig xor edi/jmp over pad to loop head). Loop at function-body level may restore loop recognition/alignment. Confirm obj 262 with pad before cmp dx,0x3e8; refute identical bytes. */
-            register const int aa = a; /* B20R100: register+const aa born at orig load point (orig 0x493d6c mov ebp,[a slot] after highest test, aa=ebp write-once pushed to V7; aa declared unassigned at top R53-R99, entry-init B20R11F, const aa never). Confirm ebp seating/pad toward 262; refute identical or aa reseats. */
+            register int aa = a; /* B20R128: const dropped from aa under do-while R126+helper R127 (register const since R100; orig mov ebp,[a] write-once, missing 8B loop pad obj254 vs262). Confirm 262 pad; refute inert 254. */ /* B20R100: register+const aa born at orig load point (orig 0x493d6c mov ebp,[a slot] after highest test, aa=ebp write-once pushed to V7; aa declared unassigned at top R53-R99, entry-init B20R11F, const aa never). Confirm ebp seating/pad toward 262; refute identical or aa reseats. */
             register const int idd = *(int *)&id; /* R104: write-once ebx claimant born after aa, orig mov ebx,[id slot] */
             // R7: a/id cached in locals after the highest
             // test (orig mov ebp,[a slot] / mov ebx,[id
@@ -945,7 +945,7 @@ void CUnk00495280::Wrap(register CPacket35 *const packet) /* B20R100: register+c
        bs (R48) emitted jnz at +0x65. State declared
        first of all locals, assigned after bs ctor, is
        the untried claimant position for eax+lea order. */
-    register int state; /* B20R97: register state (obj 274 = orig, lea edx buf ahead of push ebp at +0x91 vs orig push ebp 0x495311 first, lea edx,[esp+0x14] 0x495312, ebp=[esi] sunk 0x495323; gm reference R95, direct buf decay R96 inert, state plain in every dose). Orig state is the m_5e value tested once then passed as ReadBits flag, dead before the player block; hinting that early claimant reseats shrink-wrapped ebp save priority ahead of the buf lea. Frame/EH state unchanged, semantics identical. Confirm push ebp at +0x91 ahead of lea, size 274; refute identical first diff. */
+    int state; /* B20R128: register dropped from state under derived helper R121-127 (register since R97; orig push ebp 0x495311 before lea edx buf, obj274 exact lea ahead). Confirm 274 push-ebp-first; refute inert. */ /* B20R97: register state (obj 274 = orig, lea edx buf ahead of push ebp at +0x91 vs orig push ebp 0x495311 first, lea edx,[esp+0x14] 0x495312, ebp=[esi] sunk 0x495323; gm reference R95, direct buf decay R96 inert, state plain in every dose). Orig state is the m_5e value tested once then passed as ReadBits flag, dead before the player block; hinting that early claimant reseats shrink-wrapped ebp save priority ahead of the buf lea. Frame/EH state unchanged, semantics identical. Confirm push ebp at +0x91 ahead of lea, size 274; refute identical first diff. */
     unsigned char a;
     struct { char b[18]; } bufWrap; char (&buf)[18] = bufWrap.b; /* B20R115: buf as struct-wrapped array reference (bufp pointer/ref R90-R93 inside player block, gm/region/comma/pl-alias axes R72-R114 all left lea edx buf ahead of push ebp +0x91, obj 274=orig; orig push ebp 0x495311 first, lea edx,[esp+0x14], push edx, mov ecx,ebx, call). Aggregate-wrapped buf cannot be register-allocated and its lea is born only via the reference at Read/call-arg sites, which may sink it behind the shrink-wrapped ebp save. Frame/EH unchanged. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff or buf slot moves. */
     CPlayerPool35 *const pool = m_8; /* B20R99: const pool (obj 274=orig, lea edx buf ahead of push ebp +0x91 vs orig push ebp first; const player R98/register state R97/gm axes R72-R96 inert, pool plain in every dose). Write-once early claimant reseats save scheduling. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */
@@ -1542,7 +1542,7 @@ void Func00497890(register CArg00497890 *arg) /* B20R123: register arg restored 
     struct Body00497890 {
         static __forceinline void Run(register const CId35 &sender) /* B20R125: sender as register const-reference helper param (by-value sender R121-R124 incl register const R124, char*+8 arg R122, in-body const-ref binding R106 pre-helper, obj 270 vs orig 273 add eax,8 folded; orig mov eax,[arg slot]/push ebx,esi/add eax,8 0x4978b4/push edi/edi=[eax] lo/bx=[eax+4] hi). Binding the reference to *(CId35*)((char*)arg+8) must materialize the +8 address value in eax ahead of the pair loads, pair CSEd for V57/V32 copies. Confirm obj 273 add eax,8 before loads; refute folds 270 or pair reloads at V32. */ /* B20R124: register const by-value sender helper param (const by-value sender R121, char*+8 arg R122, register arg R123, obj 270 vs orig 273 add eax,8 folded; orig mov eax,[arg slot]/push ebx,esi/add eax,8 0x4978b4/push edi/edi=[eax] lo/bx=[eax+4] hi). Hinted head claimant for by-value copy may materialise +8 address ahead of pair loads. Confirm obj 273 add eax,8 before loads; refute folds 270 or pair reseats. */ /* R121: sender by-value helper param (pointer/array/derived-base sender R114-R120 all folded +8, obj 270 vs orig 273; orig mov eax,arg/push ebx,esi/add eax,8/push edi/edi=[eax] lo/bx=[eax+4] hi). By-value copy at helper boundary must materialize sender address add eax,8 ahead of pair loads. Confirm obj 273 add eax,8 before loads; refute folds 270. */ /* R119: derived sender param, see CDer00497890 */ /* R118: sender as pointer-to-array param (pointer param R117, named ptr-to-array local R115, obj 270 vs orig 273 add eax,8 folded; orig mov eax,arg/push ebx,esi/add eax,8/push edi/edi=[eax]/bx=[eax+4]). Array-base address crossing helper boundary must materialize +8 in eax ahead of pair loads. Confirm obj 273 add eax,8 before loads; refute folds 270. */
         {
-    CId00497890 pid; pid = *(const CId00497890 *)&sender;
+    CId00497890 pid((const CId00497890 *)&sender); /* B20R128: pid direct-init via pointer ctor, operator= R127 dropped (orig add eax,8 0x4978b4 before edi/bx loads, obj270 vs273 folded +8). Confirm 273 add eax,8; refute 270. */
     const CPlayerPool35 &pool = *g_004FC438_35->m_8; /* B20R100: const pool reference (obj 270 vs orig 273, add eax,8 folded in all copy/address/claimant forms R35-R99; pool ref bound before pid since R72, const pool never). Orig 0x4978b4 add eax,8 before edi lo/bx hi loads, 0x4978cd esi=pool after bs ctor, pool read-only for m_24de4/m_2cecc tests; const ref claimant cannot coalesce pid pair, may materialize add. Confirm obj 273 add eax,8 before pair loads; refute folds 270. */
     /* R75: asm evidence: orig mov eax,arg/add eax,8/
        edi=[eax] lo/bx=[eax+4] hi before bs ctor,
@@ -2699,7 +2699,7 @@ int CUnk0049B4C0::Wrap(register const unsigned int divisor, register unsigned in
         register unsigned int *sp = &tmp.m_0[97]; /* B20R97: register scan pointer sp (obj 235 vs orig 243; whole-loop struct-ref helper R96, array-ref R95 and pointer params R93 folded the dst-src diff, sp plain since scan introduction). Orig loop entry 0x49b569 mov edi,edx this/0x49b56b lea eax,[esp+0x10] tmp/0x49b56f sub edi,eax byte-diff in edi after jl 0x49b567, quot anchored at tmp base; sp is the descending scan claimant over tmp limbs feeding i before that loop, and hinting it reseats allocator priority at scan/loop entry, which may keep the diff computation. Frame/no EH/semantics unchanged. Confirm obj 243 diff at loop entry, quot lea via edi; refute folds 235 or scan seating changes. */
         i = 99;
     scan49b4c0:
-        if (sp[2] != 0) {
+        if (2[sp] != 0) { /* B20R128: commutative scan subscript (quot R127/scan R127 analogues; orig 243 folded edi diff, obj235). Confirm 243; refute inert 235. */
             goto done49b4c0;
         }
         if (sp[1] != 0) {
@@ -3073,7 +3073,7 @@ void CUnk0049B5C0::Wrap(register CStr0049B5C0 *str, register const unsigned int 
     // slot below tmp at [esp+0xc]) and first/last evaluated
     // as call arguments via data() (orig computes last in
     // edx, then first in ecx, cap CSE'd, &buf in edi).
-    register char *it; /* B20R112: register it local (volatile rem snapshot R111, volatile scan R110, claimants s/bufp/b/ch/q R86-R109, it plain in every dose, obj 201 vs orig 202 one align-pad byte short; orig lea eax,[esp+0x14] push &it to erase call, it reloaded [esp+0x14] for insert pos, pads lea ecx,[ecx] 0x49b61d/lea ebx,[ebx] 0x49b66a). Hinting the address-taken iterator claimant reseats loop-head allocator priority, may restore both pads. Confirm obj 202 both pads; refute inert 201. */
+    char *it; /* B20R128: register dropped from it under derived-const Run R125+index scan R126 (register since R112; orig 202 both pads, obj201 pad short). Confirm 202; refute inert 201. */ /* B20R112: register it local (volatile rem snapshot R111, volatile scan R110, claimants s/bufp/b/ch/q R86-R109, it plain in every dose, obj 201 vs orig 202 one align-pad byte short; orig lea eax,[esp+0x14] push &it to erase call, it reloaded [esp+0x14] for insert pos, pads lea ecx,[ecx] 0x49b61d/lea ebx,[ebx] 0x49b66a). Hinting the address-taken iterator claimant reseats loop-head allocator priority, may restore both pads. Confirm obj 202 both pads; refute inert 201. */
     unsigned int rem;
     // B19R6: tmpM as a plain char array (orig sub
     // esp,0x194, no ebp/and esp,-8 align frame);
@@ -3623,7 +3623,7 @@ struct CStr0049B860 {
        of al.m_0 survives / inert. */
     CStr0049B860( // R86: plain inline default ctor, symmetric with R84 copy ctor (orig both inits identical _Tidy stores sharing xor ebx,ebx zero; __forceinline here obj 144/140)
         CAlloc0049B860 al = CAlloc0049B860()) throw() { /* R121: allocator by value (const-ref al in every dose, explicit temp from z R120, obj 144 vs orig 140 imm-zero rematerialised; orig xor ebx,ebx once, ebx to alloc temp/s size/buf/EH state/push ebx Assign pos). By-value allocator copy claimant may seat single zero in ebx. Confirm xor ebx,ebx first, push ebx pos, obj 140; refute inert 144. */ /* B20R114: register default-ctor al param (substring other R113/pos R111/count R112, pre-s z R110, radix R97, al plain in every dose, obj 144 vs orig 140 one imm-zero store rematerialised; orig 0x49b878 push ebx/xor ebx,ebx once, ebx to alloc temp/s size/buf/EH state, push ebx Assign pos 0x49b8a9, return-slot size/buf). Hinting the reference claimant inside s construction reseats allocator priority at the zero birth, may seat single zero in ebx across fill call. Mangling/frame/EH unchanged, family unit-local. Confirm xor ebx,ebx first, push ebx pos, obj 140; refute inert 144. */
-        Tidy(al.m_0); // B20R90: shared Tidy body
+        m_cap = 15; m_size = al.m_0; m_buf[0] = (char)al.m_0; /* B20R128: Tidy body inlined manually in default ctor (Tidy(al.m_0) through R127; orig xor ebx once, cap15/size0/buf0 from ebx, obj144 vs140 imm-zero remat). Confirm 140 single xor; refute 144. */
     }
     // R4: throw() restored on the copy ctor (R3 removing
     // it cost +16: EH state stores around the inline
@@ -4608,8 +4608,7 @@ void CUnk0049D770::Method0049DBB0(register unsigned char a1 /* B20R111: register
        53 56 8b f1 8b 9e c1 00 00 00 83 fb 10 0f 8d.
        Refute: prologue unchanged or extra mov ebx,eax
        at tail. */
-    idx = m_c1 + 1; /* R124: tail increment through idx, reload preserved */
-    m_c1 = idx;
+    m_c1 = m_c1 + 1; /* B20R128: direct tail increment, idx round-trip dropped (through-idx R124, long idx R127; orig mov eax,[esi+0xc1]/inc eax/mov [esi+0xc1],eax, obj257 this=ebx/idx=ebp vs orig idx=ebx/this=esi). Confirm prefix 53 56 8b f1 8b 9e; refute inert. */
     } } /* B20R126: positive guard close */ /* B20R102: body block close, see guard above */
 done49dbb0:; /* B20R102: shared epilogue label */
         }

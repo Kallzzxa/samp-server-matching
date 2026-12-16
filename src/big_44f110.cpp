@@ -1106,8 +1106,27 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            flags are proven scheduler tie-break input at
            this slot (B18R14). Value/multiset unchanged,
            size should stay 2341. Risk: hint canonicalizes. */
-        register const double elapsedSeconds = (double)elapsedTime,
-            instKbits = s->bitsPerSecondOverLastSecond * 0.001;
+        register const double elapsedSeconds = (double)elapsedTime;
+        /* B20R128: split elapsedSeconds/instKbits grouped
+           declarator into separate declarations (exact
+           2341, sole cluster +0x380 orig mov edi,[esi+0x108]
+           queue load 0x44f490 BEFORE mov [esp+0x78],ecx
+           spill 0x44f496/fmul 0.001 0x44f49a, obj spill
+           first; const-cast walk overshoots R123/R124 and
+           7ULL trees inert/overshoot, so neither axis).
+           Grouped form was every prior shape for this pair
+           (statement-merge B20R30, register/const flags);
+           splitting the kbits pair R105 was inert but this
+           pair, whose instKbits fmul tails the staging the
+           queue load is held across, was never split.
+           Separate statements give each FP tree its own
+           sequenced declaration boundary, changing scheduler
+           queue order at the swap. Types/values/order and
+           instruction multiset unchanged, size stay 2341.
+           Confirm cluster flips/past +0x380; refute
+           identical diff (canonicalised) or size change. */
+        register const double instKbits =
+            s->bitsPerSecondOverLastSecond * 0.001;
         // B19R1: const kbits locals too (same size,
         // first diff moved +0x2d8 -> +0x386 under the
         // B18R14 const conversion locals: orig mov

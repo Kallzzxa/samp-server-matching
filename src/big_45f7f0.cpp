@@ -1409,7 +1409,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_434++;
         }
 
-        m_3e0++;
+        ++m_3e0; /* B20R128: prefix ++m_3e0 messages-received counter (obj 2614 vs orig 2613, +1 before +0x33e cleanup reloc; prefix ++seq/++i/++m_414/++m_3c0/++m_3c4/++m_45c inert, ++m_3b8/++m_3bc overshot 2630 and are banned, this counter never varied). Orig mov ecx,[esi+0x3e0] 0x45fe55 / mov eax,[esi+0x408] / mov ebx,[esi+0x404] / inc ecx 0x45fe67 / store m_3e0 0x45fe68 ahead of the timeMs load -- incremented value itself is the claimant interleaved with the messages-window loads, like ++m_3c0. Prefix ties update result to m_3e0 node, reshuffling pad allocation targeting -1. Confirm 2614->2613, +0x33e shift clears; refute still 2614 canonicalised or 2630 attractor. Value/order/EH unchanged. */
         /* B20R55: messages-window temp (obj 2614 vs orig
            2613, +1; R52 ack-window, R53 assign-in-cond and
            R54 first-packet temp all inert). Orig
