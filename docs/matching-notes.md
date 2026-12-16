@@ -5186,3 +5186,35 @@ skip all inert (5176 exact / 2341 exact / 3005 vs
 85.65%)**, total **4008/5243**. Remaining 171 (166
 units + 5 funclets). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 150 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 166-unit pool:
+151 dosed, 0 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. **+1 unit gain, zero losses: 0x473c80
+matched** (195B, named `sub` claimant in tail),
+funclets 178/183, CI 49903173292 success: 3832/4152
+(compile fix d5fd7421 for ca assignment paren in
+split19a peel compare, CI 49902783473 fail C2143).
+Only 13 units changed obj detail; rest inert.
+Improvements kept: 0x453ac0 779->774 vs orig 772,
+RunUpdateCycle aggregate id fill 4775->4777 vs 4780
+(funclet 0x4b0ff7 still uncredited), 0x47ad00
+286->287 vs 289, 0x47ef20 sequential guard split
+879->859 vs 847, 0x485670 283->281 vs 282. Record
+commit reverts size/symbol regressions: 0x40e190
+204->202 vs 228, 0x468c80 ca-at-peel 141->137 vs
+152, 0x47ab50 goto guards 424->408 vs 426,
+0x47d7a0/0x48966f const-formal drops MISSING SYM
+(mangling QAH->PAH), 0x48a4c0 plain second
+exact->375 vs 379. amx_Exec OP_STRB_I db7 tail /
+StatisticsToString optimize-x pragma drop /
+ProcessNetworkPacket chained PopNode / GetOptimum
+left-assoc price form all inert (5176 exact / 2341
+exact / 3005 vs 2989 / 4552 vs 4548). samp-server
+**3570/3740 (95.45%, bytes 85.68%)**, total
+**4009/5243**. Remaining 170 (165 units + 5
+funclets). Plateau, satuan/round; 100% all-C++ not
+near, link step not done.

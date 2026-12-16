@@ -659,10 +659,9 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
                push ebx first, cmp dl,al + volatile
                re-call kept; refute inert 154 push esi
                first. Mangling/semantics = orig. */
-            /* B20R150: ca assigned at peel on xa/CSE-off base (141 vs 152; orig mov dl,al 0x468cc7 held across helper(*sub) re-call, cmp dl,al 0x468cd7; unnamed peel since R140, ca-at-peel last on 154 base pre-R148/R149). Confirm grow toward 152, peel re-call + cmp dl,al kept, first push ebx; refute inert 141 or peel CSEd. */
-            if ((ca = (unsigned char)Helper00468C60_19(
-                     (unsigned char)*s)) == /* R147: volatile peel LHS read, mirroring volatile *sub RHS (obj 126 vs orig 152 after R144 peel cast drop; orig reloads *s mov al,[esi] 0x468cb7, helper(*s) in DL 0x468cc7, helper(*sub) re-called 0x468ccf, cmp dl,al 0x468cd7). Non-volatile LHS lets VC prove peel == scan result (helper(c)==first, *s==c) and delete the whole peel chunk; volatile LHS is the untried symmetric form (volatile only ever on RHS since B20R59). Confirm: size back toward 152, peel calls + cmp dl,al present; refute: still 126/peel deleted or size overshoots. Semantics/mangling unchanged. */
-                (unsigned char)Helper00468C60_19(
+            if (Helper00468C60_19(
+                     (unsigned char)*s) == /* R147: volatile peel LHS read, mirroring volatile *sub RHS (obj 126 vs orig 152 after R144 peel cast drop; orig reloads *s mov al,[esi] 0x468cb7, helper(*s) in DL 0x468cc7, helper(*sub) re-called 0x468ccf, cmp dl,al 0x468cd7). Non-volatile LHS lets VC prove peel == scan result (helper(c)==first, *s==c) and delete the whole peel chunk; volatile LHS is the untried symmetric form (volatile only ever on RHS since B20R59). Confirm: size back toward 152, peel calls + cmp dl,al present; refute: still 126/peel deleted or size overshoots. Semantics/mangling unchanged. */
+                Helper00468C60_19(
                     (unsigned char)*
                         (volatile const char *)sub)) {
                 /* B20R87: named diff = s - sub inside the
