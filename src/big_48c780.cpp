@@ -969,19 +969,35 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        plain curByte (only assigned/read as byte) lets enc
        be single encoder claimant in orig EBP home, frame
        back to 0x6c. */
-    __declspec(align(8)) unsigned char curByte; /* B20R113: align(8) curByte byte claimant (orig sub esp,0x6c 0x48c780 size 4548; obj 4552 frame 0x64, align(8) only repPair R110 inert, member-swap R112 inert, matchByte-beside-curByte R105 plain). 8-aligned byte cannot pack into 4-aligned gap beside repPair/phase temps, forcing padding toward frame 0x6c reseating matchByte/array slots. Confirm frame 0x6c and/or size toward 4548, no and esp,-8; refute inert 4552/0x64 or realign grows. Semantics identical. */
-    /* B20R105: matchByte declared beside curByte,
-       before GetData/rep loop (obj 4552 vs orig 4548
-       +4, frame 0x64 vs 0x6c; matchByte born at its
-       repData[-1] init after the initial rep loop in
-       every dose, volatile-read R95 only). Orig homes
-       matchByte in byte slot [esp+0x13] and curByte in
-       dead-arg byte [esp+0x80]; seeding both byte
-       claimants before the rep-loop temps reseeds
-       frame packing toward 0x6c. Confirm size/frame
-       move toward 4548/0x6c; refute inert 4552/0x64.
-       Semantics identical, init site unchanged. */
-    __declspec(align(8)) unsigned char matchByte; /* B20R114: align(8) matchByte byte claimant (orig sub esp,0x6c 0x48c780 size 4548; obj 4552 frame 0x64, align(8) repPair R110/curByte R113 and member-swap R112 inert, matchByte decl-beside-curByte R105 plain, volatile read R95). Orig homes matchByte byte slot [esp+0x13], curByte dead-arg byte [esp+0x80]; second 8-aligned byte cannot pack into 4-aligned gap beside curByte/repPair, forcing padding toward frame 0x6c and reseating array slots. Confirm frame 0x6c and/or size toward 4548, no and esp,-8 realign; refute inert 4552/0x64 or realign grows. Semantics identical. */
+    /* B20R115: curByte+matchByte as one padded struct
+       local (obj 4552 vs orig 4548 +4, frame sub 0x64
+       vs orig 0x6c; align(8) repPair R110/curByte
+       R113/matchByte R114 and member-swap R112 all
+       inert on frame -- VC7.1 satisfies align(8) on
+       byte locals inside the existing frame packing).
+       An 8-byte aggregate with explicit pad members
+       cannot pack into byte gaps or alias phase
+       temps the way two loose align(8) bytes can, so
+       it claims two full dword slots toward frame
+       0x6c and reseats the repPair/array displacements.
+       Orig homes matchByte in byte slot [esp+0x13]
+       (byte 3 of a dword slot) and curByte in the
+       dead-arg byte [esp+0x80]. Mentions unchanged
+       via macros (all uses, incl. volatile-cast reads,
+       are below this point). Confirm: frame 0x6c
+       and/or size toward 4548; refute: inert
+       4552/0x64 (aggregate packed into existing
+       slots) or frame overshoot past 0x6c. Semantics
+       identical, init sites unchanged. */
+    struct CBytePair115 {
+        unsigned char curByte;
+        char _pad115a[3];
+        unsigned char matchByte;
+        char _pad115b[3];
+    };
+    CBytePair115 bytePair115;
+#define curByte bytePair115.curByte
+#define matchByte bytePair115.matchByte
     data = GetData(p);
     curByte = data[0];
     repMaxIndex = 0;

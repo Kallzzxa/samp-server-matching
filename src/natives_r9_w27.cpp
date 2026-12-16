@@ -376,11 +376,13 @@ int Func00474B40(void *amx, /* B20R100: register params formal (still mismatched
        Confirm: 221, push ebp amid rot stores and
        push esi/edi before the rot.z store; refute:
        pushes stay grouped, inert, or size moves. */
+    int roty00474B40 = params[6]; /* B20R115: named rot.y/rot.z load temps live across the obj/i/ppool declarations (still mismatched thru R113 const params formal, R114 skipped; R112 interleaved the declarations amid the copies but each assign stayed one load+store node after its declaration point, temps never tried). Orig splits load from store around the callee-saved pushes: mov edx,[eax+0x18] 0x474b75 / push ebp 0x474b78 / mov [esp+0xc],edx, then mov edx,[eax+0x1c] 0x474b7d / push esi / push edi 0x474b80-81 / mov [esp+0x18],edx -- the edx value is live while the ebp/esi/edi seats are born. Plain (non-register) temps reproduce that live range without claiming a callee-saved seat of their own, pressuring the allocator to seat obj/i/ppool and emit their pushes between the temp load and its store as orig. Same loads/values/order/slots. Confirm: 221, push ebp between rot.y load and store, push esi/edi between rot.z load and store, single eax params load; refute: inert, temp rematerialised as a params reload after the declarations, or size moves. */
     register CObjW27 *obj;
-    *(int *)&rot.y = params[6];
+    *(int *)&rot.y = roty00474B40;
+    int rotz00474B40 = params[7];
     enum EIdx00474B40 { EIdx00474B40_ }; register EIdx00474B40 i;
     register CPlayerPoolW27 *ppool;
-    *(int *)&rot.z = params[7];
+    *(int *)&rot.z = rotz00474B40;
     /* R85: dist call arg loaded direct from p[8]
        (orig mov edx,[eax+0x20] / mov eax,[eax+4] /
        push edx / mov [frame],edx: dist pushed from

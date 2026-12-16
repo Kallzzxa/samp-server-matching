@@ -2954,8 +2954,8 @@ int Func0049E480(unsigned int ip,
         *(unsigned short *)ptrI = (unsigned short)playersI;
         ptrI = ptrI + 2; /* B20R113: explicit load-add-store ptrI advances 'i' case (orig 1957; plain ptrI R93, const bufI R94, register hostname/gamemode/language R105/R111/R112, assignment-in-condition clamps R108-R110; fused += advance never varied). Orig ptr rides eax slotless: add eax,0xb 0x49e6af, inc eax, add eax,2, add eax,2, add eax,4, rep-movs edi=eax, add eax,edx hostLen 0x49e6e4, each advance named eax value node feeding next store/memcpy. Fused += may fold advances into store addressing dropping eax chain. Confirm eax add chain no ptrI slot size toward 1957; refute inert or ptrI callee-saved. Same writes/order, not mangled. */
         *(unsigned short *)ptrI = (unsigned short)maxPlayers;
+        *(int *)(ptrI + 2) = hostLen; /* B20R115: indexed hostLen store before deferred separate advances, mirror langLen indexed store R114 at tail never mid-sequence (orig 49e6ba mov [eax+2],di / 49e6c1 mov [eax+2],esi hostLen / 49e6cf add eax,2 / 49e6d2 add eax,4 before hostname memcpy; R113 explicit advances kept store at base). Confirm mov [eax+2] hostLen + separate add 2/add 4, size toward orig 1957; refute inert advances folded to add 6 or ptrI takes slot) */
         ptrI = ptrI + 2;
-        *(int *)ptrI = hostLen;
         ptrI = ptrI + 4;
         memcpy(ptrI, frame.hostname, hostLen);
         ptrI = ptrI + hostLen;

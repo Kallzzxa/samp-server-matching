@@ -693,7 +693,7 @@ void CUnk004851D0::Wrap()
         // condition with a dead exists local still emitted
         // cmp dword ptr [...],0).
         if ((unsigned short)gangI >= 1000) continue; { /* B20R102: gang guard inverted to continue polarity (orig 0x4855f0 cmp bx,0x3e8 / jnc 0x48565f loop-inc -- orig branches on the out-of-range case straight to the increment, while the positive if(<1000) wrapper has stood through every gang dose incl. R81 no-recheck, R82 no-gid, R92 gangVW assignment, R93 direct distance; R101 applied this exact polarity flip to the pickup guard only, gang guard never flipped. Block braces kept so gang/gangVW scope unchanged; same guard value/order. Confirm: cmp bx,0x3e8/jnc-to-inc at loop top, size toward 1180/frame +4 shrinks; refute: layout/size unchanged, wrapper already normalized) */
-          CGang421 *gang =
+          register CGang421 *gang = /* B20R115: register gang (1184 vs 1180 frame+4; register pick/obj/gangPool/pp421 R111-R114, gang plain last). Orig gang ecx load/test; confirm frame-4 toward 1180, refute 1184. */
               (CGang421 *)gangPool->m_fa0[(unsigned short)gangI];
           if (gang) {
             // Batch 18 R4: second gang load as assignment
@@ -1090,7 +1090,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        two-statement p0 shape from B19R3. Condition-scope
        declaration forces the load/test pair in ecx and
        should drop the extra byte; same null check/call). */
-    if (CSub421A *const p0 = (*(CNet421 * volatile *)&g421_004FC438)->m_0) { /* B20R97: const-pointer p0 in condition declaration. Asm: orig mov eax,[0x4fc438] / mov ecx,[eax] / test ecx,ecx / jz 0x4856e8, p0=ECX transient receiver for second callback, never reseated; size 282 matched but first diff +0x3b load order through const id R96. Const on p0 never tried (plain condition-scope p0 since B20R22). Immutable claimant should keep p0 in ECX with no home slot and reseat the callback load order. Confirm: size stays 282, diff moves past +0x3b, ecx receiver; refute: inert or size leaves 282. */ /* B20R88: second-callback receiver through volatile global read, mirroring first callback R81 (orig mov eax,[0x4fc438]/mov ecx,[eax]/test ecx,ecx -- global in EAX beside ECX=m_0; volatile m_0 field read leaves plain global load mergeable into ECX mov ecx,[g]/mov ecx,[ecx], +1 byte, exactly first-callback chain-merge R81 fixed; volatile-global only applied to m_4 receiver, never p0. Confirm: a1 38 c4 4f 00 8b 08 at second callback; refute: inert or size leaves 282) */
+    if (CSub421A *p0 = /* B20R115: drop const p0 (282 exact id seat; const-ptr since R97 never released in current frame). Orig receiver transient ecx; confirm id edx, refute unchanged. */ (*(CNet421 * volatile *)&g421_004FC438)->m_0) { /* B20R97: const-pointer p0 in condition declaration. Asm: orig mov eax,[0x4fc438] / mov ecx,[eax] / test ecx,ecx / jz 0x4856e8, p0=ECX transient receiver for second callback, never reseated; size 282 matched but first diff +0x3b load order through const id R96. Const on p0 never tried (plain condition-scope p0 since B20R22). Immutable claimant should keep p0 in ECX with no home slot and reseat the callback load order. Confirm: size stays 282, diff moves past +0x3b, ecx receiver; refute: inert or size leaves 282. */ /* B20R88: second-callback receiver through volatile global read, mirroring first callback R81 (orig mov eax,[0x4fc438]/mov ecx,[eax]/test ecx,ecx -- global in EAX beside ECX=m_0; volatile m_0 field read leaves plain global load mergeable into ECX mov ecx,[g]/mov ecx,[ecx], +1 byte, exactly first-callback chain-merge R81 fixed; volatile-global only applied to m_4 receiver, never p0. Confirm: a1 38 c4 4f 00 8b 08 at second callback; refute: inert or size leaves 282) */
         /* B20R56: m_2d53 passed directly to second callback, no id2 local (orig mov eax,[g]; mov ecx,[eax]; test ecx; jz; movzx edx,word [esi+0x2d53]; push edi/ebp/edx; call -- the id reload is a bare movzx into caller-saved edx with no named claimant; obj 283 vs orig 282 +1, plain id B20R55 and fr.c B20R54 inert, register id2 predates plain-id frame and is the remaining extra claimant candidate; same value/order). */
         p0->Method0046E120(m_2d53, (int)a, (int)b); /* B20R101: same call-site int casts, real callee 0x46e120 Wrap(int,int,int) per smallfuncs9; orig reuses edi/ebp homes, edx id reload. Confirm edi/ebp reuse at 282; refute re-widening per callback. */
     }
@@ -1646,7 +1646,7 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
     // pushed ebp ahead of mov ebx,ecx, -1 byte).
     register int a2v = a2;
     register CDriver422 *const drv = &m_driver; /* B20R113: register const-pointer drv, register hint B19R1 kept (orig lea ebp,[ebx+0x7e] 0x487051 held across whole body, mov ax,[ebp] 0x48717b, push ebp 0x48727e at file write, never reseated; obj 595 vs orig 593 through angle union R112, const only on zero R100 in this function, const-pointer never on drv. Immutable register claimant should keep single lea ebp with no mutable copy node beside ebx=this/esi=src. Confirm: lea ebp once, ax=[ebp], push ebp, frame 0x40, size toward 593; refute: inert 595 or drv seat/slot shift) */
-    register CDriver422 *srcv = src;
+    register CDriver422 *const srcv = src; /* B20R115: register+const srcv (595 vs 593; const only on drv R113). Orig esi=src rep movsd source never reseat; confirm 593, refute 595. */
     m_3022 = 0;
     *drv = *srcv;
     // B19R8: m_14d store in the SetPos m_a arg
@@ -2195,7 +2195,7 @@ void CUnk00487550::Wrap422(CPass422 *src)
     // ecx=pool across the copy; src direct from
     // its slot coalesced the copy setup, -3 bytes).
     register CPass422 *srcv = src;
-    register CPool422 *pool = g422_004FC438->m_c;
+    register CPool422 *const pool = g422_004FC438->m_c; /* B20R115: register+const pool (332 exact tail rotated; const pool never). Orig ecx=pool guard-to-obj-load never reseat; confirm tail unrotates, refute same. */
     /* B20R76: plain (non-register) ushort id local for
        the FIRST compare/index only, member reload kept
        for the m_3f54 index after the copy (orig ax=
@@ -2970,7 +2970,7 @@ void CUnk00487A50::Wrap422(volatile float a)
             /* B20R103: remainder assigned in comma above */
             pair.bs.Write422((char *)&pair.y.b, 8, 1); /* B20R102: pair members */ /* B20R95: element-address form both Writes (orig lea edx,[y] recomputed each Write, pushes ebx/esi + shrink-wrapped edi only; obj 372 vs orig 370 extra push/pop -- array-decay (char*)y address claimant live across first Write to second, candidate extra callee-saved home, &y[0] recomputed from frame slot each time as orig lea; same pointer/bytes. Confirm 370 no extra push/pop; refute 372 inert) */
             pair.bs.Write422((pair.y.b = (unsigned char)zero, (char *)&pair.y.b), 8, 1); /* B20R109: remainder byte store sunk into second Write first-arg comma (orig push 1/8, lea eax,[y], push, lea ecx,[bs], mov [y],bl; obj 372 vs 370 through goto-skips R104-R108). Confirm 370 store after lea ecx no ebp pair; refute still 372. */ /* B20R99: element-address second Write symmetric first. Confirm 370 no extra push/pop; refute 372 inert. */
-            g422_004FC438->Send422(g422_004BEF64, &pair.bs, m_2d53, 2); /* B20R102: pair member */
+            register CNet422 *const net422 = g422_004FC438; net422->Send422(g422_004BEF64, &pair.bs, m_2d53, 2); /* B20R115: named const receiver at send (372 vs 370 extra push/pop; direct global every dose). Orig mov ecx,[g] transient pre-send; confirm 370, refute 372. */ /* B20R102: pair member */
             } /* B20R101: inner tail scope ends, bs dtor here */
     done422_87a50:; /* B20R108: epilogue label, see m_2f95 guard */
 }
@@ -3644,7 +3644,7 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        the expansion and rematerialized mov al,0xff -- a
        named zero claimant reuses ecx=0 from m_b7 memset,
        preserving eax=-1 across the stores) */
-    { char *pce = m_ce; memset(pce, 0, 0x21); }
+    { register char *const pce = m_ce; memset(pce, 0, 0x21); } /* B20R115: register+const pce (465 xor order flipped; m_ce memset dest plain last). Orig lea edx,[m_ce] ecx=0 reuse; confirm xor order flips, refute same. */
     // Batch 17 R9: m_6a assigned right after the m_ce
     // memset (orig ecx=0 reused for the memset stores,
     // lea edx,[m_ce], mov ecx,0xffff, m_7a/m_7e/m_6a
@@ -3987,7 +3987,7 @@ void CUnk00489790::Wrap()
     m_ef[12] = (unsigned char)negb;
     m_ef[13] = (unsigned char)negb;
     m_ef[14] = (unsigned char)negb;
-    m_ef[15] = (unsigned char)negb; /* B20R76: chained ef cast from negb, no ffb (see declaration) */ /* R75W77: chained ef byte stores written reverse so right-to-left emission is orig order, one 0xff value claimant (orig sixteen mov [m_ef+n],bl in f1,f3,f4,f2,ef,f0,f5..fe order; separate stores let zero claim ebx/bl) */
+    m_ef[15] = (char)negb; /* B20R115: signed cast ef[15] store (378 vs 381 neg/zero flipped; signed only ef[2] R111). Orig ef stores from bl or ebx,-1; confirm tail order flips toward 381, refute 378. */ /* B20R76: chained ef cast from negb, no ffb (see declaration) */ /* R75W77: chained ef byte stores written reverse so right-to-left emission is orig order, one 0xff value claimant (orig sixteen mov [m_ef+n],bl in f1,f3,f4,f2,ef,f0,f5..fe order; separate stores let zero claim ebx/bl) */
     /* B20R31: no volatile reload (orig ef stores then mov eax,[g]; mov ecx,[eax+8]; cmp ecx,edi directly; reload added 3 bytes, obj 384 vs 381). */
     // Batch 18 R10: volatile p8 (orig ecx=m_8 tested
     // against edi, global reloaded after the call;
@@ -4132,7 +4132,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     m_aa = a3; /* R85W80: dword member stores first, byte stores after (orig eax=a3, dl=a4, push ebp/esi, ecx=a2, mov [m_aa],eax, al=a5, mov [m_ae],ecx, lea ecx,[bs], mov [m_b2],dl, mov [m_b3],al -- store order is m_aa/m_ae then m_b2/m_b3 with byte loads hoisted early; interleaved source order m_aa/m_b2/m_ae/m_b3 from B20R41 direct stores can pin the m_b2 store between the dword stores. Dwords-first lets scheduler hoist dl/al loads while stores emit in orig order; same values. Confirm: store sequence aa/ae/b2/b3 with dl/al loads before lea; refute: unchanged) */
     m_ae = a2;
     *(volatile unsigned char *)&m_b2 = a4; /* B20R113: volatile first byte store, m_b3 stays plain (orig lea ecx,[bs] 0x489e47, mov [esi+0xb2],dl 0x489e4b, mov [esi+0xb3],al, ctor -- byte stores sink past the lea, never past the ctor; bb locals/register/width, direct stores B20R41 and dwords-first R85 all left both stores plain, volatile never dosed in this unit). Volatile pins m_b2 sequencing so dl loads early and the store emits after the lea. Same value/one store. Confirm: dl=[a4] early, m_b2 store after lea ecx,[bs] before ctor, size 380 toward 382; refute: inert 380, store hoists before lea, or extra addressing grows) */
-    m_b3 = a5;
+    *(volatile unsigned char *)&m_b3 = a5; /* B20R115: volatile m_b3 store (volatile m_b2 R113 only). Orig lea ecx,[bs] between m_b2/m_b3 stores; confirm m_b3 sinks past lea, refute hoist. */
     // Batch 18 R6: bs declared between the dword and
     // byte member stores (orig lea ecx,[bs] before
     // the m_b2/m_b3 stores, ctor call after them;
@@ -4576,7 +4576,7 @@ cont423fc0:;
                                     modelv))
             goto inner423fc0;
         {
-            const unsigned int id16b = m_64; /* B20R98: const unsigned id16b, mirroring id16 R96/R97; id16b plain int since R92 */ /* B20R92: named plain-int id16b claimant for second callback m_64 (orig test eax/jz @0x48a063, movzx eax,word [esi+0x64] @0x48a067, mov ecx,[esp+0x10] p4 reload, push ebp/push eax, movzx eax,di, push eax -- second m_64 materializes in eax immediately after call 1, before the p4 this reload and all arg pushes. First callback got named id16 (R80, plain B20R89) but second still passes direct m_64, letting VC7.1 sink its movzx into the push sequence after the this reload; want/cl decl-init R87/R88, split ++bl R90 and tail sv decl-init R91 never touched it. Plain int decl-init between the two callback ifs, block-scoped so goto inner jumps over the scope, makes id16b a single eax claimant born at the orig point. Same value/args/order, m_64 re-read fresh after call 1 exactly as orig. Confirm: movzx eax,[esi+0x64] before mov ecx,[esp+0x10], size toward 618; refute: unchanged/grows or id16b spills/seats callee-saved) */
+            register const unsigned int id16b = m_64; /* B20R115: register+const id16b (623 vs 618; const-unsigned since R98 no register). Orig movzx eax,word[m_64] fresh 2nd callback; confirm toward 618, refute 623. */ /* B20R98: const unsigned id16b, mirroring id16 R96/R97; id16b plain int since R92 */ /* B20R92: named plain-int id16b claimant for second callback m_64 (orig test eax/jz @0x48a063, movzx eax,word [esi+0x64] @0x48a067, mov ecx,[esp+0x10] p4 reload, push ebp/push eax, movzx eax,di, push eax -- second m_64 materializes in eax immediately after call 1, before the p4 this reload and all arg pushes. First callback got named id16 (R80, plain B20R89) but second still passes direct m_64, letting VC7.1 sink its movzx into the push sequence after the this reload; want/cl decl-init R87/R88, split ++bl R90 and tail sv decl-init R91 never touched it. Plain int decl-init between the two callback ifs, block-scoped so goto inner jumps over the scope, makes id16b a single eax claimant born at the orig point. Same value/args/order, m_64 re-read fresh after call 1 exactly as orig. Confirm: movzx eax,[esi+0x64] before mov ecx,[esp+0x10], size toward 618; refute: unchanged/grows or id16b spills/seats callee-saved) */
             if (p4.Method423_0046BC00(tov.s, id16b,
                                        modelv))
                 goto tail423fc0;
@@ -5025,8 +5025,8 @@ tail424a4c0:; /* B20R101: goto-tail label, see idv.s test above */
         // saved-slot store interleaved in the third
         // Write setup; assigning before the first
         // Write shrank the packet block, -10 bytes).
-        *(int *)&pkt.saved = pkt.saved; /* B20R76: reload-store with volatile load, plain store (orig mov ecx,[esp+0x10] saved; lea edx,[saved]; mov [saved],ecx; push edx -- plain load/store pair, ptr is saved slot; obj 384 vs orig 379 +5 after R75W78 volatile self-assign pkt.saved=pkt.saved, which overshot the exact-size frame by 5, i.e. the volatile store path costs extra addressing bytes VC7.1 does not emit for orig -- RHS pkt.saved volatile load still forces mov ecx,[saved], plain int* store emits mov [saved],ecx and cannot be eliminated since Write(&pkt.saved) reads the slot next; same value/ptr. CI 379 confirms, 384 inert, <379 refutes). */ /* R75W78: third Write reads &pkt.saved directly (orig mov ecx,[esp+0x10] saved; lea edx,[esp+0x18] = saved slot after pushes; mov [esp+0x18],ecx reload-store; push edx -- ptr is saved base+0x10, not v base+0x14; volatile saved B20R52 kept pkt.v=pkt.saved + Write(&pkt.v) so ptr slot and store target were both v; self-assign through volatile forces orig reload-store and Write(&saved) matches ptr; same bytes written) */
-        bs.Write((char *)&pkt.saved, 0x20, 1);
+        /* B20R115: saved reload-store sunk into Write arg below */ /* B20R76: reload-store with volatile load, plain store (orig mov ecx,[esp+0x10] saved; lea edx,[saved]; mov [saved],ecx; push edx -- plain load/store pair, ptr is saved slot; obj 384 vs orig 379 +5 after R75W78 volatile self-assign pkt.saved=pkt.saved, which overshot the exact-size frame by 5, i.e. the volatile store path costs extra addressing bytes VC7.1 does not emit for orig -- RHS pkt.saved volatile load still forces mov ecx,[saved], plain int* store emits mov [saved],ecx and cannot be eliminated since Write(&pkt.saved) reads the slot next; same value/ptr. CI 379 confirms, 384 inert, <379 refutes). */ /* R75W78: third Write reads &pkt.saved directly (orig mov ecx,[esp+0x10] saved; lea edx,[esp+0x18] = saved slot after pushes; mov [esp+0x18],ecx reload-store; push edx -- ptr is saved base+0x10, not v base+0x14; volatile saved B20R52 kept pkt.v=pkt.saved + Write(&pkt.v) so ptr slot and store target were both v; self-assign through volatile forces orig reload-store and Write(&saved) matches ptr; same bytes written) */
+        bs.Write((*(int *)&pkt.saved = pkt.saved, (char *)&pkt.saved), 0x20, 1); /* B20R115: pkt.saved reload-store comma-sunk into Write first arg (pkt.v sunk R108-R114, saved never). Orig mov ecx,[saved]/lea edx,[saved]/mov [saved],ecx; confirm sink order, refute hoist/size move. */
         bs.Write((pkt.v = aa.i, (char *)&pkt.v), 0x20, 1); /* B20R111: pkt.v=aa.i sunk into its Write first-arg comma (orig push 1/32, lea eax,[pkt.saved]/push eax, lea ecx,[bs], mov [pkt.v],ebx at 0x48a5ce sunk after both leas; R108 comma-sank only pkt.v=idv.i, aa store stayed separate). Confirm: mov [pkt.v],ebx after lea ecx,[bs], size toward 379; refute: store hoists before pushes or size unchanged/grows. */
         bs.Write((pkt.v = bb.i, (char *)&pkt.v), 0x20, 1); /* B20R114: pkt.v=bb.i sunk into last Write first-arg comma (orig push 1/32, lea ecx,[pkt.saved]/push ecx, lea ecx,[bs], mov [pkt.v],edi at 0x48a5e4 sunk after both leas; R108/R111/R112 comma-sank pkt.v=idv.i/pkt.v=aa.i/pkt.v=3, bb store stayed separate). Confirm: mov [pkt.v],edi after lea ecx,[bs], size toward 379; refute: store hoists before pushes or size unchanged/grows. */
         // Batch 17 R8: id pushed full-width (orig push

@@ -1718,8 +1718,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
         break;
     }
     bs.Read((unsigned short *)&len, 8, 1);
-    idx = self->m_80c.Method00460AC0(len);
-    ((unsigned char *)&data)[0] = idx; /* B20R111: idx store subscript form (obj data=ebx +0x24 vs orig mov edi,[data] 0x451ff6, mov bl,al idx, byte store sunk between ReadC pushes; deref-cast every dose). Confirm +0x24 mov edi, bl idx; refute data ebx/grows. */
+    ((unsigned char *)&data)[0] = idx =
+        self->m_80c.Method00460AC0(len); /* B20R115: chained assignment-in-store */ /* B20R111: idx store subscript form (obj data=ebx +0x24 vs orig mov edi,[data] 0x451ff6, mov bl,al idx, byte store sunk between ReadC pushes; deref-cast every dose). Confirm +0x24 mov edi, bl idx; refute data ebx/grows. */
     /* B20R93: check order split to orig shape (orig
        test al,jz fail after ReadC, then separate
        cmp bl,0xff,jz fail; combined idx==0xff||!data
@@ -2317,8 +2317,8 @@ sendLoop38:
                 i + 1 == f.count)
                 f.flag = true;
         }
-        if (8 != rel && 9 != rel && 10 != rel) /* B20R111: rel guard constant-first (obj 771 vs 772; orig mov eax,[rel]/cmp eax,8/jz,9/jz,10/jnz 0x453d5d; rel-first every dose incl R105). Confirm 772 cmp chain; refute 771/grows. */ /* B20R105: rel guard inverted goto extraction (orig cmp 8/jz, cmp 9/jz, cmp 10/jnz 0x453d6d to loop tail, timestamp body fallthrough; positive if(rel==8||9||10) block in every dose, obj 771 vs orig 772 -- explicit jnz-skip mirrors orig CFG/tail layout). Confirm obj 772 cmp/jnz tail; refute inert/grows. */
-            goto relDone38;
+        switch (rel) { case 8: case 9: case 10: break; default: if (1) /* B20R115: rel dispatch as switch */ /* B20R111: rel guard constant-first (obj 771 vs 772; orig mov eax,[rel]/cmp eax,8/jz,9/jz,10/jnz 0x453d5d; rel-first every dose incl R105). Confirm 772 cmp chain; refute 771/grows. */ /* B20R105: rel guard inverted goto extraction (orig cmp 8/jz, cmp 9/jz, cmp 10/jnz 0x453d6d to loop tail, timestamp body fallthrough; positive if(rel==8||9||10) block in every dose, obj 771 vs orig 772 -- explicit jnz-skip mirrors orig CFG/tail layout). Confirm obj 772 cmp/jnz tail; refute inert/grows. */
+            goto relDone38; }
         {
             m_33c[(*(unsigned int **)&broadcast)[i]].m_780 =
                 /* R83: time halves read through volatile views
@@ -2643,8 +2643,8 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
            unchanged or spills). */
         bs.Write2(*(char *volatile *)&data, 1);
         bs.WriteC((*(int *)&broadcast = bitsCopy, (char *)&broadcast), 32, 1); /* B20R104: assignment-in-address bitsCopy scratch store, edi cache kept (obj ~705 vs orig 731; orig 0x4552e3 lea edx,[broadcast] / push edx / lea ecx,bs / 0x4552ed mov [broadcast],edi / call WriteC -- address pushed before the store sinks; store-then-call in every dose schedules as a plain slot store ahead of the pushes, R101 only subscripted the byte scratch). Confirm: obj grows toward 731, lea/push before edi store; refute: inert ~705. */
-        if (!bitsCopy) /* B20R111: bitsCopy guard inverted goto extraction (obj ~705 vs 731; orig test edi,edi/jbe 0x45539d zero arm, Write fallthrough; positive if/else every dose, bits guard never extracted). Confirm toward 731 test/jbe; refute unchanged/grows. */
-            goto zeroBits38;
+        switch (bitsCopy) { case 0: if (1) /* B20R115: bits guard as switch */ /* B20R111: bitsCopy guard inverted goto extraction (obj ~705 vs 731; orig test edi,edi/jbe 0x45539d zero arm, Write fallthrough; positive if/else every dose, bits guard never extracted). Confirm toward 731 test/jbe; refute unchanged/grows. */
+            goto zeroBits38; default: break; }
         bs.Write(*(char *volatile *)&data2, bitsCopy, 0);
         goto bitsDone38;
     zeroBits38:
@@ -3045,7 +3045,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        the already-declared register byte may narrow the
        +1 to inc al where the cast node kept it dword).
        Confirm: obj 570 inc al/mov bl,al; refute: 569. */
-    register const int slen = strlen(g_004E4838[(unsigned char)idx]); /* B20R104: named const strlen claimant split from len conversion (obj 569 vs orig 570 inc eax vs inc al at 0x4559fa, mov bl,al 0x4559fe, movzx edx,bl 0x455a2f; every len form R46-R103 and const id/idx/bsbits/fl R97-R100 inert, strlen result always anonymous inside the +1 -- a write-once claimant born in eax may let the assignment conversion narrow +1 to inc al before bl caching). Confirm: obj 570 inc al/mov bl,al; refute: 569 inc eax or slen slot traffic. */
+    register const int slen = strlen(f.name) /* B20R115: reuse stored name ptr */; /* B20R104: named const strlen claimant split from len conversion (obj 569 vs orig 570 inc eax vs inc al at 0x4559fa, mov bl,al 0x4559fe, movzx edx,bl 0x455a2f; every len form R46-R103 and const id/idx/bsbits/fl R97-R100 inert, strlen result always anonymous inside the +1 -- a write-once claimant born in eax may let the assignment conversion narrow +1 to inc al before bl caching). Confirm: obj 570 inc al/mov bl,al; refute: 569 inc eax or slen slot traffic. */
     struct CLen38 { static __forceinline unsigned char Get(int n)
         { return (unsigned char)(n + 1); } }; /* B20R107: dummy-helper inline byte len (obj 569 vs orig 570 sub eax,ecx/inc al/push 1/mov bl,al 0x4559f8 vs obj inc eax; every len form kept inc eax. Confirm 570 inc al/mov bl,al; refute 569) */
     __assume((slen & ~0xff) == 0); /* B20R108: __assume byte-range on slen (obj 569 vs orig 570 inc eax vs inc al 0x4559fa/mov bl,al; every len type/register/increment/helper form R46-R107 kept inc eax, __assume never -- proven byte range may let VC narrow +1 to inc al on truncated length). Confirm 570 inc al/mov bl,al; refute 569. */
@@ -3528,7 +3528,7 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
         // Volatile copy traffic should break the suffix
         // identity and restore the duplicated call.
         const unsigned char eq = id.Equal(&g_004CAC3C); /* B20R97: const eq both arms, minimal local (const bsdata/bsbits pair R96, plain pair R95, register pair dropped earlier inert; eq plain through type/load/volatile/register doses, const eq never tried). Orig head 0x45625d mov esi,ecx this/0x45625f mov eax,[esi+0xc] stored-bits load ahead of bs ctor and the broadcast/Equal branch split; eq is the write-once Equal result selecting broadcast vs V12/vtable send in each arm, and const cannot coalesce with bsdata/bsbits/now ranges, which may reseat that branch scheduling. No frame/EH/layout change. Confirm size toward orig with head esi/m_c load order intact; refute unchanged or grows. */
-        if (eq) {
+        if ((bool)eq) { /* B20R115 */
             // B20R10F: plain id in the eq V12 arm,
             // volatile copy only in the else arm
             // (symmetric volatile copies merged both
@@ -4410,8 +4410,12 @@ drain:
         goto skip28_38;
     Method00455DC0(pkt->m_10 + 1, pkt->m_2);
 skip28_38:
-    if (pkt->m_10[0] != 0x15)
-        goto pluginLoop38; /* B20R113: 0x15 test inverted to goto extraction (orig cmp byte [eax],0x15 457d94 / jnz 457dc6 plugin loop, 0x15 arm falls through into Method00450870 then shared V15 457db9 / jmp drain 457dc1; positive if-block in every dose, obj 350 merged vs orig 362 two Head sites -- explicit jnz-to-plugin-loop mirrors orig CFG instead of relying on block layout, may reseat plugin-loop/drain rotation). Confirm: obj toward 362, two Head sites, jnz to plugin loop with 0x15 fallthrough; refute: inert 350 merged or layout grows. */
+    switch (pkt->m_10[0]) { /* B20R115: 0x15 dispatch as switch */
+    case 0x15:
+        break;
+    default:
+        goto pluginLoop38;
+    } /* B20R113: 0x15 test inverted to goto extraction (orig cmp byte [eax],0x15 457d94 / jnz 457dc6 plugin loop, 0x15 arm falls through into Method00450870 then shared V15 457db9 / jmp drain 457dc1; positive if-block in every dose, obj 350 merged vs orig 362 two Head sites -- explicit jnz-to-plugin-loop mirrors orig CFG instead of relying on block layout, may reseat plugin-loop/drain rotation). Confirm: obj toward 362, two Head sites, jnz to plugin loop with 0x15 fallthrough; refute: inert 350 merged or layout grows. */
         Method00450870(pkt->m_10, pkt->m_8, pkt->m_2);
     v15_38: /* B20R106: shared V15 tail via goto extraction (orig single V15 sequence at 0x457db9: 0x15 arm falls through into it after Method00450870 0x457db4, plugin-result test 0x457de2 test eax,eax / 0x457de4 jz 0x457db9 jumps back to the same block, then jmp drain 0x457dc1; duplicated V15+goto-drain pair in both arms in every dose, obj 350 vs orig 362 merged Head). Explicit backward goto mirrors orig CFG exactly instead of relying on cross-jump suffix merging, which may reseat the plugin-loop/drain layout. Confirm: obj toward 362, one V15 site with jz back from plugin test; refute: inert 350 or layout grows. */
         V15(packet);
@@ -4790,7 +4794,7 @@ xorLoop: /* B20R103: XOR loop as label+goto extraction,
        before head; refute: inert 1023 or unroll changes) */
     /* B20R102: XOR loop in do-while form, bound tested at the bottom via while(++j<16) below (orig 0x4586f7 xor eax,eax / 7-byte lea esp,[esp] alignment pad 0x4586f9 / loop head 0x458700 unrolled by 4, add eax,4 / cmp eax,0x10 / jl 0x458700 at the bottom -- no entry bound test at all, j known 0 at entry; obj 1023 vs orig 1024 pad short through every for-form dose: bound j<16/j!=16/j<=15, update j++/++j/j+=1 R88/R93, operand/indexing/register/signedness R3-R15/R87, manual unroll B19R8. Loop-form axis never tried: do-while removes the entry-test node from VC7.1 loop optimizer's unroll/alignment decision and may restore the 7-byte pad. j=0 at entry so semantics identical, body/indexing unchanged. Confirm: obj 1024 with 7-byte lea esp pad before loop head; refute: inert 1023 or unroll shape changes size) */ /* R93: compound-assign loop update (obj 1023 vs orig 1024, 7-byte lea esp,[esp] pad at 4586f9 short before XOR loop head 458700; j++ and preincrement ++j R88 both inert, as were register/const param claimants R89/R91/R92 and j bound/operand/signedness/decl-placement -- j += 1 is the remaining update form and may reseed VC7.1 loop-unroll/alignment-pad choice. Body-local only, no frame/EH/local/file-scope change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023, update forms exhausted) */ /* B20R88: preincrement loop update (obj 1023 vs orig 1024, lea-esp pad short before XOR loop head 458700; j bound/operand/register/signedness/indexing/init-placement B20R3-B20R15 and random-operand signedness B20R87 inert, update form never tried -- VC7.1 loop optimizer/unroll alignment decision may differ for ++j vs j++ despite discarded value, restoring 7-byte lea esp,[esp] pad at 4586f7. Frame-neutral, no EH/local change. Confirm: obj 1024 with 7-byte pad; refute: inert 1023) */ // B20R10F: j<16, decl at top
         remote->m_89c[j] = packet[j + 1] ^ ((unsigned char *)random)[j];
-    if (++j < 16) goto xorLoop; /* B20R103: goto bottom test, see above */ // B20R11F: indexing dest + packet-first (obj -1, lea-esp pad short; pointer-dest operand/register/bound doses inert, indexing form untried) /* B20R87: unsigned byte random operand (orig xor eax,eax/7-byte lea esp,[esp] pad 4586f7-4586f9, unrolled mov cl,[ebx+eax+1]/xor cl,[esp+eax+0x18]/mov [eax+ebp+0x89c],cl 458700; j/operand/indexing B20R3-B20R15 inert obj 1023 vs orig 1024, byte signedness never tried. Confirm 1024 pad; refute 1023) */
+    if (++j <= 15) goto xorLoop; /* B20R115 */ /* B20R103: goto bottom test, see above */ // B20R11F: indexing dest + packet-first (obj -1, lea-esp pad short; pointer-dest operand/register/bound doses inert, indexing form untried) /* B20R87: unsigned byte random operand (orig xor eax,eax/7-byte lea esp,[esp] pad 4586f7-4586f9, unrolled mov cl,[ebx+eax+1]/xor cl,[esp+eax+0x18]/mov [eax+ebp+0x89c],cl 458700; j/operand/indexing B20R3-B20R15 inert obj 1023 vs orig 1024, byte signedness never tried. Confirm 1024 pad; refute 1023) */
     remote->m_8ac = 1;
     ++packet; /* B20R110: prefix packet increment (postfix packet++ originally, compound packet+=1 R104, prefix form never tried; orig mov byte [ebp+0x8ac],1 458744 / inc ebx 45874b single-byte increment before payload loads [ebx]/[ebx+4]/[ebx+8], obj 1023 vs orig 1024 lea-esp pad short at 4586f9). Prefix update node may reseat loop-exit/payload scheduling and alignment-pad choice. Confirm obj 1024 with 7-byte pad, inc ebx after m_8ac store; refute inert 1023). */ /* B20R104: compound-assign packet increment (postfix ++ in every dose; update forms exhausted only for j R88/R93, loop form R102/R103, obj 1023 vs orig 1024 lea-esp pad short at 4586f9; orig inc ebx 45874b after m_8ac store 458744 before payload loads). Confirm 1024 with 7-byte pad; refute inert 1023). */
     // B18R15: named payload dwords loaded in orig order

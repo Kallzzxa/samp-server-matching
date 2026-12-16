@@ -735,7 +735,29 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         /* B20R88: ack loop guarded do-while (obj 2614 vs orig 2613 +1, reloc shift +0x33e; R81/R82 stats R85 temp R86 i-reset R87 seq inert). Orig entry 0x45f972 xor edi,edi / call Size / test eax,eax / jbe exit guard tests Size itself; tail 0x45fafd inc edi / call Size / cmp edi,eax / jc head. For-form invites entry cmp edi,eax 3B vs orig test 2B = +1. Guarded do-while mirrors both; Size calls/i sequence unchanged, body returns only. Distinct R37 plugin do-while, R20 heap countdown. */
         i = 0;
         if (ackRanges.Size()) do {
-            if (ackRanges.At(i)->m_0 > ackRanges.At(i)->m_2)
+            /* B20R115: named first-At range pointer at the
+               ack-loop head check (obj 2614 vs orig 2613, +1
+               before +0x33e cleanup reloc; R104 assign-in-cond,
+               R105/R109/R110/R112/R114 prefix ++, R106/R113
+               register hints, R107/R108 literal stores, R111
+               direct-init temp all inert -- this site's temp
+               identity never varied). Orig 0x45f981-0x45f9a3:
+               At(i) result explicitly homed callee-saved
+               (mov ebp,eax 0x45f990), second At(i) left in eax,
+               mov dx,[ebp] / cmp dx,[eax+2] / ja cleanup --
+               the m_0-side pointer has a named, ebp-length live
+               range spanning the second call. The anonymous
+               two-At expression lets VC evaluate/schedule both
+               calls as unnamed temps (RHS-first or eax-only
+               homes), reshuffling this early pad by the +1.
+               Naming the first result mirrors the orig ebp
+               identity and call order exactly; At(i) count (2),
+               compare, return and EH scopes unchanged.
+               Confirm: 2614 -> 2613, +0x33e shift clears;
+               refute: still 2614 (VC already ebp-homes the
+               anonymous first At) or frame grows if slot-homed. */
+            CRange0045F7F0 *range = ackRanges.At(i);
+            if (range->m_0 > ackRanges.At(i)->m_2)
                 return false;
             m_3d8 += ackRanges.At(i)->m_2 - ackRanges.At(i)->m_0;
             if (ackRanges.At(i)->m_2 - ackRanges.At(i)->m_0 >

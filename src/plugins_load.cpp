@@ -496,7 +496,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            size stays 360; refute: seats unchanged
            (VC normalises goto back to if/else) or
            layout/size moves. */
-        if (!(pPluginData->dwSupportFlags &
+        if (!(((DWORD *)pPluginData)[1] & /* B20R115: Amx flag test via index [1] (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R114). Orig test dword [esi+4],0x10000/jz then mov edx,[esi]. Confirm 4 diff bytes clear size 360; refute seats unchanged. */
               SUPPORTS_AMX_NATIVES)) {
             goto amx_null;
         }
