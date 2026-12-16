@@ -417,7 +417,7 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
     default:
         { register const EAddrW49 addr = (EAddrW49)*(params + 2); /* B20R122: const inner-scope addr born at GetAddr point (orig mov ecx,[edi+8] addr/edx=amx/lea eax=&dest size 95; obj rotated edx/eax/ecx, addr predeclared mutable since R117 comma chain, const never restored on R121 switch skeleton). Write-once scoped claimant reseeds colouring aiming ecx/edx/eax. Confirm rotation flips size 95; refute same rotation. Same value/order, outer addr decl now dead. */
           (void)Helper00403100(amx, (int)addr, &dest); }
-        len = (ELenW49)*(params + 3);
+        { register const ELenW49 len = (ELenW49)*(params + 3); /* B20R126: const inner-scope len born at SetString point (orig mov eax,[edi+0xc] len / mov ecx,[dest] / push eax, GetAddr ecx=addr/edx=amx/lea eax=&dest, size 95; obj rotated edx/eax/ecx, len predeclared mutable outer since R117, inner const addr R122 precedent, len itself never inner-const). Write-once scoped claimant reseeds colouring aiming ecx/edx/eax. Confirm rotation flips size 95; refute same rotation. Outer len decl now dead. */
          /* B20R118: name via member-array decay
             elem->m_d (orig add esi,0xd at the
             SetString push, GetAddr ecx=addr /
@@ -437,7 +437,7 @@ int Func00479F10 /* B20R101: pragma optimize s R100 removed (rejected/inert), st
             add esi,0xd kept; refute: same
             rotation, or lea name form / size
             moves. Same field, value and order. */
-        Helper00403250(dest, elem->m_d, 0, 0, (int)len);
+        Helper00403250(dest, elem->m_d, 0, 0, (int)len); }
         return 1;
     case 0:
         return 0;
@@ -517,6 +517,7 @@ static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
     return 1;
 }
 
+#pragma optimize("x", on) /* B20R126: Pentium-Pro scheduling scoped to this unit (orig ecx=[edi+8] addr/edx=amx/lea eax=&dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx thru R124 stdcall Run, x scoped only on twin 0x479f10 R123/xw R124, never here). Scheduling regime reseeds addr/amx/&dest colouring aiming ecx/edx/eax. Confirm rotation flips size 98; refute same/size moves. Restore after function. */
 int Func00479F70(register void * const amx, register int * const params) /* B20R95: register amx formal (orig mov edi,[esp+0x14] params, amx stack-reloaded mov edx,[esp+0x10], GetAddr ecx=[edi+8] addr/lea eax=&dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx R21-R94 incl const params R86, register params R92, conversion return R93, register dest object R94 -- amx formal itself never hinted, only const-qualified). Register claimant edx-seat argument reseeds entry colouring against addr/&dest aiming ecx/edx/eax. Confirm rotation flips size 98; refute same/extra callee-saved push. Semantics/mangling unchanged. */ /* B20R92: register formal params only (orig mov edi,[esp+0x14] params write-once live across both calls, amx stack-reloaded mov edx,[esp+0x10], GetAddr ecx=[edi+8] addr/edx=amx/lea eax,[esp+8] dest push eax/ecx/edx, add esi,0x112, size 98; obj rotated edx/eax/ecx through R21-R91 incl const params R86, operator holder R85, ctor R87, Of return R88, const elem R89, phys elim R90, reference return R91; register tried on local copy and twin wrapper params, never on this formal). Register home on params alone mirrors orig edi-vs-stack asymmetry, reseeding colouring aiming addr ecx, amx edx, dest lea eax. Confirm: rotation flips, size 98; refute: same rotation or extra push/mov. Semantics identical, mangling unchanged QAXQAH. */ /* B20R86: top-level const on both params (orig edi=params across both calls, amx reload edx, addr ecx, lea eax=&dest, size 98; obj rotated edx/eax/ecx through operator& dest R85 + __stdcall wrapper R83). Const-param claimant homes untried in this unit (idiom known at 471c40); read-only homes reseat colouring priority of the two rotated claimants, loads/pushes unchanged. Mangling unchanged (top-level cv dropped). Confirm: flip ecx/edx/eax, size 98. Refute: same rotation (weak refute while R83/R85 skeleton present; retest once on plain-direct skeleton before discarding). */
 {
     /* B20R35: asm evidence: orig is the exact twin of
@@ -713,6 +714,7 @@ int Func00479F70(register void * const amx, register int * const params) /* B20R
 failW49b: /* B20R104 goto target: fail epilogue last, as orig 0x479fcc */
     return 0;
 }
+#pragma optimize("", on) /* B20R126: restore default after Func00479F70 x-scoping; matched siblings unaffected. */
 
 // 0x0047a0c0 GetPlayerCustomSkin
 int Func0047A0C0(void *amx, int *params)
@@ -739,7 +741,7 @@ int Func0047A0C0(void *amx, int *params)
 // inline GetVehicleW49 getter + inline cast Write,
 // changing liveness so value reload lands in eax.
 /* B20R119: pragma optimize s R118 removed (refuted, unit still unmatched), id-reference dose below. B20R118: favor-small scoped to this unit only, restored after it below (orig a1 mov eax,ds:g 5-byte moffs / mov ecx,[eax+0xc] pool, size 263; obj 264 = 8b0d mov ecx,ds:g 6-byte form, g coalesced into pool ecx through every entry claimant axis R31-R117, no optimize pragma ever scoped on this unit). The sole diff is literally the 1-byte-longer g encoding: favor-small allocation should prefer the eax moffs seat for g with pool in ecx over the coalesced ecx form the speed regime picks. Confirm: obj 263, a1 at +0xe; refute: still 264/8b0d, or size/shape moves elsewhere under s. Source, semantics and symbol unchanged. */
-#pragma optimize("x", on) /* B20R124: Pentium-Pro scheduling scoped to this unit (orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool before sub esp, size 263; obj 264 8b0d g coalesced into pool ecx thru R123, s refuted R118, x never scoped here). Scheduling regime reseeds entry g/pool colouring aiming g eax a1-form, pool ecx. Confirm 263 a1; refute 264 8b0d. */
+#pragma optimize("xw", on) /* B20R126: aliasing-across-calls w added to x-scoping (orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool before sub esp, size 263; obj 264 8b0d g coalesced pool ecx, x R124 inert, w never scoped here, xw twin 0x479f10 R124). Forced reload regime reseeds entry g/pool colouring aiming g eax a1, pool ecx. Confirm 263 a1; refute 264 8b0d. */ /* B20R124: Pentium-Pro scheduling scoped to this unit (orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool before sub esp, size 263; obj 264 8b0d g coalesced into pool ecx thru R123, s refuted R118, x never scoped here). Scheduling regime reseeds entry g/pool colouring aiming g eax a1-form, pool ecx. Confirm 263 a1; refute 264 8b0d. */
 int Func0047A120(register void * const amx, register int * const params) /* B20R108: register amx formal (orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool, amx never loaded, size 263; obj 264 8b0d g coalesced pool ecx, const amx R94, register amx never dosed here). Register hint on unused amx reseeds entry colouring g=eax pool=ecx. Confirm 263 a1; refute 264. Mangling unchanged. */ /* B20R94: const amx formal, coordinator fill-in worker 429 (orig a1 mov eax,ds:g/mov ecx,[eax+0xc] pool, size 263, obj 264 8b0d coalesced through R93 const veh; params register-const R92, amx formal never dosed, twin 0x479f70 const amx). Write-once amx home reseeds entry colouring so g seats eax. Confirm 263 a1; refute 264. Top-level const unmangled. */ /* B20R92: register const formal params (orig mov eax,ds:g a1, mov ecx,[eax+0xc] pool before sub esp, mov esi,[esp+0x134] params write-once read-only, mov ax,[esi+4] cmp ax,2000 jae, movzx edx,ax, slot eax=[ecx+edx*4+0x3f54], size 263; obj 264 8b0d mov ecx,ds:g coalesced through direct/pool/reference/getter/named-id/register-pool/volatile/template/chain/condition-assign/const-pool/helper-return/const-id/fastcall-getter R74-R91, signature never dosed). Write-once register params home claimed at entry reseeds colouring so g seats eax a1 and pool ecx as orig. Confirm: obj 263, a1 at +0xe; refute: still 264/8b0d or params spill. Semantics identical, mangling QAH units.csv update needed. */
 {
     /* B20R31: asm-guided faithful: orig mov eax,[g],

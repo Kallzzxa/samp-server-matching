@@ -1530,7 +1530,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                (cluster unchanged). */
             (s->badBitsReceived + s->actualBitsReceived + 7) >> 3,
             (s->actualBitsReceived + 7) >> 3,
-            (s->badBitsReceived + 7) >> 3,
+            (s->badBitsReceived + 7ULL) >> 3, /* B20R126: 7ULL in badBitsReceived tree (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; const-cast walk now overshoots +10 at duplicateAcksReceived R123 / const messageSendBuffer R124, so axis switches back to 7ULL, dosed competitor R47, total/header-resent R109/R110, ackBitsSent R114, all inert). This tree's loads bracket the swap itself: mov eax,[esi+0xe8] 0x44f48a immediately before queue load, mov ecx,[esi+0xec] 0x44f4a0 after fmul, pair consumed mov edx,eax/add edx,7 0x44f6b4-b6, mov edi,ecx/adc edi,0/shrd -- pure u64 add in orig, but its +7 stayed plain int, so dropping the int->u64 conversion node is a fresh scheduler tie-break input on the bracketing tree. Bits/shift/pushes/vararg slot identical, size stay 2341. Confirm cluster flips or first diff past +0x380; refute identical diff or size change. */
             s->packetsReceivedGood + s->packetsReceivedBad,
             s->packetsReceivedGood,
             s->packetsReceivedBad,

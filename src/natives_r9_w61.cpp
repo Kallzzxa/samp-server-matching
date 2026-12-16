@@ -116,7 +116,20 @@ struct CPlayerPoolW61 {
            size moves. Helper used only by
            Func00480D70; matched siblings untouched. */
         enum EId00480D70 { EId00480D70_ };
-        register const EId00480D70 id = /* B20R104:
+        register const EId00480D70 id(/* B20R126: id
+           direct-init birth, copy-init dropped (exact
+           345 sole diff push esi sunk below pool je;
+           direct-init dosed connected R124/model R123
+           in caller, helper id copy-init in every form
+           since enum R104). Orig pool test 0x480d9b /
+           push esi BETWEEN test and je 0x480d9d-9e /
+           mov esi,params after je 0x480da4 / mov
+           cx,[esi+4] cmp cx,0x3e8. Id claimant birth
+           syntax reseeds shrink-wrap so esi save
+           dominates pool branch. Confirm push esi
+           +0x2d, mov esi after pool je, size 345;
+           refute push sinks/size moves. Helper only
+           Func00480D70; siblings safe. */ /* B20R104:
            enum id claimant (size exact 345, sole diff
            push esi sunk below pool je; guard shapes/par
            birth/pool+par references/enum model R37-R103
@@ -128,7 +141,7 @@ struct CPlayerPoolW61 {
            save dominates the pool branch. Confirm: push
            esi at +0x2d, mov esi after je, size 345;
            refute: push sinks or size moves. */
-            (EId00480D70)*(unsigned short *)&par[1];
+            (EId00480D70)*(unsigned short *)&par[1]);
         /* B20R103: guard as ONE && return expression,
            not three early returns (orig pool test
            0x480d9b / push esi BETWEEN test and je
@@ -837,7 +850,7 @@ int Func00480FF0(void *, register int * const par) /* B20R120: unnamed amx param
        +0xb8, id still ax. Refute: stays 484, drops,
        or id claims a callee-saved seat. */
     enum EId00480FF0 { EId00480FF0_ }; /* B20R108: enum id claimant (obj 484 vs orig 486 one missing push/pop pair; enum i/highest R96/R97, polarity R101/R103, register player R105, optimize-t R106, highest-guard R107 inert, id always ushort). Orig mov ax,[ebx+4]/cmp ax,0x3e8/jae/movzx edx,ax actor slot ecx, saves esi/ebx/edi/ebp; distinct enum ax claimant reseeds allocation ahead of vec/playerPool/highest aiming restore fourth save pair. Confirm obj 486 saves +0x23/+0x42/+0x7b/+0xb8; refute stays 484 or id callee-saved. Same value/checks, index by conversion. */
-    register const EId00480FF0 id = (EId00480FF0)(unsigned short)par[1]; /* B20R90: register const id, const added to R89 register id (orig mov ax,[ebx+4]/cmp ax,0x3e8/jae/movzx edx,ax/slot load, id init-once read twice dead at slot, never stack-homed, saves esi=i, ebx=par, edi=playerPool, ebp=highest shrink-wrapped; obj 484 vs orig 486 one missing push/pop through register pool R88/plain register id R89, const only on highest R86/R87). Const-init removes mutable stack-home claimant profile, reseeding allocation ahead of vec/playerPool/highest. Confirm 486 saves +0x23/+0x42/+0x7b/+0xb8 guard mov ax; refute 484 or id stack/callee-saved. */
+    register const EId00480FF0 id((EId00480FF0)(unsigned short)par[1]); /* B20R126: id direct-init birth, copy-init dropped (obj 484 vs orig 486 missing push/pop pair; direct-init dosed i R123/highest R124, guard id copy-init in every form since register id R89/enum R108). Orig four saves esi=i 0x481013/ebx=par 0x481032/edi=playerPool 0x48106b/ebp=highest 0x4810a8, id ax=[ebx+4] cmp ax,0x3e8 jae 0x48103a-42. Id claimant birth syntax reseeds allocation priority ahead of vec/playerPool/highest regions so missing pair returns. Confirm obj 486, saves +0x23/+0x42/+0x7b/+0xb8, id still ax; refute stays 484 or id claims callee-saved seat. */ /* B20R90: register const id, const added to R89 register id (orig mov ax,[ebx+4]/cmp ax,0x3e8/jae/movzx edx,ax/slot load, id init-once read twice dead at slot, never stack-homed, saves esi=i, ebx=par, edi=playerPool, ebp=highest shrink-wrapped; obj 484 vs orig 486 one missing push/pop through register pool R88/plain register id R89, const only on highest R86/R87). Const-init removes mutable stack-home claimant profile, reseeding allocation ahead of vec/playerPool/highest. Confirm 486 saves +0x23/+0x42/+0x7b/+0xb8 guard mov ax; refute 484 or id stack/callee-saved. */
     /* B20R103: id guard polarity -- early return,
        body in bare block (orig push ebx/mov
        ebx,params 0x481032-33, ax=[ebx+4] cmp

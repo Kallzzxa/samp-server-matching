@@ -1856,16 +1856,43 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                 RETURN_ERROR(AMX_ERR_MEMACCESS);
             cip = (cell *)(code + (cell)cip);
             break;
-        case OP_RETN:
+        case OP_RETN: /* B20R126: twin of the R125 OP_RET dose
+            -- return address loaded straight into cip,
+            operand claimant removed at this site too (obj
+            5192 vs orig 5176, +16; OP_RET ebp-direct was
+            inert alone, claimant axes R104-125 inert, seat
+            swap amx=ESI/data=EDI vs orig EDI/ESI persists).
+            Orig RETN 0x402408: frm in ECX stored to
+            [esp+0x24] before the check, 0x40240f mov
+            ebp,[eax+esi+4] -- return offset born in cip
+            itself (EBP), stk += 4 twice, codesize loaded
+            to ECX [esp+0x3c], 0x402421 cmp ebp,ecx, then
+            arg count [eax+esi], lea eax,[eax+ecx+4],
+            add ebp,edx (code [esp+0x2c]), stk stored and
+            mov [edi+0x20],eax (amx->stk); operand slot
+            [esp+0x34] never touched here either. Source
+            homed the offset in operand first, an extra
+            claimant use orig lacks at both return sites;
+            with RET already ebp-direct, RETN was the last
+            operand-homed return. Loading cip directly
+            mirrors the orig claimant pair and may rotate
+            amx/data to orig EDI/ESI or shed operand
+            traffic, size toward 5176. Confirm: RETN block
+            ebp-direct load/cmp codesize, entry push edi,
+            size toward 5176; refute: canonicalised inert
+            at 5192 or cascade, then revert. Semantics
+            identical: cip holds the offset only until the
+            bounds check, error path returns with cip dead,
+            stk/amx->stk update order unchanged. */
             frm = *(cell *)(data + stk);
             stk += sizeof(cell);
-            operand = *(cell *)(data + stk);
+            cip = (cell *)(ucell)*(cell *)(data + stk);
             stk += sizeof(cell);
-            if ((ucell)operand >= (ucell)codesize)
+            if ((ucell)cip >= (ucell)codesize)
                 RETURN_ERROR(AMX_ERR_MEMACCESS);
             stk += *(cell *)(data + stk) + sizeof(cell);
             amx->stk = stk;
-            cip = (cell *)(code + operand);
+            cip = (cell *)(code + (cell)cip);
             break;
         case OP_CALL:
             stk -= sizeof(cell);

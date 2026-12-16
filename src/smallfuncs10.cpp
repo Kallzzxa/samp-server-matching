@@ -804,7 +804,7 @@ void CUnk00465EA0::Wrap(int id)
        test register as orig, freeing EAX for
        movzx eax,si and deleting mov ecx,eax (-2).
        Semantics identical: e was never used. */
-    if (highest >= 0) {
+    if (highest < 0) return; /* B20R126: early-return guard, guard-block dropped (obj 95 vs orig 93 excess mov ecx,eax e=EAX; orig test ebp,ebp/jl 0x465ef7 epilogue 0x465ead, push esi/mov esi,[esp+0x14] only after guard, ecx=m_pp[i] 0x465ebd overwritten ecx=m_pp2[i] 0x465ec8 same ECX, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi/call no mov). Guard-block form kept thru R125 volatile Helper; early return is exact orig CFG (jl straight to epilogue, no join) and moves pid/e/idx from nested-block to function scope, reseeding claimant numbering so volatile m_pp2 load may overwrite dead ECX as flag base + Helper this, freeing EAX for movzx eax,si, deleting mov ecx,eax (-2). Confirm obj 93, jl epilogue, push esi after guard, both loads ECX, no mov; refute stays 95 e=EAX or esi push hoists above test. Semantics/mangling/frame unchanged. */
         /* B20R52: pid copy born inside the highest
            guard, after highest/i (obj 95 vs orig 93,
            excess mov ecx,eax, e2=EAX; orig ebp=highest,
@@ -1095,7 +1095,6 @@ void CUnk00465EA0::Wrap(int id)
 
 
 
-    }
 }
 
 // 0x0049cd20

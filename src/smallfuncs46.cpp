@@ -3140,9 +3140,24 @@ int Func0049E480(unsigned int ip,
             *ptr = nameLen;
             ptr = ptr + 1;
             memcpy(ptr, name, nameLen);
-            ptr += nameLen;
+            /* B20R126: explicit load-add-store loop-tail
+               ptr advances in c/d (obj 2010 vs orig 1986
+               incl tail; header advances R119, byte-store
+               split R118, loop-tail fused += never varied,
+               const hostname/gamemode/language R123-R125
+               inert). Orig c: add ebp,edx nameLen
+               0x49e847 interleaved before Score call,
+               mov [ebp],eax, add ebp,4 0x49e859; d same
+               add ebp,edx 0x49e96c / add ebp,4 0x49e984 /
+               ping store / add ebp,4 0x49e9b2 -- each
+               advance a named ebp node. Fused += may fold
+               into store addressing. Confirm add ebp,edx
+               + add ebp,4 at those points, size toward
+               1986; refute inert or ptr takes a slot.
+               Same writes/order, not mangled. */
+            ptr = ptr + nameLen;
             *(int *)ptr = pool->Score46(i);
-            ptr += 4;
+            ptr = ptr + 4;
         }
         /* B20R36: goto the shared c/d tail (below).
            Orig 'c' loop exit at 0x49e865 jmp 0x49e9c2,
@@ -3202,9 +3217,9 @@ int Func0049E480(unsigned int ip,
             *ptr = nameLen; /* B20R118: split advance, see c loop */
             ptr = ptr + 1;
             memcpy(ptr, name, nameLen);
-            ptr += nameLen;
+            ptr = ptr + nameLen; /* B20R126: see c loop */
             *(int *)ptr = pool->Score46(i);
-            ptr += 4;
+            ptr = ptr + 4;
             /* B20R32: nested GetPing(GetAddress(i)).
                Orig keeps the peer vtable in esi across
                GetAddress (mov esi,[ecx] / call [esi+0xe8],
@@ -3219,7 +3234,7 @@ int Func0049E480(unsigned int ip,
             *(int *)ptr =
                 g_0051C18C_46->GetPing46(
                     g_0051C18C_46->GetAddress46(i));
-            ptr += 4;
+            ptr = ptr + 4; /* B20R126: see c loop */
         }
         goto cdTail; // B20R36: shared c/d tail (see 'c')
     }

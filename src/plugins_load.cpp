@@ -855,10 +855,26 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                360. Refute: seats unchanged. */
             /* B20R110: Amx stores via function-pointer array index [6]/[7] instead of member access (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R109 Load-fail goto/R105 alias-drop/R96 plain member stores; destination index form never tried, hModule-alias/cast/volatile-store axes were source-side). Orig stores mov [esi+0x18],eax / mov [esi+0x1c],eax; index addressing gives the store DAG a scaled-offset node distinct from member-offset, reseating preceding hModule reloads edx then eax. Same calls/order/values. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360; refute: seats unchanged or size moves. */
             /* B20R112: Amx hModule source via index form [0] instead of member hModule (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx through R111 index-form destination stores upstream and R72-R110 capture/temp/alias/cast/goto axes; source load always member form). Scaled-index addressing gives each reload load a distinct DAG node from member-offset, reseating reloads edx then eax as orig, stores mov [esi+0x18/0x1c],eax unchanged. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size stays 360; refute: seats unchanged or size moves. Same calls/order/values. */
-            ((AmxLoad_t *)pPluginData)[6] =
-                (AmxLoad_t)GetProcAddress(((HMODULE *)pPluginData)[0], "AmxLoad"); /* B20R124: reverse asymmetry -- AmxLoad direct index-form, templated out-param helper only on AmxUnload (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru helper-on-AmxLoad-only R118 and both-sites helpers R119-R123). Orig first reload seats edx like Supports, second seats eax like a plain direct assign; putting the distinct inliner identity on the second site only may reseat the pair edx/eax. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360; refute: seats unchanged or size moves. Same calls/names/order/stores. */
-            ResolveAmx0046A5D0(pPluginData, "AmxUnload",
-                               pPluginData->AmxUnload);
+            /* B20R126: templated out-param helper on
+               AmxLoad only, AmxUnload direct index-form
+               [7] (exact 360; Amx reload seats orig
+               edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx
+               thru R124 helper-on-AmxUnload-only and
+               R123 both-sites templated out-param;
+               AmxLoad-only helper R118 was return-by-
+               value per-name pointer-param, never the
+               templated out-reference form). Last cell
+               of the asymmetry pair: out-ref destination
+               claimant born before the first call only,
+               second site plain direct assign seating
+               eax as orig. Confirm: 4 diff bytes
+               +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360;
+               refute: seats unchanged or size moves.
+               Same calls/names/order/stores. */
+            ResolveAmx0046A5D0(pPluginData, "AmxLoad",
+                               pPluginData->AmxLoad);
+            ((AmxUnload_t *)pPluginData)[7] =
+                (AmxUnload_t)GetProcAddress(((HMODULE *)pPluginData)[0], "AmxUnload");
         }
         goto amx_done;
     amx_null:

@@ -1697,7 +1697,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                packet->m_10 unwritten between, semantics
                identical. Target +15 back toward 2613. */
             unsigned char channelByte = packet->m_10;
-            m_3bc++;
+            ++m_3bc; /* B20R126: prefix ++m_3bc ordered in-order counter (obj 2614 vs orig 2613 +1; prefix ++seq/++i-ack/++m_414/++m_3c0/++m_3c4/++m_45c inert, ++m_3b8/++i-plugin/brace-range overshot 2630 and avoided -- this counter never varied). Orig 0x45ff6f-0x45ff82: mov eax,[esi+0x3bc] / lea edx,[esp+0x14] / inc eax / lea ecx,[esi+0xc] / push edx / mov [esp+0x40],bl / mov [esi+0x3bc],eax -- incremented value itself is the eax claimant feeding the store sunk inside the Push arg setup, unlike m_3b8's plain inc dword memory in the mismatch arm. Prefix ties update result to the m_3bc node, reshuffling this pad targeting -1. Confirm 2614->2613; refute still 2614 canonicalised or 2630 pad flip. Value/order/EH unchanged. */
             m_c.Push(&packet);
             /* B20R83: channel slot store after Push
                (obj 2614 vs orig 2613, +1; R82 stats
