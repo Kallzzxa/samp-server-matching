@@ -1619,7 +1619,13 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                Confirm size/lea form moves toward orig
                5176; refute inert canonicalised. */
             pri = (pri << *cip++) + alt;
-            CHKMEM();
+            /* R149: per-site MEMACCESS tail form, OP_LIDX_B (obj 5176 = orig, R147/R148 operand-first inert). Orig LIDX_B check jumps to d30 tail 0x402d30 (ecx=reset_stk, edx=reset_hea, stk stored first), CHKMEM hea-first is d15 tail orig uses at LODB_I/LIDX only; stk-first plain form below is CHKMEM_D tail text on pri, cross-jumps to d30. Confirm jumps land ecx/edx tail at 5176; refute inert or 4th tail +27 revert. Semantics identical. */
+            if (((pri >= hea) && (pri < stk)) ||
+                ((ucell)pri >= (ucell)amx->stp)) {
+                amx->stk = reset_stk;
+                amx->hea = reset_hea;
+                return AMX_ERR_MEMACCESS;
+            }
             pri = *(cell *)(data + pri);
             break;
         case OP_IDXADDR:

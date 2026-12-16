@@ -489,7 +489,7 @@ int Func004714C0(void *amx, int *params) /* R137: register-hinted params formal,
                Same values/checks/order. Confirm:
                push/pop esi slot temp, 138 toward 144;
                refute: stays 138 memory compare. */
-            return player->Method004714C0(*(float *)&params[2], *(float *)&params[3], *(float *)&params[4], *(float *)&params[5]) != 0; /* R139: e live-range extension dropped with the preload restore above, e dies at its guard as orig esi temp does; result unchanged (guard proved e.v != 0). */ /* R135: e live range extended to the return (guard already proved e.v != 0, method returns 0/1, result unchanged), orig push esi/mov esi,[eax+ecx*4+0x24de4]/test esi,esi/pop esi at 0x4714de-e8 with pool=eax/p=edx/id=ecx live while obj folds slot to a memory compare at 138 vs orig 144; confirm push/pop esi slot temp appears and size moves 138 toward 144, refute e rematerialised as a tail memory compare or size grows past 144. */
+            if (player->Method004714C0(*(float *)&params[2], *(float *)&params[3], *(float *)&params[4], *(float *)&params[5])) return 1; /* R149: branch form, materialised !=0 dropped (obj ~151 vs orig 144; orig fcompp/fnstsw/test ah,1/jne shared xor tail/mov eax,1; direct return R119 pre-R147 pragma-drop overshoot, branch never retried on plain base). Fallthrough fail return 0. Confirm toward 144 jne shared tail; refute inert/grows revert. */ /* R139: e live-range extension dropped with the preload restore above, e dies at its guard as orig esi temp does; result unchanged (guard proved e.v != 0). */ /* R135: e live range extended to the return (guard already proved e.v != 0, method returns 0/1, result unchanged), orig push esi/mov esi,[eax+ecx*4+0x24de4]/test esi,esi/pop esi at 0x4714de-e8 with pool=eax/p=edx/id=ecx live while obj folds slot to a memory compare at 138 vs orig 144; confirm push/pop esi slot temp appears and size moves 138 toward 144, refute e rematerialised as a tail memory compare or size grows past 144. */
         }
         }
         }
@@ -801,12 +801,12 @@ int Func00471550(void *amx, int *params)
             /* B20R55: success result in branch-local r with early return (plain id demotion R54 inert, obj 116 vs orig 121). Orig has TWO tails/homes: success fstp [esp+0x10] dead params slot / mov eax,[esp+0x10] / add esp,8 / ret, fail mov eax,[esp] fDistance zero home / add esp,8 / ret. Assigning into fDistance with one merged return lets compiler coalesce tails/homes (~5 short: push/pop esi + z spill mov [esp+0x14],edx); branch-local r address-taken by bit-cast spells separate fstp home + duplicate tail, fDistance fail-only zero. Same value. */
             /* B20R59: branch-local r + early return restored (R58 fDistance merge regressed 116->104). Orig two tails: success fstp [esp+10] params slot/mov eax,[esp+10]/add esp,8/ret, fail mov eax,[esp] zero home/add esp,8/ret. */
             /* B20R77: result written to the params parameter home (branch-local r R55/R59 + combined getter R76 inert, obj 116 vs orig 121). Orig success tail is fstp float [esp+0x10] (dead params slot, same home as z spill mov [esp+0x14],edx before pushes) / mov eax,[esp+0x10] / add esp,8 / ret, fail tail mov eax,[esp] zero home; a branch-local r home lets compiler coalesce r with fDistance/y homes and fold the params-slot store. Volatile params-home write+reload (twin 0x4715d0 R74 shape, untried here) forces fstp+mov eax reload on the params slot exactly as orig. Same value/order. Confirm: fstp [esp+0x10]/mov eax,[esp+0x10] tail, size toward 121; refute: obj stays 116. */
-            *(volatile float *)&params =
+            *(float *)&params = /* R149: plain dead-slot store, volatile dropped (obj 122 vs orig 121; orig fstp [esp+0x10]/mov eax,[esp+0x10] plain round-trip, volatile B20R77 scaffolding). Confirm 121 reload kept; refute inert/folds revert. */
                 player->Method004840F0(
                     *(volatile float *)(int *)&x, /* R145: volatile x/y call-site reloads (orig homes mov [esp+4]/[esp] 0x471593/9d, reload pushes 0x4715a3-ab, z register-only; pragma drop R143 collapsed ~99 vs orig 121, plain reads push cells direct. Confirm homes+reloads toward 121; refute inert) */
                     *(volatile float *)(int *)&y,
                     *(float *)(int *)&z137);
-            return *(volatile int *)&params;
+            return *(int *)&params; /* R149: plain reload, see store above */
         }
         }
         }

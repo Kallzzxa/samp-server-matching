@@ -1765,8 +1765,7 @@ bool CRakPeer::RunUpdateCycle()
                 remote->m_7.m_4 = port;
                 packet = Alloc0044FD70(7, (int)data);
                 packet->m_c = bits; /* B20R73: volatile bits fill, no bitSize slot */ /* B20R45: plain snapshot at this fill too (obj 4790 vs orig 4780, +10; R44 volatile else-branch read overshot 4754->4790). Orig 0x1e-branch fill is mov [eax+0xc],esi at 0x4591f4 -- bits rides esi with no [esp+0x4c] slot reload, exactly like the other two fills already using bitSize; the volatile read here (R41) is the smallest remaining artificial reload, removing it targets roughly -10 while keeping R43/R44 calc doses. bitSize==bits (unmodified since loop head). */
-                packet->m_2 = id.m_0;
-                packet->m_6 = id.m_4;
+                *(CId *)&packet->m_2 = id; /* R149: aggregate playerId copy at 0x1e fill, extending B20R3-R5 series (obj 4773 vs orig 4780; confirmedHash fuse r144 inert). Orig single copy tree interleaved i load 0x4591f7-0x45920b; inverse field-wise shrank PNP ~2B/site r144, aggregate targets +2 and breaks tail identity with 0x29 fill. No EH change. Confirm toward 4780; refute inert 4773/overshoot revert. */
                 packet->m_0 = (unsigned short)i;
                 Method00452280(packet);
                 goto next_packet;

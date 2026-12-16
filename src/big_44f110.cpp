@@ -699,7 +699,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            Value, fild/fmul/fdiv sequence and instruction
            multiset unchanged, size should stay 2341.
            Risk: hint canonicalizes (cluster unchanged). */
-        register const float elapsedTime =
+        const float elapsedTime = /* R149: cumulative register drop, all 7 high-branch FP locals (exact 2341 post-R148 if-chain, sole cluster +0x380 orig queue load 0x44f490 before spill 0x44f496/fmul 0.001, obj spill first; register added singly inert B20R26/41/42/44/45/46/48, never removed cumulatively; x87 locals no register allocation in orig, fstp stack slots; const kept B18R14). Confirm cluster flips at 2341; refute identical, axis closed. */
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         /* B20R27: const on inverseElapsedTime only.
            Every prior qualifier dose touched the queue
@@ -733,7 +733,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            the swap). Storage-class flags are proven
            tie-break input at this slot (B18R14). Value and
            multiset unchanged, size should stay 2341. */
-        register const double inverseElapsedTime = 1.0 / elapsedTime;
+        const double inverseElapsedTime = 1.0 / elapsedTime;
         // B19R11: messagesInQueue declared here, after
         // the GetTime call but before every FP local
         // (wall, one new idea).  Dose/response: at the
@@ -1054,7 +1054,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            sentBits' implicit conversion. Value, fild
            sequence and multiset unchanged, size should
            stay 2341. Risk: conversion canonicalizes. */
-        register const double receivedBits =
+        const double receivedBits =
                 s->actualBitsReceived,
             /* B20R54: implicit u64->double conversion for
                sentBits (drop explicit cast; receivedBits
@@ -1126,7 +1126,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            flags are proven scheduler tie-break input at
            this slot (B18R14). Value/multiset unchanged,
            size should stay 2341. Risk: hint canonicalizes. */
-        register const double elapsedSeconds = (double)elapsedTime;
+        const double elapsedSeconds = (double)elapsedTime;
         /* B20R128: split elapsedSeconds/instKbits grouped
            declarator into separate declarations (exact
            2341, sole cluster +0x380 orig mov edi,[esi+0x108]
@@ -1145,7 +1145,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            instruction multiset unchanged, size stay 2341.
            Confirm cluster flips/past +0x380; refute
            identical diff (canonicalised) or size change. */
-        register const double instKbits =
+        const double instKbits =
             s->bitsPerSecondOverLastSecond * 0.001;
         // B19R1: const kbits locals too (same size,
         // first diff moved +0x2d8 -> +0x386 under the
@@ -1243,9 +1243,9 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            values and instruction multiset unchanged, size
            should stay 2341. Risk: grouping canonicalizes. */
         { /* R84W01: nested scope around kbits pair + call */
-        register const double kbitsPerSecondSent =
+        const double kbitsPerSecondSent =
                 sentBits * inverseElapsedTime * 0.001; /* B20R105: kbits pair split into separate declarations, sent first (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 before mov [esp+0x78],ecx spill/fmul 0.001 0x44f49a, obj spill first; grouped order swap R104 inert). Grouped declarators were every prior form; separate statements give each FP tree its own sequenced declaration boundary, changing scheduler queue order at the swap. Confirm cluster flips/past +0x380 size 2341; refute inert canonicalised) */
-        register const double kbitsPerSecondReceived =
+        const double kbitsPerSecondReceived =
                 receivedBits * inverseElapsedTime * 0.001; /* R146: symmetric received scaling in local, arg *0.001 dropped below (obj 2351 vs orig 2341, sole cluster +0x380 orig queue load 0x44f490 before spill 0x44f496 between received fmul ST1 0x44f488 and fmul 0.001 0x44f49a, fstp [esp+0x18] 0x44f4a6; sent twin fmul ST1 0x44f4c2/fmul 0.001 0x44f4c4/fstp [esp+0x10] 0x44f4ca -- orig trees symmetric, current received-to-arg split is B19R8 dose artifact inert at old +0x386 cluster, sent-to-arg B20R52 moved cluster to +0x36c proving scaling placement live; symmetric form unmeasured in post-r142-145 forest). Confirm size toward 2341 or first diff past +0x380; refute inert 2351 identical cluster. Association bit-identical. */
         /* R144: stats137 alias dropped, plain s-> queue arg below (obj 2351 vs orig 2341, sole cluster +0x380 orig mov edi,[esi+0x108] 0x44f490 before spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; alias inert exact 2341 at R137 cast-heavy forest, cumulative cast removal R142 + optimize-x R143 inert at 2351, signedness closed R140). Orig queue load plain [esi+0x108] leaf, upstream plain s->field; alias sole remaining non-upstream claimant on that node. Confirm size toward 2341 or cluster flips; refute stays 2351 identical cluster. */ /* R137: reference alias born in the call scope after both kbits locals, queue argument read through it below (obj 2341 = orig, sole cluster +0x380 orig 0x44f490 mov edi,[esi+0x108] queue load held in edi to push edi 0x44f4e3 BEFORE 0x44f496 mov [esp+0x78],ecx spill / 0x44f49a fmul 0.001, obj spill first and queue load sinks to its push; plain member arg since B20R101, const-cast/7ULL walks R96-R136 inert or size-regressed, member getter B20R24 and queue locals in every position inert or +8). A reference claimant for the s base, born after the FP trees so no call-crossing home slot is expected, changes the queue load base node from the esi parameter to a named alias claimant competing with the ecx spill at the swap; round-8 reference temp on receivedBits proved reference nodes move this forest (shrank 2341 to 2333, reverted), but a queue-only reference in the call scope was never dosed. Confirm cluster flips or first diff past +0x380 at size 2341; refute identical diff (alias canonicalised to esi) or size change. Semantics/mangling/EH unchanged. */ /* B20R104: grouped declarator order swapped, sent first (exact 2341, sole cluster +0x380 queue load sinks past spill; orig sent-kbits fstp precedes received-kbits completion). Confirm queue load flips ahead of spill; refute inert canonicalised. */ /* B20R58: revert B20R52 sent-scaling-to-arg; scaling back in local */
         /* B20R4: messagesInQueue plain, moved AFTER
