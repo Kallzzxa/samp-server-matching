@@ -4567,3 +4567,26 @@ undosed (patch anchor indent), ReliabilityLayer
 orig 542 / 0x45eee0 obj 645 vs orig 677 unchanged.
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 131 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+90 dosed, skipped smallfuncs44 x10 + logprintf
+0x492160 x87 + Packet_ClientJoin (displacement proven
+equal r127, no new structural lever) + smallfuncs41
+EH-coupled 4 + big_45f7f0 attractor. Notable doses:
+RunUpdateCycle (big_4587f0) memcmp SHA arg-order flip
+at both twin sites, ReliabilityLayer splitCount plain /
+index register / byteProgress double-accumulate,
+send45 field-by-field addr copy, LZMA chained dist/len,
+smallfuncs43 read-data hoisted out of CodeOneBlock loop
++ fail-arm log arg ip->tmp semantic fix. First CI
+49783699202 failed compile: natives_r9_w61 par
+direct-init most-vexing-parse (error C2061), dose
+reverted 9fe3d44f. CI 49784080833 success: byte-match
+summary 3830/4152, zero gains zero losses, funclets
+178/183, uncredited still 0x4b0ff7 + Packet_ClientJoin
+4. samp-server **3568/3740 (95.40%, bytes 85.57%)**,
+total **4007/5243**. Remaining 172 (167 units + 5
+funclets). Plateau, satuan/round; 100% all-C++ not
+near, link step not done.
