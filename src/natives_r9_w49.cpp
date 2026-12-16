@@ -1144,16 +1144,15 @@ int Func0047A120(register void * const amx, register int * const params) /* B20R
            skeleton, never paired with a Write8 home
            on the pv/veh skeleton, and the comma
            into Send is dropped as in the twins. */
-        register const unsigned short wid = (unsigned short)*(params + 1); /* B20R128: named Write16 id claimant (orig xor eax,eax/mov ax,[esi+4] 0x47a17f dying at Write16 temp; mode named R123, Write16 arg bare id-reference since R111, never a named value; obj 264 vs orig 263, 8b0d g coalesced vs a1). Confirm obj 263 a1 at +0xe; refute still 264. */
-        bs.WriteW49(wid); /* B20R111: id reused for Write/Send instead of fresh (unsigned short)params[1] casts (orig a1 mov eax,ds:g / mov ecx,[eax+0xc] pool, ax reloads from [esi+4] at Write 0x47a17f and Send 0x47a1bf, size 263; obj 264 8b0d g coalesced into pool ecx, id only a bound/slot claimant in every dose R74-R110). Tying both value nodes to id, rematerialised from [esi+4], reseeds entry colouring aiming g eax a1, pool ecx. Confirm: 263, a1 at +0xe; refute: 264/8b0d unchanged or id stack-home growth. */
+        /* R140: plain width-cast params re-reads at Write/Write8/Send, tail claimants wid/mode/sid + g137 dropped (E7 #2; orig xor/mov ax, mov dl, xor/mov cx transients + g reload, obj 264 vs orig 263 a1 g-load). Confirm 263 a1 at +0xe; refute 264/8b0d. */ /* B20R128: named Write16 id claimant (orig xor eax,eax/mov ax,[esi+4] 0x47a17f dying at Write16 temp; mode named R123, Write16 arg bare id-reference since R111, never a named value; obj 264 vs orig 263, 8b0d g coalesced vs a1). Confirm obj 263 a1 at +0xe; refute still 264. */
+        bs.WriteW49((unsigned short)*(params + 1)); /* R140: plain re-read */ /* B20R111: id reused for Write/Send instead of fresh (unsigned short)params[1] casts (orig a1 mov eax,ds:g / mov ecx,[eax+0xc] pool, ax reloads from [esi+4] at Write 0x47a17f and Send 0x47a1bf, size 263; obj 264 8b0d g coalesced into pool ecx, id only a bound/slot claimant in every dose R74-R110). Tying both value nodes to id, rematerialised from [esi+4], reseeds entry colouring aiming g eax a1, pool ecx. Confirm: 263, a1 at +0xe; refute: 264/8b0d unchanged or id stack-home growth. */
         /* B20R123: named Write8 interior-byte claimant (orig a1 mov eax,ds:g, ecx=[eax+0xc] pool, dl=[esi+8] 0x47a1a4 dying at Write8 temp store, size 263; obj 264 8b0d coalesced thru R122, Write8 arg direct cell read in every dose here, named byte only siblings 47ab50 R115/47ad00 R120). Write-once dl claimant born between the Writes reseeds entry colouring aiming g eax a1/pool ecx. Confirm: obj 263, a1 at +0xe, dl reload kept; refute: still 264/8b0d or mode callee-saved. Same cell/value/order. */
-        register const unsigned char mode =
-            (unsigned char)*(params + 2);
-        bs.Write8W49(mode);
+        /* R140: mode claimant dropped */
+        bs.Write8W49((unsigned char)*(params + 2)); /* R140: plain re-read */
         /* B20R132: named Send id claimant (orig xor ecx,ecx/mov cx,[esi+4] 0x47a1bd, third id reload, then mov ecx,ds:g reload 0x47a1cf; obj 264 vs orig 263, 8b0d g coalesced into pool ecx vs orig a1 mov eax,ds:g 0x47a12e / mov ecx,[eax+0xc] pool; Write16 wid named R128, Write8 mode named R123, Send id still bare reference since R111/R119). Write-once sid claimant born at Send reseeds entry colouring aiming g eax a1, pool ecx. Confirm: obj 263, a1 at +0xe, cx reload kept; refute: still 264/8b0d or sid callee-saved growth. Same cell/value/order/semantics. */
-        register const unsigned short sid = id;
-        g137->Send00493B20(g_sz004BE880, &bs,
-                                 sid,
+        /* R140: sid claimant dropped */
+        g_004FC438->Send00493B20(g_sz004BE880, &bs, /* R140: direct g reload + plain re-read */
+                                 (unsigned short)*(params + 1),
                                  0xffff, 2);
         return 1;
     }

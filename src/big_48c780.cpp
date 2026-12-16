@@ -1552,8 +1552,14 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * dose moves to numFastBytes above. */
         /* R84: isMatchProb declared at function scope. */
 
-        volatile unsigned int lenMain;
-        volatile unsigned int numPairs;
+        /* R140: r133 volatile lenMain/numPairs loop shadows removed
+           (obj 4663 vs orig 4548; volatile lenMain shadow alone
+           flipped 4552 -> 4663 and was reverted ~r120, r133
+           reintroduced the pair unmeasured). Upstream LzmaEnc.c
+           declares lenMain/numPairs once at function scope and
+           reuses them in the loop; orig likewise homes each in
+           one slot. Confirm obj 4663 -> 4552; refute inert 4663
+           (then r137 sameByte137 bind is the holder, next dose). */
         if ((lenMain = ReadMatchDistances(p, (unsigned int *)&numPairs)) >=
             EU(p, 0x2c)) { /* R104: assignment-in-condition, orig cmp eax,ecx before lenMain slot store */
             EU(p, 0x24) = numPairs;

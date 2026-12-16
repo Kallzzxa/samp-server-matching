@@ -1732,7 +1732,7 @@ void __stdcall ProcessNetworkPacket(
         (unsigned int)length < 0x195) {
         packet = Alloc0044FD50(length);
         memcpy(packet->m_10, data, length);
-        packet->m_c = length << 3;
+        packet->m_c = length * 8; /* R140: 0x27-branch m_c back to multiply/lea form, both raw branches symmetric (obj 3007 attractor vs orig 2989; R130 both length<<3 flipped 2991->3007, R138 flipped asymmetry and R133-R139 doses all inert at 3007). Orig lea both sites: 0x27 lea edx,[ecx*8] 0x45712c, 0x37 lea ecx,[eax*8] 0x45719d. Symmetric lea on current base untried. Confirm obj drops toward 2991/2989; refute stays 3007 (flip held by kept inert dose, joint revert next) or grows, revert. */
         /* B20R106: 0x27 branch aggregate-copies m_2, 0x37
            branch stays field-wise (obj ~2979 vs orig 2989,
            -10; R104 un-shared the QueuePacket tail in source

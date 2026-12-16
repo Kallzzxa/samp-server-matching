@@ -1523,9 +1523,11 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             *(cell *)(data + addr138) = pri;
             break;
         }
-        case OP_STOR_S_ALT:
-            *(cell *)(data + frm + *cip++) = alt;
+        case OP_STOR_S_ALT: { /* R140: operand-first block-local addr140, alt-side store claimant (obj 5180 vs orig 5176; R134 PUSHADDR operand-first gained 5192->5180, R135 PUSH_S / R137 LOAD_S_PRI / R138 STOR_S_PRI inert, R136 OP_PUSH + R139 OP_PUSH_C stk-family regressed+reverted; STOR_S_ALT never dosed). Orig 0x401fda mov eax,[ebp] operand / mov edx,[esp+0x24] frm / mov ecx,[esp+0x14] alt / add ebp,4 / add eax,edx / mov [eax+esi],ecx: operand+frm sum born first as pure EAX transient, volatile alt loaded last, data=ESI. Block-local addr140 mirrors orig claimant order. Confirm STOR_S_ALT eax-sum form, entry push edi amx=EDI data=ESI, size toward 5176; refute inert 5180 or frame-slot cascade, revert. C89 declaration at block start under /TC. Semantics identical. */
+            cell addr140 = *cip++ + frm;
+            *(cell *)(data + addr140) = alt;
             break;
+        }
         case OP_SREF_PRI:
             *(cell *)(data + *(cell *)(data + *cip++)) = pri;
             break;

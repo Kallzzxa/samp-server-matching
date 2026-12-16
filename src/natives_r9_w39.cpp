@@ -692,9 +692,9 @@ int Func00476F10(void *amx, register const int *params) /* R138: register+const-
                        a read stays unconditional pre-je as
                        orig. */
                     float d, c, b, a;
-                    a = p.m_c;
                     register CSubW39 *const sub =
                         player->m_2d4b;
+                     a = p.m_c; /* R140: sub load before a read, E7 dose unapplied at HEAD (obj 177 vs orig 176 g=edx; orig ecx chain g/pool/player/sub, sub [ecx+0x2d4b], 4 float stores between sub test and delayed je 0x476f7f). Confirm 176 mov ecx,[g]; refute inert 177/stores sink revert. */
                     /* B20R106: a-d declared in reverse slot
                        order d,c,b,a, assignments unchanged
                        (obj 177 vs orig 176, g edx vs orig

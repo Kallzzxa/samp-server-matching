@@ -449,7 +449,7 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
            refute: inert 241 or push esi sinks below
            the jae. Same bound, slot, null test, order
            and values; register/const-pointee kept. */
-        register const CVehicleW20 *veh(g_004FC438->m_c->m_3f54[id]); /* B20R128: direct pool access, see guard */
+        register const CVehicleW20 *veh(g_004FC438->m_c->m_3f54[(unsigned short)id]); /* R140: word-cast slot index, pair of R138 bound cast 241->238 (obj 238 vs orig 237; orig movzx eax,ax 0x4732c8 SIB, veh esi). Confirm 237; refute inert 238 axis closed. */ /* B20R128: direct pool access, see guard */
         if (!veh) {
             goto fail004732A0;
         }

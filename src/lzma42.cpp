@@ -167,6 +167,7 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
             goto fail;
     }
     {
+        unsigned int prevTotal = EU424(p, 0x460); /* R140: hoisted prev-total claimant (obj 372 vs orig 374; orig cmp [esi+0x460],edi 0x48abf5, ebx=history+1 0x48ab59; load+cmp reg,reg = +2 if seats without 5th push). Confirm 374 push edi first; refute inert 372 or >=376 revert. */
         /* R139: direct field access EU424(p,0x48) at each numHashBytes test, no local claimant (R138 reference alias overshot 376->372 vs orig 374; orig single edx load 0x48ab53 cmp 2/3/2/3/4 through 0x48abc5, upstream p->numHashBytes field form; value-copy local was 376, alias 372, direct field untried). Confirm: 374, edx cached across cmps; refute: inert 372 or reloads grow past 374. */ // R138: upstream field-access numHashBytes reference alias, obj 376->372 vs orig 374 (CI 49826570759), kept; other R138 LZMA doses regressed and reverted in record commit. /* B20R127: register+const numHashBytes (obj 376 vs orig 374 extra push/pop, push ebp first; const-only R94, register+const never on this claimant). Orig edx caller-saved mov edx,[esi+0x48] 0x48ab53 cmp edx,2/3/4, 4 callee-saved seats. Confirm 374 push edi first; refute inert 376. */ /* B20R94: const numHashBytes local (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; plain total/historySize/alloc2 R90-R92 and late historySize birth R93 kept, register hints exhausted. Orig numHashBytes is caller-saved edx from 0x48ab53 through cmp edx,2/3/3/4, born while edi dictSize/ebp a4/esi p/ebx history are all live, so a callee-saved seat for this write-once plain local is the fifth seat behind the +2. Const tried on params R2, never on this local; const home may reseed it to edx. Confirm: 374 push edi first, edx numHashBytes; refute: still 376/push ebp, extra seat is elsewhere) */
         /* B20R93: historySize birth deferred to the
            m_50/m_58/m_18 store block below (reorder;
@@ -319,7 +320,7 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
                 total = (ETotal0048AAD0)(cyclic + (unsigned int)hashSizeSum); /* B20R105 unsigned addend */ /* B20R103 enum assign */ /* B20R89: see above */
             }
         }
-        if (EU424(p, 0x24) != 0 && EU424(p, 0x460) == total) /* B20R107: guard inverted, goto shared success (orig test m_24/jz alloc 0x48abf1-f3, cmp m_460,edi/jz 0x48ac27 success, alloc falls through to same epilogue; ||-block form jumps over alloc block. Confirm jz-to-success layout, size toward orig 374 push edi first; refute inert 376/push ebp) */
+        if (EU424(p, 0x24) != 0 && prevTotal == total) /* R140: prevTotal, see above */ /* B20R107: guard inverted, goto shared success (orig test m_24/jz alloc 0x48abf1-f3, cmp m_460,edi/jz 0x48ac27 success, alloc falls through to same epilogue; ||-block form jumps over alloc block. Confirm jz-to-success layout, size toward orig 374 push edi first; refute inert 376/push ebp) */
             goto done;
         {
             /* B20R74: buf assigned/tested through the
@@ -2628,13 +2629,12 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
         unsigned int *const aSon = p->m_28;
         unsigned char *const aCur = p->m_0;
         const unsigned int aPos = p->m_4;
-        register unsigned int *const result = /* R134: const-pointer result decl-init at call, twin 0x48b210 R127 form (obj 426 vs orig 425 frame 0x10; register result R106 kept, result decl separated from call by field-arg copies and plain mutable in every form here, const/decl-init never tried -- register len R125 was reverted R130, not repeated). Orig result is edi write-once: mov edi,eax 0x48b6d2, sub edi,ebp dist 0x48b6d4, sar edi,2 0x48b6d9, held across advance tail to mov eax,edi return, never reseated, count edi home reused sequentially. Confirm: edi result sub/sar chain, size toward 425 frame 0x10; refute: inert 426 or frame grows) */
+        count = (ECount0048B560)(/* R140: direct footer, no result claimant (obj 426 vs orig 425 frame 0x10; r138 form regressed b3a0, untried in Hc4 tail single spec call). Confirm 425 frame 0x10; refute inert 426/growth revert. */ /* R134: const-pointer result decl-init at call, twin 0x48b210 R127 form (obj 426 vs orig 425 frame 0x10; register result R106 kept, result decl separated from call by field-arg copies and plain mutable in every form here, const/decl-init never tried -- register len R125 was reverted R130, not repeated). Orig result is edi write-once: mov edi,eax 0x48b6d2, sub edi,ebp dist 0x48b6d4, sar edi,2 0x48b6d9, held across advance tail to mov eax,edi return, never reseated, count edi home reused sequentially. Confirm: edi result sub/sar chain, size toward 425 frame 0x10; refute: inert 426 or frame grows) */
             Helper0048ADC0_424(len, lenLimitReg, matchPos,
                                     aPos, aCur, aSon,
                                     aCyc, aCycSize,
                                     aCut,
-                                    dist + count);
-        count = (ECount0048B560)(result - dist); /* R135: upstream Hc4 footer pointer-difference offset form, twin 0x48b3a0 form and 0x48b210 R129, orig mov edi,eax / sub edi,ebp / sar edi,2 0x48b6d2-0x48b6d9; confirm size toward orig 425 frame 0x10, edi sub/sar chain; refute inert 426. */
+                                    dist + count) - dist); /* R140: direct footer, see above */ /* R135: upstream Hc4 footer pointer-difference offset form, twin 0x48b3a0 form and 0x48b210 R129, orig mov edi,eax / sub edi,ebp / sar edi,2 0x48b6d2-0x48b6d9; confirm size toward orig 425 frame 0x10, edi sub/sar chain; refute inert 426. */
     }
 advance:
     /* R34: spelled advance tail, twin 0x48b3a0 R33
