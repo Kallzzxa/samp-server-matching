@@ -2090,7 +2090,7 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
                dies.  Same values/EH shape/mangling. */
             unwind =
                 (CUnwindEntry36 *)((CFuncInfo974D *)b)->m_8;
-            state = ((CReg36 *)pCatch)->m_8;
+            state = pCatch->m_8; /* R152: drop redundant (CReg36 *) cast on pCatch, plain-form completion (exact 452 span, edi/esi homing loads rotated ahead of mov ebx,ecx at +0xd vs orig 0x4a9759 ebx/edi/esi/[ebp-0x20]=ebx/and [ebp-0x48],0; register result R151 kept). pCatch typed CReg36* since R122, cast is void*-era leftover and an extra conversion node on the edi claimant in the handler funclet (orig handler reloads mov edi,[ebp+0xc] then mov eax,[edi+8] for state); cast-node doses R115/R120 were only on the result initializer, never this handler use. Confirm = 452B mov ebx,ecx first then edi/esi, size/match moves toward orig 157; refute = same +0xd rotation or any size/slot change, then restore cast. Types/values/EH/mangling unchanged */
             tryMap =
                 (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
             /* B20R36: authentic for-header loop (obj 455

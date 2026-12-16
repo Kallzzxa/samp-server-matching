@@ -1304,7 +1304,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                loop; refute: still 4552 (VC already kept EDI and
                sunk the volatile traffic for free) or undershoot
                to ~4545, then the claimant axis is closed. */
-        unsigned int repPrice =
+        register const unsigned int repPrice = /* B20R152: register+const repPrice (obj 4552 vs orig 4548 +4, frame 0x64 vs 0x6c; plain temp since B20R106, write-once, hint/const never on this claimant; distinct from r151 const-price2 drop). Orig sum is EDI-resident across the whole len loop 0x48cb36-0x48cb68, no slot store/reload. Confirm size toward 4548 and/or frame toward 0x6c; refute inert 4552/0x64. */
             GetRepPrice(i, p, state, posState) +
             *(volatile unsigned int *)&repMatchPrice;
         for (len = repLen; len >= 2; len--) {

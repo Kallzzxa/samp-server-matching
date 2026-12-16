@@ -712,7 +712,7 @@ int Func00471C40(const SAmx00471C40 amx, /* R143: plain params, register hints d
        align-len + register p + member-tail shape.  Keeping
        amx nominally live to the tail makes len's range
        overlap amx's, forcing its own [ebp-4] slot. */
-    ((CNet00471C40 *)g_pNetGame)->Helper(p[1], str); /* R140: plain tail */
+    ((CNet00471C40 *)g_pNetGame)->Helper(p[1], amx.p ? str : str); /* R152: amx-liveness same-arm ternary in tail str arg under plain skeleton (obj 127 vs orig 130, len coalesces dead amx [ebp+8]; orig push ecx len slot 0x471c43, lea/mov [ebp-4] 0x471c5e/68, lea esp,[ebp-0x10]; ternary seated len [ebp-4] no test emitted B20R5, only pre-plain shapes). Keeping amx nominally live to tail forces len own slot. Confirm 130 push ecx +0x3 lea/mov [ebp-4]; refute inert 127 or test materialises. Same values/order, mangling unchanged, twin untouched. */ /* R140: plain tail */
     /* B20R14: amx liveness extended to the return
        expression (obj 129 vs orig 130 with the SLen
        aggregate inert: len still shares the dead amx

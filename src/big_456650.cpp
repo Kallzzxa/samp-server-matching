@@ -890,7 +890,7 @@ void __stdcall ProcessNetworkPacket(
     if ((data[0] == 0x1d || data[0] == 0x1f || data[0] == 0x24) &&
         (unsigned int)length <= 2) {
         /* B20R42: register hints on the pending/first/node trio of the 0x1d/0x1f/0x24 branch (obj 2991 vs orig 2989, +2; R39-R41 lengthBits/throttle hints inert, mutex/ba/found/ping axes exhausted). Orig seats all three in callee-saved regs with no spill slot in this branch: 0x45698c lea esi,[ebp+0x3c4] (pending, mov ecx,esi at every PopNode/Advance/SetHead), 0x456999 mov ebx,eax (first, cmp edi,ebx / push ebx), 0x45699d mov edi,ebx (node, cmp [edi+0x118],1). Source leaves the trio plain -- the only unhinted callee-saved claimant set left; hinting all three mirrors orig seating and targets the 2B pad excess. Semantics/EH unchanged. */
-        register CPendingListB5 *pending = &rakPeer->m_3c4;
+        register CPendingListB5 * const pending = &rakPeer->m_3c4; /* R152: const pending twin of 0x19 branch R95 */
         register CNodeB5 *first = pending->PopNode();
         register CNodeB5 *node = first;
         // Round 7: R6 found-alias REVERTED (obj 3011 vs

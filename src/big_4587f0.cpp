@@ -1861,7 +1861,7 @@ bool CRakPeer::RunUpdateCycle()
                    store+single reload and removes the
                    second reload, targeting -10. Value
                    unmodified between snapshot and tests. */
-                unsigned int lastPingValue = lastPing;
+                const unsigned int lastPingValue = lastPing; /* R152: const lastPingValue esi claimant, plain snapshot dropped (obj 4777 vs orig 4780, funclet 0x4b0ff7 uncredited; aggregate id fill x2 refuted r151, different lever). Orig pong 0x4592d0 movzx esi,word [edi+edx*8+0x74c] once, test esi,esi/jbe, lea esi,[esi+esi*2], cmp eax,esi -- one esi claimant serving <=0 and *3 tests; plain snapshot since B20R47 seat free to reseat/spill to a home slot. Confirm = single movzx esi feeding test+lea, size/match moves toward orig 4780, funclets intact; refute = unchanged/inert or home slot grows frame/regresses, then drop const */
                 if (lastPingValue <= 0 ||
                     ((ping < lastPingValue * 3) &&
                      ping < 1200)) {

@@ -2389,7 +2389,28 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_MOVS:
             operand = *cip++;
             CHKMEM();
-            CHKMEM_END(pri, operand);
+            /* R152: per-site MEMACCESS tail form, OP_MOVS pri-end
+               check (obj 5176 = orig 5176 byte mismatch; FILL alt
+               R151/STRB_I R150/LIDX_B R149/LOAD_I R146 distinct
+               sites). Orig pri-end check jumps 0x402923/0x40292c
+               to the d30 tail (0x402d30 ecx=reset_stk,
+               edx=reset_hea, stk stored first), but CHKMEM_END's
+               temp-bound text is the db7 tail. Stk-first plain
+               form below is the d30 text on the end-bound check,
+               end bound once as orig lea eax,[ecx+ebx] 0x402918.
+               Confirm MOVS pri-end jumps land on ecx/edx tail at
+               size 5176, fewer diff bytes; refute inert (merged
+               to db7 anyway) or 4th tail +27, revert. Semantics
+               identical. */
+            {
+                cell _end152 = pri + operand;
+                if (((_end152 > hea) && (_end152 < stk)) ||
+                    ((ucell)_end152 > (ucell)amx->stp)) {
+                    amx->stk = reset_stk;
+                    amx->hea = reset_hea;
+                    return AMX_ERR_MEMACCESS;
+                }
+            }
             CHKMEM_D();
             CHKMEM_END(alt, operand);
             /* B20R52: volatile home-slot re-read of data at MOVS (obj 5172 vs orig 5176, -4; R51 volatile home-slot store of data moved obj 5160->5172, +12, so continue the data home-slot axis). Orig MOVS loads data from its home slot once, 0x402967 mov eax,[esp+0x30], feeds both lea esi,[ebx+eax] / lea edi,[edx+eax], then reloads esi from the slot after rep movs at 0x402987. Source mentions plain data twice, so obj can feed both leas from the data register with no slot load -- one 4-byte mov short. A single volatile re-read for the first memcpy argument forces that home-slot load while the plain second mention reuses its value, mirroring orig's one-load shape. Semantics identical: data unwritten. Risk: obj already loads the home slot here after R51 (inert, 5172) or the volatile mention re-seats data (cascade). */

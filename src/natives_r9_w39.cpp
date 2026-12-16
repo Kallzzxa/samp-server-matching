@@ -680,7 +680,7 @@ int Func00476F10(void *amx, int *params) /* R142: plain re-apply r141 exact-176 
                        a read stays unconditional pre-je as
                        orig. */
                     /* B20R151: sub declared before the a-d frame locals, matching matched sibling 0x476e90 where sub follows player immediately (a-d decl-first in every plain/nested dose; a-d-after-sub only in the old gxawysi/goto forest R37; obj 177 vs orig 176, g edx vs orig mov ecx,[g] 0x476f10, sub is the ecx-chain tail [ecx+0x2d4b] 0x476f5e tested before the a-d stores 0x476f66-7b and delayed je 0x476f7f; declaration order is allocator claim order, so birthing the sub claimant before the four frame-slot claimants reseeds entry colouring toward g ecx / params edx; confirm = 176, mov ecx,[g] prefix, params edx, stores [esp+0x10..0x4] kept; refute = inert 177 g edx or slot order flips) */
-                    CSubW39 *sub =
+                    CSubW39 * const sub = /* R152: const sub claimant, ecx-chain tail write-once (obj 177 vs orig 176 g edx; const id/e/player/p inert, sub never const plain). Confirm 176 mov ecx,[g] params edx; refute inert 177. */
                         player->m_2d4b;
                     float d, c, b, a;
                      a = p.m_c; /* R140: sub load before a read, E7 dose unapplied at HEAD (obj 177 vs orig 176 g=edx; orig ecx chain g/pool/player/sub, sub [ecx+0x2d4b], 4 float stores between sub test and delayed je 0x476f7f). Confirm 176 mov ecx,[g]; refute inert 177/stores sink revert. */

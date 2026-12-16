@@ -1256,7 +1256,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            trees bracket the swap. Declarator order, types,
            values and instruction multiset unchanged, size
            should stay 2341. Risk: grouping canonicalizes. */
-        { /* R84W01: nested scope around kbits pair + call */
+        /* R152: R84 nested scope dropped, kbits pair + call in branch scope */
         const double kbitsPerSecondSent =
                 sentBits * inverseElapsedTime * 0.001; /* B20R105: kbits pair split into separate declarations, sent first (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 before mov [esp+0x78],ecx spill/fmul 0.001 0x44f49a, obj spill first; grouped order swap R104 inert). Grouped declarators were every prior form; separate statements give each FP tree its own sequenced declaration boundary, changing scheduler queue order at the swap. Confirm cluster flips/past +0x380 size 2341; refute inert canonicalised) */
         /* B20R151: drop const on kbitsPerSecondReceived only (const added B19R1, inert in the old forest where the *0.001 scaling still lived in the call argument; R146 moved scaling into this local, then R148 if-chain / R149 register-drop / R150 pragma-drop all landed, but this const was never dropped in the current exact-2341 forest; orig fmul 0.001 at 0x44f49a tails this local's tree, queue load 0x44f490 before spill 0x44f496/fmul, obj spill first; qualifier flags are proven scheduler tie-break input at this slot per B18R14, and plain is the upstream form; confirm = cluster +0x380 flips or first diff moves past it at size 2341; refute = identical cluster/size change, axis closed) */
@@ -1934,7 +1934,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                constant and instruction multiset; size
                should stay 2341. */
             kbitsPerSecondReceived);
-        } /* R84W01 close nested scope */
+        /* R152: nested scope close dropped */
     } else if (verbosityLevel == 4) { /* R148: see dispatch note */
         // Low: same counters as medium, without the rates.
         Helper0049F710(
