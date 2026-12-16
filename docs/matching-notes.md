@@ -4326,3 +4326,33 @@ samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
 **4001/5243**. Remaining 178 (173 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 124 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+145 dosed, 28 skipped (smallfuncs44 x10 + logprintf
+0x492160 x87 + Packet_ClientJoin 0x49cea0 / 0x471c40 /
+0x475830 axes exhausted + RunUpdateCycle seating inert
++ claimant-saturated units). First CI 49753444417
+failed compile: dead if(0&&...) paren in natives_r9_w08
+switch dose (C2143), fixed 549e2fa7; second CI
+49755869512 failed compile: truncated pragma comments
+in smallfuncs36 (C2059), fixed 84506659. CI 49756249384
+success: byte-match summary 3823/4152 (one below rounds
+104-123), funclets 177/183: split19a optimize("xs")
+dose leaked favor-small into matched 0x49b060 ctor
+(obj 111 vs orig 144, -1 unit -1 funclet). Overshoot
+doses reverted in this record commit: split19a xs
+pragma, ProcessNetworkPacket cookie SendTo operand
+obj 2991 -> 3095 vs orig 2989, GetOptimum const head
+obj 4552 -> 4663 attractor vs orig 4548,
+StatisticsToString const messageSendBuffer obj 2341 ->
+2351, big_45f7f0 prefix ++m_3b8 obj 2614 -> 2630 vs
+orig 2613. amx_Exec stock func local inert obj 5192 vs
+orig 5176. units.csv 0x4747d0/0x48aad0 const-pointer
+manglings byte-compared.
+matched.txt unchanged pending re-verify CI:
+samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
+**4001/5243**. Remaining 178 (173 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

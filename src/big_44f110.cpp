@@ -71,7 +71,7 @@ unsigned __int64 g_StatisticsToString_lastBytesSent;
 unsigned __int64 g_StatisticsToString_lastBytesReceived;
 
 struct RakNetStatistics {
-    const unsigned int messageSendBuffer[4];        // 0x00 SP/HP/MP/LP /* R124W06: const on messageSendBuffer array (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] 0x44f490 before spill 0x44f496/fmul 0x44f49a, obj spill first; const dosed on staging arrays 0x30/0x50 R86 and ~15 fields, all size-neutral, never this 0x00 array whose loads sit in the same arg forest; r123 duplicateAcksReceived const-cast overshot 2351, field-const axis instead). Confirm cluster flips/past +0x380 at 2341; refute identical. */
+    unsigned int messageSendBuffer[4];              // 0x00 SP/HP/MP/LP
     unsigned int messagesSent[4];                   // 0x10
     char _pad20[0x10];                              // 0x20 unused here
     /* R86: const on the two staging-array fields.
