@@ -1494,7 +1494,7 @@ struct CUnk00496C30 {
     int Wrap(char *volatile dst, int unused, char *src); /* R75W26: RAD = char*volatile (R=volatile pointer), not char& (AAD); R54/R74 char& broke the units-row symbol. Restored. */
 };
 
-int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
+int CUnk00496C30::Wrap(register char *volatile dst, int unused, char *src) /* B20R113: register hint on dst parameter (obj 93 exact, SIB swapped [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx] 0x496c6d/76/85; register s B19R8, j R16, c R109, i R112, const s R110/len R111, dst never hinted). Orig dst late per arm mov esi,[esp+0x10] 0x496c55, mov ecx,[esp+0xc] 0x496c80, SIB index with j=eax base in three stores. Hinting index claimant reseeds dst-vs-j claim order aiming j base at same size/homes; volatile reads unchanged, register unmangled. Confirm 93B SIB 0x30/0x30/0x08; refute inert or size/home move. */
 {
     // B18R2: out-of-line member definition (units row
     // ?Func00496C30@@YGXPADH0@Z ->

@@ -671,10 +671,11 @@ int Func00476F10(void *amx, register int *params) /* B20R96: register params for
                        past stores; refute: inert 177
                        g edx or store order flips.
                        Same values/semantics, bit-exact. */
-                    d = *(float *)&params[6];
-                    c = *(float *)&params[5];
-                    b = *(float *)&params[4];
-                    a = *(float *)&params[3];
+                    /* B20R113: pointer-arithmetic float loads (orig mov ecx,[g] 0x476f10, params edx 0x476f22, cells [edx+0xc..0x18] 0x476f5b-78, size 176; obj 177 g edx, subscript params[n] every dose incl reversal R106/R108, optimize-g R109, compares R110-R112). *(float*)(params+n) distinct address claimant for params base vs &params[n], reseeding entry colouring aiming g ecx/params edx. Confirm 176 mov ecx,[g] prefix stores [esp+0x10..0x4] kept; refute inert 177 g edx. Same cells/order/values. */
+                    d = *(float *)(params + 6);
+                    c = *(float *)(params + 5);
+                    b = *(float *)(params + 4);
+                    a = *(float *)(params + 3);
                     if (sub == 0) { /* B20R110: explicit sub==0 compare (!sub in every dose; guard polarity flips R101-R103 and split td guard R107 kept !sub form, a-d decl/assign order R106/R108, optimize-g R109; orig mov ecx,[ecx+0x2d4b]/test ecx,ecx 476f5e-64, a-d stores [esp+0x10..0x4] 476f66-7b, je fail delayed 476f7f, ecx chain g/pool/player/sub with params edx, obj 177 vs orig 176 g edx). Explicit equality node may reseat test/je scheduling across the a-d stores and entry colouring so g loads ecx. Confirm 176, mov ecx,[g] prefix, params edx, test ecx with je past stores; refute inert 177 g edx). */
                         return 0;
                     }

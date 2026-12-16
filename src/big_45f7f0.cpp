@@ -625,7 +625,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        +0x33e shift clears; refute: still 2614/0x15c
        (crypt already edi-homed, scope inert). */
     {
-    CCrypt0045F7F0 *crypt = &m_484;
+    register CCrypt0045F7F0 *crypt = &m_484; /* B20R113: register crypt claimant (obj 2614 vs orig 2613 +1 before +0x33e cleanup reloc; R90 identity/R100 scope/R103 &&-guard inert, hint never on crypt). Orig lea edi,[esi+0x484] 0x45f865, mov ecx,edi 0x45f86b+0x45f888, edi reused m_3d0/m_3cc after, callee-saved no frame slot. Hint pins edi claimant at birth vs bs/ackRanges claims. Confirm 2614->2613 +0x33e shift clears; refute inert 2614 or frame grows. Calls/args/order/EH unchanged. */
     /* B20R103: crypt guard combined into one && (obj 2614
        vs orig 2613, +1 before +0x33e cleanup reloc; R90
        crypt identity, R100 crypt scope, R98 entry-guard

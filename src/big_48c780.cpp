@@ -969,7 +969,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        plain curByte (only assigned/read as byte) lets enc
        be single encoder claimant in orig EBP home, frame
        back to 0x6c. */
-    unsigned char curByte;
+    __declspec(align(8)) unsigned char curByte; /* B20R113: align(8) curByte byte claimant (orig sub esp,0x6c 0x48c780 size 4548; obj 4552 frame 0x64, align(8) only repPair R110 inert, member-swap R112 inert, matchByte-beside-curByte R105 plain). 8-aligned byte cannot pack into 4-aligned gap beside repPair/phase temps, forcing padding toward frame 0x6c reseating matchByte/array slots. Confirm frame 0x6c and/or size toward 4548, no and esp,-8; refute inert 4552/0x64 or realign grows. Semantics identical. */
     /* B20R105: matchByte declared beside curByte,
        before GetData/rep loop (obj 4552 vs orig 4548
        +4, frame 0x64 vs 0x6c; matchByte born at its

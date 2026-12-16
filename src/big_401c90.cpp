@@ -1548,8 +1548,8 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                 *(cell *)&alt ^= sizeof(cell) - operand;
             break;
         case OP_LCTRL:
-            operand = *cip++;
-            switch (operand) {
+            /* B20R113: assignment-in-switch discriminant at LCTRL, mirroring SCTRL B20R104 (operand-fusion R102-R112 left +0x4 amx/data seat swap; LCTRL always separate operand store + switch). Orig 0x402188 mov eax,[ebp]/add ebp,4/cmp eax,6/ja dispatch: operand never homed, pure EAX expression value. Fused discriminant mirrors that claimant, may rotate amx/data to orig EDI/ESI. Confirm: LCTRL load/cmp/ja matches, push edi/amx=EDI/data=ESI, size toward 5176; refute: canonicalised inert or cascade. Same load/cases/semantics. */
+            switch (operand = *cip++) {
             case 0:
                 pri = (*(AMX_HEADER *volatile *)&hdr)->cod; /* B19R3 */
                 break;

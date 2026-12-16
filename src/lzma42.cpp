@@ -100,7 +100,7 @@ static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size);
    pair back to orig edi/ebp and dropping the extra
    callee-saved claim behind the +2.  Top-level register
    is unmangled, row unchanged. */
-int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
+int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const-pointer p (obj 376 vs orig 374 extra push/pop push-ebp-first; orig push esi/mov esi,[esp+0x14] 0x48ab21-22, esi=p whole body never reseated, edi=dict ebp=a4 ebx=alloc/history other seats; register p R24 tried, const a3/a5/alloc2 R106-R110 kept, const-pointer p never -- plain mutable p equal claimant may rotate dict/a4 claim order. Top-level const unmangled. Confirm: 374 push edi first, esi=p; refute: inert 376/push ebp) */
                  const unsigned int a3, unsigned int a4, /* B20R108: const a3 (obj 376 vs orig 374 push-ebp-first; orig ecx=[a3 slot] 0x48ab13 write-once feeding lea edx m_40 + pool add, dead after, while edi=dict ebp=a4 esi=p ebx=alloc own seats; const dict/a4 R2, register a3 dropped R31, const a3 never tried -- plain mutable a3 may claim fifth seat. Confirm 374 push edi first; refute inert 376) */
                  /* B20R38: volatile alloc pointer (obj 376
                     vs orig 374, prefix push ebp vs orig
@@ -861,7 +861,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
            at the branch join toward orig slot homes for
            ptr0/ptr1.  Same addresses/values. */
         /* Pair424 defined at pair birth above (B20R102) */
-        Pair424 *pp = (Pair424 *)pair;
+        Pair424 *const pp = (Pair424 *)pair; /* B20R113: const-pointer pp (orig pp=eax=pair, mov eax,[esi] pp->hi 0x48afe0 / mov eax,[eax] pp->lo 0x48b004, never reseated, caller-saved while ptr0/ptr1/len0/len1 own frame slots and esi/edi/ebx/ebp rotate pb/cur/distances/cutValue; const pair/pb R96/R103 kept, pp last plain pointer claimant, const never on it. Confirm: eax pp hi/lo loads, size toward orig 373 frame 0x10; refute: inert or frame grows) */
             /* B20R88: new matchPos in a plain local, volatile
                slot store once at the tail (orig eax=pp->hi
                0x48afe0 / eax=pp->lo 0x48b004 carried in eax,
@@ -1326,7 +1326,7 @@ __declspec(noinline) void Func0048B030(
            refute: inert or curReg claims a callee-
            saved seat and rotates len0/len1). */
         const unsigned char *const curReg = cur; /* B20R99: const-pointer curReg write-once edx 0x48b092-0x48b0a5 feeding pb+cmp. Confirm edx curReg frame 0xc; refute slot/callee-saved */
-        const unsigned char *const pb = curReg - delta; /* B20R96: const-pointer pb born at assignment (obj 304 vs orig 301; const curReg is edx dead after first-byte cmp 0x48b0a5, pb is ecx born mov ecx,edx/sub ecx,eax 0x48b096-98 live through first byte 0x48b0a2, len loop and decide mov cl,[eax+ecx] 0x48b0f4 against esi/ebx len0/len1, ebp matchPos, edi pair). Split decl at loop top makes pb an equal mutable claimant from iteration start; write-once birth at use point may seat ecx and drop rotation. Frame 0xc, no EH. Confirm: ecx pb, size toward 301; refute: inert/pb slots. */
+        register const unsigned char *const pb = curReg - delta; /* B20R113: register pb (obj 304 vs orig 301 frame 0xc; orig pb=ecx mov ecx,edx/sub ecx,eax 0x48b096-98 through decide mov cl,[eax+ecx] 0x48b0f4, caller-saved vs esi/ebx len0/len1, ebp matchPos, edi pair; const pb R96 kept, register cyclicReg/sonReg/cyclicPos R98-R111 kept, register never on pb. Confirm: ecx pb chain, size toward 301 frame 0xc; refute: inert 304 or pb claims callee-saved seat/frame grows) */ /* B20R96: const-pointer pb born at assignment (obj 304 vs orig 301; const curReg is edx dead after first-byte cmp 0x48b0a5, pb is ecx born mov ecx,edx/sub ecx,eax 0x48b096-98 live through first byte 0x48b0a2, len loop and decide mov cl,[eax+ecx] 0x48b0f4 against esi/ebx len0/len1, ebp matchPos, edi pair). Split decl at loop top makes pb an equal mutable claimant from iteration start; write-once birth at use point may seat ecx and drop rotation. Frame 0xc, no EH. Confirm: ecx pb, size toward 301; refute: inert/pb slots. */
         len = (ELen0048B030)(len0 < len1 ? len0 : len1); /* B20R103 enum assign */
         if (pb[len] == curReg[len]) { /* B20R110: first-byte compare operands swapped to pb-first (orig mov bl,[eax+ecx] pb byte 0x48b0a2 / cmp bl,[eax+edx] cur byte 0x48b0a5, jnz decide; cur-first source before, len-loop swap R101 was the inner loop only, first-byte site never varied -- load order may reseat ecx=pb/edx=curReg claimants. Confirm pb byte load + cmp cur, size toward orig 301 frame 0xc; refute inert or load order flips) */
             /* B20R36: walking-pointer len loop (obj
@@ -1688,7 +1688,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
             volatile int &negDelta =
                 *(volatile int *)&hashValue;
             negDelta = -(int)delta2;
-            unsigned char *pp = cur + 2;
+            register unsigned char *pp = cur + 2; /* B20R113: register pp (orig lea edi,[eax+2] 0x48b2b2, inc edi 0x48b2cb, sub edi,eax len 0x48b2d4; guarded loop R87/const end R91/negDelta alias R46 kept, pp claimant never hinted vs register len/count. Confirm edi pp chain, size toward orig 396 frame 0x8; refute inert or frame grows) */
             /* B20R57: end born via volatile lenLimit
                slot reload (obj392 vs orig396; asm mov
                ecx,[esp+0x1c] lenLimit reload at
@@ -2040,7 +2040,9 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
         return 0;
     }
     cur = p->m_0;
-    hashValue = (EHash0048B3A0)(cur[1] ^ p->m_60[cur[0]]); /* B20R108 enum assign */ /* B20R101: hash xor operands swapped cur[1]-first (orig movzx eax,cur[1] 0x48b3c7, crc in edi 0x48b3ce, xor eax,edi 0x48b3e3 destination cur[1] seat; crc-first source before. Confirm eax=cur[1] xor edi=crc, size toward orig 446 frame 0x10; refute inert) */
+    const unsigned int c0 = cur[0]; /* B20R113: const c0/c1 byte temps (orig movzx edx,[ecx] 0x48b3c4, movzx eax,[ecx+1] 0x48b3c7 before crc mov edi,[esi+edx*4+0x60] 0x48b3ce, xor eax,edi 0x48b3e3; xor order R101/enum hash R108 kept, named byte temps only on twin 0x48b210 R109, never here. Confirm edx=c0/eax=c1 movzx pair before crc load, size 444 toward orig 446 frame 0x10; refute inert or cur slot traffic rotates) */
+    const unsigned int c1 = cur[1];
+    hashValue = (EHash0048B3A0)(c1 ^ p->m_60[c0]); /* B20R108 enum assign */ /* B20R101: hash xor operands swapped cur[1]-first (orig movzx eax,cur[1] 0x48b3c7, crc in edi 0x48b3ce, xor eax,edi 0x48b3e3 destination cur[1] seat; crc-first source before. Confirm eax=cur[1] xor edi=crc, size toward orig 446 frame 0x10; refute inert) */
     /* B20R49: hash2Value born through volatile slot store (asm ebp=hash2, mov [esp+0x1c],ebp before delta2, reload at hash store; plain birth + volatile read R43/R47 inert at 444, R48 late self-assign 458 -- birth placement untried). */
     /* B20R51: plain hash2Value birth (R49 volatile birth overshot obj444->448 vs orig446, R50 plain read inert at 448) + mask local born here (asm mov edx,[esi+0x2c] mask loaded before shl ecx,5 crc3 / xor ecx,eax / and ecx,edx -- direct &= p->m_2c folds to and-mem, -2; R42 mask temps at finalisation point inert, early mask home untried). */
     /* R84: hash2 born as unmasked copy, masked at the spill store (orig mov ebp,eax at 0x48b3e8 before cur[2] xor, and ebp,0x3ff only at 0x48b3f2 after mask load/shl crc3; immediate &0x3ff birth lets VC mask early and drop the ebp home across the xor -- hash3 split R45 was tried, hash2 split untried). */
@@ -2602,7 +2604,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
         /* R77W11: lenLimit slot reload on the count==0 path (orig mov edx,[esp+0x14] at 0x48b69d, twin reload inside count!=0 at 0x48b660, edx pushed last at adc0 call; single pre-test lenLimitReg birth can hoist/keep edx across the test and miss the second reload site. The else reload also makes the pre-test value dead on this path, letting it sink into the count block as orig). */
         lenLimitReg = *(volatile unsigned int *)&lenLimit;
     }
-    if (len < 3)
+    if (!(len >= 3)) /* B20R113: negated-unsigned clamp test (orig cmp eax,3 0x48b6a1, jnc 0x48b6ab over mov eax,3 0x48b6a6; enum len R110 kept, clamp test form never varied vs len<3 inverted layout. Confirm cmp eax,3+jnc fall-through clamp, size toward orig 425 frame 0x10; refute inert canonicalised) */
         len = (ELen0048B560)3; /* B20R110 enum clamp */
     /* R33: result-block form mirroring twin 0x48b3a0
        (obj 428 vs orig 425, frame sub 0x14 vs orig

@@ -1750,8 +1750,18 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        grows the obj by a test/jz pair, or +0x24
        still seats data in ebx, the hypothesis is
        refuted). */
-    if (idx == 0xff)
+    switch (idx) { /* B20R113: idx invalid test as switch (obj data=ebx +0x24 vs orig
+   0x451ff6 mov edi,[data], 0x45206c mov bl,al idx, 0x452081 cmp
+   bl,0xff / jz fail, 0x452091 mov edi,eax fn; plain if(idx==0xff)
+   in every dose, switch CFG only tried on the '(' test R108 and
+   goto polarity on '(' / Read / rpc.m_4 / cleanup R103-R110, the
+   idx dispatch form never tried -- single-case switch on the
+   volatile idx byte may reseat the data/fn range live across the
+   dispatch to edi). Confirm: +0x24 mov edi,[data], cmp bl,0xff/jz
+   fail kept; refute: data stays ebx or obj grows. */
+    case 0xff:
         return 0;
+    }
     if (!(data = (char *)self->m_80c.Method00460AB0(*(int *)&data))) /* B20R104: assignment-in-condition fn lookup (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data], 0x452091 mov edi,eax / 0x452093 test edi,edi / jz fail; separate assign-then-test in every dose R31-R103, all claimant/goto shuffles inert -- tying the null test to the assignment node births the data/fn range tested in edi). Confirm: +0x24 mov edi,[data]; refute: data stays ebx or slot store appears. */
         return 0;
     if (rpc.m_4) /* B20R106: rpc.m_4 test as inverted goto extraction (obj data=ebx +0x24 vs orig 0x451ff6 mov edi,[data]; orig 0x452097 mov eax,[rpc.m_4] / test eax,eax / jnz 0x4520b1 diff path, zero arm fallthrough lea rpc/push/mov rpc.m_0,0/call [edi+4]/jmp success cleanup; if(!rpc.m_4){...return 1} positive-zero block in every dose, R103/R105 gotos were the '(' and Read branches, rpc.m_4 polarity/layout never tried -- explicit jnz-to-diff mirrors orig CFG and may reseat the data/fn range live across it to edi). Confirm: +0x24 mov edi,[data], test/jnz to diff; refute: data stays ebx or obj grows. */
@@ -2117,7 +2127,15 @@ sendLoop38:
                and pushed as Send bits, bs.m_c loaded
                late between pushes). */
             const int bsbits = bs.m_0; /* B20R100: const Huffman bsbits (obj 771 vs orig 772; const bc R98, const bytes R97, const idx2 R99 inert, bsbits plain since B20R36 never const/register; orig 0x453beb mov eax,[bs.m_0] held across m_428 update, push eax 0x453c28). Write-once const may reseat claimant priority in Huffman tail for missing byte. Confirm 772 eax bsbits held to push; refute 771/grows. */
-            m_3c4.m_428 += (bsbits + 7) >> 3;
+            m_3c4.m_428 = m_3c4.m_428 + ((bsbits + 7) >> 3); /* B20R113: m_428 update as explicit self-assign (obj 771 vs orig
+   772; orig 0x453bf1 mov edx,[esi+0x7ec] / lea ecx,[eax+7] /
+   sar ecx,3 / add edx,ecx / 0x453c02 mov [esi+0x7ec],edx --
+   load/add/store, unlike m_420's add [esi+0x7e4],ebx 0x453bad;
+   += in every dose lets VC fold m_428 to the same add-mem form,
+   merging the missing byte; explicit self-assign only tried on
+   the histogram element R109, never here). Confirm: obj 772 with
+   edx load/add/store around the shift; refute: stays 771 folded
+   or grows past 772. */
             /* B20R75: bsdata register claimant (obj 771 vs
                orig 772; orig mov edx,[bs.m_c] between the
                rel/prio pushes then push edx after bsbits,
@@ -2628,8 +2646,16 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         bs.Write(*(char *volatile *)&data2, bitsCopy, 0);
         goto bitsDone38;
     zeroBits38:
-        bits = 0;
-        bs.WriteC((char *)&bits, 32, 1);
+        bs.WriteC((bits = 0, (char *)&bits), 32, 1); /* B20R113: zero-bits store as assignment-in-address (obj ~705 vs
+   orig 731; orig 0x45539d push 1 / push 0x20 / lea ecx,[bits] /
+   push ecx / lea ecx,bs / 0x4553ab mov dword [bits],0 / call
+   WriteC -- store sunk after lea/push, store-then-WriteC in every
+   dose schedules it as a plain slot store ahead of the pushes;
+   assignment-in-address only tried on bitsCopy scratch R104 and
+   byte scratch R112, this zero store never claimed; tying it to
+   the address node may sink it as orig). Confirm: obj grows
+   toward 731, lea/push before the zero store; refute: inert ~705
+   or store hoists/grows. */
     bitsDone38:
         ;
         if (!f.usePlugin) /* B20R110: usePlugin guard inverted goto extraction (obj ~705 vs orig 731; orig 0x4553b7 mov al,[usePlugin]/test al,al/jz 0x4553f6 V12 arm, plugin fallthrough then jmp 0x455439 tail; positive if(usePlugin){}else{} in every dose -- explicit jz-to-V12 mirrors orig block layout/join and may restore merged byte; confirm size toward 731 test/jz V12 plugin fallthrough, refute unchanged/grows) */
@@ -2777,14 +2803,25 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        [scratch],ecx global, lea scratch pushed each
        time; plain named locals let VC substitute the
        source address/value and skip slot stores, -10). */
-    f.x = id->m_0;
-    bs.Write((char *)&f.x, 32, 1);
-    f.x = id->m_4;
-    bs.Write((char *)&f.x, 16, 1);
+    bs.Write((f.x = id->m_0, (char *)&f.x), 32, 1); /* B20R113: int scratch stores as assignment-in-address at the
+   addr/port/global Writes (obj 569 vs orig 570 inc eax vs inc al
+   0x4559fa, mov bl,al 0x4559fe; orig lea edx,[scratch] 0x455925 /
+   mov [scratch],ecx 0x455929 / push edx, port store sunk
+   0x455950 after lea/push/lea bs, global mov ecx,[g_004FC470] /
+   lea edx / mov [scratch],ecx 0x45599c / push edx -- all three
+   stores sunk after lea, store-then-Write in every dose
+   schedules them as plain slot stores ahead of the pushes;
+   assignment-in-address only tried on byte writes R106/R112,
+   int f.x Writes never claimed; sysIdx excluded, its call
+   precedes the pushes orig 0x455970. Tying each store to the
+   address node may sink all three as orig and reseat claimant
+   priority back to len inc al/mov bl,al). Confirm: obj 570
+   inc al/mov bl,al with all three stores sunk after lea/push;
+   refute: stays 569 inc eax or grows. */
+    bs.Write((f.x = id->m_4, (char *)&f.x), 16, 1);
     f.x = Method004538A0(*id, 1);
     bs.Write((char *)&f.x, 16, 1);
-    f.x = g_004FC470;
-    bs.Write((char *)&f.x, 32, 1);
+    bs.Write((f.x = g_004FC470, (char *)&f.x), 32, 1);
     /* B20R35: int idx (obj -10; orig full signed
        mod sequence and ebx,0x800000ff/jns/dec/or/
        inc, then mov [remote+0xcb4],bl and movzx
@@ -3317,7 +3354,7 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
     // instead of CSE-ing the ctor-arg value across
     // the calls -- volatile read should force the
     // reload and restore the 9 bytes).
-    register char * const storedData = m_c.m_c; /* B20R111: register storedData (const-only since R106; orig mov edx,[esi+0xc]/mov eax,[esi+0x18]/add edx,7/sar edx,3/push edx/push eax 456296-a3, obj vs 367). Confirm toward 367 interleave; refute inert/spill. */ /* B20R106: named const storedData claimant split from Write2 arg (orig 0x456296 mov edx,[esi+0xc] / 0x456299 mov eax,[esi+0x18] / add edx,7 / sar edx,3 / push edx / push eax -- data load interleaved inside the length recompute; inline m_c.m_c arg in every dose, only volatile length reload B20R11F tried, obj vs orig 367). Write-once claimant born before the call may seat the eax data load between the edx load and add/sar as orig. Confirm: obj toward 367, mov eax,[esi+0x18] between edx load and add; refute: inert or storedData spills/slot traffic. */
+    register char * const storedData(m_c.m_c); /* B20R113: storedData direct-initialized, copy-init since R106 (orig mov edx,[esi+0xc] 456296 / mov eax,[esi+0x18] 456299 / add edx,7 / sar edx,3 / push edx / push eax -- data load interleaved inside the Write2 length recompute, obj vs orig 367; named R106, register R111, bsRef alias R109, register broadcast R110 and direct-init bsdata/bsbits R112 inert). Construction-form birth node for the eax claimant may reseat its load between the edx load and add/sar as orig. Confirm: obj toward 367, mov eax,[esi+0x18] between edx load and add; refute: inert or storedData spills). */ /* B20R111: register storedData (const-only since R106; orig mov edx,[esi+0xc]/mov eax,[esi+0x18]/add edx,7/sar edx,3/push edx/push eax 456296-a3, obj vs 367). Confirm toward 367 interleave; refute inert/spill. */ /* B20R106: named const storedData claimant split from Write2 arg (orig 0x456296 mov edx,[esi+0xc] / 0x456299 mov eax,[esi+0x18] / add edx,7 / sar edx,3 / push edx / push eax -- data load interleaved inside the length recompute; inline m_c.m_c arg in every dose, only volatile length reload B20R11F tried, obj vs orig 367). Write-once claimant born before the call may seat the eax data load between the edx load and add/sar as orig. Confirm: obj toward 367, mov eax,[esi+0x18] between edx load and add; refute: inert or storedData spills/slot traffic. */
     { CBit38 &bsRef = bs; /* R109: reference alias bs Write2 orig lea ecx,[esp+0x18] recomputed 4562a4 */
       bsRef.Write2(storedData, (*(volatile int *)&m_c.m_0 + 7) >> 3); }
     // B19R4: ternary broadcast arg (orig duplicates the
@@ -4372,12 +4409,13 @@ drain:
         goto skip28_38;
     Method00455DC0(pkt->m_10 + 1, pkt->m_2);
 skip28_38:
-    if (pkt->m_10[0] == 0x15) {
+    if (pkt->m_10[0] != 0x15)
+        goto pluginLoop38; /* B20R113: 0x15 test inverted to goto extraction (orig cmp byte [eax],0x15 457d94 / jnz 457dc6 plugin loop, 0x15 arm falls through into Method00450870 then shared V15 457db9 / jmp drain 457dc1; positive if-block in every dose, obj 350 merged vs orig 362 two Head sites -- explicit jnz-to-plugin-loop mirrors orig CFG instead of relying on block layout, may reseat plugin-loop/drain rotation). Confirm: obj toward 362, two Head sites, jnz to plugin loop with 0x15 fallthrough; refute: inert 350 merged or layout grows. */
         Method00450870(pkt->m_10, pkt->m_8, pkt->m_2);
     v15_38: /* B20R106: shared V15 tail via goto extraction (orig single V15 sequence at 0x457db9: 0x15 arm falls through into it after Method00450870 0x457db4, plugin-result test 0x457de2 test eax,eax / 0x457de4 jz 0x457db9 jumps back to the same block, then jmp drain 0x457dc1; duplicated V15+goto-drain pair in both arms in every dose, obj 350 vs orig 362 merged Head). Explicit backward goto mirrors orig CFG exactly instead of relying on cross-jump suffix merging, which may reseat the plugin-loop/drain layout. Confirm: obj toward 362, one V15 site with jz back from plugin test; refute: inert 350 or layout grows. */
         V15(packet);
         goto drain;
-    }
+pluginLoop38:
     /* B20R32: second plugin loop also a for loop (orig
        xor ebx / test eax,jbe head, inc ebx/cmp/jc tail). */
     i = 0;
@@ -4652,7 +4690,7 @@ accept38:;
        bound/step/store unchanged, no frame/EH/local
        change. Confirm: obj 1024 with 7-byte pad, i in
        esi; refute: inert 1023). */
-    for (register int i = 0; i != 0x14; i += 4) /* R109: bound != orig cmp esi,0x14/jl 45859c (1023 vs orig 1024 pad) */
+    for (register int i = 0; i != 0x14; i = i + 4) /* B20R113: random-fill update as explicit i = i + 4, compound-assign in every dose (orig xor esi,esi 45858e / call rand / mov [esp+esi+0x18],eax 458595 / add esi,4 / cmp esi,0x14 / jl 458599-45859f, loop exit feeding the interleaved r/keyObj zeroing 4585a1-4586a4; register i R96, bound R109, guard goto R107, register node R108, prefix packet R110, subscript payload R111 and direct-init list38 R112 inert, obj 1023 vs orig 1024 lea-esp pad short at 4586f9). Explicit-assignment update node may reseat loop-exit/zeroing scheduling and the alignment-pad choice. Confirm: obj 1024 with 7-byte pad, i in esi add/cmp/jl; refute: inert 1023). */ /* R109: bound != orig cmp esi,0x14/jl 45859c (1023 vs orig 1024 pad) */
         *(unsigned int *)((char *)random + i) = Helper0045AF90();
     /* B20R95: r zeroed by eight explicit scalar stores
        instead of the memset intrinsic (orig 4585a1 xor
