@@ -4876,3 +4876,38 @@ samp-server **3568/3740 (95.40%, bytes 85.57%)**, total
 **4007/5243**. Remaining 172 (167 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 141 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+140 dosed, skipped smallfuncs44 x10 + logprintf x87 +
+big_45f7f0 attractor + funclet-hazard parents + 4 units
+lost to worker 429. Notable: Packet_ClientJoin separate
+locals + strong bsOut claimant obj 1649->1669 vs orig
+1646 (last honest dose refuted, CBsPair46 restored;
++3B dword-vs-byte EH store stands, 4 funclets
+uncredited), amx_Exec OP_CMPS memcmp arg-order fix inert
+5180 vs 5176, GetOptimum sameByte137 bind removal inert
+4663 vs 4548, send45 const-ref Dispatch inert,
+ProcessNetworkPacket early-dispatch id claimant obj
+3007->3015 vs 2989 (reverted), LoadPlugin direct
+GetProcAddress kept, 0x45d290 commented-out subtract
+restored 457->460 vs 417 (kept, semantic). Compile
+fixes: natives_r9_w20 cast, smallfuncs39 macro alias
+(C2362), smallfuncs41 cast. CI 49846204521 success:
+3829/4152, zero gains, unit 0x49d770 lost to
+smallfuncs35 TU coupling (optimize-x pragmas),
+funclets 178/183. Record commit reverts
+big_456650/smallfuncs46/smallfuncs35/smallfuncs32/
+smallfuncs40/natives_r9_w39/natives_r9_w51 (loss +
+size regressions 0x46d680, 0x474e80, natives exact-size
+0x473c80/0x4756b0/0x475830/0x476f10/0x47b180, 0x49b860
+collapse; 0x49dbb0 improvement sacrificed with
+smallfuncs35). Improvements kept: 0x453ac0 812->803 vs
+772, 0x45be90 295->279 vs 288, 0x45bfb0 380->372 vs
+358, 0x4732a0 238->235 vs 237, 0x47ad00 219->286 vs
+289, 0x48dde0/0x48f420 exact size. samp-server
+**3568/3740 (95.40%, bytes 85.57%)**, total
+**4007/5243**. Remaining 172 (167 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.
