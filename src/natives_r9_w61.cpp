@@ -1000,7 +1000,7 @@ int Func00480FF0(void *, register const int * const par) /* B20R120: unnamed amx
            stores in x/y/z order, materialising the
            slot store/reload pattern and push/pop
            pairs orig keeps. */
-        int vec[3] = {par[2], par[3], par[4]}; /* R149: volatile vec dropped, last scaffolding claimant (obj 484 vs orig 486 missing save pair; orig vec plain frame slots 0x481060-73 four callee-saved saves, plain-form restoration r140-r148 left volatile r82; plain vec never paired r147/r148 playerPool/highest seating). Confirm 486 saves +0x23/+0x42/+0x7b/+0xb8; refute stays 484/shrinks revert. */ /* B20R82: volatile vec (see reasoning above) */
+        volatile int vec[3] = {par[2], par[3], par[4]}; /* B20R82: volatile vec (see reasoning above) */
         actor->Method0048F280(vec[0], vec[1], vec[2]);
         /* B20R33: playerPool/pp via __forceinline
            GetPlayerPoolW61 getter (asm: ebx=params,

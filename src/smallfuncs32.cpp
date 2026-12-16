@@ -2496,12 +2496,8 @@ int Func00473C80(void *amx, int *params) /* R140: wholesale plain macro-form res
     Helper00403100(amx, params[1], &cell);
     Helper004031D0(cell, &len);
     int size; /* R148: named size claimant assigned in alloca arg, second len+1 dropped (inline len+1 x2 in every plain dose, obj exact195 byte mismatch; named size only pre-R140 soup). Orig LEA EBX,[EAX+1] 0x473cf4 after len test, EBX feeds chkstk rounding and PUSH EBX copy size 0x473d0d, PUSH EBX grouped at entry. Confirm stays 195, EBX=len+1, delta shrink/MATCH; refute inert 195 or size leaves 195. */
-    if (len > 0) { /* R149: nested alloca macro, combined && dropped (combined since R140 R147/R148 claimants exact195 mismatch; nested siblings 0x473ff0/0x475b50; orig TEST len/JLE and TEST alloca/JZ share XOR ESI sink LEA EBX,[EAX+1] between). Confirm stays195 JLE+JZ shared XOR delta/MATCH; refute inert/size leaves. */
-        if ((str = (char *)_alloca(size = len + 1)) != 0) {
-            Helper00403350(str, cell, 0, size);
-        } else {
-            str = 0;
-        }
+    if (len > 0 && (str = (char *)_alloca(size = len + 1)) != 0) {
+        Helper00403350(str, cell, 0, size);
     } else {
         str = 0;
     }

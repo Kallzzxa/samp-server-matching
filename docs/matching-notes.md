@@ -5153,3 +5153,36 @@ samp-server **3569/3740 (95.43%, bytes 85.65%)**, total
 **4008/5243**. Remaining 171 (166 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 149 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 166-unit pool:
+130 dosed, 21 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. Zero unit gains zero unit losses, funclets
+178/183, CI 49898102083 success: 3831/4152 (compile
+fixes ea9a8318/21ec80b5 for chained char*/int zero
+stores in 0x468540, CI 49897418300 C2440). 22 units
+changed obj detail; rest inert. Improvements kept:
+RunUpdateCycle aggregate id fill 4773->4775 vs 4780
+(funclet 0x4b0ff7 still uncredited), 0x479f10 exact
+size 95, 0x474b40 228->226 vs 221, 0x474e80 496->509
+vs 507, 0x483aa0 first-diff +0x8b->+0x94 exact size,
+0x489360 460->466 vs 465. Record commit reverts size
+regressions: 0x456240 exact->323 vs 367, 0x45eee0
+exact->669 vs 677, 0x4732a0 exact->215 vs 237,
+0x473c80 exact->193 vs 195, 0x4714c0 151->130 vs 144,
+0x4715d0 118->96 vs 121, 0x480ff0 450->401 vs 486,
+0x47edf0 270->264 vs 292, 0x4701c0 398->399 vs 396,
+0x487040 595->589 vs 593, 0x489e00 383->385 vs 382,
+0x489fc0 615->613 vs 618, 0x48b210 409->411 vs 396,
+GetOptimum volatile slot drop 4552->4540 vs 4548,
+0x48dde0 490->503 vs 407, 0x495490 562->561 vs 566.
+amx_Exec OP_LIDX_B stk-first tail / StatisticsToString
+register-drop FP locals / ProcessNetworkPacket honest
+skip all inert (5176 exact / 2341 exact / 3005 vs
+2989). samp-server **3569/3740 (95.43%, bytes
+85.65%)**, total **4008/5243**. Remaining 171 (166
+units + 5 funclets). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.

@@ -1645,8 +1645,8 @@ unsigned int Func0048B210(register CMf424 *p, unsigned int *distances) /* R146: 
     // indexing took ebx for the hash, edx for pos and
     // reloaded the hash pointer, -15 bytes).
     {
-        (unsigned int &)delta2 = pos; (unsigned int &)delta2 -= hash[hash2Value]; /* R149: upstream Bt3 order delta2 before curMatch (LzFind.c; 409 vs orig396 ~392 pre-R144/R145 mask drop R147 inert409; orig ebp matchPos scheduled ahead edx delta2 by compiler; R134 chain kept). Confirm toward392-396 ebp ahead sub frame0x8; refute stays409. */ /* R145: orig load order restored with R134 chained stores kept (orig mov ebp,[ecx+ebp*4+0x1000] matchPos 0x48b264 before mov edx,ebx/sub edx,[ecx+edi*4] delta2 0x48b26b-6d; R135 upstream delta-first judged only with the chain, orig order only with separate stores; obj ~392 vs orig 396 frame 0x8). Confirm ebp matchPos load ahead of edx delta2 sub, size toward 396; refute inert ~392. */
-        matchPos = (EMatchPos0048B210)hash[0x400 + hashValue];
+        matchPos = (EMatchPos0048B210)hash[0x400 + hashValue]; /* R145: orig load order restored with R134 chained stores kept (orig mov ebp,[ecx+ebp*4+0x1000] matchPos 0x48b264 before mov edx,ebx/sub edx,[ecx+edi*4] delta2 0x48b26b-6d; R135 upstream delta-first judged only with the chain, orig order only with separate stores; obj ~392 vs orig 396 frame 0x8). Confirm ebp matchPos load ahead of edx delta2 sub, size toward 396; refute inert ~392. */
+        (unsigned int &)delta2 = pos; (unsigned int &)delta2 -= hash[hash2Value];
         // Batch 18 R11: no delta2 volatile spill store
         // (orig delta2 in edx for the compare and the
         // dec/store pair; R10 spill overshot, +9).

@@ -2352,7 +2352,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                        forces the slot home + per-iteration reload,
                        expected +3..+5 bracketing 4548. Semantics
                        identical; assignment stays plain. */
-                    GetDistPriceSlot(p, len, dist, slot); /* R149: plain slot read, B20R59 volatile read dropped (obj 4552 vs orig 4548 +4; price2 drop r148 inert). Cast added at 4545 (-3) for +3..+5, gain now overshoot side; orig slot [esp+0x24] 0x48d60f reload 0x48d675, plain local still slot-homes (conditional tail reassign + call in len2 branch). Confirm size toward 4548; refute inert 4552. */
+                    GetDistPriceSlot(p, len, dist,
+                                     *(volatile unsigned int *)&slot);
                 if (price2 < p->optimum[cur + len].Price) {
                     p->optimum[cur + len].Price = price2;
                     p->optimum[cur + len].PosPrev = cur;
