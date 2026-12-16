@@ -4262,3 +4262,33 @@ samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
 **4001/5243**. Remaining 178 (173 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 122 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+156 dosed, 17 skipped (smallfuncs44 x10 axes exhausted,
+logprintf 0x492160 x87, Packet_ClientJoin 0x49cea0 no new
+EH lever, split10 0x471c40 + 0x475830 axes exhausted,
+big_45f7f0/StatisticsToString worker 429). First CI
+49746006204 failed compile: volatile bit/np C2664 x2 in
+smallfuncs39, fixed 5ab898cf with call-site casts. CI
+49746308244 success: byte-match summary 3824/4152 (same
+as rounds 104-121), funclets 178/183, uncredited still
+0x4b0ff7 + Packet_ClientJoin 4, zero gains, zero losses.
+Overshoot doses reverted in this record commit:
+ProcessNetworkPacket prologue store swap obj 2991 -> 3007
+vs orig 2989, GetOptimum bound-first clamp obj 4552 ->
+4663 vs orig 4548 (same 4663 attractor as align8/state-pair/
+volatile shadow), 0x49e480 cdTail sock preload obj 2010 vs
+orig 1986, send45 0x45e610 i=0 addend obj 1580 vs orig
+1595. amx_Exec split offs claimant inert obj 5192 vs orig
+5176; RunUpdateCycle implicit sha dtor inert obj 4767 vs
+orig 4780, funclet 0x4b0ff7 uncredited. 5 units.csv
+symbols updated to actual VC7.1 mangling (0x4a974d typed
+pCatch, 0x47ad00/0x40e190/0x470070/0x4701c0 const-formal
+doses had gone MISSING SYM), all byte-compared.
+matched.txt unchanged pending re-verify CI:
+samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
+**4001/5243**. Remaining 178 (173 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

@@ -1861,22 +1861,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         }
 
         numAvailableBytes = EU(p, 0x28);
-        /* B20R122: main-loop numAvailableBytes clamp in
-           bound-first check order (obj 4552 vs orig 4548,
-           +4, frame sub 0x64 vs orig 0x6c; align(8),
-           struct groupings, volatile shadow, add commutes
-           and guard shapes all inert/refuted, clamp
-           check-order never dosed). Orig 0x48d096-0x48d0a7:
-           eax=0xfff-cur, cmp eax,ecx (bound vs
-           numAvailableBytes), unconditional slot store
-           mov [esp+0x2c],ecx, jnc skip, else ecx=eax and
-           store again -- bound-first compare with
-           store-first scheduling. Source value-first test
-           forces the opposite cmp direction. Swapping
-           mirrors orig cmp/jnc; one volatile read kept,
-           semantics identical. Confirm size drops toward
-           4548; refute inert 4552 (cmp canonicalised). */
-        if (kNumOpts - 1 - cur < numAvailableBytes)
+        if (numAvailableBytes > kNumOpts - 1 - cur)
             numAvailableBytes = kNumOpts - 1 - cur;
         if (numAvailableBytes < 2)
             continue;
