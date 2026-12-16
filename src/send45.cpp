@@ -378,7 +378,33 @@ struct CPlugins45 {
        ip/port loads at both V9 sites; refute inert 1580. Same call,
        args and order; Send mangling unchanged. */
     {
-        m_0[j137]->V9(packet137, seq137, addr137, time137, flag137);
+        /* R147: named plugin-pointer claimant in
+           Dispatch137 (obj 1580 vs orig 1595; addr
+           axes exhausted -- memberwise r138, direct
+           r139, const-ref r141, dtor r142 regressed,
+           memcpy r143, implicit r145 and unpack r146
+           reverted, none repeated). Orig pins the
+           plugin in ECX across arg construction at
+           both sites: resend 0x45e7f0 ecx=[ebx] base /
+           ecx=[ecx+edi*4] / edx=[ecx] vtable, then
+           push 1 / push ebp / sub esp,8 slot fill /
+           push seq / push packet / call [edx+0x24]
+           with ECX untouched; priority twin
+           0x45eab1-0x45eadf. The direct m_0[j137]->V9
+           chain gives VC7.1 no claimant for that
+           pointer, so it can rematerialise through
+           the volatile base and coalesce the addr
+           copy into pushes. A named local born before
+           arg construction mirrors the orig ECX
+           lifetime at both inline sites and may
+           reseat the copy into the sub esp,8 slot
+           fill (~7B/site = the deficit). Volatile
+           base read once, same plugin/args/order,
+           mangling unchanged. Confirm obj toward
+           1595 with slot fill both sites; refute
+           inert 1580. */
+        CPlugin45 *plugin147 = m_0[j137];
+        plugin147->V9(packet137, seq137, addr137, time137, flag137);
     }
 };
 

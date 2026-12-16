@@ -1461,9 +1461,11 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             pri = *(cell *)(data + *(cell *)(data + addr144));
             break;
         }
-        case OP_LREF_S_ALT:
-            alt = *(cell *)(data + *(cell *)(data + frm + *cip++));
+        case OP_LREF_S_ALT: { /* R147: operand-first block-local addr147, ALT twin of R144 LREF_S_PRI (obj 5176 = orig 5176 byte mismatch; R145 OP_FILL do-while kept, R146 OP_LOAD_I temp tail inert). Orig 0x401ec8 mov eax,[ebp] operand / 0x401ecb mov ecx,[esp+0x24] frm / add ebp,4 / add eax,ecx / 0x401ed4 mov edx,[eax+esi] / 0x401ed7 mov eax,[esi+edx] / mov [esp+0x14],eax: operand+frm sum born first EAX transient, data=ESI base of both derefs, volatile alt stored last; source still computed data+frm+operand in one expression, frm claimant first. Block-local addr147 mirrors orig claimant order. Confirm LREF_S_ALT eax-sum form at size 5176 with fewer diff bytes / amx=EDI data=ESI; refute inert (canonicalised, size/diff unchanged) or addr147 frame-slot cascade past 5176, then revert. C89 declaration at block start under /TC. Semantics identical. */
+            cell addr147 = *cip++ + frm;
+            alt = *(cell *)(data + *(cell *)(data + addr147));
             break;
+        }
         case OP_LOAD_I:
             /* R146: per-site MEMACCESS tail form. Orig LOAD_I
                jumps to the db7 tail (0x401eed/0x401ef6 ->

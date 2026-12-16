@@ -1392,6 +1392,26 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     // break instead gets loop-rotated by VC7.1, duplicating
     // the cur++/ReadMatchDistances head at the tail (~+50).
     for (cur = 1; cur != optimumEndIndex; cur++) {
+        /* R147: plain numPairs shadow for the main loop
+           (obj 4552 vs orig 4548, +4, frame sub 0x64 vs
+           orig 0x6c; volatile lenMain drop r146 regressed,
+           struct claimants dropped r142-r145). Orig splits
+           numPairs live ranges: head lea [esp+0x14]
+           (0x48c7cc, reload 0x48ccb2) vs main-loop lea
+           [esp+0x38] (0x48ccf0, clamp store 0x48d558,
+           reloads 0x48d8a3/0x48d91c), with cur taking the
+           head slot [esp+0x14] (0x48ccdf) -- superseding
+           the R140 one-slot claim. The single volatile
+           claimant cannot split; the r133 volatile shadow
+           pair flipped to the 4663 attractor, but a plain
+           numPairs-only shadow is untried: address-taken
+           forces its own home slot with orig reload
+           traffic, no volatile cascade. Semantics
+           identical: written by ReadMatchDistances each
+           iteration before any read. Confirm frame toward
+           0x6c and/or size toward 4548; refute inert
+           4552/0x64 (VC reuses the outer slot) or growth. */
+        unsigned int numPairs;
         // B20R2: newLen declared at function scope.
         /* B19R10: numFastBytes is now volatile
          * (R9 volatile isMatchProb was size-inert

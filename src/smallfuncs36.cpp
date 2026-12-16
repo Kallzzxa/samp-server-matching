@@ -1841,7 +1841,7 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
     CReg36 *savedCatch; /* R143: typed node-pointer savedCatch, void* in every prior dose; orig mov eax,[edi-4] first pCatch use after ebx/edi/esi homes, restored [edi-4] in finally; confirm 452B mov ebx,ecx first, refute same +0xd rotation */
     CFrameInfo974D *frameInfo; /* R144: typed frameInfo claimant, void* in every prior dose, following R143 typed savedCatch (exact 452 edi/esi loads rotated ahead of mov ebx,ecx +0xd vs orig 0x4a9759 ebx/edi/esi/[ebp-0x20]=ebx/and [ebp-0x48],0). Orig frameInfo slot [ebp-0x3c] born from _CreateFrameInfo, pushed in finally. Confirm 452 mov ebx,ecx first; refute same +0xd rotation or slot/size change. */
     CExcept36 *saved7c; /* R145: typed saved7c, void* in every prior dose (exact 452 entry rotation only, orig mov ebx,ecx 0x4a9759/mov edi,[ebp+0xc]/mov esi,[ebp+8]; typed savedCatch R143/frameInfo R144 sequence, local only no mangling/EH change. Confirm orig entry order 452; refute inert) */
-    int saved80;
+    void *saved80; /* R147: typed saved80, int in every prior dose, following typed saved7c R145 (exact 452, edi/esi loads rotated ahead of mov ebx,ecx +0xd vs orig 0x4a9759; orig saved80 slot [ebp-0x44] is the m_80 dword saved/restored verbatim). Local only, no mangling/EH change. Confirm: 452 mov ebx,ecx first; refute: inert rotation or slot/size change. */
     /* B20R43: plain flag + plain savedCatch load
        (volatile flag R11 / volatile deref R12 layers
        persisted through R21 initializer locals and
@@ -2014,7 +2014,7 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
         Helper004A165A((void *)&frameBuf,
                        pExcept->m_18 /* R135: arrow first use of pExcept, deref-member R116/subscript R113 inert (orig bytes 8b d9/8b 7d 0c/8b 75 08/89 5d e0/83 65 b8 00 at 0x4a9759, obj 452 exact edi/esi rotated ahead ebx); confirm 452 mov ebx,ecx first, refute same +0xd rotation. */ /* B20R116: deref-member first use of pExcept (orig mov ebx,ecx/mov edi,[ebp+0xc]/mov esi,[ebp+8]; subscript/pointer-subtraction first-use R110-R113, exact 452) */); /* B20R113: subscript form frameInfo load, first pExcept use (orig mov ebx,ecx 0x4a9759/mov edi,[ebp+0xc]/mov esi,[ebp+8]/mov [ebp-0x20],ebx/and dword [ebp-0x48],0, then mov eax,[edi-4]; obj 452 exact edi/esi homing rotated ahead ebx claim +0xd). SavedCatch first-use R110-R112 inert; this esi claimant first use only redundant-cast member, subscript [0] distinct node, esi homing may schedule at that use after ebx=result, mirroring birth ebx/edi/esi/flag. Same value/address/slots/EH/mangling. Confirm 452B mov ebx,ecx first; refute same +0xd rotation or size/slot change. */
     saved7c = (CExcept36 *)Helper004A577D()->m_7c;
-    saved80 = (int)Helper004A577D()->m_80;
+    saved80 = Helper004A577D()->m_80;
     Helper004A577D()->m_7c = pExcept;
     Helper004A577D()->m_80 = (void *)a;
     __try {
@@ -2210,7 +2210,7 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
         *(CReg36 **)((char *)pCatch - 4) = savedCatch;
         Helper004A16A3(frameInfo);
         Helper004A577D()->m_7c = (void *)saved7c;
-        Helper004A577D()->m_80 = (void *)saved80;
+        Helper004A577D()->m_80 = saved80;
         if (((CExcept36 *)pExcept)->m_0 == (int)0xe06d7363 &&
             ((CExcept36 *)pExcept)->m_10 == 3 &&
             (((CExcept36 *)pExcept)->m_14 == 0x19930520 ||

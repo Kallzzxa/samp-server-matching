@@ -317,7 +317,8 @@ int Func0047EDF0(void * const, int * const params) /* R142: plain tail completio
        re-check (R33 form, 293 config); plain pool
        (transient eax, no retained claimant) is the
        untried -1 axis on top of R73/R74. */
-    CPlayerPoolW59 *pool = g_004FC438->m_8; /* R140: plain pool ptr */ /* R138: register hint on pool reference (plain ref since R133; register only on pool pointer pre-ref, dropped R76/register-const R90, never register-reference under s R132/bs-plain R134/mf R135-136/scope R137). Orig mov edx,[esp+8] params 0x47edf6, mov ecx,ds:g 0x47edfa before SEH pushes, mov eax,[ecx+8] pool 0x47ee0f transient, size 292=292, obj sinks ecx=[g] past pushes. Explicit register claimant for pool address reseeds entry colouring aiming edx=params/ecx=[g] in prologue gap. Same value/checks/order, mangling unchanged. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx load still sunk, or size moves. */ /* R133 */ /* B20R125: pool direct-init birth, copy-init dropped (claimant-birth axis; pool copy-init in every EDF0 form through net-drop R119 and playerid/objectid/mf direct-init R120/R121/R116, pool direct-init proven form on F7E0 R113/F9D0 R120/FAC0 R121, never EDF0). Orig mov edx,[esp+8] params 0x47edf6, mov ecx,ds:g 0x47edfa, both before SEH pushes, mov eax,[ecx+8] pool 0x47ee0f, size 292; obj sinks ecx=[g] past pushes thru a/w/x pragmas R122-R124. Direct-init pool claimant reseeds entry colouring aiming edx=params/ecx=[g] in prologue gap. Same value/checks/order, mangling unchanged. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx load still sunk, or size moves. */ /* B20R90: register+const pool. Orig mov edx,[esp+8] params 0x47edf6, mov ecx,[g] net 0x47edfa, both before SEH pushes 0x47ee00, mov eax,[ecx+8] pool 0x47ee0f transient eax, ecx=net retained to mov eax,[ecx+0x14] 0x47ee44. Tried register pool alone dropped R76, plain pool, const-only pool since R84, Send-through-net R85, register-const net R86, const-register params R87, explicit objectid check R88/R89; register+const pool never combined. Write-once eax claimant second link net-to-pool chain should pull mov ecx,[g] into prologue gap ahead of SEH pushes instead of sinking past. Same value/checks/order, top-level register/const unmangled. Confirm: 8b542408 8b0d38c44f00 before 6aff at +0x6 size 292; refute: ecx load after SEH or pool spills. B20R84 const pool: orig mov edx,[esp+8]/mov ecx,[g] before SEH pushes/mov eax,[ecx+8] pool transient eax, ecx=net retained to [ecx+0x14]; obj sinks ecx=[g] past SEH pushes (+0xa). Register pool dropped R76, plain pool since; const write-once pool claimant untried, heads net->pool chain in prologue gap */
+    CNetW59 *net = g_004FC438; /* R147: plain net local restored, pool/objPool via net (orig ecx=net retained [ecx+8] 0x47ee0f -> [ecx+0x14] 0x47ee44, no g reload between; obj 270 vs orig 292). Confirm: single ecx=net, size toward 292; refute: inert 270/net spill. Send stays direct-g. */
+    CPlayerPoolW59 *pool = net->m_8; /* R138: register hint on pool reference (plain ref since R133; register only on pool pointer pre-ref, dropped R76/register-const R90, never register-reference under s R132/bs-plain R134/mf R135-136/scope R137). Orig mov edx,[esp+8] params 0x47edf6, mov ecx,ds:g 0x47edfa before SEH pushes, mov eax,[ecx+8] pool 0x47ee0f transient, size 292=292, obj sinks ecx=[g] past pushes. Explicit register claimant for pool address reseeds entry colouring aiming edx=params/ecx=[g] in prologue gap. Same value/checks/order, mangling unchanged. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx load still sunk, or size moves. */ /* R133 */ /* B20R125: pool direct-init birth, copy-init dropped (claimant-birth axis; pool copy-init in every EDF0 form through net-drop R119 and playerid/objectid/mf direct-init R120/R121/R116, pool direct-init proven form on F7E0 R113/F9D0 R120/FAC0 R121, never EDF0). Orig mov edx,[esp+8] params 0x47edf6, mov ecx,ds:g 0x47edfa, both before SEH pushes, mov eax,[ecx+8] pool 0x47ee0f, size 292; obj sinks ecx=[g] past pushes thru a/w/x pragmas R122-R124. Direct-init pool claimant reseeds entry colouring aiming edx=params/ecx=[g] in prologue gap. Same value/checks/order, mangling unchanged. Confirm: 8b542408 8b0d38c44f00 before 6aff, size 292; refute: inert, ecx load still sunk, or size moves. */ /* B20R90: register+const pool. Orig mov edx,[esp+8] params 0x47edf6, mov ecx,[g] net 0x47edfa, both before SEH pushes 0x47ee00, mov eax,[ecx+8] pool 0x47ee0f transient eax, ecx=net retained to mov eax,[ecx+0x14] 0x47ee44. Tried register pool alone dropped R76, plain pool, const-only pool since R84, Send-through-net R85, register-const net R86, const-register params R87, explicit objectid check R88/R89; register+const pool never combined. Write-once eax claimant second link net-to-pool chain should pull mov ecx,[g] into prologue gap ahead of SEH pushes instead of sinking past. Same value/checks/order, top-level register/const unmangled. Confirm: 8b542408 8b0d38c44f00 before 6aff at +0x6 size 292; refute: ecx load after SEH or pool spills. B20R84 const pool: orig mov edx,[esp+8]/mov ecx,[g] before SEH pushes/mov eax,[ecx+8] pool transient eax, ecx=net retained to [ecx+0x14]; obj sinks ecx=[g] past SEH pushes (+0xa). Register pool dropped R76, plain pool since; const write-once pool claimant untried, heads net->pool chain in prologue gap */
     /* B20R59: register playerid (esi claimant). Asm:
        mov si,[edx+4]/cmp si,0x3e8/movzx edi,si slot
        index, re-cmp si,0x3e8, Send push esi. Obj +1
@@ -473,7 +474,7 @@ int Func0047EDF0(void * const, int * const params) /* R142: plain tail completio
            order and size 292; refute: objPool spills
            to a frame slot or size moves. */
         CObjPoolW59 *objPool; /* B20R129: comma-interleave objPool load between objectid cmp and jae (decl-before-getter every dose, explicit checks R88/R89 inert, size292 seating). Orig cmp di,0x7d0/mov eax,[ecx+0x14]/jae. Confirm 66 81 ff d0 07 8b 41 14 0f 83 single cmp 292; refute dup cmp/spill. */
-        objPool = g_004FC438->m_14; /* R141: plain objPool load + guard, comma-interleave dropped (E7 continuation; orig cmp di,0x7d0 / mov eax,[ecx+0x14] / jae fail) */
+        objPool = net->m_14; /* R147: objPool via retained net (see pool decl above) */
         if (objectid >= 2000) {
             goto fail103;
         }
@@ -1405,7 +1406,7 @@ int Func0047F7E0(void *, int *params) /* R142: plain Write16 pair + signature */
            the orig claim order. Same value/order. */
         g_004FC438->Send00493C10( /* B20R118: second receiver fresh g, see first-Send note. */ /* B20R108: second Send id lvalue, see first-Send note. */ /* B20R103: second Send receiver through register-const net (callee-identification axis; first Send via net since R91, second direct-g in every form through R101 first-id direct cast -- both-via-net never tried). Orig both Sends rematerialise mov ecx,[g] (A40 0x47f95b, C10 0x47f984) with edx=net dead after pool load; extending net liveness across the A40 call to the C10 receiver reseeds entry colouring aiming mov edx,[g] 0x47f7e6 before SEH pushes, ecx=[edx+0x14] objPool. Same receiver/args/order. Confirm: 8b1538c44f00 before 6aff, size 481; refute: net takes callee-saved seat/push-pop, size moves, or inert seat swap. */
             g_sz004BE974, &bs,
-            *(unsigned short *)&params[2], 2);
+            (unsigned short)params[2], 2); /* R147: second Send id cast form like first (orig xor ecx/mov cx,[esi+8] 0x47f977-79, lvalue emits movzx -2; obj 478 vs orig 481). Confirm 33c9 668b4e08 size toward 481; refute inert/movzx persists. */
     }
 fail105:
     return 0;
@@ -1938,7 +1939,7 @@ int Func0047F9D0(void *, int * const params) /* R142: plain player birth + signa
            refute: dl/eax seating persists or frame
            grows. */
         /* R140: level assignment dropped */ /* R136: level temp fed via genuine byte lvalue (byte-index assignment since R129 temp birth; lvalue into level temp never tried), orig mov al,[esi+8] 0x47fa2d then push1/push8/lea ecx,temp/push ecx/lea ecx,bs/mov [temp],al, size 230; confirm 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410 size 230, refute dl/eax seating persists or size moves. */
-        W8Ref90::Write(bs, (unsigned char)params[2]); /* R146: const-ref Write8 via existing W8Ref90 (exact 230 dl/eax vs orig mov al,[esi+8]/push1/push8/lea ecx,temp/push ecx/lea ecx,bs/mov [temp],al 0x47fa2d-48; const-ref last r90-97 pre-plain shrink regime, never exact-230 plain base; cast rvalue forces temp not direct bind). Confirm bytes 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410 size 230; refute dl/eax persists/direct lea/size moves. */
+        Write8W59(&bs, *(unsigned char *)&params[2]); /* R147: static-helper Write8 (exact 230, dl/eax vs orig mov al,[esi+8]/push1/push8/lea ecx,temp/push ecx/lea ecx,bs/mov [temp],al 0x47fa2d-48; const-ref r146 and member by-value both dl/eax, helper last r38/r76 pre-plain). Confirm 8a4608 6a01 6a08 8d4c240c 51 8d4c2414 88442410 size 230; refute dl/eax persists/size moves. */
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
            FC10/EDF0 siblings all direct). Asm: mov
@@ -2243,17 +2244,13 @@ int Func0047FAC0(void *, int * const params) /* R142: plain Write pair + registe
        for style set; switch never dosed here. Case
        order mirrors orig cmp order; goto valid /
        fallthrough fail layout preserved. Same checks. */
-    switch (style) {
-    case 4:
-    case 5:
-    case 6:
-    case 7:
-    case 15:
-    case 16:
-        goto valid;
-    default:
-        break;
-    }
+    /* R147: separate if-goto cmp chain, switch dropped (orig six cmp bl,imm/je valid 0x47faf9-fb15 fallthrough shared fail; switch under retained s/w/a/x stack compresses obj 275 vs orig 333, || chain r146 shrank 275->272; separate branches untried). Confirm six cmp/je, size toward 333; refute range-compress persists ~275. Pragma stack untouched. */
+    if (style == 4) { goto valid; }
+    if (style == 5) { goto valid; }
+    if (style == 6) { goto valid; }
+    if (style == 7) { goto valid; }
+    if (style == 15) { goto valid; }
+    if (style == 16) { goto valid; }
 fail: /* R132 */
     return 0;
 valid:
