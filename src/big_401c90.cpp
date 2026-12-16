@@ -2246,9 +2246,11 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_ZERO_ALT:
             alt = 0;
             break;
-        case OP_ZERO:
-            *(cell *)(data + *cip++) = 0;
+        case OP_ZERO: { /* R155: operand-first block-local addr155, OP_ZERO fresh handler (exact 5176 byte mismatch; ZERO_S r154 / SREF_S_ALT r153 / MOVS tail r152 inert-or-regressed, OP_ZERO never dosed, still data + *cip++ folded). Orig 0x40270f mov eax,[ebp] operand first / add ebp,4 / 0x402715 mov dword ptr [eax+esi],0: operand born pure EAX transient, data=ESI base. Confirm exact 5176 kept, operand load before data use, fewer diff bytes; refute inert canonicalised or addr155 frame-slot cascade past 5176, revert. Semantics identical. */
+            cell addr155 = *cip++;
+            *(cell *)(data + addr155) = 0;
             break;
+        }
         case OP_ZERO_S: { /* R154: operand-first block-local addr154 (exact 5176 byte mismatch; _S operand-first series LOAD_S/STOR_S/LREF_S/SREF_S R137-R153 inert, ZERO_S never dosed, still data+frm+*cip++ one expression; INC_S pointer claimant refuted R143 is a different handler/form). Orig 0x402721 mov eax,[ebp] operand first / 0x402724 mov ecx,[esp+0x24] frm / add ebp,4 / add eax,ecx / mov dword ptr [eax+esi],0: operand+frm sum born first EAX transient, data=ESI. Confirm exact 5176 kept, operand load before frm, fewer diff bytes; refute inert canonicalised or addr154 frame-slot cascade past 5176, revert. C89 declaration at block start under /TC. Semantics identical. */
             cell addr154 = *cip++ + frm;
             *(cell *)(data + addr154) = 0;

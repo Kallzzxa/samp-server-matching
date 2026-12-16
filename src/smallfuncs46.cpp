@@ -3269,7 +3269,7 @@ int Func0049E480(unsigned int ip,
                refute: inert 2010 or ping takes a frame
                slot/home. Same call order, same packet
                bytes, mangling unchanged. */
-            const int ping139 =
+            int ping139 = /* R155: const dropped from ping139, plain local (obj 2010 vs orig 1986 incl tail; const since R139 pre-sax R144, never dropped, mirrors hostname R151/language R152/gamemode R153 const-drops). Orig ping is eax-only: GetPing call [esi+0x4c] 0x49e9a4, esi/edi restores 0x49e9a7/0x49e9ab, mov [ebp],eax store 0x49e9af, add ebp,4 0x49e9b2 -- no callee-saved/write-once seat, no ping slot. Confirm=size/match moves toward orig 1957, eax store + ebp advance form kept; refute=unchanged 2010 or ping reseats/takes slot. Same value/order, not mangled. */
                 g_0051C18C_46->GetPing46(
                     g_0051C18C_46->GetAddress46(i));
             ptr = ptr + 4;

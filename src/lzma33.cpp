@@ -1053,7 +1053,8 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                allocator priority at the hv xor point so hv
                stays eax and the ecx copy drops. Same address. */
                 register const unsigned int cut154 = p->m_30; /* R154: new const claimant extracting Forward cutValue load from arg list, m_30 read inline in every prior dose; orig mov eax,[esi+0x30]/push eax 0x48b7f0-f9 first interleaved push load, ecx=hash base 0x48b7cb, edx=hv3, no copy; obj 165 vs orig 163 +2 mov ecx,edx copy. confirm=163 no mov ecx,edx; refute=165 inert or grows. */
-                  p->Forward0048B7A0(cut154, p->m_18, p->m_14, p->m_28, p->m_0,
+                register const unsigned int cyc155 = p->m_18; /* R155: new const claimant extracting Forward cyclicSize load, m_18 inline in every prior dose, cut154 R154 kept; orig mov ecx,[esi+0x18] 0x48b7f3 held across m_14 load push ecx 0x48b7fd, ecx=hash base 0x48b7cb/edx=hv3 no copy; obj 165 vs orig 163 +2 mov ecx,edx. Confirm: 163 no mov ecx,edx; refute: 165 inert/grows. */
+                  p->Forward0048B7A0(cut154, cyc155, p->m_14, p->m_28, p->m_0,
                                 p->m_4, oldPos, (unsigned int)avail);
             }
             {
@@ -1602,7 +1603,8 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // stores, then ecx=m_4 reloaded and pushed;
             // pos local passed B18R5-R10 obj 208 vs
             // orig 213).
-            p->Forward0048B850(p->m_30, p->m_18, p->m_14, p->m_28, p->m_0,
+            register const unsigned int cut155 = p->m_30; /* R155: new const claimant extracting Forward cutValue load, m_30 inline in every prior dose, twin 0x48b7a0 R154; orig mov edx,[esi+0x30] 0x48b8ce held across m_18/m_14 loads push edx 0x48b8d7, edi=hash2 copy long and edi,0x3ff 0x48b8c5, edx=hash3 copy long and edx,0xffff 0x48b8b8; obj 212 vs orig 213 -1 short and. Confirm: 213 both long ands edx load/push; refute: 212 inert/overshoot. */
+            p->Forward0048B850(cut155, p->m_18, p->m_14, p->m_28, p->m_0,
                             p->m_4, oldPos, (unsigned int)availSlot); /* R139: unsigned oldPos, bits unchanged */
             }
             {
@@ -2082,7 +2084,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             /* B20R32: plain hash load, asm eax=m_24 after
                mov edx,eax copy; no helper return. */
             /* B20R37: plain hash local in hv context, asm mov edx,eax / mov eax,[esi+0x24] hash base in eax for all stores (obj 176 vs orig 171) */
-            unsigned int *const hash = p->m_24; /* R82: const-pointer hash base (obj 165 vs orig 171, -6 copies coalesced; signed oldPos R81/volatile m_0 member R80/signed byte2 R79/volatile crc table R78 inert, const-pointer local never tried in any twin). Asm mov edi,eax hash2, mov edx,eax hash3, mov eax,[esi+0x24] hash base live across oldPos load and three stores, long and edx,0xffff/and edi,0x3ff, ebp=mask->oldPos, ebx=pos. Plain hash coalesces with the hash2/hash3/hv chain so both copies are born in edi/edx with no movs; const-pointer claimant cannot coalesce, claims eax at its load point, forcing both copy movs and long and-forms +6. Same stores/value. */
+            register unsigned int *const hash = p->m_24; /* R155: register+const hash base combo (register B20R15/const R82 alone inert, combo never; orig mov edi,eax 0x48b96f/mov edx,eax 0x48b977 copies, mov eax,[esi+0x24] 0x48b979 hash live across stores, long ands; obj 165 vs orig 171 copies coalesced). Confirm=171 both copies+long ands; refute=165 inert/hash callee-saved. Same value/stores. */ /* R82: const-pointer hash base (obj 165 vs orig 171, -6 copies coalesced; signed oldPos R81/volatile m_0 member R80/signed byte2 R79/volatile crc table R78 inert, const-pointer local never tried in any twin). Asm mov edi,eax hash2, mov edx,eax hash3, mov eax,[esi+0x24] hash base live across oldPos load and three stores, long and edx,0xffff/and edi,0x3ff, ebp=mask->oldPos, ebx=pos. Plain hash coalesces with the hash2/hash3/hv chain so both copies are born in edi/edx with no movs; const-pointer claimant cannot coalesce, claims eax at its load point, forcing both copy movs and long and-forms +6. Same stores/value. */
             // B18R7: register oldPos (orig ebp=mask,
             // then ebp=oldPos held across the three
             // hash stores into son[cyc], ebx=pos;

@@ -1140,7 +1140,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            flags are proven scheduler tie-break input at
            this slot (B18R14). Value/multiset unchanged,
            size should stay 2341. Risk: hint canonicalizes. */
-        const double elapsedSeconds = (double)elapsedTime;
+        register const double elapsedSeconds = (double)elapsedTime; /* R155: register elapsedSeconds only (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 before mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; R154 register instKbits inert, pair-register B20R46 old forest, single re-add here never tried). Its fstp tails staging queue load held across. Confirm cluster flips/past +0x380 at 2341; refute identical diff/size change. Hint only, semantics identical. */
         /* B20R128: split elapsedSeconds/instKbits grouped
            declarator into separate declarations (exact
            2341, sole cluster +0x380 orig mov edi,[esi+0x108]

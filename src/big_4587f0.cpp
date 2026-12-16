@@ -1903,7 +1903,7 @@ bool CRakPeer::RunUpdateCycle()
                        No EH object/scope/state/decl change. */
                     numberOfBitsUsed = value;
                     out.Write((char *)&numberOfBitsUsed, 32, 1);
-                    unsigned int tick = Helper0044E910();
+                    register const unsigned int tick = Helper0044E910(); /* R155: register const tick esi claimant, plain local dropped (obj 4777 vs orig 4780, funclet 0x4b0ff7 uncredited; register allow R153/nextPingIndex R154 inert are different claimants, tick never dosed). Orig 0x45941d call GetTimeMS / 0x459422 mov esi,eax / 0x459424 mov [esp+0x20],esi currentTimeMS copy, esi held across GetTimeUS call 0x459428, tick copy mov [esp+0x40],esi 0x459445, push esi 0x459459 for Send -- one callee-saved esi claimant, no tick home slot. Confirm=mov esi,eax + both slot copies from esi + push esi sequence, size toward orig 4780, bs/sha funclets kept; refute=inert 4777, tick homed/spilled extra, or overshoot/bs loss, revert. Same value/order, tick never assigned. */
                     currentTimeMS = tick;
                     time = Helper0044E970();
                     numberOfBitsUsed = tick;

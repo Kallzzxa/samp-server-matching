@@ -434,7 +434,7 @@ int Func00474B40(void *, /* B20R100: register params formal (still mismatched th
     *(int *)&rot.y = params[6];
     /* R142: plain direct store */
     int i; /* R140: plain i */
-    CPlayerPoolW27 *ppool; /* R140: plain ppool */
+    register CPlayerPoolW27 *ppool; /* R155: register ppool restored (obj 228 vs orig 221; plain since R140, register only old skeleton R77/R112, never under nested guard R149 + register net R151/highest R152/obj R154). Orig push edi 0x474b81 amid rot stores, mov edi,[eax+8] 0x474bcd, test edi 0x474bd2, highest/slot base [edi+0x30d50]/[edi+eax*4+0x24de4]. Confirm toward 221, edi ppool seat push amid rot stores; refute inert 228 or size/seating rotates. Hint only, semantics/mangling unchanged. */
     *(int *)&rot.z = params[7];
     /* R85: dist call arg loaded direct from p[8]
        (orig mov edx,[eax+0x20] / mov eax,[eax+4] /

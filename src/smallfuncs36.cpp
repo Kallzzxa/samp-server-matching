@@ -2211,7 +2211,7 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
         Helper004A16A3(frameInfo);
         Helper004A577D()->m_7c = (void *)saved7c;
         Helper004A577D()->m_80 = saved80;
-        if (((CExcept36 *)pExcept)->m_0 == (int)0xe06d7363 &&
+        if (pExcept->m_0 == (int)0xe06d7363 && /* R155: drop redundant (CExcept36 *) cast on already-typed pExcept at first finally use, plain-form completion after r152-r154 cast drops elsewhere (exact 452, edi/esi homing rotated ahead of mov ebx,ecx +0xd vs orig 0x4a9759 ebx/edi/esi; orig finally mov esi,[ebp+8] / cmp dword [esi],0xe06d7363). Remaining finally m_10/m_14 casts untouched as control. Confirm=452 mov ebx,ecx first/first-diff later; refute=inert rotation or size/slot change. Types/values/EH/mangling unchanged. */
             ((CExcept36 *)pExcept)->m_10 == 3 &&
             (((CExcept36 *)pExcept)->m_14 == 0x19930520 ||
              ((CExcept36 *)pExcept)->m_14 == 0x19930521) && // B20R101: void* shadow casts

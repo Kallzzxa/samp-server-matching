@@ -127,7 +127,7 @@ static __forceinline void ResolveAmx0046A5D0(
 // Volatile flag reads kept: orig tests dwSupport-
 // Flags in memory (test dword [esi+4],0x10000 /
 // 0x20000) and reloads it for the version log arg.
-BOOL CPlugins::LoadPlugin(const char *szPluginPath)
+BOOL CPlugins::LoadPlugin(const char * volatile szPluginPath) /* R155: volatile formal (obj 355 vs orig 360; volatile pointee R47/Amx aliases+stores, never on this formal). Orig mov eax,[esp+0x10] arg reload 0x46a604, push eax, mov [esp+0xc],esi home store 0x46a609 before LoadLibrary call, lea eax,[esp+0xc] push_back arg 0x46a6f4, pop ecx exits. Volatile entry claimant forces arg-slot read as orig and reseeds frame/home-slot allocation. Confirm size toward 360 with home store+lea arg restored, Amx reloads edx/eax 0x46a69e/0x46a6ab; refute inert 355 or size moves away. Top-level volatile unmangled, semantics identical. */
 {
     /* B20R33: restore orig-shaped volatile segments +
        header ctor, drop R31 body-assign clone/goto

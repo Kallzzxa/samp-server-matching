@@ -1577,7 +1577,7 @@ void __stdcall ProcessNetworkPacket(
            Sinking the decl to orig's lea point frees the
            register during Write and should drop the 2B
            pad/allocation excess; EH scopes untouched. */
-        register CMutexB5 *mutex = &rakPeer->m_34c;
+        register CMutexB5 * const mutex = &rakPeer->m_34c; /* R155: const on register mutex (obj 3005 vs orig 2989; register R27/placement R26, const never on this write-once local, direct-init outData inert r154). Orig lea esi,[ebp+0x34c] 0x456fff, mov ecx,esi Lock 0x457005 and Unlock 0x457028, esi never reseated. Write-once claimant reseeds ping-tail coloring behind +16 excess. Confirm shrink below 3005 toward 2989, lea/mov ecx,esi pair kept; refute inert 3005 or grows. Semantics identical. */
         mutex->Lock();
         out.Write2(rakPeer->m_120.GetData(),
                    rakPeer->m_120.GetNumberOfBytesUsed());
