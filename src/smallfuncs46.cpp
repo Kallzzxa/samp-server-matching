@@ -840,37 +840,9 @@ struct CBsPair46 : CBsIn46, CBsOut46 {
        calls in the body as orig (lea esp+0x64/call
        0x44d930, lea esp+0x170/call 0x44d8a0); see
        B20R106 restore note at the in member. */
-    /* B20R140: function-try-block on the pair ctor
-       (obj 1649 vs orig 1646, frame 0x748, 4 funclets
-       uncredited; displacement proven equal r127,
-       explicit pair dtor R116 obj 1672 refuted, pair
-       removal R117 obj 1669 refuted, temp/volatile/
-       register/align/pad/decl axes exhausted). Orig EH
-       is two separate locals: dword state 0 stored
-       between the bsOut lea and its ctor (0x49cf09-17),
-       byte state 1 after (0x49cf55), funclets lea+jmp
-       [ebp-0x708]/[ebp-0x5f0]. The pair is one EH
-       object, so VC7.1 collapses base construction
-       into a single -1->1 transition emitted dword-
-       wide (+3B); byte store needs the intermediate
-       state-0 dword store to prove upper bytes zero.
-       A ctor function-try-block is the untried form
-       that can force per-base partial-construction EH
-       states in the inlined ctor while keeping pair
-       adjacency/seating exact. Confirm: dword state-0
-       store between the two ctor calls, byte state-1
-       store, funclet leas ebp-0x708/-0x5f0, size
-       1649 -> 1646; refute: inert 1649, extra catch
-       handler funclet / temp states 2/3 shift, or ctor
-       not inlined (separate COMDAT call). Same
-       objects/order/uses, not mangled. */
     __forceinline CBsPair46(char *data, int bytes)
-    try : CBsIn46(data, bytes), CBsOut46()
+        : CBsIn46(data, bytes), CBsOut46() /* B20R119: direct BitStream bases, see CBsIn46 */
     {
-    }
-    catch (...)
-    {
-        throw;
     }
     /* B20R119: name each direct base (see CBsIn46) */
     __forceinline CBit46s &In46()

@@ -4842,3 +4842,37 @@ done. Next-round proposals in goal hidden_files
 round139-variant-E1..E8 (natives plain macro-form
 pattern, 0x484c20 fcomp flip, ReliabilityLayer repoint
 probe 0x45be90, GenerateDatagram signature 0x45e610).
+
+## Batch 20 round 140 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 167-unit pool:
+125 dosed, skipped smallfuncs44 x10 + logprintf x87 +
+big_45f7f0 attractor + smallfuncs41 funclet-hazard
+parents 0x4802d0/0x4807f0 + honest skips. Notable:
+Packet_ClientJoin function-try-block pair ctor obj
+1649->1621 vs orig 1646 (inline refused, reverted;
+separate-locals + strong bsOut claimant is the last
+honest dose), RunUpdateCycle plain upstream siblings
+obj 4773->4796 + funclet 0x4b0fc0 lost (reverted, same
+as r139), send45 volatile CAddr45 obj 1580->1612 vs
+1595 (reverted), StatisticsToString R139-revert probe
+stays 2351 vs 2341 (baseline claim proven, signedness
+axis closed), GetOptimum shadow-volatile removal inert
+4663 vs 4548, amx_Exec OP_STOR_S_ALT operand-first inert
+5180 vs 5176, ProcessNetworkPacket symmetric length*8
+inert 3007 vs 2989. Natives plain macro-form pattern
+(E7) dosed widely: 0x473c80/0x4756b0/0x475830/0x47a120
+and 0x45c120 reached exact size (byte mismatch), kept.
+Other size moves kept as new base: 0x482fd0 753->722
+vs 744, 0x474e80 509->491 vs 507, 0x453ac0 801->812
+vs 772, 0x481f40 346->355 vs 339, 0x480d70 exact->333
+vs 345. ReliabilityLayer upstream repoint correction:
+WriteToBitStreamFromInternalPacket body in-tree is a
+stub return 0; repoint 0x45be90 would refute until the
+upstream body is restored. CI 49838986859 success:
+3830/4152, zero unit gains zero unit losses, funclets
+177/183 pre-revert (0x4b0fc0, restored by revert).
+samp-server **3568/3740 (95.40%, bytes 85.57%)**, total
+**4007/5243**. Remaining 172 (167 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

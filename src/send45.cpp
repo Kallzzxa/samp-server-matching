@@ -299,28 +299,8 @@ struct CSec45 {
 
 #pragma pack(push, 1)
 struct CAddr45 {
-    /* R140: volatile fields (obj 1580 vs orig 1595
-       since by-value addr r128; field/aggregate
-       addrCopy, direct forward r135, explicit temp
-       r136, Dispatch137 r137, forceinline memberwise
-       copy ctor r138 all inert -- plain member stores
-       coalesce into pushes). Orig builds the V9 arg
-       memberwise in the outgoing slot per iteration:
-       ebx=[esp+0x54] / sub esp,8 / mov eax,esp /
-       mov [eax],ebx / mov bx,word[esp+0x68] /
-       mov [eax+4],bx at 0x45e7f2-0x45e80a, twin
-       0x45eab7/0x45eac3, no EH/cleanup. Volatile
-       stores cannot be store-forwarded into pushes,
-       so the copy ctor must materialise that slot
-       fill (~7-8B/site = 15B deficit). Layout,
-       pack(1) size and UCAddr45@@ mangling unchanged.
-       Confirm obj toward 1595 with sub esp,8 slot
-       fill at both V9 sites; refute inert 1580, or
-       overshoot from a second Dispatch137 copy
-       (then direct dispatch, measured -7 alone r139,
-       is the follow-up). */
-    volatile int m_0;                 // ip
-    volatile unsigned short m_4;      // port
+    int m_0;                 // ip
+    unsigned short m_4;      // port
     /* R138: user-defined forceinline copy ctor, memberwise
        (obj 1580 vs orig 1595 since by-value addr r128; const/
        field/aggregate addrCopy, direct forward r135, explicit
