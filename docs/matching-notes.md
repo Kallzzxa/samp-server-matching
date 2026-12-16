@@ -5408,3 +5408,24 @@ samp-server **3570/3740 (95.45%, bytes 85.68%)**,
 total **4009/5243**. Remaining 170 (165 units + 5
 funclets). Plateau, satuan/round; 100% all-C++ not
 near, link step not done.
+
+## Batch 20 round 158 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+150 dosed, 0 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. CI 49934083629 success: 3832/4152, zero
+unit gains zero unit losses, funclets 178/183.
+amx_Exec OP_LOAD_PRI operand-first commute /
+RunUpdateCycle register j in XOR loop /
+ProcessNetworkPacket SetHead early-return flip /
+GetOptimum register const posStateNext match+literal
+seat / StatisticsToString register
+kbitsPerSecondReceived all inert (5176 exact / 4777
+vs 4780, funclet 0x4b0ff7 still uncredited / 3005 vs
+2989 / 4552 vs 4548 / 2341 exact). samp-server
+**3570/3740 (95.45%, bytes 85.68%)**, total
+**4009/5243**. Remaining 170 (165 units + 5
+funclets). Plateau, satuan/round; 100% all-C++ not
+near, link step not done.
