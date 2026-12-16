@@ -1551,38 +1551,6 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * dose moves to numFastBytes above. */
         /* R84: isMatchProb declared at function scope. */
 
-        /* B20R120: main-loop lenMain shadows the
-           function-scope volatile (obj 4552 vs orig
-           4548 +4, frame sub 0x64 vs orig 0x6c;
-           struct grouping repPair R101/bytePair
-           R115/priceTrio R117/statePair R119 and
-           align(8) variants inert or refuted,
-           commutes R96-R111 land 4552). Orig homes
-           lenMain in TWO slots: head/initial phases
-           at [esp+0x20] (store 0x48c7db, reloads
-           0x48ca94/0x48cbbc) and the main loop at
-           [esp+0x54] (store after ReadMatchDistances
-           0x48cd04, reload 0x48d51b for the
-           numFastBytes clamp, then the newLen test
-           and EXTEND target) -- a live-range split
-           one volatile claimant cannot express, so
-           obj coalesces both phases into one home,
-           one of the two missing frame slots. A
-           shadowing volatile declaration here gives
-           the main-loop phase its own claimant/slot
-           toward 0x6c, mirroring the R94 newLen
-           shadow. Semantics identical: every
-           iteration assigns lenMain from
-           ReadMatchDistances before any read, and
-           it is not read after the loop. Confirm:
-           frame grows 0x64->0x68 and/or size moves
-           toward 4548. Refute: inert 4552/0x64 (VC
-           coalesces the shadow back) or size grows
-           with frame -- then the two-slot gap is
-           the posState*0x110 CSE slot plus other
-           packing. */
-        volatile unsigned int lenMain;
-
         if ((lenMain = ReadMatchDistances(p, (unsigned int *)&numPairs)) >=
             EU(p, 0x2c)) { /* R104: assignment-in-condition, orig cmp eax,ecx before lenMain slot store */
             EU(p, 0x24) = numPairs;

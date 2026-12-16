@@ -707,51 +707,180 @@ struct CBig46 {
 // bsOut esp+0x170, adjacent).  Struct members allocate
 // adjacently in declaration order by construction, and
 // the pair constructor forwards the bsIn arguments.
-/* B20R120: separate bsIn/bsOut locals + arrays-only
-   block, reference-alias early-use claimants (obj
-   1649 vs orig 1646, frame 0x748, 4 funclets
-   uncredited). R119 read-only proposal: FuncInfo
-   maxState=4 proves the baseline is 2 separate
-   BitStream locals -- any wrapper struct (pair
-   R101/R103, in-as-base R109, out-as-second-base
-   R118, direct BitStream bases R119) is ONE EH
-   object, so its unwind must destroy the whole
-   block through a saved-this slot (mov ecx,
-   [ebp-0x10] funclets absent in orig) and the
-   state-1 store stays dword-wide (+3B); orig
-   funclets are lea ecx,[ebp-0x708] in / lea ecx,
-   [ebp-0x5f0] out, each jmp BitStream dtor, plus
-   guarded/unguarded temp-string dtors, state
-   stores dword 0 then byte 1. But pair removal
-   alone (R117: separate bsIn/bsOut + this arrays
-   block) regressed obj 1649 -> 1669: bsOut's only
-   real use is the late reject WriteBits, so the
-   allocator seats it after the arrays instead of
-   adjacent to bsIn (orig bsIn esp+0x58, bsOut
-   esp+0x170, name/gpci/auth/big esp+0x2a8/0x3b0/
-   0x4b8/0x5c0), and explicit pair dtor R116 was
-   1672. New vs R117: reference aliases in/out/
-   name/gpci/auth/big bound immediately after the
-   declarations, in orig ascending order, with
-   every use site through the alias. The alias
-   binding is an early mention of bsOut's address
-   -- before the arrays' first real use (name
-   memset) -- the claimant for the second frame
-   slot that R117 lacked; the array aliases claim
-   their slots in the same order. Confirm: bsOut
-   lea esp+0x170 adjacent to bsIn, byte state-1
-   store, funclet leas ebp-0x708/-0x5f0 jmp dtor,
-   frame 0x748, size 1649 -> toward 1646; refute:
-   aliases optimised away (obj back to ~1669, the
-   R117 shape) or alias slots materialise and the
-   frame grows. Same objects/order/uses, local
-   types only, not mangled. */
-struct CArrays46 {
+/* B20R109: bsIn as base subobject of adjacency block (obj 1649 vs orig 1646, frame 0x748, funclets 0x4b1cc0/1ccb/1cd6/1cf8 uncredited, ebx open; bsIn split own local R105 regressed 1669, member accessor R108/register failed R107/polarity R106 inert, temp/volatile/register/align/pad/decl exhausted). Orig EH two objects: state dword 0 between bsOut lea and ctor 0x49cf09-17, state byte 1 0x49cf55, done destroys out state 0 then in state -1 0x49d4d1-0x49d4f4, funclets single-object lea+jmp dtors. Base subobject holding in constructed as own phase before out member, destroyed after it, adjacency/offsets unchanged (in +0, out +0x118). Confirm state stores/funclet leas ebp-0x708/-0x5f0, size toward 1646; refute inert/frame grows. */
+/* B20R119: BitStream itself as the base subobject, no
+   member layer (prev obj 1649 vs orig 1646, frame 0x748,
+   4 funclets uncredited; in-as-base-holding-member R109
+   and out-as-second-base-holding-member R118 both inert,
+   explicit empty pair dtor R116 obj 1672 refuted, pair
+   removal R117 obj 1669 refuted). Orig EH is exactly two
+   plain BitStream locals: FuncInfo 4 states, funclets
+   lea ecx,[ebp-0x708] in / lea ecx,[ebp-0x5f0] out each
+   jmp BitStream dtor, guarded and unguarded temp-string
+   dtors, state stores dword 0 then byte 1. Obj instead
+   has extra funclets through mov ecx,[ebp-0x10] absent
+   in orig: the saved-this slot of an enclosing object
+   whose member must be destroyed, i.e. the CBsIn46 /
+   CBsOut46 wrapper layer (in/out as members of bases).
+   Making each wrapper derive from CBit46s removes that
+   layer: the base subobject at pair+0 / pair+0x118 IS
+   the BitStream, so its destruction action is the
+   BitStream dtor at a fixed ebp offset, lea+jmp shaped,
+   with no enclosing this to reload. Offsets unchanged
+   (align(8) 0x118 stride, gap/arrays/big after bases);
+   use sites go through In46()/Out46() accessors naming
+   each base. Confirm: [ebp-0x10] funclets gone, funclet
+   leas ebp-0x708/-0x5f0, byte state-1 store, size
+   1649 toward 1646; refute: wrapper dtor emitted as a
+   separate call, combined pair funclet retained, or
+   frame/offsets move. Same objects/order/uses, the
+   function symbol is not mangled by local types. */
+struct CBsIn46 : CBit46s {
+    __forceinline CBsIn46(char *data, int bytes)
+        : CBit46s(data, bytes, 0)
+    {
+    }
+};
+/* B20R118: out as second base subobject, not a member
+   (prev: obj 1649 vs orig 1646, frame 0x748, 4 funclets
+   uncredited; in-as-base R109 inert, pair removal R117
+   obj 1669 refuted, explicit pair dtor R116 obj 1672
+   refuted, decl/temp/volatile/register/align/pad axes
+   exhausted). Orig EH: state dword 0 stored between
+   bsOut lea and its ctor (0x49cf09-17), state byte 1
+   after (0x49cf55), funclets lea [ebp-0x708] in /
+   [ebp-0x5f0] out each jmp BitStream dtor; obj writes
+   the state-1 store dword-wide (+3B). In-base + out-
+   member still makes out a member-destruction action
+   of the pair object; two bases construct in,out in
+   declaration order and destroy in reverse as separate
+   subobject phases, the untried construction form --
+   offsets unchanged (in +0, out +0x118, gap/arrays/big
+   after both bases). Confirm: byte state-1 store +
+   funclet leas ebp-0x708/-0x5f0, size 1649 -> 1646;
+   refute: inert (same member-action unwind) or frame/
+   offsets move. Same objects/order/uses, not mangled. */
+struct CBsOut46 : CBit46s {
+    __forceinline CBsOut46() : CBit46s()
+    {
+    }
+};
+struct CBsPair46 : CBsIn46, CBsOut46 {
+    /* B20R106: bsIn restored into the adjacency block
+       (R103 folded {in,out,gap,name,gpci,auth,big},
+       obj 1649 vs orig 1646, frame 0x748; R105 split
+       of bsIn into its own EH local regressed obj to
+       1669, so the separate-object EH sequencing is
+       refuted and adjacency-by-construction stands:
+       bsIn esp+0x58, bsOut esp+0x170, name/gpci/auth/
+       big esp+0x2a8/0x3b0/0x4b8/0x5c0). Confirm: obj
+       back to ~1649 or better with frame 0x748 and
+       funclet leas ebp-0x708/-0x5f0; refute: obj stays
+       ~1669 (restore not the regression cause). */
+    /* B20R109: in is the CBsIn46 base member above */
+    /* B20R105 (superseded by B20R106 above): bsIn split out of the block as its own
+       local (declared at the site below); this struct
+       keeps out+gap+name/gpci/auth+big. Orig EH is two
+       separate objects: state dword 0 stored between
+       the bsOut lea and its ctor call (0x49cf09-17),
+       state byte 1 after it (0x49cf55), done destroys
+       out under state 0 then in under state -1
+       (0x49d4d1-0x49d4f4), funclets 0x4b1cc0 lea
+       [ebp-0x708] in / 0x4b1ccb lea [ebp-0x5f0] out,
+       each an 11-byte lea+jmp dtor. One pair object
+       (R101/R103, obj 1649 vs orig 1646, frame 0x748,
+       funclets uncredited) makes in/out members of a
+       single EH object, so the state-1 funclet must
+       destroy the whole block, not out alone. Separate
+       bsIn (state 0) + this block (state 1, only out
+       destructible) is the orig sequencing; adjacency
+       now rests on declaration order of two locals,
+       but the block's first use is the early name
+       memset, unlike bsOut alone whose late reject
+       use let it drift after the arrays pre-R101.
+       Confirm: bsIn esp+0x58 / block esp+0x170 with
+       name/gpci/auth/big unchanged, frame 0x748,
+       state 0/1 stores and both 11-byte funclets
+       credit, size toward 1646; refute: block
+       allocated before/away from bsIn or inert.
+       Same objects/order/uses, not mangled. */
+    /* B20R118: out is the CBsOut46 base member above */
+    /* B20R103: fold gap/name/gpci/auth/big into the pair
+       struct (adjacency geometry only; R101 pair alone
+       obj 1669 -> 1651 vs orig 1646, frame 0x748, 4
+       funclets uncredited, ebx open; separate arrays
+       R88/R89 + separate big left the whole large region
+       to allocator slot order). Orig ascending layout is
+       one span: bsIn esp+0x58, bsOut esp+0x170, 0x20 gap
+       (s2 temp esp+0x28c), name esp+0x2a8, gpci esp+0x3b0,
+       auth esp+0x4b8, big esp+0x5c0, top esp+0x748 --
+       exactly 0x118+0x118+0x20+0x108*3+0x188 = 0x6f0 from
+       bsIn. As members in that order the offsets are
+       fixed by construction relative to bsIn, so no array
+       or big can drift/reorder against the pair, and the
+       single 0x6f0 block anchors the ebp funclet leas
+       (bsIn ebp-0x708, bsOut ebp-0x5f0). CFrame46s held
+       gap+arrays with bs split out (R84), then separate
+       arrays (R88); big was never a member of either.
+       Confirm: name/gpci/auth/big leas at esp+0x2a8/
+       0x3b0/0x4b8/0x5c0 with bsOut esp+0x170, frame stays
+       0x748, size 1651 -> toward 1646, funclet leas land;
+       refute: s2 temp cannot take the gap home (frame
+       grows past 0x748 / temp lea moves) or size inert.
+       Same objects/order/uses via bsPair.*, not mangled;
+       definition moved below CBig46 for the big member. */
     char _gap[0x20];
     char name[0x108];
     char gpci[0x108];
     char auth[0x108];
     CBig46 big;
+    /* B20R106: forceinline pair ctor restored (R103
+       form): in(data,bytes,0) then out() member-
+       constructed in declaration order, both ctor
+       calls in the body as orig (lea esp+0x64/call
+       0x44d930, lea esp+0x170/call 0x44d8a0); see
+       B20R106 restore note at the in member. */
+    __forceinline CBsPair46(char *data, int bytes)
+        : CBsIn46(data, bytes), CBsOut46() /* B20R119: direct BitStream bases, see CBsIn46 */
+    {
+    }
+    /* B20R119: name each direct base (see CBsIn46) */
+    __forceinline CBit46s &In46()
+    {
+        return *(CBsIn46 *)this;
+    }
+    __forceinline CBit46s &Out46()
+    {
+        return *(CBsOut46 *)this;
+    }
+    /* B20R116: explicit empty forceinline dtor on the
+       pair (obj 1649 vs orig 1646, frame 0x748, 4
+       funclets uncredited; relay 2026-12-16 unwind-map
+       comparison: orig 4 ebp-relative funclets, bsIn
+       lea [ebp-0x708] / bsOut lea [ebp-0x5f0] each
+       jmp BitStream dtor, guarded + unguarded temp
+       dtors, FuncInfo 4 states, state stores dword 0
+       then byte 1/2/3; obj instead has two funclets
+       absent in orig plus dword state-1 store, +3B).
+       Hypothesis: the implicit pair dtor makes VC7.1
+       emit member-destruction funclets through an EH
+       object pointer instead of orig's two separate
+       lea+jmp funclets, and widens the state store.
+       An explicit empty forceinline dtor is the
+       untried form: if it inlines into the unwind
+       funclet as out-then-in lea+jmp pairs and the
+       state store narrows to byte, size 1649 -> 1646
+       and funclets may credit; if it emits a combined
+       pair-dtor call or is inert, the struct-pair EH
+       structure itself is the blocker and separate
+       locals are the only orig shape. Confirm: byte
+       state store + funclet leas ebp-0x708/-0x5f0;
+       refute: combined dtor call / size grows / inert.
+       Same objects/order/uses, not mangled.
+       R116 result: REFUTED, obj 1649 -> 1672, funclets
+       still 178/183; explicit dtor reverted in the
+       record commit. The pair EH structure itself is
+       the blocker; do not re-dose. */
 };
 
 
@@ -1297,15 +1426,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        (funclets still uncredited / state traffic
        changes) or inert size. Same objects/order/uses,
        not mangled. */
-    CBit46s bsIn(data, dataLen / 8, 0); /* B20R120: separate locals, see CArrays46 */
-    CBit46s bsOut;
-    CArrays46 arrays;
-    CBit46s &in = bsIn; /* B20R120: alias claimants in orig order, see CArrays46 */
-    CBit46s &out = bsOut;
-    char (&name)[0x108] = arrays.name;
-    char (&gpci)[0x108] = arrays.gpci;
-    char (&auth)[0x108] = arrays.auth;
-    CBig46 &big = arrays.big;
+    CBsPair46 bsPair(data, dataLen / 8); /* B20R106: R103 folded block restored, bsIn back inside (see CBsPair46) */
     // Round 7: no function-scope CStr46 locals.  Orig
     // copy-initializes s1/s2/s from the by-value return
     // (hidden temp pointer pushed, result used in place,
@@ -1319,7 +1440,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
 
     small.pool = g_004FC438_46->m_8;
     small.challenge = 0; // B20R11F: orig mov [esp+0x34],esi here
-    memset(name, 0, 0x100); // B19R8: orig memset 0x100, array 0x108
+    memset(bsPair.name, 0, 0x100); // B19R8: orig memset 0x100, array 0x108
     // B18R7: unsigned short playerId (reverts B18R2
     // int).  Orig mov esi,eax / movzx ebx,si after
     // GetIndex, but esi (the ushort) is what gets
@@ -1381,7 +1502,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
     // check retains the sret slot across the reads
     // and puts the lea on it, as orig.
     CAddr46 addr2 = g_0051C18C_46->GetAddress46(playerIdInt);
-    memset(auth, 0, 0x100); // B19R8: see name
+    memset(bsPair.auth, 0, 0x100); // B19R8: see name
 
     // Orig zeroes the challenge slot and the
     // authLen/gpciLen bytes before the reads (declared
@@ -1417,7 +1538,7 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        rep stosd / push 0x20 at the version read, size
        toward 1646; refute: inert or lea stays 0x3b0.
        Same block geometry/EH, not mangled. */
-    memset(gpci + 4, 0, 0x100);
+    memset(bsPair.gpci + 4, 0, 0x100);
     // Orig read order is version, modByte, nameLen: the byte
     // at esp+0x2b (read second) is compared against m_6b,
     // the byte at esp+0x1e (read third) is the name length.
@@ -1426,13 +1547,13 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        version slot / push / lea bsIn / call, with
        authLen/gpciLen zero stores interleaved,
        before modByte/nameLen reads. */
-    in.ReadBits46((unsigned char *)&small.version, 0x20, 1);
-    in.ReadBits46((unsigned char *)&small.modByte, 8, 1);
-    in.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
-    in.ReadCompressed46(name, small.nameLen);
-    name[small.nameLen] = 0;
-    in.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
-    in.ReadBits46((unsigned char *)&small.authLen, 8, 1);
+    bsPair.In46().ReadBits46((unsigned char *)&small.version, 0x20, 1);
+    bsPair.In46().ReadBits46((unsigned char *)&small.modByte, 8, 1);
+    bsPair.In46().ReadBits46((unsigned char *)&small.nameLen, 8, 1);
+    bsPair.In46().ReadCompressed46(bsPair.name, small.nameLen);
+    bsPair.name[small.nameLen] = 0;
+    bsPair.In46().ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
+    bsPair.In46().ReadBits46((unsigned char *)&small.authLen, 8, 1);
 
     /* B20R77: authLen zero test via a plain byte copy
        (orig mov al,[esp+0x1f] / test al,al at 0x49d025,
@@ -1460,8 +1581,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
             goto done;
         }
     }
-    in.ReadCompressed46(auth, small.authLen);
-    auth[small.authLen] = 0;
+    bsPair.In46().ReadCompressed46(bsPair.auth, small.authLen);
+    bsPair.auth[small.authLen] = 0;
     /* B20R74: single gpciLen read into a plain copy.
        Orig loads the byte once (mov al,[esp+0x1d] at
        0x49d0be) and reuses al for cmp al,0x18, the
@@ -1480,8 +1601,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        stays 0, so the unknown fill is reached as
        orig's jmp past the test. */
     unsigned char gpciLenCopy = 0;
-    if (in.m_0 - *(int *)((char *)&in + 8) > 0) {
-        in.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
+    if (bsPair.In46().m_0 - *(int *)((char *)&bsPair.In46() + 8) > 0) {
+        bsPair.In46().ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
         gpciLenCopy = small.gpciLen;
         if (gpciLenCopy > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
@@ -1507,11 +1628,11 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
            the explicit struct assignment forces the
            orig two-load/two-store shape. */
         struct CUnknown46 { int a; int b; };
-        *(CUnknown46 *)gpci =
+        *(CUnknown46 *)bsPair.gpci =
             *(const CUnknown46 *)"unknown";
     } else {
-        in.ReadCompressed46(gpci, gpciLenCopy); // B20R74: orig movzx eax,al
-        gpci[small.gpciLen] = 0; // B20R74: orig slot reload for NUL
+        bsPair.In46().ReadCompressed46(bsPair.gpci, gpciLenCopy); // B20R74: orig movzx eax,al
+        bsPair.gpci[small.gpciLen] = 0; // B20R74: orig slot reload for NUL
     }
 
     if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&addr2)) { // B20R10: &addr2 (above)
@@ -1634,11 +1755,11 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
        both bounds is the orig byte-compare shape,
        same lever as the gpciLenCopy dose (B20R74). */
     unsigned char nameLenByte;
-    if ((int)strlen(name) != small.nameLen ||
-        Helper00468EE0_46(name) != 0 ||
+    if ((int)strlen(bsPair.name) != small.nameLen ||
+        Helper00468EE0_46(bsPair.name) != 0 ||
         (nameLenByte = small.nameLen) < 3 ||
         nameLenByte > 0x14 ||
-        (findResult = pool->FindByName46(name)) != 0) { // B20R5
+        (findResult = pool->FindByName46(bsPair.name)) != 0) { // B20R5
         // B20R10F: duplicated reject WriteBits tail for
         // the name arm only (obj 1626 vs orig 1646).
         // Orig 0x49d422: push 1 / push 8 / lea eax,
@@ -1681,8 +1802,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
                homed in ebx replacing the leas with mov
                ecx,ebx and size dropping well under 1646.
                Same object/calls/order, not mangled. */
-            CBig46 *bigPtr = &big;
-            bigPtr->Method0049CD80(auth, 0x10,
+            CBig46 *bigPtr = &bsPair.big;
+            bigPtr->Method0049CD80(bsPair.auth, 0x10,
                                (unsigned char *)findResult,
                                (unsigned char *)findResult);
             bigPtr->Method0049B4C0(0x3e9, &small.out);
@@ -1948,8 +2069,8 @@ void Func0049CEA0(CPacket46 * const packet) /* B20R92: top-level const packet (o
            moves before the bool. Semantics identical:
            same B860 call, same authStr, same AddPlayer
            args/order. */
-        failed = pool->AddPlayer46(playerId, name,
-            bigPtr->Method0049B860(0x10).Str46(), gpci,
+        failed = pool->AddPlayer46(playerId, bsPair.name,
+            bigPtr->Method0049B860(0x10).Str46(), bsPair.gpci,
             0) == 0; /* B20R110: bigPtr, see declaration above */
             /* B20R88: swap the two addr arguments to orig:
                failed arm closes addr2 (mov edi,[esp+0x28]
@@ -1991,7 +2112,7 @@ reject2: /* B20R40: orig 0x49d422 name arm */
                in the post-auth arm position R40 created. */
             volatile unsigned char reason2;
             reason2 = 2;
-            out.WriteBits46((char *)&reason2, 8, 1); /* B20R101: pair member, see declaration */
+            bsPair.Out46().WriteBits46((char *)&reason2, 8, 1); /* B20R101: pair member, see declaration */
         }
         goto rejectSend;
 reject1: /* B20R40: orig 0x49d432 */
@@ -2000,10 +2121,10 @@ reject1: /* B20R40: orig 0x49d432 */
 reject4: /* B20R40: orig 0x49d439, falls into reject WriteBits */
         small.reason = 4;
 reject:
-        out.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile, B20R101 pair member
+        bsPair.Out46().WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile, B20R101 pair member
     rejectSend: // B20R10F: name arm joins here (above)
         g_0051C18C_46->SendRPC46(&g_004C0170_46,
-                                 (CBit46 *)&out, 1, 6, 0,
+                                 (CBit46 *)&bsPair.Out46(), 1, 6, 0,
                                  small.addr, 0, 0, g_004EBDDC_46,
                                  g_004EBDE0_46, 0);
         g_0051C18C_46->CloseConnection46(small.addr);

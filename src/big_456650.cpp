@@ -789,35 +789,10 @@ void __stdcall ProcessNetworkPacket(
                                  systemAddress);
         /* B20R44: revert B20R43 member-direct pending (obj 2991 -> 3039, +48 over orig 2989; allocation flip) restoring the pending local, plus register hints on first/node of this 0x19 branch. Orig seats first in ebx with a spill slot (0x4567e1 mov ebx,eax; 0x4567e5 mov [esp+0x20],ebx) and node in edi (0x4567e9 mov edi,ebx) across the EH bs block, while pending is rematerialized (lea ecx/esi,[ebp+0x3c4]); first/node here never carried hints (R42 hinted the 0x1d trio, inert). Semantics/EH unchanged. */
         /* B20R88: register hint 0x19-branch pending (obj 2991 vs orig 2989 +2; R84-R86 comparison/type inert, R44 hinted first/node here left pending plain, R43 member-direct +48). Orig seats pending in esi both tail sites 0x456916/0x456947 lea esi,[ebp+0x3c4] mov ecx,esi; only unhinted pointer local left (0x1d sibling hinted R42). Targets 2B pad excess; semantics/EH unchanged. */
-        /* B20R120: pending claimant born after the first
-           PopNode in the 0x19 branch (obj 2991 vs orig
-           2989, +2; R118 banned guard-sunk kept, R119
-           0x19 guard-sunk overshot 3007 reverted, R117
-           word-compare inert). Orig asymmetry: the first
-           PopNode here takes this direct, 0x4567d6 lea
-           ecx,[ebp+0x3c4] / call PopNode (6B lea), and
-           the esi pending claimant is only materialised
-           at the tail sites 0x456916/0x456947 lea
-           esi,[ebp+0x3c4] / mov ecx,esi -- unlike the
-           0x1d sibling, where lea esi comes first
-           (0x45698c). Source declared the register const
-           pending local BEFORE the first PopNode, inviting
-           lea esi + mov ecx,esi (8B) at that call, exactly
-           the 2B excess. Member-direct for the whole
-           branch was R43 (+48 flip); this keeps the
-           pending local for every tail call and only
-           sinks its declaration below the grouped
-           first/node declarators, first call member-
-           direct. Confirm: obj 2989 or byte gain at
-           0x4567d6-0x4567e1; refute: obj stays 2991
-           (VC7.1 already rematerialised lea ecx first,
-           decl position inert) or grows (coloring flip,
-           revert). Semantics/EH/mangling unchanged,
-           funclets 4b0ea6/4b18db/4b1d10 untouched. */
-        /* B20R100: grouped first/node declarators in the 0x19 branch (obj 2991 vs orig 2989 +2 pad; const pending R95, plain first R90, plain node R89, register pending R88 all inert, and every prior dose in this trio varied register/const qualifiers on SEPARATE declarations -- grouped declarators never tried anywhere in this function). Orig seats the pair from one PopNode result in a single sequence: 0x4567dc call PopNode, 0x4567e1 mov ebx,eax (first, spilled [esp+0x20] 0x4567e5), 0x4567e9 mov edi,ebx (node copy), no intervening statement. One declaration statement with left-to-right initializers (node = first after PopNode returns, semantics/EH identical) presents first/node to VC7.1 as a single claimant group against const pending esi, reseeding coloring behind the 2B pad. Confirm obj 2989 or byte gain at 0x4567d6-0x4567f1; refute obj stays 2991 (grouping inert, trio claimant axis exhausted) or grows (revert). Mangling unchanged, funclets 4b0ea6/4b18db/4b1d10 untouched. */
-        CNodeB5 *first = (&rakPeer->m_3c4)->PopNode(), *node = first; /* B20R90: plain first in 0x19 branch (obj 2991 vs orig 2989, +2 pad excess; R88 hinted pending and R89 unhinted node, both inert, leaving first the last hinted claimant of this trio, hinted since R44 together with node on the pre-R88 pending-plain base and never dropped alone). Orig seats first in ebx WITH a spill slot (0x4567e1 mov ebx,eax, 0x4567e5 mov [esp+0x20],ebx, reload 0x45690e mov ebx,[esp+0x20]), so it is not a pure register claimant like pending in esi (0x456916/0x456947 lea esi,[ebp+0x3c4], mov ecx,esi); dropping the hint lets pending keep claimant priority and first spill naturally, reshuffling coloring against the 2B pad. Confirm: obj 2989 or byte-match gain; refute: obj stays 2991 (hint inert, claimant axis in this branch exhausted) or grows (revert). Semantics/EH unchanged, mangling unchanged, funclets 4b0ea6/4b18db/4b1d10 untouched. */
-        /* B20R89: plain node in 0x19 branch (obj 2991 vs orig 2989 +2; pending hinted R88, first/node hinted since R44. Orig first ebx with spill, node edi; dropping node hint on the pending-hinted frame rebalances claimant priority toward pending esi and may drop the 2B pad. Same value/order/EH) */
         register CPendingListB5 * const pending = &rakPeer->m_3c4; /* B20R95: const pending 0x19 branch, write-once esi claimant (obj 2991 vs orig 2989 +2 pad; orig pending write-once esi lea esi,[ebp+0x3c4] 0x456916/0x456947, mov ecx,esi tail sites, register-hinted R88 never const -- write-once const reseeds claimant priority against first/node coloring behind pad excess. Confirm obj 2989; refute 2991) */
+        /* B20R100: grouped first/node declarators in the 0x19 branch (obj 2991 vs orig 2989 +2 pad; const pending R95, plain first R90, plain node R89, register pending R88 all inert, and every prior dose in this trio varied register/const qualifiers on SEPARATE declarations -- grouped declarators never tried anywhere in this function). Orig seats the pair from one PopNode result in a single sequence: 0x4567dc call PopNode, 0x4567e1 mov ebx,eax (first, spilled [esp+0x20] 0x4567e5), 0x4567e9 mov edi,ebx (node copy), no intervening statement. One declaration statement with left-to-right initializers (node = first after PopNode returns, semantics/EH identical) presents first/node to VC7.1 as a single claimant group against const pending esi, reseeding coloring behind the 2B pad. Confirm obj 2989 or byte gain at 0x4567d6-0x4567f1; refute obj stays 2991 (grouping inert, trio claimant axis exhausted) or grows (revert). Mangling unchanged, funclets 4b0ea6/4b18db/4b1d10 untouched. */
+        CNodeB5 *first = pending->PopNode(), *node = first; /* B20R90: plain first in 0x19 branch (obj 2991 vs orig 2989, +2 pad excess; R88 hinted pending and R89 unhinted node, both inert, leaving first the last hinted claimant of this trio, hinted since R44 together with node on the pre-R88 pending-plain base and never dropped alone). Orig seats first in ebx WITH a spill slot (0x4567e1 mov ebx,eax, 0x4567e5 mov [esp+0x20],ebx, reload 0x45690e mov ebx,[esp+0x20]), so it is not a pure register claimant like pending in esi (0x456916/0x456947 lea esi,[ebp+0x3c4], mov ecx,esi); dropping the hint lets pending keep claimant priority and first spill naturally, reshuffling coloring against the 2B pad. Confirm: obj 2989 or byte-match gain; refute: obj stays 2991 (hint inert, claimant axis in this branch exhausted) or grows (revert). Semantics/EH unchanged, mangling unchanged, funclets 4b0ea6/4b18db/4b1d10 untouched. */
+        /* B20R89: plain node in 0x19 branch (obj 2991 vs orig 2989 +2; pending hinted R88, first/node hinted since R44. Orig first ebx with spill, node edi; dropping node hint on the pending-hinted frame rebalances claimant priority toward pending esi and may drop the 2B pad. Same value/order/EH) */
         while (node) {
             if (node->m_0.Equal(&systemAddress)) {
                 remote =

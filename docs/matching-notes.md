@@ -4203,3 +4203,36 @@ samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
 **4001/5243**. Remaining 178 (173 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 120 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+141 dosed, 32 skipped (logprintf 0x492160 x87, split10
+0x471c40 allocator coalescing, smallfuncs44 x10 +
+smallfuncs41 x18 + natives w39 axes exhausted/TU-coupling
+guard, 0x49e480 temp-expression STOP axis); 1 scout
+worker 429. Packet_ClientJoin mapping corrected: it is
+0x49cea0 (1646B), not 0x49e480. First CI 49735921118
+failed compile: stray comment terminator in
+natives_r9_w27 dose, fixed 16cab8c8. CI 49736330651
+success: byte-match summary 3824/4152 (same as rounds
+104-119), funclets 178/183, zero gains, zero losses
+(matched.txt fully present in CI MATCH + credited
+funclets). Overshoot doses reverted in this record
+commit: Packet_ClientJoin separate bsIn/bsOut +
+reference aliases REFUTED obj 1649 -> 1669 vs orig 1646
+(pair form restored; FuncInfo maxState=4 hypothesis
+does not beat pair seating), RunUpdateCycle cipher-only
+hoist REFUTED obj 4767 -> 4869 vs orig 4780,
+ProcessNetworkPacket pending-birth sink obj 2991 ->
+3007 vs orig 2989, GetOptimum volatile lenMain shadow
+obj 4552 -> 4663 vs orig 4548, big_45f7f0 firstPacket
+==0 obj 2614 -> 2630 vs orig 2613. amx_Exec enum opcode
+claimant inert obj 5192 vs orig 5176 (kept; next
+candidates: opcode decl relocation to stock position,
+split offs claimant).
+matched.txt unchanged pending re-verify CI:
+samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
+**4001/5243**. Remaining 178 (173 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.
