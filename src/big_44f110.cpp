@@ -1106,7 +1106,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            flags are proven scheduler tie-break input at
            this slot (B18R14). Value/multiset unchanged,
            size should stay 2341. Risk: hint canonicalizes. */
-        register const double elapsedSeconds = (double)elapsedTime;
+        register const double elapsedSeconds = elapsedTime; /* R136: implicit float-to-double conversion, explicit cast dropped (obj 2341 = orig, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 before mov [esp+0x78],ecx spill 0x44f496/fmul 0.001, obj spill first; const-cast walk regressed +10 twice r134/r135, so different axis). Implicit-conversion node shape moved this cluster at sentBits B20R54 and receivedBits, but elapsedSeconds kept its explicit cast through every dose; its conversion tree closes the staging (elapsed fstp [esp+8] orig +0x3c0, queue held in edi across it). Value/multiset unchanged, size should stay 2341. Confirm cluster flips or first diff past +0x380; refute identical diff or size change. */
         /* B20R128: split elapsedSeconds/instKbits grouped
            declarator into separate declarations (exact
            2341, sole cluster +0x380 orig mov edi,[esi+0x108]

@@ -453,6 +453,7 @@ int Func004732A0(register void *amx, register int *params) /* B20R115: register 
         if (!veh) {
             goto fail004732A0;
         }
+        __assume(veh != 0); /* R136: assume veh non-null after guard (no assume ever in this unit; register/const veh, direct pool R128, union R129, direct store R134, union bits R135 inert, obj 241 vs orig 237 +4 extra reload, guard exact). Orig veh born esi slot load 0x4732cb, test esi/je fail, held esi across Helper00403100 with m_1c/m_20/m_92 read off esi and only volatile cell reloading per arm. Assume extends the veh claimant live range across the call instead of letting the guard fact die at the je, targeting the extra reload. Guard already establishes the fact, semantics unchanged. Confirm: 237, guard unchanged, esi veh throughout, no extra reload; refute: inert 241 or reshuffle. */
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
         // fcomp 0 / fld reload before fnstsw, fadd on

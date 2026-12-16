@@ -1690,12 +1690,29 @@ void __stdcall ProcessNetworkPacket(
            from both prior forms. Confirm obj back
            >=2979 toward 2989; refute stays 2973
            (claimant inert) or overshoots >2991. */
-        char *outData = out.GetData();
+        /* R136: outData cache deleted too, last cached ping-tail
+           claimant removed (obj 3007 attractor vs orig 2989, +18;
+           R134 deleted outBytes recomputing byte count at both
+           sites, R135 throttle comma-sink inert, outData plain
+           cache kept since R102/R105). Orig caches neither
+           accessor: V07 loop reloads out.m_c every iteration
+           0x45706a mov eax,[esp+0x48] / push eax and SendTo2
+           loads edi from out.m_c slot at its own site 0x457088.
+           Prior outData drops (R33/R101) always kept an outBytes
+           claimant spanning loop/SendTo2; no-cached-claimant-at-all
+           in the ping tail is untried, and on this +18 attractor
+           removing the sole cross-call claimant targets unflipping
+           allocation toward 2989. GetData is a pure m_c read of a
+           stack object, semantics/EH/mangling unchanged, funclets
+           4b0ea6/4b18db/4b1d10 untouched. Confirm obj drops from
+           3007 toward 2989 with per-iteration m_c reload; refute
+           stays 3007 (claimant inert, VC7.1 re-caches) or drops
+           far below 2989, revert. */
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V07(outData, /* R134 */
+            rakPeer->m_3b8.m_0[i]->V07(out.GetData(), /* R136 */
                                        out.GetNumberOfBytesUsed(),
                                        systemAddress);
-        g_004F6331.SendTo2(rakPeer->m_c18, outData,
+        g_004F6331.SendTo2(rakPeer->m_c18, out.GetData(), /* R136 */
                            out.GetNumberOfBytesUsed(), /* R134 */ /* B20R105: SendTo2 reuses cached outData instead of direct out.GetData() (obj ~2979 vs orig 2989 -10; R101 ping-loop de-caching shrank 2979->2973 wrong direction, R102 restored cached pair plain outData but SendTo2 stayed direct since R35 on old +2 base; orig loads edi from out.m_c slot at SendTo2 site 0x457088). Extending plain outData claimant live range across V07 loop to SendTo2 adds claimant traffic this allocation base needs to grow toward orig, opposite axis to R101. Confirm obj up toward 2989; refute inert 2979 or overshoot >2991 revert. out.m_c cannot change across loop (stack object, only data ptr escapes), semantics/EH unchanged. */
                            rakPeer->V46(systemAddress),
                            systemAddress.m_4);

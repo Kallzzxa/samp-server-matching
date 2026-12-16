@@ -1553,7 +1553,7 @@ void CUnk00487730::Wrap()
         do { /* R117: do-while slot walk, while since R107 (orig head cmp [ebx],0 no entry test, tail inc/add/cmp/jl 0x487763-77, obj 166 exact rotated z/x/y; do-while only on pre-R105 bases). Confirm 166 orig load order; refute rotation persists) */
             *slot && (Method00486270(i), 1); /* R135: logical-AND slot-call expression replacing if-block, orig cmp [ebx],0/jz skip, push edi/mov ecx,esi/call 0x487663-6b, then z/x/y loads ecx/edx/eax 0x487779-85 with push0/mov ecx,esi between pairs; confirm exact 166 with orig load order/colors and push0 between pairs, refute rotation persists or size/layout changes. */
             ++i, ++slot; /* B20R116: prefix slot-walk increments, postfix before (orig inc edi/add ebx,4 loop tail 0x487770-71, obj 166 exact rotated z/x/y tail; prefix spelling never here. Confirm 166 orig load order/colors; refute rotation persists) */
-        } while (i < 10);
+        } while (10 > i); /* R136: constant-left loop bound, i<10 dropped (orig cmp edi,0xa/jl 0x487774-77, exact 166, z/x/y load rotation thru R135; bound flip never in unit). Confirm 166 orig load order; refute inert rotation or size change. */
         // Round 9: named locals declared z/x/y, z pair stored
         // first (orig loads 2ffb->ECX, 2ff3->EDX, 2ff7->EAX,
         // stores 8c/2d05, push 0/mov ecx,esi, then
@@ -2733,7 +2733,7 @@ void CUnk00483AA0::Wrap(register const int id, unsigned char flag) /* R109: cons
                callee expression, so mov ecx,ebx should seat between the
                pid and uid pushes. Same callee/args. */
             __assume(subA); __assume(this); /* R121: assume(this) at site2 beside assume(subA), assume(this) site1 only R119 (orig site2 movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73, site1 push pid/mov ecx,ebp/push ebx; obj224 exact push order thru R120). Sequenced node on esi this claimant renumbers pid-load vs this-copy/push queue at site2. Confirm 224 push/mov/push both; refute order unchanged/size move. */ /* B20R112: assume(subA) before notify site 2, assume(pool) site1 only R111 (orig movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73; obj exact 224 pushes uid ahead of mov ecx,ebx thru R111 assume-pool + R110 register subB + R109 const register id; assume never at site 2). Sequenced assume node on ebx subA home renumbers this-copy claimant against pid/uid pushes. No code/value/order change. Confirm 224 push/mov/push site2; refute order unchanged/size changes. */
-            Notify2_00483AA0::Call(subA, (Dummy00483AA0)(int)uid, Id00483AA0::Call(m_2d53), (unsigned short)uid); /* B20R127: C-style dummy cast, see site1. */ /* B20R105: pid through Id identity helper, as site1 */ /* B20R101: pid pointer-arithmetic deref, as site1 */ /* B20R96: explicit Dummy temp carrying uid, as site 1 */
+            Notify2_00483AA0::Call(subA, (Dummy00483AA0)m_2d53 /* R136: pid-valued dummy at site 2 too, uid dummy dropped (R135 pid dummy site1 only; orig movzx eax,pid/push eax/mov ecx,ebx/push edi 0x483b69-73, exact 224). Confirm 224 push pid/mov ecx,ebx/push uid; refute push order unchanged or extra pid load. */, Id00483AA0::Call(m_2d53), (unsigned short)uid); /* B20R127: C-style dummy cast, see site1. */ /* B20R105: pid through Id identity helper, as site1 */ /* B20R101: pid pointer-arithmetic deref, as site1 */ /* B20R96: explicit Dummy temp carrying uid, as site 1 */
         }
     }
 }
@@ -4818,7 +4818,7 @@ unsigned short CUnk00487E90::Wrap(char * const s, int a, int b, /* B20R112: cons
     // the early return, dropping the extra byte).
     /* B20R31: for+break scan (orig loop head movzx eax,si / mov ecx,[ebx+eax*4+0x8400] / test ecx,ecx / jz exit, tail inc esi / cmp si,0x400 / jc head: slot tested first, bound only in tail increment -- the for(id=0;id<1024;id++) if(!slot) break rotation, not while(id<1024 && slot) which tests bound first). */
     /* B20R111: prefix ++id scan increment, postfix id++ before (orig push ebx/esi only 0x487e90/91, inc esi 0x487eae after slot test, cmp si,0x400/jc head, push ebp/edi only 0x487ec6/c7 past scan/1024 return, movzx ebp,si after calloc; obj 209 vs 208 ebp at +0x1 thru R110 explicit idx cast + R107 commuted subscript + R105 if-dispatch; scan increment spelling never varied). Prefix form renumbers the id=esi claimant at the loop tail against the inlined helper ebp/edi claimants, aiming both pushes shrink-wrap past the -1 return. Same scan values/order, id bounded by 1024. Confirm: 208, ebp/edi only after 1024 test; refute: inert 209. */
-    for (id = 0; id < 1024; ++id) {
+    for (id = 0; 1024 > id; ++id) { /* R136: constant-left scan bound, id<1024 dropped (orig cmp si,0x400/jc scan tail, push ebp/edi only body entry 0x487ec6-c7; obj 209 vs orig 208 thru R135; scan bound flip never). Confirm 208 shrink-wrapped ebp/edi; refute inert 209. */
         /* B20R107: commuted subscript in scan test (orig
            movzx eax,si/mov ecx,[ebx+eax*4+0x8400]/test/
            jz body 0x487ea0-ac, push ebp/edi only at body

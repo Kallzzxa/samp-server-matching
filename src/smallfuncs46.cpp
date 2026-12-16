@@ -2902,8 +2902,8 @@ int Func0049E480(unsigned int ip,
     if (lenCopy < 11)
         return 1;
 
+    g_0051C190_46.m_2 = Helper004B225C_46(port); /* R136: sockaddr port call written before family store (obj 2010 vs orig 1986 incl tail; statement-order axis opened R135 log-flag, this pair order never varied). Orig push port 0x49e4c8, mov word [0x51c190],2 family store interleaved, call htons, mov [0x51c192],ax: family store is an independent node scheduled inside call setup, which written m_0-first order pins ahead of the push. Confirm push/mov word 2/call/mov ax interleave, size toward 1986; refute inert 2010 or family store sinks past call. Distinct fields, semantics/mangling unchanged. */
     g_0051C190_46.m_0 = 2;
-    g_0051C190_46.m_2 = Helper004B225C_46(port);
     /* B20R19: second ipCopy assignment removed */
     unsigned char logQuery = g_004FC458_46; /* R135: log-flag load/test bound before the sockaddr ip store, orig mov al,[0x4fc458]/test al,al at 0x49e4e2 then mov [0x51c194],esi ip store then jz; written order currently stores ip before the flag test, and claimant/const/register/store-form doses R76-R134 never varied this statement order. Confirm: load/test, ip store, jz interleave as orig, size toward 1986; refute: inert 2010 or logQuery takes a frame slot. Distinct globals, semantics/mangling unchanged. */
     g_0051C190_46.m_4 = ipCopy; // B20R10F

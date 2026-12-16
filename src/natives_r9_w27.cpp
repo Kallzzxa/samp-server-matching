@@ -304,7 +304,7 @@ int Func00474B40(void *, /* B20R100: register params formal (still mismatched th
        221 with 75 06 at +0xd. Refute: 218 (frame
        shrink-wrapped again) or 224 near je kept.
        Body/values/order unchanged. */
-    if (!pool) {
+    if (pool == 0) { /* R136: explicit pool equality compare (negation form in every dose; explicit equality only id 0xffff R127 and loop slot R135, never the entry pool test). Orig mov ecx,[eax+0x14] 0x474b45, sub esp,0x1c, test ecx,ecx, jne body over inline xor eax/add esp/ret 0x474b48-54, pool ecx then held across the seven pos/rot/dist copies to become the Method00465380 this. Literal zero test on the head ecx claimant reseeds entry colouring against params eax and the push ebp/esi/edi interleave amid rot stores. Same check/order/semantics. Confirm: 221, jne short over cold return, ecx pool, pushes amid rot stores; refute: inert or size moves. */
         return 0;
     }
     /* R83: register params pointer homed after the
