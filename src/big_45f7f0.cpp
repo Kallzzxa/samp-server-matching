@@ -1477,17 +1477,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             unsigned char seqChannel = packet->m_10;
             if (seqChannel >= 0x20)
                 goto freePacket;
-            /* B20R117: positive early-exit guard. Orig
-               TEST AL,AL / JNZ to the dropped path
-               out-of-line, accepted arm fallthrough;
-               the negated block inverted that layout
-               (obj 2614 vs orig 2613). */
-            if (IsGreaterThan(packet->m_12,
-                              m_294[seqChannel])) {
-                m_3b0++;
-                goto freePacket;
-            }
-            {
+            if (!IsGreaterThan(packet->m_12,
+                               m_294[seqChannel])) {
                 m_3b4++;
                 if (packet->m_1c > 0) {
                     InsertSplitPacket(packet, time);
@@ -1550,6 +1541,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 }
                 goto nextPacket;
             }
+            m_3b0++;
+            goto freePacket;
         }
 
         if (packet->m_1c > 0) {

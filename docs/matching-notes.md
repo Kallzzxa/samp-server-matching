@@ -4112,3 +4112,32 @@ bytes 557273/652768 = 85.37%)**, total **4001/5243
 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 117 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+152 dosed, 14 skipped (incl. logprintf, amx_Exec,
+smallfuncs38 x7 TU-coupling guard), 7 units failed on
+worker 429 (smallfuncs37 x3, smallfuncs13, natives_r9_w08
+x2, natives_r9_w20 -- requeue next round). Compile fixes:
+smallfuncs32 adjacency-pair word-replace corruption,
+smallfuncs42 clone decls to namespace scope, smallfuncs30
+__thiscall typedef -> __fastcall + dummy edx (C4234).
+CI run 49728724773 success: byte-match summary 3824/4152
+(same as rounds 104-116), funclets 178/183, zero gains,
+zero losses (matched.txt fully present in CI MATCH +
+credited funclets). Packet_ClientJoin pair-wrapper removal
+(separate bsIn/bsOut + arrays-only struct) REFUTED: obj
+1649 -> 1669 vs orig 1646, funclets uncredited; reverted
+(pair form restored, 0x49e480 dose kept). big_45f7f0
+positive early-exit guard overshot obj 2614 -> 2602 vs
+orig 2613; reverted. RunUpdateCycle combined sha+cipher
+wrapper inert (obj 4767 vs orig 4780, funclet 0x4b0ff7
+uncredited); ProcessNetworkPacket word-compare cast inert
+(obj 2991 vs orig 2989).
+matched.txt unchanged: samp-server **3562/3740 (95.24%,
+bytes 557273/652768 = 85.37%)**, total **4001/5243
+(76.31%, bytes 68.19%)**. Remaining: 178 (173 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round;
+100% all-C++ not near, link step not done.
