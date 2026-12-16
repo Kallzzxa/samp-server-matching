@@ -2600,10 +2600,12 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             alt = _sw;
             break;
         }
-        case OP_PUSHADDR:
+        case OP_PUSHADDR: { /* R134: operand-first block-local addr (obj 5192 vs orig 5176, amx/data seat swap persists through R133 OP_HALT store order; PUSHADDR never dosed). Orig 0x402c8f mov eax,[ebp] operand / 0x402c92 mov ecx,[esp+0x18] stk / 0x402c96 mov edx,[esp+0x24] frm / sub ecx,4 / add ebp,4 / add eax,edx / stk store / mov [ecx+esi],eax: the frm+operand sum is born first as a pure EAX transient, stk updated after. Source updated stk before reading *cip/frm. Block-local addr mirrors that claimant order, fresh allocator input for amx=EDI/data=ESI seating, size-neutral. Confirm PUSHADDR eax-sum form, entry push edi amx=EDI data=ESI, size toward 5176; refute inert 5192 or addr frame slot cascade, revert. C89 declaration at block start under /TC. Semantics identical: stk/frm locals independent of *cip read. */
+            cell addr = frm + *cip++;
             stk -= sizeof(cell);
-            *(cell *)(data + stk) = frm + *cip++;
+            *(cell *)(data + stk) = addr;
             break;
+        }
         case OP_BREAK:
             if (amx->debug != 0) {
                 SAVE_STATE();

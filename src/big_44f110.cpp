@@ -1554,7 +1554,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             s->packetsReceivedGood,
             s->packetsReceivedBad,
             s->acksReceivedGood + s->duplicateAcksReceived,
-            s->acksReceivedGood,
+            (const unsigned int)s->acksReceivedGood, /* R134: const cast acksReceivedGood arg (sole cluster +0x380 orig queue load mov edi,[esi+0x108] 0x44f490 before spill mov [esp+0x78],ecx 0x44f496/fmul 0.001, obj spill first; const-cast walk thru duplicateAcksReceived R130 inert, packetloss commute R133). Next plain load node in reverse push order: mov edi,[esi+0xf0] 0x44f689, push edi 0x44f699, never const-dosed in field or cast form (sum use above untouched). Qualifier node is proven scheduler tie-break input at this slot (B18R14); value/load/push/vararg slot bit-identical, size should stay 2341. Confirm cluster flips/past +0x380 at 2341; refute identical diff (canonicalised) or size change. */
             (const unsigned int)s->duplicateAcksReceived, /* B20R130: const cast duplicateAcksReceived arg (post-revert exact 2341, sole cluster +0x380 orig queue load 0x44f490 before spill 0x44f496, obj spill first; const-cast walk R96-R113 inert, this plain load node mov edx,[esi+0xf4] 0x44f691 never cast). Confirm cluster flips/past +0x380 at 2341; refute identical diff or size change. */
             s->messagesReceivedValid + s->messagesReceivedInvalid +
                 s->duplicateMessagesReceived,

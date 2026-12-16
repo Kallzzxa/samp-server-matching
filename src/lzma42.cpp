@@ -257,7 +257,7 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
         enum ETotal0048AAD0 { ETotal0048AAD0_ }; ETotal0048AAD0 total; /* B20R103: enum-typed total (obj 376 vs orig 374, extra push/pop, push ebp first vs orig push edi=dictSize; plain late total R90, register total R83 dropped, enum size/pool/history R96-R98 and const numHashBytes/hashBytes/flag R94/R99 kept, total type class never varied). Orig total is lea edi,[ecx+eax] at 0x48abeb reusing dictSize's edi after its m_50 store, held across aa70/aab0, one of only four callee-saved seats (edi dict/total, ebp a4/hashBytes, esi p, ebx alloc/history/alloc2); plain total is an equal mutable claimant that may claim the fifth seat (ebp, push-ebp-first) instead of coalescing into edi once dictSize dies. Enum class distinct from dictSize/hashSizeSum/cyclic; single cast assignment below, uses promote identically, no frame/EH change. Confirm: 374 push edi first, lea edi,[ecx+eax] total; refute: inert 376/push ebp, extra seat is alloc2/hashSizeSum) */ /* B20R90: plain late total, register hint dropped (late declaration R76 kept). Asm: orig only four callee-saved regs -- edi=dictSize then total born as lea edi,[ecx+eax] at 0x48abeb reusing dictSize's edi after its last use in the m_50 store, ebp=a4 then hashBytes, esi=p, ebx=alloc/m_44/history; obj 376 vs orig 374 with push ebp first instead of push edi=dictSize. Register total (R83) predates the split aab0-fail exit (R87), asm-order pool accumulation (R88) and in-place hashSizeSum mutation (R89); its hint may claim total a distinct callee-saved seat (ebp, hence the push-ebp-first prefix and extra push/pop) instead of letting total reuse edi once dictSize dies. Plain total in this exact context is untried. Confirm: 374 with push edi first and total=edi via lea edi,[ecx+eax]; refute: still 376/push ebp (extra seat is historySize/alloc2 or elsewhere) or total slots. */
         {
             register const unsigned int hashBytes = EU424(p, 0x54); /* B20R128: register+const hashBytes (obj 376 vs orig 374; const-only R99, register+const twin of R127 numHashBytes; orig mov ebp,[esi+0x54] 0x48abd1, add eax,ebp 0x48abd7 write-once ebp transient. Confirm 374 push edi first; refute inert 376) */ /* B20R99: const hashBytes write-once ebp 0x48abd1-0x48abd7, plain mutable may claim fifth seat. Confirm 374 push edi first; refute 376/push-ebp */
-            const unsigned char flag = EB424(p, 0x1d); /* B20R100: const flag write-once (orig mov dl,[esi+0x1d] 0x48abd4, test dl,dl 0x48abd9, dl dead after jz 0x48abe6 while edi=dict/total, ebp=hashBytes, esi=p, ebx=history own seats; plain flag is equal mutable claimant, const byte local never tried here, const numHashBytes/hashBytes R94/R99 kept. Confirm dl flag, size toward orig 374 push edi first; refute inert 376/push ebp) */
+            register const unsigned char flag = EB424(p, 0x1d); /* R134: register+const flag (obj 376 vs orig 374 extra push/pop, push ebp first; const-only R100, register+const numHashBytes/hashBytes R127/R128 kept, flag the remaining write-once load in this block never hinted). Orig mov dl,[esi+0x1d] 0x48abd4, test dl,dl 0x48abd9, jz 0x48abe6, dl caller-saved dead after while edi=dict/total, ebp=hashBytes, esi=p, ebx=history own the four callee-saved seats. Confirm: dl flag chain, 374 push edi first; refute: inert 376/push ebp. */ /* B20R100: const flag write-once (orig mov dl,[esi+0x1d] 0x48abd4, test dl,dl 0x48abd9, dl dead after jz 0x48abe6 while edi=dict/total, ebp=hashBytes, esi=p, ebx=history own seats; plain flag is equal mutable claimant, const byte local never tried here, const numHashBytes/hashBytes R94/R99 kept. Confirm dl flag, size toward orig 374 push edi first; refute inert 376/push ebp) */
             /* R82: sum local for the m_58 value, total
                born at the cyclic sum below (orig eax=
                hashSizeSum+hashBytes stored m_58, total
@@ -1654,8 +1654,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
         // Batch 18 R11: no delta2 volatile spill store
         // (orig delta2 in edx for the compare and the
         // dec/store pair; R10 spill overshot, +9).
-        hash[hash2Value] = pos;
-        hash[0x400 + *(volatile unsigned int *)&hashValue] = pos; /* B20R51: mov edi,[esp+0x14] reload before store [ecx+edi*4+0x1000] */
+        hash[hash2Value] = hash[0x400 + *(volatile unsigned int *)&hashValue] = pos; /* R134: chained double hash store, twin R132 form (obj ~392 vs orig 396 frame 0x8; separate stores since early rounds, chain never tried here, twin 0x48b3a0/0x48b560 chained triple store R132). Orig mov [ecx+edi*4],ebx hash[hash2] 0x48b270, mov edi,[esp+0x14] hashValue reload 0x48b273, mov [ecx+edi*4+0x1000],ebx 0x48b277 -- reload interleaved between the two pos stores, pos single RHS in ebx; separate statements let VC schedule the reload/store pair as its own claimant sequence. Indices disjoint (hash2<=0x3ff, other>=0x400), volatile read once, semantics identical. Confirm: size toward 396, edi reload between stores; refute: inert or reload hoists ahead of both stores. */ /* B20R51: mov edi,[esp+0x14] reload before store [ecx+edi*4+0x1000] */
     }
     // Batch 18 R4: dist assigned after the hash stores
     // (orig ebx=distances loaded once the hash/delta
@@ -2345,7 +2344,7 @@ advance:
         unsigned int cbp = p->m_14;
         unsigned char *ccur = p->m_0;
         unsigned int cpos = p->m_4;
-        unsigned int clim = p->m_8;
+        const unsigned int clim = p->m_8; /* R134: const clim (obj 444 vs orig 446 frame 0x10; advance-tail locals cbp/ccur/cpos/clim/posCheck all plain in every form, spelled tail R33/posCheck R37 only. Orig clim is ecx write-once: mov ecx,[esi+8] 0x48b539, cmp eax,ecx 0x48b541, never mutated, while cbp=ebp/ccur=ebx/cpos=edx are inc-mutated callee-saved/caller seats and posCheck=eax copy. Plain clim is an equal mutable claimant against those and may rotate the tail seats; const distinguishes the write-once ecx claimant. Confirm: ecx clim load/cmp chain, size toward 446; refute: inert 444) */
         cbp++;
         ccur++;
         cpos++;
@@ -2616,7 +2615,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
        9-stack-arg static call, twin's named result
        block does not). */
     {
-        register unsigned int *result; /* B20R106: register result, twin 0x48b210 register-result form (orig mov edi,eax result 0x48b6d2, sub edi,ebp dist 0x48b6d4, sar edi,2 0x48b6d9, edi=result held across advance tail loads/inc/stores to mov eax,edi return 0x48b6ff, count's edi home reused sequentially; named result block R33 and field-arg copies kept, result itself plain in every form here, register hints went to p/pos/dist. Raising result priority should seat edi at the call return instead of a caller-saved/slot home rotating the tail. Same values/order, frame 0x10 expected unchanged, no EH, mangling unchanged. Confirm: edi result sub/sar across tail, size toward orig 425; refute: inert or frame grows) */
+        /* B20R106: register result, twin 0x48b210 register-result form (orig mov edi,eax result 0x48b6d2, sub edi,ebp dist 0x48b6d4, sar edi,2 0x48b6d9, edi=result held across advance tail loads/inc/stores to mov eax,edi return 0x48b6ff, count's edi home reused sequentially; named result block R33 and field-arg copies kept, result itself plain in every form here, register hints went to p/pos/dist. Raising result priority should seat edi at the call return instead of a caller-saved/slot home rotating the tail. Same values/order, frame 0x10 expected unchanged, no EH, mangling unchanged. Confirm: edi result sub/sar across tail, size toward orig 425; refute: inert or frame grows) */
         /* B20R75: field-arg copies in orig load order
            + lenLimitReg/cur reload, twin of 0x48b3a0
            R59 (asm 0x48b6ab-0x48b6cc: lea dist+count
@@ -2634,7 +2633,8 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
         unsigned int *const aSon = p->m_28;
         unsigned char *const aCur = p->m_0;
         const unsigned int aPos = p->m_4;
-        result = Helper0048ADC0_424(len, lenLimitReg, matchPos,
+        register unsigned int *const result = /* R134: const-pointer result decl-init at call, twin 0x48b210 R127 form (obj 426 vs orig 425 frame 0x10; register result R106 kept, result decl separated from call by field-arg copies and plain mutable in every form here, const/decl-init never tried -- register len R125 was reverted R130, not repeated). Orig result is edi write-once: mov edi,eax 0x48b6d2, sub edi,ebp dist 0x48b6d4, sar edi,2 0x48b6d9, held across advance tail to mov eax,edi return, never reseated, count edi home reused sequentially. Confirm: edi result sub/sar chain, size toward 425 frame 0x10; refute: inert 426 or frame grows) */
+            Helper0048ADC0_424(len, lenLimitReg, matchPos,
                                     aPos, aCur, aSon,
                                     aCyc, aCycSize,
                                     aCut,

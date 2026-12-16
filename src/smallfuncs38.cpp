@@ -1664,7 +1664,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len,
        ebx, then declaration order is not the allocator
        priority axis and register fn in last position
        is next) */
-    unsigned char idx; /* B20R129: single byte idx merged with onStack flag, enum onStack deleted below (volatile idx R97+enum onStack R100 prevent coalescing, obj404=orig data=ebx vs edi +0x24). Orig one bl range: mov bl,al idx, cmp bl,0xff, xor bl,bl, mov bl,1, test bl,bl, no idx slot. Confirm mov edi,[data] +0x24 404; refute data ebx/idx slot. */
+    register unsigned char idx; /* R134: register on merged idx/onStack (merged plain R129; register only on separate idx/onStack pre-R129; orig one bl range, data edi). Confirm mov edi,[data] 404; refute data ebx. */ /* B20R129: single byte idx merged with onStack flag, enum onStack deleted below (volatile idx R97+enum onStack R100 prevent coalescing, obj404=orig data=ebx vs edi +0x24). Orig one bl range: mov bl,al idx, cmp bl,0xff, xor bl,bl, mov bl,1, test bl,bl, no idx slot. Confirm mov edi,[data] +0x24 404; refute data ebx/idx slot. */
     /* R85: onStack is bool, not unsigned char (orig
        xor bl,bl / mov bl,1 / test bl,bl is the bool
        materialization pattern; onStack has been an
@@ -1996,7 +1996,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     if (bc == 0) { /* B20R121: bc explicit-zero test (obj 771 vs orig 772; orig 0x453aec test al,al/jne broadcast arm, !bc in every dose, const bc R98 -- comparison node may restore merged byte in entry scheduling). Confirm obj 772 test/jne kept; refute 771/grows. */
         *(unsigned int **)&broadcast =
             (unsigned int *)_alloca(4);
-        const int idx2 = Method004538A0(CId38(id), 1); /* R132 */ /* B20R99: const idx2 (obj 771 vs 772; const bc R98, const bytes R97, scan-idx assign R96 inert, idx2 plain since B20R36 never const; orig cmp eax,-1 mov ecx,eax/imul ecx,0xcb8 indices[0] store). Confirm 772; refute 771/grows. */ /* B20R36: signed idx, cmp eax,-1/imul */
+        register const int idx2 = Method004538A0(CId38(id), 1); /* R134: register+const idx2 (const plain R132, register never; orig cmp eax,-1/mov ecx,eax/imul ecx,0xcb8). Confirm 772; refute 771/grows. */ /* R132 */ /* B20R99: const idx2 (obj 771 vs 772; const bc R98, const bytes R97, scan-idx assign R96 inert, idx2 plain since B20R36 never const; orig cmp eax,-1 mov ecx,eax/imul ecx,0xcb8 indices[0] store). Confirm 772; refute 771/grows. */ /* B20R36: signed idx, cmp eax,-1/imul */
         switch (idx2) { /* B20R118: idx2 invalid test as switch dispatch (obj 771 vs orig 772; orig 0x453b2f cmp eax,-1/jz fail ahead of state cmp/je chain 0x453b4d-0x453b62; state switch R112 explicitly split from this plain if, rel switch R115, idx2 dispatch never tried -- may restore merged byte in entry cmp layout). Confirm: obj 772 cmp eax,-1/jz fail kept; refute: stays 771 or grows past 772. */
         case -1:
             return 0;
@@ -2472,7 +2472,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
        unchanged or zero stores reorder). */
     if (!(bool)*(volatile unsigned char *)&broadcast) { /* R80 */
         f.indices = (int *)_alloca(4);
-        register long idx = Method004538A0(CId38(id), 0); /* B20R125: long idx (obj ~705 vs orig 731; orig 0x455210 cmp eax,-1/jz plugin, 0x455249 mov [edi],eax idx store, count=1 after; idx int in every dose, register R97, switch R118, deref store R120, long bitsCopy R124 inert, type class of this eax claimant never varied). Confirm toward 731 cmp/mov kept; refute inert/grows. */ /* B20R97: register non-broadcast idx, minimal local (obj ~705 vs orig 731; guarded do-while main loop R95, scan count register R96 inert, this idx plain in every dose). Orig entry count load/test/jbe, bits load mov edi,[bits] on entry edge only, bottom mov ebx,[i]/mov eax,[count]/inc ebx/cmp ebx,eax/store/jc Reset; idx is the early Method004538A0 result tested against -1 and remote states before indices/count are set, and hinting that claimant reseats allocator priority ahead of the scan/main loops, which may restore merged-away i slot traffic. Body-local, no frame/EH/layout change. Confirm size toward 731 with entry bits load; refute unchanged or grows. */
+        register const long idx = Method004538A0(CId38(id), 0); /* R134: const on register long idx (write-once; register long R125, const never on this claimant; orig cmp eax,-1/mov [edi],eax). Confirm toward 731; refute inert/grows. */ /* B20R125: long idx (obj ~705 vs orig 731; orig 0x455210 cmp eax,-1/jz plugin, 0x455249 mov [edi],eax idx store, count=1 after; idx int in every dose, register R97, switch R118, deref store R120, long bitsCopy R124 inert, type class of this eax claimant never varied). Confirm toward 731 cmp/mov kept; refute inert/grows. */ /* B20R97: register non-broadcast idx, minimal local (obj ~705 vs orig 731; guarded do-while main loop R95, scan count register R96 inert, this idx plain in every dose). Orig entry count load/test/jbe, bits load mov edi,[bits] on entry edge only, bottom mov ebx,[i]/mov eax,[count]/inc ebx/cmp ebx,eax/store/jc Reset; idx is the early Method004538A0 result tested against -1 and remote states before indices/count are set, and hinting that claimant reseats allocator priority ahead of the scan/main loops, which may restore merged-away i slot traffic. Body-local, no frame/EH/layout change. Confirm size toward 731 with entry bits load; refute unchanged or grows. */
         // B19R7: nested valid-target guard (orig separate
         // cmp/je to plugin check, indices[0]/count=1 only
         // on valid; single guard + state local was +10).
@@ -3084,7 +3084,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        mov [name slot],ecx -- bsbits in ebx across
        GetTime, bsdata spilled to the dead name slot
        and reloaded for Send). */
-    register const int bsbits = bs2.m_0; /* B20R97: register+const bsbits, minimal local (obj 569 vs orig 570 = inc eax vs inc al; len decl-then-assign R96, array-element strlen R95 and len forms R46-R95 all kept inc eax, bsbits plain in every dose). Orig 0x4559f8 sub eax,ecx/0x4559fa inc al/push 1/0x4559fe mov bl,al, movzx edx,bl at Write2 0x455a2f; bsbits is the write-once bs2.m_0 claimant born after the len Write2 and passed to Method00453AC0 with f.bsdata, and hinted const reseats claimant priority in that tail, which may narrow the earlier +1 to inc al. No frame/EH/layout change. Confirm obj 570 inc al/mov bl,al; refute stays 569 inc eax or grows. */
+    register const long bsbits = bs2.m_0; /* R134: long bsbits (register const int since R97, type class never varied; orig len inc al/mov bl,al, bsbits write-once tail claimant passed to Method00453AC0). Confirm 570 inc al; refute 569/grows. */ /* B20R97: register+const bsbits, minimal local (obj 569 vs orig 570 = inc eax vs inc al; len decl-then-assign R96, array-element strlen R95 and len forms R46-R95 all kept inc eax, bsbits plain in every dose). Orig 0x4559f8 sub eax,ecx/0x4559fa inc al/push 1/0x4559fe mov bl,al, movzx edx,bl at Write2 0x455a2f; bsbits is the write-once bs2.m_0 claimant born after the len Write2 and passed to Method00453AC0 with f.bsdata, and hinted const reseats claimant priority in that tail, which may narrow the earlier +1 to inc al. No frame/EH/layout change. Confirm obj 570 inc al/mov bl,al; refute stays 569 inc eax or grows. */
     f.bsdata = bs2.m_c;
     Method00453AC0(f.bsdata, bsbits, 0, 8, 0, *id, 0, 0,
                    (unsigned int)Helper0044E910());
@@ -3532,7 +3532,7 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
                shape. Confirm: eq fallthrough push 1, else
                cold push 0/jmp tail, obj ~367, two GetTime
                sites; refute: arms merge or layout same) */
-            Method00453AC0(bsdata, bsbits, 0, 8, 0, CId38(id), 1, 0,
+            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0, /* R134: plain id in eq Send arm, explicit CId38(id) copy-temp dropped (orig shared tail 4562e1 loads id dword/word from param slot for both arms, no temp; copy-temp asymmetry predates switch dispatch R129/register pair R124, plain-id drop was only V12 arm R91). Confirm toward 367 two GetTime sites shared tail; refute arms merge/inert. */
                            (unsigned int)Helper0044E910());
         }
         goto eqDone38;
@@ -4070,7 +4070,7 @@ void *CRak38::Method00457CA0()
     if (0 < m_3b8.m_4) { /* B20R120: first plugin-loop entry guard 0<count operand order (obj 350 merged vs orig 362 two Head sites; orig 0x457cb4 mov eax,[esi+0x3bc]/xor edi,edi/test eax,jbe drain, i=0 separate xor never compare operand; plain truth guard in every dose, count-alone 0< only on siblings 453ac0 R110/4551a0 R114 -- guard node may reseat i/queue/list claimants and unmerge Head). Confirm: obj toward 362, two Head sites; refute: inert 350 or grows. */
         do {
             ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
-        } while (m_3b8.m_4 > ++i);
+        } while (++i < m_3b8.m_4); /* R134: first plugin-loop bottom test i<count, matching second loop form (orig both loops inc/cmp i,count/jc 457cd5/457df5; count>++i here since do-while R107, operand order never flipped, obj350 merged vs362 two Head sites). Confirm toward 362 two Head sites cmp/jc kept; refute inert 350. */
     }
     queue = &m_de8;
     /* B20R102: drain label between the queue and list
@@ -4876,8 +4876,8 @@ xorLoop: /* B20R103: XOR loop as label+goto extraction,
        with 7-byte pad, five dword pairs kept;
        refute: inert 1023 or copy expands to a
        call/rep form and grows. */
+    buf[0] = 0x10; /* R134: header byte store before payload memcpy (orig buf[0]=0x10 sunk mid-copy 45876f between buf+0x11 and buf+9 dword stores; store-after-memcpy since R119, store-before never tried, obj1023 vs1024 lea-esp pad short). Confirm 1024 7B pad, header store sunk mid-copy; refute inert 1023/hoisted. */
     memcpy(buf + 1, packet, 20);
-    buf[0] = 0x10;
     /* B20R22: res payload copy as struct assignment (obj 1020 vs orig 1024, -4; guard layouts, declaration placement, j bound/operand/register and dtor-shape doses recorded, payload copy shape never reshaped -- a 32-byte struct assignment at the unaligned buf+0x15 may expand to a different load/store schedule than memcpy intrinsic and restore the missing bytes; same 32 bytes copied) */
     /* B20R26: res payload copy split into two 16-byte
        half-struct copies (obj 1022 vs orig 1024, -2;

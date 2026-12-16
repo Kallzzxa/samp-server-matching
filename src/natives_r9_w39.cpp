@@ -384,6 +384,7 @@ int Func00476F10(void *amx, int *params) /* B20R115: plain params formal */ /* B
     if (!g_004FC438) {
         goto fail;
     }
+    __assume(g_004FC438 != 0); /* R134: __assume g non-null after guard (never assumed here; claimant/const/pragma/goto axes R91-R133 inert, obj 177 g edx vs orig 176 mov ecx,[g] 0x476f10). Orig g is the head of the single ecx chain g->[ecx+8] pool->player->[ecx+0x2d4b] sub with params edx: the guard test result stays live as a fact for every later chain load. __assume extends that g claimant's live range past the je instead of letting it die at the test and params out-claim ecx. Guard already establishes the fact, semantics unchanged. Confirm: 176, mov ecx,[g] prefix, params edx, ecx chain; refute: inert 177 g edx or size moves. */
     {
         /* B20R76: float a-d initialised here, inside
            the g guard but before the id load (obj 157

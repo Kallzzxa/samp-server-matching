@@ -855,6 +855,7 @@ int Func0047AB50(register void *amx, register int * const params) /* B20R124: re
     register CNetW50 * const net = g_004FC438; /* B20R94: const register net (obj 425 vs orig 426, one a1 seat; register/volatile net R57-R84, const tpool/player/target/pool R87-R90, const params R92, const pid R93 inert; net itself never const here). Orig mov ax,[ebx+4]/cmp ax,0x3e8/push esi/mov esi,ds:g 8b35/mov ecx,[esi+8] pool ecx through guards/GetPlayer, fresh g edx 8b15, Send g ecx 8b0d; write-once const on the esi-seat value reseeds colouring so the first g load takes esi 8b35 not eax a1. Confirm: obj 426, first g load 8b35; refute: stays 425. Same value/order; net never reseated, Send-via-net unchanged. */ /* B20R84 plain net init (volatile R80 inert) so Send-via-net below can rematerialise ds:g */
     __assume(net != 0);
     register CPlayerPoolW50 * const pool = net->m_8; /* B20R90: const pool claimant (orig mov ax,[ebx+4]/cmp ax,1000/push esi/mov esi,ds:g 8b35/mov ecx,[esi+8] pool ecx through guards/GetPlayer, fresh g edx 8b15, Send g ecx 8b0d; obj 425 vs orig 426 one a1 seat after register pool R75, register/volatile pid/tguard/tid/net R74-R83, const tpool R87/player R88/target R89, pool never const). Write-once const strengthens ecx destination so net g load takes esi 8b35 not eax a1. Confirm 426 first g 8b35; refute 425. */
+    __assume(pool != 0); /* R134: assume pool non-null (obj 425 vs orig 426 one a1 seat; assume(net) R133 inert, pool never assumed; orig pool ecx dereferenced untested through both guards/GetPlayer 0x47ab82-... slot via kept ecx, no pool test anywhere). Strengthens ecx pool claim against eax a1 rematerialisation of g, aiming first g load 8b35 esi. Confirm obj 426; refute stays 425. True in every non-crashing execution (orig derefs pool). */
     { enum EPslot0047AB50 { EPslot0047AB50_ };
       register const EPslot0047AB50 pslot =
           (EPslot0047AB50)(int)pool->m_24de4[pid];
@@ -1424,8 +1425,8 @@ int Func0047AD00(register void * const, register int * const params) /* R132 */ 
         enum EIdx0047AD00 { EIdx0047AD00_ };
         register const EIdx0047AD00 idx((EIdx0047AD00)pid); /* B20R124: idx direct-init birth, copy-init dropped (obj 290 vs orig 289; enum idx R106/R108, clone inlined R121, direct-init only model/i w61 R123). Orig push ebx/push edi/movzx edi,ax/mov ebx,[ecx+edi*4+0x24de4]/pop edi/test ebx/pop ebx 0x47ad42-51. Confirm obj 289 dying pair kept; refute still 290. */
         enum EE0047AD00 { EE0047AD00_ };
-        register const EE0047AD00 e =
-            (EE0047AD00)(int)*(net->m_8->m_24de4 + idx);
+        register const EE0047AD00 e( /* R134: e direct-init birth, copy-init dropped (obj 290 vs orig 289; idx direct-init R124 inert, e copy-init since clone inlined R121, direct-init never on the dying ebx claimant). Orig push ebx/push edi/movzx edi,ax/mov ebx,[ecx+edi*4+0x24de4]/pop edi/test ebx/pop ebx 0x47ad42-51. Confirm obj 289 dying pair kept; refute still 290. Enum direct-init, no class local. */
+            (EE0047AD00)(int)*(net->m_8->m_24de4 + idx));
         if (!e) goto fail0047AD00;
     }
     { /* B20R112: goto shared fail tail, see above */ /* B20R86: guard arg lvalue-read (cast-from-int since R48; const net/volatile team/Write-lvalue R84/register player R85 inert ~290 vs orig 289). Orig mov ax,[esi+4]/cmp ax,1000 ax retained for re-check; cast can materialise movzx eax,word 5B vs orig word load 4B, lvalue ushort pins ax form. Confirm 289; refute still 290. */

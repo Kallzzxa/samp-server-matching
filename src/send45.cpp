@@ -1639,9 +1639,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                            directly from param slots
                            ebx=[esp+0x54] / bx=word
                            [esp+0x58], no addr temp. */
-                        CAddr45 addrCopy45;
-                        addrCopy45.m_0 = addr.m_0;
-                        addrCopy45.m_4 = addr.m_4;
+                        CAddr45 addrCopy45 = addr; /* R134: aggregate-assign addrCopy at priority V9 site (orig sub esp,8 arg slot filled ebx=[esp+0x54]/bx=word[esp+0x58] per iteration; field-by-field copy r131 resend/r133 priority, aggregate assign untried in by-value shape). Confirm obj toward 1595, per-iteration arg-slot fill; refute inert/hoisted temp. */
                         plugins->m_0[j]->V9(packet, m_6f8,
                                             addrCopy45,
                                             (int)timeMs, 1);

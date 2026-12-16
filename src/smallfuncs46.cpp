@@ -2528,7 +2528,7 @@ struct CHead46 {
     unsigned char m_a;
 };
 #pragma pack(pop)
-#pragma optimize("s", on)
+#pragma optimize("sa", on) /* R134: add a, assume-no-aliasing (obj 2010 vs orig 1986 incl tail; s alone on this unit, claimant/const/register/store-form doses R76-R133 inert, temp-expression axis STOP). Orig interleaves ptr/ptrI/dataCopy packet stores with frame-slot loads (frame.hostname/gamemode/language/total, langLen, pool/buf slots) without alias reloads between them; a speaks directly to that load scheduling across the i/c/d/x pointer stores. Confirm: size toward 1986, slot reloads drop; refute: inert 2010 or reloads orig has disappear. Semantics/mangling unchanged; function is last in TU, no restore needed. */
 int Func0049E480(unsigned int ip,
                  unsigned short port,
                  char *data, int len,

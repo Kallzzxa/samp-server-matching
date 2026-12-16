@@ -326,7 +326,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        passed by const-ref; R47 volatile pointee was
        inert and its casts force a temp copy instead.
        hModule reloads stay via hGpaModule temps. */
-    PluginData_s *pPluginData =
+    register PluginData_s *pPluginData = /* R134: register pPluginData claimant (plain every dose; exact 360, Amx hModule reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx). Orig ESI=pPluginData/EBP=this grouped after PUSH ECX, reloads [ESI] into edx then eax; explicit register claimant may reseat scratch allocation at Amx sites. Confirm 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear size 360; refute seats unchanged/size moves. */
         (PluginData_s *)new PluginDataLocal0046A5D0();
     if (!(pPluginData->hModule = LoadLibraryA(szPluginPath))) {
         delete pPluginData;
