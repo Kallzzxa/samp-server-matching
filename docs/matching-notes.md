@@ -4387,3 +4387,47 @@ samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
 **4001/5243**. Remaining 178 (173 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 126 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+~140 dosed, skipped smallfuncs44 x10 + logprintf
+0x492160 x87 + Packet_ClientJoin 0x49cea0 / 0x471c40 /
+0x475830 axes exhausted + smallfuncs41 EH units
+(funclet 0x4b0ff7/0x4b16f0 coupling caution, 5/24 dosed)
++ 2 analyst workers 429 (proposals filled by
+coordinator). Analyst verdicts: Packet_ClientJoin
+unwind map confirmed structural VC7.1 wall (adjacency
+needs one EH object, orig unwind needs two; pair obj
+1649 vs orig 1646 stands, skip); smallfuncs44 x10 and
+GetElapsedTime x87 re-verified exhausted; GetOptimum
+axes-exhausted (4663 attractor); next levers queued:
+amx_Exec OP_PUSH_R cnt split / RETN frm temp,
+RunUpdateCycle drop reference aliases (or upstream
+confirmedHash form, parent-size risk), StatisticsToString
+7ULL actualBitsReceived tree, big_45f7f0 =1 ackslimit,
+ReliabilityLayer upstream-body variant measure
+(0x45eee0/0x45ecc0/0x45bfb0/0x45c120). First CI
+49765328415 failed compile: dangling addr declarator
+in smallfuncs39 0x459b40 dose (C2059), fixed 969a2a48.
+CI 49765590648 success: byte-match summary 3824/4152
+(same as rounds 104-125), funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin 4, zero
+gains, zero losses. Overshoot doses reverted in this
+record commit: ProcessNetworkPacket rss
+assignment-in-condition obj 2991 -> 3007 vs orig 2989,
+GetOptimum PosPrev store-order obj 4552 -> 4663
+attractor vs orig 4548, StatisticsToString 7ULL
+badBitsReceived obj 2341 -> 2351, big_45f7f0 ++m_3bc
+obj 2614 -> 2630 vs orig 2613. amx_Exec OP_RETN
+ebp-direct inert obj 5192 vs orig 5176; RunUpdateCycle
+revert of wrong r125 SHA Update +8 this-offset kept
+(push-compensation proof), obj 4767 vs orig 4780,
+funclet 0x4b0ff7 uncredited. units.csv 0x48e760
+symbol fixed to QAU mangling (was MISSING SYM since
+r125 const dose), now byte-compared.
+matched.txt unchanged pending re-verify CI:
+samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
+**4001/5243**. Remaining 178 (173 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.

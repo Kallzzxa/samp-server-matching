@@ -2173,34 +2173,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                         COptimum *opt =
                             &p->optimum[cur + repLen + 1 + len2];
                         if (price2 < opt->Price) {
-                            /* B20R126: rep+lit cluster store
-                               order as orig (obj 4552 vs orig
-                               4548 +4, frame 0x64 vs 0x6c;
-                               grouped declarator/const head/
-                               align8/state-pair/volatile
-                               shadow/bound-first clamp/price2
-                               commute all hit the 4663
-                               attractor, store order only ever
-                               dosed at reconstruction R85).
-                               Orig 0x48d4d7-0x48d500: Price,
-                               cur load, lea PosPrev=
-                               cur+repLen+1 stored [ecx+0x18]
-                               FIRST, then PosPrev2=cur
-                               [ecx+0x10], BackPrev=0,
-                               Prev1IsChar=Prev2=1, BackPrev2=i
-                               -- PosPrev before PosPrev2,
-                               opposite of source here (the
-                               match+lit twin at 0x48d871 does
-                               PosPrev2 first, as written
-                               there). Swapping these two
-                               stores hands VC the orig
-                               scheduling seed with no new
-                               claimant. Confirm size toward
-                               4548; refute inert 4552
-                               (scheduler already reorders). */
                             opt->Price = price2;
-                            opt->PosPrev = cur + repLen + 1;
                             opt->PosPrev2 = cur;
+                            opt->PosPrev = cur + repLen + 1;
                             opt->BackPrev = 0;
                             opt->Prev1IsChar = 1;
                             opt->Prev2 = 1;

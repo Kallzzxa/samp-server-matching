@@ -1121,34 +1121,9 @@ void __stdcall ProcessNetworkPacket(
            mirrors that range shape and targets the 2B
            pad excess; semantics/EH unchanged (rss dead
            at the Handle re-fetch). */
-        /* B20R126: rss fetch as assignment-in-condition
-           (obj 2991 vs orig 2989, +2; prologue-store-swap
-           R122, grouped-declarator R123 and cookie-SendTo
-           operand R124 all overshot 3007/3007/3095 and were
-           reverted, so a CFG-node shape away from those
-           sites). Orig tests the fetch result in its
-           callee-saved home immediately: 0x456cbc call
-           Method00453950, 0x456cc1 mov esi,eax, 0x456cc3
-           test esi,esi, 0x456cc5 jz 0x456d1a (else path),
-           0x456cc7 cmp byte [esi+0x748],1, with esi then
-           live through the connectMode switch and the
-           else-side test esi at 0x456de7. Source wrote a
-           separate const-initialised declaration (split
-           R75, const R99, both inert) followed by if (rss
-           && ...); folding the assignment into the
-           condition (const dropped, it was inert) presents
-           rss def+test as one node like the Handle fetch
-           form R103, reseeding its esi coloring against
-           ba/minTime/now behind the 2B pad excess.
-           Confirm: obj 2989 or byte gain at
-           0x456cbc-0x456cd0; refute: obj stays 2991 (CFG
-           normalized identical, axis inert here too) or
-           grows (revert). Semantics/EH/mangling unchanged,
-           funclets 4b0ea6/4b18db/4b1d10 untouched. */
-        register CRemoteB5 *rss;
-        if ((rss = rakPeer->Method00453950(systemAddress,
-                                           1, 1)) != 0 &&
-            rss->m_748 != 1) {
+        register CRemoteB5 * const rss = /* B20R99: const write-once rss (obj 2991 vs orig 2989 +2 pad; const pending R95, found=1 R97, const queue R98 inert; rss assigned once, orig esi claimant in cookie branch cmp byte [esi+0x748],1). Immutable claimant reseeds coloring behind pad excess. Confirm 2989; refute inert 2991. Semantics/EH unchanged, funclets untouched. */
+            rakPeer->Method00453950(systemAddress, 1, 1);
+        if (rss && rss->m_748 != 1) {
             /* B20R49: drop the mode local, compare the member
                direct (obj 2991 vs orig 2989, +2; R48 packet hint
                and R39-R47 register hints all inert, so a
