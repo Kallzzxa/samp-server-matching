@@ -1931,7 +1931,8 @@ int Func00470990(register void *volatile amx, register int *const params) /* B20
             g_004FC438->Method00494040((unsigned short)pr[1]);
         }
     };
-    Tail00470990::Run(params, P4709.str, pid.ip, name); /* R140: see Tail decl */ /* B20R87: ip direct, redundant deref-cast dropped (cast predates CInAddr32 ip R29; scalar ip R85/bare slot R86 inert 266 vs orig 264). Orig MOV ECX,[EBP-8]/PUSH ESI/PUSH ECX/CALL inet_ntoa, ip slot pushed by value no copy temp, PUSH EBX/ESI/EDI grouped. Confirm 264/PUSH EBX +6; refute 266. */
+    g_004FC438->Method004940E0(name, Import004B2258(pid.ip), P4709.str); /* R143: Tail helper boundary removed, direct tail calls in current Entry/Str/GetName shape (direct only pre-R118; obj 266 vs orig 264 prefix MOV vs PUSH EBX). Orig flat tail, name=EBX/str=ESI/params=EDI grouped pushes. Confirm 264 PUSH EBX at +6; refute inert 266. */
+    g_004FC438->Method00494040((unsigned short)params[1]); /* R140: see Tail decl */ /* B20R87: ip direct, redundant deref-cast dropped (cast predates CInAddr32 ip R29; scalar ip R85/bare slot R86 inert 266 vs orig 264). Orig MOV ECX,[EBP-8]/PUSH ESI/PUSH ECX/CALL inet_ntoa, ip slot pushed by value no copy temp, PUSH EBX/ESI/EDI grouped. Confirm 264/PUSH EBX +6; refute 266. */
     // Round 6: KickPlayer takes WORD (src/main.h), so the
     // call itself zero-extends via XOR EDX,EDX / MOV DX,
     // [params+4]; the R5 int-local form gave MOVZX (-2).
@@ -2228,8 +2229,8 @@ int Func004717E0(void *volatile amx, register CDef004717E0 *const s) /* B20R110:
     register const int t136 = t + ((t >> 31) & 3); register int n; /* R136: n shift sunk into Create model-arg comma below, adjust born here (full n decl-init R135 explicit adjust/shift); orig CDQ/AND/ADD/MOV EDI,EAX 0x471814-1e, SAR EDI,2 sunk 0x47184a after all Create pushes just before call; confirm 195 PUSH EBP second, refute still 197 */ /* R135: explicit signed-divide-by-4 adjust/shift instead of t/4, orig MOV EAX,[ESI]/CDQ 0x471814/AND EDX,3/ADD EAX,EDX/MOV EDI,EAX with SAR EDI,2 sunk to 0x47184a just before Create; confirm 195 with PUSH EBP second and SAR sunk past arg pushes, refute still 197/PUSH ESI second. */ /* B20R96: register+const n combo (const n R94 and register n R39 each alone inert 197 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI; combo never tried). Orig PUSH EBX/EBP/ESI grouped 0x4717e3-e5 (model/respawn/s), PUSH EDI late 0x471815 just before CDQ/AND/ADD division, n=EDI immutable to SAR EDI,2 and CMP EDI,9. Immutable register claimant born at the division may claim EDI late without rotating s ahead of respawn at entry, restoring PUSH EBP second, -2. Frame/EH unchanged (SUB ESP,0xc). Confirm 195/PUSH EBP second; refute stays 197. */ /* B20R94: const n at division birth (obj 197 vs orig 195 prefix +4; plain n since R46, register n R39, const gid/s inert, inverted guard R93 inert, const n never tried). Orig PUSH EDI late before CDQ, n immutable to SAR/CMP EDI,9; const late EDI claimant may restore PUSH EBX/EBP/ESI order. Confirm 195; refute 197. */ /* B20R46: plain n in gid/model-first form (register n since R39, model-before-respawn R45 inert 198 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI). Orig PUSH EDI late just before division, n=EDI only from there; register n is a surplus early claimant rotating s ahead of respawn. Plain n live across Create should seat EDI late naturally, restoring PUSH EBX/EBP/ESI order, -3. */ /* B20R39: register n at its late division (plain late n since B20R37, obj 189 vs orig 195). Orig PUSH EDI late just before CDQ/AND/ADD/MOV EDI,EAX, SAR EDI,2 sunk to Create call, n=EDI live across Create for CMP EDI,9; register n here (register n was only tried as top decl B19R2) should restore PUSH/POP EDI and the MOV EDI,EAX copy, + toward 195. */ // B19R10: division before v0 store, see above
     CDef004717E0 &sr = *s; /* B20R121: reference alias sr for s fields (direct s-> every dose, reference never in this unit; assume R120/memcpy R119/helper R118 inert 197 vs orig 195). Orig ESI=s grouped PUSH EBX/EBP/ESI, field loads interleaved in Create arg setup; alias claimant may reseat grouped pushes. Confirm 195 PUSH EBP second; refute 197. */
     struct Vec004717E0 { int m0; int m1; int m2; }; *(Vec004717E0 *)vec = *(const Vec004717E0 *)&sr.m_8; /* B20R122: vec via 12B struct-copy assignment (memcpy R119/scalar stores before, ref sr R121/assume R120/helper respawn R118 inert 197 vs orig 195 prefix PUSH ESI vs EBP). Orig vec stores interleaved in Create arg setup m_8->[ESP+0x10], m_c->[ESP+0x1c] over m_10 store, LEA vec pushed 0x471844, model EBX/respawn EBP/s ESI grouped. Confirm 195 PUSH EBP second; refute 197. */ /* B20R119: vec via intrinsic memcpy from contiguous m_8 m_c m_10 (scalar vec stores every dose in 0 2 1 order; memcpy never in this unit, respawn helper R118 and pair R117 inert 197 vs orig 195). Orig m_c ECX early, m_10 EDX, vec stores interleaved with arg pushes. Confirm 195 PUSH EBP second; refute 197. */
-    if (0) vec[0] = s->m_8; /* B20R40: vec stores plain before Create, comma-arg stores dropped (comma form since B19R3, register s R38/register n R39 inert 189 vs orig 195). Orig stores v0=[ESP+0x10], v2 and v1 as explicit ESP stores interleaved with pushes, SAR EDI,2 after PUSH EBX; comma stores may fold into pushes (-6), plain v0/v2/v1 assigns in orig store order should restore explicit stores. */
-    if (0) *(vec + 1) = s->m_c; /* B20R115: ptr-arith vec[1] store (197 vs 195 prefix; subscript every dose). Orig ecx=[esi+0xc] early, store sunk between arg pushes; confirm 195, refute 197. */ /* R82w29: inline m_c, see vc note above */
+    /* R143: dead if(0) vec stores removed, see below */ /* B20R40: vec stores plain before Create, comma-arg stores dropped (comma form since B19R3, register s R38/register n R39 inert 189 vs orig 195). Orig stores v0=[ESP+0x10], v2 and v1 as explicit ESP stores interleaved with pushes, SAR EDI,2 after PUSH EBX; comma stores may fold into pushes (-6), plain v0/v2/v1 assigns in orig store order should restore explicit stores. */
+    /* R143: orig vec born only from struct-copy stores 0x471820-38, PUSH EBX/EBP/ESI grouped; confirm 195 PUSH EBP second, refute inert/regress */ /* B20R115: ptr-arith vec[1] store (197 vs 195 prefix; subscript every dose). Orig ecx=[esi+0xc] early, store sunk between arg pushes; confirm 195, refute 197. */ /* R82w29: inline m_c, see vc note above */
     model = ((CPool004717E0 *)g_004FC438->m_c)->Create00467530((n = t136 >> 2, model), (int)&vec /* R136: SAR sequenced in last-evaluated model arg, see t136 decl */ /* B20R116: vec address as whole-array pointer cast (array-decay (int)vec in every dose until explicit element address (int)&vec[0] R112, ptr-arith vec store R115 kept; whole-array &vec never tried). Orig LEA EAX,[ESP+0x20]/PUSH EAX 0x471844-48 materializes the vec frame address as a distinct node during Create arg setup, model EBX/respawn EBP/s ESI grouped PUSH at entry. The array-pointer cast is a different address node shape than decay or element address and may reseat the grouped pushes. Same address value. Confirm: 195, PUSH EBP second; refute: stays 197/PUSH ESI second. */, sr.m_14, /* B20R112: explicit vec element address (array-decay (int)vec in every dose; constant-left model tests R111 inert 197 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI). Orig LEA EAX,[ESP+0x20]/PUSH EAX 0x471844-48 materializes the vec frame address as a distinct node during Create arg setup. Address-of-element form may reseat model EBX/respawn EBP/s ESI into grouped PUSH EBX/EBP/ESI. Same pointer value. Confirm: 195, PUSH EBP second; refute: stays 197. */
                                  sr.m_18, sr.m_1c, respawn);
     // B19R8: explicit model = id copy after Create,
@@ -2468,8 +2469,8 @@ int Func00473B70(void *amx, int *params)
 int Func00473C80(void *amx, int *params) /* R140: wholesale plain macro-form restoration (E7 pattern, matched twin 0x473d50 shape; struct/count/pair/enum/assume soup, obj 196 vs orig 195). Plain cell/len/str locals, params re-reads, cell homed in dead params slot. Confirm 195 PUSH EBX +4 grouped; refute stays 196 or drops <=193. */
 {
     int *cell;
+    char *str; /* R143: str before len, matched-twin 0x473d50 decl order in exact plain form (str-first only pre-r140 soup; obj 195 exact byte-mismatch). Orig PUSH ECX/EBX/ESI/EDI grouped, str=ESI, len [EBP-4]. Confirm 195 grouped pushes/MOV EDI,params; refute size !=195 or delta unchanged. */
     int len;
-    char *str;
     if ((unsigned int)params[0] < 16) {
         Helper00491FA0(g_sz004BE5C8, params[0]);
         return 0;
@@ -2582,11 +2583,11 @@ int Func004756B0(void *amx, int *params) /* R140: wholesale plain macro-form res
 {
     struct { int v2[3]; int v1[3]; } L;
     int dist;
+    CPerPlayerObjPool32 *objs = g_004FC438->m_14; /* R143: re-apply r142 objs hoist (collateral-reverted with smallfuncs32 for 0x4717e0; r142 CI exact 200). Orig ECX=g retained guard->MOV ECX,[ECX+0x14] 0x4756e2, no reload. Confirm 200, single g load; refute size!=200 or delta unchanged. */
     if ((unsigned short)params[1] >= 1000 ||
         !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
-    CPerPlayerObjPool32 *objs = g_004FC438->m_14;
     L.v1[0] = params[3]; L.v1[1] = params[4]; L.v1[2] = params[5];
     L.v2[0] = params[6]; L.v2[1] = params[7]; L.v2[2] = params[8];
     unsigned short oid = (unsigned short)objs->Method00465460(
@@ -2635,7 +2636,7 @@ int Func00475830(void *amx, int *params) /* R140: wholesale plain macro-form res
         if (obj) {
             int *vec = obj->Method0049D8C0();
             int *cell;
-            Helper00403100(amx, params[3], (int *)&cell);
+            Helper00403100(*(void *volatile *)&amx, params[3], (int *)&cell); /* R143: volatile amx slot re-read at first helper (orig MOV EDI,[amx slot] 0x47589a after vec call, PUSH EDI x3; plain amx entry claimant may rotate EBX=params/ESI=pool). Confirm 197 PUSH EBX first, EDI load after vec call; refute inert or grows from re-loads. */
             *cell = vec[0];
             Helper00403100(amx, params[4], (int *)&cell);
             *cell = vec[1];

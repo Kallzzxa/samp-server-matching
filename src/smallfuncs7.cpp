@@ -1125,6 +1125,7 @@ struct CIter00482F40 { CNode00482F40 *m_0; }; /* R141: authentic _Tree iterator 
 struct CResult00482F40 {
     CIter00482F40 m_0;
     bool m_4;
+    __forceinline CResult00482F40() {} /* R143: user-declared result ctor (exact 140, lea/push &value orig 0x482f93 after m_10f before zero trio sinks to Helper setup thru R139 distinct-result/R140 const-ref/R141 iterator/R142 discard-return forms; result type trivial in every prior form, user ctor only on CSlots R126). Non-trivial sret type is a distinct construction claimant that may unpair &value lea/push from sret setup into the orig gap. Confirm lea/push between m_10f and trio at 140 frame 0x10; refute inert lea sinks. Layout/semantics/mangling unchanged. */
 };
 struct CUnk00482F40 {
     char _pad[0xc];

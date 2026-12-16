@@ -992,15 +992,19 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        4552/0x64 (aggregate packed into existing
        slots) or frame overshoot past 0x6c. Semantics
        identical, init sites unchanged. */
-    struct CBytePair115 {
-        unsigned char curByte;
-        char _pad115a[3];
-        unsigned char matchByte;
-        char _pad115b[3];
-    };
-    __declspec(align(8)) CBytePair115 bytePair115; /* B20R116: align(8) on padded byte-pair aggregate (obj 4552 vs orig 4548, frame 0x64 vs orig 0x6c; align(8) repPair R110, loose bytes R113/R114, unaligned aggregate R115 each inert alone, combination never tried). Confirm frame 0x6c and/or size toward 4548, no and esp,-8 realign; refute inert 4552/0x64 or realign grows */
-#define curByte bytePair115.curByte
-#define matchByte bytePair115.matchByte
+    /* R143: byte-pair struct claimant dropped, loose
+       upstream byte locals (obj 4631 vs orig 4548;
+       price-trio claimant drop r142 gave -32, this is
+       the next struct claimant). Orig homes curByte
+       in the dead-arg byte slot [esp+0x80] (store
+       0x48c838, movzx reload 0x48c9bd) and matchByte
+       in byte slot [esp+0x13] (0x48c951) -- neither
+       is an align(8) padded-pair member. Loose bytes
+       can pack into byte gaps/dead-arg slot as orig.
+       Confirm size drops toward 4548; refute inert
+       4631 or growth. Same init sites/uses. */
+    unsigned char curByte;
+    unsigned char matchByte;
     data = GetData(p);
     curByte = data[0];
     repMaxIndex = 0;

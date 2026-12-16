@@ -383,6 +383,7 @@ static __forceinline double ScaleKbitsReceived(
     return kbits * 0.001;
 }
 
+#pragma optimize("x", on) /* R143: Pentium-Pro scheduling x scoped to StatisticsToString only (obj 2351 vs orig 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 BEFORE mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; no optimize pragma ever scoped in this TU, cumulative cast removal R142 and signedness axis closed). Confirm: cluster flips or first diff past +0x380, size toward 2341; refute: identical cluster or size moves away, then drop pragma. Semantics/mangling unchanged. */
 void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top-level const on s param; sole cluster +0x380 orig mov edi,[esi+0x108] before mov [esp+0x78],ecx spill/fmul, obj spill first (R80 const connectionStartTime, R79 implicit receivedBits, R77 array-overlay queue all inert). Qualifier flags dosed on fields/locals/queue tree but never on the s parameter whose ESI base feeds both competing loads; s never reseated, loads/spill/vararg slots bit-identical, size should stay 2341. Risk: flag canonicalizes. */
                                           char *buffer,
                                           int verbosityLevel)

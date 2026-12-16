@@ -2294,9 +2294,11 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_INC:
             (*(cell *)(data + *cip++))++;
             break;
-        case OP_INC_S:
-            (*(cell *)(data + frm + *cip++))++;
+        case OP_INC_S: { /* R143: block-local pointer claimant (obj 5180 vs orig 5176; OP_INC_S never dosed, _S load/store operand-first R137-R142 inert, stk-family regressed). Orig 0x402890 eax=operand, edx=frm, add eax,edx, ecx=[eax+esi], add eax,esi, inc ecx, [eax]=ecx: data+addr materialised as a pointer in EAX before the store. Confirm INC_S pointer form, size toward 5176; refute inert 5180, revert. C89 block decl under /TC, semantics identical. */
+            cell *p143 = (cell *)(data + (*cip++ + frm));
+            (*p143)++;
             break;
+        }
         case OP_INC_I:
             (*(cell *)(data + pri))++;
             break;

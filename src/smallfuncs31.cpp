@@ -1310,8 +1310,9 @@ void CUnk0045D840::Wrap()
        [eax+ebp*4-4] / xor ebx,ebx / store, head==0
        same load, else m_0[head-1]. Semantics
        identical. */
+    cap = q.m_c, head = q.m_4; /* R143: cap/head born pre-loop, loop-top reload dropped (orig loads cap/head once 0x45d880-84, back-edge jmp 0x45d888 tail-only, reload only after inner pushes 0x45d8fa-fe; R140 loop-top reload on current skeleton). Confirm loads pre-loop/after-inner only, size toward 251; refute inert/size drops. */
     for (;;) {
-    cap = q.m_c, head = q.m_4; /* R140: cap/head reload at loop top (obj ~245 vs orig 251; orig reloads cap/head/tail at loop head 0x45d880-88 AND cap/head after inner loop, source cached across release call). Confirm toward 251 head reloads; refute inert/overshoot. */ /* B20R107: comma-sequenced cap/head initial loads (orig 251: mov ebp,[q.m_c] 45d880 then mov ebx,[q.m_4] 45d884, paired reloads 45d8fa/45d8fe; two separate statements in every dose through grouped decl R101, assignment-in-condition pop R103, pointer-deref head-1 R106). One expression node for the paired birth may reseat ebx/ebp succession against e/self/i. Confirm paired cap-then-head loads, size toward 251; refute inert or reseat/spill. Semantics identical. */
+    /* R140: cap/head reload at loop top (obj ~245 vs orig 251; orig reloads cap/head/tail at loop head 0x45d880-88 AND cap/head after inner loop, source cached across release call). Confirm toward 251 head reloads; refute inert/overshoot. */ /* B20R107: comma-sequenced cap/head initial loads (orig 251: mov ebp,[q.m_c] 45d880 then mov ebx,[q.m_4] 45d884, paired reloads 45d8fa/45d8fe; two separate statements in every dose through grouped decl R101, assignment-in-condition pop R103, pointer-deref head-1 R106). One expression node for the paired birth may reseat ebx/ebp succession against e/self/i. Confirm paired cap-then-head loads, size toward 251; refute inert or reseat/spill. Semantics identical. */
         /* B20R74: register tail in fused context
            (register pp R59 + register head R57 still
            obj 245 vs orig 251; register tail was only
@@ -2402,7 +2403,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         memcpy(d, &src[2 + pad], *o); // R138: commuted subscript index memcpy arm only, memmove arm kept pad + 2 (orig lea esi,[esi+edi+2] 0x463d34 pad=esi index/src=edi base, obj 255 vs orig 254 thru R137 plain srcOk; index order never commuted in tail arms). Confirm lea [esi+edi+2] kept size 254; refute inert 255/lea flips.
         return 1;
     }
-    Helper004A0850(d, &src[pad + 2], *o);
+    Helper004A0850(d, &src[2 + pad], *o); /* R143: commuted subscript memmove arm, matching memcpy arm R138 (orig lea eax,[esi+edi+2] 0x463d15 pad=esi index/src=edi base, same as memcpy lea esi,[esi+edi+2] 0x463d34; r142 dose unjudged, lost in smallfuncs31 file revert for 0x45d840). Confirm size 254; refute inert 255. */
     return 1;
     }
     fail: /* B20R105: shared fail label, see h check above */

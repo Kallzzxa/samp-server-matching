@@ -317,8 +317,20 @@ struct CAddr45 {
        refute inert 1580 or double-copy overshoot. */
     __forceinline CAddr45(const CAddr45 &o138)
     {
-        m_0 = o138.m_0;
-        m_4 = o138.m_4;
+        /* R143: memcpy body (obj 1580 vs orig 1595;
+           memberwise body r138 inert, const-ref
+           Dispatch r141 inert, dtor r142 regressed
+           1503 -- not repeated). Orig fills the V9
+           arg slot via dest address: sub esp,8 /
+           mov eax,esp / mov [eax],ebx / mov bx,word
+           port / mov [eax+4],bx 0x45e7fe-0x45e80a,
+           twin 0x45eac3. Memberwise assignments
+           scalarise to field pushes; memcpy(this,...)
+           forces eax=dest materialisation + dword/
+           word stores, ~7B/site = the deficit.
+           Confirm obj->1595 slot fill both sites;
+           refute inert 1580 or overshoot. */
+        (void)memcpy(this, &o138, sizeof(*this));
     }
 };
 #pragma pack(pop)
