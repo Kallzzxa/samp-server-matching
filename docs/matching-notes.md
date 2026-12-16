@@ -4021,3 +4021,39 @@ bytes 557273/652768 = 85.37%)**, total **4001/5243
 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 114 (2026-12-16)
+
+48 workers (6 file-partitioned coordinators x 8) over the
+173-unit mismatch pool: 158 units dosed across 38 files
+(5c69ba4), 15 skipped -- Packet_ClientJoin 0x49cea0 (no
+honest new structural lever, obj still 1649 vs orig 1646,
+its 4 funclets 0x4b1cc0/1ccb/1cd6/1cf8 still uncredited),
+logprintf 0x492160 (x87-tail axes exhausted), 11 natives
+units on worker 429 (w08/w20/w27/w39/w59/w61), and 2 doses
+rejected pre-commit (lzma42 0x48b560 const-pointer would
+not compile, smallfuncs34 0x48f600 volatile-ref temporary
+binding ill-formed). First CI 49687321819 failed compile:
+enum id reversed subscript in natives_r9_w49, fixed
+6438867 (int cast). RunUpdateCycle 0x4587f0: prefix moved
+from dtor-bearing base to dtor-bearing member prefixWrap
+beside sha/cipher wraps; obj unchanged 4767 vs orig 4780,
+funclet 0x4b0ff7 not credited. ProcessNetworkPacket
+pingId live-range split before the 0x37 guard undid the
+round-113 overshoot: obj 2994 -> 2986 vs orig 2989.
+amx_Exec explicit OP_FILE/OP_JUMP_PRI/OP_CASETBL case
+labels, obj still 5192 vs orig 5176. CI run 49687632472
+success: byte-match summary 3824/4152 (same as rounds
+104-113), funclets 178/183, uncredited still 0x4b0ff7 +
+Packet_ClientJoin 4, zero gains, zero losses (matched.txt
+set fully present in CI MATCH + credited funclets). Three
+pool units MISSING SYM unjudged (0x474b40/0x48aad0/
+0x498340, top-level const params mangle Q/PB); units.csv
+rows corrected to actual mangling in the record commit so
+the next CI judges them. matched.txt unchanged:
+samp-server **3562/3740 (95.24%, bytes 557273/652768 =
+85.37%)**, total **4001/5243 (76.31%, bytes 68.19%)**.
+Remaining: 178 (173 units + 5 funclets).
+samp-npc/announce regression check: no losses (392/1373,
+47/130 unchanged). Plateau, satuan/round; 100% all-C++
+not near, link step not done.

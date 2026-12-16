@@ -3550,7 +3550,7 @@ samp-server,0x00489e00,?Wrap@CUnk00489E00@@QAEXHHHEE@Z,src/smallfuncs42.cpp,
 samp-server,0x00489fc0,?Wrap@CUnk00489FC0@@QAE_NHH@Z,src/smallfuncs42.cpp,
 samp-server,0x0048a340,?Wrap@CUnk0048A340@@QAEXHE@Z,src/smallfuncs42.cpp,
 samp-server,0x0048a4c0,?Method0048A4C0@CUnk0048A4C0@@QAEXHHH@Z,src/smallfuncs42.cpp,
-samp-server,0x0048aad0,?Func0048AAD0@@YAHPAUCUnk0048AAD0@@IIIIPAUCAlloc424@@@Z,src/lzma42.cpp,/Ob1
+samp-server,0x0048aad0,?Func0048AAD0@@YAHQAUCUnk0048AAD0@@IIIIPAUCAlloc424@@@Z,src/lzma42.cpp,/Ob1
 samp-server,0x0048aeb0,?Func0048AEB0@@YAPAIIIIRBERAIIII1I@Z,src/lzma42.cpp,/Ob2
 samp-server,0x0048b030,?Func0048B030@@YAXIIIRBERAIIII@Z,src/lzma42.cpp,/Ob2
 samp-server,0x0048b210,?Func0048B210@@YAIPAUCMf424@@PAI@Z,src/lzma42.cpp,/Ob1
@@ -3595,7 +3595,7 @@ samp-server,0x00497170,?Wrap@CUnk00497170@@QAEHEHHHPBD0EE@Z,src/smallfuncs44.cpp
 samp-server,0x00497750,?Func00497750@@YAXPAUCRpc44A@@@Z,src/smallfuncs44.cpp,
 samp-server,0x00497cc0,?Func00497CC0@@YAXPAUCRak44A@@@Z,src/smallfuncs44.cpp,
 samp-server,0x00497ef0,?Func00497EF0@@YAXPAUCRpc44A@@@Z,src/smallfuncs44.cpp,
-samp-server,0x00498340,?Func00498340@@YAXPAUCRpc44A@@@Z,src/smallfuncs44.cpp,
+samp-server,0x00498340,?Func00498340@@YAXQAUCRpc44A@@@Z,src/smallfuncs44.cpp,
 samp-server,0x00498780,?Func00498780@@YAXPAUCRpc44A@@@Z,src/smallfuncs44.cpp,
 samp-server,0x00498ea0,?Func00498EA0@@YAXPAUCRpc44A@@@Z,src/smallfuncs44.cpp,
 samp-server,0x00499090,?Func00499090@@YAXPAUCRpc44A@@@Z,src/smallfuncs44.cpp,
@@ -3966,7 +3966,7 @@ samp-server,0x00474360,?Func00474360@@YAHPAXPAH@Z,src/natives_r9_w27.cpp,
 samp-server,0x004743c0,?Func004743C0@@YAHPAXPAH@Z,src/natives_r9_w27.cpp,
 samp-server,0x00474b10,?Func00474B10@@YAHPAXPAH@Z,src/natives_r9_w27.cpp,
 samp-server,0x00474b30,?Func00474B30@@YAHPAXPAH@Z,src/natives_r9_w27.cpp,
-samp-server,0x00474b40,?Func00474B40@@YAHPAXPAH@Z,src/natives_r9_w27.cpp,
+samp-server,0x00474b40,?Func00474B40@@YAHPAXPBH@Z,src/natives_r9_w27.cpp,
 samp-server,0x00474c20,?Func00474C20@@YAHPAXPAH@Z,src/natives_r9_w28.cpp,
 samp-server,0x00474cf0,?Func00474CF0@@YAHPAXPAH@Z,src/natives_r9_w28.cpp,
 samp-server,0x00474da0,?Func00474DA0@@YAHPAXPAH@Z,src/natives_r9_w28.cpp,
