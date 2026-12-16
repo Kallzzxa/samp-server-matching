@@ -1958,7 +1958,7 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
        restore whole-int64 equality. */
     if (cachedLo == (int)offset &&
         ((int *)&p->m_18)[1] == ((int *)&offset)[1] &&
-        offset) {
+        (((int)offset | ((int *)&offset)[1]) != 0)) {
         node = p->m_20;
     } else {
     __int64 pos = 0; /* B20R115: register hint dropped on pos (obj 233 vs orig 228 thru R114 optimize-sg; R104 tail assign-in-cond, R105/R107 n-forms, R106 guarded do-while walk, R108 off-copy elim, R109 register avail, R110 const src, R111 optimize-s, R112 register dest, R113 register p, R114 sg). Orig pos is a pure caller-saved pair: xor eax,eax/xor ecx,ecx 0x40e1cd-cf after mov ebx,[edx+4], add eax,0x3fc/adc ecx,0, cmp ecx,esi/cmp eax,ebp 0x40e1dd-e3, never homed, dead at the join. Current form carries TWO register __int64 claimants (pos + register-const offset param R97) competing for the ebp/esi pair orig gives offset alone, on top of register node/pp/rem/avail/src and register p/dest/len params; register pos was inert back at R9 in a far smaller claimant set and has never been dropped in the current set. Plain pos asks VC7.1 to seat it eax/ecx as orig and leave ebp/esi to offset in the staggered prologue, shedding homing toward 228. Same type/value/order/semantics, mangling untouched. Confirm: size toward 228, xor eax/ecx pos after node load, cmp ecx,ebp before push esi; refute: inert 233 or walk reseat/size grows. */

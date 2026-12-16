@@ -500,7 +500,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            layout/size moves. Same call/store/order. */
         DWORD dwSupports = pPluginData->Supports(); /* B20R129: const Supports temp (exact 360, Amx seats orig edx/eax vs obj eax/ecx; unmasked split r127 new node, never const; dwSupports only stored/compared). Confirm diff bytes +0xcf.. clear size 360; refute seats unchanged. */ /* B20R127: unmasked Supports() temp split (exact 360, Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx +0xcf/+0xd5/+0xdc/+0xe2; R100 masked iVersion inert, assignment-in-condition kept since R38, helper forms R118-R126 inert). Orig 0x46a669 call eax/mov [esi+4],eax/and eax,0xffff/cmp eax,0x220/jle -- full value lives eax through member store then masked compare, log/flag reload member. Named unmasked local gives eax value own live range ending at compare, upstream of Amx pair. Confirm 4 diff bytes clear size 360; refute seats unchanged or [esi+4] reload materialises/size moves. Same call/store/order, mangling unchanged. */
         pPluginData->dwSupportFlags = dwSupports;
-        if ((dwSupports & SUPPORTS_VERSION_MASK) > 0x220) {
+        if (0x220 < (dwSupports & SUPPORTS_VERSION_MASK)) {
             logprintf("  Unsupported version - This plugin requires version %x.",
                       pPluginData->dwSupportFlags &
                           SUPPORTS_VERSION_MASK);

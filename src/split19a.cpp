@@ -645,9 +645,9 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
                the shuffle. Byte equality unchanged
                (both sides unsigned char), mangling
                unchanged. */
-            if (((b = (const unsigned char *)sub),
-                 (ca = (unsigned char)Helper00468C60_19(
-                     (unsigned char)*s))) ==
+            if (((ca = (unsigned char)Helper00468C60_19(
+                     (unsigned char)*s)),
+                 (b = (const unsigned char *)sub), ca) ==
                 (unsigned char)Helper00468C60_19(
                     (unsigned char)*
                         (volatile const char *)sub)) {

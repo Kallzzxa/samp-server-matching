@@ -642,7 +642,7 @@ int Func00471C40(register const SAmx00471C40 amx,
        at +0x3, lea/mov [ebp-4], size 130; refute:
        inert at 127. Semantics/mangling unchanged,
        twin 0x004774c0 untouched. */
-    if (len <= 0 || (str = (char *)_alloca(n)) == 0) { /* B20R114: explicit zero alloca test (obj 127 vs orig 130, len coalesces into dead amx home [ebp+8]; compound condition R107 kept implicit negation, alloca test form never varied). Orig 0x471c82 mov esi,esp / test esi,esi / jz fail 0x471c9a, str born inside the second test. Confirm: push ecx len slot at +0x3, lea/mov [ebp-4], size 130; refute: inert 127. Semantics/mangling unchanged, twin untouched. */
+    if (0 >= len || (str = (char *)_alloca(n)) == 0) { /* B20R114: explicit zero alloca test (obj 127 vs orig 130, len coalesces into dead amx home [ebp+8]; compound condition R107 kept implicit negation, alloca test form never varied). Orig 0x471c82 mov esi,esp / test esi,esi / jz fail 0x471c9a, str born inside the second test. Confirm: push ecx len slot at +0x3, lea/mov [ebp-4], size 130; refute: inert 127. Semantics/mangling unchanged, twin untouched. */
         goto fail00471C40;
     }
     Helper00403350(str, (int)params, 0, n);

@@ -221,7 +221,7 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
             (unsigned int &)hashSizeSum |= (unsigned int)hashSizeSum >> 1; /* B20R109: compound-assign smear orig or ecx,eax mutated home 0x48ab6f (376 vs orig 374) */
             (unsigned int &)hashSizeSum |= (unsigned int)hashSizeSum >> 2; /* B20R111: compound-assign smear step 2 (orig 374 obj 376 extra push/pop push-ebp-first; orig mov eax,ecx/shr eax,2/or ecx,eax 0x48ab78-7d mutates the ecx home in place like every smear step; R109 compound-assigned only the >>1 step, >>2 stayed plain enum reassign which may birth a second claimant competing for the fifth callee-saved seat. Same value/order, frame/EH unchanged. Confirm: ecx home mutated through smear chain, size toward 374 push edi first; refute: inert 376/push ebp) */
             (unsigned int &)hashSizeSum |= (unsigned int)hashSizeSum >> 4; /* B20R112: compound-assign smear step >>4 continuing R109/R111 (orig mov eax,ecx/shr eax,4/or ecx,eax 0x48ab7f-84 mutates ecx home in place; plain enum reassign may birth second claimant for fifth seat, obj 376 vs orig 374 push-ebp-first. Confirm ecx home mutated through smear, size toward 374 push edi first; refute inert) */
-            (unsigned int &)hashSizeSum |= ((unsigned int)hashSizeSum | 0x1fffe00) >> 8; /* B20R116: compound-assign >>8 smear step (orig mutates hash home in place, or eax,ecx/shr eax,1 tail; >>1/>>2/>>4/final compound R109-R115, >>8 plain reassign. Confirm size toward 374; refute inert 376) */ /* B20R105 enum smear, unsigned shift */
+            hashSizeSum = (EHashSum0048AAD0)((((unsigned int)hashSizeSum | 0x1fffe00) >> 8) | (unsigned int)hashSizeSum); /* B20R116: compound-assign >>8 smear step (orig mutates hash home in place, or eax,ecx/shr eax,1 tail; >>1/>>2/>>4/final compound R109-R115, >>8 plain reassign. Confirm size toward 374; refute inert 376) */ /* B20R105 enum smear, unsigned shift */
             (unsigned int &)hashSizeSum >>= 1; /* B20R115: compound-assign final smear shift (orig shr eax,1 in place 0x48ab92 after or eax,ecx 0x48ab90, cmp eax,0x1000000 0x48ab94; R109/R111/R112 compound-assigned only the >>1/>>2/>>4 or-steps, this final shift stayed plain enum reassign which may birth a second claimant for the fifth callee-saved seat, obj 376 vs orig 374 push-ebp-first. Confirm shr in place, size toward 374 push edi first; refute inert 376) */
             if (hashSizeSum > 0x1000000) {
                 if (numHashBytes == 3)
@@ -1793,6 +1793,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
            only, no index register -- dist[0]/dist[1]
            index form was the B18R5 dose vs dist[count];
            deref form untried on current shape). */
+        const int limitHit = (len == lenLimitReg);
         *dist = len;
         *(dist + 1) = delta2;
         count = (ECount0048B210)2; /* B20R112 enum assign */
@@ -1802,7 +1803,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
            [esp+0x1c] at 0x48b2d0 is dosed at the
            second call below instead, where the same
            reload at 0x48b33a feeds push ecx). */
-        if (len == lenLimitReg) { /* B20R88: cmp edi,ecx */
+        if (limitHit) { /* B20R88: cmp edi,ecx */
             /* B20R52: cur arg reloaded from p->m_0 (obj390 vs orig396; asm mov edx,[esi] m_0 reload at 0x48b2f4 before push edx for the 0x48b030 call -- cur local register-resident misses field reload; hashValue spill R51 moved 378->390, continue with remaining asm reloads). */
             /* B20R76: field-arg copies for the first
                call too, born in asm load order (obj
@@ -2230,7 +2231,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
         /* B20R40: negDelta aliased onto dead hash2Value slot, twin 0x48b560 form (asm neg edx, mov [esp+0x1c],edx -- same slot as hash2 store at 48b401, loop reload mov ebx,[esp+0x1c]; address-taken hash2Value gets the frame home + store/reload pair orig has, without volatile reloads at delta2/hash uses). */
         volatile int &negDelta = *(volatile int *)&hash2Value;
         negDelta = -(int)delta2;
-        pp = cur + len;
+        pp = len + cur;
         /* B20R38: named end pointer (obj 444 vs orig
            446; asm ecx=lenLimit loaded before the
            count test, eax=cur+len, lea edx,[ebx+ecx]
@@ -2638,7 +2639,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
                                     aCyc, aCycSize,
                                     aCut,
                                     dist + count);
-        count = (ECount0048B560)(result - dist); /* B20R108 enum assign */
+        count = (ECount0048B560)(((char *)result - (char *)dist) >> 2); /* B20R108 enum assign */
     }
 advance:
     /* R34: spelled advance tail, twin 0x48b3a0 R33

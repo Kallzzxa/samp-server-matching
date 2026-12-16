@@ -853,6 +853,7 @@ int Func0047AB50(register void *amx, register int * const params) /* B20R124: re
     if (pid >= (unsigned short)1000) goto fail0047AB50; /* B20R121: first guard split, net/pool born after bound check (obj 425 vs orig 426, one a1 seat; inline flat-or guard R116, forceinline clone R117, pragma wx R118-R119, named wid R120 inert, net/pool always born before the guard). Orig mov ax,[ebx+4]/cmp ax,0x3e8, push esi/mov esi,ds:g 8b35/mov ecx,[esi+8] pool/push edi/jae fail, movzx edx,ax slot je fail -- pid ax is live across the net birth, so net cannot seat eax; with net/pool declared before the guard VC schedules the a1 g load ahead of the pid load. Spelling the bound branch first, then net/pool inside a scope ending before the fail label, then the slot test, pins that liveness. Confirm: obj 426, first g 8b35, cmp/jae and slot je kept; refute: still 425 (net hoisted to a1) or reshuffle. Same checks/values/order of slot and getters, bs EH scope unchanged. */
     {
     register CNetW50 * const net = g_004FC438; /* B20R94: const register net (obj 425 vs orig 426, one a1 seat; register/volatile net R57-R84, const tpool/player/target/pool R87-R90, const params R92, const pid R93 inert; net itself never const here). Orig mov ax,[ebx+4]/cmp ax,0x3e8/push esi/mov esi,ds:g 8b35/mov ecx,[esi+8] pool ecx through guards/GetPlayer, fresh g edx 8b15, Send g ecx 8b0d; write-once const on the esi-seat value reseeds colouring so the first g load takes esi 8b35 not eax a1. Confirm: obj 426, first g load 8b35; refute: stays 425. Same value/order; net never reseated, Send-via-net unchanged. */ /* B20R84 plain net init (volatile R80 inert) so Send-via-net below can rematerialise ds:g */
+    __assume(net != 0);
     register CPlayerPoolW50 * const pool = net->m_8; /* B20R90: const pool claimant (orig mov ax,[ebx+4]/cmp ax,1000/push esi/mov esi,ds:g 8b35/mov ecx,[esi+8] pool ecx through guards/GetPlayer, fresh g edx 8b15, Send g ecx 8b0d; obj 425 vs orig 426 one a1 seat after register pool R75, register/volatile pid/tguard/tid/net R74-R83, const tpool R87/player R88/target R89, pool never const). Write-once const strengthens ecx destination so net g load takes esi 8b35 not eax a1. Confirm 426 first g 8b35; refute 425. */
     { enum EPslot0047AB50 { EPslot0047AB50_ };
       register const EPslot0047AB50 pslot =
@@ -1125,7 +1126,7 @@ struct CPlayerPoolW50Team {
     CPlayerW50 *m_25d84[1000]; /* B20R117: forceinline cloned neg getter in exclusive Team clone (obj 290 vs orig 289; slot clone already forceinline, player getter via shared plain-inline Neg in every dose, orig getter inlined cmp ax,0x3e8 jb xor eax movzx eax,ax load via retained ecx 0x47ad58-65). Inline boundary at getter site only, shared helper and matched siblings untouched. Confirm obj 289 dying ebx/edi pair kept; refute still 290. Same bound/index/value. */
     __forceinline CPlayerW50 *GetPlayer(unsigned short id)
     {
-        if (id >= 1000) {
+        if (1000 <= id) {
             return 0;
         }
         return m_25d84[id];

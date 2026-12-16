@@ -1639,8 +1639,11 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                            directly from param slots
                            ebx=[esp+0x54] / bx=word
                            [esp+0x58], no addr temp. */
+                        CAddr45 addrCopy45;
+                        addrCopy45.m_0 = addr.m_0;
+                        addrCopy45.m_4 = addr.m_4;
                         plugins->m_0[j]->V9(packet, m_6f8,
-                                            addr, /* B20R128: playerId forwarded by value */
+                                            addrCopy45,
                                             (int)timeMs, 1);
                     } while ((j = j + 1) < plugins->m_4); /* B20R119: explicit load-add-store j increment in priority plugin-loop condition, completing R118 resend site (obj ~1593 vs orig 1595; fused priority preincrement never respelled). Orig tail 0x45eae2-0x45eaec: ecx=plugins slot, eax=plugins->m_4, inc edi (j) 0x45eae9, cmp edi,eax, jc body -- same edi value node as resend tail 0x45e824. Naming j as value operand at both sites may seat that node vs fused preincrement folding into compare. Confirm obj 1595 inc edi/cmp edi,eax at both tails; refute inert 1593. Same value/order. */
                 }

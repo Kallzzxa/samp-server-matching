@@ -1684,8 +1684,8 @@ bool CRakPeer::RunUpdateCycle()
                    reads R35 removed (alloc still pushes
                    the nbits-derived eax as orig) targets
                    roughly +21 of the -33. Same values. */
-                m_7e8 += (numberOfBitsUsed + 7) >> 3;
-                if (numberOfBitsUsed > 0) {
+                m_7e8 += (nbits + 7) >> 3; /* R133 */
+                if ((unsigned int)nbits > 0) {
                     char *buf = (char *)Helper004A12F1(
                         (nbits + 7) >> 3);
                     memcpy(buf, bs.m_c, (bs.m_0 + 7) >> 3);

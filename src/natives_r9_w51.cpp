@@ -852,7 +852,7 @@ int Func0047B180(register void * const amx, register int *params) /* R132 */ /* 
        486; refute: same 4 bytes, slot seat moves
        off edi, or size moves. Same bound/slot/
        tests/order/epilogues/semantics. */
-    if ((unsigned short)p[1] >= 1000 ||
+    if (1000 <= (unsigned short)p[1] ||
         !((CPlayerPoolW51 *)pools.player)->m_24de4[(unsigned short)p[1]]) {
         return 0;
     }

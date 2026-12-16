@@ -1551,6 +1551,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * dose moves to numFastBytes above. */
         /* R84: isMatchProb declared at function scope. */
 
+        volatile unsigned int lenMain;
+        volatile unsigned int numPairs;
         if ((lenMain = ReadMatchDistances(p, (unsigned int *)&numPairs)) >=
             EU(p, 0x2c)) { /* R104: assignment-in-condition, orig cmp eax,ecx before lenMain slot store */
             EU(p, 0x24) = numPairs;

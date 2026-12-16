@@ -1042,8 +1042,9 @@ void __stdcall ProcessNetworkPacket(
                               "connection cookie.",
                               systemAddress.ToString(1));
                 buffer[0] = 0x1a;
+                ba ^= g_004FC474; /* R133 */
                 *(unsigned short *)(buffer + 1) =
-                    (unsigned short)(ba ^ g_004FC474);
+                    (unsigned short)ba;
                 // B19R14: second site reads port directly
                 // (R12 single-site banned SendTo inert,
                 // obj 2986 vs orig 2989; CSE absorbed

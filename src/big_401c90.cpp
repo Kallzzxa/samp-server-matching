@@ -2627,9 +2627,9 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             operand = *cip++;
             if (retval != 0)
                 *retval = pri;
-            amx->pri = pri;
             amx->alt = alt;
             amx->frm = frm;
+            amx->pri = pri;
             amx->cip = (cell)((unsigned char *)cip - code);
             if (operand == AMX_ERR_SLEEP) {
                 amx->reset_stk = reset_stk;
