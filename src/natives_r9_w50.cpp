@@ -883,7 +883,7 @@ int Func0047AB50(void *amx, int *params) /* R142: plain macro-form conversion (o
            ecx so a g load takes its orig 8b35/8b15 seat
            instead of a1. Confirm: obj 426; refute: still
            425 or slot seats edx). */
-        if (pool->GetSlotState((unsigned short)params[2])) { /* R142: plain target guard */
+        if (pool->GetSlotState((unsigned short)params[2])) { /* R142: plain target guard
            slot claimant (obj 425 vs orig 426, one a1 seat;
            register tslot dropped R91, inline slot test since
            then). Orig slot is a named-seat dying value:
