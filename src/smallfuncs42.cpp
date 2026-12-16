@@ -1616,7 +1616,7 @@ struct CUnk00487040 {
     void Wrap422_00484080();
     void Wrap422_00483630(unsigned char a);
     void Wrap422(CDriver422 *src, int a2);
-    void NormAngle040(double a) /* B20R127: angle normalize as inline member, three member stores (orig fmul, fcom -180 before fst m_2d21, jp fcom 180 same st0, fadd/fsub fstp, else fstp st0, no fld; return-helper thru R126 obj 595 vs 593 d9 round-trip. Confirm: 593, fcom before fst, no fld; refute: round-trip persists) */ { if ((m_2d21 = (float)a) < g422_004B2700) m_2d21 += g422_004BB338; else if (g422_004BB338 <= m_2d21) m_2d21 -= g422_004BB338; }
+    void NormAngle040(double a) /* B20R127: angle normalize as inline member, three member stores (orig fmul, fcom -180 before fst m_2d21, jp fcom 180 same st0, fadd/fsub fstp, else fstp st0, no fld; return-helper thru R126 obj 595 vs 593 d9 round-trip. Confirm: 593, fcom before fst, no fld; refute: round-trip persists) */ { if ((m_2d21 = (float)a), a < g422_004B2700) m_2d21 = (float)(a + g422_004BB338); else if (g422_004BB338 <= a) m_2d21 = (float)(a - g422_004BB338); }
 };
 #pragma pack(pop)
 
@@ -4627,8 +4627,8 @@ tail423fc0:;
        drops the reload, -5. */
     /* B20R53: tail Send re-reads m_64, not id local (orig xor eax,eax; mov ax,[esi+0x64]; push 2; push edi; lea ecx,[bs]; push eax -- send arg is a fresh zero-extended m_64 load, ebx=id only feeds the fr.x write; obj 609 vs orig 618 -9, B20R16 id-reuse dropped exactly this reload). */
     register const union { int i; unsigned short s; } sv = { m_64 }; /* B20R108: register const sv decl-init from m_64, {0}+sv.s assign dropped (orig xor eax,eax 0x48a1d6/mov ax,[esi+0x64] 0x48a1d8/push eax tail send, sv wholly eax read once never rewritten; decl-init {0} R91 plain mutable, register/const/decl-init-from-m_64 never on this tail sv -- twins got it R100 0x489e00/R105 0x48a4c0. Confirm: xor eax/mov ax at send, size toward 618; refute: movzx eax replaces pair or size grows) */ /* B20R91: sv zero via union declaration-init, ushort view assigned after (orig xor eax,eax @0x48a1d6; mov ax,word [esi+0x64] @0x48a1d8; push 2; push edi; lea ecx,[bs]; push eax -- sv materializes wholly in eax at the send, no slot traffic. Prior axes: sv union form R82, sv.i full-width read, want/cl decl-init R87/R88, plain id16 R89, split ++bl R90 -- sv itself still separate declaration plus sv.i=0 assignment, a two-claimant form decl-init was never applied to in this unit. Decl-init { 0 } makes sv a single claimant born zeroed, then sv.s=m_64 is the mov ax half, mirroring orig xor/mov16 pair. Same value/args/order. Confirm: xor eax,eax + mov ax,[esi+0x64] at send, no sv slot store, size toward 618; refute: unchanged/grows or sv slot zero-store appears) */ /* R82W57: tail send id through zeroed int/ushort union sv (orig xor eax,eax; mov ax,[esi+0x64]; push 2; push edi; lea ecx,[bs]; push eax -- fresh zero-extended m_64 at send while callbacks/tail id use movzx; plain m_64 ushort arg widens via movzx eax,word [esi+0x64], 1 byte short of xor/mov16; sv transplant proven shape B20R53 in 0x48a4c0 and B20R73 in twin 0x489e00, untried at this tail send -- B20R53 here only restored the re-read, not the union form; same value, sv.i full-width as twin). */
-    ((CNet423u *)g423_004FC438)
-        ->SendB423_00493B20(g423_sz004BEF6C, &bs, sv.i, tov.i, 2);
+    register CNet423u *const netTail = (CNet423u *)g423_004FC438;
+    netTail->SendB423_00493B20(g423_sz004BEF6C, &bs, sv.i, tov.i, 2);
     return 1;
     }
 }

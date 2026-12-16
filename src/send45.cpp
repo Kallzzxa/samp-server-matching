@@ -1251,8 +1251,11 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                        struct-copy argument can only be
                        built in the arg slot at the call.
                        Same 6 field bytes. */
+                    CAddr45 addrCopy45;
+                    addrCopy45.m_0 = addr.m_0;
+                    addrCopy45.m_4 = addr.m_4;
                     plugins->m_0[j]->V9(packet, m_6f8,
-                                        addr, /* B20R128: playerId forwarded by value */
+                                        addrCopy45,
                                         (int)timeMs, 1);
                 } while ((j = j + 1) < plugins->m_4); /* R118: explicit load-add-store j increment in resend plugin-loop condition (prev: explicit form exhausted at statement sites R84-R116, register timeMs R117; fused ++j in condition never respelled, obj ~1593 vs orig 1595). Orig tail 0x45e81d-0x45e827: ebx=plugins slot, eax=plugins->m_4, inc edi (j), cmp edi,eax, jc body -- j materialised as edi value node before compare. Naming j as value operand may seat that edi node vs fused preincrement folding into compare. Confirm obj 1595 inc edi/cmp edi,eax; refute inert 1593. Same value/order, priority ++j untouched. */
             }

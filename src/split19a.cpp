@@ -132,7 +132,7 @@
    and can seat claimants differently; char(char)
    restores the twin's extension/claimant shape.
    Semantics identical for all byte values. */
-__declspec(noinline) char Helper00468C60_19(char c)
+static __declspec(noinline) char Helper00468C60_19(char c)
 {
     if (c > 0x60 && c < 0x7b)
         return (char)(c - 0x20);

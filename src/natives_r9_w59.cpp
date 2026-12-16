@@ -574,7 +574,7 @@ int Func0047EDF0(register void * const, register int * const params) /* B20R127:
             if ((mf & 1) < 1) { goto fail103; } /* B20R128: mf bit test as <1 (negated pre-R110, ==0 since R110, <1 never; orig test al,1/je fail 0x47ee7d-7f, size 292). Confirm a801 74 size 292; refute inert. */ /* B20R110: mf explicit equality-to-zero test vs negated bit test (orig mov al,[ecx+0x96]/test al,1/je fail, edx=params/ecx=[g] before SEH pushes; confirm 8b542408 8b0d38c44f00 before 6aff, a801 je, size 292; refute unchanged/inert, ecx=[g] still sunk) */
             {
                 obj->m_96 = mf & 0xfe;
-                CBitW59 bs;
+                CBitW59 bs = CBitW59();
                 /* B20R46: int-wrapper temp declared after
                    bs (matched w50 int x shape). Asm:
                    push 1, push 0x10, lea eax,temp, push
@@ -939,8 +939,10 @@ int Func0047F7E0(register void *, register int *params) /* B20R127: unnamed amx 
        (R86) still leaves the net/objPool seat swap;
        register+const on pool pins the third claimant
        in orig order. Same pool/checks/order. */
-    register CPlayerPoolW59 * const pool(g_004FC438->m_8);
-    if (1000 <= *(unsigned short *)&params[2]) {
+    register CPlayerPoolW59 *pool;
+    if ((1000 <= *(unsigned short *)&params[2],
+         pool = g_004FC438->m_8,
+         1000 <= *(unsigned short *)&params[2])) {
         goto fail105;
     }
     register CPlayerW59 *playerSlot(pool->m_25d84[*(unsigned short *)&params[2]]); if (!playerSlot) { goto fail105; } /* B20R120: playerSlot direct-init birth + separate null test, assignment-in-condition dropped (claimant-birth axis, twin objectSlot R116 in this unit, e FAC0 R115, player F9D0 R116; playerSlot assignment-born since R106 through net-drop R119). Orig mov eax,[ecx+edx*4+0x25d84] slot, test eax, je fail -- transient eax claimant, size 481. Confirm 8b15[g] before 6aff, slot test eax, size 481; refute inert or size moves. */ /* B20R106: playerSlot born by assignment-in-condition (claimant-birth axis; statement decl + separate test in every form through typed slot R100/send-lvalue R104/goto R105, assignment-in-condition never in F7E0). Orig mov eax,[ecx+edx*4+0x25d84]/test eax,eax/je 0x47f9a9 at 0x47f840-49 -- slot value consumed by its own test, dead immediately, net edx=[g] before SEH pushes 0x47f7e6, ecx=[edx+0x14] objPool, size 481. Condition-birth ties the slot claimant to the branch, reseeding entry colouring against the net/objPool seat swap; retained if(!playerSlot) below CSEs to nothing. Same slot/checks/order. Confirm: 8b1538c44f00 before 6aff, single eax slot test/je, size 481; refute: duplicate test emitted, seat swap persists, or inert. */ /* B20R100: typed playerSlot, void* conversion dropped (twin of R99 typed objectSlot, never applied to player slot: void* since R97 named slot). Orig mov ax,[esi+8]/cmp ax,0x3e8/mov ecx,[edx+8] pool/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je fail 0x47f82c-0x47f849, symmetric with object slot mov eax,[ecx+eax*4+0xf46280]/test eax/je, net edx=[g] before SEH pushes 0x47f7e6, objPool ecx, params esi. The void* conversion is an extra claimant form the typed objectSlot twin removed; typed write-once eax slot reseeds entry colouring aiming mov edx,[g] before 6aff. Same slot/check/order/frame/EH, size 481. Confirm: 8b1538c44f00 before 6aff, eax slot test, size 481; refute: inert or net/objPool seat swap persists. */ /* B20R97: named const register player slot temp (obj toward orig 481; direct player slot R96, direct object slot R95, register amx, explicit bound check, register-const net/objPool/pool tried, slot value never a named local here). Orig mov ax,[esi+8]/cmp ax,0x3e8/mov ecx,[edx+8] pool/jae/movzx edx,ax/mov eax,[ecx+edx*4+0x25d84]/test eax/je fail 0x47f82c-49, slot value eax dying at test while net edx, objPool ecx, params esi live. Inline slot test is a memory claimant VC7.1 can fold to memory compare rotating net/objPool seating; named write-once register temp is the eax claimant orig shows, reseeding entry aiming mov edx,[g] 0x47f7e6 before SEH pushes. Same slot/check/order, frame/EH unchanged. Confirm: 8b1538c44f00 before 6aff, eax slot test, size 481; refute: memory compare or seat swap persists. */
@@ -1943,7 +1945,7 @@ int Func0047F9D0(register void *, register int * const params) /* B20R126: regis
            6a08 8d4c240c 51 8d4c2414 88442410, size 230;
            refute: dl/eax seating persists or frame
            grows. */
-        W8Ref90::Write(bs, W8Ref90::Level(params));
+        bs.Method0044DF40((char *)&(level = ((unsigned char *)params)[8]), 8, 1);
         /* B20R75: Send via g_ directly, net local after
            bs dropped (sole such Send in this TU; FAC0/
            FC10/EDF0 siblings all direct). Asm: mov
@@ -1990,6 +1992,7 @@ fail106:
 // and sends playerid+style to streamed-in players and
 // to the player.
 /* B20R130: g pragma dropped (R129 g: 335->357 + seh-tail funclet); w/a/x retained */ /* B20R129: g global-optimizations added, w+a+x retained (g never scoped on FAC0; x R122 a R124 w R125 inert, obj335 vs333). Orig mov edx,ds:g before SEH pushes retained to [edx+8] reload. Confirm 8b1538c44f00 before 6aff toward333; refute inert 335. */
+#pragma optimize("s", on) /* B20R131: s (favor small code) added, w+a+x retained (s never scoped on FAC0; x R122 a R124 w R125 inert, g R129 regressed 335->357 and was dropped R130). Orig 333: mov edx,ds:g 0x47fac6 before SEH pushes retained to mov eax,[edx+8] reload 0x47fb50, bl=style/di=playerid across bs ctor and both Sends. Size-favouring regime reprices the retained-claimant colouring that seats the entry g load, aiming 8b1538c44f00 before 6aff and size 335->333. Confirm: that byte order + size toward 333; refute: inert at 335, epilogue sharing, or size moves either way. Existing restore resets s+w+a+x, matched FC10 below unaffected; source/semantics/symbol unchanged. */
 #pragma optimize("w", on) /* B20R125: w (assume no aliasing across function calls) added, a+x retained (w never scoped on FAC0; x R122, register-unnamed amx R123 and a R124 inert, obj 335 vs orig 333, orig mov edx,ds:g 0x47fac6 before SEH pushes retained to mov eax,[edx+8] reload 0x47fb50, bl=style/di=playerid across bs ctor and both Sends). w reprices call-crossing claimant ranges (params esi, style bl, playerid di, pool eax) in the colouring pass seating the entry load, aiming edx=[g] before 6aff and size toward 333. Confirm: 8b1538c44f00 before 6aff, size toward 333; refute: inert or size stays 335. Existing restore resets w+a+x, matched FC10 below unaffected; source/semantics/symbol unchanged. */
 #pragma optimize("a", on) /* B20R124: assume-no-aliasing a added, x retained (a never scoped on FAC0; x R122 and register-unnamed amx R123 inert, obj 335 vs orig 333, orig mov edx,[g] 0x47fac6 before SEH pushes retained to mov eax,[edx+8] reload 0x47fb50). a frees the g/pool loads from assumed aliasing with the params bl/di loads and the m_3020 byte store, reseeding prologue colouring so edx=[g] lands before 6aff. Confirm: 8b1538c44f00 before 6aff, size toward 333; refute: inert or size stays 335. Existing restore resets a+x, matched FC10 below unaffected; source/semantics/symbol unchanged. */
 #pragma optimize("x", on) /* B20R122: Pentium-Pro scheduling scoped to FAC0 only, no optimize pragma ever on this unit; orig mov edx,[g] before SEH pushes retained to [edx+8] reload, obj 335-class thru R121. Confirm 8b1538c44f00 before 6aff size toward 333; refute inert/size moves. Restore after function below, matched FC10 unaffected. */

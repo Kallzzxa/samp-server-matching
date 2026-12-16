@@ -1980,7 +1980,7 @@ bool CRakPeer::RunUpdateCycle()
                 sha.Update((unsigned char *)&id.m_4, 2);
                 sha.Update((unsigned char *)m_d9c, 0x14);
                 sha.Final();
-                if (memcmp(data + 1, sha.GetDigest(), 20) == 0) {
+                if (memcmp(sha.GetDigest(), data + 1, 20) == 0) {
                     confirmedHash = true;
                 } else {
                     sha.Init();
@@ -1988,7 +1988,7 @@ bool CRakPeer::RunUpdateCycle()
                     sha.Update((unsigned char *)&id.m_4, 2);
                     sha.Update((unsigned char *)m_db0, 0x14);
                     sha.Final();
-                    if (memcmp(data + 1, sha.GetDigest(), 20) == 0)
+                    if (memcmp(sha.GetDigest(), data + 1, 20) == 0)
                         confirmedHash = true;
                 }
                 if (confirmedHash) {
