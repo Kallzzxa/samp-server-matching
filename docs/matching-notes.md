@@ -4085,3 +4085,30 @@ bytes 557273/652768 = 85.37%)**, total **4001/5243
 funclets). samp-npc/announce regression check: no losses
 (392/1373, 47/130 unchanged). Plateau, satuan/round;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 116 (2026-12-16)
+
+Recovered interrupted dose tree (38 files, ~128 doses,
+10d258c2) plus Packet_ClientJoin EH probe: explicit empty
+__forceinline ~CBsPair46 per relay unwind-map comparison
+(orig 4 ebp-relative funclets lea [ebp-0x708]/[ebp-0x5f0]
+jmp BitStream dtor + guarded/unguarded temp dtors, state
+stores dword 0 then byte 1; obj dword state-1 store +3B).
+CI run 49725252849 success: byte-match summary 3824/4152
+(same as rounds 104-115), funclets 178/183, zero gains,
+zero losses (matched.txt set fully present in CI MATCH +
+credited funclets). Packet_ClientJoin explicit dtor
+REFUTED: obj 1649 -> 1672, funclets uncredited; reverted
+in this record commit, pair EH structure itself is the
+blocker. Array use-count lever from relay is obsolete:
+name/gpci/auth/big are CBsPair46 members since R103, so
+offsets are fixed by construction. ProcessNetworkPacket
+unsigned pingId: obj 2986 -> 2991 vs orig 2989 (closer,
+kept). RunUpdateCycle obj 4767 vs orig 4780, funclet
+0x4b0ff7 uncredited; amx_Exec obj 5192 vs orig 5176.
+matched.txt unchanged: samp-server **3562/3740 (95.24%,
+bytes 557273/652768 = 85.37%)**, total **4001/5243
+(76.31%, bytes 68.19%)**. Remaining: 178 (173 units + 5
+funclets). samp-npc/announce regression check: no losses
+(392/1373, 47/130 unchanged). Plateau, satuan/round;
+100% all-C++ not near, link step not done.

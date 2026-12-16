@@ -817,10 +817,11 @@ struct CBsPair46 : CBsIn46 {
        locals are the only orig shape. Confirm: byte
        state store + funclet leas ebp-0x708/-0x5f0;
        refute: combined dtor call / size grows / inert.
-       Same objects/order/uses, not mangled. */
-    __forceinline ~CBsPair46()
-    {
-    }
+       Same objects/order/uses, not mangled.
+       R116 result: REFUTED, obj 1649 -> 1672, funclets
+       still 178/183; explicit dtor reverted in the
+       record commit. The pair EH structure itself is
+       the blocker; do not re-dose. */
 };
 
 
