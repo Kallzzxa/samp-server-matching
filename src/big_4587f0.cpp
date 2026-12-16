@@ -1943,8 +1943,7 @@ bool CRakPeer::RunUpdateCycle()
                 remote->m_784.Write2(data + 1, bytes - 1);
                 packet = Alloc0044FD70(bytes, (int)data);
                 packet->m_c = bits; /* B20R73: volatile bits fill, no bitSize slot */ /* B20R57: volatile fill restored, see loop head */
-                packet->m_2 = id.m_0;
-                packet->m_6 = id.m_4;
+                *(CId *)&packet->m_2 = id; /* B20R151: aggregate playerId copy at 0x29+user shared-tail fills, extending R149/R150 series (obj 4777 vs orig 4780, funclet 0x4b0ff7 uncredited); orig single copy tree in shared tail 0x45953e-0x459556 interleaved i load/add esp, user packet jmps 0x459534, both sites flipped together to preserve tail identity. Confirm = size/match moves toward orig 4780, shared tail kept, bs funclets intact; refute = inert 4777, overshoot, tail duplicated, or bs loss, revert both */
                 packet->m_0 = (unsigned short)i;
                 Method00452280(packet);
                 goto next_packet;
@@ -2106,8 +2105,7 @@ bool CRakPeer::RunUpdateCycle()
             {
             packet = Alloc0044FD70(bytes, (int)data);
             packet->m_c = bits; /* B20R73: volatile bits fill, no bitSize slot */ /* B20R57: volatile fill restored, see loop head */
-            packet->m_2 = id.m_0;
-            packet->m_6 = id.m_4;
+            *(CId *)&packet->m_2 = id; /* B20R151: see 0x29 fill above, same shared-tail aggregate flip */
             packet->m_0 = (unsigned short)i;
             Method00452280(packet);
             }

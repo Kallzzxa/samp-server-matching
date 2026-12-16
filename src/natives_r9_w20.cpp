@@ -449,7 +449,7 @@ int Func004732A0(void *amx, int *params) /* R141: plain formals, obj 238 vs orig
            refute: inert 241 or push esi sinks below
            the jae. Same bound, slot, null test, order
            and values; register/const-pointee kept. */
-        CVehicleW20 *veh = g_004FC438->m_c->m_3f54[id]; /* R141: plain veh */ /* R140: word-cast slot index, pair of R138 bound cast 241->238 (obj 238 vs orig 237; orig movzx eax,ax 0x4732c8 SIB, veh esi). Confirm 237; refute inert 238 axis closed. */ /* B20R128: direct pool access, see guard */
+        register CVehicleW20 *veh = g_004FC438->m_c->m_3f54[id]; /* B20R151: register veh in plain exact-size skeleton (237 bytes, bytes off; register veh only R27 in old 241 skeleton, plain since R141 plainification, R143-R150 old-form retries in this context all moved/held). Orig veh born esi at slot load mov esi,[ecx+eax*4+0x3f54] 0x4732cb, test esi, held esi across Helper00403100, fields fld [esi+0x1c]/[esi+0x20], mov ecx,[esi+0x92]. Confirm = size/match moves toward orig 237, esi veh throughout, guard/per-arm cell reloads kept; refute = unchanged bytes or size moves. Hint only, mangling/semantics unchanged. */ /* R141: plain veh */ /* R140: word-cast slot index, pair of R138 bound cast 241->238 (obj 238 vs orig 237; orig movzx eax,ax 0x4732c8 SIB, veh esi). Confirm 237; refute inert 238 axis closed. */ /* B20R128: direct pool access, see guard */
         if (!veh) {
             goto fail004732A0;
         }

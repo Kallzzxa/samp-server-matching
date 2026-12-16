@@ -403,7 +403,7 @@ struct CPlugins45 {
            mangling unchanged. Confirm obj toward
            1595 with slot fill both sites; refute
            inert 1580. */
-        CPlugin45 *plugin147 = m_0[j137];
+        register CPlugin45 *plugin147 = m_0[j137]; /* B20R151: register plugin claimant in Dispatch137 (obj 1584 vs orig 1595; plain named claimant R147, by-value addr R149, register never on plugin147). Orig pins plugin in ecx across arg construction both sites: mov ecx,[ebx]/mov ecx,[ecx+edi*4]/mov edx,[ecx] 0x45e7f0-f9 then push flag/time, sub esp,8 addr slot fill, call [edx+0x24] 0x45e81a; register hint strengthens ecx claimant so base reload/slot-fill bytes materialise. Confirm size toward 1595, plugin ecx through pushes; refute inert 1584. Same values/order, Dispatch137 sole caller this unit. */
         plugin147->V9(packet137, seq137, addr137, time137, flag137);
     }
 };

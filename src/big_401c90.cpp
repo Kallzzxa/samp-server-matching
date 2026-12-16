@@ -2424,7 +2424,17 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         }
         case OP_FILL:
             operand = *cip++;
-            CHKMEM_D();
+            /* B20R151: per-site MEMACCESS tail form, OP_FILL alt check (obj 5176 = orig 5176 byte mismatch; R145 FILL do-while, R149 LIDX_B d30, R150 STRB_I db7 all distinct sites). Orig FILL alt check jumps 0x402a40/0x402a49 to the db7 tail (0x402db7 eax=reset_stk, ecx=reset_hea, stk stored first), but CHKMEM_D stk-first plain text is the d30 tail (ecx/edx) orig uses at STOR_I/LIDX_B only. Temp-bound form below is the db7 text on the alt-bound check, bind-once and operand-before-alt order preserved. Confirm: FILL alt jumps land on eax/ecx tail at size 5176, fewer diff bytes; refute: inert (merged to d30 anyway) or 4th tail +27, revert. Semantics identical. */
+            {
+                cell _alt151 = alt;
+                if (((_alt151 >= hea) && (_alt151 < stk)) ||
+                    ((ucell)_alt151 >= (ucell)amx->stp)) {
+                    cell _reset_stk = reset_stk;
+                    amx->hea = reset_hea;
+                    amx->stk = _reset_stk;
+                    return AMX_ERR_MEMACCESS;
+                }
+            }
             CHKMEM_END(alt, operand);
             if ((ucell)operand >= sizeof(cell)) {
                 cell *p = (cell *)(data + alt);
