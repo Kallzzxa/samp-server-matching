@@ -788,32 +788,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                ebp-homes the m_0 side) or frame grows
                if slot-homed. */
             {
-                /* B20R121: register rangeMin claimant
-                   (obj 2614 vs orig 2613, +1 before
-                   +0x33e cleanup reloc; R115/R118 named
-                   At temps inert, R119 naming a third
-                   pair overshot 2630 and R120 ==0 guard
-                   overshot 2630, both reverted -- the
-                   register hint on an already-named At
-                   temp never varied; register crypt
-                   R113 / firstPacket R106 inert at
-                   other sites). Orig 0x45f9a9-0x45f9c5:
-                   first At(i) result homed callee-saved
-                   mov ebp,eax 0x45f9b4, live across the
-                   second At(i) call, movzx ecx,[ebp]
-                   after it. The plain named temp lets
-                   VC home rangeMin in a caller-saved
-                   register or slot and reshuffle this
-                   early pad by the +1; register ties it
-                   to a callee-saved claimant at birth,
-                   mirroring the orig ebp identity.
-                   At(i) count/order, subtraction, m_3d8
-                   update and EH scopes unchanged.
-                   Confirm: 2614 -> 2613, +0x33e shift
-                   clears; refute: still 2614 (hint
-                   ignored, already ebp-homed). */
-                register CRange0045F7F0 *rangeMin =
-                    ackRanges.At(i);
+                CRange0045F7F0 *rangeMin = ackRanges.At(i);
                 m_3d8 += ackRanges.At(i)->m_2 - rangeMin->m_0;
             }
             if (ackRanges.At(i)->m_2 - ackRanges.At(i)->m_0 >

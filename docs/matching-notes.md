@@ -4236,3 +4236,29 @@ samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
 **4001/5243**. Remaining 178 (173 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 121 (2026-12-16)
+
+48 workers (6 coordinators x 8) over the 173-unit pool:
+149 dosed, 24 skipped (smallfuncs44 x10 axes exhausted,
+logprintf 0x492160 x87, Packet_ClientJoin 0x49cea0 no new
+EH lever -- pair form obj 1649 vs orig 1646 stands,
+GetOptimum 0x48c780 no new lever, natives w39, misc
+axes-exhausted). First CI 49741891898 failed compile:
+case-local sockR init skipped by case/default labels
+(C2360/C2361 smallfuncs46), fixed 1a6d7ed8 by bracing
+the r-case. CI 49742298220 success: byte-match summary
+3824/4152 (same as rounds 104-120), funclets 178/183,
+uncredited still 0x4b0ff7 + Packet_ClientJoin 4, zero
+gains, zero losses. Regressions reverted in this record
+commit: RunUpdateCycle SHA base-subobject claim obj
+4767 -> 4720 vs orig 4780, big_45f7f0 register rangeMin
+obj 2614 -> 2630 vs orig 2613. amx_Exec opcode decl
+stock-last inert obj 5192 vs orig 5176 (next: split offs
+claimant). smallfuncs36 typed establisher param: units
+mangling prediction correct, still +0xd rotation inert.
+matched.txt unchanged pending re-verify CI:
+samp-server **3562/3740 (95.24%, bytes 85.37%)**, total
+**4001/5243**. Remaining 178 (173 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link
+step not done.
