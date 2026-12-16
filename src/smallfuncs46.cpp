@@ -3236,7 +3236,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
     Helper0049F666_46(buf);
     return 1;
 
-    case 'r':
+    case 'r': {
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
         if (Helper0049E320_46(ipCopy))
@@ -3263,6 +3263,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
         g_004FC43C_46->Method00490770(sockR, dataCopy, &g_0051C190_46,
                                       16);
         return 1;
+    }
 
     case 'x': {
         if (!g_004FC43C_46->GetBool46("query"))
