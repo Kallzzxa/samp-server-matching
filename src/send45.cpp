@@ -1481,7 +1481,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, int mtuSize,
                the reliable test; refute: inert 1593. */
             m_2f8[i] = m_2f8[i] + 1;
             if (reliable)
-                m_308[i]++;
+                m_308[i] = m_308[i] + 1; /* B20R116: explicit load-add-store at m_308[i], last fused increment in Send, obj ~1593 vs orig 1595 (orig 0x45ea77 inc dword ptr [eax] beside m_2f8[i] register round-trip; explicit form at m_2f8 R105, m_6f8 R114, m_458 R115, this site left fused). Confirm obj 1595; refute inert 1593 or overshoot */
             /* B20R47: j = 0 moved BEFORE the m_318
                add and priority guard back to count
                test (obj 1589 vs orig 1595; R46 j<

@@ -841,7 +841,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 if (time >= m_448 &&
                     ackedHistogramCounter != -1 &&
                     ackedHistogramCounter == m_450) // B20R101: int form, casts dropped
-                    m_45c++;
+                    ++m_45c; /* B20R116: prefix m_45c increment (orig INC [esi+0x45c] 0x45fa77 old value unused; prefix dosed at seq/i/m_414/m_3c0/m_3c4, never here, obj 2614 vs 2613) */
                 /* B20R43: single ternary assignment for
                    lastAckTime (obj 2614 vs orig 2613, +1;
                    R42 drain inc-then-flag inert, R41

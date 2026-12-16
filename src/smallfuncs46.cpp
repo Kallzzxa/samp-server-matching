@@ -794,6 +794,33 @@ struct CBsPair46 : CBsIn46 {
         : CBsIn46(data, bytes), out() /* B20R109: base phase, see CBsIn46 */
     {
     }
+    /* B20R116: explicit empty forceinline dtor on the
+       pair (obj 1649 vs orig 1646, frame 0x748, 4
+       funclets uncredited; relay 2026-12-16 unwind-map
+       comparison: orig 4 ebp-relative funclets, bsIn
+       lea [ebp-0x708] / bsOut lea [ebp-0x5f0] each
+       jmp BitStream dtor, guarded + unguarded temp
+       dtors, FuncInfo 4 states, state stores dword 0
+       then byte 1/2/3; obj instead has two funclets
+       absent in orig plus dword state-1 store, +3B).
+       Hypothesis: the implicit pair dtor makes VC7.1
+       emit member-destruction funclets through an EH
+       object pointer instead of orig's two separate
+       lea+jmp funclets, and widens the state store.
+       An explicit empty forceinline dtor is the
+       untried form: if it inlines into the unwind
+       funclet as out-then-in lea+jmp pairs and the
+       state store narrows to byte, size 1649 -> 1646
+       and funclets may credit; if it emits a combined
+       pair-dtor call or is inert, the struct-pair EH
+       structure itself is the blocker and separate
+       locals are the only orig shape. Confirm: byte
+       state store + funclet leas ebp-0x708/-0x5f0;
+       refute: combined dtor call / size grows / inert.
+       Same objects/order/uses, not mangled. */
+    __forceinline ~CBsPair46()
+    {
+    }
 };
 
 
@@ -2960,7 +2987,7 @@ int Func0049E480(unsigned int ip,
         memcpy(ptrI, frame.hostname, hostLen);
         ptrI = ptrI + hostLen;
         *(int *)ptrI = gameLen;
-        ptrI += 4;
+        ptrI = ptrI + 4; /* B20R116: explicit load-add-store at last fused ptrI advance in i case (orig gameLen store [eax] 0x49e6e6 then add eax,4 0x49e6e8 before gamemode rep-movs, ptr slotless eax; R113 early advances, R114/R115 indexed stores). Confirm add eax,4, no ptrI slot, size toward orig 1957; refute inert or slot */
         memcpy(ptrI, frame.gamemode, gameLen);
         /* B20R114: indexed langLen store, deferred ptrI advance (orig 1957; R113 advances stopped at gameLen store). Orig mov [eax+ebp],ecx 0x49e705 before add eax,ebp 0x49e708, lea edi,[eax+4] 0x49e70a. Confirm indexed store + add/lea toward 1957; refute inert/ptrI slot. Same writes/order. */
         *(int *)(ptrI + gameLen) = langLen;

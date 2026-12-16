@@ -1549,7 +1549,7 @@ void CUnk00487730::Wrap()
             if (*slot) {
                 Method00486270(i);
             }
-            i++, slot++;
+            ++i, ++slot; /* B20R116: prefix slot-walk increments, postfix before (orig inc edi/add ebx,4 loop tail 0x487770-71, obj 166 exact rotated z/x/y tail; prefix spelling never here. Confirm 166 orig load order/colors; refute rotation persists) */
         }
         // Round 9: named locals declared z/x/y, z pair stored
         // first (orig loads 2ffb->ECX, 2ff3->EDX, 2ff7->EAX,
@@ -2394,7 +2394,7 @@ void CUnk00483AA0::Wrap(register const int id, unsigned char flag) /* R109: cons
     struct Id00483AA0 {
         static __forceinline int Call(int v) { return v; }
         static __forceinline unsigned short Call(
-            unsigned short v) { return v; }
+            const unsigned short v) { return v; } /* B20R116: const Id formal wrapping pid load both notify sites, plain since R105 (orig push pid/mov ecx,this/push id both sites, obj 224 exact push order; const dosed on dummy/pool/uid/obj/id, never this formal. Confirm 224 push/mov/push both; refute unchanged) */
     };
     /* R34: fastcall helpers with this first (orig push
        pid/mov ecx,this/push id at +0x94/+0xd1; obj pushes
@@ -4824,7 +4824,7 @@ unsigned short CUnk00487E90::Wrap(char * const s, int a, int b, /* B20R112: cons
            past the -1 return. Same address/value.
            Confirm: 208, ebp/edi only after 1024 test;
            refute: inert 209 or scan encoding changes. */
-        if (!id[m_8400]) {
+        if (!*(int *)((char *)this + 0x8400 + id * 4)) { /* B20R116: scan test via computed-address deref, commuted subscript R107 before (orig movzx eax,si/mov ecx,[ebx+eax*4+0x8400] 0x487ea0-a3, ebp/edi only past 1024 return, obj 209 vs 208; ptr-arith only on flag store R103. Confirm 208 ebp/edi after test; refute inert 209) */
             break;
         }
     }

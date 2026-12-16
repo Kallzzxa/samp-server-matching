@@ -290,7 +290,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        condition (test eax / mov [esi],eax / jnz), memset
        imm0 else stores and duplicated Load-fail cleanup. */
     ((Load_t *)pPluginData)[2] = /* B20R111: index-form stores extended to Load/Unload/Supports [2]/[3]/[4], completing R110 Amx [6]/[7] (exact 360; Amx hModule reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R110 Amx-only index/R109 Load-fail goto/R105 alias-drop; upstream stores stayed member-form in every dose). Orig reload rotation eax/ecx/edx for Load/Unload/Supports then edx/eax/ecx for AmxLoad/AmxUnload/ProcessTick, stores mov [esi+off],eax throughout. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360; refute: seats unchanged or size moves. */
-        (Load_t)GetProcAddress(pPluginData->hModule, "Load");
+        (Load_t)GetProcAddress(((HMODULE *)pPluginData)[0], "Load"); /* B20R116: Load hModule source via index [0], completing R112 Amx/R113 tick/R114 Unload+Supports source index form (exact 360; Amx reload seats orig edx/eax 0x46a69e/0x46a6ab vs obj eax/ecx thru R115 Amx flag index; Load source stayed member-form in every dose). Orig stores LoadLibrary result mov [esi],eax then push eax for Load GPA, no reload; just-stored value should CSE to push eax, uniform scaled-index DAG all six GPA sources may reseat Amx pair edx/eax. Confirm: 4 diff bytes +0xcf/+0xd5/+0xdc/+0xe2 clear, size 360; refute: seats unchanged, or a [esi] reload materialises and size moves. Same call/order/value. */
     /* B20R39: orig reloads hModule from [esi] at
        every GetProcAddress after the first (mov
        ecx,[esi]/push ecx, mov edx,[esi]/push edx,

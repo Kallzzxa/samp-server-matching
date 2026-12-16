@@ -3376,7 +3376,7 @@ void CRak38::Method00456240(CId38 id, register unsigned char broadcast) /* B20R1
     // GetTime, second arm cross-jumps into the shared
     // arg tail; == true cmp form duplicated the whole
     // second SendImmediate arm, +4).
-    if (broadcast) {
+    if (broadcast != 0) { /* B20R116: explicit broadcast nonzero test (orig mov al,[esp+0x13c] test al 4562ad lea ecx,id push g jz 4562c2). Confirm toward 367; refute inert. */
         // B20R2: bool eq (R14 explicit else return inert
         // 358 vs orig 367, -9; uchar eq may merge the
         // arm tails -- bool test form is untried in the
@@ -4405,7 +4405,7 @@ drain:
     if (!size)
         return 0;
     packet = queue->Pop();
-    CPacket38 * const pkt = (CPacket38 *)packet; /* B20R98: const pkt alias (orig packet=edi Pop->guard/plugin loop, 362 vs obj merged 350; pkt plain every dose). Confirm 362 two Head sites edi; refute 350 merged. */
+    CPacket38 * const pkt((CPacket38 *)packet); /* B20R116: pkt direct-init, copy-init since R98 (orig packet edi Pop through arms/V04 loop, obj 350 merged vs orig 362 two Head sites). Confirm 362; refute inert 350. */
     if ((unsigned int)pkt->m_8 < 5 || pkt->m_10[0] != 0x28) /* B20R105: 0x28 guard inverted goto extraction (orig cmp [edi+8],5/jc 0x457d91 skip, cmp byte [eax],0x28/jnz skip, call fallthrough; positive >=5 && ==0x28 block in every dose, obj 350 vs orig 362 merged Head -- explicit jc/jnz-skip mirrors orig guard layout). Confirm toward 362 two Head sites; refute inert/grows. */
         goto skip28_38;
     Method00455DC0(pkt->m_10 + 1, pkt->m_2);
@@ -4807,7 +4807,7 @@ xorLoop: /* B20R103: XOR loop as label+goto extraction,
        let VC schedule its own load/store order, part
        of obj -1). */
     ((int *)(buf + 1))[0] = ((int *)packet)[0]; /* B20R111: first payload dword subscript (cast-deref since R74, obj 1023 vs 1024 pad short 4586f9; orig mov eax,[ebx]/mov [esp+0x181],eax). Confirm 1024 7-byte pad; refute inert 1023. */
-    *(int *)(buf + 5) = *(int *)(packet + 4);
+    ((int *)(buf + 5))[0] = ((int *)(packet + 4))[0]; /* B20R116: second payload dword subscript form, cast-deref since R74 first dword subscripted R111 (orig mov ecx,[ebx+4] mov [esp+0x185],ecx 45874b, obj 1023 vs 1024 lea-esp pad). Confirm 1024; refute inert 1023. */
     *(int *)(buf + 17) = *(int *)(packet + 16);
     buf[0] = 0x10;
     *(int *)(buf + 9) = *(int *)(packet + 8);

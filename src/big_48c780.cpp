@@ -995,7 +995,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         unsigned char matchByte;
         char _pad115b[3];
     };
-    CBytePair115 bytePair115;
+    __declspec(align(8)) CBytePair115 bytePair115; /* B20R116: align(8) on padded byte-pair aggregate (obj 4552 vs orig 4548, frame 0x64 vs orig 0x6c; align(8) repPair R110, loose bytes R113/R114, unaligned aggregate R115 each inert alone, combination never tried). Confirm frame 0x6c and/or size toward 4548, no and esp,-8 realign; refute inert 4552/0x64 or realign grows */
 #define curByte bytePair115.curByte
 #define matchByte bytePair115.matchByte
     data = GetData(p);

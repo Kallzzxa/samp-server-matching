@@ -1814,8 +1814,8 @@ int CUnk00496C30::Wrap(register char *volatile dst, int unused, char *src) /* B2
     // mov form and j = i the copy (+3), and the
     // rotation tail-duplicates dst[j] = 0 / return
     // j as the empty epilogue before esi is pushed.
-    i = 0;
-    j = i; // B20R36: plain j = i copy, see above
+    j = 0; /* B20R116: j zeroed first, i copies j (i=0/j=i in every form, chained j=i=0 B19R3 inert; obj 93 exact, only SIB swapped vs orig at 0x496c6d/76/85). Orig j=eax is SIB base in all three stores with dst esi/ecx as index; birthing j as primary zero claimant ahead of i may seat it as addressing base. Confirm 93 B, SIB 0x30/0x30/0x08; refute 93 B SIB inert or any size/home move. Same values/order of loop. */
+    i = j; // B20R36: plain j = i copy, see above
     // B19R7: empty test as i == len (R6 unsigned
     // counters inert, obj 90 vs orig 93; !len let
     // the compiler xor edx,edx + re-test len, -3

@@ -219,7 +219,7 @@ int Func0048AAD0(CUnk0048AAD0 *const p, unsigned int dictSize, /* B20R113: const
             (unsigned int &)hashSizeSum |= (unsigned int)hashSizeSum >> 1; /* B20R109: compound-assign smear orig or ecx,eax mutated home 0x48ab6f (376 vs orig 374) */
             (unsigned int &)hashSizeSum |= (unsigned int)hashSizeSum >> 2; /* B20R111: compound-assign smear step 2 (orig 374 obj 376 extra push/pop push-ebp-first; orig mov eax,ecx/shr eax,2/or ecx,eax 0x48ab78-7d mutates the ecx home in place like every smear step; R109 compound-assigned only the >>1 step, >>2 stayed plain enum reassign which may birth a second claimant competing for the fifth callee-saved seat. Same value/order, frame/EH unchanged. Confirm: ecx home mutated through smear chain, size toward 374 push edi first; refute: inert 376/push ebp) */
             (unsigned int &)hashSizeSum |= (unsigned int)hashSizeSum >> 4; /* B20R112: compound-assign smear step >>4 continuing R109/R111 (orig mov eax,ecx/shr eax,4/or ecx,eax 0x48ab7f-84 mutates ecx home in place; plain enum reassign may birth second claimant for fifth seat, obj 376 vs orig 374 push-ebp-first. Confirm ecx home mutated through smear, size toward 374 push edi first; refute inert) */
-            hashSizeSum = (EHashSum0048AAD0)(hashSizeSum | (((unsigned int)hashSizeSum | 0x1fffe00) >> 8)); /* B20R105 enum smear, unsigned shift */
+            (unsigned int &)hashSizeSum |= ((unsigned int)hashSizeSum | 0x1fffe00) >> 8; /* B20R116: compound-assign >>8 smear step (orig mutates hash home in place, or eax,ecx/shr eax,1 tail; >>1/>>2/>>4/final compound R109-R115, >>8 plain reassign. Confirm size toward 374; refute inert 376) */ /* B20R105 enum smear, unsigned shift */
             (unsigned int &)hashSizeSum >>= 1; /* B20R115: compound-assign final smear shift (orig shr eax,1 in place 0x48ab92 after or eax,ecx 0x48ab90, cmp eax,0x1000000 0x48ab94; R109/R111/R112 compound-assigned only the >>1/>>2/>>4 or-steps, this final shift stayed plain enum reassign which may birth a second claimant for the fifth callee-saved seat, obj 376 vs orig 374 push-ebp-first. Confirm shr in place, size toward 374 push edi first; refute inert 376) */
             if (hashSizeSum > 0x1000000) {
                 if (numHashBytes == 3)
@@ -667,7 +667,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // and put delta in esi, +2 bytes).
     struct PairEntry424 { unsigned int lo; unsigned int hi; }; /* B20R107: ptr0 born via pair-struct index (orig lea eax,[son+cyclic*8] 0x48aec7, lea ecx,[eax+4] ptr1, mov esi,eax; in-loop pair R102/twin b030 entry pair-struct, ptr0 element arithmetic son+(cyclic<<1) never varied. SIB scale form may reseat son/cyclic claimants at entry. Confirm lea [son+cyclic*8]+lea ptr1, size toward orig 373 frame 0x10; refute inert/frame grows) */
     unsigned int *ptr0 = &((PairEntry424 *)son)[cyclicBufferPos].lo;
-    unsigned int *ptr1 = ptr0 + 1;
+    register unsigned int *ptr1 = ptr0 + 1; /* B20R116: register ptr1, twin of b030 R114 form (orig lea ecx,[eax+4] 0x48aeca, slot store [esp+0x14]; register ptr0/delta/len tried, ptr1 always plain. Confirm slot order toward orig; refute inert) */
     // B19R10: register len0/len1, plain delta
     // below (orig edx=delta, esi=ptr0, ebp=
     // matchPos, ecx/ebx lens, frame sub 0x10;
@@ -1205,7 +1205,7 @@ __declspec(noinline) void Func0048B030(
            is untried; if CI prefix moves past +0x4
            the copy seated ecx first, if still 44 the
            scheduler hoists the son load over it). */
-        enum ECyc0048B030 { ECyc0048B030_ }; register ECyc0048B030 cyclicReg = (ECyc0048B030)cyclicBufferPos; /* B20R98 enum cyclicReg ecx entry */ /* R81 register cyclicReg */
+        enum ECyc0048B030 { ECyc0048B030_ }; register const ECyc0048B030 cyclicReg = (ECyc0048B030)cyclicBufferPos; /* B20R116: const added to register enum cyclicReg (orig ecx=cyclicBufferPos 0x48b033 feeds ptr0 lea only, dead after; register R81/enum R98, const never. Confirm size toward 301 frame 0xc; refute inert 304) */ /* B20R98 enum cyclicReg ecx entry */ /* R81 register cyclicReg */
         /* B20R77: plain son copy born as its own
            statement after cyclicReg, entry-only
            (pre-R76 obj 305 vs orig 301, prefix +0x4
@@ -1498,7 +1498,7 @@ unsigned int Func0048B210(register CMf424 *p, register unsigned int *distances) 
     // for both stores and the lea at the GetMatches
     // call; plain dist spilled/reloaded, -2 bytes).
     register unsigned int *dist; /* B20R92: register dist local (plain since B20R4; R89 hinted the distances parameter, but it dies at the dist copy, so the hint never reaches the long-lived value. Orig mov ebx,[distances slot] 0x48b281, ebx=dist held across matchPos spill, count zeroing and the pp loop, used for both dist stores 0x48b2d9, lea eax,[ebx+ebp*4] 0x48b342 and sub edi,ebx 0x48b370. Twins 0x48b3a0 R85 and 0x48b560 R87 carry register dist; here last present B18R13 on the old shape, untried with R88 lenLimitReg, R90 c2shift, R91 const end. Confirm: ebx=dist from 0x48b281-equivalent through the result sub, size toward orig 396; refute: inert, ebx already seated by live range, or frame grows) */
-    unsigned int *hash; /* R81: declared here, loaded in hash block below */
+    register unsigned int *hash; /* B20R116: register hash, twin asymmetry (orig ecx=hash mov ecx,[esi+0x24] 0x48b256 through both hash stores; b3a0/b560 register-const hash, here always plain). Confirm ecx hash seat; refute inert) */ /* R81: declared here, loaded in hash block below */
     // Batch 17 R7: hashMask local loaded after cur, pos
     // after the hash (orig ebx=m_2c before the crc load,
     // then ebx=pos, ecx=p->m_24, hashValue through ebp
@@ -2115,7 +2115,7 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
        refute frame grows/inert) */
     hash3Value = (EHash30048B3A0)hashValue; /* B20R107 enum assign */
     hashValue = (EHash0048B3A0)((p->m_60[cur[3]] << 5) ^ hashValue); /* B20R108 enum assign */ /* B20R103: crc3 xor operands swapped shifted-crc-first, twin 0x48b560 R101 form (orig movzx ecx,cur[3]/mov ecx,[esi+ecx*4+0x60] crc3 0x48b3db-df, shl ecx,5 0x48b3ef, xor ecx,eax 0x48b3f8 destination crc3 seat, and ecx,edx mask 0x48b3fa, ecx final hash into hash[0x10400+ecx] store; hashValue ^= form before seats hashValue eax as xor destination claimant. R101 swapped only the first cur[1]^crc xor here, R93 hash3 split/mask position kept. Confirm ecx final hash, size toward orig 446 frame 0x10; refute inert) */
-    hashValue = (EHash0048B3A0)(hashValue & mask); /* B20R108 enum mask */ /* B20R51: and ecx,edx mask reg */
+    (unsigned int &)hashValue &= mask; /* B20R116: compound-assign hash mask (orig and ecx,edx 0x48b3fa mutates ecx hash home in place; enum reassign since R108, compound axis never on this and. Confirm size toward 446; refute inert 444) */ /* B20R108 enum mask */ /* B20R51: and ecx,edx mask reg */
     register unsigned int *dist; /* R85: asm mov ebp,[esp+0x28] distances between hash stores at 0x48b42f, ebp kept for both dist stores, lea [ebp+edi*4] and sub edi,ebp; dist copy load position R44 dosed, register hint on dist itself untried here */
     {
         register unsigned int *const hash = p->m_24; /* B20R114: const-pointer hash (orig eax hash base chain, register R89 const never here, 444 vs446). Confirm toward446 frame0x10; refute inert444. */ /* B20R89: register hash local (plain hash in all prior forms, R88 cur2 xor ordering; orig hash base held across delta2/delta3/matchPos loads and hash stores; register claimant may seat hash base callee-saved and restore store scheduling toward orig 446. Confirm size toward 446; refute inert) */
@@ -2535,7 +2535,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
         dist[count + 1] =
             *(volatile unsigned int *)&delta3 - 1;
         len = (ELen0048B560)3; /* B20R110 enum assign */
-        count = (ECount0048B560)(count + 2); /* B20R108 enum add */
+        (unsigned int &)count += 2; /* B20R116: compound-assign count inc (orig add edi,2 0x48b653 mutates edi count home; enum plain reassign R108, twin b3a0 compound. Confirm size toward 425; refute inert 426) */ /* B20R108 enum add */
         delta2 = (EDelta20048B560)delta3; /* B20R99 enum reassign */
     }
     /* B20R59: lenLimitReg volatile slot reload

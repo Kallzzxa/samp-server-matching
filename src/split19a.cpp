@@ -483,8 +483,8 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
            Confirm: 152, first push ebx, cmp al,dl at
            scan; refute: inert 154 push esi first, or
            invariant re-called per scan iteration. */
-        while ((char)Helper00468C60_19((unsigned char)*sub) !=
-                   (char)Helper00468C60_19(c) &&
+        while ((unsigned char)Helper00468C60_19((unsigned char)*sub) !=
+                   (unsigned char)Helper00468C60_19(c) && /* B20R116: scan casts unsigned like peel/inner, signed kept every dose (orig mov dl,al 0x468ca0 cmp al,dl byte-only; obj 154 push esi). Confirm 152 push ebx; refute inert 154. */
                (c = *++s) != 0) /* B20R113: explicit nonzero scan advance (obj 154 vs orig 152, push esi first vs orig push ebx=ca; explicit tests entry R108, inner cb R111, outer advance R112, scan advance implicit every dose). Orig 0x468caf mov cl,[esi+1]/inc esi/test cl,cl/jnz 0x468ca2 raw byte zero test on CL cache, no bool node beside ca/c; implicit truthiness last conversion claimant in scan loop. Confirm 152, push ebx first, test cl/jnz kept; refute inert 154 push esi or c homed growing. Semantics/mangling unchanged. */
             ;
         /* B20R76: post-scan exit as goto ret0, not return 0
