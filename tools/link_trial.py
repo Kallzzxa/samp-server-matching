@@ -361,13 +361,63 @@ for s in undefined:
             break
 print("aliases after norm pass:", dict(alias_kind), "total", len(aliases))
 
+# Symbols provided by the link libraries (libcmt/libcpmt/import libs).
+# These must NEVER be aliased to a zero slot or ret-stubbed: defining
+# them in zzz_aliases/zzz_stubs shadows the library definition, the
+# member is never pulled, and calls go through a zero pointer / bare
+# ret (silent 0xC0000005 before any console output, 2026-12-17 PC
+# test). Parse each .lib archive's linker-member symbol index.
+LIBS = ["libcmt.lib", "libcpmt.lib", "kernel32.lib", "user32.lib",
+        "gdi32.lib", "advapi32.lib", "shell32.lib", "ole32.lib",
+        "oleaut32.lib", "uuid.lib", "ws2_32.lib", "winmm.lib",
+        "version.lib", "psapi.lib", "dbghelp.lib", "wsock32.lib"]
+def lib_symbols():
+    syms = set()
+    libdirs = [d for d in os.environ.get("LIB", "").split(";") if d]
+    for lib in LIBS:
+        path = next((os.path.join(d, lib) for d in libdirs
+                     if os.path.exists(os.path.join(d, lib))), None)
+        if not path:
+            print("lib not found for symbol index:", lib)
+            continue
+        d = open(path, "rb").read()
+        if d[:8] != b"!<arch>\n":
+            continue
+        off, seen = 8, 0
+        while off + 60 <= len(d) and seen < 2:
+            name = d[off:off + 16].decode(errors="replace").strip()
+            size = int(d[off + 48:off + 58].decode(errors="replace").strip() or 0)
+            body = d[off + 60:off + 60 + size]
+            if name == "/":
+                seen += 1
+                if seen == 1 and len(body) >= 4:  # first linker member, BE
+                    cnt = struct.unpack_from(">I", body, 0)[0]
+                    strs = body[4 + 4 * cnt:]
+                    syms.update(s.decode(errors="replace")
+                                for s in strs.split(b"\0") if s)
+                elif seen == 2 and len(body) >= 4:  # second, LE
+                    nmem = struct.unpack_from("<I", body, 0)[0]
+                    nsym = struct.unpack_from("<I", body, 4 + 4 * nmem)[0]
+                    strs = body[8 + 4 * nmem + 2 * nsym:]
+                    syms.update(s.decode(errors="replace")
+                                for s in strs.split(b"\0") if s)
+            off += 60 + size + (size & 1)
+    return syms
+LIB_SYMBOLS = lib_symbols()
+print("library-provided symbols:", len(LIB_SYMBOLS))
+shadowed = [s for s in aliases if s in LIB_SYMBOLS]
+for s in shadowed:
+    del aliases[s]
+print("aliases dropped (library-provided, would shadow):", len(shadowed),
+      shadowed[:10])
+
 # __imp_ placeholders with no IAT slot: plain-function / function-pointer
 # declarations. Define a pointer slot (relocated to the unit at the encoded
 # address when there is one, zero for .data callback slots) and alias the
 # placeholder to it, so call [__imp_X] reads the right address.
 imp_slots = {}   # canonical slot name -> target symbol or None
 for s in undefined:
-    if not s.startswith("__imp_") or s in aliases:
+    if not s.startswith("__imp_") or s in aliases or s in LIB_SYMBOLS:
         continue
     addrs = [int(x, 16) for x in re.findall(r"00[0-9A-Fa-f]{6}", s)]
     tgt = None
@@ -398,7 +448,9 @@ with open(os.path.join(OUT, "symbols.txt"), "w") as fh:
             fh.write("RELOC %s %s %s %s %04x %s\n" % (
                 os.path.basename(obj), secname, cont, delta, typ, tgt))
 
-remaining = [s for s in undefined if s not in aliases and s not in data_defs]
+remaining = [s for s in undefined
+             if s not in aliases and s not in data_defs
+             and s not in LIB_SYMBOLS]
 print("remaining undefined after aliases+data:", len(remaining))
 for s in remaining:
     print("  REMAIN", s.encode("ascii", "backslashreplace").decode())
@@ -518,10 +570,7 @@ build_obj(stub_obj, {}, {}, remaining)
 
 # ---- link attempts ------------------------------------------------------
 link = os.path.join(os.path.dirname(CL), "link.exe")
-libs = ["libcmt.lib", "libcpmt.lib", "kernel32.lib", "user32.lib", "gdi32.lib",
-        "advapi32.lib", "shell32.lib", "ole32.lib", "oleaut32.lib", "uuid.lib",
-        "ws2_32.lib", "winmm.lib", "version.lib", "psapi.lib", "dbghelp.lib",
-        "wsock32.lib"]
+libs = LIBS
 
 def try_link(name, extra, extra_objs):
     exe = os.path.join(OUT, name)
@@ -580,4 +629,14 @@ if os.path.exists(map_path):
             print("  PLACEHOLDER ADDR DIFF", r["placeholder"], a, b)
     print("import placeholders at lib symbol address: %d/%d (missing %d, diff %d)"
           % (ok, len(import_map), miss, diff))
+    # Shadowing check: no library __imp_ symbol may resolve into the
+    # alias/stub objects (zero slot), and no plain CRT name may be a stub.
+    shadow = [ln.strip() for ln in maptxt.splitlines()
+              if re.search(r"\s__imp__\w+@\d+\s+[0-9a-f]{8}\s+zzz_", ln)]
+    stubs = [ln.strip() for ln in maptxt.splitlines()
+             if "zzz_stubs.obj" in ln and re.search(r"\s_[A-Za-z]\w*\s", ln)]
+    print("shadowed lib __imp_ in alias/stub objs:", len(shadow), shadow[:5])
+    print("plain C symbols in stub obj:", len(stubs), stubs[:5])
+    dlls = sorted(set(re.findall(r"\s(\w+):(\w+\.dll)\s*$", maptxt, re.M)))
+    print("import dlls in map:", dlls)
 print("LINK_TRIAL_DONE strict_rc=%d" % rc)
