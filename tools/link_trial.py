@@ -89,6 +89,63 @@ def coff_symbols(path):
         i += 1 + naux
     return defined, undefined
 
+def coff_relocs(path):
+    """(container_symbol, offset_in_container, reloc_type, target_symbol)
+    for every relocation against an undefined external symbol."""
+    d = open(path, "rb").read()
+    if len(d) < 20:
+        return []
+    _, nsec, _, symoff, nsym, _, _ = struct.unpack_from("<HHIIIHH", d, 0)
+    strtab_off = symoff + nsym * 18
+    def name(raw):
+        if raw[:4] == b"\0\0\0\0":
+            off = struct.unpack_from("<I", raw, 4)[0]
+            end = d.find(b"\0", strtab_off + off)
+            return d[strtab_off + off:end].decode("latin1")
+        return raw.rstrip(b"\0").decode("latin1")
+    syms = []  # index -> (name, value, section, class)
+    i = 0
+    while i < nsym:
+        raw = d[symoff + i * 18: symoff + (i + 1) * 18]
+        nm = name(raw[:8])
+        value, sec, typ, cls, naux = struct.unpack_from("<IhHBB", raw, 8)
+        syms.append((nm, value, sec, cls))
+        for _ in range(naux):
+            syms.append(None)
+        i += 1 + naux
+    undef = {nm for nm, v, sec, cls in syms if nm and cls == 2 and sec == 0 and v == 0}
+    by_sec = collections.defaultdict(list)
+    for nm, v, sec, cls in syms:
+        if nm and sec > 0 and cls in (2, 3):
+            by_sec[sec].append((v, nm))
+    for sec in by_sec:
+        by_sec[sec].sort()
+    out = []
+    for si in range(nsec):
+        raw = d[20 + si * 40: 20 + (si + 1) * 40]
+        secname = raw[:8].rstrip(b"\0").decode("latin1")
+        _, _, _, _, relocptr, _, nreloc, _, _ = struct.unpack_from("<IIIIIIHHI", raw, 8)
+        if not relocptr or not nreloc:
+            continue
+        if nreloc == 0xFFFF:  # overflow count in first reloc entry
+            nreloc = struct.unpack_from("<I", d, relocptr)[0]
+            relocptr += 10
+        for ri in range(nreloc):
+            off, symidx, typ = struct.unpack_from("<IIH", d, relocptr + ri * 10)
+            if symidx >= len(syms) or not syms[symidx]:
+                continue
+            tgt = syms[symidx][0]
+            if tgt not in undef:
+                continue
+            cont, delta = None, None
+            for v, nm in by_sec.get(si + 1, []):
+                if v <= off:
+                    cont, delta = nm, off - v
+                else:
+                    break
+            out.append((secname, cont, delta, typ, tgt))
+    return out
+
 defined_in = collections.defaultdict(list)
 undefined_all = set()
 for obj in objs:
@@ -314,6 +371,10 @@ with open(os.path.join(OUT, "symbols.txt"), "w") as fh:
         fh.write("UND %s\n" % s)
     for s in sorted(aliases):
         fh.write("ALIAS %s %s\n" % (s, aliases[s]))
+    for obj in objs:
+        for secname, cont, delta, typ, tgt in coff_relocs(obj):
+            fh.write("RELOC %s %s %s %s %04x %s\n" % (
+                os.path.basename(obj), secname, cont, delta, typ, tgt))
 
 remaining = [s for s in undefined if s not in aliases and s not in data_defs]
 print("remaining undefined after aliases+data:", len(remaining))
