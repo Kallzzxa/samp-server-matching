@@ -6364,3 +6364,24 @@ Next candidates: exact-size late-first-diff natives
 0x47f9d0 (+0x5e), 0x480d70 (+0x2d), 0x45dd40 (+0xb2,
 volatile axis closed), 0x401b20 (+0x69); rpc handlers
 need new evidence, state/w/vehid/classid axes closed.
+
+Own targeted round 4 (2026-12-17, samp-server only): zero
+exact gain, samp-server stays 3583/3750 (95.55%), link
+unresolved 0 (CI 50063312183). Kept first-diff advances:
+0x495280 early-return state guard (+0x65 -> +0x91, exact
+274), 0x47a120 id < 2000 bound form (+0x31 -> +0x34,
+exact 263), 0x494dc0 packet->m_0 < 1000 (+0x2a -> +0x2e,
+exact 314). Inert, reverted: 0x453ac0 broadcast == false,
+0x44ff40 optimize c-off (212/213), 0x457ca0 optimize x
+(361/362), 0x468c80 optimize w (153/152), 0x487730
+volatile z load (165/166), 0x476f10 register a-d
+(177/176), 0x49b5c0 register tmpObj (201/202).
+Regressed, reverted: 0x4715d0 removing optimize("",on)
+after s pragma (122 -> 136 vs orig 121; s was effective
+after all via later skeleton, axis closed). 0x401b20
+samp-server unit already MATCH exact 118B (npc Wrap at
+same address is a different unit, skipped). Plateau:
+remaining samp-server exact-size/delta-1 pool has been
+dosed 100+ rounds each; next gains need new evidence
+(TU boundaries, original class/STL types, LTCG sqlite)
+or runtime-test feedback, not claimant/pragma axes.
