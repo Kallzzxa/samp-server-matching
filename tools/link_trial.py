@@ -743,7 +743,7 @@ p = subprocess.run([CL, "/nologo", "/c", "/O2", "/MT", "/EHsc",
                    capture_output=True, text=True)
 if p.returncode == 0 and os.path.exists(diag_obj):
     try_link("samp-server-diag.exe",
-             ["/FORCE:MULTIPLE", "/ENTRY:_DiagEntry@0"],
+             ["/FORCE:MULTIPLE", "/ENTRY:DiagEntry@0"],
              [alias_obj, stub_obj, diag_obj])
 else:
     print("DIAG BUILD FAIL", (p.stdout + p.stderr)[-1000:])
