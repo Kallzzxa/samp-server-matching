@@ -4719,6 +4719,7 @@ struct CWrap424 {
        a/b stay int ebx/edi. Confirm toward 379 ebx=a/ebp=id/
        edi=b; refute inert 373 rotation) */
     int Wrap(unsigned short id, unsigned short v, int a, int b);
+    int Wrap2(unsigned short id, unsigned short v, int a, int b);
 };
 
 struct CGlobal424 {
@@ -4910,7 +4911,7 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
         if (!first->Wrap(idv137.u.s, m_64, aa, bb)) /* B20R46: ushort view idv.s at both calls too (orig cmp bp,0xffff before esi/edi pushes, movzx eax,bp at both callbacks, push ebp at send; obj 373 vs orig 379 rotated ebx=b/ebp=a/edi=id -- B20R30 made idv.s live only at the compare while both calls still cast (unsigned short)idv.i, so the 16-bit view was dead across the callback block; reading idv.s at the calls makes idv the 16-bit claimant through the whole block, seating id in ebp and aa/bb in ebx/edi; same ushort argument). */
             goto done424a4c0; /* B20R103: goto epilogue */
         /* B20R95: id16b removed, see above */ /* B20R91: named plain-int id16b claimant for second callback m_64 (orig test eax/jz @0x48a52b, movzx eax,word [esi+0x64] @0x48a533, mov ecx,[esp+0x14] sec.second reload, push edi/push ebx/push eax, movzx eax,bp, push eax -- second m_64 materializes in eax immediately after call 1, before the sec.second this reload and all arg pushes. R90 named only the first callback id16; second callback still passes direct m_64, letting VC7.1 sink its movzx into the push sequence after the this reload. Plain int decl-init between the two callback ifs makes id16b a single eax claimant born at the orig point, mirroring R90 form for call 1. Same value/args/order, m_64 re-read fresh after call 1 exactly as orig. Confirm: movzx eax,[esi+0x64] before mov ecx,[esp+0x14], size toward 379; refute: unchanged/grows or id16b spills/seats callee-saved) */
-        if (!second->Wrap(idv137.u.s, m_64, aa, bb))
+        if (!second->Wrap2(idv137.u.s, m_64, aa, bb))
             goto done424a4c0; /* B20R103: goto epilogue */ /* R82W57: callbacks as two separate ifs (orig test eax; jz 0x48a620 epilogue after call 1, test eax; jz 0x48a620 after call 2, tail fallthrough -- combined !(A && B) lets VC7.1 share/invert the second test; matched sibling 0x48a340 in this TU uses exactly separate if(!p0)/if(!p4) returns, and twin 0x489fc0 got the same separate-ifs dose R79; callback polarity never touched here through R81 aa/bb/idv rotation saga. Same short-circuit order/args. Confirm: 379 with two jz-to-epilogue; refute: size/branch shape unchanged) */
     }
 tail424a4c0:; /* B20R101: goto-tail label, see idv.s test above */

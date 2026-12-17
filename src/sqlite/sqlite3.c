@@ -89154,7 +89154,7 @@ static int selectAddSubqueryTypeInfo(Walker *pWalker, Select *p){
   return WRC_Continue;
 }
 #endif
-
+int selectAddSubqueryTypeInfoExport(Walker*p,Select*s){return selectAddSubqueryTypeInfo(p,s);}
 
 /*
 ** This routine adds datatype and collating sequence information to

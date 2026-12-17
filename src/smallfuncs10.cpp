@@ -2978,6 +2978,7 @@ struct CSub004501A0 {
     int m_0;
     void Helper1();
     void Helper2();
+    void Helper3();
     void Write(void *data, unsigned int size);
 };
 
@@ -2996,7 +2997,7 @@ void CUnk004501A0::Wrap(void *data, unsigned int size)
     if (data && size > 0) {
         m_sub.Write(data, size);
     }
-    m_sub2.Helper2();
+    m_sub2.Helper3();
 }
 
 // 0x004630c0

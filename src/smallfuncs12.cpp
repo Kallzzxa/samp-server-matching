@@ -651,6 +651,7 @@ void CUnk00465820::Wrap()
 // 0x00466030
 struct CNode00466030 {
     void Call();
+    void Call2();
 };
 
 struct CUnk00466030 {
@@ -675,7 +676,7 @@ void CUnk00466030::Wrap()
         if (Get(i)) {
             CNode00466030 *node = m_pp2[i];
             if (node)
-                node->Call();
+                node->Call2();
         }
     }
 }

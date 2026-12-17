@@ -759,3 +759,10 @@ __declspec(naked) int __fastcall Helper004A2AB644D(
     __asm { add esp, 16 }
     __asm { ret 16 }
 }
+
+// ---- sqlite selectAddSubqueryTypeInfo callback (0x432620) ----
+extern "C" int selectAddSubqueryTypeInfoExport(void *pWalker, void *pSelect);
+__declspec(naked) void Helper00432620()
+{
+    __asm { jmp selectAddSubqueryTypeInfoExport }
+}
