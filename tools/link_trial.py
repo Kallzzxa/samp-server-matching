@@ -390,6 +390,30 @@ def type_size(s):
 
 data_defs = {}   # canonical name -> bytes
 data_kind = collections.Counter()
+
+# Real globals defined in named TUs (main.cpp pNetGame/pConsole/...,
+# concmds.cpp ConsoleCommands) have known original addresses (main.h
+# comments). Invented per-TU names for the same address must alias to
+# the real definition, not to a separate zero blob: otherwise main()
+# stores pConsole/pNetGame into the real globals while reconstruction
+# TUs keep reading their own zero copies and dereference NULL.
+real_globals = {}  # orig addr -> defined symbol
+for hdr in ("src/main.h",):
+    for line in open(hdr):
+        m = re.search(r"extern\s+[\w\s\*]+?\b(\w+)\s*;\s*//\s*(0x[0-9a-fA-F]+)", line)
+        if not m:
+            continue
+        cands = [s for s in defined_in
+                 if s.startswith("?" + m.group(1) + "@@3")]
+        if len(cands) == 1:
+            real_globals[int(m.group(2), 16)] = cands[0]
+for addr, name in ((0x4EA848, "ConsoleCommands"),):
+    cands = [s for s in defined_in if s.startswith("?" + name + "@@3")]
+    if len(cands) == 1:
+        real_globals[addr] = cands[0]
+print("real globals by orig addr:", len(real_globals),
+      sorted(hex(a) for a in real_globals))
+
 for s in undefined:
     if "@@3" not in s or s in aliases:
         continue
@@ -397,6 +421,10 @@ for s in undefined:
     if r:
         raw = bytes.fromhex(r["hex"])
         addr = int(r["addr"], 16)
+        if addr in real_globals and s != real_globals[addr]:
+            aliases[s] = real_globals[addr]
+            data_kind["real_global_alias"] += 1
+            continue
         if addr >= 0x4B2000:
             canon = "?gdata%08X@@3PADA" % addr
             if canon not in data_defs or len(raw) > len(data_defs[canon]):
@@ -672,10 +700,10 @@ build_obj(stub_obj, {}, {}, remaining)
 link = os.path.join(os.path.dirname(CL), "link.exe")
 libs = LIBS
 
-def try_link(name, extra, extra_objs):
+def try_link(name, extra, extra_objs, obj_list=None):
     exe = os.path.join(OUT, name)
     cmd = [link, "/nologo", "/OUT:" + exe, "/MAP:" + exe + ".map",
-           "/SUBSYSTEM:CONSOLE", "/MACHINE:X86", "/INCREMENTAL:NO"] + extra + objs + extra_objs + libs
+           "/SUBSYSTEM:CONSOLE", "/MACHINE:X86", "/INCREMENTAL:NO"] + extra + (objs if obj_list is None else obj_list) + extra_objs + libs
     p = subprocess.run(cmd, capture_output=True, text=True)
     out = p.stdout + p.stderr
     open(os.path.join(OUT, name + ".log"), "w").write(out)
@@ -732,6 +760,11 @@ struct DiagInit {
     DiagInit() { marker("DIAG2 static-init reached\r\n", 27); }
 };
 static DiagInit g_diag_init;
+extern "C" void DiagMarker(const char *text) {
+    DWORD len = 0;
+    while (text[len]) len++;
+    marker(text, len);
+}
 extern "C" void __stdcall DiagEntry() {
     marker("DIAG1 entry reached\r\n", 21);
     mainCRTStartup();
@@ -742,9 +775,65 @@ p = subprocess.run([CL, "/nologo", "/c", "/O2", "/MT", "/EHsc",
                     "/Fo" + diag_obj, diag_src],
                    capture_output=True, text=True)
 if p.returncode == 0 and os.path.exists(diag_obj):
+    # Diag-only copy of src/main.cpp with stage markers inside main()
+    # (matching source untouched; diag exe swaps main.obj for this).
+    # Stage map: DIAG3 after banner, DIAG4 CConsole created, DIAG5
+    # before Execute("exec server"), DIAG6 after it, DIAG7 rcon check
+    # passed, DIAG8 before plugins, DIAG9 plugins loaded, DIAG10
+    # before CNetGame::Init, DIAG11 Init returned.
+    diag_main_src = os.path.join(OUT, "diag_main.cpp")
+    text = open("src/main.cpp").read()
+    text = ('extern "C" void DiagMarker(const char *);\n' + text)
+    for anchor, mark in (
+        ('logprintf("v0.3.DL-R1, (C)2005-2018 SA-MP Team\\n");',
+         'DiagMarker("DIAG3 after banner\\r\\n");'),
+        ("pConsole = new CConsole();",
+         'DiagMarker("DIAG4 console created\\r\\n");'),
+        ('pConsole->Execute("exec server");',
+         'DiagMarker("DIAG5 before exec server\\r\\n");'),
+        ('pConsole->SetVariableFlags("maxplayers", CON_VARFLAG_READONLY);',
+         'DiagMarker("DIAG7 rcon check passed\\r\\n");'),
+        ("pPlugins = new CPlugins();",
+         'DiagMarker("DIAG8 before plugins\\r\\n");'),
+        ("pNetGame = new CNetGame();",
+         'DiagMarker("DIAG10 before netgame init\\r\\n");'),
+    ):
+        if anchor in text:
+            # DIAG5/8/10 go before their anchor, the rest after.
+            if mark.startswith('DiagMarker("DIAG5') or \
+               mark.startswith('DiagMarker("DIAG8') or \
+               mark.startswith('DiagMarker("DIAG10'):
+                text = text.replace(anchor, mark + "\n    " + anchor, 1)
+            else:
+                text = text.replace(anchor, anchor + "\n    " + mark, 1)
+        else:
+            print("DIAG ANCHOR MISSING:", anchor)
+    text = text.replace('pConsole->Execute("exec server");',
+                        'pConsole->Execute("exec server");\n'
+                        '    DiagMarker("DIAG6 after exec server\\r\\n");', 1)
+    text = text.replace('pPlugins->LoadPlugins("plugins");',
+                        'pPlugins->LoadPlugins("plugins");\n'
+                        '    DiagMarker("DIAG9 plugins loaded\\r\\n");', 1)
+    text = text.replace("pNetGame->Init(TRUE);",
+                        "pNetGame->Init(TRUE);\n"
+                        '    DiagMarker("DIAG11 netgame init done\\r\\n");', 1)
+    open(diag_main_src, "w").write(text)
+    diag_main_obj = os.path.join(OUT, "diag_main.obj")
+    p2 = subprocess.run([CL, "/nologo", "/c", "/O2", "/Ob2", "/GF", "/Gy",
+                         "/MT", "/EHsc", "/w", "/Isrc",
+                         "/Fo" + diag_main_obj, diag_main_src],
+                        capture_output=True, text=True)
+    diag_objs = [o for o in objs if not o.endswith("_main_cpp.obj")]
+    if p2.returncode == 0 and os.path.exists(diag_main_obj) \
+            and len(diag_objs) == len(objs) - 1:
+        diag_objs = diag_objs + [diag_main_obj]
+    else:
+        print("DIAG MAIN BUILD FAIL", (p2.stdout + p2.stderr)[-1000:],
+              "objs", len(objs), len(diag_objs))
+        diag_objs = objs
     try_link("samp-server-diag.exe",
              ["/FORCE:MULTIPLE", "/ENTRY:DiagEntry@0"],
-             [alias_obj, stub_obj, diag_obj])
+             [alias_obj, stub_obj, diag_obj], obj_list=diag_objs)
 else:
     print("DIAG BUILD FAIL", (p.stdout + p.stderr)[-1000:])
 
