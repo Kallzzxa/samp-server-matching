@@ -6431,3 +6431,33 @@ loader/import/CRT-init; DIAG1 only = CRT init/earlier static
 initializer; DIAG1+DIAG2 = main or later. Awaiting user retest:
 run samp-server-stubbed.exe first, then samp-server-diag.exe,
 report output + errorlevel for both.
+
+### Third PC test 2026-12-17: banner prints, then 0xC0000005
+
+User ran 655360 B artifact (CI 50086837923): banner prints
+(Loaded log file, SA-MP Dedicated Server v0.3.DL-R1), then
+crash -1073741819, no further output. Stage trace after banner
+(main 0x492420, matched): srand/time/rand, GetTickCountMS,
+new CConsole (ctor 0x491d70 matched), ~60 AddVariable/
+AddStringVariable (0x491ab0/0x491c40 matched, map insert
+0x491870 matched), Execute("exec server") -> con_exec
+(0x491150 matched) fopen server.cfg; missing cfg prints
+"Unable to exec file 'server.cfg'." then rcon_password default
+check prints error and returns 0 cleanly. Neither print seen,
+so crash is in console construction/AddVariable/Execute path,
+or cfg existed and flow reached plugins/NetGame with no prints.
+Systemic cause found: invented per-TU globals for real main
+globals (g_004FC438 = pNetGame 0x4fc438, pConsole 0x4fc43c,
+ConsoleCommands 0x4ea848, ...) aliased to separate zero blobs;
+main stores into real globals, reconstruction TUs read zero
+copies. Fix link-layer only (e1d370f7): parse main.h extern
+addr comments + ConsoleCommands, alias invented data symbols
+at those addresses to the real defined symbol (35 real globals,
+143 aliases). Diag build extended: diag-only main.cpp copy with
+DIAG3 after banner, DIAG4 console created, DIAG5/6 around
+Execute("exec server"), DIAG7 rcon check passed, DIAG8/9
+plugins, DIAG10/11 NetGame Init. CI link 50090941805 success:
+exe 655360 B, unresolved 0, shadowed __imp_ 0, placeholders
+117/117; main CI 50090941893 success, matching unchanged.
+Awaiting user retest in real server folder with server.cfg:
+run stubbed exe, if crash run diag exe, report markers.
