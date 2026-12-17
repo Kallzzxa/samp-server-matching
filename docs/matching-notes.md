@@ -5462,3 +5462,37 @@ const posStateNext rep+lit seat all inert (5176 exact /
 **4009/5243**. Remaining 170 (165 units + 5
 funclets). Plateau, satuan/round; 100% all-C++ not
 near, link step not done.
+
+## Batch 20 round 160 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+150 dosed, 0 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. First CI 49943577320 failed host compile
+check: smallfuncs37 ternary m_10 clamp orphaned the
+third-arm else-if (C2181); dose reverted ec085fcb.
+CI 49944184123 success: 3832/4152, zero unit gains
+zero unit losses, funclets 178/183. Only 9 units
+changed obj detail vs round 159 record baseline; rest
+inert. Improvements kept: 0x481f40 idx160f40 claimant
+355->354 vs orig 339, 0x45e610 ternary maxBits guard
+1584->1596 vs orig 1595, 0x479f10 crc160 extraction
+first-diff +0x10->+0x25 exact size. Record commit
+reverts size regressions: 0x4056e0 volatile cell137
+exact->149 vs 143, 0x457ca0 volatile drainNode
+361->394 vs 362, 0x468c80 volatile cb 153->167 vs
+152, 0x470070 volatile pool154 exact->332 vs 324,
+0x4793f0 p4v40d claimant exact->382 vs 383, 0x496450
+volatile addr152 exact->740 vs 739. amx_Exec
+OP_STOR_PRI operand-first commute / StatisticsToString
+register grouped receivedBits/sentBits /
+ProcessNetworkPacket const register cookie /
+RunUpdateCycle grouped bits/bytes declarators /
+GetOptimum register const stateNext lit+short-rep seat
+all inert (5176 exact / 2341 exact / 3005 vs 2989 /
+4777 vs 4780, funclet 0x4b0ff7 still uncredited /
+4552 vs 4548). samp-server **3570/3740 (95.45%, bytes
+85.68%)**, total **4009/5243**. Remaining 170 (165
+units + 5 funclets). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.
