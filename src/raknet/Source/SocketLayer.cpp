@@ -373,7 +373,7 @@ int SocketLayer::RecvFrom( const SOCKET s, RakPeer *rakPeer, int *errorCode )
 #ifndef OPENMP_CLIENT_BUILD
 		if (len > 10 && data[0] == 'S' && data[1] == 'A' && data[2] == 'M' && data[3] == 'P')
 		{
-			SAMPRakNet::HandleQuery(s, len2, sa, data, len);
+			SAMPRakNet::HandleQuery(s, len2, &sa, data, len);
 			return 1;
 		}
 #endif
@@ -471,10 +471,13 @@ int SocketLayer::SendTo( SOCKET s, const char *data, int length, unsigned int bi
 	{
 		// TODO - use WSASendTo which is faster.
 #ifndef OPENMP_CLIENT_BUILD
-		auto encrypted = (uint8_t*)data;
+		uint8_t* encrypted = (uint8_t*)data;
 		if (SAMPRakNet::IsOmpEncryptionEnabled())
 		{
-			auto encryptionData = SAMPRakNet::GetOmpPlayerEncryptionData(PlayerID { binaryAddress, port });
+			PlayerID playerId;
+			playerId.binaryAddress = binaryAddress;
+			playerId.port = port;
+			void* encryptionData = SAMPRakNet::GetOmpPlayerEncryptionData(playerId);
 			if (encryptionData)
 			{
 				encrypted = SAMPRakNet::Encrypt(encryptionData, (uint8_t*)data, length);

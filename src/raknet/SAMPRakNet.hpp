@@ -21,5 +21,14 @@ class SAMPRakNet { public:
  static bool OnConnectionRequest(unsigned,RakNet::PlayerID&,const char*,unsigned&,unsigned&);
  static unsigned GetGracePeriod(),GetNetworkLimitsBanTime(),GetTimeout(),GetAcksLimit(),GetMessagesLimit(),GetMessageHoleLimit();
  static float GetMinimumSendBitsPerSecond();
+ // SocketLayer (open.mp) entry points. In the original SA-MP server
+ // these behaviours live in the query handler 0x49e480 and the
+ // packet decryptor 0x46a910; see src/sampraknet_link.cpp.
+ static void HandleQuery(unsigned socket,int addrLen,const void* addr,char* data,int len);
+ static unsigned char* Decrypt(unsigned char* data,int len);
+ static bool Encrypt(const unsigned char* data,int len,unsigned short port,unsigned char* out);
+ static bool IsOmpEncryptionEnabled();
+ static void* GetOmpPlayerEncryptionData(const RakNet::PlayerID&);
+ static unsigned char* Encrypt(void* encryptionData,unsigned char* data,int len);
 };
 #define ID_AUTH_KEY 12

@@ -47,7 +47,8 @@ EXTRA_SOURCES = ["src/raknet/Source/RPCMap.cpp",
                  "src/raknet/Source/InternalPacketPool.cpp",
                  "src/raknet/Source/RakSleep.cpp",
                  "src/raknet/Source/rijndael.cpp",
-                 "src/raknet/Source/CheckSum.cpp"]
+                 "src/raknet/Source/CheckSum.cpp",
+                 "src/sampraknet_link.cpp"]
 EXTRA_FLAGS = "/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include".split()
 objs, failed = [], []
 for i, src in enumerate(sources + EXTRA_SOURCES):
