@@ -454,14 +454,14 @@ struct CId004027D0 {
 
 int CId004027D0::Greater(CId004027D0 *other)
 {
-    if (!g_flag004027D0) {
-        return m_w6 > other->m_w6;
+    if (g_flag004027D0) {
+        if (Helper00402720(other) ||
+            (Helper004026C0(other) && m_w6 > other->m_w6)) {
+            return 1;
+        }
+        return 0;
     }
-    if (Helper00402720(other) ||
-        (Helper004026C0(other) && m_w6 > other->m_w6)) {
-        return 1;
-    }
-    return 0;
+    return m_w6 > other->m_w6;
 }
 
 // 0x00402830
@@ -475,14 +475,14 @@ struct CId00402830 {
 
 int CId00402830::Less(CId00402830 *other)
 {
-    if (!g_flag004027D0) {
-        return m_w6 < other->m_w6;
+    if (g_flag004027D0) {
+        if (Helper00402750(other) ||
+            (Helper004026C0(other) && m_w6 < other->m_w6)) {
+            return 1;
+        }
+        return 0;
     }
-    if (Helper00402750(other) ||
-        (Helper004026C0(other) && m_w6 < other->m_w6)) {
-        return 1;
-    }
-    return 0;
+    return m_w6 < other->m_w6;
 }
 
 // 0x004159e0
@@ -680,14 +680,15 @@ void CUnk004022F0::Clear()
         if (!count) {
             break;
         }
-        m_4++;
-        if (m_4 == m_c) {
+        unsigned int next = m_4 + 1;
+        m_4 = next;
+        if (next == m_c) {
             m_4 = 0;
             operator delete(m_0[m_c - 1]);
-        } else if (!m_4) {
+        } else if (!next) {
             operator delete(m_0[m_c - 1]);
         } else {
-            operator delete(m_0[m_4 - 1]);
+            operator delete(m_0[next - 1]);
         }
     }
 }
