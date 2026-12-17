@@ -549,8 +549,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * expected +15..+45, landing ~4518-4548; risk:
      * obj already slots it (inert) or the freed
      * register tightens allocation elsewhere. */
-    volatile unsigned int numAvailableBytes;
-    unsigned int state;
+    volatile unsigned int numAvailableBytes; /* R165: state declared at first assignment below */
     /* Batch 18 round 9 (obj 4519 vs orig 4548, -29,
      * /Ob1): alias EXTEND (+8) and volatile
      * numAvailableBytes (+16) kept.  Fresh lever for
@@ -1104,7 +1103,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     // R3 obj had state in EDI (spilled/reloaded around the
     // call) and position reloaded from its arg slot twice.
     posState = position & EU(p, 0x58);
-    state = EU(p, 0x44);
+    unsigned int state = EU(p, 0x44); /* R165: state decl sunk from head scalars to first assignment, crossing ~12 intervening decls (orig state slot [esp+0x1c] stores 0x48ce1a/0x48ce35, frame 0x6c vs obj 0x64, obj 4552 vs orig 4548; prior decl doses were hoists/grouped, long sink never tried). Confirm toward 4548 and/or frame 0x6c; refute inert 4552/0x64. Same value/order, plain scalar. */
     /* B20R25: single volatile read of state at the
        optimum[0].State store (obj 4545 vs orig 4548,
        -3, /Ob1).  The volatile family dosed price/

@@ -1837,7 +1837,6 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
        452 through R56. */
     CTryEntry974D *tryMap;
     CUnwindEntry36 *unwind;
-    unsigned int idx;
     CReg36 *savedCatch; /* R143: typed node-pointer savedCatch, void* in every prior dose; orig mov eax,[edi-4] first pCatch use after ebx/edi/esi homes, restored [edi-4] in finally; confirm 452B mov ebx,ecx first, refute same +0xd rotation */
     CFrameInfo974D *frameInfo; /* R144: typed frameInfo claimant, void* in every prior dose, following R143 typed savedCatch (exact 452 edi/esi loads rotated ahead of mov ebx,ecx +0xd vs orig 0x4a9759 ebx/edi/esi/[ebp-0x20]=ebx/and [ebp-0x48],0). Orig frameInfo slot [ebp-0x3c] born from _CreateFrameInfo, pushed in finally. Confirm 452 mov ebx,ecx first; refute same +0xd rotation or slot/size change. */
     CExcept36 *saved7c; /* R145: typed saved7c, void* in every prior dose (exact 452 entry rotation only, orig mov ebx,ecx 0x4a9759/mov edi,[ebp+0xc]/mov esi,[ebp+8]; typed savedCatch R143/frameInfo R144 sequence, local only no mangling/EH change. Confirm orig entry order 452; refute inert) */
@@ -2128,8 +2127,8 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
                455 -> 461 (+6: EH-homed temp slot traffic).
                Orig esi=entry / ebx=[esi+4] is what direct
                indexing already generated in the 455 form. */
-            idx = 0; /* R164: for-header init hoisted out, empty-init for (orig xor edx,edx once before loop head, head first act idx store + cmp/jae exit; merged/nested guards tried B20R40/58-59). Confirm head test/store own block; refute inert. */
-            for (;
+ /* R164: for-header init hoisted out, empty-init for (orig xor edx,edx once before loop head, head first act idx store + cmp/jae exit; merged/nested guards tried B20R40/58-59). Confirm head test/store own block; refute inert. */
+            for (unsigned int idx = 0; /* R165: counter declared in for-init, sunk from function top (exact 452). Confirm idx head/slot toward orig; refute inert/slot move. */
                  idx < (unsigned int)((CFuncInfo974D *)b)->m_c;
                  ++idx) { /* B20R161: prefix increment in for-header, postfix in every dose since authentic for-header R36 (exact 452, edi/esi homing loads rotated ahead of mov ebx,ecx at +0xd vs orig 0x4a9759 mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx / and dword [ebp-0x48],0; loop increment orig is bare inc edx at 0x4a9890 with idx in edx, no old-value use). Prefix form spells that bare inc directly and is a distinct front-end node in the loop claimant set, perturbing allocator claim order toward ebx first. Same values/EH/slots/mangling. Confirm 452 mov ebx,ecx first then edi/esi; refute same +0xd rotation or any size/slot change. */
                 /* B20R40: nested ifs instead of && (R39

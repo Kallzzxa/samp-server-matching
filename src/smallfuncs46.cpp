@@ -2770,7 +2770,6 @@ int Func0049E480(unsigned int ip,
        store+reload pair orig keeps, sized to the
        ~8-byte body gap; if the table displacement
        moves to orig's, this is confirmed. */
-    volatile int playersI;
     // B18R13: register maxPlayers (size already =
     // orig; R12 register ptr inert).  Orig homes
     // maxPlayers in edi in the 'i' case (mov
@@ -3007,6 +3006,7 @@ int Func0049E480(unsigned int ip,
         register CPool46b *poolI = g_004FC438_46c->m_8; /* R158: const dropped from poolI, register kept (obj 2010 vs orig 1986 incl tail; const since B20R96 pre-sax R144, never dropped, mirror gamemode const-drop R153 with register kept for its callee-saved seat). Orig poolI is esi-resident: mov esi,[ecx+8] 0x49e623, test esi,esi, mov ecx,esi at Count 0x49e62e and NpcCount 0x49e649, no slot store -- a mutated-free but register-homed seat, so plain register pointer may coalesce with the esi chain without the write-once claimant node. Confirm size/match moves toward orig 1957, esi home kept; refute inert 2010 or poolI spills/reloads. Same value/order, not mangled. */ /* B20R96: const poolI, register kept (orig 1957, frame sub esp,0x24; 'i'-case pool homes in esi with no slot store: mov esi,[ecx+8] 0x49e623, test esi,esi 0x49e626, mov ecx,esi Count 0x49e62e, mov ecx,esi NpcCount 0x49e649, esi then reused for hostLen 0x49e66a; register poolI R77, const bufI R94, plain/volatile bufI/ptrI R88-R93, register name/nameLen R91/R92, cmdLen advance R95). poolI is write-once and never reseated, but a plain register pointer can still spill to a frame slot beside playersI/bufI or be reloaded from g_004FC438_46c->m_8 at the NpcCount site; the const write-once claimant (same axis as R94 bufI, untried on poolI) aims to pin the single esi home across both calls with no slot traffic. Confirm: mov esi,[ecx+8] with ecx=esi at both calls, no poolI slot store/reload in 'i', size toward 1957; refute: inert or poolI spills/reloads. Frame/EH impact: none expected (case-local pointer, no destructible, frame stays 0x24, no EH state change). Same value/order, not mangled. */
         if (!poolI)
             return 1;
+        volatile int playersI; /* R165: sunk from function scope into i case (obj 2010 vs orig 1986 incl tail; orig slot reuses hostname esp+0x1c). Confirm size/frame toward orig; refute inert/grows. */
         /* B20R31: split maxPlayers: orig GetInt first
            (mov edi,eax), then NpcCount, sub edi,eax. */
         maxPlayers = g_004FC43C_46->GetInt46((playersI = poolI->Count46(), "maxplayers")); /* R138: playersI Count assignment comma-sunk into GetInt arg, standalone store dropped (orig push "maxplayers" 0x49e63b, mov [esp+0x1c],eax playersI store 0x49e640, call GetInt 0x49e644; obj 2010 vs orig 1986, statement-order R135-R137, playersI only volatile R76. Confirm playersI store after string push, size toward 1986; refute inert/store hoists) */

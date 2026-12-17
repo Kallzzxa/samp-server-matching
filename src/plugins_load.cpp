@@ -286,7 +286,7 @@ BOOL CPlugins::LoadPlugin(const char * volatile szPluginPath) /* R155: volatile 
                the extra byte the R55 expansion spent
                on it while keeping the edx-base/ecx-zero
                eight-store block. */
-            (void)memset(this, 0, sizeof(*this));
+            (void)memset(this, 0, 0x20); /* R165: numeric size vs sizeof (obj 355 vs orig 360). Confirm toward 360; refute inert 355. */
         }
     };
     /* B20R47: volatile pointee (obj 341 vs orig 360,

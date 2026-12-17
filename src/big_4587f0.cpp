@@ -1254,9 +1254,9 @@ bool CRakPeer::RunUpdateCycle()
                    re-initialised by the remote for-loop).
                    A fresh buf[3] claims its own slot since
                    volatile i blocks automatic sharing. */
-                char *buf = (char *)&i;
                 ++req->m_c; /* B20R162: pre-inc form, value discarded (obj 4777 vs orig 4780, funclet 0x4b0ff7 uncredited; post-inc in every dose, inc-form never varied here). Orig INC byte ptr [EDI+0xc] 0x458a31, result unused, next store req time ADD EDX,0x3e8. Confirm size toward 4780 and/or 0x4b0ff7 credits, bs funclets kept; refute inert 4777, revert. */
                 req->m_8 = currentTimeMS + 1000;
+                char *buf = (char *)&i;
                 buf[0] = 0x18;
                 g_004F6331.Send(m_c18, buf, 3, req->m_0.m_0,
                                 req->m_0.m_4);

@@ -653,8 +653,7 @@ int Func00476F10(void *amx, int *params) /* R142: plain re-apply r141 exact-176 
                    Sub/a-d/td forms kept verbatim from
                    helper. Confirm: 176, mov ecx,[g]
                    prefix, params edx, je past stores;
-                   refute: inert 177 g edx, stores sink. */
-                {
+                   refute: inert 177 g edx, stores sink. */ /* R165: bare inner block removed, sub/a-d scope widened to occupancy-if body (obj 177 vs orig 176, g edx vs orig ecx). Confirm 176 mov ecx,[g]; refute inert 177. */
                     /* B20R118: split a assignment before the
                        sub load (obj 177 vs orig 176, g edx vs
                        orig mov ecx,[g] 0x476f10; plain params
@@ -752,7 +751,6 @@ int Func00476F10(void *amx, int *params) /* R142: plain re-apply r141 exact-176 
                                             *(int *)&d);
                         return 1;
                     }
-                }
                 /* B20R75: clone/forwarder removal in the
                    R59+R74 layout (no top copies,
                    single-load id/td). Orig 0x476f81-aa

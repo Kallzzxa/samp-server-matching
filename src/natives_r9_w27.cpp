@@ -257,11 +257,12 @@ int Func00474B40(void *, /* B20R100: register params formal (still mismatched th
        pushes amid rot member stores; refute: inert,
        slot order flips, or size moves. */
     struct CVec00474B40 { float x; float y; float z; }; /* B20R110: float-member vector aggregate (still mismatched thru R109 i pre-increment; int-member struct R102, whole-struct copy R103, grouped decl R104, scalar float assigns pre-R88 and int dword copies R88, but aggregate copy of float-member vectors never). Orig seven GP dword stores pos [esp+0x10/14/18] rot [esp+4/8/c] with push ebp/esi/edi interleaved amid rot stores 0x474b55-82, params base eax throughout, model loaded last -- expansion of copying CVector pos/rot out of params, whose members are floats in the real native; float-member claimant class may interleave pushes as orig where int members keep them grouped. Confirm: 221, pos+0x10/rot+0x4 slots, pushes amid rot stores, no x87; refute: inert, x87 copies, slot flip, or size moves. Bit-identical copies. */
-    CVec00474B40 pos, rot; /* B20R104: grouped pos/rot declarators (orig frame 0x1c pos [esp+0x10/14/18] rot [esp+4/8/c], push ebp/esi/edi interleaved amid rot stores, size 221; separate/array/member/copy aggregate forms R101-R103 still mismatched, grouped declaration never tried). Confirm 221 pos+0x10/rot+0x4 pushes amid stores; refute inert or slot flip. */
+    CVec00474B40 pos; /* R165: grouped pos,rot split, rot sunk below dist/id union (grouped since R104; all entry-declared pre-guard, frame 0x1c kept, obj 228 vs orig 221). Confirm slots kept, toward 221; refute inert/slot flip. */
     union {
         int dist;
         unsigned short id; /* B20R119: ushort id, see Method00465380 decl */
     };
+    CVec00474B40 rot;
     /* B20R81: highest declared at its assignment
        below, i entry-declared between obj/ppool
        (see there). */

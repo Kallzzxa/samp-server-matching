@@ -464,7 +464,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
                             7) >> 3),
             s->acksReceivedGood,
             s->duplicateAcksReceived,
-            s->bitsPerSecondOverLastSecond * 0.001,
+            s->bitsPerSecondOverLastSecond * 1e-3, /* R165: exponent literal form vs 0.001 (coordinator fill-in, worker 429; exact 2341). Confirm seating toward orig; refute inert. */
             bytesSentPerSecond * 0.001,
             bytesReceivedPerSecond * 0.001);
         return; /* R164: explicit early return ending medium branch, pure else-if chain before (size 2341; orig medium own epilogue+RET 0x44f372-78 before cmp eax,2 dispatch 0x44f379, null/high likewise). Confirm 2341 cluster +0x380 flips; refute identical diff/size moves. Same semantics, no dtors in scope. */

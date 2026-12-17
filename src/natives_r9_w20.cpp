@@ -402,7 +402,7 @@ int Func004732A0(void *amx, register int *params) /* B20R161: register params fo
        Confirm: 237, shared pop-esi fail tail, extra
        reload gone; refute: inert 241 or reshuffle.
        Same loads/tests/order/values. */
-    if (id >= 2000) { /* R141: plain bound */ // R138: word-cast bound (enum id plain compare since R97 invites 5B cmp eax,2000; orig 66 3d d0 07 cmp ax,0x7d0 at 0x4732bd then push esi/jae/movzx eax,ax, obj 238 vs orig 237 = +1). Bound casts only tried pre-enum R23-R26. Confirm 237 cmp ax guard unchanged; refute inert 238. Same id/bound/index, id already ushort-truncated. /* B20R118: bound guard alone, veh init-decl below */ /* B20R104: combined || guard, assignment-in-condition (obj 241 vs orig 237; orig jae + je to one shared fail tail, slot born esi). Confirm 237 shared tail; refute inert 241 or merged single test. */
+    if (id >= 0x7d0) { /* R165: hex bound literal, orig cmp ax,0x7d0 0x4732bd (decimal 2000 in every dose; exact 237 bytes off). Confirm guard seating toward orig; refute inert. */ // R138: word-cast bound (enum id plain compare since R97 invites 5B cmp eax,2000; orig 66 3d d0 07 cmp ax,0x7d0 at 0x4732bd then push esi/jae/movzx eax,ax, obj 238 vs orig 237 = +1). Bound casts only tried pre-enum R23-R26. Confirm 237 cmp ax guard unchanged; refute inert 238. Same id/bound/index, id already ushort-truncated. /* B20R118: bound guard alone, veh init-decl below */ /* B20R104: combined || guard, assignment-in-condition (obj 241 vs orig 237; orig jae + je to one shared fail tail, slot born esi). Confirm 237 shared tail; refute inert 241 or merged single test. */
         goto fail004732A0;
     }
     /* B20R93: reference alias to *veh for every field

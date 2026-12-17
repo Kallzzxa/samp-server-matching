@@ -1365,7 +1365,7 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         return AMX_ERR_HEAPLOW;
 
     if (index != AMX_EXEC_CONT) {
-        stk -= sizeof(cell);
+        stk -= 4; /* R165: numeric literal vs sizeof(cell) at entry stack push (coordinator fill-in, worker 429; exact 5176). Confirm entry seating toward orig; refute inert. */
         *(cell *)(data + stk) = amx->paramcount * sizeof(cell);
         /* B20R14: volatile re-read of amx->paramcount at
            the second of its two entry mentions (obj 5172

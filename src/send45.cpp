@@ -727,7 +727,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, register const int mtuSize, /
     // may free EBX for the hoisted zero.  Decl order
     // unchanged (i then j, both function scope; j
     // consumed by both plugin for-loops below).
-    unsigned int j;
+    // R165: reliable declared before j, declaration-order swap (orig 1595, reliable byte slot [esp+0x13], j in EDI; B20R5 recorded no declaration-order change). Confirm toward 1595 slot traffic + j=EDI; refute inert or slot shift.
     // B19R10: volatile reliable (R9 plain bool
     // seated in BL with a slot store, cmp chain
     // xor bl,bl/mov bl,1; orig byte-slot traffic
@@ -747,6 +747,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, register const int mtuSize, /
     // Bounded: 2 assigns, 2 tests, no slot-order
     // or declaration-order change.
     volatile unsigned char reliable;
+    unsigned int j;
     // B20R2: volatile needWrite0b (i = ackBits
     // B19R14 overshot hard 1586 -> 1648 vs orig
     // 1595, reverted below; back at the 1586

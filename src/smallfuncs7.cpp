@@ -1434,7 +1434,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     /* B20R32: no live id local (see pair below). */
     /* B20R48: node itself holds ++m_c, then the operator-new result, as separate statements in the current plain-m_c/direct-this set. Orig mov esi,[edi+0xc]/inc esi/push 0x11b/mov [edi+0xc],esi/call new/mov esi,eax: increment temp and node share ESI. Obj cnt in ECX (CI +0x8 orig 77 vs obj 4f, +0xa 46 vs 41, +0x11 77 vs 4f) because node reserves ESI while the short-lived ++m_c temp takes free ECX. One variable live across both values should coalesce the increment into node's ESI home with push 0x11b interleaving before the m_c store; node-reuse was last tried pre plain-m_c (R34) and current value/cc claim set. */
     node = (CNode00482F40 *)++m_c;
-    node = (CNode00482F40 *)operator new(0x11b);
+    node = (CNode00482F40 *)operator new(sizeof(CNode00482F40)); /* R165: sizeof node type vs hex literal, pack-1 size 0x11b (exact 140). Confirm lea/push &value seating; refute inert. */
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
