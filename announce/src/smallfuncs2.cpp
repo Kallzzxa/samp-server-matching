@@ -308,7 +308,7 @@ void *Func00405F86(unsigned int num, unsigned int size)
             if (ok) {
                 continue;
             }
-            return ok;
+            return (void *)ok;
         }
         break;
     }
