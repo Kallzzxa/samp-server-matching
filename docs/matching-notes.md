@@ -5606,3 +5606,37 @@ samp-server **3570/3740 (95.45%, bytes 85.68%)**, total
 **4009/5243**. Remaining 170 (165 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 162 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+146 dosed, 4 honest skips (0x495490/0x496450 statement-form
+seats exhausted, 0x48b210/0x48b3a0 LZMA twin forms
+exhausted), skipped smallfuncs44 x10 + logprintf x87 +
+big_45f7f0 attractor + Packet_ClientJoin (refuted r141) +
+funclet-hazard parents 0x4802d0/0x4807f0. Theme:
+assignment/statement-form seats (decl-init vs assign-after,
+compound vs expanded, pre/post inc-dec, ternary vs if-else,
+comma vs separate, guard forms). CI 49956421150 success on
+first try: zero unit gains zero unit losses, funclets
+178/183. Only 7 units changed obj detail; improvement kept:
+0x47ef20 OR-tree to seed + two |= stores 859->843 vs orig
+847. Record commit reverts 6 size regressions: 0x463c60
+combined len guard 252->264 vs 254, 0x46a5d0 ushort cast
+355->341 vs 360, 0x475830 inverted obj guard 192->188 vs
+197, 0x47a120 split bound/veh gotos exact->255 vs 263,
+0x481df0 ternary entry 339->340 vs 331, 0x487040 else-arm
+ternary 595->583 vs 593. amx_Exec OP_INC_PRI pre-inc /
+RunUpdateCycle pre-inc req count / ProcessNetworkPacket
+ternary remote fallback / GetOptimum expanded pairIndex
+assign / StatisticsToString split kbitsPerSecondSent
+decl-init all inert (exact 5176 / 4777 vs 4780, funclet
+0x4b0ff7 still uncredited / 3005 vs 2989 / 4552 vs 4548 /
+exact 2341). Relay CLzmaEnc layout: no safe offset dose in
+smallfuncs43/big_48c780 - CEnc43a is _raw + literal offset
+macros already exactly orig at 164 sites; scalars-first
+reconstruction belongs in a copy of src/lzma/LzmaEnc.c, not
+these files. samp-server **3570/3740 (95.45%, bytes
+85.68%)**, total **4009/5243**. Remaining 170 (165 units +
+5 funclets). Plateau, satuan/round; 100% all-C++ not near,
+link step not done.
