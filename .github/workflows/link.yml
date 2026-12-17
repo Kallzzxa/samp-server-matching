@@ -9,6 +9,8 @@ on:
       - "config/data_globals.csv"
       - "config/orig_aliases.csv"
       - ".github/workflows/link.yml"
+      - "src/sampraknet_link.cpp"
+      - "src/raknet/**"
   workflow_dispatch:
 
 permissions:
