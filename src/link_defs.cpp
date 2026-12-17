@@ -234,9 +234,9 @@ struct CMfLink {
     unsigned int m_2c;    // hashMask
     unsigned int m_30;    // cutValue
 };
-struct CUnk0048B160;
+struct CUnk0048B160 { char _pad[1]; };
+struct CUnk0048AD70 { char _pad[1]; };
 void Func0048B160(CUnk0048B160 *p);
-struct CUnk0048AD70;
 void Func0048AD70(CUnk0048AD70 *p);
 extern "C" void SkipMatchesSpec(unsigned int lenLimit, unsigned int curMatch,
     unsigned int pos, const unsigned char *cur, unsigned int *son,
@@ -305,4 +305,115 @@ void CNetGame::RemoveBan(const char *ip)
     fclose(out);
     remove("samp.ban");
     rename("samp.ban.temp", "samp.ban");
+}
+
+// ---- LZMA match-finder helpers (static in home TUs) ----
+// SkipMatchesSpec: upstream LzFind.c verbatim logic.
+extern "C" void SkipMatchesSpec(unsigned int lenLimit, unsigned int curMatch,
+    unsigned int pos, const unsigned char *cur, unsigned int *son,
+    unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
+    unsigned int cutValue)
+{
+    unsigned int *ptr0 = son + (cyclicBufferPos << 1) + 1;
+    unsigned int *ptr1 = son + (cyclicBufferPos << 1);
+    unsigned int len0 = 0, len1 = 0;
+    for (;;) {
+        unsigned int delta = pos - curMatch;
+        if (cutValue-- == 0 || delta >= cyclicBufferSize) {
+            *ptr0 = *ptr1 = 0;
+            return;
+        }
+        {
+            unsigned int *pair = son + ((cyclicBufferPos - delta +
+                ((delta > cyclicBufferPos) ? cyclicBufferSize : 0)) << 1);
+            const unsigned char *pb = cur - delta;
+            unsigned int len = (len0 < len1 ? len0 : len1);
+            if (pb[len] == cur[len]) {
+                while (++len != lenLimit)
+                    if (pb[len] != cur[len])
+                        break;
+                if (len == lenLimit) {
+                    *ptr1 = pair[0];
+                    *ptr0 = pair[1];
+                    return;
+                }
+            }
+            if (pb[len] < cur[len]) {
+                *ptr1 = curMatch;
+                ptr1 = pair + 1;
+                curMatch = *ptr1;
+                len1 = len;
+            } else {
+                *ptr0 = curMatch;
+                ptr0 = pair;
+                curMatch = *ptr0;
+                len0 = len;
+            }
+        }
+    }
+}
+
+// CheckLimits (0x48ad70) + MovePos (0x48b160), orig offsets.
+// Normalize/CheckAndMoveAndRead/SetLimits inlined from upstream
+// with orig field offsets (historySize 0x50, hash count 0x460,
+// keepSizeAfter 0x44, streamEnd 0x1c, matchMaxLen 0x20).
+struct CUnk0048A950 { char _pad[1]; };
+struct CUnk0048A920 { char _pad[1]; };
+struct CUnk0048A870 { char _pad[1]; };
+bool Check0048A950(CUnk0048A950 *p);
+void Move0048A920(CUnk0048A920 *p);
+void Func0048A870(CUnk0048A870 *p);
+
+static unsigned int &MfField(void *p, int off)
+{
+    return *(unsigned int *)((char *)p + off);
+}
+void Func0048AD70(CUnk0048AD70 *p)
+{
+    if (MfField(p, 4) == 0xffffffffu) {
+        unsigned int sub = (MfField(p, 4) - MfField(p, 0x50) - 1) & 0xfffffc00u;
+        unsigned int *hash = (unsigned int *)MfField(p, 0x24);
+        unsigned int n = MfField(p, 0x460);
+        for (unsigned int i = 0; i < n; i++)
+            hash[i] = hash[i] <= sub ? 0 : hash[i] - sub;
+        // ReduceOffsets: pos/streamPos/buffer adjust (0x48a850 shape)
+        MfField(p, 8) -= sub;
+        MfField(p, 4) -= sub;
+        MfField(p, 0xc) -= sub;
+    }
+    if (!*(unsigned char *)((char *)p + 0x1c) &&
+        MfField(p, 0x44) == MfField(p, 0xc) - MfField(p, 4)) {
+        if (Check0048A950((CUnk0048A950 *)p))
+            Move0048A920((CUnk0048A920 *)p);
+        Func0048A870((CUnk0048A870 *)p);
+    }
+    if (MfField(p, 0x14) == MfField(p, 0x18))
+        MfField(p, 0x14) = 0;
+    // SetLimits (0x48ac50)
+    unsigned int limit = 0xffffffffu - MfField(p, 4);
+    unsigned int limit2 = MfField(p, 0x18) - MfField(p, 0x14);
+    if (limit2 < limit)
+        limit = limit2;
+    unsigned int avail = MfField(p, 0xc) - MfField(p, 4);
+    limit2 = avail;
+    if (limit2 <= MfField(p, 0x44)) {
+        if (limit2 > 0)
+            limit2 = 1;
+    } else {
+        limit2 -= MfField(p, 0x44);
+    }
+    if (limit2 < limit)
+        limit = limit2;
+    unsigned int lenLimit = avail;
+    if (lenLimit > MfField(p, 0x20))
+        lenLimit = MfField(p, 0x20);
+    MfField(p, 0x10) = lenLimit;
+    MfField(p, 8) = MfField(p, 4) + limit;
+}
+void Func0048B160(CUnk0048B160 *p)
+{
+    MfField(p, 0x14)++;
+    MfField(p, 0)++;
+    if (++MfField(p, 4) == MfField(p, 8))
+        Func0048AD70((CUnk0048AD70 *)p);
 }
