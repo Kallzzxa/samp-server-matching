@@ -40,7 +40,13 @@ sources = sorted((s for s in by_src if s not in DROP_SOURCES),
                  key=lambda s: min(int(r["address"], 16) for r in by_src[s]))
 # RakNet TUs with no samp-server unit rows: compile for the link only so
 # RakNet::RPCMap/SocketLayer/SimpleMutex/... definitions exist.
-EXTRA_SOURCES = []  # RakNet extra TUs net-added unresolved; see notes
+EXTRA_SOURCES = ["src/raknet/Source/RPCMap.cpp",
+                 "src/raknet/Source/SocketLayer.cpp",
+                 "src/raknet/Source/DataBlockEncryptor.cpp",
+                 "src/raknet/Source/SimpleMutex.cpp",
+                 "src/raknet/Source/InternalPacketPool.cpp",
+                 "src/raknet/Source/RakSleep.cpp",
+                 "src/raknet/Source/rijndael.cpp"]
 EXTRA_FLAGS = "/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include".split()
 objs, failed = [], []
 for i, src in enumerate(sources + EXTRA_SOURCES):
