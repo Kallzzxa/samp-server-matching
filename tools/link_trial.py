@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
 """Link trial: compile every samp-server source once with VC7.1 and link
-samp-server.exe once. Reports missing/duplicate symbols exactly; a second
-/FORCE attempt produces an exe for runtime testing even if the strict link
-fails. The result is NOT byte-identical to the original."""
-import csv, collections, os, subprocess, sys
+samp-server.exe once, with an extern-unification alias layer.
+
+Reconstructions declare per-TU invented extern names (Helper004xxxxx,
+Method004xxxxx@C..., g_004xxxxx, Import004xxxxx). This script parses the
+COFF symbol tables of the compiled objects, computes the undefined set,
+and generates a weak-alias object mapping invented names onto the real
+definition (unit symbol at the address encoded in the name, SDK import
+symbol from config/import_map.csv, or a data definition filled from
+config/data_globals.csv). No source is edited, so byte matching cannot
+regress. A final diagnostic link adds ret-stubs for whatever remains.
+
+The result is NOT byte-identical to the original."""
+import csv, collections, os, re, struct, subprocess, sys
 
 CL = sys.argv[sys.argv.index("--cl") + 1]
 OUT = "link-trial"
@@ -15,17 +24,20 @@ by_src = collections.defaultdict(list)
 for r in rows:
     by_src[r["source"]].append(r)
 
+# TUs whose definitions are exact duplicates of another TU in the link:
+# src/lzma/LzmaEnc.c (LitEnc_GetPrice/LenEnc_SetPrices also defined by the
+# scalars-first copy) and src/big_401c90.cpp (_amx_Exec also in amx.c).
+DROP_SOURCES = {"src/lzma/LzmaEnc.c", "src/big_401c90.cpp"}
+
 def pick_flags(rs):
     flagsets = collections.Counter(r["flags"] for r in rs)
-    # Prefer a flagset carrying defines/includes (needed to compile at all),
-    # then the most common one.
     def score(item):
         f, n = item
         return (("/D" in f or "/I" in f), n)
     return max(flagsets.items(), key=score)[0]
 
-# Order objects by lowest original function address in the source (.text layout).
-sources = sorted(by_src, key=lambda s: min(int(r["address"], 16) for r in by_src[s]))
+sources = sorted((s for s in by_src if s not in DROP_SOURCES),
+                 key=lambda s: min(int(r["address"], 16) for r in by_src[s]))
 objs, failed = [], []
 for i, src in enumerate(sources):
     obj = os.path.join(OUT, "%03d_%s.obj" % (i, os.path.basename(src).replace(".", "_")))
@@ -43,34 +55,270 @@ for i, src in enumerate(sources):
         print((p.stdout + p.stderr)[-2000:])
     else:
         objs.append(obj)
-print("compiled %d/%d sources, failed: %s" % (len(objs), len(sources), failed))
+print("compiled %d/%d sources (dropped %s), failed: %s"
+      % (len(objs), len(sources), sorted(DROP_SOURCES), failed))
 
+# ---- COFF symbol tables -------------------------------------------------
+def coff_symbols(path):
+    d = open(path, "rb").read()
+    if len(d) < 20:
+        return [], []
+    _, nsec, _, symoff, nsym, _, _ = struct.unpack_from("<HHIIIHH", d, 0)
+    strtab_off = symoff + nsym * 18
+    def name(raw):
+        if raw[4:8] == b"\0\0\0\0":
+            off = struct.unpack_from("<I", raw, 4)[0]
+            end = d.find(b"\0", strtab_off + off)
+            return d[strtab_off + off:end].decode("latin1")
+        return raw.rstrip(b"\0").decode("latin1")
+    defined, undefined = [], []
+    i = 0
+    while i < nsym:
+        raw = d[symoff + i * 18: symoff + (i + 1) * 18]
+        nm = name(raw[:8])
+        value, sec, typ, cls, naux = struct.unpack_from("<IhHBB", raw, 8)
+        if cls == 2:  # EXTERNAL
+            if sec > 0 or value > 0:
+                defined.append(nm)
+            else:
+                undefined.append(nm)
+        i += 1 + naux
+    return defined, undefined
+
+defined_in = collections.defaultdict(list)
+undefined_all = set()
+for obj in objs:
+    dfn, und = coff_symbols(obj)
+    for s in dfn:
+        defined_in[s].append(obj)
+    undefined_all.update(und)
+undefined = sorted(s for s in undefined_all if s not in defined_in)
+dup_defined = {s: v for s, v in defined_in.items() if len(v) > 1}
+print("obj symbols: defined=%d undefined-not-defined=%d defined-in->1-obj=%d"
+      % (len(defined_in), len(undefined), len(dup_defined)))
+
+# ---- alias generation ---------------------------------------------------
+units_by_addr = collections.defaultdict(list)
+for r in csv.DictReader(open("config/units.csv")):
+    if r["target"] == "samp-server":
+        units_by_addr[int(r["address"], 16)].append(r)
+
+def unit_symbol(addr, want_prefix=None):
+    cands = units_by_addr.get(addr, [])
+    if want_prefix:
+        cands = [r for r in cands if r["symbol"].startswith(want_prefix)]
+    if not cands:
+        return None
+    # Prefer a symbol actually defined in the compiled objects, then a
+    # lib: unit (CRT, pulled from libcmt), then anything.
+    for r in cands:
+        if r["symbol"] in defined_in:
+            return r["symbol"]
+    for r in cands:
+        if r["source"].startswith("lib:"):
+            return r["symbol"]
+    return cands[0]["symbol"]
+
+import_map = {r["placeholder"]: r for r in csv.DictReader(open("config/import_map.csv"))}
+iat_map = {}
+for r in import_map.values():
+    iat_map.setdefault(int(r["iat_va"], 16), r["lib_symbol"])
+
+aliases = {}          # invented name -> real symbol
+alias_kind = collections.Counter()
+for s in undefined:
+    if s in import_map:
+        aliases[s] = import_map[s]["lib_symbol"]; alias_kind["import_map"] += 1
+        continue
+    if s.startswith("__imp_"):
+        m = re.search(r"00[0-9A-Fa-f]{6}", s)
+        if m and int(m.group(0), 16) in iat_map:
+            aliases[s] = iat_map[int(m.group(0), 16)]; alias_kind["imp_iat_addr"] += 1
+        continue
+    if "@@3" in s:
+        continue  # data, handled below
+    m = re.match(r"^\?\?([01])[A-Za-z0-9_]*?(00[0-9A-Fa-f]{6})@@", s)
+    if m:
+        tgt = unit_symbol(int(m.group(2), 16), "??" + m.group(1))
+        if tgt and tgt != s:
+            aliases[s] = tgt; alias_kind["ctor_dtor_addr"] += 1
+        continue
+    m = re.match(r"^\?([A-Za-z_][A-Za-z0-9_]*?)(00[0-9A-Fa-f]{6})[0-9A-Za-z_]*(@|@@)", s)
+    if m and not m.group(1).startswith("g") and m.group(1) != "Import":
+        tgt = unit_symbol(int(m.group(2), 16))
+        if tgt and tgt != s and "@@3" not in tgt:
+            aliases[s] = tgt; alias_kind["func_addr"] += 1
+        continue
+    m = re.match(r"^\?([A-Za-z_][A-Za-z0-9_]*)@@YA", s)
+    if m and ("_" + m.group(1)) in defined_in:
+        aliases[s] = "_" + m.group(1); alias_kind["cpp_to_c"] += 1
+        continue
+print("aliases:", dict(alias_kind), "total", len(aliases))
+
+# ---- data definitions ---------------------------------------------------
+data_rows = {}
+if os.path.exists("config/data_globals.csv"):
+    for r in csv.DictReader(open("config/data_globals.csv")):
+        data_rows[r["symbol"]] = r
+
+def type_size(s):
+    typ = s.split("@@3", 1)[1] if "@@3" in s else ""
+    return {"HA": 4, "IA": 4, "MA": 4, "NA": 8, "DA": 1, "EA": 1,
+            "FA": 2, "GA": 2, "_JA": 8, "_NA": 1}.get(typ, 256 if typ in
+            ("PADA", "PBDB", "QADA") else 4 if typ.startswith(
+            ("PA", "PB", "QA", "QB", "P6", "Q6")) else 64)
+
+data_defs = {}   # canonical name -> bytes
+data_kind = collections.Counter()
+for s in undefined:
+    if "@@3" not in s or s in aliases:
+        continue
+    r = data_rows.get(s)
+    if r:
+        raw = bytes.fromhex(r["hex"])
+        addr = int(r["addr"], 16)
+        if addr >= 0x4B2000:
+            canon = "?gdata%08X@@3PADA" % addr
+            if canon not in data_defs or len(raw) > len(data_defs[canon]):
+                data_defs[canon] = raw
+            if canon != s:
+                aliases[s] = canon
+            data_kind[r["kind"]] += 1
+            continue
+        data_defs[s] = raw
+        data_kind[r["kind"]] += 1
+    else:
+        data_defs[s] = b"\0" * type_size(s)
+        data_kind["zero_stub"] += 1
+print("data definitions:", dict(data_kind), "canonical blobs", len(data_defs))
+
+remaining = [s for s in undefined if s not in aliases and s not in data_defs]
+print("remaining undefined after aliases+data:", len(remaining))
+for s in remaining[:40]:
+    print("  REMAIN", s)
+
+# ---- weak-alias + data + stub COFF object -------------------------------
+def build_obj(path, alias_map, data_map, stub_names):
+    # sections: .data (data_map), .text (stubs, one ret each)
+    data_blob = bytearray()
+    data_syms = []   # (name, offset)
+    for nm in sorted(data_map):
+        while len(data_blob) % 8:
+            data_blob.append(0)
+        data_syms.append((nm, len(data_blob)))
+        data_blob += data_map[nm]
+    text_blob = b"\xc3" * len(stub_names)
+    sections = []
+    if data_map:
+        sections.append((b".data", bytes(data_blob), 0xC0000040))
+    if stub_names:
+        sections.append((b".text", text_blob, 0x60000020))
+    sec_index = {nm: i + 1 for i, (nm, _, _) in enumerate(sections)}
+
+    symbols = []     # (name, value, section, cls, aux_bytes or None)
+    # alias targets first so TagIndex is known; index filled in below
+    target_index = {}
+    for tgt in sorted(set(alias_map.values())):
+        if tgt in data_map:
+            continue  # defined below, index resolved later
+        target_index[tgt] = len(symbols)
+        symbols.append([tgt, 0, 0, 2, None])
+    data_index = {}
+    for nm, off in data_syms:
+        data_index[nm] = len(symbols)
+        symbols.append([nm, off, sec_index[b".data"], 2, None])
+    for i, nm in enumerate(sorted(stub_names)):
+        symbols.append([nm, i, sec_index[b".text"], 2, None])
+    for nm in sorted(alias_map):
+        tgt = alias_map[nm]
+        tag = data_index.get(tgt, target_index.get(tgt))
+        aux = struct.pack("<II", tag, 3) + b"\0" * 10  # SEARCH_ALIAS, 18B aux
+        symbols.append([nm, 0, 0, 105, aux])  # WEAK_EXTERNAL
+
+    strtab = bytearray(b"\0\0\0\0")
+    def name_field(nm):
+        b = nm.encode("latin1")
+        if len(b) <= 8:
+            return b.ljust(8, b"\0")
+        off = len(strtab)
+        strtab.extend(b + b"\0")
+        return struct.pack("<II", 0, off)
+
+    header_size = 20 + 40 * len(sections)
+    offset = header_size
+    sec_headers = b""
+    sec_data = b""
+    for nm, blob, chars in sections:
+        sec_headers += nm.ljust(8, b"\0") + struct.pack(
+            "<IIIIIIHHI", 0, 0, len(blob), offset, 0, 0, 0, 0, chars)
+        sec_data += blob
+        offset += len(blob)
+    sym_bytes = b""
+    nsym = 0
+    for nm, value, sec, cls, aux in symbols:
+        sym_bytes += name_field(nm) + struct.pack("<IhHBB", value, sec, 0, cls,
+                                                  1 if aux else 0)
+        nsym += 1
+        if aux:
+            sym_bytes += aux
+            nsym += 1
+    struct.pack_into("<I", strtab, 0, len(strtab))
+    header = struct.pack("<HHIIIHH", 0x14C, len(sections), 0, offset, nsym, 0, 0)
+    open(path, "wb").write(header + sec_headers + sec_data + sym_bytes + bytes(strtab))
+
+alias_obj = os.path.join(OUT, "zzz_aliases.obj")
+build_obj(alias_obj, aliases, data_defs, [])
+stub_obj = os.path.join(OUT, "zzz_stubs.obj")
+build_obj(stub_obj, {}, {}, remaining)
+
+# ---- link attempts ------------------------------------------------------
 link = os.path.join(os.path.dirname(CL), "link.exe")
 libs = ["libcmt.lib", "libcpmt.lib", "kernel32.lib", "user32.lib", "gdi32.lib",
         "advapi32.lib", "shell32.lib", "ole32.lib", "oleaut32.lib", "uuid.lib",
-        "ws2_32.lib", "winmm.lib", "version.lib", "psapi.lib", "dbghelp.lib"]
+        "ws2_32.lib", "winmm.lib", "version.lib", "psapi.lib", "dbghelp.lib",
+        "wsock32.lib"]
 
-def try_link(name, extra):
+def try_link(name, extra, extra_objs):
     exe = os.path.join(OUT, name)
     cmd = [link, "/nologo", "/OUT:" + exe, "/MAP:" + exe + ".map",
-           "/SUBSYSTEM:CONSOLE", "/MACHINE:X86", "/INCREMENTAL:NO"] + extra + objs + libs
+           "/SUBSYSTEM:CONSOLE", "/MACHINE:X86", "/INCREMENTAL:NO"] + extra + objs + extra_objs + libs
     p = subprocess.run(cmd, capture_output=True, text=True)
-    print("=== link %s rc=%d" % (name, p.returncode))
-    open(os.path.join(OUT, name + ".log"), "w").write(p.stdout + p.stderr)
-    import re, collections
-    unres = re.findall(r"^(\S+\.obj) : error LNK2019: unresolved external symbol \"([^\"]+)\"", p.stdout, re.M)
-    print("unresolved total lines:", len(unres))
-    for obj, n in collections.Counter(o for o, _ in unres).most_common(25):
-        print("  unresolved from", obj, n)
-    dup = re.findall(r"error LNK2005:.*already defined", p.stdout)
-    print("duplicate-symbol lines:", len(dup))
-    print(p.stdout[-3000:])
-    print(p.stderr[-2000:])
+    out = p.stdout + p.stderr
+    open(os.path.join(OUT, name + ".log"), "w").write(out)
+    unres = re.findall(r"error LNK2019: unresolved external symbol \"[^\"]*\" \(([^)]+)\)", out)
+    unres += re.findall(r"error LNK2019: unresolved external symbol (_\S+) referenced", out)
+    dup = re.findall(r"error LNK2005:.*already defined", out)
+    print("=== link %s rc=%d unresolved_lines=%d unresolved_unique=%d duplicate_lines=%d"
+          % (name, p.returncode, len(unres), len(set(unres)), len(dup)))
     if os.path.exists(exe):
         print("EXE %s size=%d (orig 978944)" % (exe, os.path.getsize(exe)))
-    return p.returncode
+    return p.returncode, out
 
-rc = try_link("samp-server.exe", [])
+# 1. Does link.exe 7.10 accept /ALTERNATENAME? Test with the import map.
+alt = ["/ALTERNATENAME:%s=%s" % (k, v) for k, v in sorted(aliases.items())
+       if k in import_map]
+rc_alt, out_alt = try_link("samp-server-alternatename.exe", alt, [])
+print("ALTERNATENAME accepted:", "LNK1117" not in out_alt and "unrecognized" not in out_alt.lower())
+
+# 2. Strict link with the weak-alias + data layer.
+rc, out = try_link("samp-server.exe", [], [alias_obj])
 if rc != 0:
-    try_link("samp-server-forced.exe", ["/FORCE:MULTIPLE", "/FORCE:UNRESOLVED"])
+    # 3. Diagnostic: force past duplicates (CRT reconstructions vs libcmt)
+    #    and stub whatever remains, to prove the rest links.
+    try_link("samp-server-forced.exe", ["/FORCE:MULTIPLE"], [alias_obj])
+    try_link("samp-server-stubbed.exe", ["/FORCE:MULTIPLE"], [alias_obj, stub_obj])
+
+# Per-placeholder import verification from the map file: every mapped
+# placeholder must have resolved to its import_map lib symbol.
+map_path = os.path.join(OUT, "samp-server-stubbed.exe.map")
+if not os.path.exists(map_path):
+    map_path = os.path.join(OUT, "samp-server.exe.map")
+if os.path.exists(map_path):
+    maptxt = open(map_path, errors="replace").read()
+    want = sorted(set(r["lib_symbol"] for r in import_map.values()))
+    present = [w for w in want if w in maptxt]
+    print("import lib symbols in map: %d/%d" % (len(present), len(want)))
+    for w in want:
+        if w not in maptxt:
+            print("  MISSING IN MAP", w)
 print("LINK_TRIAL_DONE strict_rc=%d" % rc)

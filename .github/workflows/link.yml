@@ -1,0 +1,67 @@
+name: link-trial
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/link_trial.py"
+      - "config/import_map.csv"
+      - "config/data_globals.csv"
+      - ".github/workflows/link.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: link-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  link:
+    name: VC7.1 link trial only
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache VC7.1 toolchain tree
+        id: vc71-cache
+        uses: actions/cache@v4
+        with:
+          path: .vc71
+          key: vc71-vs2003-v14
+
+      - name: Require cached VC7.1 toolchain
+        if: steps.vc71-cache.outputs.cache-hit != 'true'
+        run: |
+          Write-Host "VC7.1 cache miss; run the main CI workflow first to populate it."
+          exit 1
+
+      - name: Link trial
+        shell: pwsh
+        run: |
+          $cl = Get-ChildItem -Path ".vc71" -Recurse -Filter "cl.exe" | Select-Object -First 1
+          $vcRoot = $cl.Directory.Parent.FullName
+          $ide = Get-ChildItem -Path ".vc71" -Recurse -Filter "mspdb71.dll" | Select-Object -First 1
+          $env:PATH = "$($cl.Directory.FullName);$($ide.Directory.FullName);$env:PATH"
+          $env:INCLUDE = "$vcRoot\include;$vcRoot\PlatformSDK\Include"
+          $env:LIB = "$vcRoot\lib;$vcRoot\PlatformSDK\lib"
+          python tools/link_trial.py --cl "$($cl.FullName)" | Tee-Object -FilePath "$env:RUNNER_TEMP\link.txt"
+          Get-Content "$env:RUNNER_TEMP\link.txt" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload link-trial exe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: samp-server-link-trial
+          path: |
+            link-trial/*.exe
+            link-trial/*.map
+            link-trial/*.log
+          if-no-files-found: ignore
