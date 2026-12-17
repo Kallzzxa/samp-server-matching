@@ -6164,3 +6164,52 @@ unresolved 200 -> 176 unique, duplicates 58 (link CI
 failing on vsnprintf, fixed to _vsnprintf). Matching unchanged
 3582/3749 (main CI 50015699173 success at fbdc1584; later
 commits touch no unit source).
+
+## Link-cluster pass 2026-12-17 (link trial v7)
+
+Strict-link unresolved 176 -> 4 unique, duplicates 58
+throughout. Matching unchanged: samp-server 3582/3749,
+summary 3754/4178 (main CI 50022356457 at d345bdcb).
+Steps, each measured by link CI:
+- orig_aliases rows from declaration-comment addresses and
+  matched-container call targets: CBit read/write, strchr/
+  strncpy/calloc, pool/script helpers, D41 methods (17),
+  smallfuncs46 pool/console/netgame (17), console/digest/
+  string-assign/rcon (6), send45 reliability (9),
+  big-container RakNet (17), socket/iterator/reliability
+  send (6), filterscript/netgame varargs (2), elem helper
+  + vehicle wrap (2). 176 -> 153 -> 81 -> 70 -> 53 -> 47
+  -> 21 -> 15 -> 9 (link CIs 50017447525, 50019841186,
+  50020301304, 50020678188, 50020879220, 50021048067).
+- src/link_defs.cpp (EXTRA_SOURCES, not units): inlined
+  ctor/dtor equivalents (trivial/empty per orig asm,
+  DS_Queue<void*> ctor/dtor upstream, CRemote memset-zero),
+  Bt2 Skip + CheckLimits/MovePos/ReadBlock (upstream
+  LzFind, orig CMatchFinder offsets), LZMA table entries,
+  ServerExceptionHandler 0x468200, CNetGame::RemoveBan
+  0x494180, reverse-string, sqlite3Dequote body, CRT
+  internals (_doexit/_strtoxl via public CRT, __tzset_lk
+  via GetTimeZoneInformation, ___updatetlocinfo_lk,
+  _fpreset tail naked, _siglookup 0x4afce8, __expandtime
+  via public strftime, SEH aliases __except_handler3/
+  __SEH_prolog), BitStream ReadAligned/WriteAligned,
+  OrderedList Size/Remove, sqlite 37D register-arg
+  wrappers forwarding to real sqlite3_* (lookupName via
+  lookupNameExport on a blank sqlite3.c line, line count
+  unchanged; un-static lookupName and a heightOfSelect
+  export both regressed matching by 1 and were reverted).
+  153 -> 130 -> 113 -> 111 -> 110 -> 98 -> 6 -> 4
+  (link CIs 50017757602, 50018173848, 50018395207,
+  50018566355, 50018772202, 50021819183, 50022807038).
+Remaining 4 unresolved, all honest-evidence blocks:
+- ?Call@CNode00466030, ?Helper2@CSub004501A0,
+  ?Wrap@CWrap424: one invented symbol conflates two orig
+  callees (0x484600/0x484b70, 0x44d9d0/0x4629b0,
+  0x46e830/0x46bb60); needs source-level split in the
+  reconstruction TUs, not an alias.
+- ?Helper00432620: sqlite static callback (op-flag walk
+  calling selectAddColumnTypeAndCollation); exporting it
+  from sqlite3.c risks the matching regression seen twice.
+Duplicates 58 unchanged (CRT reconstructions vs libcmt,
+/FORCE:MULTIPLE kept). Link exe still not proven working:
+4 unresolved slots + duplicate-definition picks.
