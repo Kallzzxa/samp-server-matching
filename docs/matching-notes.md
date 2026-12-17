@@ -6272,3 +6272,12 @@ length prologues (inert, +0x20 diff unchanged),
 Correction: baseline 0x49e480 obj was 1733 (sax), relay
 pragma "" obj 2010 vs orig 1986 is much closer (+24 vs
 -253), restored. 0x482f40 frame 0x18 in both versions.
+
+Relay rar round 2 (2026-12-17, base 6a15c862, CI 50046808781):
+0x49a9b0 MATCH exact (355B) after dropping w16 local;
+samp-server 3583/3750 (95.55%, denominator grows for gap
+function). Kept exact-size: 0x497890 (273, diff +0x27),
+0x456240 (367, 4 diff bytes), 0x482f40 (140, frame fix,
+diff +0x4a), 0x498340 (543, diff +0x19a). Reverted
+0x45dd40 volatile low438: obj 411 vs orig 405 (was exact
+size). Link unresolved 0, duplicates 58.
