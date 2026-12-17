@@ -113,9 +113,12 @@ def coff_relocs(path):
         for _ in range(naux):
             syms.append(None)
         i += 1 + naux
-    undef = {nm for nm, v, sec, cls in syms if nm and cls == 2 and sec == 0 and v == 0}
+    undef = {s[0] for s in syms if s and s[0] and s[3] == 2 and s[2] == 0 and s[1] == 0}
     by_sec = collections.defaultdict(list)
-    for nm, v, sec, cls in syms:
+    for s in syms:
+        if not s:
+            continue
+        nm, v, sec, cls = s
         if nm and sec > 0 and cls in (2, 3):
             by_sec[sec].append((v, nm))
     for sec in by_sec:
