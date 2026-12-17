@@ -423,8 +423,7 @@ int Func00498BF044C(void *arg0, void *arg1)
         }
         CId44R sender = arg->m_8;
         CBit44R bs(data, (length / 8) + 1, 0);
-        register int state = g_004FC43844R->m_5e;
-        if (state != 1) {
+        if (g_004FC43844R->m_5e != 1) {
             goto done44r;
         }
         CPlayerPool44R *pool = g_004FC43844R->m_8;
@@ -661,7 +660,7 @@ int Func0049972044C(void *arg0, void *arg1)
 {
     {
         CRpc44R *arg = (CRpc44R *)arg0;
-        register int length = *(volatile int *)&arg->m_4;
+        register int length = arg->m_4;
         char *data = arg->m_0;
         if (!data || !length) {
             goto done44r;

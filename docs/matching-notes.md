@@ -6258,3 +6258,14 @@ handlers 0x499720/0x499f70/0x49a0b0/0x49a280/0x49a570/
 0x4b1cc0/0x4b1ccb/0x4b1cd6/0x4b1cf8 belong to 0x49cea0
 Packet_ClientJoin (CBsPair46 wrapper hypothesis). Recorded
 only; Packet_ClientJoin inert axes not re-dosed.
+CI 50040373925 verdict: NO new exact, total stayed
+3582/3749, link unresolved 0. Kept: 0x497890 wrapper
+removal (obj 270 -> exact size 273, byte mismatch +0x27)
+and 0x49a9b0 flag=1 reorder (exact size, first diff
++0xdd -> +0xf6). Reverted: 0x482f40 sret assignment
+(frame stayed 0x18 vs orig 0x10, offsets +8), 0x49e480
+pragma "" (inert, obj 2010 vs 1986 same as sax),
+0x498bf0 register state (+3, 371 vs 368, as before),
+0x49a570 state split (597 vs 581, worse), volatile
+length prologues (inert, +0x20 diff unchanged),
+0x49a7c0 state split (481 vs 484, unchanged).
