@@ -169,7 +169,7 @@ int Func004999B044C(void *arg0, void *arg1)
         f.tmp = f.x;
         bsOut.Write((char *)&f.tmp, 16, 1);
         g_0051C18C44S->V32(g_sz004C01D044S, &bsOut, 1, 8, 0,
-                           g_004EBDD444S, 0, 0);
+                           g_004EBDD444S, 1, 0);
     }
 done: ;
 }
@@ -184,7 +184,11 @@ int Func00499B2044C(void *arg0, void *arg1)
         if (!data || !length) {
             goto done;
         }
-        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+        if (!g_004FC43844S) {
+            goto done;
+        }
+        register int state = g_004FC43844S->m_5e;
+        if (state != 1) {
             goto done;
         }
         int id = g_0051C18C44S->V57(arg->m_8);
@@ -246,8 +250,8 @@ int Func00499F7044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
+        register int length = arg->m_4;
         char *data = arg->m_0;
-        int length = arg->m_4;
         if (!data || !length) {
             goto done;
         }
@@ -294,8 +298,8 @@ int Func0049A0B044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
-        char *data = arg->m_0;
         int length = arg->m_4;
+        char *data = arg->m_0;
         if (!data || !length) {
             goto done;
         }
@@ -360,8 +364,8 @@ int Func0049A28044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
+        register int length = arg->m_4;
         char *data = arg->m_0;
-        int length = arg->m_4;
         if (!data || !length) {
             goto done;
         }
@@ -424,10 +428,11 @@ int Func0049A40044C(void *arg0, void *arg1)
             char buf[0x34];
         } f;
         CBit44S bs(data, length / 8 + 1, 0);
-        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+        CNet44S *net = g_004FC43844S;
+        if (!net || net->m_5e != 1) {
             goto done;
         }
-        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        CPlayerPool44S *pool = net->m_8;
         if (!pool->Method00463DA0(id)) {
             goto done;
         }
@@ -469,7 +474,7 @@ int Func0049A57044C(void *arg0, void *arg1)
             goto done;
         }
         int id = g_0051C18C44S->V57(arg->m_8);
-        int flag = 0;
+        register int flag = 0;
     #pragma pack(push, 1)
         struct {
             char _pad[3];
@@ -486,10 +491,11 @@ int Func0049A57044C(void *arg0, void *arg1)
         } f;
     #pragma pack(pop)
         CBit44S bs(data, length / 8 + 1, 0);
-        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+        CNet44S *net = g_004FC43844S;
+        if (!net || net->m_5e != 1) {
             goto done;
         }
-        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        CPlayerPool44S *pool = net->m_8;
         if (!pool->Method00463DA0(id)) {
             goto done;
         }
@@ -564,10 +570,11 @@ int Func0049A7C044C(void *arg0, void *arg1)
             CGamemode44S *gamemode;
         } f;
         CBit44S bs(data, length / 8 + 1, 0);
-        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+        CNet44S *net = g_004FC43844S;
+        if (!net || net->m_5e != 1) {
             goto done;
         }
-        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        CPlayerPool44S *pool = net->m_8;
         if (!pool->Method00463DA0(id)) {
             goto done;
         }
@@ -580,26 +587,26 @@ int Func0049A7C044C(void *arg0, void *arg1)
         bs.ReadBits((char *)&f.v5, 32, 1);
         bs.ReadBits((char *)&f.v6, 32, 1);
         CFilter44S *filter = g_004FC43844S->m_4;
-        f.type = 0;
+        int type = 0;
         CObjPool44S *objpool = g_004FC43844S->m_14;
         f.gamemode = g_004FC43844S->m_0;
         if (objpool->Method004652E0(f.w)) {
-            f.type = 1;
+            type = 1;
         } else if (objpool->Method0046FE30(id, f.w)) {
-            f.type = 2;
+            type = 2;
         } else {
             goto done;
         }
         if (!filter) {
             goto done;
         }
-        if (filter->Method0046CB30((unsigned short)id, f.type,
+        if (filter->Method0046CB30((unsigned short)id, type,
                                          (unsigned short)f.w, f.v3, f.v4,
                                          f.v5, f.v6)) {
             goto done;
         }
         if (f.gamemode) {
-            f.gamemode->Method0046F4F0((unsigned short)id, f.type,
+            f.gamemode->Method0046F4F0((unsigned short)id, type,
                                               (unsigned short)f.w, f.v3,
                                               f.v4, f.v5, f.v6);
         }
@@ -621,10 +628,11 @@ int Func0049A9B044C(void *arg0, void *arg1)
         int w;
         unsigned char flag;
         CBit44S bs(data, length / 8 + 1, 0);
-        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+        CNet44S *net = g_004FC43844S;
+        if (!net || net->m_5e != 1) {
             goto done;
         }
-        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        CPlayerPool44S *pool = net->m_8;
         if (!pool->Method00463DA0(id)) {
             goto done;
         }
@@ -683,10 +691,11 @@ int Func0049AB2044C(void *arg0, void *arg1)
         } f;
     #pragma pack(pop)
         CBit44S bs(data, length / 8 + 1, 0);
-        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+        CNet44S *net = g_004FC43844S;
+        if (!net || net->m_5e != 1) {
             goto done;
         }
-        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        CPlayerPool44S *pool = net->m_8;
         if (!pool->Method00463DA0(id)) {
             goto done;
         }
@@ -714,8 +723,8 @@ int Func0049AC6044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
+        register int length = arg->m_4;
         char *data = arg->m_0;
-        int length = arg->m_4;
         if (!data || !length) {
             goto done;
         }
@@ -745,8 +754,8 @@ int Func0049AD6044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
+        register int length = arg->m_4;
         char *data = arg->m_0;
-        int length = arg->m_4;
         if (!data || !length) {
             goto done;
         }
