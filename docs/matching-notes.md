@@ -5429,3 +5429,36 @@ vs 4780, funclet 0x4b0ff7 still uncredited / 3005 vs
 **4009/5243**. Remaining 170 (165 units + 5
 funclets). Plateau, satuan/round; 100% all-C++ not
 near, link step not done.
+
+## Batch 20 round 159 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+150 dosed, 0 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. First CI 49937511840 failed host compile
+check: smallfuncs40 volatile-pointee slot-load C2440;
+fixed 7653cf5b (volatile pointer). CI 49937842042
+success: 3832/4152, zero unit gains zero unit losses,
+funclets 178/183. Only 11 units changed obj detail vs
+round 158 baseline; rest inert. Improvements kept:
+0x4066c0 ternary clamp 404->401 vs orig 386, 0x474e80
+volatile slot-load 509->508 vs 507, 0x4809f0 len2w159
+claimant 907->906 vs 894, 0x481df0 idx159df0 claimant
+340->339 vs 331. Record commit reverts size
+regressions: 0x40e190 volatile node 232->253 vs 228,
+0x470990 volatile name exact->275 vs 264, 0x484c20
+fid41 extraction 650->648 vs 654, 0x48b930 limit159
+claimant 178->180 vs 171, 0x48f600 volatile id16
+266->287 vs 268, 0x4956d0 volatile elem exact->408
+vs 400. amx_Exec OP_LOAD_ALT operand-first commute /
+StatisticsToString register kbitsPerSecondSent /
+ProcessNetworkPacket const grouped minTime/now /
+RunUpdateCycle register const rel / GetOptimum register
+const posStateNext rep+lit seat all inert (5176 exact /
+2341 exact / 3005 vs 2989 / 4777 vs 4780, funclet
+0x4b0ff7 still uncredited / 4552 vs 4548). samp-server
+**3570/3740 (95.45%, bytes 85.68%)**, total
+**4009/5243**. Remaining 170 (165 units + 5
+funclets). Plateau, satuan/round; 100% all-C++ not
+near, link step not done.

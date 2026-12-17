@@ -2207,11 +2207,10 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                 // m_8 loads, inc ebx/edi/edx, mov eax,edx /
                 // cmp eax,ecx, stores after; register tail
                 // locals compared pos2 directly, missing
-                // the mov eax,edx copy = -2 bytes).
-                register const unsigned int limit159 = p->m_8; /* R159: new const claimant extracting tail limit load, m_8 inline in the test in every prior dose, field increments retained; orig mov ecx,[esi+8] limit 0x48b9b1 before inc ebx/edi/edx, cmp eax,ecx 0x48b9b9, hash2/hash3 copies mov edi,eax 0x48b96f and mov edx,eax 0x48b977 long ands, obj 165 vs orig 171 copies coalesced. Confirm 171 both copy movs; refute 165 inert. Same value, mangling unchanged. */
+                // the mov eax,edx copy = -2 bytes). /* R159 limit159 REVERTED record: obj 178->180 vs orig 171 */
                 p->m_14++;
                 p->m_0++;
-                if (++p->m_4 == limit159) {
+                if (++p->m_4 == p->m_8) {
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }
