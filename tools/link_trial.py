@@ -410,6 +410,15 @@ for s in shadowed:
     del aliases[s]
 print("aliases dropped (library-provided, would shadow):", len(shadowed),
       shadowed[:10])
+# Plain C names whose libcmt symbol carries a second underscore
+# (_fileno -> __fileno, _getch, _kbhit, _lseek, _stricmp, _strlwr):
+# alias instead of ret-stubbing them.
+for s in undefined:
+    if s not in aliases and re.match(r"^_[A-Za-z]\w*$", s) \
+            and ("_" + s) in LIB_SYMBOLS:
+        aliases[s] = "_" + s
+        alias_kind["crt_underscore"] += 1
+print("crt underscore aliases:", alias_kind.get("crt_underscore", 0))
 
 # __imp_ placeholders with no IAT slot: plain-function / function-pointer
 # declarations. Define a pointer slot (relocated to the unit at the encoded
