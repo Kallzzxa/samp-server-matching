@@ -637,3 +637,66 @@ int *__fastcall Helper004AFCE844D(int *table, int sig)
         return 0;
     return p;
 }
+
+// ---- BitStream aligned bytes (upstream RakNet logic) ----
+struct CBit0045BFB0 {
+    int m_0; int m_4; int m_8; unsigned char *m_c;
+    unsigned char ReadAligned(char *data, int bytes);
+};
+struct CBit0045BE90 {
+    int m_0; int m_4; int m_8; unsigned char *m_c;
+    void WriteAligned(char *data, int bytes);
+};
+unsigned char CBit0045BFB0::ReadAligned(char *data, int bytes)
+{
+    if (bytes <= 0)
+        return 0;
+    if (m_8 & 7)
+        m_8 += 8 - (m_8 & 7);
+    if (m_0 - m_8 < (bytes << 3))
+        return 0;
+    memcpy(data, m_c + (m_8 >> 3), bytes);
+    m_8 += bytes << 3;
+    return 1;
+}
+void CBit0045BE90::WriteAligned(char *data, int bytes)
+{
+    if (bytes <= 0)
+        return;
+    if (m_0 & 7)
+        m_0 += 8 - (m_0 & 7);
+    int need = m_0 + (bytes << 3);
+    if (need > m_4) {
+        int cap = m_4 ? m_4 : 256;
+        while (cap < need)
+            cap *= 2;
+        unsigned char *nb = new unsigned char[(cap + 7) >> 3];
+        if (m_c) {
+            memcpy(nb, m_c, (m_0 + 7) >> 3);
+            delete[] m_c;
+        }
+        m_c = nb;
+        m_4 = cap;
+    }
+    memcpy(m_c + (m_0 >> 3), data, bytes);
+    m_0 = need;
+}
+
+// ---- OrderedList Size / Remove (DS_List layout) ----
+struct CSubMap0045ECC0 {
+    void *m_0; unsigned int m_4; unsigned int m_8; int m_c;
+    unsigned int Size();
+};
+unsigned int CSubMap0045ECC0::Size() { return m_4; }
+struct CMap0045EEE0 {
+    void **m_0; unsigned int m_4; unsigned int m_8;
+    void Remove(unsigned int i);
+};
+void CMap0045EEE0::Remove(unsigned int i)
+{
+    if (i >= m_4)
+        return;
+    for (unsigned int j = i; j + 1 < m_4; j++)
+        m_0[j] = m_0[j + 1];
+    m_4--;
+}
