@@ -56,7 +56,15 @@ def try_link(name, extra):
            "/SUBSYSTEM:CONSOLE", "/MACHINE:X86", "/INCREMENTAL:NO"] + extra + objs + libs
     p = subprocess.run(cmd, capture_output=True, text=True)
     print("=== link %s rc=%d" % (name, p.returncode))
-    print(p.stdout[-8000:])
+    open(os.path.join(OUT, name + ".log"), "w").write(p.stdout + p.stderr)
+    import re, collections
+    unres = re.findall(r"^(\S+\.obj) : error LNK2019: unresolved external symbol \"([^\"]+)\"", p.stdout, re.M)
+    print("unresolved total lines:", len(unres))
+    for obj, n in collections.Counter(o for o, _ in unres).most_common(25):
+        print("  unresolved from", obj, n)
+    dup = re.findall(r"error LNK2005:.*already defined", p.stdout)
+    print("duplicate-symbol lines:", len(dup))
+    print(p.stdout[-3000:])
     print(p.stderr[-2000:])
     if os.path.exists(exe):
         print("EXE %s size=%d (orig 978944)" % (exe, os.path.getsize(exe)))

@@ -212,4 +212,5 @@ jobs:
           path: |
             link-trial/*.exe
             link-trial/*.map
+            link-trial/*.log
           if-no-files-found: ignore
