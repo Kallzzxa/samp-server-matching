@@ -912,7 +912,7 @@ int Func0047B180(void *amx, int *params) /* R143: plain signature, exact ?Func00
        instead of vehiclePool coalescing into the dying
        eax net. Same tests/order/values/epilogues. */
     if (2000 <= (unsigned short)p[2] || /* R140: drop redundant player-pool retest orig lacks (exact 486 pools edx/eax vs orig ecx/edx; retest extends player claimant across vehicle guard, R139 combined && kept it). Confirm pool bytes flip ecx/edx exact 486; refute same bytes, guard shapes exhausted. */ /* R135: constant-first vehicle bound, player bound already 1000<= (exact 486 sole diff pools edx/eax vs orig ecx/edx; vehicle bound spelled id>=2000 in every dose); orig mov ax,[esi+8]/cmp ax,0x7d0/jae 0x47b1df-e7, vehicle slot base edx [edx+ecx*4+0x2014] 0x47b1f0; confirm 4 pool bytes flip ecx/edx exact 486, refute same bytes/size moves. */
-        !pools.vehicle->m_2014[(unsigned short)p[2]]) {
+        pools.vehicle->m_2014[(unsigned short)p[2]] == 0) { /* B20R161: explicit null-compare form on vehicle slot test, logical-not in every dose since direct vehicle guard and explicit equality only on player slot test R158 (exact 486, first-diff +0x1d pool-load/sub-esp scheduling; orig mov ecx,[eax+8] 0x47b19a, sub esp,0x11c 0x47b19d, test ecx/je, mov edx,[eax+0xc] 0x47b1ab, vehicle slot load/test eax/je 0x47b1f0-f9). Explicit comparison node on the vehicle slot claimant may renumber pool claimant priority behind entry load scheduling. Confirm stays 486, first-diff moves past +0x1d, pool bytes flip ecx/edx; refute same first-diff or size moves. */
         return 0;
     }
     {

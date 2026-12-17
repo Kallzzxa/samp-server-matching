@@ -1724,7 +1724,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             isMatchProb =
                 (unsigned short *)EP(p, 0x32408 +
                                             ((state << 4) + posState) * 2);
-            unsigned short *litProbs =
+            register unsigned short * const litProbs = /* B20R161: register+const main-loop litProbs (obj 4552 vs orig 4548 +4, frame 0x64 vs 0x6c; register+const posStateNext R157-R159, stateNext R160, price temps R152/R154/R155, grouped declarators R153/R156 all inert, litProbs never hinted or const at either seat). Orig value EDI-resident only: lea edi,[eax+eax*2] 0x48cf6f, shl edi,9 0x48cf76, add edi,ecx 0x48cf79, then push edi 0x48cf8d on the matched arm and mov esi,edi 0x48cfa4 on the plain arm, no slot store or reload. Write-once pointer claimant completes the register+const seat sweep. Confirm: size toward 4548 and/or frame toward 0x6c, EDI-resident chain kept; refute: inert 4552, frame 0x64. Semantics and call order unchanged. */
                 LiteralProbs(p, position, data[-1]);
             // orig evaluates the IsMatch price before the
             // literal call and keeps the partial sum in a slot

@@ -1772,8 +1772,7 @@ bool CRakPeer::RunUpdateCycle()
 
             if (((unsigned char)data[0]) == 9 && bytes == 9) {
                 // Connected pong: update ping statistics.
-                unsigned int sendTime;
-                unsigned int recvTime;
+                unsigned int sendTime, recvTime; /* B20R161: grouped sendTime+recvTime declarators (obj 4777 vs orig 4780, funclet 0x4b0ff7 uncredited; separate decls in every dose, grouping only tried condition1+condition2 R156 and bits+bytes R160, both inert but different seats, sendTime/recvTime grouping never tried, EH structure untouched). Orig pong block: sendTime slot lea edx,[esp+0x50] 0x459275, recvTime slot lea eax,[esp+0x6c] 0x45928a, sendTime reloaded mov edx,[esp+0x48] 0x4592b6 for cmp ecx,edx, recvTime reloaded mov ecx,[esp+0x64] 0x4592fa; two distinct slot claimants born adjacently before the bs local. Born as one declaration node they reseat slot-claim order in the pong block toward that spacing. Confirm obj 4777 toward 4780 and/or 0x4b0ff7 credits, sha EH state and bs funclets kept; refute inert 4777 or size moves past 4780, then split again. */
                 CBitStreamL bs(data, 9, 0);
                 bs.IgnoreBits(8);
                 bs.Read((unsigned char *)&sendTime, 32, 1);

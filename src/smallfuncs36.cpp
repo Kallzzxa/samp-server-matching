@@ -2130,7 +2130,7 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
                indexing already generated in the 455 form. */
             for (idx = 0;
                  idx < (unsigned int)((CFuncInfo974D *)b)->m_c;
-                 idx++) {
+                 ++idx) { /* B20R161: prefix increment in for-header, postfix in every dose since authentic for-header R36 (exact 452, edi/esi homing loads rotated ahead of mov ebx,ecx at +0xd vs orig 0x4a9759 mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx / and dword [ebp-0x48],0; loop increment orig is bare inc edx at 0x4a9890 with idx in edx, no old-value use). Prefix form spells that bare inc directly and is a distinct front-end node in the loop claimant set, perturbing allocator claim order toward ebx first. Same values/EH/slots/mangling. Confirm 452 mov ebx,ecx first then edi/esi; refute same +0xd rotation or any size/slot change. */
                 /* B20R40: nested ifs instead of && (R39
                    top-level handler decls inert, obj 455
                    vs orig 452; register hints, for-header,

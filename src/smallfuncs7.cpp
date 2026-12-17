@@ -1271,7 +1271,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // through every nid/node dose; a register self copy
     // claims edi first, leaving esi for the ++m_c/node
     // value as orig). Mangling unchanged.
-    register CNode00482F40 *node; /* B20R11fix: node declared before self */
+    CNode00482F40 *node; /* B20R161: register dropped from node, plain-form completion (exact 140, lea ecx,[esp+8]/push ecx and-value orig 0x482f93 after m_10f store 0x482f8d, before zero trio m_113/m_10b/m_117 at 0x482f98/9e/a4, sinks to Helper setup; register node since B20R11fix, never dropped in slots/copy-init/const+register aa-bb-cc R153-R160 context, register hints were only added to aa R157/bb R159/cc R160). Orig node=esi from mov esi,eax 0x482f58, trio stores through esi, value stores after sret push; removing the hint on the longest-lived esi claimant reseeds node-vs-slots claim order at the Helper arg address node. Confirm lea/push and-value between m_10f and trio at 140 frame 0x10; refute inert lea sinks or size/home move. Semantics/mangling unchanged. */ /* B20R11fix: node declared before self */
     /* B20R28: plain self alias, register hint dropped (exact
        size, +0x8 orig 77 mov esi,[edi+0xc] vs obj 47 mov
        eax,[edi+0xc], inc/store in EAX before push 0x11b).
