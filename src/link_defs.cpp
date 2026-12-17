@@ -359,10 +359,65 @@ extern "C" void SkipMatchesSpec(unsigned int lenLimit, unsigned int curMatch,
 // keepSizeAfter 0x44, streamEnd 0x1c, matchMaxLen 0x20).
 struct CUnk0048A950 { char _pad[1]; };
 struct CUnk0048A920 { char _pad[1]; };
-struct CUnk0048A870 { char _pad[1]; };
 bool Check0048A950(CUnk0048A950 *p);
 void Move0048A920(CUnk0048A920 *p);
-void Func0048A870(CUnk0048A870 *p);
+// ReadBlock (0x48a870), body from smallfuncs33 reconstruction.
+struct CStream0048A870 {
+    int (*m_read)(void *p, void *buf, unsigned int *size);
+};
+struct CUnk0048A870 {
+    unsigned int m_0;
+    unsigned int m_4;
+    char _pad[4];
+    unsigned int m_c;
+    char _pad2[0x1c - 0x10];
+    unsigned char m_1c;
+    char _pad3[2];
+    unsigned char m_1f;
+    char _pad4[0x34 - 0x20];
+    unsigned int m_34;
+    CStream0048A870 *m_38;
+    unsigned int m_3c;
+    char _pad5[4];
+    unsigned int m_44;
+    char _pad6[4];
+    unsigned int m_4c;
+    char _pad7[0x5c - 0x50];
+    int m_5c;
+};
+void Func0048A870(CUnk0048A870 *s)
+{
+    if (s->m_1c)
+        return;
+    if (s->m_5c)
+        return;
+    if (s->m_1f) {
+        unsigned int n = s->m_4 - s->m_c - 1;
+        if (n > s->m_4c)
+            n = s->m_4c;
+        s->m_4c -= n;
+        s->m_c += n;
+        if (!s->m_4c)
+            s->m_1c = 1;
+        return;
+    }
+    for (;;) {
+        unsigned int buf = s->m_0 - s->m_4 + s->m_c;
+        unsigned int size = s->m_3c - buf + s->m_34;
+        if (!size)
+            return;
+        s->m_5c = s->m_38->m_read(s->m_38, (void *)buf, &size);
+        if (s->m_5c)
+            return;
+        if (!size) {
+            s->m_1c = 1;
+            return;
+        }
+        s->m_c += size;
+        if (s->m_c - s->m_4 > s->m_44)
+            return;
+    }
+}
 
 static unsigned int &MfField(void *p, int off)
 {
