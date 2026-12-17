@@ -5836,3 +5836,15 @@ units untouched). samp-server **3572/3740 (95.51%, bytes
 5 funclets). Next candidates on this layout: Backward
 0x48c6a0, GetOptimum 0x48c780 (SDK size 4712 vs orig 4548,
 may still miss), other LzmaEnc.c statics.
+
+## Scalars-first follow-up 2026-12-17: Backward +1
+
+Theme rounds stopped by user after 17 zero-gain rounds
+(151-167); targeted work only. Repointed three more units to
+src/lzma_enc_scalars.c: Backward 0x48c6a0 MATCH exact 209B
+(CI 49980104450, 3835/4152). GetOptimum 0x48c780 SDK obj
+4563 vs orig 4548 (better than plain SDK 4712, worse than
+custom 4552) and LzmaEnc_Init 0x48e760 obj 304 vs orig 303
+(custom exact-size) — both reverted to custom
+reconstructions. samp-server **3573/3740 (95.53%, bytes
+85.89%)**, total **4012/5243**, remaining 167.
