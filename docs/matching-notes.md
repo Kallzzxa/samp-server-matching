@@ -6135,3 +6135,32 @@ GetOrderingHeap where orig calls out-queue Push first --
 call order in the ordered arm differs from orig, one of
 the container diffs. Packet_ClientJoin cluster: no new
 lever, not re-dosed.
+
+## SAMPRakNet/SocketLayer link layer 2026-12-17 (link trial v6)
+
+SocketLayer.cpp (open.mp) failed VC7.1 compile (auto/brace-init
+omp-encryption branch, SAMPRakNet members missing from the stub
+header); its 9 symbols plus SAMPRakNet 12 + StubCore 2 were the
+cluster. Orig evidence: RecvFrom 0x462b50 is plain recvfrom ->
+query handler 0x49e480 -> decryptor 0x46a910 (copy data+1,
+un-transform 0x46a8c0, checksum 0x46a890) -> ProcessNetworkPacket;
+server SendTo is plaintext (no omp encryption in SA-MP, no
+0x6969/0x6d70 token constant in orig .text).
+Fix: SAMPRakNet.hpp gained HandleQuery/Decrypt/Encrypt/
+IsOmpEncryptionEnabled/GetOmpPlayerEncryptionData declarations;
+SocketLayer.cpp branch lowered to C++03; new link-only
+src/sampraknet_link.cpp (EXTRA_SOURCES, not a unit) implements
+the layer with orig behaviour: limits/timeout from main.cpp
+server.cfg globals, StubCore -> logprintf, HandleQuery ->
+Func0049E480, Decrypt -> Func0046A910, OnConnectionRequest
+minconnectiontime rate-limit, omp auth/encryption/config
+fail-closed or no-op (concepts do not exist in orig),
+GetMinimumSendBitsPerSecond upstream RakNet floor 100000,
+grace/ban-time/token 0 (no orig equivalent; documented in
+source, not invented values).
+Result: all 163 sources compile (was 161/162), strict link
+unresolved 200 -> 176 unique, duplicates 58 (link CI
+50016169412; intermediate fbdc1584 195 with sampraknet TU
+failing on vsnprintf, fixed to _vsnprintf). Matching unchanged
+3582/3749 (main CI 50015699173 success at fbdc1584; later
+commits touch no unit source).
