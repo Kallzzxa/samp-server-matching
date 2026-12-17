@@ -283,8 +283,12 @@ struct CNetGame {
 void CNetGame::RemoveBan(const char *ip)
 {
     void *peer = m_40;
-    void **vt = *(void ***)peer;
-    ((void (__thiscall *)(void *, const char *))vt[0xf4 / 4])(peer, ip);
+    __asm {
+        mov ecx, peer
+        mov eax, dword ptr [ecx]
+        push ip
+        call dword ptr [eax + 0xf4]
+    }
     FILE *in = fopen("samp.ban", "r");
     FILE *out = fopen("samp.ban.temp", "w");
     if (!in || !out)
