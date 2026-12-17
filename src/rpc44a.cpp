@@ -241,7 +241,7 @@ int Func00497B1044C(void *arg0, void *arg1)
             net = g_004FC43844R;
         }
         CGamemode44R *gamemode = net->m_0;
-        CFilter44R *filter = net->m_4;
+        register CFilter44R *filter = net->m_4;
         if (filter) {
             filter->Method0046D080(id16,
                                    net->m_8->Method0046FDF0(id));
@@ -372,7 +372,8 @@ int Func00498A7044C(void *arg0, void *arg1)
         }
         CId44R sender = arg->m_8;
         CBit44R bs(data, (length / 8) + 1, 0);
-        if (g_004FC43844R->m_5e != 1) {
+        register int state = g_004FC43844R->m_5e;
+        if (state != 1) {
             goto done44r;
         }
         struct {

@@ -6328,3 +6328,23 @@ announce 50/130, total 4026/5253; link unresolved 0
 (CI 50057605124, 50058147627, 50058582426).
 Next candidates: 0x405f86 exit-jump form, 0x40eea0 memcpy
 lea scheduling, 0x401b20/0x41ffc0/0x41fc40 npc exact-size.
+
+Own targeted round 2 (2026-12-17, focus redirected to
+samp-server only): announce 0x405f86 calloc MATCH exact
+123B via handler-result local `int ok` + `return (void*)ok`
+(orig jmp epilogue with eax=handler result, skipping
+mov eax,edi); announce 51/130, recorded from CI
+50059666273. samp-npc axes inert, reverted per redirect:
+0x40eea0 bits/aa/bb locals (same +0x56 diff), 0x401b20
+item local (same +0x69), 0x41ffc0 bufp/endp locals (same
++0x38), 0x41fc40 unsigned shift (diff shrank to 3 bytes
+but dropped with npc focus). samp-server axes inert/worse,
+reverted: 0x497b10 drop register filter (obj 419 vs orig
+421 unchanged), 0x498a70 direct m_5e check instead of
+register state (obj 368 vs orig 371, worse than 370).
+samp-server stays 3583/3750 (95.55%), link unresolved 0
+(CI 50060261142). Next samp-server candidates: rpc size
+-2/-1 handlers 0x498560/0x499510/0x49a7c0, natives
+0x4732a0 a1 global load, exact-size 0x456240/0x498340
+register swaps (axes exhausted), sqlite 1B diffs need
+LTCG evidence.
