@@ -40,10 +40,7 @@ sources = sorted((s for s in by_src if s not in DROP_SOURCES),
                  key=lambda s: min(int(r["address"], 16) for r in by_src[s]))
 # RakNet TUs with no samp-server unit rows: compile for the link only so
 # RakNet::RPCMap/SocketLayer/SimpleMutex/... definitions exist.
-EXTRA_SOURCES = ["src/raknet/Source/" + n for n in (
-    "RPCMap.cpp", "SocketLayer.cpp", "SimpleMutex.cpp", "StringTable.cpp",
-    "DataBlockEncryptor.cpp", "InternalPacketPool.cpp", "RakSleep.cpp",
-    "CheckSum.cpp", "rijndael.cpp")]
+EXTRA_SOURCES = []  # RakNet extra TUs net-added unresolved; see notes
 EXTRA_FLAGS = "/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include".split()
 objs, failed = [], []
 for i, src in enumerate(sources + EXTRA_SOURCES):
@@ -406,8 +403,18 @@ def build_obj(path, alias_map, data_map, stub_names, slot_map=None):
     header = struct.pack("<HHIIIHH", 0x14C, len(sections), 0, offset, nsym, 0, 0)
     open(path, "wb").write(header + sec_headers + sec_data + sym_bytes + bytes(strtab))
 
+# Weak-alias targets do not pull library members by themselves (wsock32
+# imports collapsed to a bogus address in the map). Add a relocated
+# pointer slot per lib target to force the pull.
+pull_slots = {}
+for tgt in sorted(set(aliases.values())):
+    if tgt not in defined_in and tgt not in data_defs and tgt not in imp_slots:
+        pull_slots["?pullslot%08X@@3PAXA" % (len(pull_slots) + 0x50000000)] = tgt
+print("pull slots for lib alias targets:", len(pull_slots))
+all_slots = dict(imp_slots)
+all_slots.update(pull_slots)
 alias_obj = os.path.join(OUT, "zzz_aliases.obj")
-build_obj(alias_obj, aliases, data_defs, [], imp_slots)
+build_obj(alias_obj, aliases, data_defs, [], all_slots)
 stub_obj = os.path.join(OUT, "zzz_stubs.obj")
 build_obj(stub_obj, {}, {}, remaining)
 
@@ -455,10 +462,21 @@ if not os.path.exists(map_path):
     map_path = os.path.join(OUT, "samp-server.exe.map")
 if os.path.exists(map_path):
     maptxt = open(map_path, errors="replace").read()
-    want = sorted(set(r["lib_symbol"] for r in import_map.values()))
-    present = [w for w in want if w in maptxt]
-    print("import lib symbols in map: %d/%d" % (len(present), len(want)))
-    for w in want:
-        if w not in maptxt:
-            print("  MISSING IN MAP", w)
+    addr = {}
+    for line in maptxt.splitlines():
+        m = re.match(r"\s*\d+:[0-9a-f]+\s+(\S+)\s+([0-9a-f]{8})\s", line)
+        if m:
+            addr.setdefault(m.group(1), m.group(2))
+    ok = miss = diff = 0
+    for r in import_map.values():
+        a, b = addr.get(r["placeholder"]), addr.get(r["lib_symbol"])
+        if a and b and a == b:
+            ok += 1
+        elif not a or not b:
+            miss += 1
+        else:
+            diff += 1
+            print("  PLACEHOLDER ADDR DIFF", r["placeholder"], a, b)
+    print("import placeholders at lib symbol address: %d/%d (missing %d, diff %d)"
+          % (ok, len(import_map), miss, diff))
 print("LINK_TRIAL_DONE strict_rc=%d" % rc)
