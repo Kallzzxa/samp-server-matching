@@ -5804,3 +5804,35 @@ with the front scalar block. samp-server **3570/3740
 (95.45%, bytes 85.68%)**, total **4009/5243**.
 Remaining 170 (165 units + 5 funclets). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## CLzmaEnc scalars-first reconstruction (2026-12-17, focused, no theme round)
+
+Relay offset table verified and completed from orig asm:
+EBP=p in 0x48dde0, so distTableSize is p+0x88 and
+matchPriceCount p+0x80 (relay ebp inconsistency resolved --
+they are front-block fields). In 0x48d950, matchFinderObj
+loads from [ebx+0] and GetPointerToCurrentPos fn-ptr is
+[ebx+0xc], so the struct starts with a union of IMatchFinder
+(0x18) and matchFinderObj at 0x00. Array sizes between the
+known offsets are exactly SDK sizes (matches->posSlotPrices
+0x894, posSlotPrices 0x400, distancesPrices 0x800,
+alignPrices 0x40, isMatch 0x180, isRep block 0x1e0,
+posSlotEncoder block 0x304 + 4 pad to lenEnc 0x32a70,
+CLenPriceEnc 0x4848, repLenEnc ends 0x3bb00 = CEnc43a raw
+size). Variant TU src/lzma_enc_scalars.c = copy of SDK 9.20
+LzmaEnc.c with CLzmaEnc rewritten scalars-first hitting
+every known offset (unknown fields placed in gaps:
+alignPriceCount/lc/lp/pb/lpMask/pbMask/litProbs/lclp/
+fastMode/writeEndMark/nowPos64/finished/multiThread/result/
+dictSize/matchFinderCycles/needInit at 0x48..0x98,
+matchFinderBase at 0x98, pad to opt 0x534; rc/saveState
+after repLenEnc). Units 0x48d950/0x48dde0 repointed to
+_GetOptimumFast/_FillDistancesPrices, flags
+/Ob1 /TC /DWIN32 /D_7ZIP_ST /Isrc/lzma. CI 49978742594
+success, first try: BOTH exact match (762B/6 relocs,
+407B/2 relocs), 3834 MATCH (+2, zero losses, 5 matched SDK
+units untouched). samp-server **3572/3740 (95.51%, bytes
+85.86%)**, total **4011/5243**, remaining 168 (163 units +
+5 funclets). Next candidates on this layout: Backward
+0x48c6a0, GetOptimum 0x48c780 (SDK size 4712 vs orig 4548,
+may still miss), other LzmaEnc.c statics.
