@@ -401,13 +401,13 @@ int Func00474B40(void *, /* B20R100: register params formal (still mismatched th
        and store; refute: inert, temps rematerialised as
        params reloads, or size moves. */
     /* R142: plain direct store */ /* B20R118: named load temps for pos.x/y/z and rot.x, completing the temp set (still mismatched thru R117 for-loop back-edge; named temps only on rot.y/z R115 and dist/model R116, these four copies stayed direct load-store assign nodes in every dose). Orig all seven pos/rot/dist copies are edx load/store pairs off the single eax params load 0x474b55, model loaded last, push ebp/esi/edi interleaved amid the rot.y/z stores 0x474b75-82: every params load is a separate short-lived claimant born in copy order. Giving pos.x/y/z and rot.x the same plain named-temp form as rot.y/z makes the claimant set uniform across the copy block instead of four anonymous assign nodes competing with the register obj/i/ppool seats born amid the rot stores. Same loads/values/order/slots, no frame or mangling change. Confirm: 221, single eax params load, push ebp between rot.y load and store, push esi/edi between rot.z load and store; refute: inert, temps rematerialised as params reloads, or size moves. */
-    *(int *)&pos.x = params[2];
+    *(int *)&pos.x = *(params + 2);
     /* R142: plain direct store */
-    *(int *)&pos.y = params[3];
+    *(int *)&pos.y = *(params + 3);
     /* R142: plain direct store */
-    *(int *)&pos.z = params[4];
+    *(int *)&pos.z = *(params + 4);
     /* R142: plain direct store */
-    *(int *)&rot.x = params[5];
+    *(int *)&rot.x = *(params + 5);
     /* B20R112: register obj/i/ppool declarations
        interleaved amid the rot copies at the orig
        push points (still mismatched thru R111
@@ -431,11 +431,11 @@ int Func00474B40(void *, /* B20R100: register params formal (still mismatched th
        pushes stay grouped, inert, or size moves. */
     /* R142: plain direct store */ /* B20R115: named rot.y/rot.z load temps live across the obj/i/ppool declarations (still mismatched thru R113 const params formal, R114 skipped; R112 interleaved the declarations amid the copies but each assign stayed one load+store node after its declaration point, temps never tried). Orig splits load from store around the callee-saved pushes: mov edx,[eax+0x18] 0x474b75 / push ebp 0x474b78 / mov [esp+0xc],edx, then mov edx,[eax+0x1c] 0x474b7d / push esi / push edi 0x474b80-81 / mov [esp+0x18],edx -- the edx value is live while the ebp/esi/edi seats are born. Plain (non-register) temps reproduce that live range without claiming a callee-saved seat of their own, pressuring the allocator to seat obj/i/ppool and emit their pushes between the temp load and its store as orig. Same loads/values/order/slots. Confirm: 221, push ebp between rot.y load and store, push esi/edi between rot.z load and store, single eax params load; refute: inert, temp rematerialised as a params reload after the declarations, or size moves. */
     register CObjW27 *obj; /* R154: register obj restored (plain since R140 plainification; register obj only in pre-plainification skeleton R77/R112, never under R149 nested guard + register net R151/register highest R152/register+const net R153 — same restoration form as R152 highest). Orig push ebp 0x474b78 amid rot stores, obj born ebp slot load 0x474bc4 / xor ebp,ebp 0x474bba, test ebp,ebp 0x474bcb, mov ecx,ebp call this 0x474bf9; confirm=toward 221, ebp obj seat with push amid rot stores; refute=inert 228 or size/seating rotates. Hint only, semantics/mangling unchanged. */ /* R140: plain loop region decls, positions kept (orig 221; enum i/highest+volatile highest/slot in loop, entry region dosed R103-R139). Confirm 221 ebx highest esi i ebp obj edi ppool; refute size/seating rotates. */
-    *(int *)&rot.y = params[6];
+    *(int *)&rot.y = *(params + 6);
     /* R142: plain direct store */
     register int i; /* R156: register i restored (plain since R140; register i only old skeleton R78, never under nested guard R149 + register net R151/highest R152/obj R154/ppool R155; obj 228 vs orig 221). Orig i is the esi loop counter: push esi amid rot stores 0x474b80, xor esi,esi 0x474bdd after push ebx/mov ebx,[edi+0x30d50] highest, cmp si,0x3e8/movzx eax,si slot index 0x474be3-ea, push esi arg + inc esi/cmp esi,ebx/jle tail 0x474bf8-0x474c07 -- the last plain callee-saved claimant beside obj ebp/ppool edi/highest ebx. Confirm toward 221, esi i + pushes amid rot stores; refute inert 228/size moves, revert. Hint only, same loop values/order, mangling unchanged. */ /* R140: plain i */
     register CPlayerPoolW27 *ppool; /* R155: register ppool restored (obj 228 vs orig 221; plain since R140, register only old skeleton R77/R112, never under nested guard R149 + register net R151/highest R152/obj R154). Orig push edi 0x474b81 amid rot stores, mov edi,[eax+8] 0x474bcd, test edi 0x474bd2, highest/slot base [edi+0x30d50]/[edi+eax*4+0x24de4]. Confirm toward 221, edi ppool seat push amid rot stores; refute inert 228 or size/seating rotates. Hint only, semantics/mangling unchanged. */
-    *(int *)&rot.z = params[7];
+    *(int *)&rot.z = *(params + 7);
     /* R85: dist call arg loaded direct from p[8]
        (orig mov edx,[eax+0x20] / mov eax,[eax+4] /
        push edx / mov [frame],edx: dist pushed from

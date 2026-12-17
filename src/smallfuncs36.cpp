@@ -2207,7 +2207,7 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
             result = 0;
         }
     } __finally {
-        *(CReg36 **)((char *)pCatch - 4) = savedCatch;
+        ((CReg36 **)pCatch)[-1] = savedCatch;
         Helper004A16A3(frameInfo);
         Helper004A577D()->m_7c = (void *)saved7c;
         Helper004A577D()->m_80 = saved80;

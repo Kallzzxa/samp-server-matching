@@ -689,7 +689,7 @@ int Func00480D70(void *, register int * const params) /* B20R118: unnamed amx pa
                    Same target function, semantics
                    identical. */
                 g_004FC438->SendU00493C10 /* R140: fresh g Send */(g_sz004BE99C, &bs, /* B20R120 net alias, see decl */
-                                          (unsigned short)params[1], 2); /* B20R116: Send id via par alias not params (par dies at guard id load; orig ax=[esi+4] reload 0x480e80 esi live whole body, push esi pool test/je gap +0x2d size 345). Confirm push esi +0x2d; refute sinks/size moves. */
+                                          *(unsigned short *)(params + 1), 2); /* B20R116: Send id via par alias not params (par dies at guard id load; orig ax=[esi+4] reload 0x480e80 esi live whole body, push esi pool test/je gap +0x2d size 345). Confirm push esi +0x2d; refute sinks/size moves. */
     }
     return 0;
 }
@@ -873,7 +873,7 @@ int Func00480FF0(void *, register const int * const par) /* B20R120: unnamed amx
        saves at +0x23/+0x42/+0x7b/+0xb8, id/actor
        tails pop ebx/esi only. Refute: stays 484,
        or tails gain edi/ebp pops / size moves. */
-    if ((unsigned short)par[1] >= 1000) /* R140: plain par re-read */ { /* B20R118: constant-first id guard (orig mov ax,[ebx+4]/cmp ax,0x3e8/jae 0x48103a-42, four saves esi/ebx/edi/ebp; obj 484 vs orig 486 missing push/pop pair, id>=1000 spelling since R103 through claimant/const/enum/volatile/pragma/WriteT-int doses, constant-first only tried loop bound R110/highest guard R111). Operand order reseeds id claimant ahead of vec/playerPool/highest aiming restore fourth save pair. Confirm obj 486 saves +0x23/+0x42/+0x7b/+0xb8; refute stays 484/canonicalised. Same unsigned test via promotion. */
+    if (*(unsigned short *)(par + 1) >= 1000) /* R140: plain par re-read */ { /* B20R118: constant-first id guard (orig mov ax,[ebx+4]/cmp ax,0x3e8/jae 0x48103a-42, four saves esi/ebx/edi/ebp; obj 484 vs orig 486 missing push/pop pair, id>=1000 spelling since R103 through claimant/const/enum/volatile/pragma/WriteT-int doses, constant-first only tried loop bound R110/highest guard R111). Operand order reseeds id claimant ahead of vec/playerPool/highest aiming restore fourth save pair. Confirm obj 486 saves +0x23/+0x42/+0x7b/+0xb8; refute stays 484/canonicalised. Same unsigned test via promotion. */
         return 0; /* R139 literal fail return */
     }
     {

@@ -1653,7 +1653,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                     // upstream SDK shape: two memcpy calls
                     // (orig rep movsd at 0x48ce6e/0x48ce83)
                     reps[0] = p->optimum[posPrev].Backs[backPrev];
-                    memcpy(&reps[1], p->optimum[posPrev].Backs,
+                    memcpy(reps + 1, p->optimum[posPrev].Backs, /* R163: ptr-arith dest (orig lea edi,[esp+0x60] 0x48ce6a); 2nd memcpy subscript control */
                            backPrev * sizeof(unsigned int));
                     memcpy(&reps[backPrev + 1],
                            &p->optimum[posPrev].Backs[backPrev + 1],

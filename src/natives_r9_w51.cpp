@@ -849,7 +849,7 @@ int Func0047B180(void *amx, int *params) /* R143: plain signature, exact ?Func00
        486; refute: same 4 bytes, slot seat moves
        off edi, or size moves. Same bound/slot/
        tests/order/epilogues/semantics. */
-    if (1000 <= (unsigned short)p[1] ||
+    if (1000 <= *(unsigned short *)(p + 1) ||
         pools.player->m_24de4[(unsigned short)p[1]] == 0) { /* R158: explicit null-compare form on player slot test, logical-not dropped (exact 486, first-diff +0x1d pool-load/sub-esp scheduling; slot test spelled with logical-not in every dose since direct guard, explicit equality only on pool guard and seat test, never here; register/const/volatile/claimant axes R152-R157 inert). Orig mov edi,[ecx+eax*4+0x24de4] 0x47b1d0, test edi,edi, je slot-fail 0x47b1d7, pools ecx=[eax+8] 0x47b19a with sub esp,0x11c between loads, edx=[eax+0xc] 0x47b1ab. Equality DAG node on the ecx slot-base claimant reseeds entry colouring/scheduling. Confirm stays 486, first-diff past +0x1d, sub esp between pool loads, pools ecx/edx; refute inert same first-diff or size moves. Same bound, slot value, test order, epilogue, semantics. */ /* B20R150: redundant same-type pool casts dropped both slot guards (exact 486 pools edx/eax vs orig ecx/edx; casts retained since typed aggregate R110 thru R145-R149). Orig ecx playerPool slot base [ecx+eax*4+0x24de4], edx vehiclePool [edx+ecx*4+0x2014]. Confirm pool bytes flip ecx/edx exact 486; refute inert/size moves. */
         return 0;
     }

@@ -1396,7 +1396,7 @@ bool CRakPeer::RunUpdateCycle()
         // codegen as assign+block) or cascade toward
         // the 4767 upstream allocation. EH scopes
         // inside unchanged; no units.csv change.
-        if ((remote = &m_33c[i])->m_0) {
+        if ((remote = m_33c + i)->m_0) { /* B20R163: pointer-arithmetic spelling replacing address-of-index at remote-loop head (obj 4777 vs orig 4780, funclet 0x4b0ff7 uncredited; prior doses at this seat varied assignment/block form only, index-vs-pointer spelling never dosed, EH scopes untouched). Orig 0x458b60 mov eax,[esp+0x24] volatile i, 0x458b64 mov ecx,[ebp+0x33c] base, 0x458b6a imul eax,eax,0xcb8, 0x458b70 lea edi,[eax+ecx], cmp byte [edi],0, mov [esp+0x44],edi: index scaled first, base second. Base-plus-scaled-index tree may reseat load/lea scheduling; i read once either way, same element address. Confirm size toward 4780 and/or 0x4b0ff7 credits, bs funclets kept; refute inert 4777 canonicalised or bs-funclet loss, revert. Semantics identical. */
         /* B20R3: whole-struct playerId copy (obj 4783
          * vs orig 4780, +3, frame 0x91c vs 0x914;
          * B20R2 assign-in-condition inert).  Upstream

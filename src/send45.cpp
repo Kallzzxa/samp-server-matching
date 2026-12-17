@@ -87,7 +87,7 @@ struct CQueue45 {
        Size, Pop or any statement. Confirm: obj
        moves to 1595 with both Peek reloads in
        orig order. Refute: inert or overshoot. */
-    __forceinline CPacket45 *Peek() const /* B20R88: const Size/Peek upstream DS_Queue trait (Peek/Size const upstream, Pop non-const; mirror dropped const; orig reloads head/tail/array fresh at resend 0x45e6e7/0x45e709 and priority 0x45e970/0x45e750; const-this changes alias/CSE of those loads, obj ~1593 vs orig 1595) */ { return m_0[m_4]; }
+    __forceinline CPacket45 *Peek() const /* B20R88: const Size/Peek upstream DS_Queue trait (Peek/Size const upstream, Pop non-const; mirror dropped const; orig reloads head/tail/array fresh at resend 0x45e6e7/0x45e709 and priority 0x45e970/0x45e750; const-this changes alias/CSE of those loads, obj ~1593 vs orig 1595) */ { return *(m_0 + m_4); }
     // B19R10: upstream DS_Queue.h member Size()/Pop()
     // mirrored as members (was free QueueSize45/
     // QueuePop45 register-arg helpers; R9 obj 1577

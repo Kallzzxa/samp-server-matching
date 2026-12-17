@@ -948,7 +948,7 @@ int amx_Exec(amx_, retval, index) /* B20R85: K&R old-style parameter
     if ((amx_->flags & AMX_FLAG_RELOC) == 0) /* B20R87: second flags test (orig 0x401cc0 test ah,ah on the 0x401cad load) also via parameter home; see callback check above */
         return AMX_ERR_INIT;
 
-    hdr = (AMX_HEADER *)amx->base;
+    hdr = *(AMX_HEADER **)&amx->base; /* B20R163: pointer-to-pointer deref member-access form at hdr birth (exact 5176, entry amx/data seat swap; plain member load + value cast in every dose, alias-typed lvalue never here). Orig 0x401ccf mov eax,[edi] single base-field load, 0x401cd1 mov ecx,[eax+0xc] cod, 0x401cd5 mov esi,[eax+0x10] dat: hdr born as plain dword load off amx=EDI, data claimed next in ESI. Address-taken field read changes alias/allocator input at that seat-birth point, same single 4-byte load, no new local/frame slot. Confirm exact 5176 kept, amx=EDI/data=ESI, fewer diff bytes; refute canonicalised inert swap persists at 5176 or size change, revert. Semantics identical, base unwritten. */
     /* B19R6: swap which entry site carries the
      * volatile hdr reload.  Dose response: code=+data=
      * together cost +16 (5168->5184, orig 5176), but

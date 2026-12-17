@@ -850,7 +850,7 @@ void __stdcall ProcessNetworkPacket(
                     bs.Write(buffer, 8, 1);
                     /* R84: comparison form m_116 != 0 (obj 2991 vs orig 2989, +2; register/type/volatile/decl axes exhausted R36-R82). Orig 0x45689e mov al,[edi+0x116] / test al,al / jbe skip -- a zero test on the unsigned char, not a signed/unsigned greater-than tree; != 0 mirrors that test form and may reshuffle the 2B pad. Semantics identical for unsigned char. */
                     if (node->m_116 != 0)
-                        bs.Write2(node->m_16, node->m_116);
+                        bs.Write2(&node->m_16[0], node->m_116); /* B20R163: address-of-first-element replacing member-array decay (obj 3005 vs orig 2989; m_116 comparison form R84 inert, word-compare cast r117 inert, plugin-vector alias refuted +74, this member-access form never dosed). Orig 0x45689e mov al,[edi+0x116] / test al,al / movzx edx,al / 0x4568ac lea eax,[edi+0x16], push edx, push eax, call Write2: first-element address plus zero-extended length, m_116 arg left implicit so movzx seat untouched. Same single lea, no new claimant/cast/load, size-neutral by construction. Confirm obj below 3005 toward 2989; refute stays 3005 canonicalised inert or grows, revert. Semantics/EH/mangling unchanged. */
                     rakPeer->Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0,
                                             systemAddress, 0, 0,
                                             time);

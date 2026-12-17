@@ -587,7 +587,7 @@ int Func00471C40(const SAmx00471C40 amx, /* R143: plain params, register hints d
        the <=0 test as orig. Confirm push ecx at +0x3 and
        size toward 130; refute inert at 127. Same semantics,
        mangling unchanged, twin 0x4774c0 untouched. */
-    Helper00403100(amx.p, p[2], (int *)&params);
+    Helper00403100(amx.p, *(p + 2), (int *)&params);
     Helper004031D0((int)params, &len);
     /* B20R87: explicit goto fail/done shape under the
        current aggregate-amx + align-len + register-p

@@ -1573,7 +1573,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             (s->messageTotalBitsSent[0] + 7) >> 3,
             (s->messageTotalBitsSent[1] + 7) >> 3,
             (s->messageTotalBitsSent[2] + 7) >> 3,
-            (s->messageTotalBitsSent[3] + 7) >> 3,
+            (*(s->messageTotalBitsSent + 3) + 7) >> 3, /* B20R163: decayed-pointer-plus-offset deref replacing member-index at head of high-branch staging forest (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 before mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; queue-side pointer forms and named base-pointer locals refuted/inert, single staging element deref form never dosed). This argument stages first: mov edi,[esi+0x68] 0x44f39f / mov [esp+0x40],edi, mov edi,[esi+0x6c] / mov [esp+0x44],edi. Array decay + constant 3 folds to same loads, same add/adc/shrd/shr and 8-byte vararg slot, no new local/claimant. Confirm cluster flips or first diff past +0x380 at 2341; refute identical diff (a[i] canonicalised to *(a+i)) or size change. Semantics identical. */
             /* B20R43: commuted operands in the bracketing
                badBits total argument only. Asm evidence: sole
                cluster +0x380 -- orig mov eax,[esi+0xe8] (badBits
