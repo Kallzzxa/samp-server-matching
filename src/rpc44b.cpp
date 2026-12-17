@@ -661,9 +661,8 @@ int Func0049A9B044C(void *arg0, void *arg1)
             goto done;
         }
         int id16 = (unsigned short)id;
-        int w16 = (unsigned short)w;
         if (flag) {
-            if (filter->Method0046CCA0(id16, w16)) {
+            if (filter->Method0046CCA0(id16, (unsigned short)w)) {
                 goto done;
             }
             if (gamemode) {
@@ -671,7 +670,7 @@ int Func0049A9B044C(void *arg0, void *arg1)
                                          (unsigned short)w);
             }
         } else {
-            if (filter->Method0046CC10(id16, w16)) {
+            if (filter->Method0046CC10(id16, (unsigned short)w)) {
                 goto done;
             }
             if (gamemode) {
