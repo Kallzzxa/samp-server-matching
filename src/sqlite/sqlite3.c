@@ -67120,7 +67120,7 @@ SQLITE_PRIVATE int sqlite3SelectExprHeight(Select *p){
 #else
   #define exprSetHeight(y)
 #endif /* SQLITE_MAX_EXPR_DEPTH>0 */
-
+int heightOfSelectExport(void*p,int*n){heightOfSelect((Select*)p,n);return 0;}
 /*
 ** This routine is the core allocator for Expr nodes.
 **

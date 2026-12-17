@@ -704,13 +704,14 @@ void CMap0045EEE0::Remove(unsigned int i)
 // sqlite heightOfSelect takes its Select* in eax (static
 // register convention); the reconstruction calls it as a
 // thiscall method.  Bridge ecx -> eax.
-extern "C" int heightOfSelect(void *p);
+extern "C" int heightOfSelectExport(void *p, int *n);
 struct CUnk0040E470 {
     int m_0;
     void Method();
 };
-__declspec(naked) void CUnk0040E470::Method()
+void CUnk0040E470::Method()
 {
-    __asm { mov eax, ecx }
-    __asm { jmp heightOfSelect }
+    // Reconstruction caller has no Select* (dummy shape);
+    // null select is a no-op in orig heightOfSelect.
+    heightOfSelectExport(0, &m_0);
 }
