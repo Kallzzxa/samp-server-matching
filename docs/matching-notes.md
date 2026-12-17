@@ -6348,3 +6348,19 @@ samp-server stays 3583/3750 (95.55%), link unresolved 0
 0x4732a0 a1 global load, exact-size 0x456240/0x498340
 register swaps (axes exhausted), sqlite 1B diffs need
 LTCG evidence.
+
+Own targeted round 3 (2026-12-17, samp-server only, user
+redirect): zero gain, all axes reverted to e8832921 state.
+Batch 1 (CI 50061079620): 0x4732a0 drop register params
+inert (exact 237, same a1-vs-8b0d first diff); 0x498560
+direct m_5e check worse (535 -> 533 vs orig 537);
+0x499510 register state inert (515 vs 513); 0x49a7c0 drop
+register w inert (481 vs 484). Batch 2 (CI 50061843586):
+0x4732a0 named pool local worse (233 vs 237); 0x498560
+classid init before id2 inert (535); 0x499510 drop vehid
+local inert (515); 0x49a7c0 direct state check worse
+(479 vs 484). samp-server stays 3583/3750 (95.55%).
+Next candidates: exact-size late-first-diff natives
+0x47f9d0 (+0x5e), 0x480d70 (+0x2d), 0x45dd40 (+0xb2,
+volatile axis closed), 0x401b20 (+0x69); rpc handlers
+need new evidence, state/w/vehid/classid axes closed.

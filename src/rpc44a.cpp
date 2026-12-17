@@ -287,8 +287,8 @@ int Func0049856044C(void *arg0, void *arg1)
         if (!pool->m_24de4[(unsigned short)id]) {
             goto done44r;
         }
-        int classid = 1;
         int id2 = g_0051C18C44R->V57(sender);
+        int classid = 1;
         bs.ReadBits((char *)&classid, 32, 1);
         if ((unsigned int)classid >= 0x13f) {
             goto done44r;
@@ -634,10 +634,11 @@ int Func0049951044C(void *arg0, void *arg1)
         if (!veh) {
             goto done44r;
         }
-        if (!player->Method00465B90(f.vehid)) {
+        int vehid = f.vehid;
+        if (!player->Method00465B90(vehid)) {
             goto done44r;
         }
-        if (player->m_3022 != (unsigned short)f.vehid) {
+        if (player->m_3022 != (unsigned short)vehid) {
             goto done44r;
         }
         if (f.type == 2) {
@@ -647,7 +648,7 @@ int Func0049951044C(void *arg0, void *arg1)
         } else if (f.type == 3) {
             veh->Method0048A4C0(id, f.a, f.b);
         } else if (f.type == 4) {
-            player->Method00485EB0(f.vehid, f.a, f.b);
+            player->Method00485EB0(vehid, f.a, f.b);
         }
     }
 done44r:

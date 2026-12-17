@@ -577,8 +577,9 @@ int Func0049A7C044C(void *arg0, void *arg1)
             CGamemode44S *gamemode;
         } f;
         CBit44S bs(data, length / 8 + 1, 0);
+        int state;
         if (!g_004FC43844S ||
-            g_004FC43844S->m_5e != 1) {
+            (state = g_004FC43844S->m_5e) != 1) {
             goto done;
         }
         CPlayerPool44S *pool = g_004FC43844S->m_8;
