@@ -10,6 +10,7 @@ on:
       - "config/orig_aliases.csv"
       - ".github/workflows/link.yml"
       - "src/sampraknet_link.cpp"
+      - "src/link_defs.cpp"
       - "src/raknet/**"
   workflow_dispatch:
 
