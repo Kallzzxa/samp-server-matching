@@ -6242,3 +6242,19 @@ unchanged samp-server 3582/3749 (95.55%, main CI
 50023178792). Exe NOT proven working: duplicate-definition
 picks and unmatched reconstructions remain; runtime test
 on user PC is the next proof.
+
+### Relay 2026-12-17 (5): rar d195ffbd structural fixes, CI pending
+
+External relay (no local VC7.1, unverified): 0x497890 remove
+Body00497890::Run137 wrapper, inline into Func00497890
+(pid = arg->m_8); 0x482f40 slots.result = this->Helper(slots)
+sret elision frame 0x10; 0x49e480 #pragma optimize("sax",on)
+-> ("",on); rpc44a/b register-state splits (0x498bf0,
+0x49a570, 0x49a7c0), 0x49a9b0 flag=1 before w+=0xf800,
+volatile length load *(volatile int*)&arg->m_4 prologue
+handlers 0x499720/0x499f70/0x49a0b0/0x49a280/0x49a570/
+0x49ac60/0x49ad60. Funclet mapping: 0x4b0ff7 belongs to
+0x4587f0 (big_4587f0.cpp, CShaBlockL wrapper hypothesis);
+0x4b1cc0/0x4b1ccb/0x4b1cd6/0x4b1cf8 belong to 0x49cea0
+Packet_ClientJoin (CBsPair46 wrapper hypothesis). Recorded
+only; Packet_ClientJoin inert axes not re-dosed.

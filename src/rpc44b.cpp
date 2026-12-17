@@ -250,11 +250,9 @@ int Func00499F7044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
-        int length;
-        char *data;
+        register int length = *(volatile int *)&arg->m_4;
+        char *data = arg->m_0;
         int id;
-        length = arg->m_4;
-        data = arg->m_0;
         if (!data || !length) {
             goto done;
         }
@@ -301,7 +299,7 @@ int Func0049A0B044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
-        register int length = arg->m_4;
+        int length = *(volatile int *)&arg->m_4;
         char *data = arg->m_0;
         if (!data || !length) {
             goto done;
@@ -366,11 +364,9 @@ int Func0049A28044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
-        int length;
-        char *data;
+        register int length = *(volatile int *)&arg->m_4;
+        char *data = arg->m_0;
         int id;
-        length = arg->m_4;
-        data = arg->m_0;
         if (!data || !length) {
             goto done;
         }
@@ -476,8 +472,8 @@ int Func0049A57044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
+        int length = *(volatile int *)&arg->m_4;
         char *data = arg->m_0;
-        int length = arg->m_4;
         if (!data || !length) {
             goto done;
         }
@@ -498,7 +494,11 @@ int Func0049A57044C(void *arg0, void *arg1)
         } f;
     #pragma pack(pop)
         CBit44S bs(data, length / 8 + 1, 0);
-        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+        if (!g_004FC43844S) {
+            goto done;
+        }
+        register int state = g_004FC43844S->m_5e;
+        if (state != 1) {
             goto done;
         }
         CPlayerPool44S *pool = g_004FC43844S->m_8;
@@ -577,9 +577,11 @@ int Func0049A7C044C(void *arg0, void *arg1)
             CGamemode44S *gamemode;
         } f;
         CBit44S bs(data, length / 8 + 1, 0);
-        int state;
-        if (!g_004FC43844S ||
-            (state = g_004FC43844S->m_5e) != 1) {
+        if (!g_004FC43844S) {
+            goto done;
+        }
+        register int state = g_004FC43844S->m_5e;
+        if (state != 1) {
             goto done;
         }
         CPlayerPool44S *pool = g_004FC43844S->m_8;
@@ -652,8 +654,8 @@ int Func0049A9B044C(void *arg0, void *arg1)
         w = 0xffff;
         bs.ReadBits((char *)&w, 16, 1);
         if ((unsigned short)w >= 0x800 && (unsigned short)w < 0x900) {
-            w += 0xf800;
             flag = 1;
+            w += 0xf800;
         }
         CGamemode44S *gamemode = g_004FC43844S->m_0;
         CFilter44S *filter = g_004FC43844S->m_4;
@@ -738,7 +740,7 @@ int Func0049AC6044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
-        register int length = arg->m_4;
+        register int length = *(volatile int *)&arg->m_4;
         char *data = arg->m_0;
         if (!data || !length) {
             goto done;
@@ -769,7 +771,7 @@ int Func0049AD6044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
-        register int length = arg->m_4;
+        register int length = *(volatile int *)&arg->m_4;
         char *data = arg->m_0;
         if (!data || !length) {
             goto done;
