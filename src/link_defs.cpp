@@ -528,3 +528,112 @@ int LookupName37D(CParse37D *parse, const char *zDb, const char *zTable,
 {
     return lookupNameExport(parse, zDb, zTable, zColumn, nc, expr);
 }
+
+// ---- CRT internals (not pullable from libcmt) ----
+extern "C" void abort(void);
+extern "C" void exit(int code);
+extern "C" void _exit(int code);
+extern "C" unsigned long strtoul(const char *s, char **end, int base);
+extern "C" long strtol(const char *s, char **end, int base);
+
+// __report_gsfailure: fail closed.
+void Helper004A9F0C() { abort(); }
+// Dummy clobber callee (documented in smallfuncs23).
+void Helper004A1D7AClobber(char *) {}
+// _strtoxl: flag 1 = unsigned (strtoul caller), else signed.
+unsigned long Helper004A2037(const char *s, char **end, int base, int flag)
+{
+    if (flag)
+        return strtoul(s, end, base);
+    return (unsigned long)strtol(s, end, base);
+}
+// _doexit(code, quick, retcaller): public CRT exit paths.
+void Helper004A288F(int code, int quick, int)
+{
+    if (quick)
+        _exit(code);
+    exit(code);
+}
+// __tzset_lk: set timezone globals from the OS timezone.
+// (Full TZ-env parsing of the orig is not reproduced; the
+// server does not set TZ, so OS zone is the orig result.)
+extern "C" long _timezone;
+extern "C" int _daylight;
+extern "C" char *_tzname[2];
+struct CTimeZoneInfo {
+    long bias;
+    unsigned short stdName[32];
+    unsigned short stdDate[8];
+    long stdBias;
+    unsigned short dstName[32];
+    unsigned short dstDate[8];
+    long dstBias;
+};
+extern "C" __declspec(dllimport) unsigned long __stdcall
+    GetTimeZoneInformation(CTimeZoneInfo *info);
+static char g_tzStd[64];
+static char g_tzDst[64];
+static void WideToAscii(char *dst, const unsigned short *src)
+{
+    int i;
+    for (i = 0; i < 63 && src[i]; i++)
+        dst[i] = (char)src[i];
+    dst[i] = 0;
+}
+void Helper004A8CFC()
+{
+    CTimeZoneInfo info;
+    unsigned long r = GetTimeZoneInformation(&info);
+    _timezone = info.bias * 60;
+    _daylight = (r == 2) ? 1 : 0;
+    WideToAscii(g_tzStd, info.stdName);
+    WideToAscii(g_tzDst, info.dstName);
+    _tzname[0] = g_tzStd;
+    _tzname[1] = g_tzDst;
+}
+// ___updatetlocinfo_lk: return the current locale info block.
+// Callers only pass the pointer through; use a zeroed block
+// with C-locale defaults filled by setlocale query name.
+extern "C" char *setlocale(int category, const char *locale);
+void *Helper004A5648()
+{
+    static char block[0x200];
+    static int init = 0;
+    if (!init) {
+        memset(block, 0, sizeof(block));
+        init = 1;
+    }
+    (void)setlocale(0, 0);
+    return block;
+}
+// _fpreset tail (0x4a8a3e): restore x87 control word from stack.
+__declspec(naked) void Helper004A8A3E()
+{
+    __asm { cmp word ptr [esp], 0x27f }
+    __asm { je done4a8a3e }
+    __asm { fldcw word ptr [esp] }
+    __asm { done4a8a3e: }
+    __asm { pop edx }
+    __asm { ret }
+}
+__declspec(naked) void Helper004A8A3E44C()
+{
+    __asm { cmp word ptr [esp], 0x27f }
+    __asm { je done4a8a3e44c }
+    __asm { fldcw word ptr [esp] }
+    __asm { done4a8a3e44c: }
+    __asm { pop edx }
+    __asm { ret }
+}
+// _siglookup (0x4afce8): 12-byte entries, sig at +4, count global.
+extern int g_004EC844;
+int *__fastcall Helper004AFCE844D(int *table, int sig)
+{
+    int *p = table;
+    int *end = table + g_004EC844 * 3;
+    while (p < end && p[1] != sig)
+        p += 3;
+    if (p >= end || p[1] != sig)
+        return 0;
+    return p;
+}
