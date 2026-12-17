@@ -250,10 +250,15 @@ int Func00499F7044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
-        if (!arg->m_0 || !arg->m_4) {
+        int length;
+        char *data;
+        int id;
+        length = arg->m_4;
+        data = arg->m_0;
+        if (!data || !length) {
             goto done;
         }
-        int id = g_0051C18C44S->V57(arg->m_8);
+        id = g_0051C18C44S->V57(arg->m_8);
     #pragma pack(push, 1)
         struct {
             char _pad[3];
@@ -261,7 +266,7 @@ int Func00499F7044C(void *arg0, void *arg1)
             int target;
         } f;
     #pragma pack(pop)
-        CBit44S bs(arg->m_0, arg->m_4 / 8 + 1, 0);
+        CBit44S bs(data, length / 8 + 1, 0);
         CPlayerPool44S *pool = g_004FC43844S->m_8;
         if (!pool) {
             goto done;
@@ -320,8 +325,7 @@ int Func0049A0B044C(void *arg0, void *arg1)
         if ((unsigned short)id >= 1000) {
             goto done;
         }
-        int id16 = (unsigned short)id;
-        if (!pool->m_24de4[id16]) {
+        if (!pool->m_24de4[(unsigned short)id]) {
             goto done;
         }
         f.b = 0;
@@ -334,21 +338,21 @@ int Func0049A0B044C(void *arg0, void *arg1)
         CFilter44S *filter = g_004FC43844S->m_4;
         if (f.b) {
             if (filter) {
-                filter->Method0046C430(id16, (unsigned short)f.w, f.v2,
+                filter->Method0046C430((unsigned short)id, (unsigned short)f.w, f.v2,
                                        f.v3, f.v4);
             }
             if (gamemode) {
-                gamemode->Method0046EFD0(id16,
+                gamemode->Method0046EFD0((unsigned short)id,
                                                 (unsigned short)f.w, f.v2,
                                                 f.v3, f.v4);
             }
         } else {
             if (filter) {
-                filter->Method0046C4E0(id16, (unsigned short)f.w, f.v2,
+                filter->Method0046C4E0((unsigned short)id, (unsigned short)f.w, f.v2,
                                        f.v3, f.v4);
             }
             if (gamemode) {
-                gamemode->Method0046F050(id16,
+                gamemode->Method0046F050((unsigned short)id,
                                                 (unsigned short)f.w, f.v2,
                                                 f.v3, f.v4);
             }
@@ -362,10 +366,15 @@ int Func0049A28044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
-        if (!arg->m_0 || !arg->m_4) {
+        int length;
+        char *data;
+        int id;
+        length = arg->m_4;
+        data = arg->m_0;
+        if (!data || !length) {
             goto done;
         }
-        int id = g_0051C18C44S->V57(arg->m_8);
+        id = g_0051C18C44S->V57(arg->m_8);
     #pragma pack(push, 1)
         struct {
             int w;
@@ -376,7 +385,7 @@ int Func0049A28044C(void *arg0, void *arg1)
             int v3;
         } f;
     #pragma pack(pop)
-        CBit44S bs(arg->m_0, arg->m_4 / 8 + 1, 0);
+        CBit44S bs(data, length / 8 + 1, 0);
         CPlayerPool44S *pool = g_004FC43844S->m_8;
         if (!pool) {
             goto done;
@@ -503,11 +512,11 @@ int Func0049A57044C(void *arg0, void *arg1)
         if (!player->m_2d3d) {
             goto done;
         }
-        int flag = 0;
+        bool flag = false;
         f.b = 0;
         bs.ReadBit((char *)&f.b);
         if (f.b) {
-            flag = 1;
+            flag = true;
         }
         bs.ReadBits((char *)&f.w, 16, 1);
         bs.ReadBits((char *)&f.v1, 32, 1);
@@ -568,11 +577,9 @@ int Func0049A7C044C(void *arg0, void *arg1)
             CGamemode44S *gamemode;
         } f;
         CBit44S bs(data, length / 8 + 1, 0);
-        if (!g_004FC43844S) {
-            goto done;
-        }
-        register int state = g_004FC43844S->m_5e;
-        if (state != 1) {
+        int state;
+        if (!g_004FC43844S ||
+            (state = g_004FC43844S->m_5e) != 1) {
             goto done;
         }
         CPlayerPool44S *pool = g_004FC43844S->m_8;
@@ -627,8 +634,8 @@ int Func0049A9B044C(void *arg0, void *arg1)
             goto done;
         }
         int id = g_0051C18C44S->V57(arg->m_8);
-        int w;
         unsigned char flag;
+        int w;
         CBit44S bs(data, length / 8 + 1, 0);
         if (!g_004FC43844S) {
             goto done;
@@ -731,12 +738,14 @@ int Func0049AC6044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
-        if (!arg->m_0 || !arg->m_4) {
+        register int length = arg->m_4;
+        char *data = arg->m_0;
+        if (!data || !length) {
             goto done;
         }
-        int id = g_0051C18C44S->V57(arg->m_8);
+        register int id = g_0051C18C44S->V57(arg->m_8);
         int v;
-        CBit44S bs(arg->m_0, arg->m_4 / 8 + 1, 0);
+        CBit44S bs(data, length / 8 + 1, 0);
         if (!g_004FC43844S) {
             goto done;
         }
@@ -760,12 +769,14 @@ int Func0049AD6044C(void *arg0, void *arg1)
 {
     {
         CRpc44S *arg = (CRpc44S *)arg0;
-        if (!arg->m_0 || !arg->m_4) {
+        register int length = arg->m_4;
+        char *data = arg->m_0;
+        if (!data || !length) {
             goto done;
         }
-        int id = g_0051C18C44S->V57(arg->m_8);
+        register int id = g_0051C18C44S->V57(arg->m_8);
         int v;
-        CBit44S bs(arg->m_0, arg->m_4 / 8 + 1, 0);
+        CBit44S bs(data, length / 8 + 1, 0);
         if (!g_004FC43844S) {
             goto done;
         }
