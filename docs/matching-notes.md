@@ -6385,3 +6385,24 @@ remaining samp-server exact-size/delta-1 pool has been
 dosed 100+ rounds each; next gains need new evidence
 (TU boundaries, original class/STL types, LTCG sqlite)
 or runtime-test feedback, not claimant/pragma axes.
+
+### First PC runtime test 2026-12-17: silent 0xC0000005, root cause
+
+User ran artifact exe (602112 B, CI 50062238442) from cmd: no
+output, instant exit, errorlevel -1073741819 (0xC0000005).
+Static diagnosis: entry/subsystem fine (_mainCRTStartup libcmt,
+console), but the alias/stub layer shadowed library symbols.
+Real lib __imp_ symbols referenced directly by TUs (e.g.
+__imp__Sleep@4) were treated as placeholders and weak-aliased to
+a zero slot (192 __imp_ symbols at one zero dword in .data), and
+plain CRT names (_fopen/_fprintf/_time/_rand/_srand/_vsprintf)
+were ret-stubbed in zzz_stubs.obj. Defining them in alias/stub
+objs blocked the import-lib/libcmt members from being pulled, so
+LoadLogFile/logprintf called bare rets / zero pointers before
+any console output. Fix in tools/link_trial.py (034c766f,
+47026702): parse .lib archive symbol indexes (15971 symbols),
+never alias/stub library-provided symbols, alias plain CRT
+names to double-underscore libcmt symbols. CI link 50080178815:
+exe 630784 B, shadowed lib __imp_ 0, plain C stubs 0, remaining
+48 vtable virtual stubs, imports kernel32/shell32/user32/
+winmm/ws2_32, unresolved 0. Awaiting user retest of new artifact.
