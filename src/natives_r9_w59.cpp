@@ -715,7 +715,7 @@ int Func0047EDF0(void * const, int * const params) /* R142: plain tail completio
                    past SEH pushes, or word store/size
                    moves. */
                 /* R142: W16Ref100 dropped, member uint overload below */
-                bs.Method0044DF40((unsigned int)objectid); /* B20R107: Write16 helper bs by reference (twin FAC0 R100/F9D0 R93, never EDF0 pointer form). Orig push 1/push 0x10/lea eax,temp/push eax/lea ecx,bs/mov [temp],edi, edx=params/ecx=[g] before SEH pushes, size 292. Confirm 8b542408 8b0d38c44f00 before 6aff size 292; refute inert/size moves. */ /* B20R105: Write16 const-uint& fed objectid by implicit conversion, explicit cast dropped (temp-birth axis; cast form since R100 const-ref Write, through goto R103/index-swap R104). Orig mov [temp],edi dword store of retained objectid, edx=params/ecx=[g] before SEH pushes, size 292. Implicit-conversion temp claimant reseeds entry colouring aiming at that prologue gap. Same value/bits/order. Confirm: 8b542408 8b0d38c44f00 before 6aff, dword temp store, size 292; refute: inert, ecx=[g] still sunk, or word store. */
+                unsigned int oid167(objectid); /* R167: named Write16 arg temp hoisted before call; confirm lea eax,temp + mov [temp],edi dword store before lea ecx,bs, size toward 292; refute inert. */ bs.Method0044DF40(oid167); /* B20R107: Write16 helper bs by reference (twin FAC0 R100/F9D0 R93, never EDF0 pointer form). Orig push 1/push 0x10/lea eax,temp/push eax/lea ecx,bs/mov [temp],edi, edx=params/ecx=[g] before SEH pushes, size 292. Confirm 8b542408 8b0d38c44f00 before 6aff size 292; refute inert/size moves. */ /* B20R105: Write16 const-uint& fed objectid by implicit conversion, explicit cast dropped (temp-birth axis; cast form since R100 const-ref Write, through goto R103/index-swap R104). Orig mov [temp],edi dword store of retained objectid, edx=params/ecx=[g] before SEH pushes, size 292. Implicit-conversion temp claimant reseeds entry colouring aiming at that prologue gap. Same value/bits/order. Confirm: 8b542408 8b0d38c44f00 before 6aff, dword temp store, size 292; refute: inert, ecx=[g] still sunk, or word store. */
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                   playerid, 2); /* B20R106: Send receiver via fresh g_, net liveness ends at objPool load (callee-identification axis; through-net since R85, never combined with goto-extraction R103/index-swap R104/implicit Write16 R105). Orig net ecx dead after mov eax,[ecx+0x14] 0x47ee44, Send rematerialises mov ecx,[g] 0x47eebb after push esi, prologue mov edx,[esp+8]/mov ecx,[g] before SEH pushes, size 292. Extending net to the Send is an extra live-range claimant that may sink the entry ecx=[g] past the SEH pushes; fresh-g receiver shortens it to orig. Same receiver/args/order. Confirm: 8b542408 8b0d38c44f00 before 6aff, 8b0d38c44f00 at Send, size 292; refute: inert, ecx=[g] still sunk, or size moves. */
                 return 1;
@@ -1267,21 +1267,16 @@ int Func0047F7E0(void *, register int *params) /* R142: plain Write16 pair + sig
            temp slot (see f3 decl): mov reg,[fN slot]/
            lea temp,esp+4/mov [temp],reg per orig. */
         bs.Method0044DF40((char *)&fs.f3, 32, 1);
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f4),
-            32, 1);
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f5),
-            32, 1);
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f6),
-            32, 1);
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f7),
-            32, 1);
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f8),
-            32, 1);
+        *(int *)&fs.f3 = *(int *)&fs.f4; /* R167: f4-f8 assignments sunk out of call arg into sequenced statements; confirm reload fs.fN/store fs.f3 temp before push 1/push 32/lea per call, size toward 481; refute inert. */
+        bs.Method0044DF40((char *)&fs.f3, 32, 1);
+        *(int *)&fs.f3 = *(int *)&fs.f5;
+        bs.Method0044DF40((char *)&fs.f3, 32, 1);
+        *(int *)&fs.f3 = *(int *)&fs.f6;
+        bs.Method0044DF40((char *)&fs.f3, 32, 1);
+        *(int *)&fs.f3 = *(int *)&fs.f7;
+        bs.Method0044DF40((char *)&fs.f3, 32, 1);
+        *(int *)&fs.f3 = *(int *)&fs.f8;
+        bs.Method0044DF40((char *)&fs.f3, 32, 1);
         /* B20R27: single shared playerid2 for both Sends,
            playerid assignment-cache local dropped (obj
            482 vs orig 481, +1; prior axes id locals R12,
@@ -1968,8 +1963,9 @@ int Func0047F9D0(void *, register int * const params) /* R156: register added to
            inlined the pool chain; cast under the
            current getter+condition-player+R82
            form never tried. Same id/order. */
+        unsigned short sendId167((unsigned short)params[1]); /* R167: named Send id temp hoisted before call; confirm 33d2 668b5604 claimant before Send pushes, Write8 al/ecx, size 230; refute inert. */
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
-                                 (unsigned int)(unsigned short)params[1],
+                                 sendId167,
                                  2); /* B20R162: explicit uint widening of ushort Send id, plain cast-of-cell dropped (double cast never here, twin F7E0 Write16 R135/R136; exact 230, obj dl/eax Write8). Orig xor edx,edx/mov dx,[esi+4] 0x47fa57-59 zero-extended id push. Confirm: 33d2 668b5604 at Send, size 230, Write8 al/ecx; refute: inert, dl/eax persists. Same id/order. */
         return 1;
       } else {
@@ -2497,7 +2493,8 @@ valid:
            ecx,bs mov [temp],bl, size 333; refute: size
            stays 335 or temp lea seats in eax. */
         /* R142: W8Ref92 dropped, member uchar overload below */
-        bs.Method0044DF40(style); /* B20R108: Write8 cast dropped, style lvalue binds const-ref directly (cast-rvalue temp since R92 through goto R105/e-birth R106/Write16-implicit R107; lvalue binding never tried). Orig push 1/push 8/lea ecx,temp/push ecx/lea ecx,bs/mov [temp],bl, edx=[g] before SEH pushes, size 333. Register bl style has no home, so lvalue binding materialises the temp home from bl as orig, without the cast-rvalue claimant. Same byte/bits/order. Confirm: lea ecx,temp + mov [temp],bl, size 333; refute: inert, temp lea seats eax, or size moves. */
+        unsigned char w8_167(style);
+        bs.Method0044DF40((char *)&w8_167, 8, 1); /* R167: Write8 helper body expanded inline with named byte temp, member by-value overload dropped; confirm size 333, lea ecx,temp/push ecx/lea ecx,bs/mov [temp],bl; refute inert 334. */ /* B20R108: Write8 cast dropped, style lvalue binds const-ref directly (cast-rvalue temp since R92 through goto R105/e-birth R106/Write16-implicit R107; lvalue binding never tried). Orig push 1/push 8/lea ecx,temp/push ecx/lea ecx,bs/mov [temp],bl, edx=[g] before SEH pushes, size 333. Register bl style has no home, so lvalue binding materialises the temp home from bl as orig, without the cast-rvalue claimant. Same byte/bits/order. Confirm: lea ecx,temp + mov [temp],bl, size 333; refute: inert, temp lea seats eax, or size moves. */
         /* B20R84: second Send id via cast-of-int-cell,
            first keeps typed lvalue. Asm asymmetry:
            SendA40 loads ecx=[g] first then xor edx/

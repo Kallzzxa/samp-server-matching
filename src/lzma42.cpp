@@ -375,8 +375,9 @@ alloc0048aad0:;
                 Helper0048AA70_424(alloc2, p);
                 EU424(p, 0x460) = total;
                 /* B20R102: alloc result assigned/tested in the condition (orig call 0x48aab0, test eax,eax 0x48ac17, mov [esi+0x24],eax 0x48ac19, jz fail 0x48ac1c -- test on the eax return value sequenced before the field store; store-then-field-test form before, buf local R74 dropped, assignment-in-condition never tried here. Obj 376 vs orig 374 extra push/pop push-ebp-first; tying test+store to the call result in one expression removes the field reload claimant and may reseat alloc2/total. Confirm test eax before m_24 store, size toward 374 push edi first; refute inert 376/push ebp) */
-                if (!(EU424(p, 0x24) = (unsigned int)(unsigned long)
-                    Helper0048AAB0_424(alloc2, total))) {
+                register void *const buf = Helper0048AAB0_424(alloc2, total); /* R167: call result stored to named local before field store/test (buf dropped R74 at 376 shape, assignment-in-condition R102; re-judged in 370 skeleton); confirm test eax before mov [esi+0x24],eax, size toward 374 push edi first; refute inert 370. */
+                EU424(p, 0x24) = (unsigned int)(unsigned long)buf;
+                if (!buf) {
                 /* B20R87: split aab0-fail exit passing
                    alloc2, not merged goto fail passing
                    the alloc parameter (orig 0x48ac1c jz
@@ -1909,10 +1910,10 @@ len0048b210:;
        VC emit 3-byte push-mem, -2 per arg. Copies
        born in load order force mov+push / slot-push
        traffic; cur/matchPos/lenLimitReg forms kept). */
-    const unsigned int aCut = p->m_30; /* B20R110 const field-arg copies, second call (see bCut) */
-    const unsigned int aCycSize = p->m_18;
-    const unsigned int aCyc = p->m_14;
-    unsigned int *const aSon = p->m_28;
+ /* B20R110 const field-arg copies, second call (see bCut) */
+
+
+
     /* B20R77: aCur field copy at the second call
        too, born between aSon and aPos in asm load
        order (pre-R76 obj 390 vs orig 396; asm
@@ -1933,14 +1934,13 @@ len0048b210:;
        size reaches 396 the missing mov+push
        account was right; overshoot means aCur
        took a slot home instead). */
-    unsigned char *const aCur = p->m_0; /* B20R110 const field-arg copies */
-    const unsigned int aPos = p->m_4;
+    /* B20R110 const field-arg copies */
     /* R86: volatile matchPos read at second call only (asm mov edx,[esp+0x2c] 0x48b359 push edx; first call plain, half-dose per twin b3a0 R55/R56) */
     register unsigned int *const result = Func0048AEB0( /* B20R127: const-pointer result, write-once decl-init (orig 396 frame 0x8, obj ~392; const on mask/crc/end etc, never result). Orig mov edi,eax/sub edi,ebx/sar edi,2, result never reseats. Confirm size toward 396 frame 0x8; refute inert/frame grows. */
-        lenLimitReg, *(volatile unsigned int *)&matchPos, aPos,
-                                        aCur, aSon, aCyc,
-                                        aCycSize, aCut,
-                                        dist + count, len);
+        lenLimitReg, *(volatile unsigned int *)&matchPos, p->m_4,
+                                        p->m_0, p->m_28, p->m_14,
+                                        p->m_18, p->m_30,
+                                        dist + count, len); /* R167: second-call field-arg temps sunk inline into argument list (copies added R59/R76 at undershoot shape; obj now 409 vs orig 396); confirm interleaved mov+push 0x48b33e-5e shape, size down toward 396 frame 0x8; refute inert 409 or push-mem undershoot. */
     // B20R3: second advance in upstream MovePos
     // field-increment form, first exit keeps the
     // spelled locals (walking loop B20R2 inert at
@@ -2320,12 +2320,13 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
             register unsigned int *const aSon = p->m_28; /* B20R160: register+const aSon (obj 426 vs orig 425 frame 0x10; const-pointer only since B20R109, register+const aCut R156 aCycSize R158 aCyc R159 kept, hint never on aSon here; twin 0x48b210 register+const bSon R159 form). Orig mov ecx,[esi+0x28] 0x48b6bc write-once, push ecx 0x48b6bf immediately, never retained, len eax count edi dist ebp own seats; plain const-pointer copy is an equal claimant that may claim a seat and rotate the ecx chain. Confirm: size toward 425 frame 0x10, ecx aSon load/push chain; refute: inert 426 or frame grows. */
             unsigned char *const aCur = p->m_0;
             const unsigned int aPos = p->m_4;
+            register unsigned int *const distCount = dist + count; /* R167: dist+count argument subexpression hoisted to named temp before call (orig lea eax,[ebp+edi*4] 0x48b503 early in push sequence, held across field loads); confirm lea before push sequence / claimant across pushes, size toward 446 frame 0x10; refute inert 444 or frame grows. */
             register unsigned int *const result = Func0048AEB0( /* R153: register+const result decl-init, twin 0x48b210 form (obj 444 vs orig 446 frame 0x10; register result decl separated from call since R109, R139 const decl-init dropped the hint, combo never judged here; register+enum series R147-R152 on delta2/hash3/hash2/hashValue/delta3 kept inert 444, result last write-once claimant without hint). Orig result is edi: mov edi,eax 0x48b527, sub edi,ebp dist 0x48b529, sar edi,2 0x48b52e into count, edi live across advance tail, while esi=p, ebp=dist/cbp, ebx=cur/ccur own seats. Hint may seat edi apart from count/dist homes. confirm=446 frame 0x10, edi mov/sub/sar chain; refute=inert 444 or frame grows. */
                 lenLimitReg,
                 matchPos,
                 aPos, aCur, aSon,
                 aCyc, aCycSize, aCut,
-                dist + count, len);
+                distCount, len);
             count = (ECount0048B3A0)(result - dist); /* R139 const result, see above */
         }
     }
@@ -2630,12 +2631,13 @@ clamp0048B560:
         register unsigned int *const aSon = p->m_28; /* B20R161: register+const aSon (obj 426 vs orig 425 frame 0x10; const-pointer only since B20R109, register+const aCut R156 aCycSize R158 aCyc R159 kept, hint never on aSon here). Orig mov ecx,[esi+0x28] 0x48b6bc write-once, push ecx 0x48b6bf immediately, never retained, len eax count edi dist ebp own seats; plain const-pointer copy is an equal claimant that may claim a seat and rotate the ecx load and push chain. Confirm: size toward 425 frame 0x10, ecx aSon load and push chain; refute: inert 426 or frame grows. */
         unsigned char *const aCur = p->m_0;
         const unsigned int aPos = p->m_4;
+        unsigned int *distCount = dist + count; /* R167: hoist dist+count argument into named temp before call, inline rightmost arg in every prior form, orig lea ecx,[ebp+edi*4]/push ecx 0x48b6ab first in call setup before ecx field load/push chain; confirm lea/push first and ecx chain, size toward 425 frame 0x10; refute inert 426 or frame grows. */
         count = (ECount0048B560)(/* R140: direct footer, no result claimant (obj 426 vs orig 425 frame 0x10; r138 form regressed b3a0, untried in Hc4 tail single spec call). Confirm 425 frame 0x10; refute inert 426/growth revert. */ /* R134: const-pointer result decl-init at call, twin 0x48b210 R127 form (obj 426 vs orig 425 frame 0x10; register result R106 kept, result decl separated from call by field-arg copies and plain mutable in every form here, const/decl-init never tried -- register len R125 was reverted R130, not repeated). Orig result is edi write-once: mov edi,eax 0x48b6d2, sub edi,ebp dist 0x48b6d4, sar edi,2 0x48b6d9, held across advance tail to mov eax,edi return, never reseated, count edi home reused sequentially. Confirm: edi result sub/sar chain, size toward 425 frame 0x10; refute: inert 426 or frame grows) */
             Helper0048ADC0_424(len, lenLimitReg, matchPos,
                                     aPos, aCur, aSon,
                                     aCyc, aCycSize,
                                     aCut,
-                                    dist + count) - dist); /* R140: direct footer, see above */ /* R135: upstream Hc4 footer pointer-difference offset form, twin 0x48b3a0 form and 0x48b210 R129, orig mov edi,eax / sub edi,ebp / sar edi,2 0x48b6d2-0x48b6d9; confirm size toward orig 425 frame 0x10, edi sub/sar chain; refute inert 426. */
+                                    distCount) - dist); /* R140: direct footer, see above */ /* R135: upstream Hc4 footer pointer-difference offset form, twin 0x48b3a0 form and 0x48b210 R129, orig mov edi,eax / sub edi,ebp / sar edi,2 0x48b6d2-0x48b6d9; confirm size toward orig 425 frame 0x10, edi sub/sar chain; refute inert 426. */
     }
 advance:
     /* R34: spelled advance tail, twin 0x48b3a0 R33

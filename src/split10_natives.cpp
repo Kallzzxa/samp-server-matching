@@ -588,7 +588,8 @@ int Func00471C40(const SAmx00471C40 amx, /* R143: plain params, register hints d
        size toward 130; refute inert at 127. Same semantics,
        mangling unchanged, twin 0x4774c0 untouched. */
     Helper00403100(amx.p, *(p + 2), (int *)&params);
-    Helper004031D0((int)params, &len);
+    int phys167 = (int)params; /* R167: named phys temp for StrLen arg, inline cast arg in every direct-call dose; confirm 130 push ecx len slot +0x3, lea/mov [ebp-4]; refute inert 129. */
+    Helper004031D0(phys167, &len);
     /* B20R87: explicit goto fail/done shape under the
        current aggregate-amx + align-len + register-p
        shape (nested if/else cross-jump in all recent

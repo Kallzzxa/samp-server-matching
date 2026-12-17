@@ -1733,8 +1733,8 @@ bool CRakPeer::RunUpdateCycle()
                 } else if (((unsigned char)data[0]) == 0x0c) {
                     if (!Method00450820(data, bytes, id)) {
                         Method004564D0(id, 0, 1, 0);
-                        V25(V46(id),
-                            remote->m_10.Method0045B060());
+                        int v25Arg = remote->m_10.Method0045B060(); /* R167: B060 argument hoisted to named temp live across V46 call (orig call 0x459083, push eax 0x45908c before V46 0x4590a2); confirm obj 4777 toward 4780 with temp claimant seated across V46, bs/sha funclets kept; refute inert 4777 (canonicalised to arg push) or overshoot/funclet loss, revert. */
+                        V25(V46(id), v25Arg);
                     }
                 }
                 goto free_data;

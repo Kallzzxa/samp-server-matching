@@ -1072,8 +1072,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     }
     if (lenMain >= EU(p, 0x2c)) {
         *backRes = EU(p, 0x30f30 + numPairs * 4) + 4;
-        MovePos(p, lenMain - 1);
-        return lenMain;
+        unsigned int lenRet = lenMain; /* R167: lenMain materialized into a named temp before MovePos, used for both the lenRet-1 argument and the return; confirm size drops 4552 toward 4548 with the value held in a callee-saved register across the call and no post-call lenMain slot reload; refute inert. */
+        MovePos(p, lenRet - 1);
+        return lenRet;
     }
 
     /* B20R34: head matchByte via bound rep pointer

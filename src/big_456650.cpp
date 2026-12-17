@@ -1263,8 +1263,8 @@ void __stdcall ProcessNetworkPacket(
                     0x7530) {
                 /* B20R46: register hint on maxConn (obj 2991 vs orig 2989, +2; R39-R45 lengthBits/throttle/pending/first/node/mutex/out-pair hints and found statement-order all inert). Orig seats maxConn in callee-saved edi across the Method00450780 call with no spill slot: 0x456d75 movzx edi,ax, 0x456d7a dec edi, call, 0x456d83 cmp eax,edi. Source leaves maxConn plain -- an unhinted cross-call claimant never dosed (mode has no intervening call). Hinting it mirrors orig seating and targets the 2B pad excess; semantics/EH unchanged. */
                 /* R86: maxConn unsigned (obj 2991 vs orig 2989 +2; R85 equality flip inert, R46 register inert; orig movzx edi,ax/dec edi 0x456d75, movzx eax,ax/cmp eax,edi 0x456d80 zero-extended both sides; signed claimant type never varied) */
-                register unsigned int maxConn =
-                    rakPeer->V16() - 1;
+                register unsigned int maxConn = rakPeer->V16(); /* R167: call result stored to named local then decremented, vs inline V16()-1 expression; confirm shrink below 3005 toward 2989 with movzx edi,ax/dec edi seating at 0x456d75 kept; refute inert 3005 or grows, revert. */
+                --maxConn;
                 /* R85: operand-order flip at the maxConn
                    equality (obj 2991 vs orig 2989, +2; R84
                    m_116 comparison form inert, register/

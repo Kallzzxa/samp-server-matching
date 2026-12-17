@@ -1638,7 +1638,8 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
     // obj 137 vs 140 = missing 3-byte reload).
-    return *(volatile int *)&m_c; /* R86: volatile-int-deref return, same form as R82 pair-id assign (orig mov eax,[edi+0xc] reload after Helper call, then pops/add esp/ret 0x10; B20R10 volatile-pointer-deref+cast predates plain m_c R34 and the R81/R82 volatile set -- return site is the one m_c read not yet in volatile-int form, a fresh claimant for reload-vs-epilogue scheduling. Confirm: first diff moves / match at 140; refute: inert) */
+    int ret167 = *(volatile int *)&m_c; /* R167: named return local, direct return expr in every dose; confirm lea/push &value between m_10f store and zero trio at 140, eax m_c reload after call; refute inert lea sinks or size moves. */
+    return ret167; /* R86: volatile-int-deref return, same form as R82 pair-id assign (orig mov eax,[edi+0xc] reload after Helper call, then pops/add esp/ret 0x10; B20R10 volatile-pointer-deref+cast predates plain m_c R34 and the R81/R82 volatile set -- return site is the one m_c read not yet in volatile-int form, a fresh claimant for reload-vs-epilogue scheduling. Confirm: first diff moves / match at 140; refute: inert) */
 }
 #pragma optimize("xa", off) /* B20R128: restore x and a, following units unaffected */
 

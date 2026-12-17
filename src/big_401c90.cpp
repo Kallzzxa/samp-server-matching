@@ -2709,8 +2709,7 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_BREAK:
             if (amx->debug != 0) {
                 SAVE_STATE();
-                operand = amx->debug(amx);
-                if (operand != 0) {
+                if ((operand = amx->debug(amx)) != 0) { /* R167: debug call result inline in condition vs separate operand store then test; confirm exact 5176 kept, BREAK block test-eax/store-operand/jnz order as orig 0x402cd8-0x402cde, fewer diff bytes; refute inert canonicalised or size change, revert. */
                     if (operand == AMX_ERR_SLEEP) {
                         SAVE_SLEEP();
                         /* B20R43: constant sleep return (obj 5172 vs orig 5176, -4; SYSREQ_C/PRI nested+constant R41/R42 inert, but BREAK/HALT sleep returns were never dosed). Orig BREAK 0x402cd8 test eax / store operand / jnz 0x402e54 cmp eax,0xc / jz shared sleep tail 0x402b7f, which returns the constant; HALT below likewise. Returning operand here forces an operand-slot reload after SAVE_SLEEP clobbers eax, where orig needs none. Semantics identical: operand == AMX_ERR_SLEEP in this branch. */
