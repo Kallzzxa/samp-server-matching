@@ -5702,3 +5702,30 @@ samp-server **3570/3740 (95.45%, bytes 85.68%)**, total
 **4009/5243**. Remaining 170 (165 units + 5 funclets).
 Plateau, satuan/round; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 165 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+150 dosed, 0 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. Theme: declaration placement / scope /
+lifetime seats (decl sink/hoist, inner-block lifetime
+wrap/remove, for-init counter placement, declaration
+order) + literal form seats (sizeof vs numeric,
+hex/decimal/char literal, u suffix, NULL vs 0).
+CI 49964482899 success on first try: 3832 MATCH, zero
+unit gains zero unit losses, funclets 178/183. Only 1
+unit changed obj detail vs round 164 record baseline;
+rest inert. Improvement kept: 0x483320 it/saved decls
+moved+grouped 314->316 vs orig 317. No size regressions
+to revert. amx_Exec sizeof(cell)->4 / StatisticsToString
+0.001->1e-3 / ProcessNetworkPacket loop-local shadow
+counter / RunUpdateCycle sink buf decl (4777 vs 4780,
+funclet 0x4b0ff7 still uncredited) / GetOptimum sink
+state decl (4552 vs 4548) / LoadPlugin sizeof->0x20
+(355 vs 360) all inert. samp-server **3570/3740
+(95.45%, bytes 85.68%)**, total **4009/5243**.
+Remaining 170 (165 units + 5 funclets). Plateau,
+satuan/round; 100% all-C++ not near, link step
+not done.
