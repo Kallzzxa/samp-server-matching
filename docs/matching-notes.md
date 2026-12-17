@@ -6108,3 +6108,30 @@ handlers: exact-size scheduling 0x499720/0x499f70/
 0x498560, -1 0x498a70, exact-size 0x498bf0, -4
 0x4993c0, +2 0x499510, +12 0x499880, +14 0x49a570,
 -3 0x49a7c0. Worse round-3 forms reverted to best-known.
+
+## ReliabilityLayer container aliases 2026-12-17 (link trial v5)
+
+Container 0x45f7f0 remains unmatched (obj 2630 vs orig 2613,
+known attractor; entry call relocs drift +4, growing), so
+delta voting stays blocked. Workaround that does not need
+the container exact: align the orig call-target sequence
+(72 calls) with the obj COFF reloc symbol sequence (71) --
+first ~47 align position-for-position, and the remaining
+undefined symbols carry their target addresses in the
+big_45f7f0.cpp declaration comments, all confirmed against
+orig call targets. 19 orig_aliases rows added (Enabled
+0x463810, ReadBit 0x44d840, RangeList Deserialize 0x45e2e0,
+Size 0x45b300, RemoveFromResendList 0x45ec50, IsEmpty
+0x45b3b0, DeserializePacket 0x45bfb0, ExpireSplitPackets
+0x45f190, InsertSplitPacket 0x45ecc0, BuildSplitPacket
+0x45eee0, Queue Compact 0x45b500, Queue Push 0x45b3f0,
+GetOrderingHeap 0x45c470, InsertOrderedPacket 0x45def0,
+out-queue Push 0x44e2a0, heap Extract 0x45c720, heap
+Advance 0x45c780, IsGreaterThan 0x45b230, pool PushPacket
+0x44eb60), every target symbol defined in the link objs.
+Strict link unresolved 219 -> 200 unique, duplicates 58
+(link CI 50014558101). Note the reconstruction calls
+GetOrderingHeap where orig calls out-queue Push first --
+call order in the ordered arm differs from orig, one of
+the container diffs. Packet_ClientJoin cluster: no new
+lever, not re-dosed.
