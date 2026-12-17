@@ -6406,3 +6406,28 @@ names to double-underscore libcmt symbols. CI link 50080178815:
 exe 630784 B, shadowed lib __imp_ 0, plain C stubs 0, remaining
 48 vtable virtual stubs, imports kernel32/shell32/user32/
 winmm/ws2_32, unresolved 0. Awaiting user retest of new artifact.
+
+### Second PC test 2026-12-17: still silent 0xC0000005, duplicate CRT wins
+
+User reran 630784 B artifact (CI 50080178815): still no output,
+errorlevel -1073741819. Deeper cause, same family: CRT
+reconstruction TUs smallfuncs23/25/26/27 define real CRT symbols
+(_printf/_fclose/_free/__get_osfhandle/__getptd/__flushall/...)
+whose bodies reference invented per-TU globals (zero-filled data
+layer), not libcmt _osfhnd/_iob/heap state. Objs precede libs and
+/FORCE:MULTIPLE keeps first definition, so reconstructions won
+over libcmt; first LoadLogFile/logprintf dereferenced zeroed
+invented state. Fix link-layer only (34133d73, d0a25648,
+d1427bb1): rename every library-provided definition in our objs
+to recon_* (927 incl std COMDATs), redirect relocations to fresh
+undefined originals so libcmt/libcpmt definitions pull; invented
+Helper names alias straight to library symbols. CI link
+50086837923: exe 655360 B, strict unresolved 0 (48 vtable stubs
+remain for stubbed link), duplicates 58 -> 1, shadowed __imp_ 0.
+Diagnostic build samp-server-diag.exe in same artifact: custom
+entry prints DIAG1 before _mainCRTStartup, static initializer
+prints DIAG2 (late static init, just before main). No marker =
+loader/import/CRT-init; DIAG1 only = CRT init/earlier static
+initializer; DIAG1+DIAG2 = main or later. Awaiting user retest:
+run samp-server-stubbed.exe first, then samp-server-diag.exe,
+report output + errorlevel for both.
