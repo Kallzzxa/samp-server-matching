@@ -38,10 +38,17 @@ def pick_flags(rs):
 
 sources = sorted((s for s in by_src if s not in DROP_SOURCES),
                  key=lambda s: min(int(r["address"], 16) for r in by_src[s]))
+# RakNet TUs with no samp-server unit rows: compile for the link only so
+# RakNet::RPCMap/SocketLayer/SimpleMutex/... definitions exist.
+EXTRA_SOURCES = ["src/raknet/Source/" + n for n in (
+    "RPCMap.cpp", "SocketLayer.cpp", "SimpleMutex.cpp", "StringTable.cpp",
+    "DataBlockEncryptor.cpp", "InternalPacketPool.cpp", "RakSleep.cpp",
+    "CheckSum.cpp", "rijndael.cpp")]
+EXTRA_FLAGS = "/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include".split()
 objs, failed = [], []
-for i, src in enumerate(sources):
+for i, src in enumerate(sources + EXTRA_SOURCES):
     obj = os.path.join(OUT, "%03d_%s.obj" % (i, os.path.basename(src).replace(".", "_")))
-    flags = pick_flags(by_src[src]).split()
+    flags = pick_flags(by_src[src]).split() if src in by_src else list(EXTRA_FLAGS)
     if "sqlite3.c" in src:
         flags = ["/Ob1", "/DSQ_DOSE_OPENSTAT", "/DSQ_DOSE_VDBEEXEC", "/DSQLITE_PRIVATE="]
     if "amxstring.c" in src and "/DSAMP_STRPACK" not in flags:
@@ -56,7 +63,7 @@ for i, src in enumerate(sources):
     else:
         objs.append(obj)
 print("compiled %d/%d sources (dropped %s), failed: %s"
-      % (len(objs), len(sources), sorted(DROP_SOURCES), failed))
+      % (len(objs), len(sources) + len(EXTRA_SOURCES), sorted(DROP_SOURCES), failed))
 
 # ---- COFF symbol tables -------------------------------------------------
 def coff_symbols(path):
@@ -116,6 +123,11 @@ def unit_symbol(addr, want_prefix=None):
             return r["symbol"]
     for r in cands:
         if r["source"].startswith("lib:"):
+            # CRT internals are not pullable from libcmt.lib.
+            if r["symbol"].startswith("__") or r["symbol"] in (
+                    "_doexit", "_strtoxl", "_siglookup", "_report_failure",
+                    "_xtoa"):
+                return None
             return r["symbol"]
     return None  # definition exists but is static in its TU
 
