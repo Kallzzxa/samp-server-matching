@@ -1631,7 +1631,7 @@ static void FillAlignPrices(CLzmaEnc *p)
   p->alignPriceCount = 0;
 }
 
-static void FillDistancesPrices(CLzmaEnc *p)
+void FillDistancesPrices(CLzmaEnc *p)
 {
   UInt32 tempPrices[kNumFullDistances];
   UInt32 i, lenToPosState;
