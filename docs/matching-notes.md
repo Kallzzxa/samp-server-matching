@@ -5867,3 +5867,37 @@ samp-server-forced.exe 438272 B vs orig 978944 (artifact
 samp-server-link-trial on run 49980906467, with .map + full
 linker logs) — function-test only, unresolved slots will
 crash if hit; not byte-identical, not proven working.
+
+### Relay 2026-12-17 (3): matchFinderBase/rc, CMatchFinder size
+
+External Claude, after our scalars-first +3 (0x48dde0,
+0x48d950, 0x48c6a0 exact): ebp in 0x48dde0 is p
+(mov ebp,[esp+0x220]), so distTableSize p+0x88 is certain
+(loop bound), matchPriceCount p+0x80 probable (alignment
+only). His earlier "eight scalars in one block 0x48..0x68"
+hypothesis was WRONG; scalars spread to 0x88+, table valid
+only for the -0x3c delta to isMatch. matchFinderBase at
+p+0xd0, rc at p+0x98: ctor 0x48df80 lea esi+0x98 call
+0x48bd40 RangeEnc_Construct, lea esi+0xd0 call 0x48a9b0
+MatchFinder_Construct; 0x48e660 lea edi+0xd0 call
+0x48aad0 MatchFinder_Create; 0x48e040 lea esi+0xd0 call
+0x48aa90 MatchFinder_Free; 0x48dc50 lea ebp+0x98 with
+isMatch 0x32408 confirms rc. Callee names except
+MatchFinder_Free are SDK-pattern guesses, not matches.
+IMatchFinder pointer at p+0, fn-ptr call via p+0xc
+(GetPointerToCurrentPos-like), order differs from SDK
+4.65/9.20 (matchFinderObj at 0x18 there). CMatchFinder in
+orig is smaller than every SDK measured: if opt starts
+exactly 0x534, size = 0x534-0xd0 = 0x464 vs 0x46c
+(4.58-4.65) / 0x470 (9.x); consistent with
+MatchFinder_Create 374 vs SDK 360 and Bt3/Hc4/Skip size
+misses. Depends on opt-abuts-base assumption. Explains why
+the 3 matched LzFind units (Hc_GetMatchesSpec,
+GetMatchesSpec1, SkipMatchesSpec) matched: raw pointers,
+no CMatchFinder fields; Bt3/Hc4 taking CMatchFinder* hit
+the different layout. Suggestion (cheap, untried on relay
+side): MatchFinder_ReduceOffsets/MovePos/Free already
+match in our source, so our CMatchFinder definition gives
+correct field offsets; use that definition in upstream
+LzFind.c and try 0x48b210, 0x48b3a0, 0x48b560, 0x48b7a0,
+0x48b850, 0x48b930.
