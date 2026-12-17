@@ -43,7 +43,7 @@ for i, src in enumerate(sources):
     obj = os.path.join(OUT, "%03d_%s.obj" % (i, os.path.basename(src).replace(".", "_")))
     flags = pick_flags(by_src[src]).split()
     if "sqlite3.c" in src:
-        flags = ["/Ob1", "/DSQ_DOSE_OPENSTAT", "/DSQ_DOSE_VDBEEXEC"]
+        flags = ["/Ob1", "/DSQ_DOSE_OPENSTAT", "/DSQ_DOSE_VDBEEXEC", "/DSQLITE_PRIVATE="]
     if "amxstring.c" in src and "/DSAMP_STRPACK" not in flags:
         flags.append("/DSAMP_STRPACK")
     cmd = [CL, "/nologo", "/c", "/O2", "/Ob2", "/GF", "/Gy", "/MT", "/EHsc",
@@ -131,9 +131,12 @@ for s in undefined:
         aliases[s] = import_map[s]["lib_symbol"]; alias_kind["import_map"] += 1
         continue
     if s.startswith("__imp_"):
-        m = re.search(r"00[0-9A-Fa-f]{6}", s)
-        if m and int(m.group(0), 16) in iat_map:
-            aliases[s] = iat_map[int(m.group(0), 16)]; alias_kind["imp_iat_addr"] += 1
+        hit = [int(x, 16) for x in re.findall(r"00[0-9A-Fa-f]{6}", s)
+               if int(x, 16) in iat_map]
+        if hit:
+            aliases[s] = iat_map[hit[0]]; alias_kind["imp_iat_addr"] += 1
+        elif s.startswith("__imp_?inet_ntoa@@"):
+            aliases[s] = "__imp__inet_ntoa@4"; alias_kind["imp_named"] += 1
         continue
     if "@@3" in s:
         continue  # data, handled below
@@ -192,13 +195,82 @@ for s in undefined:
         data_kind["zero_stub"] += 1
 print("data definitions:", dict(data_kind), "canonical blobs", len(data_defs))
 
+
+# Method-name unification: invented per-TU class names (CBit38, CId31...)
+# for the same real class. Match on method name + exact signature suffix
+# against defined symbols; alias only when unique, or when a class hint
+# makes it unique.
+HINTS = [("CBit", "BitStream"), ("CId", "PlayerID"), ("CMutex", "SimpleMutex"),
+         ("CQueue", "Queue"), ("CList", "List"), ("CVec", "Vector"),
+         ("CMap", "Map"), ("CPool", "Pool"), ("CConsole", "Console"),
+         ("CNetGame", "NetGame"), ("CFilterScripts", "FilterScripts"),
+         ("CGameMode", "GameMode"), ("CSha", "SHA1"), ("CHuff", "Huffman"),
+         ("CReliability", "ReliabilityLayer"), ("CSocket", "SocketLayer"),
+         ("CPacket", "Packet"), ("CStr", "basic_string"), ("CArtwork", "Artwork")]
+def method_key(sym):
+    m = re.match(r"^\?\?([01])([A-Za-z0-9_]+)@@(.*)$", sym)
+    if m:
+        return ("ctor" if m.group(1) == "0" else "dtor", m.group(3)), m.group(2)
+    m = re.match(r"^\?([A-Za-z_][A-Za-z0-9_]*)@([A-Za-z0-9_@]+)@@(.*)$", sym)
+    if m and "@@3" not in sym:
+        return (m.group(1), m.group(3)), m.group(2)
+    return None, None
+
+defined_by_method = collections.defaultdict(set)
+for sym in defined_in:
+    key, cls = method_key(sym)
+    if key:
+        defined_by_method[key].add(sym)
+
+for s in undefined:
+    if s in aliases or s in data_defs or s.startswith("__imp_"):
+        continue
+    key, cls = method_key(s)
+    if not key:
+        continue
+    cands = sorted(c for c in defined_by_method.get(key, ()) if c != s)
+    if len(cands) == 1:
+        aliases[s] = cands[0]; alias_kind["method_unique"] += 1
+        continue
+    if len(cands) > 1 and cls:
+        for pre, hint in HINTS:
+            if cls.startswith(pre):
+                f = [c for c in cands if hint in c]
+                if len(f) == 1:
+                    aliases[s] = f[0]; alias_kind["method_hint"] += 1
+                break
+print("aliases after method pass:", dict(alias_kind), "total", len(aliases))
+
+# __imp_ placeholders with no IAT slot: plain-function / function-pointer
+# declarations. Define a pointer slot (relocated to the unit at the encoded
+# address when there is one, zero for .data callback slots) and alias the
+# placeholder to it, so call [__imp_X] reads the right address.
+imp_slots = {}   # canonical slot name -> target symbol or None
+for s in undefined:
+    if not s.startswith("__imp_") or s in aliases:
+        continue
+    addrs = [int(x, 16) for x in re.findall(r"00[0-9A-Fa-f]{6}", s)]
+    tgt = None
+    for a in addrs:
+        tgt = unit_symbol(a) or unit_symbol(a - 1)
+        if tgt:
+            break
+    canon = "?impslot%08X@@3PAXA" % (addrs[0] if addrs else 0)
+    if canon in imp_slots and imp_slots[canon] != tgt:
+        canon = "?impslot%08X_%d@@3PAXA" % (addrs[0], len(imp_slots))
+    imp_slots[canon] = tgt
+    aliases[s] = canon
+    alias_kind["imp_slot"] += 1
+print("imp slots:", len(imp_slots),
+      "with target", sum(1 for v in imp_slots.values() if v))
+
 remaining = [s for s in undefined if s not in aliases and s not in data_defs]
 print("remaining undefined after aliases+data:", len(remaining))
 for s in remaining[:40]:
     print("  REMAIN", s.encode("ascii", "backslashreplace").decode())
 
 # ---- weak-alias + data + stub COFF object -------------------------------
-def build_obj(path, alias_map, data_map, stub_names):
+def build_obj(path, alias_map, data_map, stub_names, slot_map=None):
     # sections: .data (data_map), .text (stubs, one ret each)
     data_blob = bytearray()
     data_syms = []   # (name, offset)
@@ -208,8 +280,15 @@ def build_obj(path, alias_map, data_map, stub_names):
         data_syms.append((nm, len(data_blob)))
         data_blob += data_map[nm]
     text_blob = b"\xc3" * len(stub_names)
+    slot_syms = []
+    if slot_map:
+        for nm in sorted(slot_map):
+            while len(data_blob) % 4:
+                data_blob.append(0)
+            slot_syms.append((nm, len(data_blob), slot_map[nm]))
+            data_blob += b"\0\0\0\0"
     sections = []
-    if data_map:
+    if data_map or slot_map:
         sections.append((b".data", bytes(data_blob), 0xC0000040))
     if stub_names:
         sections.append((b".text", text_blob, 0x60000020))
@@ -219,7 +298,7 @@ def build_obj(path, alias_map, data_map, stub_names):
     # alias targets first so TagIndex is known; index filled in below
     target_index = {}
     for tgt in sorted(set(alias_map.values())):
-        if tgt in data_map:
+        if tgt in data_map or (slot_map and tgt in slot_map):
             continue  # defined below, index resolved later
         target_index[tgt] = len(symbols)
         symbols.append([tgt, 0, 0, 2, None])
@@ -227,6 +306,12 @@ def build_obj(path, alias_map, data_map, stub_names):
     for nm, off in data_syms:
         data_index[nm] = len(symbols)
         symbols.append([nm, off, sec_index[b".data"], 2, None])
+    for nm, off, tgt in slot_syms:
+        data_index[nm] = len(symbols)
+        symbols.append([nm, off, sec_index[b".data"], 2, None])
+        if tgt and tgt not in target_index and tgt not in data_index:
+            target_index[tgt] = len(symbols)
+            symbols.append([tgt, 0, 0, 2, None])
     for i, nm in enumerate(sorted(stub_names)):
         symbols.append([nm, i, sec_index[b".text"], 2, None])
     for nm in sorted(alias_map):
@@ -248,11 +333,20 @@ def build_obj(path, alias_map, data_map, stub_names):
     offset = header_size
     sec_headers = b""
     sec_data = b""
+    reloc_blob = b""
     for nm, blob, chars in sections:
+        relocs = []
+        if nm == b".data":
+            for snm, soff, tgt in slot_syms:
+                if tgt:
+                    tag = data_index.get(tgt, target_index.get(tgt))
+                    relocs.append(struct.pack("<IIH", soff, tag, 0x0006))  # DIR32
+        reloc_off = offset + len(blob) if relocs else 0
         sec_headers += nm.ljust(8, b"\0") + struct.pack(
-            "<IIIIIIHHI", 0, 0, len(blob), offset, 0, 0, 0, 0, chars)
-        sec_data += blob
-        offset += len(blob)
+            "<IIIIIIHHI", 0, 0, len(blob), offset, reloc_off, 0,
+            len(relocs), 0, chars)
+        sec_data += blob + b"".join(relocs)
+        offset += len(blob) + 10 * len(relocs)
     sym_bytes = b""
     nsym = 0
     for nm, value, sec, cls, aux in symbols:
@@ -267,7 +361,7 @@ def build_obj(path, alias_map, data_map, stub_names):
     open(path, "wb").write(header + sec_headers + sec_data + sym_bytes + bytes(strtab))
 
 alias_obj = os.path.join(OUT, "zzz_aliases.obj")
-build_obj(alias_obj, aliases, data_defs, [])
+build_obj(alias_obj, aliases, data_defs, [], imp_slots)
 stub_obj = os.path.join(OUT, "zzz_stubs.obj")
 build_obj(stub_obj, {}, {}, remaining)
 
