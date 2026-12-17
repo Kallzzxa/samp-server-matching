@@ -303,8 +303,12 @@ void *Func00405F86(unsigned int num, unsigned int size)
                 break;
             }
         }
-        if (g_newmode00405F86 && Other00404CB5(alloc)) {
-            continue;
+        if (g_newmode00405F86) {
+            int ok = Other00404CB5(alloc);
+            if (ok) {
+                continue;
+            }
+            return ok;
         }
         break;
     }

@@ -101,7 +101,7 @@ int Wrap0041FC40(int *phys, int *len)
     }
     if ((unsigned int)*phys > 0xffffff) {
         int n = (int)strlen((const char *)phys);
-        int cell = phys[n >> 2];
+        int cell = phys[(unsigned int)n >> 2];
         n -= n & 3;
         while (cell & 0xff000000) {
             cell <<= 8;
