@@ -1553,7 +1553,7 @@ void CUnk00487730::Wrap()
         do { /* R117: do-while slot walk, while since R107 (orig head cmp [ebx],0 no entry test, tail inc/add/cmp/jl 0x487763-77, obj 166 exact rotated z/x/y; do-while only on pre-R105 bases). Confirm 166 orig load order; refute rotation persists) */
             if (*slot) Method00486270(i); /* R164: plain if slot-call, logical-AND expression since R135 on older skeleton, if-form untried on current base (exact 166, z/x/y rotation; orig cmp dword [ebx],0/jz skip 0x487763-66, call fallthrough). Confirm 166 orig load order/colors; refute rotation persists/size moves. Same call/condition/order. */ /* R135: logical-AND slot-call expression replacing if-block, orig cmp [ebx],0/jz skip, push edi/mov ecx,esi/call 0x487663-6b, then z/x/y loads ecx/edx/eax 0x487779-85 with push0/mov ecx,esi between pairs; confirm exact 166 with orig load order/colors and push0 between pairs, refute rotation persists or size/layout changes. */
             i += 1, slot += 1; /* R138: compound-assign slot-walk increments, prefix since B20R116/postfix before (orig inc edi/add ebx,4 loop tail 0x487770-71, z/x/y loads ecx/edx/eax 0x487779-85, push0/mov ecx,esi between pairs; obj exact 166 scheduling rotated thru R137 unsigned stores; compound-assign never in unit). Confirm 166 orig load order/colors push0 between pairs; refute rotation persists/size changes. */ /* B20R116: prefix slot-walk increments, postfix before (orig inc edi/add ebx,4 loop tail 0x487770-71, obj 166 exact rotated z/x/y tail; prefix spelling never here. Confirm 166 orig load order/colors; refute rotation persists) */
-        } while (10 > i);
+        } while (i <= 9);
         } /* R136: constant-left loop bound, i<10 dropped (orig cmp edi,0xa/jl 0x487774-77, exact 166, z/x/y load rotation thru R135; bound flip never in unit). Confirm 166 orig load order; refute inert rotation or size change. */
         // Round 9: named locals declared z/x/y, z pair stored
         // first (orig loads 2ffb->ECX, 2ff3->EDX, 2ff7->EAX,
@@ -2242,8 +2242,8 @@ void CUnk00483AA0::Wrap(register const int id, unsigned char flag) /* R109: cons
            a frame slot; direct *(float*)&flag at both
            uses should reuse the param slot exactly. */
         *(float *)&flag = g_f004EBCFC * g_f004EBCFC;
-        if (!(obj->Method004899A0(m_2cfd, m_2d01) <=
-              *(float *)&flag)) {
+        if (!(*(float *)&flag >=
+              obj->Method004899A0(m_2cfd, m_2d01))) {
             return;
         }
     }
@@ -4862,7 +4862,7 @@ unsigned short CUnk00487E90::Wrap(char * const s, int a, int b, /* B20R112: cons
            past the -1 return. Same address/value.
            Confirm: 208, ebp/edi only after 1024 test;
            refute: inert 209 or scan encoding changes. */
-        if (!*(int *)((char *)this + 0x8400 + id * 4)) { /* B20R116: scan test via computed-address deref, commuted subscript R107 before (orig movzx eax,si/mov ecx,[ebx+eax*4+0x8400] 0x487ea0-a3, ebp/edi only past 1024 return, obj 209 vs 208; ptr-arith only on flag store R103. Confirm 208 ebp/edi after test; refute inert 209) */
+        if (!*(int *)((char *)this + 0x8400 + (id << 2))) { /* B20R116: scan test via computed-address deref, commuted subscript R107 before (orig movzx eax,si/mov ecx,[ebx+eax*4+0x8400] 0x487ea0-a3, ebp/edi only past 1024 return, obj 209 vs 208; ptr-arith only on flag store R103. Confirm 208 ebp/edi after test; refute inert 209) */
             break;
         }
     } while (++id < 1024);

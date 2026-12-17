@@ -575,7 +575,7 @@ int Func0047EDF0(void * const, int * const params) /* R142: plain tail completio
                values. Confirm: 8b542408 8b0d38c44f00
                before 6aff, size 292; refute: inert or
                duplicated fail epilogue grows size. */
-            if (mf & 1) { /* B20R128: mf bit test as <1 (negated pre-R110, ==0 since R110, <1 never; orig test al,1/je fail 0x47ee7d-7f, size 292). Confirm a801 74 size 292; refute inert. */ /* B20R110: mf explicit equality-to-zero test vs negated bit test (orig mov al,[ecx+0x96]/test al,1/je fail, edx=params/ecx=[g] before SEH pushes; confirm 8b542408 8b0d38c44f00 before 6aff, a801 je, size 292; refute unchanged/inert, ecx=[g] still sunk) */
+            if ((mf & 1) != 0) { /* B20R128: mf bit test as <1 (negated pre-R110, ==0 since R110, <1 never; orig test al,1/je fail 0x47ee7d-7f, size 292). Confirm a801 74 size 292; refute inert. */ /* B20R110: mf explicit equality-to-zero test vs negated bit test (orig mov al,[ecx+0x96]/test al,1/je fail, edx=params/ecx=[g] before SEH pushes; confirm 8b542408 8b0d38c44f00 before 6aff, a801 je, size 292; refute unchanged/inert, ecx=[g] still sunk) */
                 mf = mf & ~1; /* B20R162: expanded assign, compound dropped (compound since R135, mask ~1 R136, expanded never; obj270 vs orig292). Orig mov al,[ecx+0x96]/test al,1/and al,0xfe/mov [ecx+0x96],al 0x47ee77-83, one al claimant. Confirm: 24fe 888196000000, size toward 292; refute: inert 270 or movzx reload grows wrong. Same bits/store/order. */ /* R136: bit-clear via ~1 mask (0xfe literal since R135 compound form; ~1 never here), orig and al,0xfe/mov [ecx+0x96],al 0x47ee81-83, size 292; confirm 24fe 888196000000 size 292, refute inert/seat moves. */ /* R135: mf compound writeback then store, orig and al,0xfe/mov [ecx+0x96],al single al claimant 0x47ee81-83, size 292; confirm 24fe 888196000000 a801 size 292, refute inert/seat moves. */
                 obj->m_96 = mf;
             } else {
@@ -940,7 +940,7 @@ int Func0047F7E0(void *, register int *params) /* R142: plain Write16 pair + sig
        (R86) still leaves the net/objPool seat swap;
        register+const on pool pins the third claimant
        in orig order. Same pool/checks/order. */
-        !net->m_8->GetPlayer(*(unsigned short *)&params[2])) { /* R140: getter guard */
+        net->m_8->GetPlayer(*(unsigned short *)&params[2]) == 0) { /* R140: getter guard */
         goto fail105;
     }
     /* R140: pool ref dropped */ /* R138: pool reference binding, comma-assigned register pointer dropped (objPool ref since R132, pool last pointer claimant here, pool reference never tried in F7E0). Orig mov edx,ds:g 0x47f7e6 before SEH pushes, mov ecx,[edx+0x14] objPool, cmp ax,0x3e8/mov ecx,[edx+8] pool/jae 0x47f830-37, pool transient ecx dead after slot test 0x47f849, size 481=481, obj net/objPool seats swapped. Reference claimant mirrors transient ecx pool, reseeding edx=net/ecx=objPool seating. Same check/index/slot test/order (g already derefed for objPool at entry), mangling unchanged. Confirm: 8b1538c44f00 before 6aff, 8b4a14, 663de803 8b4a08 0f83 interleave retained, size 481; refute: inert seats still swapped, pool load sinks below jae, or size moves. */
@@ -2235,7 +2235,7 @@ int Func0047FAC0(void *, int * const params) /* R142: plain Write pair + registe
        before 6aff, size 333; refute inert, je before
        loads, or duplicated fail epilogue. Same
        checks/values/order. */
-    if (!pool) { goto fail; } /* R132 */
+    if (pool == 0) { goto fail; } /* R132 */
     /* B20R86: switch dispatch for style set. Asm six
        cmp bl,je valid order 4,5,6,7,15,16, fallthrough
        shared fail epilogue before valid block, bl

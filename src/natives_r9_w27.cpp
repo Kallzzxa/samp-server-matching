@@ -498,7 +498,7 @@ int Func00474B40(void *, /* B20R100: register params formal (still mismatched th
            either test in every prior dose. */
         /* R86: ppool load hoisted above obj test, split tests kept (orig test ebp/mov edi,[eax+8]/je fail/test edi/je fail, single eax=[g] reload held across slot and ppool loads; fused form loaded before both tests, R84 split moved load after obj return -- combination untried). */
         ppool = net->m_8; /* R146: see net above */
-        if (!obj) {
+        if (obj == 0) {
             return 0;
         }
         if (!ppool) {

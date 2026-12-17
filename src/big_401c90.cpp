@@ -2449,7 +2449,7 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             CHKMEM_END(alt, operand);
             if ((ucell)operand >= sizeof(cell)) {
                 cell *p = (cell *)(data + alt);
-                operand = (cell)((ucell)operand / sizeof(cell));
+                operand = (cell)((ucell)operand >> 2); /* R166: shift form for FILL cell count, unsigned division dropped (orig 402a6c cmp eax,4 / jc dispatch guard, 402a75 mov ecx,[esp+0x14] alt / add ecx,esi data, 402a7b shr eax,2, loop dec eax/jnz; R145 do-while, R151 tail form and R55/R56 volatile-pri dosed FILL, count expression form never. ucell is unsigned int and sizeof(cell)==4, so >>2 is identical for every operand value. Confirm exact 5176 kept, shr eax,2 after alt+data lea, fewer diff bytes; refute inert canonicalised (division already strength-reduced to shr) or any size change, then revert) */
                 /* B20R55: volatile pri home-slot re-read inside FILL loop
                    (obj 5172 vs orig 5176, -4; R53 PUSH_R and R54 CMPS
                    hoisted data home-slot reads both inert, so data axis

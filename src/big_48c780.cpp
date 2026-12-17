@@ -1883,7 +1883,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         if (numAvailableBytes < 2)
             continue;
         numFastBytes = EU(p, 0x2c);
-        if (numFastBytes > numAvailableBytes)
+        if (numAvailableBytes < numFastBytes) /* R166: flipped clamp comparison operand order (obj 4552 vs orig 4548 +4, frame 0x64 vs 0x6c; numFastBytes>numAvailableBytes form in every dose, operand order at this clamp never varied, commutes R96-R111 were add trees). Orig 0x48d0b4-0x48d0bf: MOV ESI,[EBP+0x2c] numFastBytes, CMP ECX,ESI (numAvailableBytes left, numFastBytes right), MOV [ESP+0x24],ECX, JBE keep, else MOV [ESP+0x24],ESI -- orig cmp order is numAvailableBytes-vs-numFastBytes, opposite of source. Confirm size toward 4548 and/or frame toward 0x6c; refute inert 4552 cmp canonicalised. */
             numFastBytes = numAvailableBytes;
 
         // literal + short rep match

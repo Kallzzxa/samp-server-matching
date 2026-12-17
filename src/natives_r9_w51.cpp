@@ -1028,7 +1028,7 @@ int Func0047B180(void *amx, int *params) /* R143: plain signature, exact ?Func00
            je 0x47b31e, test ebx,ebx / je 0x47b31e - both
            getter tests jump to the same bs-dtor fail
            epilogue). */
-        if (!vehicle || !player) {
+        if (vehicle == 0 || player == 0) {
             return 0;
         }
         /* B20R31: no cast (asm: push 0 / push ebp -

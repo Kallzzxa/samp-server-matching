@@ -2121,7 +2121,7 @@ unsigned char CUnk0044FF40::Method(CId30 *volatile out /* R158: volatile-only ou
                         found++; /* B20R109: postfix found else-branch (preinc always; orig inc ebx 44fff1 discarded, guard test eax,eax +0x6, size213 vs obj hoisted xor edx). Discarded-value renumbers found claimant behind shared zero, distinct entry++ R108. Confirm +0x6 85 c0 size213; refute inert. */
                 }
                 entry++; /* R108: postfix entry walk else-branch (preinc always; orig add eax,0xcb8/dec ecx/jnz, guard test eax,eax +0x6, xor edx in-branch, size213 vs obj hoisted xor). Discarded-value form renumbers entry claimant behind shared zero. Confirm +0x6 85 c0 size213; refute inert. Same walk. */
-            } while (i-- > 1); /* R153: postfix else countdown, prefix --i in every dose (orig else movzx ecx,[ecx+8]/xor ebx/test ecx/jle 0x44ffd5-db, loop tail add eax,0xcb8/dec ecx/jnz 0x44fff2-f8, guard test eax,eax/je 0x44ff46 with xor edx only in out arm 0x44ff7a; exact 213 hoists xor edx,edx/cmp eax,edx at +0x6 thru R152 plain else found/R151 register i). Confirm=+0x6 85 c0 test eax,eax, size 213, else dec/jnz tail kept; refute=inert xor edx persists or size moves. */
+            } while (i-- != 1); /* R153: postfix else countdown, prefix --i in every dose (orig else movzx ecx,[ecx+8]/xor ebx/test ecx/jle 0x44ffd5-db, loop tail add eax,0xcb8/dec ecx/jnz 0x44fff2-f8, guard test eax,eax/je 0x44ff46 with xor edx only in out arm 0x44ff7a; exact 213 hoists xor edx,edx/cmp eax,edx at +0x6 thru R152 plain else found/R151 register i). Confirm=+0x6 85 c0 test eax,eax, size 213, else dec/jnz tail kept; refute=inert xor edx persists or size moves. */
         }
         *cnt = (unsigned short)found;
         return 0;
