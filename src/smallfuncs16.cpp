@@ -1445,7 +1445,7 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
        callee-saved. Refute: size/diff unchanged
        (declaration order inert across register classes)
        or entry p/cachedLo load order breaks. */
-    register CNode0040E190 *node;
+    register CNode0040E190 *volatile node; /* R159: volatile node home continuing R153-R158 volatile endHi/endLo/src/cachedLo/n gains to exact 228 (first-diff +0x0; volatile dosed on remaining/rem/dest/pos/src/n/cachedLo/tail pair, never node). Orig entry push ecx 0x40e190 single local slot first, then edx=p, ecx=cachedLo, eax=dest, staggered pushes, node=ebx through selection/walk/rep movs/tail store; node declared first here, volatile home asks for that entry slot allocation. Confirm 228 kept, first-diff past +0x0, push ecx entry; refute size moves off 228 or diff unchanged. */
     /* B20R118: pp alias eliminated, p used directly in
        selection (obj 233 vs orig 228 thru R117 split tail;
        pp born B20R43 when p was a plain param, register-const

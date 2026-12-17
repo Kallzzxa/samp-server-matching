@@ -1057,8 +1057,9 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                 register const unsigned int cycPos156 = p->m_14; /* R156: new const claimant extracting Forward cyclicPos load, m_14 inline in every prior dose, cut154 R154/cyc155 R155 kept; orig mov edx,[esi+0x14] 0x48b7f6 held across push eax/ecx, push edx 0x48b800, ecx=hash base 0x48b7cb/edx=hv3 no copy; obj 165 vs orig 163 +2 mov ecx,edx copy. Confirm 163 copy drops; refute 165 inert. Same value, no writes between. */
                 register unsigned int *const son157 = p->m_28; /* R157: new const claimant extracting Forward son load, m_28 inline in every prior dose, cut154/cyc155/cycPos156 kept; orig mov eax,[esi+0x28] 0x48b7fa held across m_0/m_4 loads, push eax 0x48b804, no mov ecx,edx copy. Confirm 163 no copy; refute 165 inert. Same value, no writes between. */
                 register unsigned char *const data158 = p->m_0; /* R158: new const claimant extracting Forward data load, m_0 read inline in the arg list in every prior dose, cut154/cyc155/cycPos156/son157 kept; orig data reload from [esi] after son push 0x48b804, held across m_4 load, no mov ecx,edx copy, obj 165 vs orig 163. Confirm 163 no copy; refute 165 inert. Same single volatile read, no writes between. */
+                  register const unsigned int pos159 = p->m_4; /* R159: new const claimant extracting Forward pos load, m_4 read inline in the arg list in every prior dose, cut154/cyc155/cycPos156/son157/data158 kept; orig mov edx,[esi+4] 0x48b801 after data reload 0x48b7fe, push edx 0x48b806, no mov ecx,edx copy, obj 165 vs orig 163. Confirm 163 no copy; refute 165 inert. Same single volatile read, order after data158 kept, no writes between. */
                   p->Forward0048B7A0(cut154, cyc155, cycPos156, son157, data158,
-                                p->m_4, oldPos, (unsigned int)avail);
+                                pos159, oldPos, (unsigned int)avail);
             }
             {
                 // B18R2: all four loads first, incs, cmp,
@@ -1610,7 +1611,8 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             register const unsigned int cyc156 = p->m_18; /* R156: new const claimant extracting Forward cyclicSize load, m_18 inline in every prior dose, cut155 R155 kept, twin 0x48b7a0 R155; orig mov eax,[esi+0x18] 0x48b8d1 held across m_14 load, push eax 0x48b8db, edi=hash2 copy long and edi,0x3ff 0x48b8c5; obj 212 vs orig 213 -1 short and-form. Confirm 213 long and-form; refute 212 inert. Same value, no writes between. */
             register const unsigned int cycPos157 = p->m_14; /* R157: new const claimant extracting Forward cyclicPos load, m_14 inline in every prior dose, cut155/cyc156 kept, twin 0x48b7a0 R156; orig mov ecx,[esi+0x14] 0x48b8d4 held across m_28/m_0/m_4 loads push ecx 0x48b8de, edi=hash2 copy long and edi,0x3ff 0x48b8c5. Confirm 213 both long ands; refute 212 inert. Same value, no writes between. */
             register unsigned int *const son158 = p->m_28; /* R158: new const claimant extracting Forward son load, m_28 inline in every prior dose, cut155/cyc156/cycPos157 kept, twin 0x48b7a0 R157; orig mov eax,[esi+0x28] held across m_0/m_4 loads push eax, edi=hash2 copy long and edi,0x3ff 0x48b8c5, obj 212 vs orig 213 -1 short and. Confirm 213 both long ands; refute 212 inert. Same value, no writes between. */
-            p->Forward0048B850(cut155, cyc156, cycPos157, son158, p->m_0,
+            register unsigned char *const data159 = p->m_0; /* R159: new const claimant extracting Forward data load, m_0 inline in the arg list in every prior dose, cut155/cyc156/cycPos157/son158 kept, twin 0x48b7a0 R158; orig mov eax,[esi] data 0x48b8dc held across m_4 load push eax 0x48b8e7, edi=hash2 copy long and edi,0x3ff 0x48b8c5, obj 212 vs orig 213 -1 short and. Confirm 213 both long ands; refute 212 inert. Same value, mangling unchanged. */
+            p->Forward0048B850(cut155, cyc156, cycPos157, son158, data159,
                             p->m_4, oldPos, (unsigned int)availSlot); /* R139: unsigned oldPos, bits unchanged */
             }
             {
@@ -2206,9 +2208,10 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                 // cmp eax,ecx, stores after; register tail
                 // locals compared pos2 directly, missing
                 // the mov eax,edx copy = -2 bytes).
+                register const unsigned int limit159 = p->m_8; /* R159: new const claimant extracting tail limit load, m_8 inline in the test in every prior dose, field increments retained; orig mov ecx,[esi+8] limit 0x48b9b1 before inc ebx/edi/edx, cmp eax,ecx 0x48b9b9, hash2/hash3 copies mov edi,eax 0x48b96f and mov edx,eax 0x48b977 long ands, obj 165 vs orig 171 copies coalesced. Confirm 171 both copy movs; refute 165 inert. Same value, mangling unchanged. */
                 p->m_14++;
                 p->m_0++;
-                if (++p->m_4 == p->m_8) {
+                if (++p->m_4 == limit159) {
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }

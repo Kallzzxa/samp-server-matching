@@ -2217,7 +2217,7 @@ static void *Func004A974D( /* B20R129: drop noinline under i-off R124 (only trie
              pExcept->m_14 == 0x19930521) && /* R158: drop redundant CExcept36 cast on already-typed pExcept at second finally m_14 use, plain-form completion after R152-R157 cast drops elsewhere (exact 452, edi/esi homing rotated ahead of mov ebx,ecx +0xd vs orig 0x4a9759 ebx/edi/esi; orig cmp [esi+0x14],0x19930521). Confirm 452 mov ebx,ecx first; refute same rotation or size/slot change. Types/values/EH/mangling unchanged. */
             flag == 0 && result != 0 &&
             Helper004A1682(pExcept->m_18)) { /* R153: drop redundant (CExcept36 *) cast on already-typed pExcept in finally condition (orig finally reloads mov esi,[ebp+8], cmp [esi]/[esi+0x10]/[esi+0x14], push [esi+0x18] before call; exact 452B, edi/esi homing loads rotated ahead of mov ebx,ecx at +0xd vs orig 0x4a9759 ebx/edi/esi). Cast-node drop only tried on handler pCatch use R152, never this finally esi-claimant use; remaining finally casts untouched. confirm=452B mov ebx,ecx first then edi/esi; refute=same +0xd rotation or any size/slot change */
-            Helper004A96E9((CExcept36 *)pExcept, Helper004A17F2());
+            Helper004A96E9(pExcept, Helper004A17F2()); /* R159: drop redundant CExcept36 cast on already-typed pExcept at finally destroy call, plain-form completion after R152-R158 cast drops elsewhere (exact 452, edi/esi homing rotated ahead of mov ebx,ecx +0xd vs orig 0x4a9759 ebx/edi/esi; orig finally reloads esi=pExcept, cmp [esi]/[esi+0x10]/[esi+0x14] before destroy call). Confirm 452 mov ebx,ecx first; refute same rotation or size/slot change. */
         }
     }
     return result;

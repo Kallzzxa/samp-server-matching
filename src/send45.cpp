@@ -671,7 +671,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, register const int mtuSize, /
        separate timeMs slot and extra hi/lo traffic
        ahead of the division. Entry zero and the
        reliable-arm += slot traffic stay as orig. */
-    int ackBits = 0;
+    register int ackBits = 0; /* R159: register ackBits claimant (obj 1584 vs orig 1595; ackBits volatile in old allocations, plain since B20R44, register never on ackBits -- last plain function-scope local in Send never hinted, after register maxBits R157 and register+const mtuSize R156). Orig ackBits is slot traffic: entry zero store mov [esp+0x28],eax 0x45e625 beside the sent zero store, reliable-arm load/add/store mov edx,[esp+0x28] 0x45eb51 / add edx,ecx / store 0x45eb61, dead slot reused for timeMs quotient hi at both plugin sites. Register claimant on the dead accumulator renumbers packet/maxBits/size/i/j seats and may materialise that slot sequence toward 1595. Confirm size toward 1595, entry store + reliable-arm load/add/store kept; refute inert 1584 or ackBits eliminated/frame shrinks. Same value/order, address never taken, mangling unchanged. */
     /* B20R27: volatile size (obj 1572 vs orig 1595,
        need +23; B20R25 volatile plugin base and
        B20R26 priority plugin while-form both inert

@@ -658,7 +658,7 @@ int Func00471C40(const SAmx00471C40 amx, /* R143: plain params, register hints d
     /* R158: explicit goto fail/done layout restored under full register claimant set (obj 129 vs orig 130, len coalesces dead amx home; goto last tried R141 before register p R151, amx-ternary R152, register str R153, register n R154, const direct-init p R156, register len R157, and combined-if R146 replaced it). Orig is literally two jumps to one fail label: test eax,eax, jle fail 0x471c6e, lea edi,[eax+1] 0x471c72, alloca probe, mov esi,esp, test esi,esi, jz fail 0x471c84, GetString, jmp over single mov esi,0x4fc400 at 0x471c9a; push ecx len slot 0x471c43, lea eax,[ebp-4] 0x471c5e, mov eax,[ebp-4] 0x471c68, lea esp,[ebp-0x10] epilogue. Removing cross-jump synthesis under current claimants may reseat len onto own slot. Confirm size 130, push ecx at +0x3, lea and mov [ebp-4]; refute inert 129 or layout grows. Same calls, order and values, mangling unchanged, twin untouched. */
     if (len <= 0)
         goto fail00471C40;
-    str = (char *)_alloca(n = len + 1); /* B20R150: see n note above */
+    str = (char *)_alloca(n = 1 + len); /* R159: commuted alloca size, 1 + len (obj 129 vs orig 130, len coalesces dead amx home; len + 1 in every dose, register len R157 and goto layout R158 inert). Orig push ecx len slot 0x471c43, lea eax,[ebp-4] 0x471c5e, mov eax,[ebp-4] 0x471c68, lea edi,[eax+1] 0x471c72, push edi 0x471c8b, lea esp,[ebp-0x10] epilogue. Confirm size 130 with push ecx at +0x3 and ebp-4 traffic; refute inert 129. Same value, calls, order; mangling unchanged, twin untouched. */ /* B20R150: see n note above */
     if (!str)
         goto fail00471C40;
     Helper00403350(str, (int)params, 0, n);
