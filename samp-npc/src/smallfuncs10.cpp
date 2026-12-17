@@ -78,7 +78,8 @@ extern int Helper0040F540(int a);
 
 int Func004102C0(int *p)
 {
-    return Helper0040F540(*p);
+    int v = *p;
+    return Helper0040F540(v);
 }
 
 // 0x004102d0
@@ -86,7 +87,7 @@ extern int Helper0040F450(int a);
 
 int Func004102D0(int *p)
 {
-    register int v = *p;
+    int v = *p;
     return Helper0040F450(v);
 }
 

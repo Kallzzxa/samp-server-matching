@@ -454,14 +454,14 @@ struct CId004027D0 {
 
 int CId004027D0::Greater(CId004027D0 *other)
 {
-    if (g_flag004027D0) {
-        if (Helper00402720(other) ||
-            (Helper004026C0(other) && m_w6 > other->m_w6)) {
-            return 1;
-        }
-        return 0;
+    if (!g_flag004027D0) {
+        return m_w6 > other->m_w6;
     }
-    return m_w6 > other->m_w6;
+    if (Helper00402720(other) ||
+        (Helper004026C0(other) && m_w6 > other->m_w6)) {
+        return 1;
+    }
+    return 0;
 }
 
 // 0x00402830
@@ -475,14 +475,14 @@ struct CId00402830 {
 
 int CId00402830::Less(CId00402830 *other)
 {
-    if (g_flag004027D0) {
-        if (Helper00402750(other) ||
-            (Helper004026C0(other) && m_w6 < other->m_w6)) {
-            return 1;
-        }
-        return 0;
+    if (!g_flag004027D0) {
+        return m_w6 < other->m_w6;
     }
-    return m_w6 < other->m_w6;
+    if (Helper00402750(other) ||
+        (Helper004026C0(other) && m_w6 < other->m_w6)) {
+        return 1;
+    }
+    return 0;
 }
 
 // 0x004159e0

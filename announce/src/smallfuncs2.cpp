@@ -306,7 +306,7 @@ void *Func00405F86(unsigned int num, unsigned int size)
         if (g_newmode00405F86 && Other00404CB5(alloc)) {
             continue;
         }
-        break;
+        return 0;
     }
     return p;
 }
@@ -943,8 +943,8 @@ extern unsigned char g_case00404F60[0x100];
 
 void Func00404F60()
 {
-    int saved = g_cookie00404F60;
     CInfo00404F60 info;
+    int saved = g_cookie00404F60;
     if (g_GetInfo00404F60(g_cp00404F60, &info) == 1) {
         char buf[0x100];
         char lower[0x100];
