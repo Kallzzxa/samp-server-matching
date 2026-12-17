@@ -64,4 +64,5 @@ jobs:
             link-trial/*.exe
             link-trial/*.map
             link-trial/*.log
+            link-trial/*.txt
           if-no-files-found: ignore

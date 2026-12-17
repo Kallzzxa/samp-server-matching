@@ -307,6 +307,14 @@ for s in undefined:
 print("imp slots:", len(imp_slots),
       "with target", sum(1 for v in imp_slots.values() if v))
 
+with open(os.path.join(OUT, "symbols.txt"), "w") as fh:
+    for s in sorted(defined_in):
+        fh.write("DEF %s %s\n" % (s, ",".join(os.path.basename(o) for o in defined_in[s])))
+    for s in undefined:
+        fh.write("UND %s\n" % s)
+    for s in sorted(aliases):
+        fh.write("ALIAS %s %s\n" % (s, aliases[s]))
+
 remaining = [s for s in undefined if s not in aliases and s not in data_defs]
 print("remaining undefined after aliases+data:", len(remaining))
 for s in remaining[:40]:
