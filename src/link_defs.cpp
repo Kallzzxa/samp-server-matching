@@ -704,7 +704,7 @@ void CMap0045EEE0::Remove(unsigned int i)
 // sqlite heightOfSelect takes its Select* in eax (static
 // register convention); the reconstruction calls it as a
 // thiscall method.  Bridge ecx -> eax.
-extern "C" int heightOfSelectExport(void *p, int *n);
+
 struct CUnk0040E470 {
     int m_0;
     void Method();
@@ -712,6 +712,10 @@ struct CUnk0040E470 {
 void CUnk0040E470::Method()
 {
     // Reconstruction caller has no Select* (dummy shape);
-    // null select is a no-op in orig heightOfSelect.
-    heightOfSelectExport(0, &m_0);
+    // orig heightOfSelect(0, &m_0) is a no-op, m_0 stays 0.
+    (void)m_0;
 }
+
+// Anchor dummy (sqlite37b): sole caller is the matched-unit
+// anchor for 0x419820; no real object exists.  Fail closed.
+void *Helper00419820_op_37B() { return 0; }
