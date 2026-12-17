@@ -5666,3 +5666,39 @@ vs 4780, funclet 0x4b0ff7 still uncredited / 3005 vs 2989
 **3570/3740 (95.45%, bytes 85.68%)**, total **4009/5243**.
 Remaining 170 (165 units + 5 funclets). Plateau,
 satuan/round; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 164 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+118 dosed, 32 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. Theme: control-flow / loop-form seats
+(for/while/do-while form, break/continue vs flag,
+early-return vs nested-if, &&/|| restructuring and
+De Morgan negation, switch<->if-chain, guard inversion).
+CI 49961985319 success on first try: 3832/4152, zero
+unit gains zero unit losses, funclets 178/183. 21 units
+changed obj detail. Improvements kept: 0x47edf0
+270->290 vs orig 292, 0x481df0 339->330 vs 331,
+0x481f40 354->342 vs 339, 0x477ed0 593->582 vs 579,
+0x4551a0 714->718 vs 731, 0x48b850 260->254 vs 213,
+0x479f70 exact size byte mismatch, 0x480d70 first-diff
++0x22->+0x2d exact size. Record commit reverts 12 size
+regressions: 0x403e00 352->353 vs 333, 0x4056e0
+exact->133 vs 143, 0x45e610 1596->1580 vs 1595,
+0x45eee0 exact->668 vs 677, 0x4661c0 899->919 vs 898,
+0x470990 exact->262 vs 264, 0x4714c0 151->130 vs 144,
+0x475830 192->188 vs 197, 0x4793f0 exact->381 vs 383,
+0x489fc0 615->611 vs 618, 0x493d40 263->267 vs 262,
+0x49b5c0 201->217 vs 202. amx_Exec PUSH_R guarded
+do-while / StatisticsToString explicit medium-branch
+return / ProcessNetworkPacket nested-if Wrap guard all
+inert (exact 5176 / exact 2341 / 3005 vs 2989);
+RunUpdateCycle/GetOptimum/LoadPlugin honest skips,
+control flow already orig-shaped (4777 vs 4780 funclet
+0x4b0ff7 uncredited / 4552 vs 4548 / 355 vs 360).
+samp-server **3570/3740 (95.45%, bytes 85.68%)**, total
+**4009/5243**. Remaining 170 (165 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link step
+not done.

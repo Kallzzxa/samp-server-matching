@@ -3045,7 +3045,7 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, __int64 time)
     volatile unsigned char objectExists; /* B20R160: volatile found flag, plain uchar dropped (orig/obj exact 677 frame sub ESP,0x10; orig found byte slot-resident lea EAX,[ESP+0x13] for Search 0x45eee9, never tested or register-homed beside map=EBX/i=EBP/j=ESI/internalPacket=EDI; bool then plain uchar R146, volatile seat never dosed here though twin 0x45ecc0 took it R159. Existing cast at Search arg strips volatile for the write. Confirm: found byte at ESP+0x13, size stays 677 with bytes moving toward orig, no frame change; refute: inert byte mismatch or size leaves 677) */ /* R146: uchar found flag, bool dropped (orig 677 obj exact 677; orig lea EAX,[ESP+0x13] byte found slot for Search 0x45eee9, never tested, Search param unsigned char*; bool decl since R129 upstream body through volatile byteProgress R141/pool R144, uchar width dosed on twin 0x45ecc0 R144 but never here. Confirm: exact 677 kept, found byte at ESP+0x13, frame sub ESP,0x10 + 4 pushes, bytes toward orig; refute: inert exact or any size change) */
     /* R139: Search takes &key parameter slot direct, key136 local dropped (orig 677 sub ESP,0x10 obj ~645; orig lea EAX,[ESP+0x13] found, push EAX, lea ECX,[ESP+0x28] = &key param slot 0x45eeee, push ECX, no key value load/movzx, that same slot later byteProgress home; key136 claimant R136 predates byteProgress-alias R137 + register j R138, untried in this context. Confirm lea &key for Search, frame 0x10, i=EBP/map=EBX/j=ESI, size toward 677; refute inert or frame shifts) */ /* R136: ushort-width key claimant, int key param kept (units.csv symbol H int key; ushort param would mangle G and lose the unit, so width is local-only; orig 677 sub ESP,0x10, lea ECX,[ESP+0x28] and-key param slot 0x45eeee passed to Search, key never value-loaded; upstream split-packet key is ushort packet id. Confirm Search lea on key136 slot, frame 0x10, i=EBP/map=EBX, size toward 677; refute movzx extra load grows size or frame shifts) */
     i = m_a8.Search(&key, (unsigned char *)&objectExists); /* R139: &key direct, see above */
-    if ((*m_a8.At(i))->m_8.Size() != (*(*m_a8.At(i))->m_8.At(0))->m_1c) return 0; { /* R159: commuted guard, Size LHS (orig/obj exact 677 frame sub ESP,0x10; orig At(0) saved ESI 0x45ef1d before At(i)/Size 0x45ef1f-29, cmp EAX,[EDX+0x1c] 0x45ef30 Size on cmp LHS, jnz tail; m_1c-first spelling through R158 register i, commute never dosed here. Confirm: At(0) ESI save kept, cmp EAX,[EDX+0x1c] shape, size stays 677 with bytes moving; refute: inert or At(0) call reorders after Size) */
+    if ((*m_a8.At(i))->m_8.Size() == (*(*m_a8.At(i))->m_8.At(0))->m_1c) { /* R159: commuted guard, Size LHS (orig/obj exact 677 frame sub ESP,0x10; orig At(0) saved ESI 0x45ef1d before At(i)/Size 0x45ef1f-29, cmp EAX,[EDX+0x1c] 0x45ef30 Size on cmp LHS, jnz tail; m_1c-first spelling through R158 register i, commute never dosed here. Confirm: At(0) ESI save kept, cmp EAX,[EDX+0x1c] shape, size stays 677 with bytes moving; refute: inert or At(0) call reorders after Size) */
         j = 0; /* R135: j zeroed before the copy call and reused as both zero args and both zero stores, orig xor ESI,ESI at 0x45ef43 before the At(0) call, push ESI/push ESI zero args at 0x45ef5a/b, mov [EDI+0x30],ESI and byteProgress slot store ESI at 0x45ef6d/70, j=ESI held into loop 1; literal zeros on the R129 upstream body let j be born at the for-init with no early ESI claimant, obj 645 vs orig 677 sub ESP,0x10; confirm xor ESI before At(0), push ESI twice, ESI zero stores, size toward 677, refute j re-zeroed at loop head or size unchanged. */
         internalPacket = Method0045C3D0(*(*m_a8.At(i))->m_8.At(0), j, j,
                                         time); /* R132 */
@@ -3074,6 +3074,7 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, __int64 time)
         m_a8.Remove(i);
         return internalPacket;
     }
+    return 0;
 }
 
 // ---- 0x0045f190 (expire split-packet groups) ----
@@ -4386,7 +4387,10 @@ struct CUnk004661C0 {
 int CUnk004661C0::Wrap(unsigned short id, char *name, char *pass,
                        char *serial, volatile int npc) /* B20R97: volatile npc parameter, definition only (orig 898, npc tested once for m_2de6c store mov [ebp+esi*4+0x2de6c] at 0x466373, param-slot resident; npc plain through split name copy R95 and volatile name copy R96; confirm: npc param-slot test, isNpc byte kept, size toward 898; refute: inert, size/seats unchanged). Same values and order, not mangled. */
 {
-    if (1000 < id || 0x18 < strlen(name)) {
+    if (1000 < id) { /* R146: swapped id bound operands (orig 898 obj 897; orig mov ESI,[ESP+0x140]/cmp SI,0x3e8/push EDI/mov EBP,ECX/ja fail 0x4661de-ed; every other bound in unit already swapped R120/R138/R139, id bound last unswapped, twin swaps 0x4646a0 R135/0x466550 R139. Confirm: cmp SI,0x3e8/ja with interleave kept, frame 0x124, size 898; refute: inert 897) */
+        return 0;
+    }
+    if (0x18 < strlen(name)) { /* R120: swapped strlen bound cmp (orig cmp EAX,0x18/ja fail 0x466209, obj 897 vs 898 thru R119). Confirm cmp/ja size 898; refute inert) */
         return 0;
     }
     // Batch 17 r4: bs/x/len declared before p (orig frame

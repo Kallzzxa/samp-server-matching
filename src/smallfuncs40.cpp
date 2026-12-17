@@ -7659,9 +7659,9 @@ int Func004793F0_40d(void *amx, register int *params)
            still memory-pushes; a temp live from
            the check forces load-then-push edx. */
         char *const str1v40d = (char *)*(volatile char **)&str1; /* B20R125: plain const str1v40d, register dropped (orig mov edx,[ebp-8] 0x479512/test edx,edx/jnz, EDX-transient held to push edx 0x47955a at tail call, never callee-saved, frame 0x18 size 383; obj 382, register+const since R104 through plain-const p1h40d R122/p2h40d R123, plain-const str1v40d untried here). Confirm: 383, mov edx,[ebp-8]/push edx, frame 0x18; refute: inert 382 or str1v40d homes. */ /* R104: const-pointer str1v40d, register+volatile load kept (orig mov edx,[ebp-8]/test edx/push edx never reseated, obj 382 vs 383; const str2 R100/str3 R103, const str1v40d untried). Confirm 383 mov/push edx frame 0x18; refute 382/inert. */ /* B20R88: volatile str1 slot load. Asm: orig mov edx,[ebp-8]/test edx,edx at the str1-null check, push edx after push ebx at the tail call -- str1 reloads from its frame slot, load-then-push. Flag/amx/p1/p2 tail temps already volatile (R39/R81/R82) and params[3]/[4]/[5] volatile (R83/R86/R87), obj still 382 vs 383; str1v40d is the last plain slot-sourced tail arg and can fold into push dword ptr [ebp-8] one byte short. Volatile load cannot fold. Confirm: 383 with mov edx,[ebp-8]/push edx; refute: inert or grows. */
-        if (str1v40d != 0) goto str1okr164;
-        return 0;
-        str1okr164: ;
+        if (str1v40d == 0) { /* B20R115 */
+            return 0;
+        }
         // B18R6: short-circuit flag test (orig test str3
         // jz flag-store, strlen stored to len slot ebp-0x10,
         // jnz skip; R5 ternary was +10).

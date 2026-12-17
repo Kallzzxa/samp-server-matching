@@ -4393,8 +4393,9 @@ bool CUnk00489FC0::Wrap(int to, int model)
        pair; refute: 617 inert or inverted branches) */
     if (cl == 0xff)
         goto cont423fc0;
-    if (cl != want.b) /* R164: second want-test inverted to guard form (orig fail block between two jz cont) */
-        return 0;
+    if (cl == want.b)
+        goto cont423fc0;
+    return 0;
 cont423fc0:;
     // Batch 18 R8: register tov loaded here (orig
     // edi=to full-width after the want check, cmp

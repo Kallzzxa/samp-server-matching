@@ -656,9 +656,9 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check) /* R146: 
                         *(float *)&a = p->Method00465D60(idd, iarg);
                         if (!Method00493CF0(*(float *)&a)) { /* B20R132: in-loop goto removed, Send duplicated per arm (goto kept through helper R127 + aa-const-drop R128, obj254 vs262 missing jmp+8B pad; orig xor edi,edi 0x493d74/jmp over pad/head cmp dx,0x3e8 0x493d80, distance jnz 0x493de6 to bottom, check jz 0x493dc7 to lea pids[1] arm, lea pids[0] 0x493de8/jmp common V58/V7). The goto to an in-loop label is the remaining loop-recognition/alignment blocker (R76 hypothesis, never actually removed); structured arms + suffix-merge of identical Run tails should leave orig lea arms and restore pad. Confirm obj262 jmp+pad before cmp dx,0x3e8; refute inert 254 or >262 tails unmerged. */
                             pidSlot = &pids137.lo137;
-                        } else
-                            continue;
-                    }
+                            Send00493D40::Run(m_40, aa, pidSlot, ii);
+                        }
+                    } else
                     Send00493D40::Run(m_40, aa, pidSlot, ii);
                     }
                   }
@@ -3462,10 +3462,9 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, /* B20R150: register dropped str para
             // R138: explicit label+goto bottom scan, orig CFG verbatim (for-head scan R117/R126 retained through derived Run R124/scan136-at-entry R136/__assume R137, explicit goto scan only pre-derived B19R12/R77/R79, obj201 vs orig202 one pad byte short); orig lea ebx,[ebx] pad 0x49b66a, scan 0x49b670 mov ecx,[esp+eax*4+0x10]/test/jnz loop top/inc eax/cmp eax,0x64/jc scan, loop pad lea ecx,[ecx] 0x49b61d. Goto scan head under current shape may restore both full align pads. Confirm obj202 both pads jnz to loop top; refute inert 201 or entry bound test appears.
         /* R139: do-while bottom scan, goto scan R138, do-while only pre-derived R107 (orig xor eax/lea ebx,[ebx] pad/scan mov ecx,[esp+eax*4+0x10]/jnz loop top/inc/cmp 0x64/jc scan, obj201 vs202 pad short). Rotated do-while under scan136-at-entry/assume shape may restore both pads. Confirm obj202 both pads; refute inert 201. */
         do { __assume(scan136 < 100); /* R142: scan-head assume (loop-head assume R137, goto scan R138, do-while scan R139, x/xt R140/R141 inert, obj201 vs orig202 one pad byte short; orig lea ebx,[ebx] pad 0x49b66a before scan head 0x49b670). Confirm obj202 both pads; refute inert 201. */
-            if (scan136[tmpObj.m_0] == 0) {
-                continue;
+            if (scan136[tmpObj.m_0] != 0) {
+                goto loop49b5c0;
             }
-            goto loop49b5c0;
         } while (++scan136 < 100);
         }
     } /* B20R103: guard block close, see goto-exit guard above */

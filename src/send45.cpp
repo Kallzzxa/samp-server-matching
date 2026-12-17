@@ -906,13 +906,8 @@ int CUnk0045E610::Send(register CBit45 *bitStream, register const int mtuSize, /
     *isBuffered = 0;
     maxBits = maxBits << 3; /* B20R111: explicit load-shift-store at maxBits shift (obj ~1593 vs orig 1595; explicit form at adds/increments/subtraction R84-R110, never this shift, R56 moved isBuffered store). Orig 0x45e639 sub edi,8, 0x45e64a shl edi,3, 0x45e64f mov [esp+0x24],edi, maxBits EDI value across isBuffered store, slot store last; fused shift-assign can fold toward slot. Confirm obj 1595, shl edi,3 before slot store; refute inert 1593. Same value/order. */
 
-    if (currentTime <= m_28) /* R164: ACK head as inverted guard gotos to shared needWrite0/i tail, nested if/else with duplicated tail before (orig jl/jbe shared tail 0x45e6e0, jbe m_28 store 0x45e6d6, jmp over tail 0x45e6e7). Confirm toward 1595 single shared tail xor ebx,ebx; refute inert/size moves. Same Size() call count, m_28 store, volatile store order. */
-        goto need_write0_45;
-    if (m_1c.Size() <= 0) {
-        m_28 = currentTime;
-        goto need_write0_45;
-    }
-    {
+    if (currentTime > m_28) {
+        if (m_1c.Size() > 0) {
             bitStream->Write1();
             sent = 1; /* B20R49: orig imm store mov [sent slot],1 at 0x45e68c sunk before Serialize call; sent is 0 here so identical, and with volatile sent a ++ would load/inc/store instead of the imm store */
             /* B20R12: i = mtuSize - mtuSize moved BEFORE
@@ -989,10 +984,9 @@ int CUnk0045E610::Send(register CBit45 *bitStream, register const int mtuSize, /
             if (m_1c.Size() == 0)
                 m_28 = currentTime;
             needWrite0b = false;
-    }
-    goto ack_done_45;
-need_write0_45:
-    needWrite0b = true;
+        } else {
+            m_28 = currentTime;
+            needWrite0b = true;
             /* B20R22: computed zero in BOTH needWrite0
                arms (prior: computed mtuSize-mtuSize only
                in the Serialize arm B20R12, literal i=0
@@ -1012,6 +1006,9 @@ need_write0_45:
                mov [edi+4],ebx) to the priority-entry
                i-slot spill. Semantics unchanged. */
             i = 0; /* B20R32: literal zero, orig xor ebx,ebx at shared needWrite0 arm 0x45e6e5 */
+        }
+    } else {
+        needWrite0b = true;
         /* B20R34: literal i = 0 (was mtuSize - mtuSize).
            Orig both needWrite0 arms share ONE tail:
            mov byte [esp+0x44],1 / xor ebx,ebx at
@@ -1023,8 +1020,8 @@ need_write0_45:
            1595, first division reloc +0x1df vs orig
            call +0x1cd).  Literal zero in both arms
            restores the shared xor ebx,ebx. */
-ack_done_45:
-    ;
+        i = 0;
+    }
     // Round 8: i = 0 in the priority for-init below, after
     // the resend loop.  Round 7 i = 0 before the resend
     // loop still gave obj 1590/frame 0x28, no EBX zero
