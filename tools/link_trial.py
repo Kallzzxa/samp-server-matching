@@ -401,6 +401,13 @@ remaining = [s for s in undefined if s not in aliases and s not in data_defs]
 print("remaining undefined after aliases+data:", len(remaining))
 for s in remaining:
     print("  REMAIN", s.encode("ascii", "backslashreplace").decode())
+rem_set = set(remaining)
+for obj in objs:
+    for secname, cont, delta, typ, tgt in coff_relocs(obj):
+        if tgt in rem_set:
+            print("  RRELOC %s %s %s %s %04x %s" % (
+                os.path.basename(obj), secname, cont, delta, typ,
+                tgt.encode("ascii", "backslashreplace").decode()))
 
 # ---- weak-alias + data + stub COFF object -------------------------------
 def build_obj(path, alias_map, data_map, stub_names, slot_map=None):
