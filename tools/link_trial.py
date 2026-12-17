@@ -399,7 +399,7 @@ with open(os.path.join(OUT, "symbols.txt"), "w") as fh:
 
 remaining = [s for s in undefined if s not in aliases and s not in data_defs]
 print("remaining undefined after aliases+data:", len(remaining))
-for s in remaining[:40]:
+for s in remaining:
     print("  REMAIN", s.encode("ascii", "backslashreplace").decode())
 
 # ---- weak-alias + data + stub COFF object -------------------------------
