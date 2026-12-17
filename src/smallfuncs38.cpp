@@ -1812,7 +1812,7 @@ hasData38:
     return 0;
 readOk38:
     ((CRpcFn38 *)data)->Call((rpc.m_0 = buf, &rpc)); /* B20R112: see zero-arm Call above */
-    if (!(idx || !buf)) /* R159: De Morgan cleanup guard (positive !idx and buf!=0 since R139; orig test bl,jnz skip 0x452123 + test esi,jz skip 0x452127 is skip-if-either shape; obj 404 exact data=ebx vs orig mov edi,[data] 0x451ff6). Confirm 404 mov edi,[data] +0x24; refute data ebx or size moves. Semantics identical, no side effects. */ /* R139: positive cleanup guard with explicit buf!=0 (positive form pre-R110 was !buf, explicit-zero only in goto form R122; orig 0x452123 test bl,bl/jnz skip, 0x452127 test esi,esi/jz skip, push esi/call free, obj404=orig data=ebx vs orig mov edi,[data] 0x451ff6; combo never tried, may reseat data/fn range to edi). Confirm +0x24 mov edi,[data] 404; refute data ebx/obj grows. */ /* B20R122: cleanup buf explicit-zero test, goto extraction R110 kept (orig 0x452123 test bl,bl/jnz skip, 0x452127 test esi,esi/jz skip, push esi/call free; !buf form in every dose, explicit ==0 only on ReadC data guard R120/fn R121, never cleanup buf -- comparison node may reseat data/fn range live across cleanup to edi). Confirm: +0x24 mov edi,[data] test bl/jnz+test esi/jz; refute: data stays ebx or obj grows. */ /* B20R110: cleanup guard inverted goto extraction (orig 0x452123 test bl,bl/jnz 0x452134 skip, 0x452127 test esi,esi/jz skip, push esi/call free fallthrough; positive if(!onStack&&buf) block in every dose, obj data=ebx +0x24 vs orig mov edi,[data] -- explicit skip-to-return mirrors orig CFG and may reseat data/fn range live across cleanup to edi; confirm +0x24 mov edi,[data] test bl/jnz+test esi/jz, refute data ebx/obj grows) */
+    if (!idx) if (buf) /* R159: De Morgan cleanup guard (positive !idx and buf!=0 since R139; orig test bl,jnz skip 0x452123 + test esi,jz skip 0x452127 is skip-if-either shape; obj 404 exact data=ebx vs orig mov edi,[data] 0x451ff6). Confirm 404 mov edi,[data] +0x24; refute data ebx or size moves. Semantics identical, no side effects. */ /* R139: positive cleanup guard with explicit buf!=0 (positive form pre-R110 was !buf, explicit-zero only in goto form R122; orig 0x452123 test bl,bl/jnz skip, 0x452127 test esi,esi/jz skip, push esi/call free, obj404=orig data=ebx vs orig mov edi,[data] 0x451ff6; combo never tried, may reseat data/fn range to edi). Confirm +0x24 mov edi,[data] 404; refute data ebx/obj grows. */ /* B20R122: cleanup buf explicit-zero test, goto extraction R110 kept (orig 0x452123 test bl,bl/jnz skip, 0x452127 test esi,esi/jz skip, push esi/call free; !buf form in every dose, explicit ==0 only on ReadC data guard R120/fn R121, never cleanup buf -- comparison node may reseat data/fn range live across cleanup to edi). Confirm: +0x24 mov edi,[data] test bl/jnz+test esi/jz; refute: data stays ebx or obj grows. */ /* B20R110: cleanup guard inverted goto extraction (orig 0x452123 test bl,bl/jnz 0x452134 skip, 0x452127 test esi,esi/jz skip, push esi/call free fallthrough; positive if(!onStack&&buf) block in every dose, obj data=ebx +0x24 vs orig mov edi,[data] -- explicit skip-to-return mirrors orig CFG and may reseat data/fn range live across cleanup to edi; confirm +0x24 mov edi,[data] test bl/jnz+test esi/jz, refute data ebx/obj grows) */
         Helper004A1368(buf);
     return 1;
 }
@@ -2021,9 +2021,9 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         if (n == 0) /* B20R122: broadcast scan bound explicit-zero test (obj 771 vs orig 772; orig test edi,edi/jbe return-0 after idx=0 store, !n form in every dose, explicit ==0 only on bc guard R121, never scan bound -- comparison node may restore merged byte in scan entry scheduling). Confirm: obj 772 test/jbe kept; refute: stays 771 or grows. */
             return 0;
         do {
-            if (*(volatile unsigned char *)&m_33c[f.idx].m_0 && /* B20R95: scan m_0 test through volatile view (orig 453c88 mov cl,[eax+edi]/test cl,cl load+test pair; plain byte test can fold to cmp byte [eax+edi],0, one byte short at obj 771 vs orig 772; scan count/end claimed R92/R93, the m_0 test itself never claimed) */
-                m_33c[f.idx].m_1.NotEqual(&id) &&
-                m_33c[f.idx].m_1.NotEqual(&g_004CAC3C)) {
+            if (*(volatile unsigned char *)&m_33c[f.idx].m_0) /* B20R95: scan m_0 test through volatile view (orig 453c88 mov cl,[eax+edi]/test cl,cl load+test pair; plain byte test can fold to cmp byte [eax+edi],0, one byte short at obj 771 vs orig 772; scan count/end claimed R92/R93, the m_0 test itself never claimed) */
+            if (m_33c[f.idx].m_1.NotEqual(&id))
+            if (m_33c[f.idx].m_1.NotEqual(&g_004CAC3C)) {
                 /* B20R93: scan count claimed in a register
                    local for the store+increment (obj 771
                    vs orig 772; orig 453cb9 mov eax,[count]/
@@ -2538,12 +2538,14 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         // (orig test count at arm end, xor al/jmp
         // epilogue; shared broadcast&&!count check after
         // the arms gave cmp forms + zero reg).
-        if (f.count == 0) /* B20R122: broadcast-arm count explicit-zero test (obj ~705 vs orig 731; orig test count at arm end, xor al/jmp epilogue; !f.count form in every dose, explicit ==0 never here -- comparison node may reseat count/indices scheduling toward orig). Confirm: obj toward 731 test/jz kept; refute: inert ~705 or grows. */
+        if (f.count) goto sendList38; else /* B20R122: broadcast-arm count explicit-zero test (obj ~705 vs orig 731; orig test count at arm end, xor al/jmp epilogue; !f.count form in every dose, explicit ==0 never here -- comparison node may reseat count/indices scheduling toward orig). Confirm: obj toward 731 test/jz kept; refute: inert ~705 or grows. */
             return 0;
     }
     // B19R4: scratch punns the dead broadcast param slot
     // (orig byte at ebp+0x6f, int at ebp+0x6c = broadcast;
     // local struct forms were -22 vs orig).
+sendList38:
+    ;
     CBit38 bs;
     /* B20R57: plain bits copy cached across the loop
        (orig mov edi,[bits] once at main-loop entry
@@ -3076,7 +3078,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        al; refute: inert 569 or fl spills). */
     register const unsigned char fl(*(volatile unsigned char *)&flag); /* R136: direct-init fl, copy-init in every prior dose (obj 569 vs orig 570 inc eax vs inc al; orig 00455a79 mov al,[flag slot] after Send call 00455a74, test/store al tail; register+const fl R93/R100, construction-form birth node never varied -- may reseed allocator priority back to len inc al/mov bl,al). Confirm obj 570 inc al, mov al/test al/store al; refute inert 569 or spill. */ /* B20R100: const fl (obj 569 vs orig 570 inc eax vs inc al; const id R99, const idx R98, register-const bsbits R97 inert, fl register plain since R93 never const; orig 0x455a79 mov al,[flag]/0x455a80 test al,al/0x455a82 mov [remote+0x8ac],al). Write-once const tail claimant may reseed allocator priority back to len inc al/mov bl,al. Confirm 570 inc al; refute 569/grows. */
     remote->m_8ac = fl;
-    if (fl == 0) /* R139: explicit-equality flag guard, switch R118 dropped (orig 0x455a79 mov al,[flag]/test al,al/store m_8ac/jz 0x455ab7 end, key-copy fallthrough, obj569 vs orig570 inc eax vs inc al 0x4559fa; equality goto never with direct-init fl R136/now137 R137 tail). Confirm obj570 inc al test/jz; refute stays569/grows. */ if (1) /* B20R118: flag guard as switch dispatch, goto extraction R105 kept inside case 0 (obj 569 vs orig 570 inc eax vs inc al 0x4559fa; orig 0x455a79 mov al,[flag]/test al,al/store m_8ac/jz 0x455ab7 end, key-copy fallthrough; no switch dose ever in this unit, len forms exhausted -- dispatch CFG may reseat tail claimant priority back to len inc al/mov bl,al). Confirm: obj 570 inc al, test/jz end kept; refute: stays 569 or grows. */ /* B20R105: flag guard inverted goto extraction (orig 0x455a79 mov al,[flag]/test al,al/store m_8ac/jz 0x455ab7 end, key-copy fallthrough; if(fl){copy} positive block in every dose, obj 569 vs orig 570 -- explicit jz-to-end mirrors orig layout, away from exhausted len forms). Confirm obj 570 jz end; refute inert/grows. */
+    if (fl == 0) /* R139: explicit-equality flag guard, switch R118 dropped (orig 0x455a79 mov al,[flag]/test al,al/store m_8ac/jz 0x455ab7 end, key-copy fallthrough, obj569 vs orig570 inc eax vs inc al 0x4559fa; equality goto never with direct-init fl R136/now137 R137 tail). Confirm obj570 inc al test/jz; refute stays569/grows. */ /* B20R118: flag guard as switch dispatch, goto extraction R105 kept inside case 0 (obj 569 vs orig 570 inc eax vs inc al 0x4559fa; orig 0x455a79 mov al,[flag]/test al,al/store m_8ac/jz 0x455ab7 end, key-copy fallthrough; no switch dose ever in this unit, len forms exhausted -- dispatch CFG may reseat tail claimant priority back to len inc al/mov bl,al). Confirm: obj 570 inc al, test/jz end kept; refute: stays 569 or grows. */ /* B20R105: flag guard inverted goto extraction (orig 0x455a79 mov al,[flag]/test al,al/store m_8ac/jz 0x455ab7 end, key-copy fallthrough; if(fl){copy} positive block in every dose, obj 569 vs orig 570 -- explicit jz-to-end mirrors orig layout, away from exhausted len forms). Confirm obj 570 jz end; refute inert/grows. */
         goto flagDone38;
     {
         /* B20R32: key copied as one struct assignment
@@ -3554,7 +3556,8 @@ v12Arm38:
         // Volatile copy traffic should break the suffix
         // identity and restore the duplicated call.
         unsigned char eq; /* B20R150: plain V12-arm eq register dropped (obj367 exact bytes differ; broadcast eq trio plain R141, V12 eq register B20R121/R126 plain never; orig call Equal/test al,al/je 0x45631a-21 no eq home). Confirm stays367 test/je sites unmerged; refute inert/merge/grows. */ /* B20R126: else-arm eq assignment-in-condition below, const dropped (orig 0x45631a call Equal/test al,je else V12; const eq init-at-decl since R121, now direct-init R125 inert, assignment tied to test node never in this unit -- may reseat eq/arm scheduling toward orig 367). Confirm obj toward 367 test al/je kept; refute inert/grows. */ /* B20R121: register+const else-arm eq (orig 0x45631a call Equal/test al,je else V12, eq arm fallthrough; R120 register+const was broadcast arm only, else eq plain const since R97 -- claimant may reseat V12 arm layout toward orig 367). Confirm toward 367 two V12 sites; refute inert/arms merge. */ /* B20R97: const eq both arms, minimal local (const bsdata/bsbits pair R96, plain pair R95, register pair dropped earlier inert; eq plain through type/load/volatile/register doses, const eq never tried). Orig head 0x45625d mov esi,ecx this/0x45625f mov eax,[esi+0xc] stored-bits load ahead of bs ctor and the broadcast/Equal branch split; eq is the write-once Equal result selecting broadcast vs V12/vtable send in each arm, and const cannot coalesce with bsdata/bsbits/now ranges, which may reseat that branch scheduling. No frame/EH/layout change. Confirm size toward orig with head esi/m_c load order intact; refute unchanged or grows. */
-        if ((eq = idRef38.Equal(&unassigned38))) { /* R140: idRef38 */ /* R135: plain truth test on assignment-in-condition, explicit !=0 dropped (explicit form since R126, (bool)eq cast R115, switch only on broadcast/eq-broadcast arms R118/R129; orig call Equal/test al,al/je else-V12 45631a-456321, obj vs orig 367); confirm obj toward 367, test al/je kept, two V12 sites, refute inert/grows. */
+        switch ((eq = idRef38.Equal(&unassigned38))) { case 0: goto v12Else38; default: break; }
+        { /* R140: idRef38 */ /* R135: plain truth test on assignment-in-condition, explicit !=0 dropped (explicit form since R126, (bool)eq cast R115, switch only on broadcast/eq-broadcast arms R118/R129; orig call Equal/test al,al/je else-V12 45631a-456321, obj vs orig 367); confirm obj toward 367, test al/je kept, two V12 sites, refute inert/grows. */
             // B20R10F: plain id in the eq V12 arm,
             // volatile copy only in the else arm
             // (symmetric volatile copies merged both
@@ -3724,7 +3727,9 @@ v12Arm38:
                ~323 or inert). */
             V12(&bs, 0, 8, 0, id, 1); /* R108: plain receiver */
             goto done;
-        } else {
+        }
+    v12Else38:
+        {
             // B20R4: volatile id copy in the else arm too,
             // symmetric with eq arm (obj -9, arm tails
             // still cross-jumped; orig duplicates the
@@ -4045,9 +4050,10 @@ void *CRak38::Method00457CA0()
        loop jbe-skip/inc/cmp/jc; refute: inert 350). */
     i = 0;
     if (0 < m_3b8.m_4) { /* B20R120: first plugin-loop entry guard 0<count operand order (obj 350 merged vs orig 362 two Head sites; orig 0x457cb4 mov eax,[esi+0x3bc]/xor edi,edi/test eax,jbe drain, i=0 separate xor never compare operand; plain truth guard in every dose, count-alone 0< only on siblings 453ac0 R110/4551a0 R114 -- guard node may reseat i/queue/list claimants and unmerge Head). Confirm: obj toward 362, two Head sites; refute: inert 350 or grows. */
-        do {
+        while (i < m_3b8.m_4) {
             ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
-        } while (++i < m_3b8.m_4); /* R134: first plugin-loop bottom test i<count, matching second loop form (orig both loops inc/cmp i,count/jc 457cd5/457df5; count>++i here since do-while R107, operand order never flipped, obj350 merged vs362 two Head sites). Confirm toward 362 two Head sites cmp/jc kept; refute inert 350. */
+            ++i;
+        } /* R134: first plugin-loop bottom test i<count, matching second loop form (orig both loops inc/cmp i,count/jc 457cd5/457df5; count>++i here since do-while R107, operand order never flipped, obj350 merged vs362 two Head sites). Confirm toward 362 two Head sites cmp/jc kept; refute inert 350. */
     }
     queue = &m_de8;
     /* B20R102: drain label between the queue and list
@@ -4675,7 +4681,8 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet) /* R141: plain para
        1024 lea-esp pad short at 4586f9). Confirm:
        obj 1024 with 7-byte pad, jnz/jz to accept;
        refute: inert 1023). */
-    if (m_d95 != 1 || m_d94 != 0) /* R122: explicit m_d94 nonzero test (orig cmp byte m_d95,1/jnz accept, mov cl,m_d94/test cl,cl/jnz accept 0x4584e6-0x4584fb, obj 1023 vs orig 1024 lea-esp pad short 0x4586f9; truthiness m_d94 in every dose). Confirm obj 1024 with pad, test/jnz kept; refute inert 1023. */
+    if (m_d95 != 1) goto accept38;
+    if (m_d94 != 0) /* R122: explicit m_d94 nonzero test (orig cmp byte m_d95,1/jnz accept, mov cl,m_d94/test cl,cl/jnz accept 0x4584e6-0x4584fb, obj 1023 vs orig 1024 lea-esp pad short 0x4586f9; truthiness m_d94 in every dose). Confirm obj 1024 with pad, test/jnz kept; refute inert 1023. */
         goto accept38;
     if (memcmp(&id, &m_d70, 4) == 0 &&
         memcmp(m_d74, &in, 32) == 0) /* R152: literal guard memcmp sizes, sizeof in every dose (obj 1023 vs orig 1024, 7B lea esp pad short 0x4586f9; literal axis done in R135/res R138/keyObj R143/r R148/memset R149/id R151, guard never). Confirm 1024 with 7B pad, lea edx id + repe cmpsd kept; refute inert 1023, literal axis exhausted. */ /* R81: orig 45850f mov ecx,8/lea edi,[eax+0xd74]/lea esi,[esp+0x1b8]/xor edx,edx/repe cmpsd -- memcmp intrinsic loads EDI=first arg, so member m_d74 is first arg and in second; source order was reversed, swapping lea EDI/ESI encodings */

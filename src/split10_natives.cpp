@@ -666,13 +666,11 @@ int Func00471C40(const SAmx00471C40 amx, /* R143: plain params, register hints d
        refute inert 129 or size moves, restore nested form. */
     n += 1;
     str = (char *)_alloca(n); /* R159: commuted alloca size, 1 + len (obj 129 vs orig 130, len coalesces dead amx home; len + 1 in every dose, register len R157 and goto layout R158 inert). Orig push ecx len slot 0x471c43, lea eax,[ebp-4] 0x471c5e, mov eax,[ebp-4] 0x471c68, lea edi,[eax+1] 0x471c72, push edi 0x471c8b, lea esp,[ebp-0x10] epilogue. Confirm size 130 with push ecx at +0x3 and ebp-4 traffic; refute inert 129. Same value, calls, order; mangling unchanged, twin untouched. */ /* B20R150: see n note above */
-    if (str == 0) /* B20R161: explicit equality null test on str (obj 129 vs orig 130, len coalesces dead amx home dropping push ecx len slot 0x471c43, lea eax,[ebp-4] 0x471c5e, lea esp,[ebp-0x10] epilogue; negated test in every dose, commuted len guard B20R160 and commuted alloca size R159 inert, register len, str, n and p set complete). Orig mov esi,esp 0x471c82, test esi,esi and jz fail 0x471c84 to 0x471c86, mov esi,0x4fc400 fail arm, push esi tail: str is an esi value tested against zero with no slot. Confirm size 130 with push ecx at plus 3 and lea and mov [ebp-4]; refute inert 129 or a compare against a materialised zero register appears. Same branch, values and order, semantics and mangling unchanged, twin untouched. */
-        goto fail00471C40;
-    Helper00403350(str, (int)params, 0, n);
-    goto done00471C40;
-fail00471C40:
-    str = g_buf00471C40;
-done00471C40:;
+    if (str != 0) /* R164: positive if/else alloca guard, goto-fail+goto-done before, len goto-fail kept into else label (obj 129 vs orig 130; orig test esi/jz fail arm 0x471c9a, Helper fallthrough, jmp over fail). Confirm 130 push ecx len slot; refute inert 129/grows. Same three paths. */ /* B20R161: explicit equality null test on str (obj 129 vs orig 130, len coalesces dead amx home dropping push ecx len slot 0x471c43, lea eax,[ebp-4] 0x471c5e, lea esp,[ebp-0x10] epilogue; negated test in every dose, commuted len guard B20R160 and commuted alloca size R159 inert, register len, str, n and p set complete). Orig mov esi,esp 0x471c82, test esi,esi and jz fail 0x471c84 to 0x471c86, mov esi,0x4fc400 fail arm, push esi tail: str is an esi value tested against zero with no slot. Confirm size 130 with push ecx at plus 3 and lea and mov [ebp-4]; refute inert 129 or a compare against a materialised zero register appears. Same branch, values and order, semantics and mangling unchanged, twin untouched. */
+        Helper00403350(str, (int)params, 0, n);
+    else
+    fail00471C40:
+        str = g_buf00471C40;
     /* B20R16: comma use of the a copy in the tail str
        argument, return ternary dropped (obj 129 vs orig
        130; SLen aggregate B20R12, decl placement B20R15

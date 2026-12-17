@@ -656,9 +656,9 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check) /* R146: 
                         *(float *)&a = p->Method00465D60(idd, iarg);
                         if (!Method00493CF0(*(float *)&a)) { /* B20R132: in-loop goto removed, Send duplicated per arm (goto kept through helper R127 + aa-const-drop R128, obj254 vs262 missing jmp+8B pad; orig xor edi,edi 0x493d74/jmp over pad/head cmp dx,0x3e8 0x493d80, distance jnz 0x493de6 to bottom, check jz 0x493dc7 to lea pids[1] arm, lea pids[0] 0x493de8/jmp common V58/V7). The goto to an in-loop label is the remaining loop-recognition/alignment blocker (R76 hypothesis, never actually removed); structured arms + suffix-merge of identical Run tails should leave orig lea arms and restore pad. Confirm obj262 jmp+pad before cmp dx,0x3e8; refute inert 254 or >262 tails unmerged. */
                             pidSlot = &pids137.lo137;
-                            Send00493D40::Run(m_40, aa, pidSlot, ii);
-                        }
-                    } else
+                        } else
+                            continue;
+                    }
                     Send00493D40::Run(m_40, aa, pidSlot, ii);
                     }
                   }
@@ -1161,9 +1161,9 @@ void CUnk00495280::Wrap(register CPacket35 *const packet) /* B20R100: register+c
             /* B20R106: register gm in current goto-cleanup+nested-if shape (obj 274=orig, lea edx buf ahead of push ebp +0x91 vs orig push ebp 0x495311 first then lea edx,[esp+0x14]; plain entry-born gm R105, direct m_0 R101/R104, register gm only in pre-goto/pre-nested shapes R72/R88/R89, all lea ahead of ebp save). Orig ebp=gm write-once, load sunk between test ecx(m_4)/jz after Method004876A0, pop ebp 0x495363: a register claimant born at player-block entry whose value is born in the second nested test may raise shrink-wrapped ebp-save scheduling priority ahead of the buf lea. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */ /* R105: gm claimant declared at player-block entry, assigned in nested condition below (direct m_0 R101/R104, gm decl/assign forms R72-R100 predate nested-if+goto-cleanup shape; orig push ebp first at +0x91 before lea edx buf, ebp=[esi] sunk between test ecx/jz). Entry-born gm whose value is born in the second nested test may shrink-wrap ebp save ahead of buf lea. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */
             /* R117: if(1) region and pl alias dropped, plain fallthrough (region shapes R94/R102/R103/R107/R110-R112 and pl alias R114 all lea edx buf ahead of push ebp +0x91, obj 274=orig; orig push ebp 0x495311 first in player block, then lea edx,[esp+0x14]). Region head may be what lets the lea hoist above the shrink-wrapped ebp save; plain block with gm comma-sequenced in the arg is untried. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */ /* B20R114: player alias claimant born at region entry (gm/region/comma axes R72-R113 all left lea edx buf ahead of push ebp +0x91, obj 274=orig; orig push ebp 0x495311 first, lea edx,[esp+0x14], push edx, mov ecx,ebx, call). Write-once alias as call this may pin shrink-wrapped ebp save ahead of buf lea. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */ player->Method004876A0(&0[buf136]); /* R122: plain buf arg, gm entry-init above */ /* R121: buf reference param, see Run */ /* R120: buf array-decay arg (member element-address &bufWrap.b[0] R118, positive-if R119, obj 274=orig lea edx buf ahead of push ebp; orig push ebp first then lea edx,[esp+0x14]). Decay AST may sink the lea behind the shrink-wrapped ebp save where address-of-element hoisted it. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */ /* R118: buf address via aggregate member, not buf reference alias (bufWrap R115, gm comma R113, plain block R117, obj 274=orig lea edx buf ahead of push ebp +0x91; orig push ebp 0x495311 first, lea edx,[esp+0x14]). Member-address lea born at call arg may sink behind shrink-wrapped ebp save. Confirm push ebp ahead of lea, size 274; refute identical first diff. */ /* R117: direct player call, see above */ /* B20R113: gm=m_0 comma-sequenced before buf arg (gm=gm comma R77 no real load, entry-init gm=m_0 R83/R88 separate statement, nested-condition assign R105, region shapes R94/R102/R103/R107/R110-R112, obj 274=orig lea edx buf ahead of push ebp +0x91; orig 0x495311 push ebp first, 0x495312 lea edx,[esp+0x14], ebp=[esi] sunk 0x495323 past Method004876A0, pop ebp 0x495363). Gm birth sequenced ahead of lea node in one expression, value live across call in ebp, may pin shrink-wrapped push ebp ahead of lea while load still sinks; m_0 read once, same test/use. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff or ebp load hoists before call. */ /* B20R112: if(1) region (switch/case R111, while(1)+break R110, do-while(0) R107-R109, for(;;) R94, obj 274=orig lea edx buf ahead of push ebp +0x91; orig 0x495311 push ebp first then lea edx,[esp+0x14], ebp=[esi] sunk past call, pop ebp 0x495363). Plain conditional region head, break dropped as fallthrough is identical; gm ebp save dominating region entry may schedule ahead of buf lea. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */ /* B20R111: switch(1)/case region (while(1)+break R110, do-while(0) R107-R109, for(;;) R94, goto guards R102/R103, obj 274=orig lea edx buf ahead of push ebp +0x91; orig 0x495311 push ebp first then lea edx,[esp+0x14], ebp=[esi] sunk past call, pop ebp 0x495363). A case-label region head is a distinct block-entry shape from loop heads; gm ebp save dominating the case entry may schedule ahead of the buf lea, existing break exits the switch unchanged. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */ /* B20R110: while(1)+break player region (do-while(0) R107-R109, for(;;) R94, goto guards R102/R103, obj 274=orig lea edx buf ahead of push ebp +0x91; orig 0x495311 push ebp first then lea edx,[esp+0x14], ebp=[esi] sunk past call, pop ebp 0x495363). Backedge region makes gm ebp save dominate region head ahead of buf lea; confirm push ebp +0x91 ahead of lea size 274; refute identical first diff) */ /* R109: element-address arg, sink lea behind push EBP */ /* R107: do-while(0) region entry = player-block entry (for-wrapper R94, goto guards R102/R103, register gm R106 all lea ahead of push ebp +0x91; orig push ebp first then lea edx buf). Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */
             if (self137->m_4) { CGameMode35 *gm = self137->m_0; /* R152: plain gm decl-init at assign point (entry-plain R140/R149, decl-init const R150, register+const R151; obj274=orig lea edx buf ahead of push ebp +0x91, orig push ebp 0x495311 first then lea edx,[esp+0x14], ebp=gm write-once mov ebp,[esi] 0x495323). Unhinted ebp claimant born at assign point may pin shrink-wrapped push ebp ahead of buf lea. Confirm push ebp ahead of lea size274; refute identical first diff/gm load hoists. */ /* B20R151: register+const gm at decl-init assign point (const-only decl-init R150, register+const entry-init R124, register entry-decl dropped R149; obj274=orig lea edx buf ahead of push ebp +0x91; orig push ebp 0x495311 first then lea edx,[esp+0x14] 0x495312, ebp=gm write-once mov ebp,[esi] 0x495323). Hinted ebp claimant born at assign point may pin shrink-wrapped push ebp ahead of buf lea. Confirm push ebp +0x91 ahead of lea, size274; refute identical first diff/gm load hoists. */ /* B20R150: see player-block head */ /* R140: assign entry-declared gm, see above */ if (gm) { /* R148: positive nested m_4/gm guards under self137 helper (early-return gm R138, positive nested pre-R55 old shape, obj274=orig lea edx buf ahead of push ebp +0x91). Orig test ecx(m_4)/mov ebp,[esi] gm/jz pop/test ebp/jz pop inside positive player block, push ebp 0x495311 first. Positive block nesting reseats shrink-wrapped ebp save scheduling ahead of buf lea. Confirm push ebp +0x91 ahead of lea, size 274; refute identical first diff. */ /* R138: gm as two early-return guards in helper (ternary decl-in-condition R132, nested-if gm pre-R55, early-return only player/state guards; orig test m_4/mov ebp,[esi]/jz pop, test ebp/jz pop, push ebp 0x495311 before lea edx,[esp+0x14], obj274 lea ahead). Return exits pin shrink-wrapped ebp save at player-block entry ahead of buf lea. Confirm push ebp +0x91 ahead of lea, size274; refute identical first diff. */ /* B20R132: const gm decl-in-condition under early-return R129 (const gm entry-init in helper R124, pre-helper R84-R88; decl-in-condition restored post-R126 direct-m_0, never const in this shape; obj274=orig lea edx buf ahead of push ebp +0x91, orig push ebp 0x495311 first, lea edx,[esp+0x14] 0x495312, ebp=[esi] sunk 0x495323 between m_4 test/jz, pop ebp 0x495363). Write-once const ebp claimant born in second nested test may pin shrink-wrapped push ebp ahead of buf lea. Confirm push ebp +0x91 ahead of lea, size 274 full match; refute identical first diff. */ /* gm decl-in-condition in early-return shape: direct m_0 dropped ebp claimant, obj271 vs274; orig mov ebp,[esi] between m_4 test/jz, push/pop ebp. Confirm 274; refute still 271 */
-                if ((!self137->m_4->Method0046BF30(packet->m_0) ||
-                     !gm->Method0046EB60(packet->m_0)) &&
-                    self137->m_8->Method00463DA0(packet->m_0)) { /* B20R162: flattened && guard, nested C-check dropped (nested in every dose; claimant axes R72-R161 lea edx buf ahead of push ebp +0x91, obj274=orig; orig jz A to C-check/jnz B exit/test C jz exit 0x495336-57, push ebp 0x495311 first then lea buf). Single guard CFG may pin shrink-wrapped push ebp ahead of buf lea. Confirm push ebp +0x91 first, size274; refute identical first diff. Semantics identical. */
+                if (self137->m_4->Method0046BF30(packet->m_0) &&
+                    gm->Method0046EB60(packet->m_0)) return;
+                if (self137->m_8->Method00463DA0(packet->m_0)) { /* B20R162: flattened && guard, nested C-check dropped (nested in every dose; claimant axes R72-R161 lea edx buf ahead of push ebp +0x91, obj274=orig; orig jz A to C-check/jnz B exit/test C jz exit 0x495336-57, push ebp 0x495311 first then lea buf). Single guard CFG may pin shrink-wrapped push ebp ahead of buf lea. Confirm push ebp +0x91 first, size274; refute identical first diff. Semantics identical. */
                     player->m_2d55 = 0;
                 } }
             } /* R117: plain player block close */
@@ -2668,9 +2668,10 @@ int CUnk0049B4C0::Wrap(register const unsigned int divisor, register unsigned in
         return 1;
     }
     if (divisor == 1) {
-        if (rem) {
-            *rem = 0;
+        if (!rem) {
+            return 0;
         }
+        *rem = 0;
         return 0;
     }
     /* B20R51: asm evidence: orig loop entry mov
@@ -3461,9 +3462,10 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, /* B20R150: register dropped str para
             // R138: explicit label+goto bottom scan, orig CFG verbatim (for-head scan R117/R126 retained through derived Run R124/scan136-at-entry R136/__assume R137, explicit goto scan only pre-derived B19R12/R77/R79, obj201 vs orig202 one pad byte short); orig lea ebx,[ebx] pad 0x49b66a, scan 0x49b670 mov ecx,[esp+eax*4+0x10]/test/jnz loop top/inc eax/cmp eax,0x64/jc scan, loop pad lea ecx,[ecx] 0x49b61d. Goto scan head under current shape may restore both full align pads. Confirm obj202 both pads jnz to loop top; refute inert 201 or entry bound test appears.
         /* R139: do-while bottom scan, goto scan R138, do-while only pre-derived R107 (orig xor eax/lea ebx,[ebx] pad/scan mov ecx,[esp+eax*4+0x10]/jnz loop top/inc/cmp 0x64/jc scan, obj201 vs202 pad short). Rotated do-while under scan136-at-entry/assume shape may restore both pads. Confirm obj202 both pads; refute inert 201. */
         do { __assume(scan136 < 100); /* R142: scan-head assume (loop-head assume R137, goto scan R138, do-while scan R139, x/xt R140/R141 inert, obj201 vs orig202 one pad byte short; orig lea ebx,[ebx] pad 0x49b66a before scan head 0x49b670). Confirm obj202 both pads; refute inert 201. */
-            if (scan136[tmpObj.m_0] != 0) {
-                goto loop49b5c0;
+            if (scan136[tmpObj.m_0] == 0) {
+                continue;
             }
+            goto loop49b5c0;
         } while (++scan136 < 100);
         }
     } /* B20R103: guard block close, see goto-exit guard above */
@@ -3738,9 +3740,10 @@ struct CStr0049B860 {
     // (R10-R11) and Assign-only/ctor-only throw()
     // pairings R6-R9 all kept +8. Dtor-off is untried.
     ~CStr0049B860() { /* B20R88: plain inline dtor, symmetric with R84/R86/R87 ctors/Tidy; orig xor ebx,ebx once spanning s init/EH state/Assign pos/return slot/inline free */
-        if (0x10 <= m_cap) { /* R155: operand flip dtor cap guard (m_cap-first every dose, obj144 vs orig140; orig cmp [esp+0x24],0x10/jc 0x49b8c3-c8, xor ebx,ebx once 0x49b879). Confirm obj140 push ebx pos single xor; refute inert144/cmp flips. Semantics identical. */
-            Helper004A1368(m_ptr);
+        if (m_cap < 0x10) {
+            return;
         }
+        Helper004A1368(m_ptr);
     }
     // R6: throw() on Assign (orig EH state stored once,
     // 0, no state change around the inline Assign or the
@@ -4618,8 +4621,8 @@ done49dbb0:; /* B20R102: shared epilogue label */
         }
     };
     register const int idx146 = m_c1; /* R146: single named outer idx load feeding guard+Run (double textual m_c1 load since R139/R144, idx claimant always born inside Run; orig mov ebx,[esi+0xc1] once cmp ebx,0x10/jge idx=ebx/this=esi, obj257 this=ebx/idx=ebp). Confirm prefix 53 56 8b f1 8b 9e c1.. obj257; refute prologue unchanged/extra copy. */
-    if (idx146 >= 0x10) return;
-    ((Body0049DBB0 *)this)->Run(idx146, name, a1, a3, a4, a5, a6, a7, a8, a9); /* R144: idx arg first, see Run head */ /* R139: idx arg, see Run head */ /* R121: derived helper call */ /* R119: name-first argument order */ /* R117: idx/self argument order */
+    if (idx146 < 0x10)
+        ((Body0049DBB0 *)this)->Run(idx146, name, a1, a3, a4, a5, a6, a7, a8, a9); /* R144: idx arg first, see Run head */ /* R139: idx arg, see Run head */ /* R121: derived helper call */ /* R119: name-first argument order */ /* R117: idx/self argument order */
 }
 #pragma optimize("", on) /* B20R132: restore default optimization after Method0049DBB0 x-scoping above. */
 

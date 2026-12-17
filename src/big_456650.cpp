@@ -1358,9 +1358,10 @@ void __stdcall ProcessNetworkPacket(
        funclets 4b0ea6/4b18db/4b1d10 untouched. */
     if ((remote =
              rakPeer->Method00453950(systemAddress, 1, 1)) != 0) {
-        if (remote->m_cb0 == 7 && length >= 8 &&
-            length % 8 == 0)
-            remote->m_10.Wrap((int)remote->m_89c);
+        if (remote->m_cb0 == 7) /* R164: nested-if Wrap guard, && chain before (orig three tests each jnz/jl/jnz Handle 0x456acb at 0x456a96/a6/ba, no shared && suffix). Confirm toward 2989; refute inert/grows. Same order/short-circuit, pure conditions. */
+            if (length >= 8)
+                if (length % 8 == 0)
+                    remote->m_10.Wrap((int)remote->m_89c);
         // B19R7: upstream RakPeer.cpp Handle form
         // mirrored: if (Handle(...) == false) { if
         // (!(cond || cond || ...)) { packet } }

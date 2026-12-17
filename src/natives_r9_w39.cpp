@@ -743,16 +743,14 @@ int Func00476F10(void *amx, int *params) /* R142: plain re-apply r141 exact-176 
                        mov ecx,[g], push edx td; refute
                        inert 177 or size moves. Same
                        checks/values/order. */
-                    if (sub) {
-                        if (p.m_8 < 256 &&
-                            sub->m_pp[p.m_8]) {
-                            sub->Method0046FD60(params[2],
-                                                *(int *)&a,
-                                                *(int *)&b,
-                                                *(int *)&c,
-                                                *(int *)&d);
-                            return 1;
-                        }
+                    if (sub && p.m_8 < 256 &&
+                        sub->m_pp[p.m_8]) {
+                        sub->Method0046FD60(params[2],
+                                            *(int *)&a,
+                                            *(int *)&b,
+                                            *(int *)&c,
+                                            *(int *)&d);
+                        return 1;
                     }
                 }
                 /* B20R75: clone/forwarder removal in the

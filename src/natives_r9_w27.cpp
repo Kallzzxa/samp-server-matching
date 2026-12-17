@@ -542,10 +542,11 @@ int Func00474B40(void *, /* B20R100: register params formal (still mismatched th
                the cmp/jae fall straight to the inc and
                the slot load materialise in edx for the
                test. Bound, slot, values identical. */
-            if ((unsigned short)i < 1000 &&
-                 ppool->m_24de4[(unsigned short)i] != 0) { /* R140: plain slot test */
-                obj->Method0049DFC0(i);
+            if ((unsigned short)i >= 1000 ||
+                 ppool->m_24de4[(unsigned short)i] == 0) { /* R140: plain slot test */
+                continue;
             }
+            obj->Method0049DFC0(i);
             } /* R109: in-place pre-increment of i, orig inc esi/cmp esi,ebx/jle 0x474c04-07 (enum assign-of-add since R97 births an add-temp claimant; still mismatched thru R108 dist fused arg). In-place node pins i as the esi claimant. Confirm 221 inc/cmp/jle, pushes amid rot stores; refute inert/size moves. */ /* B20R96 guarded do-while close */
     }
     return id;

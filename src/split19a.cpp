@@ -662,10 +662,11 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
                re-call kept; refute inert 154 push esi
                first. Mangling/semantics = orig. */
             if (Helper00468C60_19(
-                     (unsigned char)*s) == /* R147: volatile peel LHS read, mirroring volatile *sub RHS (obj 126 vs orig 152 after R144 peel cast drop; orig reloads *s mov al,[esi] 0x468cb7, helper(*s) in DL 0x468cc7, helper(*sub) re-called 0x468ccf, cmp dl,al 0x468cd7). Non-volatile LHS lets VC prove peel == scan result (helper(c)==first, *s==c) and delete the whole peel chunk; volatile LHS is the untried symmetric form (volatile only ever on RHS since B20R59). Confirm: size back toward 152, peel calls + cmp dl,al present; refute: still 126/peel deleted or size overshoots. Semantics/mangling unchanged. */
+                     (unsigned char)*s) != /* R147: volatile peel LHS read, mirroring volatile *sub RHS (obj 126 vs orig 152 after R144 peel cast drop; orig reloads *s mov al,[esi] 0x468cb7, helper(*s) in DL 0x468cc7, helper(*sub) re-called 0x468ccf, cmp dl,al 0x468cd7). Non-volatile LHS lets VC prove peel == scan result (helper(c)==first, *s==c) and delete the whole peel chunk; volatile LHS is the untried symmetric form (volatile only ever on RHS since B20R59). Confirm: size back toward 152, peel calls + cmp dl,al present; refute: still 126/peel deleted or size overshoots. Semantics/mangling unchanged. */
                 Helper00468C60_19(
                     (unsigned char)*
-                        (volatile const char *)sub)) {
+                        (volatile const char *)sub)) /* R164: peel nested-if to guard continue (obj 141 vs orig 152; orig cmp dl,al/jnz outer advance 0x468d02, equal fallthrough inner). Confirm size toward 152 jnz to advance; refute inert 141. Same advance/test. */
+                continue;
                 /* B20R87: named diff = s - sub inside the
                    peel block (orig mov edi,esi/sub edi,ebp
                    at 468cdb only after the peel cmp passes,
@@ -721,7 +722,6 @@ __declspec(noinline) char *Func00468C80(/* B20R110: noinline on the function def
                         continue;
                     break;
                 }
-            }
         }
     } while ((c = *++s) != 0); /* B20R112: explicit nonzero outer advance (obj 154 vs orig 152, push esi first vs orig push ebx=ca; explicit ==0 dosed entry R108 and inner cb R111, outer advance implicit in every dose, scan advance untouched). Orig 0x468d02 mov cl,[esi+1]/inc esi/test cl,cl/jnz 0x468c92 is a raw byte zero test, no bool node beside ca/c claimants. Confirm: 152, first push ebx, advance test cl/jnz kept. Refute: inert 154 push esi first, or c homed/reloaded growing size. Semantics identical. */
 ret0:

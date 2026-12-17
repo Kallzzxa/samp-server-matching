@@ -1803,9 +1803,11 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             /* B20R53: hoisted volatile home-slot read of data (obj 5188 vs orig 5176 after R52 MOVS cascade; MOVS reverted above back to 5172 baseline, need +4). Orig PUSH_R loads data from its home slot once before the loop, 0x4022bc mov edx,[esp+0x30], stores pri via [eax+edx] in the loop and reloads esi from the slot after (0x4022d5); source mentions plain data inside the loop so obj feeds the store from the data register with no home-slot load -- one 4-byte mov short. A single hoisted volatile re-read into a block-local mirrors orig's one-load-before-loop shape at a single-mention site, unlike MOVS's double mention which cascaded +16. Semantics identical: data unwritten. Risk: block-local claims a slot/callee-saved reg (cascade) or obj already loads the home slot here post-R51 (inert, 5172). */
             cell cnt = *cip++; /* B20R127: OP_PUSH_R cnt split, count load before data home-slot load (obj 5192 vs orig 5176, amx/data seat swap persists; claimant-removal R104-R126 inert incl RET/RETN ebp-direct R125/R126, PUSH_R count still homed in register-hinted operand). Orig 0x4022ae count born in ecx mov ecx,[ebp]/add ebp,4/test ecx,jz, dec ecx loop 0x4022c7, data home-slot load 0x4022bc after count test; source loaded data volatile before count and homed count in operand -- reversed. Block-local cnt mirrors ecx transient, operand claimant dropped at this loop-count site. Confirm entry push edi amx=EDI data=ESI size toward 5176; refute inert 5192 or cnt frame slot cascade, revert. Semantics identical. */
             unsigned char *d = *(unsigned char *volatile *)&data;
-            while (cnt-- != 0) {
-                stk -= sizeof(cell);
-                *(cell *)(d + stk) = pri;
+            if (cnt != 0) { /* R164: explicit guard + do-while PUSH_R loop, while(cnt--) before (exact 5176, amx/data seat swap; orig test ecx/jz dispatch 0x4022b4, dec ecx/jnz 0x4022c7-cf). Confirm 5176 amx=EDI/data=ESI; refute inert swap/size moves. Same iterations incl. negative cnt, cnt dead after. */
+                do {
+                    stk -= sizeof(cell);
+                    *(cell *)(d + stk) = pri;
+                } while (--cnt != 0);
             }
             /* B20R56: reload data from its home slot after PUSH_R loop
                (obj 5156 vs orig 5176; R55 revert above restores 5172,

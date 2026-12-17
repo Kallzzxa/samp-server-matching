@@ -1842,7 +1842,7 @@ __declspec(noinline) static void Func0048C6A0(register unsigned int index, /* R1
            Same loads/stores/order. */
         opt = /* R117: loop-head reassign of entry opt */ /* B20R92: register+const cur (orig lea/shl/lea edi,cur base in edi immutable across the if, test and loads via edi after next-element stores, nop align loop head, add eax,ecx entry base; obj 206 vs orig 209 missing add+nop through const cur R91/const e R90/register next R89/m4off R88, register cur alone only B20R44 pre-tail-direct, const cur alone R91, combo never tried). Immutable register edi-base claimant, mirroring register+const e, may force base materialisation/alignment +3 to 209. Confirm 209 add eax,ecx+nop enc ecx unsaved; refute 206 folded or spill growth. Same loads/order, mangling unchanged. */ /* B20R91: const cur pointer (orig lea eax,[esi+esi*2]/shl eax,4/lea edi,[eax+ecx] cur base in edi immutable across the if, test [edi+0x53c], loads [edi+0x544]/[edi+0x548] after next-element stores, nop align loop head; obj 206 vs orig 209 missing add eax,ecx+nop through const e R90/register next R89/m4off R88, const applied to e/opt but never cur, plain cur since R54). Immutable edi-base claimant may force base materialisation/alignment +3 to 209. Confirm 209 add eax,ecx+nop enc ecx unsaved; refute 206 folded or spill growth. Same loads/order, mangling unchanged. */ /* B20R54: plain cur, register hint dropped (orig push ebx,ebp,esi first, mov esi,eax, edx=next/ebp=nextBack, edi=cur base lea edi,[eax+ecx] at loop head, eax transient bases, nop align; obj 210 vs orig 209 opening lea at +0x0 vs orig push ebx, plain nxt B20R53/plain tail B20R52/plain opt B20R51 inert). Cur is the last register pointer claimant (since B20R44) materialising its base before the pushes; plain cur mirrors orig edi home taken at loop head only, expected push-first prologue and -1 to 209. Same loads/order/values. */
             (COpt6A0 *)EP(e, (3 * index) << 4); /* B20R160: constant-left loop-head opt base, mirroring R159 entry base (orig nop align 0x48c6bf, lea eax,[esi+esi*2]/shl eax,4/lea edi,[eax+ecx] loop head 0x48c6c0, entry add eax,ecx dead base 0x48c6b9; obj 206 vs orig 209 missing add+nop; constant-left only at entry R159, loop-head base index*3 in every prior dose). Distinct loop-head base node may keep the entry base live into the loop and materialise add eax,ecx + align nop, +3 to 209. Confirm 209 add+nop enc ecx unsaved; refute 206 inert/spill. Same address/loads/order, mangling unchanged. */ /* B20R106: cur base lea/shl form loop head (orig nop align lea eax,[esi+esi*2] shl eax,4 lea edi,[eax+ecx] 0x48c6c0; obj 206 vs orig 209 missing add+nop; (x*3)<<4 applied tail R99/m4off never loop-head cur). Confirm 207+ nop ideally 209 add eax,ecx; refute 206 folded spill. Same address/order. */
-        if (opt->m_53c != 0) {
+        if (opt->m_53c == 0) goto c6a0_tail; /* R164: guard-clause inversion to tail label, nested-if wrap dropped (orig test/jz 0x48c727 straight to tail block, same target as inner m4 jz; do-while inert B20R41). Confirm 209 align nop; refute inert 206. */ {
             /* B20R48: next-element struct view local
                (orig lea eax,[edx+edx*2]/shl eax,4/add
                eax,ecx next base held in eax for stores
@@ -1899,6 +1899,7 @@ __declspec(noinline) static void Func0048C6A0(register unsigned int index, /* R1
                 nxt->m_520 = opt->m_548;
             }
         }
+    c6a0_tail: ;
         {
             /* B20R50: tail element struct view (orig lea eax,[edx+edx*2]/shl eax,4 tail base in eax held across mov edx,[eax+ecx+0x54c] nn/mov ebx,ebp/mov ebp,[eax+ecx+0x550] nnBack/mov [eax+ecx+0x54c],esi/mov [eax+ecx+0x550],ebx, mov esi,edi last, jnz nop-aligned head; obj 208 vs orig 209 missing align nop, noinline B20R49 inert). Struct views were applied to opt (B20R40), cur (B20R47) and nxt (B20R48) but the tail stayed four EU indexed accesses, letting VC7.1 fold/recompute the eax base; a struct-element pointer with m_54c/m_550 at exact orig displacements forces the held tail base as orig, expected +1 align nop to 209. Same loads/stores/order/values. */
             struct COptTail34 {
@@ -3484,7 +3485,7 @@ void CUnk0048F600::Method()
             // ebx,ebx / jl exit with i=0 known, body
             // head cmp si,1000; if (i <= count) guard
             // B18R6 was 271 vs orig 268).
-            if (count >= 0) do {
+            if (count < 0) goto zero34; /* R164: inverted early goto, nested if(count>=0) around do-while dropped (orig test ebx,jl 0x48f6cd straight to zeroing, loop fallthrough; bs scope unchanged). Confirm jl to zeroing; refute inert. */ do {
                 // B19R2: idx computed before the guard,
                 // guard on idx (orig cmp si,1000 /
                 // movzx eax,si once for both player
@@ -3761,6 +3762,7 @@ void CUnk0048F600::Method()
            / xor eax / mov ecx,23 / lea edi,[ebp+22] /
            rep stosd / stosw). Separate byte store +
            memset at 0x22 may restore the +1 byte. */
+        zero34:
         m_21 = 0; /* R80 member zeroing */
         memset(m_22, 0, sizeof(m_22));
     }

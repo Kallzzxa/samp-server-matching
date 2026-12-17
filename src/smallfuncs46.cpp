@@ -3428,7 +3428,9 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                            memcpy (cleanup only zeroes globals), so
                            the +2 belongs in the memcpy source
                            expression, not in the ebx home. */
-                        if (lenCopy >= passEnd + 2 + cmdLen) {
+                        if (lenCopy < passEnd + 2 + cmdLen)
+                            goto freePass46;
+                        {
                             /* B20R82: cmd aliases the dead len
                                parameter slot: orig stores the
                                malloc result to [esp+0x44]
@@ -3469,6 +3471,7 @@ cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
                 // no pass = 0 stores -- the else-arm
                 // free+null and the if (pass) guard are
                 // bytes orig does not have).
+            freePass46:
                 Helper0049F666_46(pass);
             }
         }

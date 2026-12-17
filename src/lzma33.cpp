@@ -837,7 +837,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // main block, not an else. Goto form makes that the source block
             // order, reseating crc/mask/pos edi, hash ecx, hashValue edx and
             // dropping the copy. Confirm 163 no copy; refute 165.
-            goto tail0048B7A0;
+            continue; /* R164: loop-continue edge, goto-to-tail-label dropped (orig B160 block jmp 0x48b834 straight to dec-count latch; obj 165 vs orig 163). Confirm 163 copy gone; refute inert 165. */
         }
         {
             // B19R6: register oldPos/pos declared before
@@ -1101,7 +1101,6 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                 }
             }
         }
-        tail0048B7A0: ;
     } while (--count != 0);
 }
 
@@ -1248,12 +1247,9 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
         // jmp tail; switch case/default block order reseats the hash trio
         // claimants so hash2 copy edi keeps the long and edi,0x3ff. Confirm
         // 213 long and; refute 212 short and.
-        switch ((unsigned int)(availSlot = (int)p->m_10) < 4) {
-        case 1: { /* R104: assignment-in-condition, orig cmp eax,4 before slot store */
+        if ((unsigned int)(availSlot = (int)p->m_10) < 4) { /* R164: switch -> if/else on avail guard (orig plain if/else cmp 4/jnc main, B160 block, jmp tail; switch scaffolding B20R117 inert 212 vs orig 213). Confirm 213 long and; refute 212. */ /* R104: assignment-in-condition, orig cmp eax,4 before slot store */
             Func0048B160((CUnk0048B160 *)p);
-            break;
-        }
-        default: {
+        } else {
             { /* B20R88: inner block scope hash calc+helper, tail sibling block (obj 212 vs orig 213 -1 short and-form; const hash R87/volatile m_0 R86/loop p R85 inert, scope never varied, B7A0 twin inner block). Hash claimants dying at block exit reshuffles priority vs tail so copies do not coalesce eax short and +1. */
             // B18R2: hash2/hash3 as unmasked copies,
             // masked at the stores (orig and edx,0xffff
@@ -1656,8 +1652,6 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }
-        }
-        break;
         }
         if (--count == 0) /* R140: loop-rotation tail, see head */
             break;
@@ -2215,9 +2209,8 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                 // the mov eax,edx copy = -2 bytes). /* R159 limit159 REVERTED record: obj 178->180 vs orig 171 */
                 ++p->m_14; /* B20R162: pre-inc discarded tail pair, post-inc since B18R4/B19R1, pre/post never dosed here (obj 165 vs orig 171 copies coalesced). Orig inc ebx/inc edi/inc edx 0x48b9b4, mov edi,eax/mov edx,eax copies long ands. Confirm toward 171 both copies; refute 165 inert. Same values/order/stores. */
                 ++p->m_0;
-                if (++p->m_4 == p->m_8) {
-                    Func0048AD70((CUnk0048AD70 *)p);
-                }
+                if (++p->m_4 != p->m_8) goto tail0048B930; /* R164: guard-clause inversion, if(==){call} dropped (orig cmp/jnz 0x48b9cc straight to dec-count tail, AD70 call fallthrough). Confirm toward 171; refute inert 165. */
+                Func0048AD70((CUnk0048AD70 *)p);
             }
         }
         tail0048B930: ;

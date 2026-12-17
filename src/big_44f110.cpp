@@ -467,6 +467,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
             s->bitsPerSecondOverLastSecond * 0.001,
             bytesSentPerSecond * 0.001,
             bytesReceivedPerSecond * 0.001);
+        return; /* R164: explicit early return ending medium branch, pure else-if chain before (size 2341; orig medium own epilogue+RET 0x44f372-78 before cmp eax,2 dispatch 0x44f379, null/high likewise). Confirm 2341 cluster +0x380 flips; refute identical diff/size moves. Same semantics, no dtors in scope. */
     } else if (verbosityLevel == 2) { /* R148: see dispatch note */
         // High. Elapsed time is float arithmetic in the original
         // (unsigned diff, * 0.001f); the KBits/sec values are

@@ -319,8 +319,11 @@ int Func0048AAD0(CUnk0048AAD0 *const p, register const unsigned int dictSize, /*
                 total = (ETotal0048AAD0)(cyclic + (unsigned int)hashSizeSum); /* B20R105 unsigned addend */ /* B20R103 enum assign */ /* B20R89: see above */
             }
         }
-        if (EU424(p, 0x24) != 0 && prevTotal == total) /* R140: prevTotal, see above */ /* B20R107: guard inverted, goto shared success (orig test m_24/jz alloc 0x48abf1-f3, cmp m_460,edi/jz 0x48ac27 success, alloc falls through to same epilogue; ||-block form jumps over alloc block. Confirm jz-to-success layout, size toward orig 374 push edi first; refute inert 376/push ebp) */
+        if (EU424(p, 0x24) == 0) /* R164: combined && done-guard split into two literal gotos (orig test m_24/jz alloc, cmp/jz done, alloc fallthrough) */
+            goto alloc0048aad0;
+        if (prevTotal == total) /* R140: prevTotal, see above */ /* B20R107: guard inverted, goto shared success (orig test m_24/jz alloc 0x48abf1-f3, cmp m_460,edi/jz 0x48ac27 success, alloc falls through to same epilogue; ||-block form jumps over alloc block. Confirm jz-to-success layout, size toward orig 374 push edi first; refute inert 376/push ebp) */
             goto done;
+alloc0048aad0:;
         {
             /* B20R74: buf assigned/tested through the
                field, no buf local (obj 376 vs orig 374,
@@ -1742,10 +1745,11 @@ unsigned int Func0048B210(register CMf424 *p, unsigned int *distances) /* R146: 
             if (pp != end) {
                 do {
                     if (pp[negDelta] != *pp)
-                        break;
+                        goto len0048b210; /* R164: loop mismatch exit as goto, distinct from end exit (orig jnz reload vs end fallthrough) */
                     pp++;
                 } while (pp != end);
             }
+len0048b210:;
             len = (ELen0048B210)(pp - cur); /* B20R108 enum assign */
         }
         // Batch 18 R5: literal dist[0]/dist[1] stores,
@@ -2254,12 +2258,9 @@ unsigned int Func0048B3A0(register CMf424 *p, unsigned int *distances) /* B20R96
                in this unit. Confirm entry-guard jz +
                head without end cmp, size toward 446;
                refute inert) */
-            if (pp != end) {
-                do {
-                    if (pp[negDelta] != *pp)
-                        break;
-                    pp++;
-                } while (pp != end);
+            for (; pp != end; pp++) { /* R164: guarded do-while pp loop to for-form (orig entry jz guard + tail inc/cmp/jnz) */
+                if (pp[negDelta] != *pp)
+                    break;
             }
         }
         /* R83: volatile cur read at len calc (orig mov ebx,[esp+0x24] cur slot reload at 0x48b4c0 before sub eax,ebx; plain cur can stay register-resident through pp loop and miss reload; cur volatile axis untried, only plain/alias forms). */
@@ -2591,7 +2592,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
         len = (ELen0048B560)(pp -
             *(unsigned char *volatile *)&cur); /* B20R110 enum assign */ /* B20R94: volatile cur read at len calc, twin 0x48b3a0 R83 form (orig mov ebx,[esp+0x24] cur slot reload at 0x48b680 on pp-loop exit, then sub eax,ebx at 0x48b684; plain cur here can stay register-resident through the pp loop and miss the slot reload, while the R88/R93 volatile cur read covers only the delta3 compare at 0x48b63b. Confirm: cur slot reload before the pp sub, size toward orig 425, frame 0x10; refute: inert (reload already emitted under negDelta clobber pressure) or reload hoisted onto the pp==end guard path that orig skips via jz 0x48b684, overshooting. Same values/order, mangling unchanged) */
         dist[count - 2] = len;
-        if (len == lenLimitReg) { /* B20R59: cmp eax,edx */
+        if (len != lenLimitReg) goto clamp0048B560; { /* R164: len==lenLimitReg guard inverted to goto-clamp (orig cmp/jnz straight to clamp) */ /* B20R59: cmp eax,edx */
             /* R84: son store via field copies in orig load order (asm mov edx,[esi+0x14] / mov eax,[esi+0x28] / mov ecx,[esp+0x18] matchPos / mov [eax+edx*4],ecx at 0x48b68e-0x48b698; direct p->m_28[p->m_14] form can fold to a single indexed store with different reg seats -- field-copy form proven at both calls, untried at this store). */
             p->m_28[p->m_14] = matchPos; /* B20R129 upstream direct son[cyclic]=matchPos 426 vs 425. Confirm 425; refute inert. */
             goto advance;
@@ -2600,6 +2601,7 @@ unsigned int Func0048B560(register CMf424 *p, unsigned int *distances) /* B20R90
         /* R77W11: lenLimit slot reload on the count==0 path (orig mov edx,[esp+0x14] at 0x48b69d, twin reload inside count!=0 at 0x48b660, edx pushed last at adc0 call; single pre-test lenLimitReg birth can hoist/keep edx across the test and miss the second reload site. The else reload also makes the pre-test value dead on this path, letting it sink into the count block as orig). */
         lenLimitReg = *(volatile unsigned int *)&lenLimit;
     }
+clamp0048B560:
     if (!((unsigned int)len >= 3)) /* R163: unsigned clamp cmp (orig cmp eax,3/jnc 0x48b6a1-a4); B20R113: negated-unsigned clamp test (orig cmp eax,3 0x48b6a1, jnc 0x48b6ab over mov eax,3 0x48b6a6; enum len R110 kept, clamp test form never varied vs len<3 inverted layout. Confirm cmp eax,3+jnc fall-through clamp, size toward orig 425 frame 0x10; refute inert canonicalised) */
         len = (ELen0048B560)3; /* B20R110 enum clamp */
     /* R33: result-block form mirroring twin 0x48b3a0
