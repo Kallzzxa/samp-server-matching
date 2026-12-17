@@ -1068,7 +1068,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *const s, /* R81: top
            sentBits' implicit conversion. Value, fild
            sequence and multiset unchanged, size should
            stay 2341. Risk: conversion canonicalizes. */
-        const double receivedBits =
+        register const double receivedBits = /* B20R160: register re-added to grouped receivedBits/sentBits conversion declaration, last FP locals without it in current forest (exact 2341, sole cluster +0x380 orig mov edi,[esi+0x108] queue load 0x44f490 before mov [esp+0x78],ecx spill 0x44f496/fmul 0.001 0x44f49a, obj spill first; register dropped cumulatively R149, single re-adds instKbits R154/elapsedSeconds R155/inverseElapsedTime R156/elapsedTime R157/kbitsPerSecondReceived R158/kbitsPerSecondSent R159 inert, conversion pair never re-added in this forest, B20R44/B20R45 register was old forest). Storage class on the grouped declaration covers both declarators; received tree fmul ST1 0x44f488 and sent fild/fmul 0x44f4aa-0x44f4ca bracket the swap, so the flag is a fresh scheduler tie-break input there. Confirm cluster flips or first diff past +0x380 at 2341; refute identical diff or size change. Hint only, semantics identical. */
                 s->actualBitsReceived,
             /* B20R54: implicit u64->double conversion for
                sentBits (drop explicit cast; receivedBits

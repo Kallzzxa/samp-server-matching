@@ -1538,8 +1538,8 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         case OP_ADDR_ALT: /* R157: operand-first commute, ALT twin of R156 OP_ADDR_PRI, never-dosed handler (exact 5176 byte mismatch; _S operand-first series R137-R154 inert, OP_ZERO block-local refuted r155, ADDR_PRI commute R156, ADDR_ALT still frm + *cip++ frm-claimant-first). Orig 0x401f91 mov eax,[ebp] operand first / 0x401f94 mov ecx,[esp+0x24] frm / add ebp,4 / 0x401f9b add eax,ecx / mov [esp+0x14],eax alt store: operand born first in EAX, frm loaded second as ECX transient. Commute mirrors orig claimant order with no new local/frame slot. Confirm exact 5176 kept, operand load before frm, fewer diff bytes; refute inert canonicalised or size change, revert. Semantics identical (frm and *cip independent). */
             alt = *cip++ + frm;
             break;
-        case OP_STOR_PRI:
-            *(cell *)(data + *cip++) = pri;
+        case OP_STOR_PRI: /* B20R160: operand-first commute, never-dosed handler (exact 5176 byte mismatch; ADDR_PRI/ADDR_ALT commutes R156/R157 and LOAD_PRI/LOAD_ALT commutes R158/R159 inert, _S operand-first series R137-R154 inert, STOR_PRI still data + *cip++ data-claimant-first). Orig 0x401fa6 mov eax,[ebp] operand first / add ebp,4 / 0x401fac mov [eax+esi],ebx with data=ESI as index base, pri=EBX stored direct: operand born first in EAX, data second. Commute mirrors orig claimant order with no new local or frame slot. Confirm exact 5176 kept, operand load before data use, fewer diff bytes; refute inert canonicalised or size change, revert. Semantics identical (integer plus pointer, same address). */
+            *(cell *)(*cip++ + data) = pri;
             break;
         case OP_STOR_ALT:
             *(cell *)(data + *cip++) = alt;

@@ -956,8 +956,8 @@ bool CRakPeer::RunUpdateCycle()
        esi/CSE, targeting the missing +37 without
        moving any declaration seat or EH scope.
        Semantics identical; address never taken. */
-    int bits;  // B20R79: plain, orig esi-resident with [esp+0x4c] spill only
-    int bytes;
+    int bits, bytes;  // B20R79: plain, orig esi-resident with [esp+0x4c] spill only
+    /* B20R160: grouped bits+bytes declarators (obj 4777 vs orig 4780, funclet 0x4b0ff7 uncredited; separate decls in every dose, grouping only tried condition1+condition2 R156 inert, register rel R159 different seat). Orig bits esi-resident with [esp+0x4c] spill, bytes a distinct slot claimant in the packet loop; born as one declaration node they reseat top-block slot-claim order toward the missing +3 and funclet displacement. No EH scope/try-catch/object lifetime change, semantics identical. Confirm size toward 4780 and/or 0x4b0ff7 credits, bs funclets kept; refute inert 4777 or overshoot/bs loss, revert. */
     char *data;
     int error;
     int result;

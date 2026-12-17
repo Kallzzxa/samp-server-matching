@@ -886,9 +886,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, register const int mtuSize, /
     // provenance still forces i to materialize,
     // at roughly half the R4 cascade.
 
-    maxBits = mtuSize - 0x1c;
-    if (m_484.Get())
-        maxBits = maxBits - 8; /* B20R110: explicit load-sub-store at maxBits site (orig lea edi,[ebx-0x1c] 0x45e62d, test al,jz, sub edi,0x8 0x45e639, shl edi,3, slot store [esp+0x24] 0x45e64f, size 1595; obj ~1593; explicit form dosed at adds/increments R84-R109, never this entry subtraction). Naming maxBits as value operand may seat the edi node across Get() call vs fused -= folding into slot. Confirm sub edi,8 + shl edi,3, size 1595; refute inert 1593. Same value/order. */
+    maxBits = mtuSize - (m_484.Get() ? 0x24 : 0x1c); /* B20R160: ternary guard folding Get adjustment into maxBits birth (obj 1584 vs orig 1595; two-statement form in every dose, explicit load-sub-store R110, register maxBits R157/ackBits R159 inert). Orig lea edi,[ebx-0x1c] 0x45e62d, Get test, sub edi,8, shl edi,3, slot store [esp+0x24] 0x45e64f -- maxBits born in edi across the Get call. Single-expression birth with the conditional constant may seat that edi claimant at declaration and materialise slot-fill bytes toward 1595. Confirm edi birth plus shl/slot store, size toward 1595; refute inert 1584 or lea -0x24 branch form shrinking further, then restore two statements. Get called once, same values/order, mangling unchanged. */ /* B20R110: explicit load-sub-store at maxBits site (orig lea edi,[ebx-0x1c] 0x45e62d, test al,jz, sub edi,0x8 0x45e639, shl edi,3, slot store [esp+0x24] 0x45e64f, size 1595; obj ~1593; explicit form dosed at adds/increments R84-R109, never this entry subtraction). Naming maxBits as value operand may seat the edi node across Get() call vs fused -= folding into slot. Confirm sub edi,8 + shl edi,3, size 1595; refute inert 1593. Same value/order. */
     /* B20R56: *isBuffered = 0 BEFORE maxBits <<= 3
        (obj 1593 vs orig 1595; R55 literal i = 0 before
        Serialize inert, and every prior axis was i/j

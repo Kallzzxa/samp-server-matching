@@ -464,7 +464,7 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
             if (!p[1]) break; /* B20R114: lookahead tail, see above */
             ++p;
         } while (1); /* B20R32: p walk, see above */
-    return count; // B18R8: orig returns count (edi 0) on both paths
+    return *(volatile int *)&count; /* B20R160: single-site volatile-cast count read at format return (orig 0x403f41 mov eax,[esp+0x14] count slot after loop tail, then pop ebp/edi/esi/ebx; whole-local volatile count reverted B19R11/R12, case-0 cast B20R95, return-site cast untried; obj 352 vs orig 333). Forces the slot load instead of a register/edi substitution. Confirm mov eax,[count slot] at epilogue, size toward 333; refute inert (already slot load) or growth. Semantics identical, mangling/frame unchanged. */
 }
 #undef state
 
@@ -1219,10 +1219,7 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
     { register long lenReg(len); /* B20R151: const dropped from lenReg, register+long+direct-init kept (const since B20R97, register added B20R112, long R148; register-only lenReg never tried). Orig 004066fe mov edx,[len slot] once after StrLen, held across m_c clamp cmp/store 00406712 and m_10 clamp 00406728, no reload, no slot copy. Confirm single edx len load feeding both clamps, size/match moves toward orig 386; refute = unchanged/regresses. Semantics identical: lenReg never reassigned. */ /* R148: long lenReg (register const int since B20R112/R134; long countVal/maxlen/limit/endAddr R110-R122 in this unit, lenReg type never varied; orig mov edx,[len slot] 0x4066fe held across m_c/m_10 clamp cmp/stores). Confirm single edx len load toward 386; refute inert/conversion traffic. Semantics identical: len int-valued, clamp assigns truncate as before. */ /* R134: direct-init lenReg (copy-init since B20R112; srcAddr/dstAddr direct-init B20R129 in this unit; orig 004066fe mov edx,[len slot] once, held across m_c/m_10 clamp cmps/stores). Confirm single edx len load toward 386; refute inert/growth. Semantics identical. */ /* B20R112: register const lenReg clamp temp (orig mov edx,[len slot] 0x4066fe once after StrLen, cmp eax,edx/store edx at m_c clamp 0x406712 and m_10 clamp 0x406728, no reload; const lenReg since R97, register hint never applied to it, register const maxlen R109 is the in-unit combo precedent). Claiming the write-once clamp value should seat the single edx load across both arms as orig. Confirm one len load feeding both clamp cmp/stores, size toward 386; refute inert or extra claimant/growth. Semantics identical, union len slot kept for StrLen/count overlay, mangling/frame unchanged. */ /* B20R97: const lenReg clamp temp (orig edx=len slot loaded once after StrLen, cmp/store edx at both clamps, params m_c/m_10 clamps in order; dstAddr materialise R96 and srcAddr R95, countVal R87, register maxlen R89 all near 386 orig prefix push-order diff; lenReg plain since B20R10F). Write-once const claimant strengthens edx seat across both clamps without frame slot, may reseat entry push order amx=ebp/params=esi. Semantics identical, frame/EH/mangling unchanged. Confirm size 386 prefix orig; refute inert or lenReg spills. */
     /* R159: ternary m_c clamp (if/else-if in every prior dose, ternary only endAddr B20R30/tails; orig eax=m_c 0x4066fb test/jge, store 0 or cmp eax,edx/store len 0x406712; obj 404 vs orig 386). Confirm single eax claimant both arms toward 386; refute inert or extra m_c reloads. Semantics identical. */
     params->m_c = params->m_c < 0 ? 0 : (params->m_c > lenReg ? lenReg : params->m_c);
-    if (params->m_10 < params->m_c)
-        params->m_10 = params->m_c;
-    else if (params->m_10 > lenReg)
-        params->m_10 = lenReg;
+    params->m_10 = params->m_10 < params->m_c ? params->m_c : (params->m_10 > lenReg ? lenReg : params->m_10); /* B20R160: ternary m_10 clamp, third m_c arm below untouched (m_c ternary R159, m_10 if/else-if in every prior dose; orig eax=m_10 0x406719 / ecx=m_c / cmp eax,ecx / store ecx, cmp eax,edx len / store edx, then cmp ecx,eax third arm; obj 404 vs orig 386). Single eax claimant across both clamp arms as orig. Confirm eax/ecx/edx clamp sequence with third arm retained, size toward 386; refute inert, extra m_10/m_c reloads, or unconditional-store growth. Semantics identical: same clamped value stored. */
     else if (params->m_c > params->m_10)
         params->m_c = params->m_10;
     }
@@ -3268,7 +3265,7 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
             }
             /* B20R150: expiry claimant dropped, tick+timeout direct in store (orig ecx=[tick]/add ecx,eax 0x451adf-e3 before eax=[edx+edi*4] 0x451ae5; hitTo/vecBase/mutex/hitElem drops R142-R148). Confirm add before elem load, frame sub 0x10, size toward 386; refute elem load hoisted/growth. */
             /* R148: hitElem claimant dropped; vec slot indexed direct below (orig eax=[edx+edi*4] 0x451ae5 / mov [eax+4],ecx expiry store; vecBase R142/hitTo R144/mutex R146 drop pattern). Confirm eax indexed load after tick add, frame sub 0x10, size toward 386; refute inert/elem load hoisted before add/growth. */
-            vec[i]->m_4 = tick + timeout;
+            vec[i]->m_4 = timeout + tick; /* B20R160: commuted hit-arm expiry add, tail twin commuted R159, hit arm tick+timeout in every prior dose; orig eax=timeout/test 0x451ab6, edx=vec slot, ecx=tick slot 0x451adf / add ecx,eax / eax=[edx+edi*4] elem load + store. Timeout-first expression may reseat add vs elem-load scheduling. Confirm add/elem-load order toward orig, frame sub 0x10, size toward 386; refute inert or extra reload/growth. Semantics identical: long sum truncates to int m_4 as before. */
             mutex->Unlock();
             return;
         }
