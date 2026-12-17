@@ -66,7 +66,7 @@ def coff_symbols(path):
     _, nsec, _, symoff, nsym, _, _ = struct.unpack_from("<HHIIIHH", d, 0)
     strtab_off = symoff + nsym * 18
     def name(raw):
-        if raw[4:8] == b"\0\0\0\0":
+        if raw[:4] == b"\0\0\0\0":
             off = struct.unpack_from("<I", raw, 4)[0]
             end = d.find(b"\0", strtab_off + off)
             return d[strtab_off + off:end].decode("latin1")
@@ -195,7 +195,7 @@ print("data definitions:", dict(data_kind), "canonical blobs", len(data_defs))
 remaining = [s for s in undefined if s not in aliases and s not in data_defs]
 print("remaining undefined after aliases+data:", len(remaining))
 for s in remaining[:40]:
-    print("  REMAIN", s)
+    print("  REMAIN", s.encode("ascii", "backslashreplace").decode())
 
 # ---- weak-alias + data + stub COFF object -------------------------------
 def build_obj(path, alias_map, data_map, stub_names):
