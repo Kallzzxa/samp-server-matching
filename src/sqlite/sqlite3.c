@@ -65692,7 +65692,7 @@ static void resolveAlias(
 ** If the name cannot be resolved unambiguously, leave an error message
 ** in pParse and return WRC_Abort.  Return WRC_Prune on success.
 */
-int lookupName(
+static int lookupName(
   Parse *pParse,       /* The parsing context */
   const char *zDb,     /* Name of the database containing table, or NULL */
   const char *zTab,    /* Name of table containing column, or NULL */
@@ -65991,7 +65991,7 @@ SQLITE_PRIVATE Expr *sqlite3CreateColumnExpr(sqlite3 *db, SrcList *pSrc, int iSr
   }
   return p;
 }
-
+int lookupNameExport(Parse*p,const char*a,const char*b,const char*c,NameContext*n,Expr*e){return lookupName(p,a,b,c,n,e);}
 /*
 ** This routine is callback for sqlite3WalkExpr().
 **

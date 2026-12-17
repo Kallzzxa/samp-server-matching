@@ -493,7 +493,7 @@ void sqlite3ExprCodeIN(void *parse, void *expr, int destIfFalse, int destIfNull)
 void *sqlite3FindFunction(void *db, const char *z, int nId, int nArg,
                           int enc, int a);
 int sqlite3Strlen30(const char *z);
-int lookupName(void *parse, const char *zDb, const char *zTab,
+int lookupNameExport(void *parse, const char *zDb, const char *zTab,
                const char *zCol, void *nc, void *expr);
 }
 void MemSetDefault37D() { sqlite3MemSetDefault(); }
@@ -526,5 +526,5 @@ int __fastcall Strlen3037D(const char *z) { return sqlite3Strlen30(z); }
 int LookupName37D(CParse37D *parse, const char *zDb, const char *zTable,
                   const char *zColumn, CNameCtx37D *nc, CExpr37D *expr)
 {
-    return lookupName(parse, zDb, zTable, zColumn, nc, expr);
+    return lookupNameExport(parse, zDb, zTable, zColumn, nc, expr);
 }
