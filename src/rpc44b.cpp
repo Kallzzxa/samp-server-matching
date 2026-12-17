@@ -5,7 +5,13 @@
 // placeholders encoding field offsets; invented names are
 // suffixed 44S to avoid duplicate symbols with other TUs.
 // Each handler is defined as int Func0049XXXX44C(void *,
-// void *) to match the registration TU; arg0 is the
+// void *) to match the registration TU, but the originals
+// are void-shaped: every exit jumps to one shared CBit
+// dtor/epilogue tail leaving eax as-is. Returning 0 /
+// returning the callback result instead forces VC7.1 to
+// save eax across the dtor and duplicate EH epilogues
+// (+28..+101 bytes), so exits are goto done and callback
+// results are only tested, never returned. arg0 is the
 // RPCParameters block {char *data; int bits; PlayerID
 // sender}, arg1 is ignored.
 #include <string.h>
@@ -134,608 +140,632 @@ extern char g_sz004C01D044S[];
 // ---- 0x004999b0 (RPC 97: read uint16, broadcast it) ----
 int Func004999B044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
+        }
+        struct {
+            int tmp;
+            int x;
+        } f;
+        CBit44S bs(data, length / 8 + 1, 0);
+        bs.ReadBits((char *)&f.x, 16, 1);
+        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+            goto done;
+        }
+        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        if (!pool) {
+            goto done;
+        }
+        int id = g_0051C18C44S->V57(arg->m_8);
+        if (!pool->Method00463DA0(id)) {
+            goto done;
+        }
+        CBit44S bsOut;
+        f.tmp = f.x;
+        bsOut.Write((char *)&f.tmp, 16, 1);
+        g_0051C18C44S->V32(g_sz004C01D044S, &bsOut, 1, 8, 0,
+                           g_004EBDD444S, 0, 0);
     }
-    struct {
-        int tmp;
-        int x;
-    } f;
-    CBit44S bs(data, length / 8 + 1, 0);
-    bs.ReadBits((char *)&f.x, 16, 1);
-    if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
-        return 0;
-    }
-    CPlayerPool44S *pool = g_004FC43844S->m_8;
-    if (!pool) {
-        return 0;
-    }
-    int id = g_0051C18C44S->V57(arg->m_8);
-    if (!pool->Method00463DA0(id)) {
-        return 0;
-    }
-    CBit44S bsOut;
-    f.tmp = f.x;
-    bsOut.Write((char *)&f.tmp, 16, 1);
-    g_0051C18C44S->V32(g_sz004C01D044S, &bsOut, 1, 8, 0,
-                       g_004EBDD444S, 0, 0);
-    return 0;
+done: ;
 }
 
 // ---- 0x00499b20 (RPC 131: script callback, one int) ----
 int Func00499B2044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
+        }
+        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+            goto done;
+        }
+        int id = g_0051C18C44S->V57(arg->m_8);
+        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        if (!pool) {
+            goto done;
+        }
+        if (!pool->Method00463DA0(id)) {
+            goto done;
+        }
+        int v;
+        CBit44S bs(data, length / 8 + 1, 0);
+        bs.ReadBits((char *)&v, 32, 1);
+        CGamemode44S *gamemode = g_004FC43844S->m_0;
+        CFilter44S *filter = g_004FC43844S->m_4;
+        if (gamemode) {
+            gamemode->Method0046E6F0((unsigned short)id, v);
+        }
+        if (filter) {
+            filter->Method0046BA10((unsigned short)id, v);
+        }
     }
-    if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
-        return 0;
-    }
-    int id = g_0051C18C44S->V57(arg->m_8);
-    CPlayerPool44S *pool = g_004FC43844S->m_8;
-    if (!pool) {
-        return 0;
-    }
-    if (!pool->Method00463DA0(id)) {
-        return 0;
-    }
-    int v;
-    CBit44S bs(data, length / 8 + 1, 0);
-    bs.ReadBits((char *)&v, 32, 1);
-    CGamemode44S *gamemode = g_004FC43844S->m_0;
-    CFilter44S *filter = g_004FC43844S->m_4;
-    if (gamemode) {
-        gamemode->Method0046E6F0((unsigned short)id, v);
-    }
-    if (filter) {
-        return filter->Method0046BA10((unsigned short)id, v);
-    }
-    return 0;
+done: ;
 }
 
 // ---- 0x00499c50 (RPC 132: script callback, one byte) ----
 int Func00499C5044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
+        }
+        int id = g_0051C18C44S->V57(arg->m_8);
+    #pragma pack(push, 1)
+        struct {
+            char _pad[3];
+            unsigned char b;
+        } f;
+    #pragma pack(pop)
+        CBit44S bs(data, length / 8 + 1, 0);
+        bs.ReadBits((char *)&f.b, 8, 1);
+        CGamemode44S *gamemode = g_004FC43844S->m_0;
+        CFilter44S *filter = g_004FC43844S->m_4;
+        if (gamemode) {
+            gamemode->Method0046E7C0((unsigned short)id, f.b);
+        }
+        if (filter) {
+            filter->Method0046BAF0((unsigned short)id, f.b);
+        }
     }
-    int id = g_0051C18C44S->V57(arg->m_8);
-#pragma pack(push, 1)
-    struct {
-        char _pad[3];
-        unsigned char b;
-    } f;
-#pragma pack(pop)
-    CBit44S bs(data, length / 8 + 1, 0);
-    bs.ReadBits((char *)&f.b, 8, 1);
-    CGamemode44S *gamemode = g_004FC43844S->m_0;
-    CFilter44S *filter = g_004FC43844S->m_4;
-    if (gamemode) {
-        gamemode->Method0046E7C0((unsigned short)id, f.b);
-    }
-    if (filter) {
-        return filter->Method0046BAF0((unsigned short)id, f.b);
-    }
-    return 0;
+done: ;
 }
 
 // ---- 0x00499f70 (RPC 23: click player, target + byte) ----
 int Func00499F7044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
+        }
+        int id = g_0051C18C44S->V57(arg->m_8);
+    #pragma pack(push, 1)
+        struct {
+            char _pad[3];
+            unsigned char b;
+            int target;
+        } f;
+    #pragma pack(pop)
+        CBit44S bs(data, length / 8 + 1, 0);
+        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        if (!pool) {
+            goto done;
+        }
+        if ((unsigned short)id >= 1000) {
+            goto done;
+        }
+        int id16 = (unsigned short)id;
+        if (!pool->m_24de4[id16]) {
+            goto done;
+        }
+        bs.ReadBits((char *)&f.target, 16, 1);
+        if (!pool->Method00463DA0(f.target)) {
+            goto done;
+        }
+        bs.ReadBits((char *)&f.b, 8, 1);
+        CFilter44S *filter = g_004FC43844S->m_4;
+        CGamemode44S *gamemode = g_004FC43844S->m_0;
+        if (filter) {
+            filter->Method0046C390(id16, (unsigned short)f.target, f.b);
+        }
+        if (gamemode) {
+            gamemode->Method0046EF30(id16,
+                                            (unsigned short)f.target, f.b);
+        }
     }
-    int id = g_0051C18C44S->V57(arg->m_8);
-#pragma pack(push, 1)
-    struct {
-        char _pad[3];
-        unsigned char b;
-        int target;
-    } f;
-#pragma pack(pop)
-    CBit44S bs(data, length / 8 + 1, 0);
-    CPlayerPool44S *pool = g_004FC43844S->m_8;
-    if (!pool) {
-        return 0;
-    }
-    if ((unsigned short)id >= 1000) {
-        return 0;
-    }
-    int id16 = (unsigned short)id;
-    if (!pool->m_24de4[id16]) {
-        return 0;
-    }
-    bs.ReadBits((char *)&f.target, 16, 1);
-    if (!pool->Method00463DA0(f.target)) {
-        return 0;
-    }
-    bs.ReadBits((char *)&f.b, 8, 1);
-    CFilter44S *filter = g_004FC43844S->m_4;
-    CGamemode44S *gamemode = g_004FC43844S->m_0;
-    if (filter) {
-        filter->Method0046C390(id16, (unsigned short)f.target, f.b);
-    }
-    if (gamemode) {
-        return gamemode->Method0046EF30(id16,
-                                        (unsigned short)f.target, f.b);
-    }
-    return 0;
+done: ;
 }
 
 // ---- 0x0049a0b0 (RPC 115: edit object, bit + uint16 + 3 ints) ----
 int Func0049A0B044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
-    }
-    int id = g_0051C18C44S->V57(arg->m_8);
-#pragma pack(push, 1)
-    struct {
-        char _pad[3];
-        unsigned char b;
-        int w;
-        int v4;
-        int v2;
-        int v3;
-    } f;
-#pragma pack(pop)
-    CBit44S bs(data, length / 8 + 1, 0);
-    CPlayerPool44S *pool = g_004FC43844S->m_8;
-    if (!pool) {
-        return 0;
-    }
-    if ((unsigned short)id >= 1000) {
-        return 0;
-    }
-    int id16 = (unsigned short)id;
-    if (!pool->m_24de4[id16]) {
-        return 0;
-    }
-    f.b = 0;
-    bs.ReadBit((char *)&f.b);
-    bs.ReadBits((char *)&f.w, 16, 1);
-    bs.ReadBits((char *)&f.v2, 32, 1);
-    bs.ReadBits((char *)&f.v3, 32, 1);
-    bs.ReadBits((char *)&f.v4, 32, 1);
-    CGamemode44S *gamemode = g_004FC43844S->m_0;
-    CFilter44S *filter = g_004FC43844S->m_4;
-    if (f.b) {
-        if (filter) {
-            filter->Method0046C430(id16, (unsigned short)f.w, f.v2,
-                                   f.v3, f.v4);
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
         }
-        if (gamemode) {
-            return gamemode->Method0046EFD0(id16,
-                                            (unsigned short)f.w, f.v2,
-                                            f.v3, f.v4);
+        int id = g_0051C18C44S->V57(arg->m_8);
+    #pragma pack(push, 1)
+        struct {
+            char _pad[3];
+            unsigned char b;
+            int w;
+            int v4;
+            int v2;
+            int v3;
+        } f;
+    #pragma pack(pop)
+        CBit44S bs(data, length / 8 + 1, 0);
+        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        if (!pool) {
+            goto done;
         }
-    } else {
-        if (filter) {
-            filter->Method0046C4E0(id16, (unsigned short)f.w, f.v2,
-                                   f.v3, f.v4);
+        if ((unsigned short)id >= 1000) {
+            goto done;
         }
-        if (gamemode) {
-            return gamemode->Method0046F050(id16,
-                                            (unsigned short)f.w, f.v2,
-                                            f.v3, f.v4);
+        int id16 = (unsigned short)id;
+        if (!pool->m_24de4[id16]) {
+            goto done;
+        }
+        f.b = 0;
+        bs.ReadBit((char *)&f.b);
+        bs.ReadBits((char *)&f.w, 16, 1);
+        bs.ReadBits((char *)&f.v2, 32, 1);
+        bs.ReadBits((char *)&f.v3, 32, 1);
+        bs.ReadBits((char *)&f.v4, 32, 1);
+        CGamemode44S *gamemode = g_004FC43844S->m_0;
+        CFilter44S *filter = g_004FC43844S->m_4;
+        if (f.b) {
+            if (filter) {
+                filter->Method0046C430(id16, (unsigned short)f.w, f.v2,
+                                       f.v3, f.v4);
+            }
+            if (gamemode) {
+                gamemode->Method0046EFD0(id16,
+                                                (unsigned short)f.w, f.v2,
+                                                f.v3, f.v4);
+            }
+        } else {
+            if (filter) {
+                filter->Method0046C4E0(id16, (unsigned short)f.w, f.v2,
+                                       f.v3, f.v4);
+            }
+            if (gamemode) {
+                gamemode->Method0046F050(id16,
+                                                (unsigned short)f.w, f.v2,
+                                                f.v3, f.v4);
+            }
         }
     }
-    return 0;
+done: ;
 }
 
 // ---- 0x0049a280 (RPC 177: bit + uint16 + 3 ints, bit unused) ----
 int Func0049A28044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
+        }
+        int id = g_0051C18C44S->V57(arg->m_8);
+    #pragma pack(push, 1)
+        struct {
+            int w;
+            char _pad[3];
+            unsigned char b;
+            int v4;
+            int v2;
+            int v3;
+        } f;
+    #pragma pack(pop)
+        CBit44S bs(data, length / 8 + 1, 0);
+        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        if (!pool) {
+            goto done;
+        }
+        if ((unsigned short)id >= 1000) {
+            goto done;
+        }
+        int id16 = (unsigned short)id;
+        if (!pool->m_24de4[id16]) {
+            goto done;
+        }
+        bs.ReadBit((char *)&f.b);
+        bs.ReadBits((char *)&f.w, 16, 1);
+        bs.ReadBits((char *)&f.v2, 32, 1);
+        bs.ReadBits((char *)&f.v3, 32, 1);
+        bs.ReadBits((char *)&f.v4, 32, 1);
+        CFilter44S *filter = g_004FC43844S->m_4;
+        CGamemode44S *gamemode = g_004FC43844S->m_0;
+        if (filter) {
+            filter->Method0046C590(id16, (unsigned short)f.w, f.v2, f.v3,
+                                   f.v4);
+        }
+        if (gamemode) {
+            gamemode->Method0046F0D0(id16, (unsigned short)f.w,
+                                            f.v2, f.v3, f.v4);
+        }
     }
-    int id = g_0051C18C44S->V57(arg->m_8);
-#pragma pack(push, 1)
-    struct {
-        int w;
-        char _pad[3];
-        unsigned char b;
-        int v4;
-        int v2;
-        int v3;
-    } f;
-#pragma pack(pop)
-    CBit44S bs(data, length / 8 + 1, 0);
-    CPlayerPool44S *pool = g_004FC43844S->m_8;
-    if (!pool) {
-        return 0;
-    }
-    if ((unsigned short)id >= 1000) {
-        return 0;
-    }
-    int id16 = (unsigned short)id;
-    if (!pool->m_24de4[id16]) {
-        return 0;
-    }
-    bs.ReadBit((char *)&f.b);
-    bs.ReadBits((char *)&f.w, 16, 1);
-    bs.ReadBits((char *)&f.v2, 32, 1);
-    bs.ReadBits((char *)&f.v3, 32, 1);
-    bs.ReadBits((char *)&f.v4, 32, 1);
-    CFilter44S *filter = g_004FC43844S->m_4;
-    CGamemode44S *gamemode = g_004FC43844S->m_0;
-    if (filter) {
-        filter->Method0046C590(id16, (unsigned short)f.w, f.v2, f.v3,
-                               f.v4);
-    }
-    if (gamemode) {
-        return gamemode->Method0046F0D0(id16, (unsigned short)f.w,
-                                        f.v2, f.v3, f.v4);
-    }
-    return 0;
+done: ;
 }
 
 // ---- 0x0049a400 (RPC 116: two ints + 52-byte block) ----
 int Func0049A40044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
+        }
+        int id = g_0051C18C44S->V57(arg->m_8);
+        struct {
+            int v2;
+            int v1;
+            char buf[0x34];
+        } f;
+        CBit44S bs(data, length / 8 + 1, 0);
+        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+            goto done;
+        }
+        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        if (!pool->Method00463DA0(id)) {
+            goto done;
+        }
+        CPlayer44S *player = pool->Method00463D80(id);
+        if (!player) {
+            goto done;
+        }
+        if (!player->m_2d41) {
+            goto done;
+        }
+        bs.ReadBits((char *)&f.v1, 32, 1);
+        bs.ReadBits((char *)&f.v2, 32, 1);
+        bs.Read(f.buf, 0x34);
+        CFilter44S *filter = g_004FC43844S->m_4;
+        CGamemode44S *gamemode = g_004FC43844S->m_0;
+        if (!filter) {
+            goto done;
+        }
+        if (filter->Method0046C8A0((unsigned short)id, f.v2, f.v1,
+                                         f.buf)) {
+            goto done;
+        }
+        if (gamemode) {
+            gamemode->Method0046F310((unsigned short)id, f.v2,
+                                            f.v1, f.buf);
+        }
     }
-    int id = g_0051C18C44S->V57(arg->m_8);
-    struct {
-        int v2;
-        int v1;
-        char buf[0x34];
-    } f;
-    CBit44S bs(data, length / 8 + 1, 0);
-    if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
-        return 0;
-    }
-    CPlayerPool44S *pool = g_004FC43844S->m_8;
-    if (!pool->Method00463DA0(id)) {
-        return 0;
-    }
-    CPlayer44S *player = pool->Method00463D80(id);
-    if (!player) {
-        return 0;
-    }
-    if (!player->m_2d41) {
-        return 0;
-    }
-    bs.ReadBits((char *)&f.v1, 32, 1);
-    bs.ReadBits((char *)&f.v2, 32, 1);
-    bs.Read(f.buf, 0x34);
-    CFilter44S *filter = g_004FC43844S->m_4;
-    CGamemode44S *gamemode = g_004FC43844S->m_0;
-    if (!filter) {
-        return 0;
-    }
-    int ret = filter->Method0046C8A0((unsigned short)id, f.v2, f.v1,
-                                     f.buf);
-    if (ret) {
-        return ret;
-    }
-    if (gamemode) {
-        return gamemode->Method0046F310((unsigned short)id, f.v2,
-                                        f.v1, f.buf);
-    }
-    return 0;
+done: ;
 }
 
 // ---- 0x0049a570 (RPC 117: edit object, bit + uint16 + 7 ints) ----
 int Func0049A57044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
-    }
-    int id = g_0051C18C44S->V57(arg->m_8);
-    int flag = 0;
-#pragma pack(push, 1)
-    struct {
-        char _pad[3];
-        unsigned char b;
-        int w;
-        int v4;
-        int v3;
-        int v2;
-        int v5;
-        int v1;
-        int v6;
-        int v7;
-        CGamemode44S *gamemode;
-    } f;
-#pragma pack(pop)
-    CBit44S bs(data, length / 8 + 1, 0);
-    if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
-        return 0;
-    }
-    CPlayerPool44S *pool = g_004FC43844S->m_8;
-    if (!pool->Method00463DA0(id)) {
-        return 0;
-    }
-    CPlayer44S *player = pool->Method00463D80(id);
-    if (!player) {
-        return 0;
-    }
-    if (!player->m_2d3d) {
-        return 0;
-    }
-    f.b = 0;
-    bs.ReadBit((char *)&f.b);
-    if (f.b) {
-        flag = 1;
-    }
-    bs.ReadBits((char *)&f.w, 16, 1);
-    bs.ReadBits((char *)&f.v1, 32, 1);
-    bs.ReadBits((char *)&f.v2, 32, 1);
-    bs.ReadBits((char *)&f.v3, 32, 1);
-    bs.ReadBits((char *)&f.v4, 32, 1);
-    bs.ReadBits((char *)&f.v5, 32, 1);
-    bs.ReadBits((char *)&f.v6, 32, 1);
-    bs.ReadBits((char *)&f.v7, 32, 1);
-    CObjPool44S *objpool = g_004FC43844S->m_14;
-    if (flag) {
-        if (!objpool->Method0046FE30(id, f.w)) {
-            return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
         }
-    } else {
-        if (!objpool->Method004652E0(f.w)) {
-            return 0;
+        int id = g_0051C18C44S->V57(arg->m_8);
+        int flag = 0;
+    #pragma pack(push, 1)
+        struct {
+            char _pad[3];
+            unsigned char b;
+            int w;
+            int v4;
+            int v3;
+            int v2;
+            int v5;
+            int v1;
+            int v6;
+            int v7;
+            CGamemode44S *gamemode;
+        } f;
+    #pragma pack(pop)
+        CBit44S bs(data, length / 8 + 1, 0);
+        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+            goto done;
+        }
+        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        if (!pool->Method00463DA0(id)) {
+            goto done;
+        }
+        CPlayer44S *player = pool->Method00463D80(id);
+        if (!player) {
+            goto done;
+        }
+        if (!player->m_2d3d) {
+            goto done;
+        }
+        f.b = 0;
+        bs.ReadBit((char *)&f.b);
+        if (f.b) {
+            flag = 1;
+        }
+        bs.ReadBits((char *)&f.w, 16, 1);
+        bs.ReadBits((char *)&f.v1, 32, 1);
+        bs.ReadBits((char *)&f.v2, 32, 1);
+        bs.ReadBits((char *)&f.v3, 32, 1);
+        bs.ReadBits((char *)&f.v4, 32, 1);
+        bs.ReadBits((char *)&f.v5, 32, 1);
+        bs.ReadBits((char *)&f.v6, 32, 1);
+        bs.ReadBits((char *)&f.v7, 32, 1);
+        CObjPool44S *objpool = g_004FC43844S->m_14;
+        if (flag) {
+            if (!objpool->Method0046FE30(id, f.w)) {
+                goto done;
+            }
+        } else {
+            if (!objpool->Method004652E0(f.w)) {
+                goto done;
+            }
+        }
+        f.gamemode = g_004FC43844S->m_0;
+        CFilter44S *filter = g_004FC43844S->m_4;
+        if (!filter) {
+            goto done;
+        }
+        if (filter->Method0046CA20((unsigned short)id, flag,
+                                         (unsigned short)f.w, f.v1, f.v2,
+                                         f.v3, f.v4, f.v5, f.v6, f.v7)) {
+            goto done;
+        }
+        if (f.gamemode) {
+            f.gamemode->Method0046F430((unsigned short)id, flag,
+                                              (unsigned short)f.w, f.v1,
+                                              f.v2, f.v3, f.v4, f.v5,
+                                              f.v6, f.v7);
         }
     }
-    f.gamemode = g_004FC43844S->m_0;
-    CFilter44S *filter = g_004FC43844S->m_4;
-    if (!filter) {
-        return 0;
-    }
-    int ret = filter->Method0046CA20((unsigned short)id, flag,
-                                     (unsigned short)f.w, f.v1, f.v2,
-                                     f.v3, f.v4, f.v5, f.v6, f.v7);
-    if (ret) {
-        return ret;
-    }
-    if (f.gamemode) {
-        return f.gamemode->Method0046F430((unsigned short)id, flag,
-                                          (unsigned short)f.w, f.v1,
-                                          f.v2, f.v3, f.v4, f.v5,
-                                          f.v6, f.v7);
-    }
-    return 0;
+done: ;
 }
 
 // ---- 0x0049a7c0 (RPC 27: select object) ----
 int Func0049A7C044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
+        }
+        int id = g_0051C18C44S->V57(arg->m_8);
+        struct {
+            int type;
+            int v4;
+            int v3;
+            int w;
+            int v6;
+            int v5;
+            CGamemode44S *gamemode;
+        } f;
+        CBit44S bs(data, length / 8 + 1, 0);
+        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+            goto done;
+        }
+        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        if (!pool->Method00463DA0(id)) {
+            goto done;
+        }
+        // First 32-bit field is read into the type slot and
+        // discarded (original overwrites the slot with 0).
+        bs.ReadBits((char *)&f.type, 32, 1);
+        bs.ReadBits((char *)&f.w, 16, 1);
+        bs.ReadBits((char *)&f.v3, 32, 1);
+        bs.ReadBits((char *)&f.v4, 32, 1);
+        bs.ReadBits((char *)&f.v5, 32, 1);
+        bs.ReadBits((char *)&f.v6, 32, 1);
+        CFilter44S *filter = g_004FC43844S->m_4;
+        f.type = 0;
+        CObjPool44S *objpool = g_004FC43844S->m_14;
+        f.gamemode = g_004FC43844S->m_0;
+        if (objpool->Method004652E0(f.w)) {
+            f.type = 1;
+        } else if (objpool->Method0046FE30(id, f.w)) {
+            f.type = 2;
+        } else {
+            goto done;
+        }
+        if (!filter) {
+            goto done;
+        }
+        if (filter->Method0046CB30((unsigned short)id, f.type,
+                                         (unsigned short)f.w, f.v3, f.v4,
+                                         f.v5, f.v6)) {
+            goto done;
+        }
+        if (f.gamemode) {
+            f.gamemode->Method0046F4F0((unsigned short)id, f.type,
+                                              (unsigned short)f.w, f.v3,
+                                              f.v4, f.v5, f.v6);
+        }
     }
-    int id = g_0051C18C44S->V57(arg->m_8);
-    struct {
-        int type;
-        int v4;
-        int v3;
-        int w;
-        int v6;
-        int v5;
-        CGamemode44S *gamemode;
-    } f;
-    CBit44S bs(data, length / 8 + 1, 0);
-    if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
-        return 0;
-    }
-    CPlayerPool44S *pool = g_004FC43844S->m_8;
-    if (!pool->Method00463DA0(id)) {
-        return 0;
-    }
-    // First 32-bit field is read into the type slot and
-    // discarded (original overwrites the slot with 0).
-    bs.ReadBits((char *)&f.type, 32, 1);
-    bs.ReadBits((char *)&f.w, 16, 1);
-    bs.ReadBits((char *)&f.v3, 32, 1);
-    bs.ReadBits((char *)&f.v4, 32, 1);
-    bs.ReadBits((char *)&f.v5, 32, 1);
-    bs.ReadBits((char *)&f.v6, 32, 1);
-    CFilter44S *filter = g_004FC43844S->m_4;
-    f.type = 0;
-    CObjPool44S *objpool = g_004FC43844S->m_14;
-    f.gamemode = g_004FC43844S->m_0;
-    if (objpool->Method004652E0(f.w)) {
-        f.type = 1;
-    } else if (objpool->Method0046FE30(id, f.w)) {
-        f.type = 2;
-    } else {
-        return 0;
-    }
-    if (!filter) {
-        return 0;
-    }
-    int ret = filter->Method0046CB30((unsigned short)id, f.type,
-                                     (unsigned short)f.w, f.v3, f.v4,
-                                     f.v5, f.v6);
-    if (ret) {
-        return ret;
-    }
-    if (f.gamemode) {
-        return f.gamemode->Method0046F4F0((unsigned short)id, f.type,
-                                          (unsigned short)f.w, f.v3,
-                                          f.v4, f.v5, f.v6);
-    }
-    return 0;
+done: ;
 }
 
 // ---- 0x0049a9b0 (RPC 83: click textdraw) ----
 int Func0049A9B044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
+        }
+        int id = g_0051C18C44S->V57(arg->m_8);
+        int w;
+        unsigned char flag;
+        CBit44S bs(data, length / 8 + 1, 0);
+        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+            goto done;
+        }
+        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        if (!pool->Method00463DA0(id)) {
+            goto done;
+        }
+        flag = 0;
+        w = 0xffff;
+        bs.ReadBits((char *)&w, 16, 1);
+        if ((unsigned short)w >= 0x800 && (unsigned short)w < 0x900) {
+            w += 0xf800;
+            flag = 1;
+        }
+        CGamemode44S *gamemode = g_004FC43844S->m_0;
+        CFilter44S *filter = g_004FC43844S->m_4;
+        if (!filter) {
+            goto done;
+        }
+        int id16 = (unsigned short)id;
+        int w16 = (unsigned short)w;
+        if (flag) {
+            if (filter->Method0046CCA0(id16, w16)) {
+                goto done;
+            }
+            if (gamemode) {
+                gamemode->Method0046F5E0(id16,
+                                         (unsigned short)w);
+            }
+        } else {
+            if (filter->Method0046CC10(id16, w16)) {
+                goto done;
+            }
+            if (gamemode) {
+                gamemode->Method0046F580(id16,
+                                         (unsigned short)w);
+            }
+        }
     }
-    int id = g_0051C18C44S->V57(arg->m_8);
-    int w;
-    unsigned char flag;
-    CBit44S bs(data, length / 8 + 1, 0);
-    if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
-        return 0;
-    }
-    CPlayerPool44S *pool = g_004FC43844S->m_8;
-    if (!pool->Method00463DA0(id)) {
-        return 0;
-    }
-    flag = 0;
-    w = 0xffff;
-    bs.ReadBits((char *)&w, 16, 1);
-    if ((unsigned short)w >= 0x800 && (unsigned short)w < 0x900) {
-        w += 0xf800;
-        flag = 1;
-    }
-    CGamemode44S *gamemode = g_004FC43844S->m_0;
-    CFilter44S *filter = g_004FC43844S->m_4;
-    if (!filter) {
-        return 0;
-    }
-    int ret;
-    if (flag) {
-        ret = filter->Method0046CCA0((unsigned short)id,
-                                     (unsigned short)w);
-    } else {
-        ret = filter->Method0046CC10((unsigned short)id,
-                                     (unsigned short)w);
-    }
-    if (ret) {
-        return ret;
-    }
-    if (!gamemode) {
-        return 0;
-    }
-    if (flag) {
-        return gamemode->Method0046F5E0((unsigned short)id,
-                                        (unsigned short)w);
-    }
-    return gamemode->Method0046F580((unsigned short)id,
-                                    (unsigned short)w);
+done: ;
 }
 
 // ---- 0x0049ab20 (RPC 103: filter callback, byte/int/byte) ----
 int Func0049AB2044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
+        }
+        int id = g_0051C18C44S->V57(arg->m_8);
+    #pragma pack(push, 1)
+        struct {
+            char _pad[2];
+            unsigned char b1;
+            unsigned char b2;
+            int v;
+        } f;
+    #pragma pack(pop)
+        CBit44S bs(data, length / 8 + 1, 0);
+        if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
+            goto done;
+        }
+        CPlayerPool44S *pool = g_004FC43844S->m_8;
+        if (!pool->Method00463DA0(id)) {
+            goto done;
+        }
+        f.b1 = 0;
+        f.v = 0;
+        f.b2 = 0;
+        bs.ReadBits((char *)&f.b1, 8, 1);
+        bs.ReadBits((char *)&f.v, 32, 1);
+        bs.ReadBits((char *)&f.b2, 8, 1);
+        if (!g_004FC43844S) {
+            goto done;
+        }
+        CFilter44S *filter = g_004FC43844S->m_4;
+        if (!filter) {
+            goto done;
+        }
+        filter->Method0046CD30((unsigned short)id, f.b1, f.v,
+                                      f.b2);
     }
-    int id = g_0051C18C44S->V57(arg->m_8);
-#pragma pack(push, 1)
-    struct {
-        char _pad[2];
-        unsigned char b1;
-        unsigned char b2;
-        int v;
-    } f;
-#pragma pack(pop)
-    CBit44S bs(data, length / 8 + 1, 0);
-    if (!g_004FC43844S || g_004FC43844S->m_5e != 1) {
-        return 0;
-    }
-    CPlayerPool44S *pool = g_004FC43844S->m_8;
-    if (!pool->Method00463DA0(id)) {
-        return 0;
-    }
-    f.b1 = 0;
-    f.v = 0;
-    f.b2 = 0;
-    bs.ReadBits((char *)&f.b1, 8, 1);
-    bs.ReadBits((char *)&f.v, 32, 1);
-    bs.ReadBits((char *)&f.b2, 8, 1);
-    if (!g_004FC43844S) {
-        return 0;
-    }
-    CFilter44S *filter = g_004FC43844S->m_4;
-    if (!filter) {
-        return 0;
-    }
-    return filter->Method0046CD30((unsigned short)id, f.b1, f.v,
-                                  f.b2);
+done: ;
 }
 
 // ---- 0x0049ac60 (RPC 181: artwork request, type 1) ----
 int Func0049AC6044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
+        }
+        int id = g_0051C18C44S->V57(arg->m_8);
+        int v;
+        CBit44S bs(data, length / 8 + 1, 0);
+        if (!g_004FC43844S) {
+            goto done;
+        }
+        if ((unsigned short)id >= 1000) {
+            goto done;
+        }
+        if (!g_004FC43844S->m_8->m_24de4[(unsigned short)id]) {
+            goto done;
+        }
+        bs.ReadBits((char *)&v, 32, 1);
+        if (!g_004FC44444S) {
+            goto done;
+        }
+        g_004FC44444S->Method00496F60(id, 1, v);
     }
-    int id = g_0051C18C44S->V57(arg->m_8);
-    int v;
-    CBit44S bs(data, length / 8 + 1, 0);
-    if (!g_004FC43844S) {
-        return 0;
-    }
-    if ((unsigned short)id >= 1000) {
-        return 0;
-    }
-    if (!g_004FC43844S->m_8->m_24de4[(unsigned short)id]) {
-        return 0;
-    }
-    bs.ReadBits((char *)&v, 32, 1);
-    if (!g_004FC44444S) {
-        return 0;
-    }
-    g_004FC44444S->Method00496F60(id, 1, v);
-    return 0;
+done: ;
 }
 
 // ---- 0x0049ad60 (RPC 182: artwork request, type 2) ----
 int Func0049AD6044C(void *arg0, void *arg1)
 {
-    CRpc44S *arg = (CRpc44S *)arg0;
-    char *data = arg->m_0;
-    int length = arg->m_4;
-    if (!data || !length) {
-        return 0;
+    {
+        CRpc44S *arg = (CRpc44S *)arg0;
+        char *data = arg->m_0;
+        int length = arg->m_4;
+        if (!data || !length) {
+            goto done;
+        }
+        int id = g_0051C18C44S->V57(arg->m_8);
+        int v;
+        CBit44S bs(data, length / 8 + 1, 0);
+        if (!g_004FC43844S) {
+            goto done;
+        }
+        if ((unsigned short)id >= 1000) {
+            goto done;
+        }
+        if (!g_004FC43844S->m_8->m_24de4[(unsigned short)id]) {
+            goto done;
+        }
+        bs.ReadBits((char *)&v, 32, 1);
+        if (!g_004FC44444S) {
+            goto done;
+        }
+        g_004FC44444S->Method00496F60(id, 2, v);
     }
-    int id = g_0051C18C44S->V57(arg->m_8);
-    int v;
-    CBit44S bs(data, length / 8 + 1, 0);
-    if (!g_004FC43844S) {
-        return 0;
-    }
-    if ((unsigned short)id >= 1000) {
-        return 0;
-    }
-    if (!g_004FC43844S->m_8->m_24de4[(unsigned short)id]) {
-        return 0;
-    }
-    bs.ReadBits((char *)&v, 32, 1);
-    if (!g_004FC44444S) {
-        return 0;
-    }
-    g_004FC44444S->Method00496F60(id, 2, v);
-    return 0;
+done: ;
 }
