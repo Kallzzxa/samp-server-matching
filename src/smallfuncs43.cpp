@@ -2653,12 +2653,13 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
                 Helper0049F710_43b(szVal, g_sz004B6DA4_43b,
                                    *(unsigned char *)var->m_8);
                 break;
-            case 3:
+            case 3: {
                 char *dstCopy43 = szVal;
                     const char *srcCopy43 = (char *)var->m_8;
                     while ((*dstCopy43++ = *srcCopy43++) != 0) {
                     } /* R167: manual byte-copy loop replacing strcpy intrinsic, plain dst/src temps; confirm size stays 518+table, ecx=src/edx=szVal/al loop kept; refute inert identical. */
                 break;
+            }
             default: /* R164: explicit default break (orig cmp ecx,3/ja to post-switch) */
                 break;
             }
