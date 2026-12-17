@@ -3552,8 +3552,8 @@ samp-server,0x0048b210,?Func0048B210@@YAIPAUCMf424@@PAI@Z,src/lzma42.cpp,/Ob1
 samp-server,0x0048b3a0,?Func0048B3A0@@YAIPAUCMf424@@PAI@Z,src/lzma42.cpp,/Ob1
 samp-server,0x0048b560,?Func0048B560@@YAIPAUCMf424@@PAI@Z,src/lzma42.cpp,/Ob1
 samp-server,0x0048ba90,?Func0048BA90@@YAXPAUCProps424@@@Z,src/smallfuncs42.cpp,
-samp-server,0x0048d950,?Func0048D950@@YAIAAUCEnc43a@@AAI@Z,src/smallfuncs43.cpp,
-samp-server,0x0048dde0,?Func0048DDE0@@YAXQAUCEnc43a@@@Z,src/smallfuncs43.cpp,
+samp-server,0x0048d950,_GetOptimumFast,src/lzma_enc_scalars.c,/Ob1 /TC /DWIN32 /D_7ZIP_ST /Isrc/lzma
+samp-server,0x0048dde0,_FillDistancesPrices,src/lzma_enc_scalars.c,/Ob1 /TC /DWIN32 /D_7ZIP_ST /Isrc/lzma
 samp-server,0x0048e0b0,?Func0048E0B0@@YAHAAUCEnc43a@@HII@Z,src/smallfuncs43.cpp,
 samp-server,0x0048e760,?Func0048E760@@YAXQAUCEnc43a@@@Z,src/smallfuncs43.cpp,
 samp-server,0x0048ee60,?Func0048EE60@@YAXMMMMMMMMMPAM000@Z,src/smallfuncs43.cpp,
