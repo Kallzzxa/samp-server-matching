@@ -5928,3 +5928,16 @@ is not always the function address (e.g.
 Data globals (722) could be filled from orig exe bytes by
 address but need per-symbol sizes, not in the name. Class
 names (1566) untouched.
+
+Relay follow-up (same day): if CI link.exe 7.10 rejects
+/ALTERNATENAME (untested on relay side), fallback is a
+generated header from config/import_map.csv renaming
+placeholder declarations via #define to the real API name
+(e.g. Import004B2008 -> GetStdHandle, real dllimport does
+the work; requires editing declarations in source). Verify
+per-placeholder, not just count: each linked __imp__NAME@N
+must land on the same IAT slot as the address in the
+placeholder name, checkable from .map. The 33 placeholders
+with no IAT slot (e.g. Import004036A0) must NOT be
+force-mapped: that address is plain code, fix declaration
+to a plain function, not dllimport.
