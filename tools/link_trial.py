@@ -225,6 +225,16 @@ for s in undefined:
     if m and ("_" + m.group(1)) in defined_in:
         aliases[s] = "_" + m.group(1); alias_kind["cpp_to_c"] += 1
         continue
+# Orig call-target aliases: config/orig_aliases.csv maps invented
+# undefined symbols to the unit at the address the original code
+# actually calls (derived from COFF relocations in matched caller
+# units + orig exe call targets; see matching-notes).
+if os.path.exists("config/orig_aliases.csv"):
+    for r in csv.DictReader(open("config/orig_aliases.csv")):
+        s, tgt = r["symbol"], r["target_symbol"]
+        if s in undefined and s not in aliases and "@@3" not in s:
+            aliases[s] = tgt
+            alias_kind["orig_call_target"] += 1
 print("aliases:", dict(alias_kind), "total", len(aliases))
 
 # ---- data definitions ---------------------------------------------------

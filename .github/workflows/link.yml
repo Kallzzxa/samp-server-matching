@@ -7,6 +7,7 @@ on:
       - "tools/link_trial.py"
       - "config/import_map.csv"
       - "config/data_globals.csv"
+      - "config/orig_aliases.csv"
       - ".github/workflows/link.yml"
   workflow_dispatch:
 
