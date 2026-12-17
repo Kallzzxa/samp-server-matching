@@ -5967,3 +5967,63 @@ offsets/flags/language do not fix. Custom reconstructions
 remain closer (409/444/426/165/212/165); all six units
 reverted to them, variant TU removed. samp-server stays
 **3573/3740 (95.53%, bytes 85.89%)**, remaining 167.
+
+## Extern-unification pass 2026-12-17 (link trial v2)
+
+tools/link_trial.py now parses COFF symbol tables of the 152 compiled
+samp-server TUs (dropped src/lzma/LzmaEnc.c and src/big_401c90.cpp from
+the link only: exact duplicate definitions of the scalars-first TU and
+amx.c), computes the undefined set (4380), and generates a weak-alias
+COFF object (IMAGE_SYM_CLASS_WEAK_EXTERNAL, SEARCH_ALIAS) plus data
+definitions. No unit source is edited except two anchor renames
+(anchor30 in smallfuncs30.cpp, AnchorSmallfuncs33AC50 in lzma33.cpp;
+not units, bytes unchanged). Matching stays 3573/3740 (full CI
+49994978174 success).
+
+Alias rules, in order: import_map placeholders (117) + __imp_ names
+whose encoded address is a known IAT VA (6) + inet_ntoa (1);
+function-name-encodes-address (Helper/Func/Target_/Method/Send...<addr>,
+1705) mapped to the unit symbol at that address when defined in the
+objs or a public lib: CRT symbol (static-in-TU and CRT-internal targets
+excluded: _doexit/_strtoxl/_siglookup/_report_failure/_xtoa and __*
+internals are not pullable from libcmt.lib); ctor/dtor class-address
+with same-kind unit (29); C++-mangled plain C names to _name (39);
+method-name + exact signature against defined symbols, unique (36) or
+class-hint-unique (167, CBit->BitStream etc.); normalized signature
+(bool/uchar, struct-tag backrefs) hint-unique (6). Data globals
+(@@3, 1146): config/data_globals.csv generated from orig exe bytes
+(414 rdata strings, 414 data bytes, 128 code-address string immediates,
+28 data buffers, 11 pointer slots zeroed because orig VAs are stale);
+same-address globals share one canonical definition; 151 zero stubs.
+__imp_ with no IAT slot (31): pointer slot relocated to the unit at
+the encoded address (19) or zero (.data callback slots), never
+force-mapped to an import. SQLite compiled for link with
+/DSQLITE_PRIVATE= so its statics are defined. Weak-alias targets do
+not pull library members alone (wsock32 imports collapsed to one bogus
+address in the map); 99 relocated pull slots force the pull.
+
+/ALTERNATENAME is accepted by link.exe 7.10 (no LNK1117; import-only
+link unresolved 4042 unique), but the weak-alias object is the layer
+used. Per-placeholder verification from the stubbed link .map: all
+117 import placeholders sit at exactly their import_map lib symbol
+address (new-exe layout, not orig IAT VA).
+
+Results per CI link run (strict unresolved unique / duplicate lines):
+baseline 4207 lines (4158 unique) / 79; step1 8fc69991+9b2d2de7
+(CI 49993602581) 1073 / 60; step2 5f6455ea (49993917960) 811 / 60;
+step3 f8327cf6 (49994420382) 805 / 58; step4 9e682300 (49994670204)
+847 / 52 (extra RakNet TUs net-added unresolved, removed in step5);
+step5 3eda4179 (49994978163) 877 / 52. The step3->5 rise is honest
+accounting: aliases to static/CRT-internal targets no longer counted
+as resolved. Remaining strict unresolved: 728 methods + 70 ctor +
+78 dtor (CUnk 141, CBit 86, CSub 49, CObj 31, CElem 25, CPool 24,
+CId 19, CNetGame 17, CQueue 15, SAMPRakNet 12, ...), i.e. invented
+per-TU class names whose real class/method signature does not match
+any defined symbol mechanically. Duplicates 52: 51 CRT reconstructions
+(smallfuncs23/25/26/27, amxfile getenv) vs libcmt.lib + 1 method
+defined in two TUs; /FORCE:MULTIPLE keeps the reconstruction.
+Diagnostic link with ret-stubs for the remainder succeeds:
+samp-server-stubbed.exe 454656 B (orig 978944) in artifact
+samp-server-link-trial on run 49994978163; stubs crash if called, not
+byte-identical, not proven working. A link-only workflow
+(.github/workflows/link.yml) reuses the VC7.1 cache for fast iteration.
