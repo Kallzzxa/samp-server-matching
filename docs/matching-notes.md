@@ -5901,3 +5901,30 @@ match in our source, so our CMatchFinder definition gives
 correct field offsets; use that definition in upstream
 LzFind.c and try 0x48b210, 0x48b3a0, 0x48b560, 0x48b7a0,
 0x48b850, 0x48b930.
+
+### Relay 2026-12-17 (4): import map patch adopted
+
+External Claude recompiled 155 sources with link_trial.py
+schema (HEAD 4828771c) and read obj symbol tables: 4380
+unresolved (ours 4207, flag-schema difference), 1853 names
+with 8-hex address that has a unit, 722 with address but
+no unit (mostly data globals), 236 __imp_ placeholders
+(150 unique), 1566 other (class names with undefined
+ctor/methods), 340 duplicate definitions (mostly
+std::_Iosb/_Locbase in 9 objs). Patch adopted: 
+tools/link_imports.py reads orig exe IAT, follows jmp [IAT]
+thunks, finds decorated names in SDK libs;
+config/import_map.csv maps 117/150 placeholders, each to
+exactly one lib symbol (79 kernel32, 35 wsock32, rest
+winmm/user32/shell32). Remaining 33 point at non-thunk
+code addresses = likely wrong dllimport declarations for
+plain functions. Not link-tested on relay side (no link.exe
+in sandbox); /ALTERNATENAME application must be tested in
+our VC7.1 CI. Warning for the 1853 group: address in name
+is not always the function address (e.g.
+?g_pNet00470840@@3PAUCNet00470840@@A is a global pointer,
+00470840 is only the class name); split by name prefix
+(Func/Thunk/Target_ = function, g_ = data) before mapping.
+Data globals (722) could be filled from orig exe bytes by
+address but need per-symbol sizes, not in the name. Class
+names (1566) untouched.
