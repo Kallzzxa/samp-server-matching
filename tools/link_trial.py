@@ -312,6 +312,11 @@ def unit_symbol(addr, want_prefix=None):
         if r["symbol"] in defined_in:
             return r["symbol"]
     for r in cands:
+        # CRT reconstruction definitions were renamed recon_* so the
+        # library definition wins; alias invented names straight to it.
+        if r["symbol"] in LIB_SYMBOLS:
+            return r["symbol"]
+    for r in cands:
         if r["source"].startswith("lib:"):
             # CRT internals are not pullable from libcmt.lib.
             if r["symbol"].startswith("__") or r["symbol"] in (
@@ -355,7 +360,7 @@ for s in undefined:
             aliases[s] = tgt; alias_kind["func_addr"] += 1
         continue
     m = re.match(r"^\?([A-Za-z_][A-Za-z0-9_]*)@@YA", s)
-    if m and ("_" + m.group(1)) in defined_in:
+    if m and (("_" + m.group(1)) in defined_in or ("_" + m.group(1)) in LIB_SYMBOLS):
         aliases[s] = "_" + m.group(1); alias_kind["cpp_to_c"] += 1
         continue
 # Orig call-target aliases: config/orig_aliases.csv maps invented
@@ -679,6 +684,8 @@ def try_link(name, extra, extra_objs):
     dup = re.findall(r"error LNK2005:.*already defined", out)
     print("=== link %s rc=%d unresolved_lines=%d unresolved_unique=%d duplicate_lines=%d"
           % (name, p.returncode, len(unres), len(set(unres)), len(dup)))
+    if name == "samp-server-diag.exe" and p.returncode != 0:
+        print("DIAG LINK LOG TAIL:", out[-1500:])
     if name == "samp-server.exe":
         for s in sorted(set(unres)):
             print("  UNRES", s.encode("ascii", "backslashreplace").decode())
