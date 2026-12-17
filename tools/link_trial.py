@@ -527,6 +527,9 @@ def try_link(name, extra, extra_objs):
     dup = re.findall(r"error LNK2005:.*already defined", out)
     print("=== link %s rc=%d unresolved_lines=%d unresolved_unique=%d duplicate_lines=%d"
           % (name, p.returncode, len(unres), len(set(unres)), len(dup)))
+    if name == "samp-server.exe":
+        for s in sorted(set(unres)):
+            print("  UNRES", s.encode("ascii", "backslashreplace").decode())
     if os.path.exists(exe):
         print("EXE %s size=%d (orig 978944)" % (exe, os.path.getsize(exe)))
     return p.returncode, out
