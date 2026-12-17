@@ -71,6 +71,130 @@ for i, src in enumerate(sources + EXTRA_SOURCES):
 print("compiled %d/%d sources (dropped %s), failed: %s"
       % (len(objs), len(sources) + len(EXTRA_SOURCES), sorted(DROP_SOURCES), failed))
 
+LIBS = ["libcmt.lib", "libcpmt.lib", "kernel32.lib", "user32.lib",
+        "gdi32.lib", "advapi32.lib", "shell32.lib", "ole32.lib",
+        "oleaut32.lib", "uuid.lib", "ws2_32.lib", "winmm.lib",
+        "version.lib", "psapi.lib", "dbghelp.lib", "wsock32.lib"]
+def lib_symbols():
+    syms = set()
+    libdirs = [d for d in os.environ.get("LIB", "").split(";") if d]
+    for lib in LIBS:
+        path = next((os.path.join(d, lib) for d in libdirs
+                     if os.path.exists(os.path.join(d, lib))), None)
+        if not path:
+            print("lib not found for symbol index:", lib)
+            continue
+        d = open(path, "rb").read()
+        if d[:8] != b"!<arch>\n":
+            continue
+        off, seen = 8, 0
+        while off + 60 <= len(d) and seen < 2:
+            name = d[off:off + 16].decode(errors="replace").strip()
+            size = int(d[off + 48:off + 58].decode(errors="replace").strip() or 0)
+            body = d[off + 60:off + 60 + size]
+            if name == "/":
+                seen += 1
+                if seen == 1 and len(body) >= 4:  # first linker member, BE
+                    cnt = struct.unpack_from(">I", body, 0)[0]
+                    strs = body[4 + 4 * cnt:]
+                    syms.update(s.decode(errors="replace")
+                                for s in strs.split(b"\0") if s)
+                elif seen == 2 and len(body) >= 4:  # second, LE
+                    nmem = struct.unpack_from("<I", body, 0)[0]
+                    nsym = struct.unpack_from("<I", body, 4 + 4 * nmem)[0]
+                    strs = body[8 + 4 * nmem + 2 * nsym:]
+                    syms.update(s.decode(errors="replace")
+                                for s in strs.split(b"\0") if s)
+            off += 60 + size + (size & 1)
+    return syms
+
+LIB_SYMBOLS = lib_symbols()
+print("library-provided symbols:", len(LIB_SYMBOLS))
+
+# Duplicate-definition shadowing, second half of the 2026-12-17 silent
+# 0xC0000005: CRT reconstruction TUs (smallfuncs23/25/26/27) define real
+# CRT symbols (_printf, _fclose, _free, __get_osfhandle, __getptd, ...)
+# whose bodies reference invented per-TU globals (zero-filled data
+# layer), not libcmt's real _osfhnd/_iob/heap state. Objects precede
+# libraries on the link line and /FORCE:MULTIPLE keeps the first
+# definition, so the reconstructions win over libcmt and the first
+# logprintf/fopen dereferences zeroed invented state before any output.
+# Rename every library-provided definition in our objects to recon_*;
+# references (including relocations inside the defining object) are
+# redirected to a fresh undefined symbol of the original name, so the
+# real libcmt/import-lib definition is pulled instead. Matching source
+# and byte compare are untouched (link layer only).
+def rename_lib_definitions(path):
+    d = bytearray(open(path, "rb").read())
+    if len(d) < 20:
+        return []
+    _, nsec, _, symoff, nsym, _, _ = struct.unpack_from("<HHIIIHH", d, 0)
+    strtab_off = symoff + nsym * 18
+    if strtab_off + 4 > len(d):
+        return []
+    strtab_size = struct.unpack_from("<I", d, strtab_off)[0]
+    def name(raw):
+        if raw[:4] == b"\0\0\0\0":
+            off = struct.unpack_from("<I", raw, 4)[0]
+            end = d.find(b"\0", strtab_off + off)
+            return d[strtab_off + off:end].decode("latin1")
+        return raw.rstrip(b"\0").decode("latin1")
+    entries = []  # (index, name, value, sec, cls, naux)
+    i = 0
+    while i < nsym:
+        raw = d[symoff + i * 18: symoff + (i + 1) * 18]
+        value, sec, typ, cls, naux = struct.unpack_from("<IhHBB", raw, 8)
+        entries.append((i, name(raw[:8]), value, sec, cls, naux))
+        i += 1 + naux
+    targets = [e for e in entries
+               if e[4] == 2 and (e[3] > 0 or e[2] > 0)
+               and e[1] in LIB_SYMBOLS and e[1] != "_main"]
+    if not targets:
+        return []
+    old_strtab = bytes(d[strtab_off:strtab_off + strtab_size])
+    extra_strs = bytearray()
+    def str_off(text):
+        off = len(old_strtab) + len(extra_strs)
+        extra_strs.extend(text.encode("latin1") + b"\0")
+        return off
+    symtab = bytearray(d[symoff:strtab_off])
+    new_entries = bytearray()
+    index_map = {}
+    for idx, nm, value, sec, cls, naux in targets:
+        # rename the definition in place to recon_<name>
+        struct.pack_into("<II", symtab, idx * 18, 0, str_off("recon_" + nm))
+        # fresh undefined symbol with the original name
+        index_map[idx] = nsym + len(new_entries) // 18
+        new_entries += struct.pack("<II", 0, str_off(nm))
+        new_entries += struct.pack("<IhHBB", 0, 0, 0, 2, 0)
+    # redirect this object's relocations from definition to undefined
+    for si in range(nsec):
+        raw = d[20 + si * 40: 20 + (si + 1) * 40]
+        _, _, _, _, relocptr, _, nreloc, _, _ = struct.unpack_from(
+            "<IIIIIIHHI", raw, 8)
+        if not relocptr or not nreloc:
+            continue
+        if nreloc == 0xFFFF:
+            nreloc = struct.unpack_from("<I", d, relocptr)[0]
+            relocptr += 10
+        for ri in range(nreloc):
+            at = relocptr + ri * 10 + 4
+            symidx = struct.unpack_from("<I", d, at)[0]
+            if symidx in index_map:
+                struct.pack_into("<I", d, at, index_map[symidx])
+    new_strtab = bytearray(old_strtab + bytes(extra_strs))
+    struct.pack_into("<I", new_strtab, 0, len(new_strtab))
+    struct.pack_into("<I", d, 12, nsym + len(targets))  # NumberOfSymbols
+    out = bytes(d[:symoff]) + bytes(symtab) + bytes(new_entries) + bytes(new_strtab)
+    open(path, "wb").write(out)
+    return [e[1] for e in targets]
+
+renamed_all = []
+for obj in objs:
+    renamed_all += rename_lib_definitions(obj)
+print("library definitions renamed in our objs (libcmt wins):",
+      len(renamed_all), sorted(set(renamed_all))[:20])
+
 # ---- COFF symbol tables -------------------------------------------------
 def coff_symbols(path):
     d = open(path, "rb").read()
@@ -367,44 +491,6 @@ print("aliases after norm pass:", dict(alias_kind), "total", len(aliases))
 # member is never pulled, and calls go through a zero pointer / bare
 # ret (silent 0xC0000005 before any console output, 2026-12-17 PC
 # test). Parse each .lib archive's linker-member symbol index.
-LIBS = ["libcmt.lib", "libcpmt.lib", "kernel32.lib", "user32.lib",
-        "gdi32.lib", "advapi32.lib", "shell32.lib", "ole32.lib",
-        "oleaut32.lib", "uuid.lib", "ws2_32.lib", "winmm.lib",
-        "version.lib", "psapi.lib", "dbghelp.lib", "wsock32.lib"]
-def lib_symbols():
-    syms = set()
-    libdirs = [d for d in os.environ.get("LIB", "").split(";") if d]
-    for lib in LIBS:
-        path = next((os.path.join(d, lib) for d in libdirs
-                     if os.path.exists(os.path.join(d, lib))), None)
-        if not path:
-            print("lib not found for symbol index:", lib)
-            continue
-        d = open(path, "rb").read()
-        if d[:8] != b"!<arch>\n":
-            continue
-        off, seen = 8, 0
-        while off + 60 <= len(d) and seen < 2:
-            name = d[off:off + 16].decode(errors="replace").strip()
-            size = int(d[off + 48:off + 58].decode(errors="replace").strip() or 0)
-            body = d[off + 60:off + 60 + size]
-            if name == "/":
-                seen += 1
-                if seen == 1 and len(body) >= 4:  # first linker member, BE
-                    cnt = struct.unpack_from(">I", body, 0)[0]
-                    strs = body[4 + 4 * cnt:]
-                    syms.update(s.decode(errors="replace")
-                                for s in strs.split(b"\0") if s)
-                elif seen == 2 and len(body) >= 4:  # second, LE
-                    nmem = struct.unpack_from("<I", body, 0)[0]
-                    nsym = struct.unpack_from("<I", body, 4 + 4 * nmem)[0]
-                    strs = body[8 + 4 * nmem + 2 * nsym:]
-                    syms.update(s.decode(errors="replace")
-                                for s in strs.split(b"\0") if s)
-            off += 60 + size + (size & 1)
-    return syms
-LIB_SYMBOLS = lib_symbols()
-print("library-provided symbols:", len(LIB_SYMBOLS))
 shadowed = [s for s in aliases if s in LIB_SYMBOLS]
 for s in shadowed:
     del aliases[s]
@@ -613,6 +699,47 @@ if rc != 0:
     #    and stub whatever remains, to prove the rest links.
     try_link("samp-server-forced.exe", ["/FORCE:MULTIPLE"], [alias_obj])
     try_link("samp-server-stubbed.exe", ["/FORCE:MULTIPLE"], [alias_obj, stub_obj])
+
+
+# Diagnostic build: stage markers around CRT startup so a silent
+# 0xC0000005 on the user's PC pinpoints the crash stage. DIAG1 prints
+# from a custom entry point before _mainCRTStartup (proves the loader
+# + imports work); DIAG2 prints from a static initializer in this TU
+# (proves CRT init reached C++ static init; link order puts this obj
+# last, so DIAG2 is late static init, just before main). No marker =
+# loader/import/CRT-init crash; DIAG1 only = CRT init or an earlier
+# static initializer; DIAG1+DIAG2 = main() or later. Link layer only.
+diag_src = os.path.join(OUT, "diag_entry.cpp")
+open(diag_src, "w").write(r"""
+typedef void *HANDLE;
+typedef unsigned long DWORD;
+extern "C" __declspec(dllimport) HANDLE __stdcall GetStdHandle(DWORD);
+extern "C" __declspec(dllimport) int __stdcall WriteFile(
+    HANDLE, const void *, DWORD, DWORD *, void *);
+extern "C" int mainCRTStartup();
+static void marker(const char *text, DWORD len) {
+    DWORD written = 0;
+    WriteFile(GetStdHandle((DWORD)-11), text, len, &written, 0);
+}
+struct DiagInit {
+    DiagInit() { marker("DIAG2 static-init reached\r\n", 27); }
+};
+static DiagInit g_diag_init;
+extern "C" void __stdcall DiagEntry() {
+    marker("DIAG1 entry reached\r\n", 21);
+    mainCRTStartup();
+}
+""")
+diag_obj = os.path.join(OUT, "diag_entry.obj")
+p = subprocess.run([CL, "/nologo", "/c", "/O2", "/MT", "/EHsc",
+                    "/Fo" + diag_obj, diag_src],
+                   capture_output=True, text=True)
+if p.returncode == 0 and os.path.exists(diag_obj):
+    try_link("samp-server-diag.exe",
+             ["/FORCE:MULTIPLE", "/ENTRY:_DiagEntry@0"],
+             [alias_obj, stub_obj, diag_obj])
+else:
+    print("DIAG BUILD FAIL", (p.stdout + p.stderr)[-1000:])
 
 # Per-placeholder import verification from the map file: every mapped
 # placeholder must have resolved to its import_map lib symbol.
