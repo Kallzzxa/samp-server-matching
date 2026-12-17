@@ -6027,3 +6027,43 @@ samp-server-stubbed.exe 454656 B (orig 978944) in artifact
 samp-server-link-trial on run 49994978163; stubs crash if called, not
 byte-identical, not proven working. A link-only workflow
 (.github/workflows/link.yml) reuses the VC7.1 cache for fast iteration.
+
+## Class-name unification pass 2026-12-17 (link trial v3)
+
+Orig call-target aliasing: link_trial.py dumps COFF relocations
+against undefined symbols (container unit symbol + offset);
+locally, the orig exe dword at container_addr+offset gives the
+real callee address (REL32/DIR32). config/orig_aliases.csv
+(594 rows) maps invented undefined symbols to the unit symbol
+at that address. This resolves method/ctor/dtor names whose
+semantic name differs from the definition TU's invented name,
+which mechanical name/signature matching could not. Plus:
+propagation across class-name variants (same method+signature),
+distinctive method-name aliases (Decode/Decrypt/GetCircular/
+ToString/Update=SHA1/ReadCompressed...), RakNet extra TUs for
+link only (RPCMap/SocketLayer/DataBlockEncryptor/SimpleMutex/
+InternalPacketPool/RakSleep/rijndael/CheckSum; SocketLayer.cpp
+fails compile, open.mp-modified, needs SAMPRakNet), and
+un-static-ing 20 SQLite + 2 LZMA functions (line count kept)
+so invented callers can alias to them. Matching stays
+3573/3740 (main CI success each step).
+
+Strict unresolved unique / duplicates per link CI run:
+877/52 baseline (49994978163); 342/58 orig call-target 540
+aliases (49997542089); 318/58 propagation (49998225312);
+301/58 RakNet TUs (49998554692); 290/58 distinctive names +
+CheckSum (49999195613); 267/58 SQLite un-static
+(49999662844); 250/58 CRT lib aliases + LZMA/SQLite un-static
+(50000232662). CRT internals not pullable from libcmt even via
+alias+pull slot: _xtoa/_strtoxl/_doexit/__expandtime/
+___updatetlocinfo_lk/__tzset_lk/_report_failure/___ansicp/
+_siglookup (9). Remaining ~247 after ctor/dtor aliases:
+RPC handlers Func00497-0049D (~27, no unit reconstruction),
+SAMPRakNet/StubCore open.mp layer (~14, no source),
+SocketLayer version-mismatch (~8), ReliabilityLayer
+CUnk0045F7F0 methods (container big_45f7f0 unmatched, call
+deltas drift), CPool46/CConsole46 (Packet_ClientJoin TU
+unmatched container), ctor/dtor with no definition in any obj
+(inlined in orig), Helper0048 LZMA statics, sqlite37D helpers.
+Unblocking evidence: matched containers for delta voting, or
+reconstruction of the missing functions themselves.
