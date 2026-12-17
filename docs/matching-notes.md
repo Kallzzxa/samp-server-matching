@@ -5640,3 +5640,29 @@ these files. samp-server **3570/3740 (95.45%, bytes
 85.68%)**, total **4009/5243**. Remaining 170 (165 units +
 5 funclets). Plateau, satuan/round; 100% all-C++ not near,
 link step not done.
+
+## Batch 20 round 163 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+147 dosed, 2 honest skips (0x48f000 no cast/pointer seat,
+0x487e90 commuted-subscript proposal rejected), skipped
+smallfuncs44 x10 + logprintf x87 + big_45f7f0 attractor +
+Packet_ClientJoin (refuted r141) + funclet-hazard parents
+0x4802d0/0x4807f0. Theme: pointer/index/member-access form
++ cast-width/signedness seats. CI 49958676335 success on
+first try: zero unit gains zero unit losses, funclets
+178/183. Only 4 units changed obj detail; improvement
+kept: 0x484eb0 word-width subscript index 353->358 vs
+orig 359. Record commit reverts 3 size regressions:
+0x468c80 preload-then-inc 153->166 vs 152, 0x487040 f2
+via m_driver 595->598 vs 593, 0x48c6a0 EI SIB reload
+206->214 vs 209. amx_Exec pointer-to-pointer hdr deref /
+RunUpdateCycle pointer-arith remote / ProcessNetworkPacket
+address-of-first-element / GetOptimum memcpy reps+1 /
+StatisticsToString decayed-pointer deref / LoadPlugin
+signed version-compare cast all inert (exact 5176 / 4777
+vs 4780, funclet 0x4b0ff7 still uncredited / 3005 vs 2989
+/ 4552 vs 4548 / exact 2341 / 355 vs 360). samp-server
+**3570/3740 (95.45%, bytes 85.68%)**, total **4009/5243**.
+Remaining 170 (165 units + 5 funclets). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.
