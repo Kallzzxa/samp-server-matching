@@ -6067,3 +6067,29 @@ unmatched container), ctor/dtor with no definition in any obj
 (inlined in orig), Helper0048 LZMA statics, sqlite37D helpers.
 Unblocking evidence: matched containers for delta voting, or
 reconstruction of the missing functions themselves.
+
+## RPC handler reconstruction 2026-12-17 (link trial v4)
+
+The 26 unresolved Func00497-0049D symbols were RPC handlers
+registered by 0x49d510 (vtable slot 0x74, first arg = pointer
+to int RPC id in .rdata) but missing from the Ghidra inventory
+(gap functions between inventoried neighbours). Asm listings
+generated from orig bytes (sizes = extent to int3 padding),
+reconstructions in src/rpc44a.cpp (13) + src/rpc44b.cpp (13),
+defined with the registration TU's exact symbols
+?Func0049XXXX44C@@YAHPAX0@Z; orig handlers are void (eax
+leftover), so bodies fall off the end (C4716 disabled).
+RPC ids: 140,168,184,128,53,106,26,154,118,31,96,119,136,
+97,131,132,23,115,177,116,117,27,83,103,181,182.
+First CI (50008564376): 0 exact, A sizes within +-8, B +28..+101
+(EH frame / return-0 xor). Refinement (drop return 0, frameless
+exits via goto, sender-copy placement): 5 exact CI 50010557790
+(0x4979b0, 0x498950, 0x498d60, 0x4992a0, 0x499c50); most others
+within +-7 or exact-size byte mismatch (frameless-vs-ebp at
++0x20: 0x499720/0x499f70/0x49a280/0x49ac60/0x49ad60; 0x4999b0
+single byte +0x104). samp-server 3578/3745 (95.54%) after
+recording the 5 (denominator grows: gap functions counted when
+matched). Strict link unresolved 247 -> 219 unique, duplicates
+58. Also 9 evidence-backed ctor/dtor orig_aliases rows
+(CList37E/CQueue37E/CRangeList0045F7F0/CUnk00462950 ctor/
+CUnk00462940 dtor/CStr46 dtor, addresses from source comments).
