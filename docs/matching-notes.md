@@ -5729,3 +5729,34 @@ state decl (4552 vs 4548) / LoadPlugin sizeof->0x20
 Remaining 170 (165 units + 5 funclets). Plateau,
 satuan/round; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 166 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+132 dosed, 18 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. Theme: arithmetic/comparison expression-form
+seats (equivalent-bound, !x vs x==0 polarity, shift vs
+mul/div by constant, operand-order commute, multiply-add
+regrouping). CI 49966496142 success on first try: 3832
+MATCH, zero unit gains zero unit losses, funclets
+178/183. 17 units changed obj detail. Improvements kept:
+0x471c40 129->exact size byte mismatch, 0x4551a0
+718->722 vs orig 731, 0x4747d0 818->834 vs 827,
+0x4784b0 287->288 vs 303, 0x49b4c0 239->240 vs 243.
+Record commit reverts 9 size regressions: 0x40e190
+232->233 vs 228, 0x459b40 666->677 vs 659, 0x45e610
+1596->1600 vs 1595, 0x463e20 379->380 vs 346, 0x470990
+exact->263 vs 264, 0x4717e0 exact->196 vs 195, 0x474e80
+508->509 vs 507, 0x48a230 exact->275 vs 261, 0x48b560
+438->451 vs 425. amx_Exec OP_FILL /sizeof(cell)->>>2,
+ProcessNetworkPacket length<<3->length*8, GetOptimum
+clamp operand flip, LoadPlugin mask->modulo CSE break all
+inert (exact 5176 / 3005 vs 2989 / 4552 vs 4548 / 355
+vs 360); StatisticsToString + RunUpdateCycle honest
+skips (exact 2341 / 4777 vs 4780, funclet 0x4b0ff7
+still uncredited). samp-server **3570/3740 (95.45%,
+bytes 85.68%)**, total **4009/5243**. Remaining 170
+(165 units + 5 funclets). Plateau, satuan/round; 100%
+all-C++ not near, link step not done.

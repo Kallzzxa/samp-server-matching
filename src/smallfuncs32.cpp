@@ -1898,7 +1898,7 @@ int Func00470990(register void *volatile amx, register int *const params) /* B20
                 str136 = 0; /* R135: shared goto-join zero return inside Str helper (early returns since helper R122, goto join only open-coded pre-helper R106), orig TEST len/JLE 0x470a03 and TEST ESI/JZ 0x470a19 both jump to single XOR ESI,ESI at 0x470a2d with JMP over it after GetString; confirm 264 with PUSH EBX at +6 and one XOR merge, refute still 266. */
             }
         };
-        if (!(P4709.len > 0)) goto nostr147_4709; /* R147: Str helper boundary removed, alloca block open-coded (helper since R122, last boundary in unit; obj 266 vs orig 264 prefix MOV vs PUSH EBX). Confirm 264 PUSH EBX at +6; refute still 266. */
+        if (P4709.len < 1) goto nostr147_4709; /* R147: Str helper boundary removed, alloca block open-coded (helper since R122, last boundary in unit; obj 266 vs orig 264 prefix MOV vs PUSH EBX). Confirm 264 PUSH EBX at +6; refute still 266. */
         if (0 == (P4709.str = (char *)_alloca(1 + P4709.len))) goto nostr147_4709; /* B20R161: constant-left explicit zero test on alloca assignment, bare ! dropped (bare truthiness on str test in every live-path dose since assignment-in-condition R103/goto R106/R147; constant-left tried only on entry guard R112 and second guard R160; register-mutable id R156/register+volatile cell R158 kept, volatile name R159 reverted, obj exact264 mismatch); orig MOV ESI,ESP/TEST ESI,ESI/JZ XOR ESI,ESI 0x470a15-2d, str=ESI disjoint from EBX len+1/name, grouped PUSH EBX/ESI/EDI 0x470996-98. Explicit constant-left node may reseat str ESI claim. Confirm stays264 with delta shrink/MATCH, PUSH EBX at +6; refute inert264 or size leaves264. Semantics identical. */
         Helper00403350(P4709.str, (int)cell, 0, 1 + P4709.len);
         goto have_str147_4709;
@@ -2009,7 +2009,7 @@ struct CDef004717E0 {
     int m_1c;
     int m_20;
     int m_24;
-    int Respawn004717E0() const { int r = this->m_20; return r != -1 ? r * 1000 : -1; } /* R140: const member accessor respawn (free helper only before; orig respawn=EBP claimed before model=EBX, PUSH EBX/EBP/ESI; obj 197 vs orig 195). Confirm 195; refute inert. */
+    int Respawn004717E0() const { int r = this->m_20; return r == -1 ? -1 : r * 1000; } /* R140: const member accessor respawn (free helper only before; orig respawn=EBP claimed before model=EBX, PUSH EBX/EBP/ESI; obj 197 vs orig 195). Confirm 195; refute inert. */
 };
 
 // B19R12: respawn computed in a shaped inline helper

@@ -6124,7 +6124,7 @@ int Func00474E80_40d(void *amx, int *params) /* R83 plain outer params, inner Bo
        toward 507, test ebx,jl + inc/cmp/jle tail, frame
        0x28; refute: still 513 or entry cmp esi,ebx. */
     register int i = 0; /* R148: notify loop as highest>=0-guarded do-while, for-form dropped (orig mov ebx,highest/xor esi,esi/test ebx,ebx/jl exit 0x47503a-44, tail inc esi/cmp esi,ebx/jle 0x47505b-5e, obj496 vs orig507 frame0x28; guarded do-while tried only pre-macro-fetch shape obj513 R75/R103, for+inverted-continue R145 current). Continue evaluates ++i<=highest at orig inc/cmp/jle. Confirm test ebx,jl entry + inc/cmp/jle tail, size toward 507; refute inert 496/entry cmp. */
-    if (highest > -1) do { /* B20R166: notify-loop guard highest>-1, >=0 dropped (orig mov ebx,[edi+0x30d50]/xor esi,esi/test ebx,ebx/jl exit 0x47503a-0x475044, tail inc esi/cmp esi,ebx/jle 0x47505b-0x47505e, frame 0x28 size 507; obj 496, >=0 guard kept since guarded do-while R148, >-1 bound untried). Confirm test ebx/jl entry kept, size toward 507 frame 0x28; refute inert 496 (bound canonicalizes) or cmp ebx,-1 grows. Semantics identical. */
+    if (highest >= 0) do { /* B20R166 reverted: highest>-1 grew obj 508->509 vs orig 507 (orig mov ebx,[edi+0x30d50]/xor esi,esi/test ebx,ebx/jl exit 0x47503a-0x475044, tail inc esi/cmp esi,ebx/jle 0x47505b-0x47505e, frame 0x28 size 507; obj 496, >=0 guard kept since guarded do-while R148, >-1 bound untried). Confirm test ebx/jl entry kept, size toward 507 frame 0x28; refute inert 496 (bound canonicalizes) or cmp ebx,-1 grows. Semantics identical. */
         /* B20R103: notify-loop skip as inverted test + continue.
            Asm: orig call GetPlayer 0x475049 / test eax,eax /
            jz 0x47505b (the inc esi) / mov ecx,[ebp-8] / push
