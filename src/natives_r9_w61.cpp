@@ -270,16 +270,6 @@ enum EModel00480D70 { EModel00480D70_ }; /* B20R99 fix: file scope for WriteT<EM
 #pragma optimize("g", on) /* B20R122: global optimizations added, s+x retained (exact 345 sole diff push esi sunk below pool je; x/t/s/a/w tried R100-R119, g never scoped here). Orig pool test/push esi BETWEEN test and je 0x480d9b-9e, mov esi,params after je; global allocation re-prices shrink-wrapping esi save into fallthrough vs test/je gap. Confirm push esi +0x2d, mov esi after pool je, size 345; refute push sinks/size moves. Restore below unchanged. */
 #pragma optimize("w", on) /* R132 w+x */
 #pragma optimize("x", on) /* B20R119: x replaces w, s retained => sx combo (exact 345 sole diff push esi sunk below pool je; x alone R100, t R106, s R108, a R113, w R115 all inert singly, sx combination never scoped here). Orig pool test/push esi BETWEEN test and je 0x480d9b-9e, mov esi,params after je; size pricing plus Pentium-Pro scheduling jointly re-price shrink-wrapping esi save into fallthrough vs test/je gap. Confirm push esi +0x2d, mov esi after pool je, size 345; refute push sinks/size moves. Restore below unchanged. */ /* B20R115: w replaces a */ /* B20R113: assume-no-aliasing a added, s retained (exact 345 sole diff push esi sunk below pool je thru guard/claimant/copy-init R112, optimize x R100/t R106/s R108; aliasing never varied). Orig pool load/test 0x480d98-9b, push esi BETWEEN test and je 0x480d9d-9e, mov esi,params after je 0x480da4; reference aliases pool=g->m_8 and par=params bound between g je and pool test, alias claimants whose assumed aliasing with pool load may force esi save sink. a removes constraint so save sits test/je gap. Existing restore resets s+a. Confirm push esi +0x2d mov esi after pool je size 345; refute push sinks/mov hoists/size moves. */
-static __forceinline void WriteAll00480D70(CBitW61 &bs, int model,
-                                           float x, float y,
-                                           float z, float radius)
-{
-    bs.WriteT(model);
-    bs.WriteT(x);
-    bs.WriteT(y);
-    bs.WriteT(z);
-    bs.WriteT(radius);
-}
 int Func00480D70(void *, register int * const params) /* B20R118: unnamed amx parameter (orig amx never read, only params load [esp+0x140] 0x480da4 after pool je, push esi BETWEEN pool test and je 0x480d9d-9e; obj exact 345 sole diff push esi sunk below pool je through guard/par/inline/claimant/optimize doses R37-R117, amx named param-home claimant in every dose). Dropping the name removes that dead claimant ahead of params/esi, reseeding shrink-wrap so esi save dominates pool branch; type/mangling unchanged. Confirm push esi +0x2d, mov esi after pool je, size 345; refute push sinks or size moves. */ /* B20R91: register added to R90 const params home (orig g test/je no-pop 0x480d90-92, pool load/test 0x480d98-9b, push esi BETWEEN test and je 0x480d9d-9e to pop-esi tail 0x480eb1, mov esi,params only after je 0x480da4, esi read through model/floats/Send; size exact 345, sole diff push esi sunk below pool je through guard shapes, par birth points, inline guards R82-R88, params-direct R89, const home R90). Register param was tried only without const and without the pool-inline guard (flat R51, ternary-era R74); register plus write-once const makes the esi claimant an explicit register home live from entry across the pool branch while its first read stays dominated by the pool je, so the save should sit in the test/je gap and the load still sink below it. Confirm: push esi at +0x2d, mov esi after pool je, size 345. Refute: push still sinks, mov esi hoists above pool test, or size moves. Register and top-level const are not mangled. */ /* B20R90: top-level const params home (orig g test/je no-pop, pool load/test, push esi between test and je to pop-esi tail, mov esi,params after je, esi read through model/floats/Send; size exact 345 sole diff push esi sunk below pool je through guard shapes, par birth points, register param R51/R74, inline guards R82-R88, params-direct R89). Write-once const home makes esi claimant live across pool branch from entry while first read stays dominated, save should sit in test/je gap, load still sinks. Confirm push esi +0x2d size 345; refute push sinks or load hoists. Top-level const not mangled. */ /* B20R75: split-decl par after g check (see below) */
 {
     // B20R10F: guard via __forceinline GetSlotState
@@ -666,7 +656,11 @@ int Func00480D70(void *, register int * const params) /* B20R118: unnamed amx pa
                    float temps, the +2 orig keeps; radius
                    still declared first, model/bs order
                    and guard/send shapes untouched. */
-                WriteAll00480D70(bs, model137, x, y, z, radius); /* R167: forceinline write-sequence helper, five direct WriteT in every dose; confirm push esi in pool test/je gap at 345, quartet slot stores kept, no x87; refute inert push sinks or size moves. */
+                bs.WriteT(model137);
+                bs.WriteT(x);
+                bs.WriteT(y);
+                bs.WriteT(z);
+                bs.WriteT(radius);
                 /* B20R26: ushort sendId local with an
                    explicit (int) widening cast at the
                    Send call (fresh micro-axis; int

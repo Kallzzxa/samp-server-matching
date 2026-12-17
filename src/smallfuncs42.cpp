@@ -1675,10 +1675,7 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
     // m_2d31 direct (orig lea ecx,[ebx+0x90] quat copy,
     // ax=[ebx+0xbc] trailer, ax=[ebp] m_2d31; the
     // intermediate drv/direct mix was +2 bytes).
-    ((int *)&m_2d11)[0] = ((int *)&m_driver.m_12)[0]; /* R167: quat copy memberwise dword assigns, memcpy intrinsic dropped; confirm interleaved dword load/store pairs, eax dest kept, size toward 593; refute inert. */
-    ((int *)&m_2d11)[1] = ((int *)&m_driver.m_12)[1];
-    ((int *)&m_2d11)[2] = ((int *)&m_driver.m_12)[2];
-    ((int *)&m_2d11)[3] = ((int *)&m_driver.m_12)[3]; /* R134: quat copy via memcpy intrinsic, struct assign dropped (orig lea eax,[m_2d11] 0x48708a / lea ecx,[ebx+0x90] / esi,ecx interleaved dword loads/stores via edx=eax, eax dest lea kept for push eax into Convert422; obj 595 vs orig 593 through NormAngle040 R127 and register t R128 -- quat copy only ever struct-assign claimant (drv/direct address doses B18-B19), memcpy intrinsic expansion never tried here. Intrinsic dest-pointer claimant may keep single lea eax with no extra copy node, dropping the +2. Same 16 bytes/order. Confirm: 593, lea eax once, push eax at Convert; refute: 595 inert or rep movsd/size grows) */
+    memcpy(&m_2d11, &m_driver.m_12, 16); /* R134: quat copy via memcpy intrinsic, struct assign dropped (orig lea eax,[m_2d11] 0x48708a / lea ecx,[ebx+0x90] / esi,ecx interleaved dword loads/stores via edx=eax, eax dest lea kept for push eax into Convert422; obj 595 vs orig 593 through NormAngle040 R127 and register t R128 -- quat copy only ever struct-assign claimant (drv/direct address doses B18-B19), memcpy intrinsic expansion never tried here. Intrinsic dest-pointer claimant may keep single lea eax with no extra copy node, dropping the +2. Same 16 bytes/order. Confirm: 593, lea eax once, push eax at Convert; refute: 595 inert or rep movsd/size grows) */
     CBlock422 local;
     Convert422((m_2d55 = 1, &m_2d11), &local); /* R84: m_2d55 store sunk into first-arg comma (orig lea edx,[local]/push edx/push eax(m_2d11)/mov [ebx+0x2d55],1/call Convert at 0x4870ae-0x4870be; store-order axis after R83 volatile angle dose -- right arg lea/push evaluates first, then store+lea/push m_2d11, matching orig sunk store; same value/order) */
     // Batch 17 R2: angle local compared before the store

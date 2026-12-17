@@ -489,10 +489,7 @@ int Func004714C0(void *amx, int *params) /* R137: register-hinted params formal,
                Same values/checks/order. Confirm:
                push/pop esi slot temp, 138 toward 144;
                refute: stays 138 memory compare. */
-            const float dz167 = player->m_2d05 - *(float *)(params + 5); /* R167: helper body expanded inline at sole call site, param materialisation dropped; confirm fld range/x/y/z cells resident 0x4714f6-ff, push/pop esi slot temp, size 138 toward 144; refute inert 138 or cell reloads grow past 144. */
-            const float dy167 = player->m_2d01 - *(float *)(params + 4),
-                dx167 = player->m_2cfd - *(float *)(params + 3);
-            return *(float *)(params + 2) * *(float *)(params + 2) >= dx167 * dx167 + dy167 * dy167 + dz167 * dz167; /* R139: e live-range extension dropped with the preload restore above, e dies at its guard as orig esi temp does; result unchanged (guard proved e.v != 0). */ /* R135: e live range extended to the return (guard already proved e.v != 0, method returns 0/1, result unchanged), orig push esi/mov esi,[eax+ecx*4+0x24de4]/test esi,esi/pop esi at 0x4714de-e8 with pool=eax/p=edx/id=ecx live while obj folds slot to a memory compare at 138 vs orig 144; confirm push/pop esi slot temp appears and size moves 138 toward 144, refute e rematerialised as a tail memory compare or size grows past 144. */
+            return player->Method004714C0(*(float *)(params + 2), *(float *)(params + 3), *(float *)(params + 4), *(float *)(params + 5)) != 0; /* R139: e live-range extension dropped with the preload restore above, e dies at its guard as orig esi temp does; result unchanged (guard proved e.v != 0). */ /* R135: e live range extended to the return (guard already proved e.v != 0, method returns 0/1, result unchanged), orig push esi/mov esi,[eax+ecx*4+0x24de4]/test esi,esi/pop esi at 0x4714de-e8 with pool=eax/p=edx/id=ecx live while obj folds slot to a memory compare at 138 vs orig 144; confirm push/pop esi slot temp appears and size moves 138 toward 144, refute e rematerialised as a tail memory compare or size grows past 144. */
         }
         }
         }

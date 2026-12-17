@@ -5760,3 +5760,47 @@ still uncredited). samp-server **3570/3740 (95.45%,
 bytes 85.68%)**, total **4009/5243**. Remaining 170
 (165 units + 5 funclets). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Batch 20 round 167 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+147 dosed, 3 honest skips (0x465560/0x487730/0x4a974d
+call materialization already orig-shaped), skipped
+smallfuncs44 x10 + logprintf x87 + big_45f7f0 attractor +
+Packet_ClientJoin (refuted r141) + funclet-hazard parents
+0x4802d0/0x4807f0. Theme: call / argument / temporary-
+materialization form seats (argument temp hoist/sink,
+call-result named vs inline, return materialization,
+intrinsic vs memberwise/manual copy, sole-use helper
+wrap/expand). First CI 49969837459 failed compile-check
+(ok167 int from void* C2440, case-3 copy-loop temps
+C2361), fixed 8cba07a9; CI 49970174287 success: 3832
+MATCH, zero unit gains zero unit losses, funclets
+178/183. 25 units changed obj detail. Improvements kept:
+0x403e00 352->345 vs orig 333, 0x4066c0 401->392 vs 386,
+0x4519c0 exact size 386 byte mismatch, 0x453ac0 exact
+772, 0x45d290 456->451 vs 417, 0x468540 889->876 vs
+863, 0x4715d0 118->122 vs 121, 0x48b210 409->407 vs
+396, 0x48e0b0 1483->1481 vs 1452, 0x48f9e0 464->473
+vs 475, 0x47a120 exact-size first-diff unchanged.
+Record commit reverts 14 size regressions: 0x44ff40
+212->231 vs 213, 0x456240 exact->323 vs 367, 0x45be90
+284->282 vs 288, 0x470990 exact->265 vs 264, 0x4714c0
+151->130 vs 144, 0x4717e0 exact->197 vs 195, 0x474420
+930->920 vs 935, 0x4756b0 206->210 vs 200, 0x47a230
+326->320 vs 332, 0x47f9d0 exact->228 vs 230, 0x480d70
+exact->353 vs 345, 0x487040 595->609 vs 593, 0x48b560
+438->440 vs 425, 0x48f000 203->219 vs 205. amx_Exec
+OP_BREAK debug result inline in condition /
+StatisticsToString decl-init split / ProcessNetworkPacket
+maxConn decl split / RunUpdateCycle hoisted v25Arg /
+GetOptimum lenMain materialized once / LoadPlugin named
+h167 all inert (exact 5176 / exact 2341 / 3005 vs 2989 /
+4777 vs 4780 funclet 0x4b0ff7 still uncredited / 4552
+vs 4548 / 355 vs 360). CLzmaEnc scalars-first SDK
+repoint not taken: 0x48d950 takes enc in EBX (not SDK
+cdecl) and distTableSize ebp+0x88 still inconsistent
+with the front scalar block. samp-server **3570/3740
+(95.45%, bytes 85.68%)**, total **4009/5243**.
+Remaining 170 (165 units + 5 funclets). Plateau,
+satuan/round; 100% all-C++ not near, link step not done.

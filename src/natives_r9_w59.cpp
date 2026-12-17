@@ -1963,9 +1963,8 @@ int Func0047F9D0(void *, register int * const params) /* R156: register added to
            inlined the pool chain; cast under the
            current getter+condition-player+R82
            form never tried. Same id/order. */
-        unsigned short sendId167((unsigned short)params[1]); /* R167: named Send id temp hoisted before call; confirm 33d2 668b5604 claimant before Send pushes, Write8 al/ecx, size 230; refute inert. */
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
-                                 sendId167,
+                                 (unsigned int)(unsigned short)params[1],
                                  2); /* B20R162: explicit uint widening of ushort Send id, plain cast-of-cell dropped (double cast never here, twin F7E0 Write16 R135/R136; exact 230, obj dl/eax Write8). Orig xor edx,edx/mov dx,[esi+4] 0x47fa57-59 zero-extended id push. Confirm: 33d2 668b5604 at Send, size 230, Write8 al/ecx; refute: inert, dl/eax persists. Same id/order. */
         return 1;
       } else {

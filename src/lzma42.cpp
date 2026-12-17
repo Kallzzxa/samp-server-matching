@@ -2631,13 +2631,12 @@ clamp0048B560:
         register unsigned int *const aSon = p->m_28; /* B20R161: register+const aSon (obj 426 vs orig 425 frame 0x10; const-pointer only since B20R109, register+const aCut R156 aCycSize R158 aCyc R159 kept, hint never on aSon here). Orig mov ecx,[esi+0x28] 0x48b6bc write-once, push ecx 0x48b6bf immediately, never retained, len eax count edi dist ebp own seats; plain const-pointer copy is an equal claimant that may claim a seat and rotate the ecx load and push chain. Confirm: size toward 425 frame 0x10, ecx aSon load and push chain; refute: inert 426 or frame grows. */
         unsigned char *const aCur = p->m_0;
         const unsigned int aPos = p->m_4;
-        unsigned int *distCount = dist + count; /* R167: hoist dist+count argument into named temp before call, inline rightmost arg in every prior form, orig lea ecx,[ebp+edi*4]/push ecx 0x48b6ab first in call setup before ecx field load/push chain; confirm lea/push first and ecx chain, size toward 425 frame 0x10; refute inert 426 or frame grows. */
         count = (ECount0048B560)(/* R140: direct footer, no result claimant (obj 426 vs orig 425 frame 0x10; r138 form regressed b3a0, untried in Hc4 tail single spec call). Confirm 425 frame 0x10; refute inert 426/growth revert. */ /* R134: const-pointer result decl-init at call, twin 0x48b210 R127 form (obj 426 vs orig 425 frame 0x10; register result R106 kept, result decl separated from call by field-arg copies and plain mutable in every form here, const/decl-init never tried -- register len R125 was reverted R130, not repeated). Orig result is edi write-once: mov edi,eax 0x48b6d2, sub edi,ebp dist 0x48b6d4, sar edi,2 0x48b6d9, held across advance tail to mov eax,edi return, never reseated, count edi home reused sequentially. Confirm: edi result sub/sar chain, size toward 425 frame 0x10; refute: inert 426 or frame grows) */
             Helper0048ADC0_424(len, lenLimitReg, matchPos,
                                     aPos, aCur, aSon,
                                     aCyc, aCycSize,
                                     aCut,
-                                    distCount) - dist); /* R140: direct footer, see above */ /* R135: upstream Hc4 footer pointer-difference offset form, twin 0x48b3a0 form and 0x48b210 R129, orig mov edi,eax / sub edi,ebp / sar edi,2 0x48b6d2-0x48b6d9; confirm size toward orig 425 frame 0x10, edi sub/sar chain; refute inert 426. */
+                                    dist + count) - dist); /* R140: direct footer, see above */ /* R135: upstream Hc4 footer pointer-difference offset form, twin 0x48b3a0 form and 0x48b210 R129, orig mov edi,eax / sub edi,ebp / sar edi,2 0x48b6d2-0x48b6d9; confirm size toward orig 425 frame 0x10, edi sub/sar chain; refute inert 426. */
     }
 advance:
     /* R34: spelled advance tail, twin 0x48b3a0 R33
