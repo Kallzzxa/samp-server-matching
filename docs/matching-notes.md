@@ -5527,3 +5527,57 @@ LzmaDecode and 0x48e0b0 TryDummy look far from SDK, not
 worth chasing via SDK. Relay repo was one commit behind, so
 its unmatched list still named the 5 LZMA units adopted in
 round 130; ignore that part.
+
+### Relay 2026-12-17 (2): orig CLzmaEnc offsets
+
+Method: orig instructions aligned against SDK 9.20 compiled
+with Byte pad[0x94] after numAvail; displacement of each
+instruction pair compared. Field names from SDK 9.20 offsetof
+shifted +0x94. Sources: 0x48dde0, 0x48d950, 0x48c780,
+0x48c6a0.
+
+Matching offsets (delta 0, already right with the pad):
+opt 0x534 (elem 0x30), g_FastPos 0x30534, ProbPrices
+0x30d34, matches 0x30f34.
+
+Differing offsets (upstream+pad -> orig, delta):
+optimumEndIndex 0x48c->0x18, optimumCurrentIndex
+0x490->0x1c, longestMatchLength 0x494->0x20, numPairs
+0x498->0x24, numAvail 0x49c->0x28, numFastBytes
+0x317c8->0x2c, additionalOffset 0x317cc->0x30, reps[0]
+0x317d0->0x34, state 0x317e0->0x44, posSlotPrices
+0x317e4->0x317c8 (-0x1c), distancesPrices
+0x31be4->0x31bc8 (-0x1c), alignPrices 0x323e4->0x323c8
+(-0x1c), isMatch 0x32444->0x32408 (-0x3c), isRep
+0x325c4->0x32588 (-0x3c), posSlotEncoder
+0x327a4->0x32768 (-0x3c), lenEnc (+0x3fc)
+0x32ea4->0x32e6c (-0x38), repLenEnc (+0x3fc)
+0x376ec->0x376b4 (-0x38). The four asked displacements:
+posSlotPrices -0x1c, distancesPrices -0x1c,
+posSlotEncoder -0x3c, isRep -0x3c.
+
+Consistent arithmetic: numFastBytes + additionalOffset +
+reps[4] + state = 4+4+16+4 = 0x1c, exactly the -0x1c delta.
+Next eight upstream scalars (alignPriceCount, distTableSize,
+lc, lp, pb, lpMask, pbMask, litProbs) = 0x20, total -0x3c
+from isMatch on. So orig struct appears to move those
+scalars to the front. One inconsistency: distTableSize
+reads at ebp+0x88 and matchPriceCount at ebp+0x80 in
+0x48dde0, while the 0x20 hypothesis puts distTableSize in
+the front block around 0x48..0x68; exact scalar placement
+not yet derivable.
+
+Untrusted: lc/lpMask/pbMask/litProbs rows in 0x48c780 (one
+upstream field paired to several orig offsets 0x48, 0x54,
+0x58, 0x60 = instruction alignment drift). Fields after
+nowPos64 (8B, align 8): pad 0x94 is 4 mod 8, alignment
+adjustment may skew +pad offsets there. matchFinderBase:
+upstream 0x470 at 0x1c, but orig 0x1c is already
+optimumCurrentIndex; its orig position unknown, do not
+guess.
+
+Verifiable next step (not yet tried on relay side): rewrite
+CLzmaEnc with scalars-first order per this table, then check
+whether 0x48dde0 and 0x48d950 match directly. Rounds: try
+this as a dose on a copy of src/lzma (do not break the 5
+matched SDK units; their offsets must stay), CI is judge.
