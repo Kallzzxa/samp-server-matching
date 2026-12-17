@@ -5496,3 +5496,34 @@ all inert (5176 exact / 2341 exact / 3005 vs 2989 /
 85.68%)**, total **4009/5243**. Remaining 170 (165
 units + 5 funclets). Plateau, satuan/round; 100%
 all-C++ not near, link step not done.
+
+## Relay note 2026-12-17: LZMA CLzmaEnc layout (external Claude)
+
+No patch this round; one finding that may unlock several LZMA
+units at once. 0x48dde0 FillDistancesPrices (407 B) is
+instruction-identical to official SDK C at /Ob1; only CLzmaEnc
+field offsets differ. Inserting Byte _samp_pad[0x94] after
+numAvail in the 9.20 source (src/lzma/LzmaEnc.c) makes
+g_FastPos and ProbPrices offsets match orig, but four other
+offsets still miss by -0x3c, -0x3c, -0x1c, -0x1c relative to
+the padded build. Conclusion: orig CLzmaEnc layout matches no
+SDK tried (4.58-9.22); some array sizes between opt and
+posSlotPrices differ. GetOptimumFast 0x48d950 also uses this
+layout: orig [ebx+0x20..0x28] vs SDK [ebx+0x494..0x49c].
+Reconstructing the orig layout from observed offsets could
+let several units repoint to SDK C at once; full combination
+not yet tried. Next rounds: derive field offsets from orig
+asm of 0x48dde0/0x48d950/0x48c780 and solve array sizes
+between opt and posSlotPrices; do not repoint blindly.
+
+Other candidates (size/similarity guesses only, NOT proof):
+0x48c6a0 209 Backward (SDK 215), 0x48c780 4548 GetOptimum
+(SDK 4712), 0x48aad0 374 MatchFinder_Create (SDK 360),
+0x48b210/0x48b3a0/0x48b560 396/446/425 Bt3/Hc4
+GetMatches/Skip, 0x48b7a0/0x48b850/0x48b930 163/213/171
+Skip variants. Sizes all slightly off SDK, so LzFind.c may
+be a different revision; version unknown. 0x48a230
+LzmaDecode and 0x48e0b0 TryDummy look far from SDK, not
+worth chasing via SDK. Relay repo was one commit behind, so
+its unmatched list still named the 5 LZMA units adopted in
+round 130; ignore that part.
