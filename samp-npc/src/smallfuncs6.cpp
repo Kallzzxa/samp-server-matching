@@ -1497,14 +1497,11 @@ CNode0040EEA0 *CUnk0040EEA0::Wrap(CNode0040EEA0 *src, int offset, int size,
     } else {
         node->m_2f = 0;
     }
-    int bits = size * 8;
-    int aa = a;
-    int bb = b;
-    node->m_2b = bits;
+    node->m_2b = size * 8;
     node->m_23 = 0;
     node->m_27 = 0;
-    node->m_1b = aa;
-    node->m_1f = bb;
+    node->m_1b = a;
+    node->m_1f = b;
     node->m_wf = src->m_wf;
     node->m_be = src->m_be;
     node->m_w0 = src->m_w0;

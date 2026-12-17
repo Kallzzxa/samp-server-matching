@@ -395,8 +395,7 @@ void CUnk00401B20::Wrap(CItem00401B20 **p)
         m_head->m_prev = m_cur;
         m_cur->m_prev = m_head;
         m_cur->m_next = m_head;
-        CItem00401B20 *item = *p;
-        m_cur->m_0 = item;
+        m_cur->m_0 = *p;
         m_count = 2;
         m_cur = m_head;
     } else {
@@ -1448,9 +1447,7 @@ int Wrap0041FFC0(int *cells, int *out)
         int total = 0;
         int i = *out;
         while (i > 0) {
-            char *bufp = buf;
-            char **endp = &end;
-            Helper0041FE90(bufp, endp, 10, *cells);
+            Helper0041FE90(buf, &end, 10, *cells);
             total += end - buf;
             cells++;
             i--;
