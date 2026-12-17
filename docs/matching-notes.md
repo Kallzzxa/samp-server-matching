@@ -6213,3 +6213,32 @@ Remaining 4 unresolved, all honest-evidence blocks:
 Duplicates 58 unchanged (CRT reconstructions vs libcmt,
 /FORCE:MULTIPLE kept). Link exe still not proven working:
 4 unresolved slots + duplicate-definition picks.
+
+## Final link pass 2026-12-17 (link trial v8): zero unresolved
+
+Last 4 unresolved resolved (commit fb1f6315):
+- Three conflated invented symbols split per call site in
+  reconstruction source, each aliased to its true orig
+  target (call targets read from orig bytes):
+  CNode00466030::Call (0x465f60 container -> 0x484600) vs
+  Call2 (0x466030 container -> 0x484b70);
+  CSub004501A0::Helper2 (m_sub -> 0x44d9d0 Reset) vs
+  Helper3 (m_sub2 -> 0x4629b0 unlock);
+  CWrap424::Wrap (first -> 0x46e830) vs Wrap2
+  (second -> 0x46bb60).
+- Helper00432620 = sqlite selectAddSubqueryTypeInfo
+  (Walker.xSelectCallback built by sqlite3SelectAddTypeInfo
+  reconstruction). Exported via
+  selectAddSubqueryTypeInfoExport on a blank sqlite3.c line
+  (line count unchanged, lookupNameExport precedent);
+  link_defs naked jmp forwards the invented symbol.
+  No matching regression this time.
+Result: strict link unresolved 4 -> 0 unique, duplicates
+58 unchanged (/FORCE:MULTIPLE kept, CRT reconstructions vs
+libcmt). samp-server-stubbed.exe now links rc=0 with zero
+unresolved, size 602112 vs orig 978944, artifact
+samp-server-link-trial (link CI 50023178873). Matching
+unchanged samp-server 3582/3749 (95.55%, main CI
+50023178792). Exe NOT proven working: duplicate-definition
+picks and unmatched reconstructions remain; runtime test
+on user PC is the next proof.
