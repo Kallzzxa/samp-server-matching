@@ -1,3 +1,4 @@
+#pragma warning(disable: 4716) // orig handlers are void; eax leftover
 // Decompiled SA-MP RPC handlers from samp-server.exe
 // (SA-MP 0.3.DL-R1), batch rpc44b: 13 handlers in
 // 0x004999b0-0x004ad60 (RPC ids 97, 131, 132, 23, 115,

@@ -1,3 +1,4 @@
+#pragma warning(disable: 4716) // orig handlers are void; eax leftover
 // Reconstructed SA-MP RPC handlers (batch rpc44a): 13 handlers
 // in 0x004979b0-0x004999a5, from asm/text/func_XXXXXXXX.s.
 // Struct/method/global names are placeholders encoding the
