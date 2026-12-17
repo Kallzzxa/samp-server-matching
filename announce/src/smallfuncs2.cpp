@@ -284,8 +284,9 @@ void *Func00405F86(unsigned int num, unsigned int size)
     if (!alloc) {
         alloc = 1;
     }
-    void *p = 0;
+    void *p;
     for (;;) {
+        p = 0;
         if (alloc <= 0xffffffe0) {
             if (g_mode00405F86 == 3) {
                 alloc = (alloc + 15) & ~15;
@@ -672,7 +673,10 @@ char *Func004033DC()
     for (;;) {
         char c = *p;
         if ((unsigned char)c <= ' ') {
-            if (!c || !inquote) {
+            if (!c) {
+                return p;
+            }
+            if (!inquote) {
                 break;
             }
         }

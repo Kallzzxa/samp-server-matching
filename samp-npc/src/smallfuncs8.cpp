@@ -308,8 +308,8 @@ int Wrap00421080(void *amx, int *params)
         Helper0041FB60(amx, 0xa);
         return 0;
     }
-    int out;
     char buf[0x40];
+    int out;
     Helper0041FDC0(buf, phys, 0, 0x7fffffff);
     if (Helper0041E470(amx, &out, buf)) {
         return -1;
