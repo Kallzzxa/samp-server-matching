@@ -1503,8 +1503,7 @@ int CUnk0045E610::Send(register CBit45 *bitStream, register const int mtuSize, /
                 m_728.Release(packet);
                 continue;
             }
-            register const int sumBits161 = bitStream->m_0 + size; /* B20R161: priority bit sum extracted into a named register const claimant (obj 1584 vs orig 1595; fused compare in every dose at this site, resend twin inverted R113, register maxBits R157, register ackBits R159 and ternary maxBits birth B20R160 inert). Orig mov edx,[ecx] bitStream m_0 0x45ea3a, add edx,eax size 0x45ea3c, cmp edx,[esp+0x24] maxBits slot 0x45ea3e, jg exit 0x45ea42: the sum is its own edx value node compared against the maxBits slot, not folded into a maxBits register load. Confirm size toward 1595 with edx sum and slot compare kept; refute inert 1584 or sumBits161 takes a slot or callee-saved home. Same values, compare sense and order, semantics and mangling unchanged. */
-            if (sumBits161 > maxBits) {
+            if (bitStream->m_0 + size > maxBits) {
                 m_68[i].Insert(&packet, 0); /* B20R31: direct index, orig Insert ecx=headptr-4 */
                 break;
             }

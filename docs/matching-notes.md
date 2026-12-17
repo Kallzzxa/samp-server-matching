@@ -5581,3 +5581,28 @@ CLzmaEnc with scalars-first order per this table, then check
 whether 0x48dde0 and 0x48d950 match directly. Rounds: try
 this as a dose on a copy of src/lzma (do not break the 5
 matched SDK units; their offsets must stay), CI is judge.
+
+## Batch 20 round 161 (2026-12-17)
+
+48 workers (6 coordinators x 8) over the 165-unit pool:
+150 dosed, 0 honest skips, skipped smallfuncs44 x10 +
+logprintf x87 + big_45f7f0 attractor + Packet_ClientJoin
+(refuted r141) + funclet-hazard parents 0x4802d0/
+0x4807f0. CI 49953588257 success on first try: 3832/4152,
+zero unit gains zero unit losses, funclets 178/183.
+Only 3 units changed obj detail vs round 160 record
+baseline; rest inert. Improvement kept: 0x44ff40
+volatile cnt dropped 216->212 vs orig 213. Record commit
+reverts size regressions: 0x45e610 sumBits161 claimant
+1596->1600 vs 1595, 0x475830 constant-left bound
+192->202 vs 197. amx_Exec OP_STOR_ALT operand-first
+commute / StatisticsToString register const
+kbitsPerSecondReceived / ProcessNetworkPacket register
+const outBytes / RunUpdateCycle grouped sendTime/recvTime
+declarators / GetOptimum register const litProbs all
+inert (5176 exact / 2341 exact / 3005 vs 2989 / 4777 vs
+4780, funclet 0x4b0ff7 still uncredited / 4552 vs 4548).
+samp-server **3570/3740 (95.45%, bytes 85.68%)**, total
+**4009/5243**. Remaining 170 (165 units + 5 funclets).
+Plateau, satuan/round; 100% all-C++ not near, link step
+not done.
