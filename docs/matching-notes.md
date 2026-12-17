@@ -6269,3 +6269,6 @@ pragma "" (inert, obj 2010 vs 1986 same as sax),
 0x49a570 state split (597 vs 581, worse), volatile
 length prologues (inert, +0x20 diff unchanged),
 0x49a7c0 state split (481 vs 484, unchanged).
+Correction: baseline 0x49e480 obj was 1733 (sax), relay
+pragma "" obj 2010 vs orig 1986 is much closer (+24 vs
+-253), restored. 0x482f40 frame 0x18 in both versions.
