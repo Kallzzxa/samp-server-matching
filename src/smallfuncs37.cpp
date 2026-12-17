@@ -461,7 +461,7 @@ int Func00403E00(void *amx /* R75: plain amx+cells restore row mangling YAHPAXPA
             tail_37A: ;
             }
             if (!p[1]) break; /* B20R114: lookahead tail, see above */
-            ++p;
+            p += 1; /* B20R162: compound-assign pointer advance, format walk only (orig add ebp,4 0x403f34 after next-cell load; ++p since R114 lookahead, obj 352 vs orig 333 at R160). Confirm add ebp,4 tail, size toward 333; refute inert/growth. Semantics identical. */
         } while (1); /* B20R32: p walk, see above */
     return *(volatile int *)&count; /* B20R160: single-site volatile-cast count read at format return (orig 0x403f41 mov eax,[esp+0x14] count slot after loop tail, then pop ebp/edi/esi/ebx; whole-local volatile count reverted B19R11/R12, case-0 cast B20R95, return-site cast untried; obj 352 vs orig 333). Forces the slot load instead of a register/edi substitution. Confirm mov eax,[count slot] at epilogue, size toward 333; refute inert (already slot load) or growth. Semantics identical, mangling/frame unchanged. */
 }
@@ -1333,7 +1333,7 @@ int Func004066C037B(void *amx /* R80 plain amx */ /* B20R74: register amx in cur
                (done/dst call first) or inert/growth. Semantics
                identical. (R76 comment block above becomes stale.) */
  /* R107: count statement moved ahead of start/done increments (orig 004067df count slot load first, then inc ebx/inc edi, dec/test/store sink after; R84 binary form kept, statement order never varied). Semantics identical: count/start/done independent. */
-        } while ((count--, ++start, ++done, (unsigned char)start & 3)); /* R158: byte-width tail test, see guard above */ /* B20R114:
+        } while ((--count, ++start, ++done, (unsigned char)start & 3)); /* B20R162: prefix decrement in align-loop comma tail (orig inc ebx/inc edi/dec ecx/test bl,3 0x4067e7-f1; count-- postfix in every dose, ++start/++done already prefix). Confirm dec ecx + count slot store, size toward 386; refute inert/growth. Value discarded, semantics identical. */ /* R158: byte-width tail test, see guard above */ /* B20R114:
            align tail fused into the loop condition (orig count
            load/inc ebx/inc edi/dec ecx/test bl,3/store/jnz as one
            tail sequence 0x4067df-0x4067f1; three separate tail
@@ -3273,7 +3273,7 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
 #undef name
         nameReg = *(char *volatile *)&name; /* R158: volatile-cast name arg-slot read at non-hit reload (plain param read since R118; orig 0x451a7d mov ebx,dword ptr [esp+0x24] reloads name arg slot after inline strcmp clobbers bl, before inc edi/add ebp,4/cmp edi,edx). Plain read can CSE against the earlier nameReg assignment and elide the reload; volatile cast forces the arg-slot load at this site only, initial load untouched. Confirm ebx arg-slot reload before inc/add, frame sub 0x10, size toward 386; refute inert or extra slot/growth. Semantics identical: same pointer value, mangling unchanged. */ /* R118: explicit name reload on non-hit path (orig inline strcmp clobbers bl, then 00451a7d mov ebx,[esp+0x24] name arg slot before inc edi/add ebp,4/cmp; nameReg assigned once after tick call in every prior dose, reload only implicit via plain-param R44). Reassigning from the param at the orig point mirrors the arg-slot reload ahead of the fused tail. Confirm ebx arg-slot reload before inc/add toward 386 frame sub 0x10; refute inert (CSE keeps nameReg) or extra slot/growth. Semantics identical: same pointer value. */
 #define name nameReg
-    } while ((++i, cur137++, i < count)); /* B20R114: loop tail fused
+    } while ((++i, cur137 += 1, i < count)); /* B20R162: compound-assign cursor advance in loop tail (orig inc edi/add ebp,4/cmp edi,edx 0x451a81-87; cur137++ postfix since R114 tail fusion). Confirm inc/add/cmp tail, frame sub 0x10, size toward 386; refute inert/growth. Semantics identical. */ /* B20R114: loop tail fused
        in orig order inc edi/add ebp,4/cmp edi,edx/jc
        0x451a81-0x451a87 (cur++ statement before ++i test in
        every prior dose, R107 fused i only). Confirm inc/add/cmp

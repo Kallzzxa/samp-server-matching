@@ -2299,7 +2299,12 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             pri = ((ucell)pri >= (ucell)alt);
             break;
         case OP_INC_PRI:
-            pri++;
+            /* B20R162: pre-inc statement form, never-dosed handler
+               (STOR_ALT commute R161, _S operand-first series inert).
+               Orig OP_INC_PRI enters GEQ tail inc ebx 0x4027e1, pri
+               slot store 0x4027e2. Confirm exact size kept, fewer diff
+               bytes or amx=EDI/data=ESI; refute inert canonicalised. */
+            ++pri;
             break;
         case OP_SLESS:
             pri = (pri < alt);

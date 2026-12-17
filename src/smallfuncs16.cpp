@@ -2196,7 +2196,11 @@ int Func0040E190(register CUnk0040E190 *const p, /* B20R116: const p formal, reg
            dest2/rem updates move before the break as
            orig. Node still not advanced when
            newRem<0, advanced when newRem==0. */
-        dest += n; /* B20R120 */
+        dest = dest + n; /* B20R162: expanded assign, compound in every dose
+           (exact 228 kept improving). Orig reload-add-store: mov ecx,[esp+0x1c]
+           dest / add ecx,eax / mov [esp+0x1c],ecx 0x40e227-33, no slot RMW.
+           Confirm 228 kept, first-diff advances, reload-add-store form;
+           refute inert exact or size moves, restore compound. */ /* B20R120 */
         /* R75W28: newRem eliminated -- orig has ONE
            remaining value: edi homed [esp+0x10],
            sub edi,edx, stored back, js on the sub

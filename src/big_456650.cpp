@@ -822,9 +822,13 @@ void __stdcall ProcessNetworkPacket(
             if (node->m_0.Equal(&systemAddress)) {
                 remote =
                     rakPeer->Method00453950(systemAddress, 1, 1);
-                if (!remote)
-                    remote =
-                        rakPeer->Method00455C60(systemAddress, 6);
+                /* B20R162: ternary assignment replaces if-guard, form
+                   never dosed on this unit. Orig mov esi,eax 0x456824,
+                   test esi,esi 0x456826, jnz 0x456851 skipping the
+                   fallback call 0x456842. Confirm obj drops from 3007
+                   toward 2989; refute stays 3007 or grows, revert. */
+                remote = remote ? remote :
+                    rakPeer->Method00455C60(systemAddress, 6);
                 if (remote) {
                     /* B20R74: register hint on time (obj 2991
                        vs orig 2989, +2; R73 found hint inert,

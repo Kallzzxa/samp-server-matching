@@ -3114,7 +3114,7 @@ int Func0049E480(unsigned int ip,
         // ebx,1000 -- a plain int competes for a
         // frame slot).
         /* B20R31: no global pool re-read; orig reloads pool from its frame slot [esp+0x44] around Score, never g_004FC438->m_8 in the loop. */
-        for (register int i = 0; /* B20R38: orig i in ebx (xor ebx, push ebx args, movzx ecx,bx npc index, inc/cmp ebx,1000), no slot */ i < 1000; i++) { // B19R4: case-local
+        for (register int i = 0; /* B20R38: orig i in ebx (xor ebx, push ebx args, movzx ecx,bx npc index, inc/cmp ebx,1000), no slot */ i < 1000; ++i) { /* B20R162: pre-increment both c/d loops, i++ in every dose (register i B20R38, split advance R118, explicit ptr R119, name/nameLen R150/R160); orig inc ebx/cmp ebx,0x3e8/jl 0x49e85c-63 c and 0x49e9b5 d, i=ebx no slot, value discarded. Confirm size/match moves toward orig 1957, inc ebx loop tail kept; refute inert 2010 or i reseats off ebx. Same iterations/order, no new slot, not mangled. */ // B19R4: case-local
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[(unsigned short)i] != 0)
@@ -3219,7 +3219,7 @@ int Func0049E480(unsigned int ip,
         // ebx,1000 -- a plain int competes for a
         // frame slot).
         /* B20R31: no global pool re-read; orig reloads pool from its frame slot [esp+0x44] around Score, never g_004FC438->m_8 in the loop. */
-        for (register int i = 0; /* B20R38: orig i in ebx (xor ebx, push ebx args, movzx ecx,bx npc index, inc/cmp ebx,1000), no slot */ i < 1000; i++) { // B19R4: case-local
+        for (register int i = 0; /* B20R38: orig i in ebx (xor ebx, push ebx args, movzx ecx,bx npc index, inc/cmp ebx,1000), no slot */ i < 1000; ++i) { /* B20R162: pre-increment both c/d loops, i++ in every dose (register i B20R38, split advance R118, explicit ptr R119, name/nameLen R150/R160); orig inc ebx/cmp ebx,0x3e8/jl 0x49e85c-63 c and 0x49e9b5 d, i=ebx no slot, value discarded. Confirm size/match moves toward orig 1957, inc ebx loop tail kept; refute inert 2010 or i reseats off ebx. Same iterations/order, no new slot, not mangled. */ // B19R4: case-local
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[(unsigned short)i] != 0)

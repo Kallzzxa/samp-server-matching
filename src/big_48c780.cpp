@@ -1346,7 +1346,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             unsigned int dist;
             unsigned int price2;
             while (len > EU(p, 0x30f34 + pairIndex * 4))
-                pairIndex += 2;
+                pairIndex = pairIndex + 2; /* B20R162: expanded assign vs compound (obj 4552 vs orig 4548, frame 0x64 vs 0x6c; compound form in every dose, add-tree commutes R96-R111 were different seats). Orig pairIndex ECX-resident in loop: ADD ECX,0x2 0x48cbe7, slot store mov [esp+0x80],ecx only after loop 0x48cbee. Confirm size toward 4548 and/or frame toward 0x6c; refute inert 4552/0x64. Relay scalars-first layout gives no safe offset dose: offsets here already hardcoded orig. */
             dist = EU(p, 0x30f38 + pairIndex * 4);
             price2 = EU(p, 0x32e6c + (posState * 0x110 + len) * 4) +
                      price +
