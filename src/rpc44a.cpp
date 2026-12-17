@@ -275,7 +275,8 @@ int Func0049856044C(void *arg0, void *arg1)
         }
         CId44R sender = arg->m_8;
         CBit44R bs(data, (length / 8) + 1, 0);
-        if (g_004FC43844R->m_5e != 1) {
+        register int state = g_004FC43844R->m_5e;
+        if (state != 1) {
             goto done44r;
         }
         CPlayerPool44R *pool = g_004FC43844R->m_8;
@@ -286,8 +287,8 @@ int Func0049856044C(void *arg0, void *arg1)
         if (!pool->m_24de4[(unsigned short)id]) {
             goto done44r;
         }
-        int id2 = g_0051C18C44R->V57(sender);
         int classid = 1;
+        int id2 = g_0051C18C44R->V57(sender);
         bs.ReadBits((char *)&classid, 32, 1);
         if ((unsigned int)classid >= 0x13f) {
             goto done44r;
@@ -613,8 +614,7 @@ int Func0049951044C(void *arg0, void *arg1)
         bs.ReadBits((char *)&f.a, 32, 1);
         bs.ReadBits((char *)&f.b, 32, 1);
         bs.ReadBits((char *)&f.type, 32, 1);
-        register int state = g_004FC43844R->m_5e;
-        if (state != 1) {
+        if (g_004FC43844R->m_5e != 1) {
             goto done44r;
         }
         if (!vehpool || !pool) {
@@ -634,11 +634,10 @@ int Func0049951044C(void *arg0, void *arg1)
         if (!veh) {
             goto done44r;
         }
-        int vehid = f.vehid;
-        if (!player->Method00465B90(vehid)) {
+        if (!player->Method00465B90(f.vehid)) {
             goto done44r;
         }
-        if (player->m_3022 != (unsigned short)vehid) {
+        if (player->m_3022 != (unsigned short)f.vehid) {
             goto done44r;
         }
         if (f.type == 2) {
@@ -648,7 +647,7 @@ int Func0049951044C(void *arg0, void *arg1)
         } else if (f.type == 3) {
             veh->Method0048A4C0(id, f.a, f.b);
         } else if (f.type == 4) {
-            player->Method00485EB0(vehid, f.a, f.b);
+            player->Method00485EB0(f.vehid, f.a, f.b);
         }
     }
 done44r:

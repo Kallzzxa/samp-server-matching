@@ -577,9 +577,8 @@ int Func0049A7C044C(void *arg0, void *arg1)
             CGamemode44S *gamemode;
         } f;
         CBit44S bs(data, length / 8 + 1, 0);
-        int state;
         if (!g_004FC43844S ||
-            (state = g_004FC43844S->m_5e) != 1) {
+            g_004FC43844S->m_5e != 1) {
             goto done;
         }
         CPlayerPool44S *pool = g_004FC43844S->m_8;
@@ -596,7 +595,7 @@ int Func0049A7C044C(void *arg0, void *arg1)
         bs.ReadBits((char *)&f.v6, 32, 1);
         CFilter44S *filter = g_004FC43844S->m_4;
         f.type = 0;
-        int w = f.w;
+        register int w = f.w;
         CObjPool44S *objpool = g_004FC43844S->m_14;
         f.gamemode = g_004FC43844S->m_0;
         if (objpool->Method004652E0(w)) {
