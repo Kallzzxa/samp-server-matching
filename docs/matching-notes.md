@@ -5848,3 +5848,22 @@ custom 4552) and LzmaEnc_Init 0x48e760 obj 304 vs orig 303
 (custom exact-size) — both reverted to custom
 reconstructions. samp-server **3573/3740 (95.53%, bytes
 85.89%)**, total **4012/5243**, remaining 167.
+
+## Link trial 2026-12-17 (first attempt)
+
+tools/link_trial.py + CI step: all 154 samp-server sources
+compile with VC7.1 (0 failures), objects ordered by lowest
+original address, link.exe with libcmt/libcpmt + import libs.
+Strict link fails: 4207 unresolved externals, 79 duplicate
+symbols (CI 49980466352 / 49980906467). Cause: reconstructions
+declare per-TU invented extern names (g_004xxxxx globals,
+Helper004xxxxx, Import004xxxxx) whose definitions live in
+other TUs under different invented names/mangling, so units
+byte-match individually but do not yet form one program.
+This is the real remaining link work: a shared globals/
+extern-name unification pass, not more dose rounds.
+/FORCE:MULTIPLE /FORCE:UNRESOLVED produced
+samp-server-forced.exe 438272 B vs orig 978944 (artifact
+samp-server-link-trial on run 49980906467, with .map + full
+linker logs) — function-test only, unresolved slots will
+crash if hit; not byte-identical, not proven working.
