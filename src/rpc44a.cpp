@@ -275,8 +275,7 @@ int Func0049856044C(void *arg0, void *arg1)
         }
         CId44R sender = arg->m_8;
         CBit44R bs(data, (length / 8) + 1, 0);
-        register int state = g_004FC43844R->m_5e;
-        if (state != 1) {
+        if (g_004FC43844R->m_5e != 1) {
             goto done44r;
         }
         CPlayerPool44R *pool = g_004FC43844R->m_8;
@@ -614,7 +613,8 @@ int Func0049951044C(void *arg0, void *arg1)
         bs.ReadBits((char *)&f.a, 32, 1);
         bs.ReadBits((char *)&f.b, 32, 1);
         bs.ReadBits((char *)&f.type, 32, 1);
-        if (g_004FC43844R->m_5e != 1) {
+        register int state = g_004FC43844R->m_5e;
+        if (state != 1) {
             goto done44r;
         }
         if (!vehpool || !pool) {
