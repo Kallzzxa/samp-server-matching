@@ -5941,3 +5941,29 @@ placeholder name, checkable from .map. The 33 placeholders
 with no IAT slot (e.g. Import004036A0) must NOT be
 force-mapped: that address is plain code, fix declaration
 to a plain function, not dllimport.
+
+## Bt3/Bt4/Hc4 upstream repoint attempt 2026-12-17 (relay suggestion, no gain)
+
+Variant TU (copy of src/lzma/LzFind.c) with orig CMatchFinder
+offsets (buffer 0, pos 4, posLimit 8, streamPos c, lenLimit
+10, cyclicBufferPos 14, cyclicBufferSize 18, hash 24, son 28,
+hashMask 2c, cutValue 30, crc 60; unknown fields in 34..5c
+gap + after crc), MovePos/CheckLimits noinline (orig outlines
+them at 0x48b160/0x48ad70). Repointed 0x48b210 Bt3_GetMatches,
+0x48b3a0 Bt4_GetMatches, 0x48b560 Hc4_GetMatches, 0x48b7a0
+Bt3_Skip, 0x48b850 Bt4_Skip, 0x48b930 Hc4_Skip. CI
+49989511737 (/Ob1 C): obj 382/506/481/178/236/205 vs orig
+396/446/425/163/213/171, zero match — identical sizes to the
+plain SDK-offset repoint, so layout was never the size issue.
+ /Ob2 inert (CI 49990598878, same sizes). C++ TU variant
+identical too (CI 49991760796, Hc4_Get +1). /O1 closer for
+Bt4/Hc4 (450/431 Get, 204/179 Skip) but Bt3_Get collapses to
+315 and still zero match (CI 49992067134). Orig asm of
+0x48b7a0 is exactly the upstream macro shape (lenLimit check,
+MovePos call eax=p, hash stores, SkipMatchesSpec stack args,
+MOVE_POS macro footer, CheckLimits eax=p), so the orig
+LzFind body/allocator context differs from SDK 9.20 in a way
+offsets/flags/language do not fix. Custom reconstructions
+remain closer (409/444/426/165/212/165); all six units
+reverted to them, variant TU removed. samp-server stays
+**3573/3740 (95.53%, bytes 85.89%)**, remaining 167.
