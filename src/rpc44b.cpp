@@ -512,11 +512,11 @@ int Func0049A57044C(void *arg0, void *arg1)
         if (!player->m_2d3d) {
             goto done;
         }
-        bool flag = false;
+        int flag = 0;
         f.b = 0;
         bs.ReadBit((char *)&f.b);
         if (f.b) {
-            flag = true;
+            flag = 1;
         }
         bs.ReadBits((char *)&f.w, 16, 1);
         bs.ReadBits((char *)&f.v1, 32, 1);

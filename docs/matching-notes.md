@@ -6093,3 +6093,18 @@ matched). Strict link unresolved 247 -> 219 unique, duplicates
 58. Also 9 evidence-backed ctor/dtor orig_aliases rows
 (CList37E/CQueue37E/CRangeList0045F7F0/CUnk00462950 ctor/
 CUnk00462940 dtor/CStr46 dtor, addresses from source comments).
+
+RPC refinement 2026-12-17 (3 CI rounds 50012020523 /
+50012447349 / 50012917917): +4 exact (0x4999b0 literal
+d=1 not 0, 0x499b20 + 0x49a400 + 0x49ab20 via split
+register-state m_5e check; net-local form inert, direct
+member access +3 worse, register-length/C-decl/direct
+sender forms inert on the +0x20 prologue group
+0x499720/0x499f70/0x49a280/0x49ac60/0x49ad60 and
+0x49a0b0). samp-server 3582/3749 (95.55%). Remaining 17
+handlers: exact-size scheduling 0x499720/0x499f70/
+0x49a0b0/0x49a280/0x49a9b0 (+0xdd flag store)/
+0x49ac60/0x49ad60; size -7 0x497a10, -2 0x497b10/
+0x498560, -1 0x498a70, exact-size 0x498bf0, -4
+0x4993c0, +2 0x499510, +12 0x499880, +14 0x49a570,
+-3 0x49a7c0. Worse round-3 forms reverted to best-known.

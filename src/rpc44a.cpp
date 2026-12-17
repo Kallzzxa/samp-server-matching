@@ -192,17 +192,16 @@ int Func00497A1044C(void *arg0, void *arg1)
         CId44R sender = arg->m_8;
         int id = g_0051C18C44R->V57(sender);
         CBit44R bs(data, (length / 8) + 1, 0);
-        CPlayerPool44R *pool = g_004FC43844R->m_8;
         if (g_004FC43844R && g_004FC43844R->m_5e == 1 &&
-            pool->Method00463DA0(id)) {
+            g_004FC43844R->m_8->Method00463DA0(id)) {
             struct {
                 int m_0;
                 int m_4;
             } pair;
             pair.m_0 = pair.m_4 = 0;
             bs.Read((char *)&pair, 8);
-            pool = g_004FC43844R->m_8;
-            pool->Method00463D80(id)->Method00483770(&pair);
+            g_004FC43844R->m_8->Method00463D80(id)->Method00483770(
+                &pair);
         }
         goto done44r;
     }
@@ -223,31 +222,34 @@ int Func00497B1044C(void *arg0, void *arg1)
         CId44R sender = arg->m_8;
         int id = g_0051C18C44R->V57(sender);
         CBit44R bs(data, (length / 8) + 1, 0);
-        if (!g_004FC43844R) {
+        CNet44R *net = g_004FC43844R;
+        if (!net) {
             goto done44r;
         }
         if ((unsigned short)id >= 1000) {
             goto done44r;
         }
-        CPlayerPool44R *pool = g_004FC43844R->m_8;
+        CPlayerPool44R *pool = net->m_8;
         unsigned short id16 = (unsigned short)id;
         if (!pool->m_24de4[id16]) {
             goto done44r;
         }
         CPlayer44R *player = pool->Method00463D80(id);
         if (!player->m_2d47) {
-            g_004FC43844R->m_14->Method00465760(id);
+            net->m_14->Method00465760(id);
             player->m_2d47 = 1;
+            net = g_004FC43844R;
         }
-        CGamemode44R *gamemode = g_004FC43844R->m_0;
-        CFilter44R *filter = g_004FC43844R->m_4;
+        CGamemode44R *gamemode = net->m_0;
+        register CFilter44R *filter = net->m_4;
         if (filter) {
             filter->Method0046D080(id16,
-                                   g_004FC43844R->m_8->Method0046FDF0(id));
+                                   net->m_8->Method0046FDF0(id));
+            net = g_004FC43844R;
         }
         if (gamemode) {
             gamemode->Method0046F830(id16,
-                                     g_004FC43844R->m_8->Method0046FDF0(id));
+                                     net->m_8->Method0046FDF0(id));
         }
         {
             CBit44R bsOut;
@@ -273,8 +275,6 @@ int Func0049856044C(void *arg0, void *arg1)
         }
         CId44R sender = arg->m_8;
         CBit44R bs(data, (length / 8) + 1, 0);
-        CBit44R bsOut;
-        CByte44R b;
         register int state = g_004FC43844R->m_5e;
         if (state != 1) {
             goto done44r;
@@ -299,15 +299,17 @@ int Func0049856044C(void *arg0, void *arg1)
                           (unsigned int)(g_004FC43844R->m_86 - 1)) {
             player->Method004839F0(&g_004FC43844R->m_8a[classid]);
         }
-        g_004FC43844R->m_4->Method0046B380((unsigned short)id2,
-                                           classid);
-        unsigned char ok = 1;
+        CFilter44R *filter = g_004FC43844R->m_4;
+        filter->Method0046B380((unsigned short)id2, classid);
         CGamemode44R *gamemode = g_004FC43844R->m_0;
+        unsigned char ok = 1;
         if (gamemode) {
             ok = (unsigned char)gamemode->Method0046E010(
                 (unsigned short)id2, classid);
         }
         {
+            CBit44R bsOut;
+            CByte44R b;
             b.m_0 = ok;
             bsOut.Write((char *)&b, 8, 1);
             bsOut.Write0044DFF0(player->m_2fe9, 0x32);
@@ -421,11 +423,10 @@ int Func00498BF044C(void *arg0, void *arg1)
         }
         CId44R sender = arg->m_8;
         CBit44R bs(data, (length / 8) + 1, 0);
-        CNet44R *net = g_004FC43844R;
-        if (net->m_5e != 1) {
+        if (g_004FC43844R->m_5e != 1) {
             goto done44r;
         }
-        CPlayerPool44R *pool = net->m_8;
+        CPlayerPool44R *pool = g_004FC43844R->m_8;
         int id = g_0051C18C44R->V57(sender);
         if ((unsigned short)id >= 1000) {
             goto done44r;
