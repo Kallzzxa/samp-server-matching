@@ -680,15 +680,14 @@ void CUnk004022F0::Clear()
         if (!count) {
             break;
         }
-        unsigned int next = m_4 + 1;
-        m_4 = next;
-        if (next == m_c) {
+        m_4++;
+        if (m_4 == m_c) {
             m_4 = 0;
             operator delete(m_0[m_c - 1]);
-        } else if (!next) {
+        } else if (!m_4) {
             operator delete(m_0[m_c - 1]);
         } else {
-            operator delete(m_0[next - 1]);
+            operator delete(m_0[m_4 - 1]);
         }
     }
 }

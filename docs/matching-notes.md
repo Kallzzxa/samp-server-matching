@@ -6308,3 +6308,23 @@ size). Link unresolved 0, duplicates 58.
   static/extern boundaries of internal sqlite functions
   in SA-MP 0.3.DL-R1 sqlite version. Do not touch
   sqlite3.c linkage (regression risk proven).
+
+### Own targeted round 2026-12-17 evening (relay quota exhausted)
+
+From CI 50052744839 exact-size 1-2 byte diffs: announce
+0x4033dc MATCH exact 93B by splitting if(!c) return p from
+if(!inquote) break (orig je exit vs obj je while-test);
+announce 50/130. announce 0x405f86 calloc: p=0 moved inside
+retry loop fixed retry jump (2 diff bytes -> 1, +0x68 exit
+jmp rel8 0e vs 0c); return 0 instead of break regressed
+(p=0 hoisted), reverted to 1-diff form. Inert/worse, all
+reverted: samp-npc 0x4102c0 no-local (worse), 0x4102d0
+register v (inert), 0x421080 buf/out decl swap (inert),
+0x4027d0/0x402830 early-return compare (86 vs 84),
+announce 0x404f60 info/saved decl swap (inert), samp-npc
+0x4022f0 Clear next-local (inert, same 4 diff bytes).
+Totals: samp-server 3583/3750 (95.55%), samp-npc 393/1373,
+announce 50/130, total 4026/5253; link unresolved 0
+(CI 50057605124, 50058147627, 50058582426).
+Next candidates: 0x405f86 exit-jump form, 0x40eea0 memcpy
+lea scheduling, 0x401b20/0x41ffc0/0x41fc40 npc exact-size.
