@@ -41,7 +41,7 @@ void StubCore::printLn(const char *fmt, ...)
     char buf[1024];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, ap);
+    _vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
     logprintf("%s", buf);
 }
@@ -51,7 +51,7 @@ void StubCore::logLn(LogLevel, const char *fmt, ...)
     char buf[1024];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, ap);
+    _vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
     logprintf("%s", buf);
 }
