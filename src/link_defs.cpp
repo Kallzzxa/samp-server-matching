@@ -472,3 +472,59 @@ void Func0048B160(CUnk0048B160 *p)
     if (++MfField(p, 4) == MfField(p, 8))
         Func0048AD70((CUnk0048AD70 *)p);
 }
+
+// ---- SQLite 37D wrappers: invented register-arg declarations
+// forwarding to the real cdecl sqlite3_* definitions ----
+struct CParse37D { char _pad[1]; };
+struct CExpr37D { char _pad[1]; };
+struct CDb37D { char _pad[1]; };
+struct CFuncDef37D { char _pad[1]; };
+struct CNameCtx37D { char _pad[1]; };
+struct CWalker37D { char _pad[1]; };
+struct CSelect37D { char _pad[1]; };
+extern "C" {
+void sqlite3MemSetDefault(void);
+void sqlite3PCacheSetDefault(void);
+void sqlite3VdbeResolveLabel(void *v, int label);
+void sqlite3VdbeJumpHere(void *v, int addr);
+int sqlite3WalkSelect(void *walker, void *select);
+void sqlite3ExprIfFalse(void *parse, void *expr, int dest, int jumpIfNull);
+void sqlite3ExprCodeIN(void *parse, void *expr, int destIfFalse, int destIfNull);
+void *sqlite3FindFunction(void *db, const char *z, int nId, int nArg,
+                          int enc, int a);
+int sqlite3Strlen30(const char *z);
+int lookupName(void *parse, const char *zDb, const char *zTab,
+               const char *zCol, void *nc, void *expr);
+}
+void MemSetDefault37D() { sqlite3MemSetDefault(); }
+void PCacheSetDefault37D() { sqlite3PCacheSetDefault(); }
+void __fastcall VdbeResolveLabel37D(void *v, int label)
+{
+    sqlite3VdbeResolveLabel(v, label);
+}
+struct CVdbe37D { void JumpHere(int addr); };
+void CVdbe37D::JumpHere(int addr) { sqlite3VdbeJumpHere(this, addr); }
+int WalkSelect37D(CWalker37D *walker, CSelect37D *p)
+{
+    return sqlite3WalkSelect(walker, p);
+}
+void ExprIfFalse37D(CParse37D *parse, CExpr37D *expr, int dest, int jumpIfNull)
+{
+    sqlite3ExprIfFalse(parse, expr, dest, jumpIfNull);
+}
+void ExprCodeIN37D(CParse37D *parse, CExpr37D *expr, int destIfFalse,
+                   int destIfNull)
+{
+    sqlite3ExprCodeIN(parse, expr, destIfFalse, destIfNull);
+}
+CFuncDef37D *FindFunction37D(CDb37D *db, const char *z, int nId, int nArg,
+                             int enc, int a)
+{
+    return (CFuncDef37D *)sqlite3FindFunction(db, z, nId, nArg, enc, a);
+}
+int __fastcall Strlen3037D(const char *z) { return sqlite3Strlen30(z); }
+int LookupName37D(CParse37D *parse, const char *zDb, const char *zTable,
+                  const char *zColumn, CNameCtx37D *nc, CExpr37D *expr)
+{
+    return lookupName(parse, zDb, zTable, zColumn, nc, expr);
+}
