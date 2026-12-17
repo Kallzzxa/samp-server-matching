@@ -5,6 +5,7 @@
 // docs/matching-notes.md link trial v7.
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 void *operator new(unsigned int size);
 void operator delete(void *p);
@@ -149,4 +150,155 @@ __declspec(naked) void Helper0048ACF0()
     __asm { call Func0048ACA0 }
     __asm { add esp, 8 }
     __asm { ret }
+}
+
+// ---- inlined base/exception/string dtors (EH funclet callees;
+// member cleanup is modelled by the caller reconstructions) ----
+struct CBase0044EA80 { ~CBase0044EA80(); };
+CBase0044EA80::~CBase0044EA80() {}
+struct CBase00463450 { ~CBase00463450(); };
+CBase00463450::~CBase00463450() {}
+struct CElem0045EEE0 { ~CElem0045EEE0(); };
+CElem0045EEE0::~CElem0045EEE0() {}
+struct CStr00481450 { ~CStr00481450(); };
+CStr00481450::~CStr00481450() {}
+struct CUnk0044EC30 { virtual ~CUnk0044EC30(); };
+CUnk0044EC30::~CUnk0044EC30() {}
+struct CUnk0046A000 { virtual ~CUnk0046A000(); };
+CUnk0046A000::~CUnk0046A000() {}
+struct CUnk004A23C0 { virtual ~CUnk004A23C0(); };
+CUnk004A23C0::~CUnk004A23C0() {}
+struct CUnk004A23D1 { virtual ~CUnk004A23D1(); };
+CUnk004A23D1::~CUnk004A23D1() {}
+struct CExcBase19 { virtual ~CExcBase19(); };
+CExcBase19::~CExcBase19() {}
+struct CExcBaseC41 { virtual ~CExcBaseC41(); };
+CExcBaseC41::~CExcBaseC41() {}
+struct CLengthC41 { virtual ~CLengthC41(); };
+CLengthC41::~CLengthC41() {}
+struct CLogicC41 { virtual ~CLogicC41(); };
+CLogicC41::~CLogicC41() {}
+struct COutOfRangeC41 { virtual ~COutOfRangeC41(); };
+COutOfRangeC41::~COutOfRangeC41() {}
+
+// _Tree node ctor temp (split19a): fields set by caller copy.
+struct CObj004910C0 {
+    char _pad[0x30];
+    CObj004910C0(int a, int b, int c, int d, int e);
+};
+CObj004910C0::CObj004910C0(int, int, int, int, int) {}
+
+// ---- ServerExceptionHandler (0x468200) ----
+struct _EXCEPTION_POINTERS;
+struct CExcPtrs { void *m_0; void *m_4; };
+extern void *g_004F72F4;
+void Func004680F0(char *path);
+long __stdcall ServerExceptionHandler(_EXCEPTION_POINTERS *p)
+{
+    g_004F72F4 = ((CExcPtrs *)p)->m_4;
+    Func004680F0((char *)"crashinfo.txt");
+    return 1;
+}
+
+// ---- sqlite wal checkpoint gate (0x43a580) ----
+void Func00407D90();
+void Func00407DA0();
+extern "C" int sqlite3_wal_checkpoint(void *db, const char *zDb);
+static void Helper0043A580Impl(void *db, const char *zDb, int a, int b)
+{
+    if (b >= a)
+        return;
+    Func00407D90();
+    sqlite3_wal_checkpoint(db, zDb);
+    Func00407DA0();
+}
+__declspec(naked) void Helper0043A580()
+{
+    __asm { jmp Helper0043A580Impl }
+}
+
+// ---- Bt2 match-finder Skip (0x48b710, upstream LzFind.c
+// with orig CMatchFinder offsets) ----
+struct CMfLink {
+    unsigned char *m_0;   // buffer
+    unsigned int m_4;     // pos
+    unsigned int m_8;     // posLimit
+    unsigned int m_c;     // streamPos
+    unsigned int m_10;    // lenLimit
+    unsigned int m_14;    // cyclicBufferPos
+    unsigned int m_18;    // cyclicBufferSize
+    unsigned int m_1c;
+    unsigned int m_20;
+    unsigned int *m_24;   // hash
+    unsigned int *m_28;   // son
+    unsigned int m_2c;    // hashMask
+    unsigned int m_30;    // cutValue
+};
+struct CUnk0048B160;
+void Func0048B160(CUnk0048B160 *p);
+struct CUnk0048AD70;
+void Func0048AD70(CUnk0048AD70 *p);
+extern "C" void SkipMatchesSpec(unsigned int lenLimit, unsigned int curMatch,
+    unsigned int pos, const unsigned char *cur, unsigned int *son,
+    unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
+    unsigned int cutValue);
+static void Helper0048B710Impl(CMfLink *p, unsigned int num)
+{
+    do {
+        unsigned int lenLimit = p->m_10;
+        if (lenLimit < 2) {
+            Func0048B160((CUnk0048B160 *)p);
+        } else {
+            unsigned int hashValue =
+                (unsigned int)p->m_0[0] | ((unsigned int)p->m_0[1] << 8);
+            unsigned int curMatch = p->m_24[hashValue];
+            p->m_24[hashValue] = p->m_4;
+            SkipMatchesSpec(lenLimit, curMatch, p->m_4, p->m_0, p->m_28,
+                            p->m_14, p->m_18, p->m_30);
+            p->m_14++;
+            p->m_0++;
+            p->m_4++;
+            if (p->m_4 == p->m_8)
+                Func0048AD70((CUnk0048AD70 *)p);
+        }
+    } while (--num != 0);
+}
+
+__declspec(naked) void Helper0048B710()
+{
+    __asm { jmp Helper0048B710Impl }
+}
+
+// Dummy/anchor callees (documented in their TUs).
+void Helper0048AD70Clobber() {}
+void LzmaLiteralPriceAnchor() {}
+
+// ---- CNetGame::RemoveBan (0x494180): RakNet RemoveFromBanList
+// (vtable +0xf4 on this+0x40) + rewrite samp.ban without the ip ----
+struct CNetGame {
+    char _pad[0x40];
+    void *m_40;
+    void RemoveBan(const char *ip);
+};
+void CNetGame::RemoveBan(const char *ip)
+{
+    void *peer = m_40;
+    void **vt = *(void ***)peer;
+    ((void (__thiscall *)(void *, const char *))vt[0xf4 / 4])(peer, ip);
+    FILE *in = fopen("samp.ban", "r");
+    FILE *out = fopen("samp.ban.temp", "w");
+    if (!in || !out)
+        return;
+    char line[0x100];
+    while (fgets(line, 0x100, in)) {
+        char copy[0x100];
+        strcpy(copy, line);
+        char *tok = strtok(copy, " \t");
+        if (!tok || strcmp(ip, tok) != 0)
+            fprintf(out, "%s", line);
+    }
+    fclose(in);
+    fclose(out);
+    remove("samp.ban");
+    rename("samp.ban.temp", "samp.ban");
 }
