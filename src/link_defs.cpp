@@ -719,3 +719,43 @@ void CUnk0040E470::Method()
 // Anchor dummy (sqlite37b): sole caller is the matched-unit
 // anchor for 0x419820; no real object exists.  Fail closed.
 void *Helper00419820_op_37B() { return 0; }
+
+// ---- __expandtime (0x4a2ab6): code in al, out in ecx,
+// count in ebx (caller declaration: fastcall out/count).
+// Format one %code via public strftime, copy respecting
+// *count (orig decrements count per char, returns 0 when
+// the expansion does not fit).  Locale names come from
+// the C locale instead of the timinfo block.
+struct CTm44D { int m_0, m_4, m_8, m_c, m_10, m_14, m_18, m_1c, m_20; };
+struct CTimInfo44D { char _pad[0x98]; const char *m_98, *m_9c, *m_a0, *m_a4, *m_a8; int m_ac, m_b0; };
+extern "C" unsigned int strftime(char *s, unsigned int n,
+                                 const char *fmt, const void *tm);
+static int ExpandTimeImpl(char **out, unsigned int *count, int code,
+                          CTm44D *tm)
+{
+    char fmt[3];
+    char buf[256];
+    fmt[0] = '%'; fmt[1] = (char)code; fmt[2] = 0;
+    unsigned int len = strftime(buf, sizeof(buf), fmt, tm);
+    if (len == 0 && code != '%')
+        return 0;
+    if (len >= *count)
+        return 0;
+    memcpy(*out, buf, len);
+    *out += len;
+    *count -= len;
+    return 1;
+}
+__declspec(naked) int __fastcall Helper004A2AB644D(
+    char **out, unsigned int *count, void *loc, CTm44D *tm,
+    CTimInfo44D *tim, int flag)
+{
+    __asm { movzx eax, al }
+    __asm { push dword ptr [esp + 8] }
+    __asm { push eax }
+    __asm { push edx }
+    __asm { push ecx }
+    __asm { call ExpandTimeImpl }
+    __asm { add esp, 16 }
+    __asm { ret 16 }
+}
