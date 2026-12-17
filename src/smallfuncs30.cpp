@@ -3713,7 +3713,7 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
 }
 
 // Anchor: keeps the static register-arg functions emitted.
-extern "C" int anchor30(void *p)
+extern "C" int anchor30_30(void *p)
 {
     return Get0040B930((CUnk0040B930 *)p) +
            Get0040B960((CUnk0040B960 *)p) +

@@ -44,7 +44,7 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef);
 // Shaped anchor defined BEFORE the callee body (first caller in TU):
 // computed first argument steers the static register convention
 // toward EAX (orig); the end-of-TU anchor in R5 was inert (ECX).
-void AnchorSmallfuncs33AC50(void *p, void *q)
+void AnchorLzma33AC50(void *p, void *q)
 {
     Func0048AC50(*(CUnk0048AC50 *)((char *)p + *(int *)q));
     Func0048AC50(*(CUnk0048AC50 *)((char *)q + *(int *)p));

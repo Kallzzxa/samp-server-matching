@@ -117,7 +117,7 @@ def unit_symbol(addr, want_prefix=None):
     for r in cands:
         if r["source"].startswith("lib:"):
             return r["symbol"]
-    return cands[0]["symbol"]
+    return None  # definition exists but is static in its TU
 
 import_map = {r["placeholder"]: r for r in csv.DictReader(open("config/import_map.csv"))}
 iat_map = {}
@@ -241,6 +241,38 @@ for s in undefined:
                 break
 print("aliases after method pass:", dict(alias_kind), "total", len(aliases))
 
+# Second pass with normalized signatures: bool/uchar and struct-tag
+# backreferences differ between invented declarations and real ones
+# (e.g. CBit ctor (char*,uint,uchar) vs BitStream (char*,uint,bool)).
+# Hint-required, never unique-only.
+def norm_suffix(suf):
+    suf = suf.replace("_N", "E")
+    suf = re.sub(r"PA[UV][A-Za-z0-9_]+@@", "PAU@@", suf)
+    suf = re.sub(r"AA[UV][A-Za-z0-9_]+@@", "AAU@@", suf)
+    return suf
+
+defined_by_norm = collections.defaultdict(set)
+for sym in defined_in:
+    key, cls = method_key(sym)
+    if key:
+        defined_by_norm[(key[0], norm_suffix(key[1]))].add(sym)
+
+for s in undefined:
+    if s in aliases or s in data_defs or s.startswith("__imp_"):
+        continue
+    key, cls = method_key(s)
+    if not key or not cls:
+        continue
+    cands = sorted(c for c in defined_by_norm.get((key[0], norm_suffix(key[1])), ())
+                   if c != s)
+    for pre, hint in HINTS:
+        if cls.startswith(pre):
+            f = [c for c in cands if hint in c]
+            if len(f) == 1:
+                aliases[s] = f[0]; alias_kind["method_norm_hint"] += 1
+            break
+print("aliases after norm pass:", dict(alias_kind), "total", len(aliases))
+
 # __imp_ placeholders with no IAT slot: plain-function / function-pointer
 # declarations. Define a pointer slot (relocated to the unit at the encoded
 # address when there is one, zero for .data callback slots) and alias the
@@ -255,6 +287,8 @@ for s in undefined:
         tgt = unit_symbol(a) or unit_symbol(a - 1)
         if tgt:
             break
+    if tgt and tgt not in defined_in and not tgt.startswith("_"):
+        tgt = None
     canon = "?impslot%08X@@3PAXA" % (addrs[0] if addrs else 0)
     if canon in imp_slots and imp_slots[canon] != tgt:
         canon = "?impslot%08X_%d@@3PAXA" % (addrs[0], len(imp_slots))
