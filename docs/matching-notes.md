@@ -6281,3 +6281,30 @@ function). Kept exact-size: 0x497890 (273, diff +0x27),
 diff +0x4a), 0x498340 (543, diff +0x19a). Reverted
 0x45dd40 volatile low438: obj 411 vs orig 405 (was exact
 size). Link unresolved 0, duplicates 58.
+
+### Relay round 3 (2026-12-17): untouched exact-size, evidence needed
+
+- 0x482f40 (140 exact, diff +0x4a..+0x77): frame matches
+  sub esp,0x10, but orig schedules add esp,0x10, store
+  m_10f, lea/push &value before 3 zero stores, then push
+  sret + value stores. ~80 rounds (R80..R162) failed to
+  split push &value / push sret across zero stores via
+  slots/pragma. Evidence needed: original SA-MP class
+  types for CUnk00482F40/CNode00482F40 and exact STL
+  container definition (0x482a60 = std::_Tree::insert over
+  what map/set type, which VC7.1 <xtree>/<map> header
+  inlined in orig TU).
+- 0x44f110 (+0x386, 6B), 0x487a50 (+0xc7, 9B), 0x483aa0
+  (+0x94, 6B), 0x479f10 (+0x25, 4B): dozens of rounds of
+  type/commute/register/const/volatile/wrapper variants
+  inert at exact size. Evidence needed: orig TU
+  boundaries and exact callee signatures/headers
+  (0x467860/0x46eca0, Method422_004884A0/Send422).
+- sqlite3.c exact-size 1-4B diffs (0x4155c0 1B, 0x418ef0
+  1B, 0x445a10 2B +0x30a, 0x4462b0 4B +0x83): cause is
+  custom register-arg convention between sqlite3.c
+  functions. Evidence needed: whether orig sqlite3.c was
+  compiled LTCG/WPO (/GL or custom pragma) and
+  static/extern boundaries of internal sqlite functions
+  in SA-MP 0.3.DL-R1 sqlite version. Do not touch
+  sqlite3.c linkage (regression risk proven).

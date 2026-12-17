@@ -727,8 +727,9 @@ int Func00404067(CUnk00404067 *r)
     }
     end = addr + 0x7000;
     if (addr <= end) {
-        unsigned int n = ((unsigned int)(end - addr) >> 12) + 1;
+        unsigned int n = (unsigned int)(end - addr) >> 12;
         char *q = addr + 0x10;
+        ++n;
         do {
             *(int *)(q - 8) = -1;
             *(int *)(q + 0xfec) = -1;
@@ -814,9 +815,9 @@ int Func0040224C(int c, CUnk0040224C *f)
         if (count > 0) {
             written = Other004047D4(fd, base, count);
         } else {
-            CElem00404748 *e = fd == -1
-                ? &g_dummy0040224C
-                : &g_pp00404748[fd >> 5][fd & 0x1f];
+            CElem00404748 *e = fd != -1
+                ? &g_pp00404748[fd >> 5][fd & 0x1f]
+                : &g_dummy0040224C;
             if (e->m_flag & 0x20) {
                 Func00404748(fd, 0, 2);
             }

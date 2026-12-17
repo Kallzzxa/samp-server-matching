@@ -290,7 +290,8 @@ int Wrap0041BAE0(void *amx, int *params)
     } else {
         buf = 0;
     }
-    return g_p0041BAE0->m_38a->Helper(buf, params[2], params[3], amx);
+    CObj0041BAE0 *sub = g_p0041BAE0->m_38a;
+    return sub->Helper(buf, params[2], params[3], amx);
 }
 
 // 0x00421080
